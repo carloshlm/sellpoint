@@ -11,10 +11,16 @@ el negocio.
 ## Datos del negocio
 
 La tarjeta **Datos del negocio** tiene lo que capturaste al configurar tu cuenta,
-y lo puedes corregir cuando cambie: el nombre del negocio, el nombre legal, el
-RFC, la dirección, la zona horaria y un teléfono móvil.
+y lo puedes corregir cuando cambie: el tipo de negocio, el nombre del negocio, el
+nombre legal, el RFC, la dirección, la zona horaria y un teléfono móvil.
 
 ![Datos del negocio, en Mi perfil](screen:business-details)
+
+**Tipo de negocio.** Va justo debajo del país, con las mismas opciones que te
+mostró el asistente de alta para tu país. Si tu negocio se dio de alta antes de
+que el asistente lo preguntara, lo ves como **Sin elegir**: elige el tuyo y
+presiona **Guardar cambios**. Si ninguno se parece al tuyo, elige **Otro**.
+Cambiar el tipo no borra ni apaga nada de lo que ya tienes.
 
 Dos datos **no se pueden cambiar**, porque de ellos dependen los impuestos y los
 precios: el **país** y la **moneda**. Se eligen una sola vez, al configurar el

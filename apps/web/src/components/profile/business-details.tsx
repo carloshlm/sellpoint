@@ -1,5 +1,7 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import {
+  type BusinessType,
+  businessTypesFor,
   COUNTRY_DIAL_CODES,
   type CountryCode,
   ISO_COUNTRY_CODES,
@@ -15,6 +17,7 @@ import {
 import { useMemo, useState } from "react";
 import { useForm } from "react-hook-form";
 import { useTranslation } from "react-i18next";
+import { businessTypeLabelKey } from "@/business-types/labels";
 import { AddressFields } from "@/components/form/address-fields";
 import { MoneyField } from "@/components/form/money-field";
 import { ReadOnlyField } from "@/components/form/read-only-field";
@@ -68,6 +71,20 @@ import type { AuthUser } from "@/stores/auth.store";
 // completo del runtime (no hay 418 traducciones que mantener).
 const ALL_TIMEZONES = Intl.supportedValuesOf("timeZone");
 
+/**
+ * F10-BIZTYPE-06 — las opciones del tipo de negocio: las del país del negocio,
+ * como en el asistente. «Sin elegir» solo aparece mientras no tenga tipo (no
+ * hay por qué volver a quedarse sin uno), y un tipo guardado que su país no
+ * ofrece se agrega al final para no mostrar un valor que no está en la lista.
+ */
+function businessTypeChoices(
+  country: string | null,
+  saved: BusinessType | null,
+): readonly BusinessType[] {
+  const list = businessTypesFor(country);
+  return saved === null || list.includes(saved) ? list : [...list, saved];
+}
+
 /** El E.164 guardado, de vuelta a país + número para el formulario. */
 function phoneFormDefaults(tenant: TenantBlock): { phoneCountry: string; phoneNumber: string } {
   if (tenant.phone) {
@@ -116,6 +133,7 @@ function BusinessDetails({ user }: { user: AuthUser }) {
     defaultValues: {
       name: user.tenant.name,
       legalName: user.tenant.legalName ?? "",
+      businessType: user.tenant.businessType ?? "",
       taxId: user.tenant.taxId ?? "",
       address: user.tenant.address ?? "",
       country: user.tenant.country ?? "",
@@ -182,6 +200,10 @@ function BusinessDetails({ user }: { user: AuthUser }) {
     if (dirtyFields.timezone) patch.timezone = values.timezone;
     if (dirtyFields.name) patch.name = values.name.trim();
     if (dirtyFields.legalName) patch.legalName = values.legalName.trim();
+    // F10-BIZTYPE-06: el código del tipo, solo si cambió; «Sin elegir» no viaja.
+    if (dirtyFields.businessType && values.businessType !== "") {
+      patch.businessType = values.businessType;
+    }
     // F1-TAXID: el registro fiscal se valida EXACTAMENTE cuando viaja —si
     // cambió—, con la misma función que el servidor. Vacío BORRA (null).
     //
@@ -282,6 +304,22 @@ function BusinessDetails({ user }: { user: AuthUser }) {
           >
             {countryName}
           </ReadOnlyField>
+          {/* F10-BIZTYPE-06: justo debajo del país, como en el asistente,
+              porque sus opciones dependen de él. */}
+          <SelectField
+            label={t("common.profile.business.businessType")}
+            hint={t("common.profile.business.businessTypeHint")}
+            options={[
+              ...(user.tenant.businessType === null
+                ? [{ value: "", label: t("common.profile.business.businessTypeUnset") }]
+                : []),
+              ...businessTypeChoices(user.tenant.country, user.tenant.businessType).map((code) => ({
+                value: code,
+                label: t(businessTypeLabelKey(code)),
+              })),
+            ]}
+            {...register("businessType")}
+          />
           <TextField
             label={t("common.profile.business.name")}
             autoComplete="organization"

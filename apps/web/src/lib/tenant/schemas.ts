@@ -107,6 +107,9 @@ export const businessDetailsSchema = z
   .object({
     name: requiredString,
     legalName: requiredString,
+    // F10-BIZTYPE-06: el tipo de negocio, con las mismas opciones del
+    // asistente. Vacío es «Sin elegir» (un negocio que ya existía) y no viaja.
+    businessType: businessTypeSchema.or(z.literal("")),
     // F1-TAXID (2026-09-10): OPCIONAL —un negocio que no lo tiene o no lo sabe
     // guarda lo demás; vacío BORRA, como el teléfono y la meta—. El formato NO
     // se valida acá: la regla corre en el submit, donde se sabe si el campo

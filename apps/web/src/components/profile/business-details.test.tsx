@@ -755,3 +755,73 @@ describe("Datos del negocio — el registro fiscal es opcional y el error se ve 
     expect(aviso).toHaveFocus();
   });
 });
+
+/**
+ * F10-BIZTYPE-06 — el tipo de negocio también se cambia en Mi perfil, con las
+ * mismas opciones del asistente (las del país del negocio). Un negocio sin
+ * tipo lo ve como «Sin elegir». Lo cambia quien tiene `tenants:manage`: sin
+ * él, la tarjeta entera no existe (el criterio de toda la tarjeta).
+ */
+describe("Datos del negocio — el tipo de negocio (F10-BIZTYPE-06)", () => {
+  const conTipo = (businessType: tenantApi.TenantBlock["businessType"], country = "MX") =>
+    buildAuthUser({
+      permissions: ["tenants:manage"],
+      tenant: buildTenantBlock({
+        country,
+        businessType,
+        legalName: "Acme SA de CV",
+        address: "Av. Siempre Viva 123",
+      }),
+    });
+
+  it("muestra el tipo guardado, debajo del país, con las opciones del país del negocio", () => {
+    renderCard(conTipo("pharmacy"));
+
+    const campo = screen.getByLabelText("Tipo de negocio") as HTMLSelectElement;
+    expect(campo).toHaveValue("pharmacy");
+    expect(within(campo).getAllByRole("option")).toHaveLength(11);
+    expect(within(campo).queryByRole("option", { name: "Sin elegir" })).not.toBeInTheDocument();
+    const country = screen.getByTestId("business-country");
+    expect(country.compareDocumentPosition(campo) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(
+      campo.compareDocumentPosition(screen.getByLabelText("Nombre del negocio")) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+  });
+
+  it("un negocio sin tipo lo ve como «Sin elegir»", () => {
+    renderCard(conTipo(null, "CA"));
+
+    const campo = screen.getByLabelText("Tipo de negocio") as HTMLSelectElement;
+    expect(campo).toHaveValue("");
+    expect(campo.selectedOptions[0]).toHaveTextContent("Sin elegir");
+    // Canadá: sus diez opciones más «Sin elegir».
+    expect(within(campo).getAllByRole("option")).toHaveLength(11);
+  });
+
+  it("cambiarlo y guardar manda SOLO el código del tipo nuevo", async () => {
+    const user = userEvent.setup();
+    const auth = conTipo(null);
+    useAuthStore.getState().setAuth("jwt", auth);
+    mockedUpdate.mockResolvedValue({ ...auth.tenant, businessType: "cafe" });
+    renderCard(auth);
+
+    await user.selectOptions(screen.getByLabelText("Tipo de negocio"), "Cafetería");
+    await user.click(screen.getByRole("button", { name: "Guardar cambios" }));
+
+    // Sobre el PRIMER argumento: el segundo es el contexto de React Query.
+    await waitFor(() => expect(mockedUpdate.mock.calls[0]?.[0]).toEqual({ businessType: "cafe" }));
+  });
+
+  it("sin tenants:manage no se puede cambiar: ni la tarjeta ni el campo existen", () => {
+    renderCard(
+      buildAuthUser({
+        permissions: ["sales:create"],
+        tenant: buildTenantBlock({ businessType: "restaurant" }),
+      }),
+    );
+
+    expect(screen.queryByLabelText("Tipo de negocio")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("business-details")).not.toBeInTheDocument();
+  });
+});
