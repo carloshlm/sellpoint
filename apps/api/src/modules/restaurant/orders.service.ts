@@ -4,13 +4,16 @@ import {
   NotFoundException,
   UnprocessableEntityException,
 } from "@nestjs/common";
-import type {
-  RestaurantOrderDetail,
-  RestaurantOrderList,
-  RestaurantOrderStatus,
+import {
+  endOfDayUtc,
+  type RestaurantOrderDetail,
+  type RestaurantOrderList,
+  type RestaurantOrderSale,
+  type RestaurantOrderStatus,
+  startOfDayUtc,
 } from "@sellpoint/shared";
 import { restriccionViolada } from "../../common/prisma/unique-violation";
-import type { Prisma } from "../../generated/prisma/client";
+import { Prisma } from "../../generated/prisma/client";
 import { PrismaService } from "../../infrastructure/prisma/prisma.service";
 import type { UserScope } from "../../infrastructure/warehouse-scope/request-warehouse-scope";
 import { AuditService } from "../audit/audit.service";
@@ -103,9 +106,15 @@ export class OrdersService {
   }
 
   /**
-   * Las cuentas de un estado (por omisión, las abiertas), de la más reciente
+   * Las cuentas de un estado (por omisión, las abiertas; `all`, el
+   * historial), de una mesa y abiertas en un rango de días, de la más reciente
    * a la más vieja y por páginas con el cursor de Prisma. Las abiertas traen
    * su estimado; todas las de la página salen de una sola estimación.
+   *
+   * F9-RESTO-18: cada cuenta trae las ventas que la cobraron, lo cobrado y lo
+   * que se cobró en ventas que después se anularon, de la vista
+   * `restaurant_sold_items` (ley 28: lo cobrado es lo que dice la venta). Una
+   * sola consulta para la página entera, por el id de cada cuenta.
    */
   async list(
     user: AuthUser,
@@ -116,10 +125,26 @@ export class OrdersService {
       assertWarehouseInScope(scope, query.warehouseId);
     }
     return this.prisma.withTenantContext(user.tenantId, async (tx) => {
+      const zona =
+        query.from === undefined && query.to === undefined
+          ? null
+          : ((
+              await tx.tenant.findUnique({
+                where: { id: user.tenantId },
+                select: { timezone: true },
+              })
+            )?.timezone ?? "UTC");
       const filas = await tx.restaurantOrder.findMany({
         where: {
           tenantId: user.tenantId,
-          status: query.status,
+          ...(query.status !== "all" && { status: query.status }),
+          ...(query.tableId !== undefined && { tableId: query.tableId }),
+          ...(zona !== null && {
+            openedAt: {
+              ...(query.from !== undefined && { gte: startOfDayUtc(query.from, zona) }),
+              ...(query.to !== undefined && { lt: endOfDayUtc(query.to, zona) }),
+            },
+          }),
           ...(query.warehouseId !== undefined
             ? { warehouseId: query.warehouseId }
             : enElAlcance(scope)),
@@ -145,6 +170,11 @@ export class OrdersService {
         abiertas.length === 0
           ? { porCuenta: new Map() }
           : await estimarCuentas(tx, user.tenantId, abiertas);
+      const cobros = await ventasDeCuentas(
+        tx,
+        user.tenantId,
+        pagina.map((f) => f.id),
+      );
       return {
         items: pagina.map((f) => ({
           id: f.id,
@@ -158,6 +188,7 @@ export class OrdersService {
           canceledAt: f.canceledAt?.toISOString() ?? null,
           estimatedTotal:
             f.status === "open" ? (porCuenta.get(f.id)?.total.toFixed(2) ?? "0.00") : null,
+          ...resumenDeCobros(cobros.get(f.id) ?? []),
         })),
         nextCursor: filas.length > query.limit ? (pagina.at(-1)?.id ?? null) : null,
       };
@@ -298,6 +329,64 @@ export class OrdersService {
       return detalleDeCuenta(tx, user.tenantId, cuenta.id, null);
     });
   }
+}
+
+interface FilaDeCobro {
+  order_id: string;
+  sale_id: string;
+  sale_folio: string;
+  sale_status: "completed" | "canceled";
+  sold_at: Date;
+  amount: string;
+}
+
+/**
+ * F9-RESTO-18 — las ventas que cobraron cada cuenta, de la vista
+ * `restaurant_sold_items`: lo que cada venta cobró de ESA cuenta (la caja pudo
+ * sumar otras cosas al mismo ticket), de la más vieja a la más nueva.
+ */
+async function ventasDeCuentas(
+  tx: Tx,
+  tenantId: string,
+  orderIds: readonly string[],
+): Promise<Map<string, RestaurantOrderSale[]>> {
+  const porCuenta = new Map<string, RestaurantOrderSale[]>();
+  if (orderIds.length === 0) return porCuenta;
+  const filas = await tx.$queryRaw<FilaDeCobro[]>`
+    SELECT order_id, sale_id, sale_folio, sale_status::text AS sale_status,
+           min(sold_at) AS sold_at, sum(line_total)::text AS amount
+      FROM restaurant_sold_items
+     WHERE tenant_id = ${tenantId}::uuid
+       AND order_id = ANY(${[...orderIds]}::uuid[])
+     GROUP BY order_id, sale_id, sale_folio, sale_status
+     ORDER BY min(sold_at), sale_id`;
+  for (const f of filas) {
+    porCuenta.set(f.order_id, [
+      ...(porCuenta.get(f.order_id) ?? []),
+      {
+        id: f.sale_id,
+        folio: f.sale_folio,
+        status: f.sale_status,
+        amount: new Prisma.Decimal(f.amount).toFixed(2),
+        soldAt: f.sold_at.toISOString(),
+      },
+    ]);
+  }
+  return porCuenta;
+}
+
+/** Lo cobrado en ventas vigentes y lo que se cobró en ventas anuladas. */
+function resumenDeCobros(sales: RestaurantOrderSale[]): {
+  sales: RestaurantOrderSale[];
+  chargedTotal: string;
+  canceledTotal: string;
+} {
+  const suma = (status: RestaurantOrderSale["status"]) =>
+    sales
+      .filter((s) => s.status === status)
+      .reduce((total, s) => total.plus(new Prisma.Decimal(s.amount)), new Prisma.Decimal(0))
+      .toFixed(2);
+  return { sales, chargedTotal: suma("completed"), canceledTotal: suma("canceled") };
 }
 
 /** Con el módulo y el interruptor apagado, la cuenta no se abre (F9-RESTO-06, decisión 1). */
