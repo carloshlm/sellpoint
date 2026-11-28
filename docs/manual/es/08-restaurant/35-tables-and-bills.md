@@ -125,6 +125,8 @@ Debajo de cada renglón pendiente están **Corregir** y **Anular**:
 
 Un renglón **Por cobrar** ya va en una cuenta que espera la caja, y uno
 **Cobrado** ya se pagó: los dos se ven, pero ya no se corrigen ni se anulan.
+Para corregir uno **Por cobrar**, rehaz su cuenta (más abajo, «Las cuentas por
+cobrar»).
 
 ### Cambiar de mesa y cancelar la cuenta
 
@@ -137,6 +139,47 @@ Un renglón **Por cobrar** ya va en una cuenta que espera la caja, y uno
   cancelan. Si ya se cobró una parte, no se puede cancelar: el aviso lo dice.
 
 ![Las mesas libres a las que se puede pasar la cuenta](screen:restaurant-order-move)
+
+## Pedir la cuenta
+
+Cuando la mesa pide la cuenta, presiona **Pedir la cuenta**, debajo del total,
+y elige cómo se cobra:
+
+- **Una sola cuenta**: todo lo pendiente va en una.
+- **Una por persona**: sale una cuenta por cada persona que tiene algo
+  pendiente. Si hay algo **Para compartir**, elige en **Lo compartido se cobra
+  a…** a qué persona se le suma. Esta forma aparece solo si se pidió algo a
+  nombre de una persona.
+- **Armar las cuentas**: para dividir como diga la mesa. En cada renglón,
+  elige en **Va en** la cuenta a la que va y, si ayuda a entregarla, escribe el
+  **Nombre de la cuenta** («Ana», «Los de la ventana»). **Agregar cuenta** suma
+  otra, hasta 12. Mientras quede un renglón **Sin cuenta** no se puede pedir:
+  el aviso dice cuántos faltan. Una cuenta a la que no le tocó ningún renglón
+  no se pide.
+
+![Una cuenta por persona, con lo compartido sumado a una](screen:restaurant-split)
+
+Presiona **Pedir la cuenta**. Cada cuenta sale como una cotización con su
+folio (`COT-000123`), y el aviso dice con cuál se cobra en la caja: **Lista para
+cobrar en caja con el folio …**. En el salón, la mesa pasa a **Por cobrar**.
+
+### Las cuentas por cobrar
+
+Arriba de lo pedido aparecen las **Cuentas por cobrar**: cada una con su número
+(**Cuenta 2 de 3**; si es una sola, solo **Cuenta**), su nombre si lo tiene, su
+folio, su total y si está **Por cobrar** o **Cobrada**. En las que están por
+cobrar:
+
+- **Imprimir cuenta** saca el papel de esa cuenta para llevarlo a la mesa.
+- **Cobrar** abre **Venta** con ese folio, como si lo hubieras escaneado
+  (capítulo 9, «Cotizaciones»). Lo ve quien tiene **Vender en caja**.
+- **Rehacer** deshace esa cuenta: su cotización se cancela y sus renglones
+  vuelven a estar pendientes, para corregirlos o dividir de otra forma. Una
+  cuenta **Cobrada** ya no se rehace.
+
+Lo que se pide después de pedir la cuenta queda pendiente y entra la siguiente
+vez que la pidas. Cuando la caja cobra la última cuenta y ya no queda nada
+pendiente, la cuenta de la mesa se cierra y la mesa vuelve a estar **Libre**.
 
 ## Configurar las mesas
 

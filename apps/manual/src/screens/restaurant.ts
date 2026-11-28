@@ -106,6 +106,23 @@ export const RESTAURANT: Screen[] = [
     target: (page) => [page.getByRole("dialog")],
   },
   {
+    id: "restaurant-split",
+    chapter: "08-restaurant/35-tables-and-bills.md",
+    as: "cashier",
+    path: "/restaurant/tables",
+    viewport: PHONE,
+    // Se elige «Una por persona» para ver a quién se suma lo compartido; no se
+    // pide la cuenta (cada cuenta pedida gastaría un folio de cotización).
+    prepare: async (page) => {
+      await mesa3(page);
+      await page.getByRole("button", { name: "Pedir la cuenta" }).click();
+      const dialogo = page.getByRole("dialog");
+      await dialogo.getByRole("button", { name: "Una por persona" }).click();
+      await dialogo.getByLabel("Lo compartido se cobra a…", { exact: true }).waitFor();
+    },
+    target: (page) => [page.getByRole("dialog")],
+  },
+  {
     id: "restaurant-setup",
     chapter: "08-restaurant/35-tables-and-bills.md",
     as: "owner",

@@ -177,6 +177,49 @@
       "confirm": "Cancel tab",
       "keep": "Keep tab",
       "failed": "We couldn't cancel the tab."
+    },
+    "split": {
+      "open": "Ask for the bill",
+      "title": "Ask for the bill",
+      "how": "How is it paid?",
+      "mode": {
+        "single": "One bill",
+        "by_seat": "One per guest",
+        "custom": "Build the bills"
+      },
+      "singleHint": "Everything pending goes on one bill.",
+      "bySeatHint_one": "That's 1 bill: for the only guest with something pending.",
+      "bySeatHint": "That's {{count}} bills: one for each guest with something pending.",
+      "sharedTo": "Shared items go on…",
+      "customHint": "Choose which bill each line goes on. Name a bill if it helps hand it out: “Ana”, “By the window”.",
+      "checkName": "Bill {{n}}",
+      "checkLabel": "Name of bill {{n}}",
+      "checkLabelPlaceholder": "Optional",
+      "removeCheck": "Remove bill {{n}}",
+      "addCheck": "Add bill",
+      "goesIn": "Goes on",
+      "noCheck": "No bill",
+      "unassigned_one": "1 line has no bill: assign it to ask for the bill.",
+      "unassigned": "{{count}} lines have no bill: assign them all to ask for the bill.",
+      "submit": "Ask for the bill",
+      "failed": "We couldn't ask for the bill."
+    },
+    "checks": {
+      "title": "Bills to pay",
+      "single": "Bill",
+      "numbered": "Bill {{n}} of {{m}}",
+      "status": {
+        "pending": "Awaiting payment",
+        "charged": "Paid",
+        "canceled": "Canceled"
+      },
+      "print": "Print bill",
+      "printFailed": "We couldn't print the bill. Try again.",
+      "charge": "Charge",
+      "undo": "Redo",
+      "undoFailed": "We couldn't redo the bill.",
+      "ready_one": "Ready to charge at the register with folio {{folios}}.",
+      "ready": "Ready to charge at the register with folios {{folios}}."
     }
   },
   "settings": {

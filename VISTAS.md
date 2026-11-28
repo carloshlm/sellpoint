@@ -2346,6 +2346,9 @@ al paso 1 con un tipo de mesas encuentra lo que guardó.
 │ Mesa 3                             │   1440: la cuenta a la izquierda y «Pedir» a la derecha
 │ CTA-000001 · 3 personas · Abierta a las 13:05
 │ [Cambiar de mesa] [Cancelar cuenta]│
+│ Cuentas por cobrar                 │
+│ │ Cuenta 1 de 2 · Ana   $100.00 [Por cobrar] │
+│ │ COT-000101 [Imprimir cuenta][Cobrar][Rehacer] │
 │ Persona 1                  $100.00 │
 │ │ 1 × Molletes con queso — Pieza $65.00 │
 │ │ Corregir  Anular                 │
@@ -2354,6 +2357,7 @@ al paso 1 con un tipo de mesas encuentra lo que guardó.
 │ │ 1 × Agua natural 1 L — Pieza   $14.00 │
 │ Total estimado             $244.00 │
 │ Con los precios de hoy. Lo que se cobra es lo que diga el ticket de la caja.
+│ [Pedir la cuenta]                  │
 │ ┌ Pedir ─────────────────────────┐ │
 │ │ ¿Para quién? [Persona 1][Persona 2][Persona 3][Para compartir]
 │ │ Buscar producto o servicio [   ] │
@@ -2373,6 +2377,8 @@ al paso 1 con un tipo de mesas encuentra lo que guardó.
 | **Total estimado** | `estimatedTotal` con la leyenda; en un negocio que cobra el impuesto aparte (`taxMode: "excluded"`), también los impuestos estimados. | Es un estimado con los precios de hoy: lo cobrado lo dice la caja (invariante 4). |
 | **Corregir / Anular** (`order-line.tsx`) | Bajo cada renglón PENDIENTE (cuenta abierta y `restaurant:attend`). «Corregir» abre en el renglón cantidad (−/+), «Para quién» y nota; «Guardar» manda SOLO lo que cambió (`PATCH …/lines/:lineId`; nota vacía = `null`). «Anular» es un `ConfirmDialog` con «Motivo» obligatorio (`POST …/lines/:lineId/void`). | Lo «Por cobrar», lo «Cobrado» y lo «Anulado» no ofrecen nada (invariante 5). Un 409 (`line_in_pending_check`, `line_already_charged`…) se ve en el renglón con su mensaje y el formulario sigue abierto. |
 | **Cambiar de mesa / Cancelar cuenta** (`order-actions.tsx`) | «Cambiar de mesa» abre un `Dialog` con las mesas LIBRES y activas de la sucursal de la cuenta (`GET /restaurant/tables?warehouseId=&active=true`, sin la suya); tocar una manda `POST …/move` y avisa «La cuenta pasó a …». «Cancelar cuenta» es un `ConfirmDialog` con «Motivo» obligatorio (`POST …/cancel`). | 409 `table_busy` u `order_has_charges`: su mensaje dentro del diálogo. Cancelada, la cuenta queda con su `Badge`, su motivo y sin acciones. |
+| **Pedir la cuenta** (`split-dialog.tsx`, `Dialog`) | Bajo el total, con renglones pendientes. Tres formas: «Una sola cuenta» (`{ mode: "single" }`), «Una por persona» (solo si algo pendiente va a nombre de una persona; con algo para compartir, «Lo compartido se cobra a…» entre las personas con pendientes → `sharedToSeat`) y «Armar las cuentas» (cada renglón «Va en» una cuenta, «Nombre de la cuenta N» opcional, «Agregar cuenta» hasta 12; las cuentas sin renglones no viajan). | `POST /restaurant/orders/:id/checks`. «Armar» no deja confirmar mientras `findCustomSplitProblem` diga `unassigned_lines` («Queda 1 renglón sin cuenta…»). Al terminar: «Lista para cobrar en caja con el folio …» (o «Listas … con los folios … y …») con los folios nuevos. Un 4xx, su mensaje dentro del diálogo. |
+| **Cuentas por cobrar** (`order-checks.tsx`) | Las cuentas a pagar vivas (las canceladas, rehechas, no se listan): «Cuenta N de M» (M = el número más alto entre las vivas, como el papel; con una sola, «Cuenta»), su nombre, folio, total y `Badge` («Por cobrar» / «Cobrada»). | Solo las pendientes: «Imprimir cuenta» (`GET /restaurant/checks/:id/ticket?width=` → `imprimirPdf`, F9-RESTO-17; `restaurant:attend`), «Cobrar» (`posFolioLink(folio)` → `/pos?folio=…`, solo con `pos:sell`) y «Rehacer» (`DELETE …/checks/:checkId`, `restaurant:attend`); el 409 `check_already_charged`, en la fila. |
 | **Pedir** (`order-round.tsx`, `<Card>`) | «¿Para quién?» (la persona de lo que se agrega; sin «por persona», no existe), el buscador de la caja (`useLookup` en la sucursal de la mesa, 300 ms de espera, solo productos y servicios) y la ronda: cantidad con «−» y «+», presentación (si hay más de una), «Para quién», «Nota para la cocina» (hasta 140) y «Quitar». | «Agregar a la cuenta» manda la ronda en UN `POST /restaurant/orders/:id/lines` (hasta 50 renglones). Un 4xx (p. ej. 422 `restaurant.not_enough_stock`, que nombra el componente) se muestra con su mensaje y la ronda se queda. Solo con la cuenta abierta, `restaurant:attend` y escritura del plan; buscar pide además `pos:sell`. |
 
 ## Apéndice — Documentos Relacionados

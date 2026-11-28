@@ -4,9 +4,12 @@ import {
   type RestaurantSeatGroup,
 } from "@sellpoint/shared";
 import { Link } from "@tanstack/react-router";
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Money } from "@/components/common/money";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { SuccessNotice } from "@/components/ui/success-notice";
 import { apiErrorMessage } from "@/lib/api-error-message";
 import { usePermissions } from "@/lib/auth/permissions";
 import { usePlan } from "@/lib/billing/use-plan";
@@ -14,14 +17,17 @@ import { formatBusinessTime } from "@/lib/inventory/format-date";
 import { useRestaurantOrder, useRestaurantSettings } from "@/lib/restaurant/hooks";
 import { useAuthStore } from "@/stores/auth.store";
 import { OrderActions } from "./order-actions";
+import { OrderChecks } from "./order-checks";
 import { OrderLineItem } from "./order-line";
 import { OrderRound } from "./order-round";
+import { SplitDialog } from "./split-dialog";
 import { FLOOR_REFRESH_MS } from "./tables-floor";
 
 /**
- * F9-RESTO-23/24 — la cuenta de una mesa: lo que se pidió, por persona, pedir
- * más, corregir y anular renglones, cambiarla de mesa y cancelarla. Pensada
- * primero para el celular del mesero.
+ * F9-RESTO-23 a 25 — la cuenta de una mesa: lo que se pidió, por persona, pedir
+ * más, corregir y anular renglones, cambiarla de mesa, cancelarla y pedir la
+ * cuenta (con la lista de cuentas por cobrar). Pensada primero para el celular
+ * del mesero.
  *
  * Los renglones van por persona («Persona 1») y al final lo de compartir;
  * con «Llevar la cuenta por persona» apagado (y sin renglones con persona),
@@ -93,6 +99,13 @@ function OrderView({
   // «por persona» después: lo que ya se pidió sigue diciendo a quién va.
   const porPersona = useSeats || order.seats.some((group) => group.seat !== null);
   const hayRenglones = order.seats.some((group) => group.lines.length > 0);
+  const hayPendientes = order.seats.some((group) =>
+    group.lines.some((line) => line.state === "pending"),
+  );
+  const [splitting, setSplitting] = useState(false);
+  /** Los folios de las cuentas recién pedidas: «Lista para cobrar en caja con el folio …». */
+  const [listos, setListos] = useState<string[]>([]);
+  const folios = new Intl.ListFormat(i18n.language, { type: "conjunction" }).format(listos);
 
   return (
     <div className="flex flex-col gap-4">
@@ -127,6 +140,13 @@ function OrderView({
 
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,26rem)] lg:items-start">
         <div className="flex flex-col gap-4">
+          {listos.length > 0 && (
+            <SuccessNotice>
+              {t("restaurant.order.checks.ready", { count: listos.length, folios })}
+            </SuccessNotice>
+          )}
+          <OrderChecks order={order} canAttend={canAttend} />
+
           {hayRenglones ? (
             order.seats.map((group) => (
               <SeatGroup
@@ -161,12 +181,33 @@ function OrderView({
             )}
             <p className="text-muted-foreground text-xs">{t("restaurant.order.total.legend")}</p>
           </div>
+
+          {canAttend && hayPendientes && (
+            <Button
+              type="button"
+              className="h-11 self-stretch sm:self-start"
+              onClick={() => setSplitting(true)}
+            >
+              {t("restaurant.order.split.open")}
+            </Button>
+          )}
         </div>
 
         {/* En el celular, «Pedir» va debajo de lo que ya se pidió; en una
             pantalla ancha, a un lado. */}
         {canAttend && settingsReady && <OrderRound order={order} useSeats={useSeats} />}
       </div>
+
+      {splitting && (
+        <SplitDialog
+          order={order}
+          onClose={() => setSplitting(false)}
+          onSplit={(nuevos) => {
+            setSplitting(false);
+            setListos(nuevos);
+          }}
+        />
+      )}
     </div>
   );
 }

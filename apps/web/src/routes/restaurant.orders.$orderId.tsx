@@ -13,7 +13,7 @@ export const Route = createFileRoute("/restaurant/orders/$orderId")({
 /**
  * F9-RESTO-19 — la cuenta de una mesa. El salón entra aquí al abrir una mesa
  * o al tocar una ocupada. Verla es `restaurant:read`; lo que la cambia,
- * `restaurant:attend` (`OrderScreen`, F9-RESTO-23).
+ * `restaurant:attend` (`OrderScreen`, F9-RESTO-23 a 25).
  */
 function RestaurantOrderPage() {
   return (

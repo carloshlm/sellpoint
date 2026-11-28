@@ -177,6 +177,49 @@
       "confirm": "Cancelar cuenta",
       "keep": "No cancelar",
       "failed": "No pudimos cancelar la cuenta."
+    },
+    "split": {
+      "open": "Pedir la cuenta",
+      "title": "Pedir la cuenta",
+      "how": "¿Cómo se cobra?",
+      "mode": {
+        "single": "Una sola cuenta",
+        "by_seat": "Una por persona",
+        "custom": "Armar las cuentas"
+      },
+      "singleHint": "Todo lo pendiente va en una sola cuenta.",
+      "bySeatHint_one": "Sale 1 cuenta: la de la única persona con algo pendiente.",
+      "bySeatHint": "Salen {{count}} cuentas: una por cada persona con algo pendiente.",
+      "sharedTo": "Lo compartido se cobra a…",
+      "customHint": "Elige en qué cuenta va cada renglón. Ponle nombre a una cuenta si ayuda a entregarla: «Ana», «Los de la ventana».",
+      "checkName": "Cuenta {{n}}",
+      "checkLabel": "Nombre de la cuenta {{n}}",
+      "checkLabelPlaceholder": "Opcional",
+      "removeCheck": "Quitar la cuenta {{n}}",
+      "addCheck": "Agregar cuenta",
+      "goesIn": "Va en",
+      "noCheck": "Sin cuenta",
+      "unassigned_one": "Queda 1 renglón sin cuenta: asígnalo para pedir la cuenta.",
+      "unassigned": "Quedan {{count}} renglones sin cuenta: asígnalos todos para pedir la cuenta.",
+      "submit": "Pedir la cuenta",
+      "failed": "No pudimos pedir la cuenta."
+    },
+    "checks": {
+      "title": "Cuentas por cobrar",
+      "single": "Cuenta",
+      "numbered": "Cuenta {{n}} de {{m}}",
+      "status": {
+        "pending": "Por cobrar",
+        "charged": "Cobrada",
+        "canceled": "Cancelada"
+      },
+      "print": "Imprimir cuenta",
+      "printFailed": "No pudimos imprimir la cuenta. Vuelve a intentarlo.",
+      "charge": "Cobrar",
+      "undo": "Rehacer",
+      "undoFailed": "No pudimos rehacer la cuenta.",
+      "ready_one": "Lista para cobrar en caja con el folio {{folios}}.",
+      "ready": "Listas para cobrar en caja con los folios {{folios}}."
     }
   },
   "settings": {
