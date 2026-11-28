@@ -10,6 +10,7 @@ import { CurrentUser } from "../auth/decorators/current-user.decorator";
 import { RequirePermissions } from "../auth/decorators/require-permissions.decorator";
 import type { AuthUser } from "../auth/types/auth-user";
 import { RequiresModule } from "../billing/decorators/requires-module.decorator";
+import { ChecksService } from "./checks.service";
 import {
   type ListOrdersQuery,
   listOrdersQuerySchema,
@@ -21,6 +22,8 @@ import {
   orderRoundSchema,
   type ReasonDto,
   reasonSchema,
+  type SplitDto,
+  splitSchema,
   type UpdateOrderLineDto,
   updateOrderLineSchema,
 } from "./dto/orders.dto";
@@ -28,12 +31,12 @@ import { OrderLinesService } from "./order-lines.service";
 import { OrdersService } from "./orders.service";
 
 /**
- * F9-RESTO-09 a 13 — la cuenta abierta de una mesa.
+ * F9-RESTO-09 a 15 — la cuenta abierta de una mesa y sus cuentas a pagar.
  *
  * `@RequiresModule("restaurant")` a nivel de clase: sin el módulo responde
  * 402 también al leer (ley 5, invariante 8). Leer la cuenta es
- * `restaurant:read`; abrirla, pedir, corregir, cambiar de mesa y cancelar es
- * `restaurant:attend`, que el Cajero tiene (quien cobra es quien atiende,
+ * `restaurant:read`; abrirla, pedir, corregir, cambiar de mesa, cancelar y
+ * pedir la cuenta es `restaurant:attend`, que el Cajero tiene (quien cobra es quien atiende,
  * decisión 2 de Carlos). El interruptor apagado lo cuida el servicio al
  * ABRIR (409 `restaurant.not_enabled`).
  */
@@ -44,6 +47,7 @@ export class OrdersController {
   constructor(
     private readonly orders: OrdersService,
     private readonly lines: OrderLinesService,
+    private readonly checks: ChecksService,
   ) {}
 
   @Get()
@@ -143,6 +147,22 @@ export class OrdersController {
     @Req() request: Request,
   ): Promise<RestaurantOrderDetail> {
     return this.orders.cancel(user, scope, id, dto, metaDe(request));
+  }
+
+  /**
+   * F9-RESTO-14 — pedir la cuenta: una cotización por cada cuenta a pagar,
+   * que la caja cobra por su folio. Responde el detalle con sus cuentas.
+   */
+  @Post(":id/checks")
+  @RequirePermissions("restaurant:attend")
+  split(
+    @UuidParam("id") id: string,
+    @Body(new ZodValidationPipe(splitSchema, "restaurant.invalid_body")) dto: SplitDto,
+    @CurrentUser() user: AuthUser,
+    @CurrentUserScope() scope: UserScope,
+    @Req() request: Request,
+  ): Promise<RestaurantOrderDetail> {
+    return this.checks.split(user, scope, id, dto, metaDe(request));
   }
 }
 

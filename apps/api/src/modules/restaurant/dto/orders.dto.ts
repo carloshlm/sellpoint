@@ -5,12 +5,13 @@ import {
   restaurantOrderOpenSchema,
   restaurantOrderRoundSchema,
   restaurantReasonSchema,
+  restaurantSplitSchema,
 } from "@sellpoint/shared";
 import { z } from "zod";
 import { idField } from "../../../common/http/id-field";
 
 /**
- * F9-RESTO-09 a 13 — los cuerpos de la cuenta abierta. El contrato vive en
+ * F9-RESTO-09 a 14 — los cuerpos de la cuenta abierta. El contrato vive en
  * shared (`restaurant.ts`) porque la pantalla de la cuenta arma los mismos
  * cuerpos; aquí solo se les da nombre del lado del API.
  */
@@ -19,6 +20,8 @@ export const orderRoundSchema = restaurantOrderRoundSchema;
 export const updateOrderLineSchema = restaurantOrderLineUpdateSchema;
 export const reasonSchema = restaurantReasonSchema;
 export const moveOrderSchema = restaurantOrderMoveSchema;
+/** F9-RESTO-14 — pedir la cuenta: una sola, por comensal o armada a mano. */
+export const splitSchema = restaurantSplitSchema;
 
 /** Cuántas cuentas trae una página de la lista, como mucho. */
 export const ORDERS_PAGE_MAX = 100;
@@ -42,4 +45,5 @@ export type OrderRoundDto = z.infer<typeof orderRoundSchema>;
 export type UpdateOrderLineDto = z.infer<typeof updateOrderLineSchema>;
 export type ReasonDto = z.infer<typeof reasonSchema>;
 export type MoveOrderDto = z.infer<typeof moveOrderSchema>;
+export type SplitDto = z.infer<typeof splitSchema>;
 export type ListOrdersQuery = z.infer<typeof listOrdersQuerySchema>;

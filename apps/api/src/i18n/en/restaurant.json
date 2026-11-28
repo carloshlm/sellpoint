@@ -26,5 +26,7 @@
   "void_reason_required": "Explain why the line is being voided.",
   "table_other_warehouse": "A tab can only move to a table at the same store.",
   "cancel_reason_required": "Explain why the tab is being canceled.",
-  "order_has_charges": "Part of this tab has already been paid: it can't be canceled. If needed, cancel the sale at the register."
+  "order_has_charges": "Part of this tab has already been paid: it can't be canceled. If needed, cancel the sale at the register.",
+  "no_pending_lines": "There's nothing left to bill on this tab.",
+  "too_many_checks": "A tab can be split into {max} bills at most."
 }

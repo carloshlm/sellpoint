@@ -1,0 +1,402 @@
+import {
+  entitlementsDePruebas,
+  negocioConSalon,
+  type Producto,
+  prismaDePruebas,
+  producto,
+  quotesDePruebas,
+  type Salon,
+  servicio,
+  TODAS,
+} from "../../../test/support/restaurant-scenario";
+import type { PrismaService } from "../../infrastructure/prisma/prisma.service";
+import { AuditService } from "../audit/audit.service";
+import { ChecksService } from "./checks.service";
+import { openOrderSchema, orderRoundSchema, splitSchema } from "./dto/orders.dto";
+import { OrderLinesService } from "./order-lines.service";
+import { OrdersService } from "./orders.service";
+import { RestaurantSettingsService } from "./settings.service";
+
+/**
+ * Integration (Postgres real) — F9-RESTO-14: pedir la cuenta.
+ *
+ * Lo que fija:
+ *  - `single` emite UNA cotización `COT-` con todo lo pendiente, cuyo total es
+ *    la suma; `by_seat` una por persona, con lo compartido en la que se
+ *    indicó; `custom` las que se armaron, con su etiqueta;
+ *  - cada cotización lleva el origen del módulo (`restaurant`, la cuenta a
+ *    pagar) y cada renglón el suyo (el renglón de la cuenta abierta), y el
+ *    canal de mesa de la configuración; los renglones quedan con su cuenta;
+ *  - lo compartido sin destino, o un renglón que la división deja fuera →
+ *    422 `restaurant.unassigned_lines`; sin pendientes → 422;
+ *  - un producto que se agotó → el 422 de la caja, y NO se crea ninguna
+ *    cotización ni se gasta folio;
+ *  - lo que puede fallar va ANTES de tomar el candado de la serie `quote`.
+ */
+describe("ChecksService: pedir la cuenta (F9-RESTO-14)", () => {
+  let prisma: PrismaService;
+  let orders: OrdersService;
+  let lines: OrderLinesService;
+  let checks: ChecksService;
+  let settings: RestaurantSettingsService;
+
+  const META = { ip: "127.0.0.1", userAgent: "jest" };
+
+  interface Menu {
+    tacos: Producto;
+    agua: Producto;
+    descorche: string;
+  }
+
+  const menuDe = async (salon: Salon): Promise<Menu> => ({
+    tacos: await producto(prisma, salon, { name: "Tacos", price: 89.5, stock: 100 }),
+    agua: await producto(prisma, salon, { name: "Agua", price: 35, stock: 100 }),
+    descorche: await servicio(prisma, salon, { name: "Descorche", price: 150 }),
+  });
+
+  const abrir = (salon: Salon, tableId: string, guests = 4) =>
+    orders.open(salon.duena, TODAS, openOrderSchema.parse({ tableId, guests }));
+  const pedir = (salon: Salon, orderId: string, ronda: unknown) =>
+    lines.addRound(salon.duena, TODAS, orderId, orderRoundSchema.parse(ronda));
+  const dividir = (salon: Salon, orderId: string, division: unknown) =>
+    checks.split(salon.duena, TODAS, orderId, splitSchema.parse(division), META);
+
+  /** Un canal «En mesa» del negocio, puesto como canal de mesa de la configuración. */
+  const canalDeMesa = async (salon: Salon): Promise<string> => {
+    const canal = await prisma.withTenantContext(salon.tenantId, (tx) =>
+      tx.saleChannel.create({
+        data: { tenantId: salon.tenantId, name: "En mesa", kind: "dine_in" },
+        select: { id: true },
+      }),
+    );
+    await settings.update(salon.duena, { dineInChannelId: canal.id }, META);
+    return canal.id;
+  };
+
+  const cotizacionesDe = (salon: Salon) =>
+    prisma.withTenantContext(salon.tenantId, (tx) =>
+      tx.quote.findMany({
+        where: { tenantId: salon.tenantId },
+        orderBy: { folio: "asc" },
+        include: { lines: { orderBy: { lineNo: "asc" } } },
+      }),
+    );
+
+  const cuentasAPagarDe = (salon: Salon, orderId: string) =>
+    prisma.withTenantContext(salon.tenantId, (tx) =>
+      tx.restaurantCheck.findMany({ where: { orderId }, orderBy: { checkNo: "asc" } }),
+    );
+
+  const renglonesDe = (salon: Salon, orderId: string) =>
+    prisma.withTenantContext(salon.tenantId, (tx) =>
+      tx.restaurantOrderLine.findMany({
+        where: { orderId },
+        orderBy: { lineNo: "asc" },
+        select: { id: true, lineNo: true, seat: true, checkId: true },
+      }),
+    );
+
+  /** El error que lanzó una promesa, para revisar su estado y su cuerpo. */
+  const rechazo = async (promesa: Promise<unknown>) => {
+    try {
+      await promesa;
+    } catch (error) {
+      return error as { status: number; response: Record<string, unknown> };
+    }
+    throw new Error("se esperaba un rechazo");
+  };
+
+  beforeAll(async () => {
+    prisma = await prismaDePruebas();
+    const audit = new AuditService();
+    const quotes = quotesDePruebas(prisma);
+    settings = new RestaurantSettingsService(prisma, audit);
+    orders = new OrdersService(prisma, entitlementsDePruebas(), audit);
+    lines = new OrderLinesService(prisma, quotes, entitlementsDePruebas());
+    checks = new ChecksService(prisma, quotes, settings, entitlementsDePruebas(), audit);
+  });
+
+  afterAll(async () => {
+    await prisma.onModuleDestroy();
+  });
+
+  it("single: UNA cotización del módulo con todo lo pendiente, el total es la suma y lleva el canal de mesa", async () => {
+    const salon = await negocioConSalon(prisma);
+    const menu = await menuDe(salon);
+    const canal = await canalDeMesa(salon);
+    const cuenta = await abrir(salon, salon.mesas[0]);
+    await pedir(salon, cuenta.id, {
+      lines: [
+        { productId: menu.tacos.productId, quantity: 2, seat: 1 },
+        { productId: menu.agua.productId, quantity: 1, seat: 2 },
+        { serviceId: menu.descorche, quantity: 1 },
+      ],
+    });
+
+    const detalle = await dividir(salon, cuenta.id, { mode: "single" });
+
+    expect(detalle.checks).toEqual([
+      expect.objectContaining({
+        checkNo: 1,
+        label: null,
+        folio: "COT-000001",
+        status: "pending",
+        total: "364.00",
+        saleId: null,
+      }),
+    ]);
+    const [check] = await cuentasAPagarDe(salon, cuenta.id);
+    const [cotizacion] = await cotizacionesDe(salon);
+    expect(cotizacion).toMatchObject({
+      folio: "COT-000001",
+      status: "open",
+      warehouseId: salon.centro,
+      sourceModule: "restaurant",
+      sourceRef: check?.id,
+      channelId: canal,
+    });
+    expect(cotizacion?.total.toFixed(2)).toBe("364.00");
+    expect(check?.quoteId).toBe(cotizacion?.id);
+
+    const renglones = await renglonesDe(salon, cuenta.id);
+    expect(cotizacion?.lines.map((l) => [l.kind, l.sourceModule, l.sourceRef])).toEqual(
+      renglones.map((r, i) => [i === 2 ? "service" : "product", "restaurant", r.id]),
+    );
+    expect(cotizacion?.lines.map((l) => [l.quantity.toString(), l.lineTotal.toFixed(2)])).toEqual([
+      ["2", "179.00"],
+      ["1", "35.00"],
+      ["1", "150.00"],
+    ]);
+    // Los renglones quedan con su cuenta a pagar y ya esperan la caja.
+    expect(renglones.map((r) => r.checkId)).toEqual([check?.id, check?.id, check?.id]);
+    expect(detalle.seats.flatMap((g) => g.lines.map((l) => l.state))).toEqual([
+      "billing",
+      "billing",
+      "billing",
+    ]);
+  });
+
+  it("by_seat: una cuenta por persona y lo compartido en la que se indicó", async () => {
+    const salon = await negocioConSalon(prisma);
+    const menu = await menuDe(salon);
+    const cuenta = await abrir(salon, salon.mesas[0], 3);
+    await pedir(salon, cuenta.id, {
+      lines: [
+        { productId: menu.tacos.productId, quantity: 1, seat: 1 },
+        { productId: menu.agua.productId, quantity: 1, seat: 2 },
+        { productId: menu.tacos.productId, quantity: 2, seat: 3 },
+        { serviceId: menu.descorche, quantity: 1, seat: null },
+      ],
+    });
+
+    const detalle = await dividir(salon, cuenta.id, { mode: "by_seat", sharedToSeat: 2 });
+
+    expect(detalle.checks.map((c) => [c.checkNo, c.folio, c.total])).toEqual([
+      [1, "COT-000001", "89.50"],
+      [2, "COT-000002", "185.00"],
+      [3, "COT-000003", "179.00"],
+    ]);
+    const renglones = await renglonesDe(salon, cuenta.id);
+    const porCuenta = new Map(detalle.checks.map((c) => [c.id, c.checkNo]));
+    expect(renglones.map((r) => [r.seat, porCuenta.get(r.checkId ?? "")])).toEqual([
+      [1, 1],
+      [2, 2],
+      [3, 3],
+      // Lo compartido fue a la persona 2.
+      [null, 2],
+    ]);
+    expect((await cotizacionesDe(salon)).map((q) => q.lines.length)).toEqual([1, 2, 1]);
+    // Sin canal de mesa configurado, la cotización no lleva canal.
+    expect((await cotizacionesDe(salon)).map((q) => q.channelId)).toEqual([null, null, null]);
+  });
+
+  it("by_seat con algo compartido y sin a quién cobrárselo → 422 restaurant.unassigned_lines y ninguna cotización", async () => {
+    const salon = await negocioConSalon(prisma);
+    const menu = await menuDe(salon);
+    const cuenta = await abrir(salon, salon.mesas[0], 2);
+    await pedir(salon, cuenta.id, {
+      lines: [
+        { productId: menu.tacos.productId, quantity: 1, seat: 1 },
+        { serviceId: menu.descorche, quantity: 1 },
+      ],
+    });
+    const compartido = (await renglonesDe(salon, cuenta.id))[1]?.id;
+
+    const error = await rechazo(dividir(salon, cuenta.id, { mode: "by_seat" }));
+
+    expect(error.status).toBe(422);
+    expect(error.response).toMatchObject({
+      message: "restaurant.unassigned_lines",
+      lineIds: [compartido],
+    });
+    expect(await cotizacionesDe(salon)).toEqual([]);
+    // Lo compartido tampoco va a una persona que no está en la mesa.
+    await expect(
+      dividir(salon, cuenta.id, { mode: "by_seat", sharedToSeat: 3 }),
+    ).rejects.toMatchObject({ status: 422, response: { message: "restaurant.seat_out_of_range" } });
+  });
+
+  it("custom: las cuentas armadas a mano con su etiqueta; dejar un renglón fuera → 422", async () => {
+    const salon = await negocioConSalon(prisma);
+    const menu = await menuDe(salon);
+    const cuenta = await abrir(salon, salon.mesas[0]);
+    await pedir(salon, cuenta.id, {
+      lines: [
+        { productId: menu.tacos.productId, quantity: 1 },
+        { productId: menu.agua.productId, quantity: 1 },
+        { serviceId: menu.descorche, quantity: 1 },
+      ],
+    });
+    const [r1, r2, r3] = (await renglonesDe(salon, cuenta.id)).map((r) => r.id);
+
+    const fuera = await rechazo(
+      dividir(salon, cuenta.id, {
+        mode: "custom",
+        checks: [{ lineIds: [r1] }, { lineIds: [r2] }],
+      }),
+    );
+    expect(fuera.status).toBe(422);
+    expect(fuera.response).toMatchObject({ message: "restaurant.unassigned_lines", lineIds: [r3] });
+    expect(await cotizacionesDe(salon)).toEqual([]);
+
+    const detalle = await dividir(salon, cuenta.id, {
+      mode: "custom",
+      checks: [{ label: "Ana", lineIds: [r3, r1] }, { lineIds: [r2] }],
+    });
+    expect(detalle.checks.map((c) => [c.checkNo, c.label, c.total])).toEqual([
+      [1, "Ana", "239.50"],
+      [2, null, "35.00"],
+    ]);
+  });
+
+  it("un producto que se agotó → el 422 de la caja con su renglón, ninguna cotización y ningún folio gastado", async () => {
+    const salon = await negocioConSalon(prisma);
+    const menu = await menuDe(salon);
+    const cuenta = await abrir(salon, salon.mesas[0]);
+    await pedir(salon, cuenta.id, {
+      lines: [
+        { productId: menu.tacos.productId, quantity: 1, seat: 1 },
+        { productId: menu.agua.productId, quantity: 1, seat: 2 },
+      ],
+    });
+    const agua = (await renglonesDe(salon, cuenta.id))[1]?.id;
+    await prisma.withTenantContext(salon.tenantId, (tx) =>
+      tx.stockByWarehouse.updateMany({
+        where: { productId: menu.agua.productId, warehouseId: salon.centro },
+        data: { quantity: 0 },
+      }),
+    );
+
+    const error = await rechazo(dividir(salon, cuenta.id, { mode: "by_seat" }));
+
+    expect(error.status).toBe(422);
+    expect(error.response).toMatchObject({ message: "pos.product_not_available", lineId: agua });
+    expect(await cotizacionesDe(salon)).toEqual([]);
+    expect(await cuentasAPagarDe(salon, cuenta.id)).toEqual([]);
+    expect((await renglonesDe(salon, cuenta.id)).map((r) => r.checkId)).toEqual([null, null]);
+
+    // Repuesta el agua, la división toma el PRIMER folio: el rechazo no gastó ninguno.
+    await prisma.withTenantContext(salon.tenantId, (tx) =>
+      tx.stockByWarehouse.updateMany({
+        where: { productId: menu.agua.productId, warehouseId: salon.centro },
+        data: { quantity: 10 },
+      }),
+    );
+    const detalle = await dividir(salon, cuenta.id, { mode: "by_seat" });
+    expect(detalle.checks.map((c) => c.folio)).toEqual(["COT-000001", "COT-000002"]);
+  });
+
+  it("sin renglones pendientes → 422 restaurant.no_pending_lines", async () => {
+    const salon = await negocioConSalon(prisma);
+    const menu = await menuDe(salon);
+    const cuenta = await abrir(salon, salon.mesas[0]);
+
+    await expect(dividir(salon, cuenta.id, { mode: "single" })).rejects.toMatchObject({
+      status: 422,
+      response: { message: "restaurant.no_pending_lines" },
+    });
+
+    // Lo que ya va en una cuenta a pagar tampoco está pendiente.
+    await pedir(salon, cuenta.id, { lines: [{ productId: menu.tacos.productId, quantity: 1 }] });
+    await dividir(salon, cuenta.id, { mode: "single" });
+    await expect(dividir(salon, cuenta.id, { mode: "single" })).rejects.toMatchObject({
+      status: 422,
+      response: { message: "restaurant.no_pending_lines" },
+    });
+  });
+
+  it("lo pedido después de dividir entra en la siguiente división, con el número siguiente", async () => {
+    const salon = await negocioConSalon(prisma);
+    const menu = await menuDe(salon);
+    const cuenta = await abrir(salon, salon.mesas[0]);
+    await pedir(salon, cuenta.id, { lines: [{ productId: menu.tacos.productId, quantity: 1 }] });
+    await dividir(salon, cuenta.id, { mode: "single" });
+    await pedir(salon, cuenta.id, { lines: [{ productId: menu.agua.productId, quantity: 2 }] });
+
+    const detalle = await dividir(salon, cuenta.id, { mode: "single" });
+
+    expect(detalle.checks.map((c) => [c.checkNo, c.folio, c.total])).toEqual([
+      [1, "COT-000001", "89.50"],
+      [2, "COT-000002", "70.00"],
+    ]);
+  });
+
+  /**
+   * El candado de la serie `quote` dura hasta el COMMIT y todas las
+   * cotizaciones del negocio esperan en él. Una transacción aparte lo toma y
+   * lo sostiene: la división que rebota al resolver sus renglones tiene que
+   * contestar su 422 SIN esperarlo, porque resuelve antes de pedir folio.
+   * Si pidiera el folio primero, se quedaría formada detrás del candado.
+   */
+  it("una división que rebota al resolver no espera el candado de la serie de cotizaciones", async () => {
+    const salon = await negocioConSalon(prisma);
+    const menu = await menuDe(salon);
+    // Una primera división crea la fila de la serie `quote`.
+    const primera = await abrir(salon, salon.mesas[0]);
+    await pedir(salon, primera.id, { lines: [{ productId: menu.tacos.productId, quantity: 1 }] });
+    await dividir(salon, primera.id, { mode: "single" });
+
+    const cuenta = await abrir(salon, salon.mesas[1]);
+    await pedir(salon, cuenta.id, { lines: [{ productId: menu.agua.productId, quantity: 1 }] });
+    await prisma.withTenantContext(salon.tenantId, (tx) =>
+      tx.stockByWarehouse.updateMany({
+        where: { productId: menu.agua.productId, warehouseId: salon.centro },
+        data: { quantity: 0 },
+      }),
+    );
+
+    let soltar: () => void = () => undefined;
+    const sostenido = new Promise<void>((resolve) => {
+      soltar = resolve;
+    });
+    let tomado: () => void = () => undefined;
+    const yaLoTiene = new Promise<void>((resolve) => {
+      tomado = resolve;
+    });
+    const candado = prisma
+      .withTenantContext(salon.tenantId, async (tx) => {
+        await tx.$queryRaw`
+          SELECT 1 FROM tenant_sequences
+           WHERE tenant_id = ${salon.tenantId}::uuid AND key = 'quote'
+             FOR UPDATE`;
+        tomado();
+        await sostenido;
+      })
+      .catch(() => undefined);
+    await yaLoTiene;
+
+    try {
+      const resultado = await Promise.race([
+        dividir(salon, cuenta.id, { mode: "single" }).then(
+          () => "dividió",
+          (error: { response?: { message?: string } }) => error.response?.message,
+        ),
+        new Promise((resolve) => setTimeout(() => resolve("esperó el candado"), 3000)),
+      ]);
+      expect(resultado).toBe("pos.product_not_available");
+    } finally {
+      soltar();
+      await candado;
+    }
+  });
+});

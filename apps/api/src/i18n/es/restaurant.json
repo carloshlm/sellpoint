@@ -26,5 +26,7 @@
   "void_reason_required": "Explica por qué se anula el renglón.",
   "table_other_warehouse": "La cuenta solo se cambia a una mesa de la misma sucursal.",
   "cancel_reason_required": "Explica por qué se cancela la cuenta.",
-  "order_has_charges": "Ya se cobró parte de la cuenta: no se puede cancelar. Si hace falta, anula la venta en caja."
+  "order_has_charges": "Ya se cobró parte de la cuenta: no se puede cancelar. Si hace falta, anula la venta en caja.",
+  "no_pending_lines": "No hay nada pendiente de cobrar en esta cuenta.",
+  "too_many_checks": "La cuenta se divide en {max} cuentas como mucho."
 }
