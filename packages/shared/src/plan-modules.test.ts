@@ -38,6 +38,19 @@ describe("los módulos incluidos por plan", () => {
     expect(MODULE_MIN_PLAN.medical_clinic).toBeNull();
     expect(MODULE_MIN_PLAN.expenses).toBe("basic");
     expect(MODULE_MIN_PLAN.purchases).toBe("pro");
+    expect(MODULE_MIN_PLAN.restaurant).toBe("plus");
+  });
+
+  /**
+   * F9-RESTO-02 — el restaurante es un módulo DE PLAN desde Plus (Carlos,
+   * 2026-11-27): «restaurante ya requiere un sistema más sofisticado que una
+   * venta directa desde el mostrador». Pro no lo trae; Plus y Premium sí.
+   */
+  it("Restaurante: Pro no lo incluye; Plus y Premium sí", () => {
+    expect(planIncludesModule("pro", "restaurant")).toBe(false);
+    expect(planIncludesModule("basic", "restaurant")).toBe(false);
+    expect(planIncludesModule("plus", "restaurant")).toBe(true);
+    expect(planIncludesModule("premium", "restaurant")).toBe(true);
   });
 
   it("Basic incluye Gastos y no Compras; Pro incluye los dos; free ninguno", () => {
@@ -49,7 +62,8 @@ describe("los módulos incluidos por plan", () => {
   });
 
   it("planModules devuelve los incluidos en el orden del catálogo", () => {
-    expect(planModules("plus")).toEqual(["purchases", "expenses"]);
+    expect(planModules("plus")).toEqual(["purchases", "expenses", "restaurant"]);
+    expect(planModules("pro")).toEqual(["purchases", "expenses"]);
     expect(planModules("basic")).toEqual(["expenses"]);
     expect(planModules("free")).toEqual([]);
   });

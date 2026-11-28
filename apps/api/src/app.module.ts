@@ -38,6 +38,7 @@ import { PurchaseOrdersModule } from "./modules/purchase-orders/purchase-orders.
 import { PurchasesModule } from "./modules/purchases/purchases.module";
 import { ReceptionModule } from "./modules/reception/reception.module";
 import { ReportsModule } from "./modules/reports/reports.module";
+import { RestaurantModule } from "./modules/restaurant/restaurant.module";
 import { RolesModule } from "./modules/roles/roles.module";
 import { ServicesModule } from "./modules/services/services.module";
 import { SiteModule } from "./modules/site/site.module";
@@ -139,6 +140,7 @@ import { WarehousesModule } from "./modules/warehouses/warehouses.module";
     PurchaseOrdersModule,
     ReceptionModule,
     MedicalClinicModule,
+    RestaurantModule,
     AdminModule,
     WarehousesModule,
     InventoryModule,

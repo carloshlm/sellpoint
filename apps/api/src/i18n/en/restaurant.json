@@ -1,0 +1,5 @@
+{
+  "invalid_body": "Check the table or bill details.",
+  "invalid_query": "The search filters aren't valid.",
+  "empty_update": "There are no changes to save."
+}

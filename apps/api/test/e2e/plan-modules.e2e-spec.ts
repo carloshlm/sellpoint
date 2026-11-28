@@ -21,8 +21,9 @@ import { startTestApp } from "./support/start-test-app";
  * punta: Gastos desde Basic, Compras desde Pro (`plan-modules.ts`).
  *
  * Lo que se fija:
- *  - un negocio recién registrado (trial Plus) ya trae Compras y Gastos;
- *  - bajarlo a Basic le quita Compras y le deja Gastos;
+ *  - un negocio recién registrado (trial Plus) ya trae Compras, Gastos y
+ *    Restaurante (F9-RESTO-02);
+ *  - bajarlo a Basic le quita Compras y Restaurante y le deja Gastos;
  *  - cancelado sobre Basic: el plan efectivo es free y no escribe, pero
  *    Gastos SIGUE en `modules` — los incluidos se resuelven con el plan
  *    CONTRATADO, para que el que se atrasa siga leyendo su historial;
@@ -74,13 +75,14 @@ describe("Módulos incluidos por plan (F9-PLANMOD-07)", () => {
     await app.close();
   });
 
-  it("el trial Plus nace con Compras y Gastos, sin pactar nada", async () => {
+  it("el trial Plus nace con Compras, Gastos y Restaurante, sin pactar nada", async () => {
     const suscripcion = await suscripcionDe(negocio.token);
     expect(suscripcion.planCode).toBe("plus");
-    expect(suscripcion.modules).toEqual(["purchases", "expenses"]);
+    // F9-RESTO-02: Restaurante viene desde Plus; en el negocio nace apagado.
+    expect(suscripcion.modules).toEqual(["purchases", "expenses", "restaurant"]);
   });
 
-  it("bajar a Basic quita Compras y deja Gastos", async () => {
+  it("bajar a Basic quita Compras y Restaurante y deja Gastos", async () => {
     await cambiarPlan("basic");
     const suscripcion = await suscripcionDe(negocio.token);
     expect(suscripcion.planCode).toBe("basic");

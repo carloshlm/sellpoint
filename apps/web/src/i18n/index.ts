@@ -16,6 +16,7 @@ import enPurchaseOrders from "./en/purchaseOrders.json";
 import enPurchases from "./en/purchases.json";
 import enReception from "./en/reception.json";
 import enReports from "./en/reports.json";
+import enRestaurant from "./en/restaurant.json";
 import enServices from "./en/services.json";
 import enSuppliers from "./en/suppliers.json";
 import enUsers from "./en/users.json";
@@ -35,6 +36,7 @@ import esPurchaseOrders from "./es/purchaseOrders.json";
 import esPurchases from "./es/purchases.json";
 import esReception from "./es/reception.json";
 import esReports from "./es/reports.json";
+import esRestaurant from "./es/restaurant.json";
 import esServices from "./es/services.json";
 import esSuppliers from "./es/suppliers.json";
 import esUsers from "./es/users.json";
@@ -82,6 +84,7 @@ const resources = {
       medicalClinic: esMedicalClinic,
       reception: esReception,
       reports: esReports,
+      restaurant: esRestaurant,
     },
   },
   en: {
@@ -105,6 +108,7 @@ const resources = {
       medicalClinic: enMedicalClinic,
       reception: enReception,
       reports: enReports,
+      restaurant: enRestaurant,
     },
   },
 };

@@ -16,7 +16,17 @@ import { z } from "zod";
  * 2026-09-10 hay una segunda clase: el módulo DE PLAN (`expenses` desde Basic,
  * `purchases` desde Pro), que se incluye solo con el plan contratado — ver
  * `plan-modules.ts` (`MODULE_MIN_PLAN`).
+ *
+ * F9-RESTO-02: `restaurant` (mesas, cuentas abiertas y cuentas separadas) es
+ * un módulo DE PLAN desde Plus. Va al final para no mover el orden en que el
+ * menú ya pinta los otros grupos.
  */
-export const MODULE_KEYS = ["reception", "medical_clinic", "purchases", "expenses"] as const;
+export const MODULE_KEYS = [
+  "reception",
+  "medical_clinic",
+  "purchases",
+  "expenses",
+  "restaurant",
+] as const;
 export type ModuleKey = (typeof MODULE_KEYS)[number];
 export const moduleKeySchema = z.enum(MODULE_KEYS);

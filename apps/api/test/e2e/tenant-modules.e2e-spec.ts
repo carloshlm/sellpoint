@@ -111,8 +111,9 @@ describe("Módulos por tenant (F9-MOD-10)", () => {
     const suscripcion = (me.body as { subscription: { planCode: string; modules: string[] } })
       .subscription;
     expect(suscripcion.planCode).toBe("premium");
-    // F9-PLANMOD-03: Premium incluye Compras y Gastos; Recepción va pactada.
-    expect(suscripcion.modules).toEqual(["reception", "purchases", "expenses"]);
+    // F9-PLANMOD-03: Premium incluye Compras y Gastos (y Restaurante desde
+    // F9-RESTO-02); Recepción va pactada.
+    expect(suscripcion.modules).toEqual(["reception", "purchases", "expenses", "restaurant"]);
 
     const detalle = await request(app.getHttpServer())
       .get(`/admin/billing/tenants/${negocio.tenantId}`)
@@ -160,7 +161,7 @@ describe("Módulos por tenant (F9-MOD-10)", () => {
     const suscripcion = (me.body as { subscription: { planCode: string; modules: string[] } })
       .subscription;
     expect(suscripcion.planCode).toBe("premium");
-    expect(suscripcion.modules).toEqual(["purchases", "expenses"]);
+    expect(suscripcion.modules).toEqual(["purchases", "expenses", "restaurant"]);
 
     const rastro = await prisma.withTenantContext(negocio.tenantId, (tx) =>
       tx.auditLog.findMany({

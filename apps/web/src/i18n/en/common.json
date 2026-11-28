@@ -75,6 +75,12 @@
           "group": "Expenses",
           "expenses": "Expenses",
           "categories": "Categories"
+        },
+        "restaurant": {
+          "group": "Restaurant",
+          "tables": "Tables",
+          "orders": "Bills",
+          "setup": "Set up tables"
         }
       },
       "suppliers": "Suppliers"

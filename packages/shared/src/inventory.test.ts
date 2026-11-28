@@ -17,6 +17,7 @@ import {
   REASON_RULES,
   REASONS_BY_DIRECTION,
   RESERVED_FOLIO_PREFIXES,
+  RESTAURANT_FOLIO_PREFIXES,
   SELECTABLE_ENTRY_REASONS,
   SELECTABLE_EXIT_REASONS,
   TRANSFER_STALE_DAYS,
@@ -71,6 +72,17 @@ describe("FOLIO_PREFIXES", () => {
     expect(ALL_FOLIO_PREFIXES).toContain("COM");
   });
 
+  /**
+   * F9-RESTO-02 — la cuenta abierta de una mesa (Carlos, 2026-11-27): `CTA`
+   * en español y `TAB` en inglés. Cada cuenta A PAGAR usa el folio `COT` de
+   * su cotización (ley 22); esta serie es la de la cuenta de la mesa.
+   */
+  it("la del restaurante es CTA y entra en el catálogo de series", () => {
+    expect(RESTAURANT_FOLIO_PREFIXES).toEqual({ order: "CTA" });
+    expect(ALL_FOLIO_PREFIXES).toContain("CTA");
+    expect(FOLIO_SERIES).toContain("restaurant_order");
+  });
+
   it("ningún prefijo se repite entre series, ni con las reservadas", () => {
     const todos = [...ALL_FOLIO_PREFIXES, ...RESERVED_FOLIO_PREFIXES];
     expect(new Set(todos).size).toBe(todos.length);
@@ -122,6 +134,7 @@ describe("juegos de prefijos por idioma del país", () => {
       purchase_order: "OCO",
       purchase_receipt: "RCP",
       cashbox_session: "TUR",
+      restaurant_order: "CTA",
     });
     expect(Object.values(FOLIO_PREFIX_SETS.es).sort()).toEqual([...ALL_FOLIO_PREFIXES].sort());
   });
@@ -140,6 +153,7 @@ describe("juegos de prefijos por idioma del país", () => {
       purchase_order: "POR",
       purchase_receipt: "RCV",
       cashbox_session: "SHF",
+      restaurant_order: "TAB",
     });
   });
 

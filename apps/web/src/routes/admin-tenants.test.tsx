@@ -398,6 +398,28 @@ describe("el expediente (F9-ADMIN-07..11)", () => {
     ).toBeInTheDocument();
   });
 
+  /**
+   * F9-RESTO-02 — el backoffice lista Restaurante con su nombre: incluido en
+   * Plus (sin botón) y, en un Pro, ofrecido como add-on sin tocar el plan.
+   */
+  it("Plan y módulos: Restaurante sale con su nombre e incluido en un Plus, sin botón", async () => {
+    await renderEn("/admin/tenants/t1?tab=plan");
+    const restaurante = await screen.findByTestId("module-restaurant");
+    expect(within(restaurante).getByText("Restaurante")).toBeInTheDocument();
+    expect(restaurante).toHaveTextContent("Incluido en el plan Plus");
+    expect(within(restaurante).queryByRole("button")).not.toBeInTheDocument();
+  });
+
+  it("Plan y módulos: en un Pro, Restaurante se ofrece como add-on", async () => {
+    mockedOverview.mockResolvedValue({
+      ...overview,
+      subscription: { ...overview.subscription, planCode: "pro", planName: "Pro" },
+    });
+    await renderEn("/admin/tenants/t1?tab=plan");
+    const restaurante = await screen.findByTestId("module-restaurant");
+    expect(within(restaurante).getByRole("button", { name: "Activar" })).toBeInTheDocument();
+  });
+
   it("Plan y módulos: en un Basic, Compras se ofrece como add-on y Gastos viene incluido", async () => {
     mockedOverview.mockResolvedValue({
       ...overview,

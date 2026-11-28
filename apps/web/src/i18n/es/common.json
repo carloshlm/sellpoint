@@ -75,6 +75,12 @@
           "group": "Gastos",
           "expenses": "Gastos",
           "categories": "Categorías"
+        },
+        "restaurant": {
+          "group": "Restaurante",
+          "tables": "Mesas",
+          "orders": "Cuentas",
+          "setup": "Configurar mesas"
         }
       },
       "suppliers": "Proveedores"

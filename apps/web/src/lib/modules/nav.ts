@@ -3,15 +3,19 @@ import {
   ClipboardList,
   ConciergeBell,
   FlaskConical,
+  LayoutGrid,
   Microscope,
   NotebookText,
   Receipt,
+  ReceiptText,
+  Settings2,
   ShoppingCart,
   Stethoscope,
   Tags,
   Ticket,
   Truck,
   UserRoundSearch,
+  UtensilsCrossed,
 } from "lucide-react";
 import type * as React from "react";
 import type { TenantBlock } from "@/lib/tenant/api";
@@ -162,6 +166,35 @@ export const MODULE_NAV: Record<ModuleKey, ModuleNavGroup> = {
         labelKey: "common.layout.nav.modules.expenses.categories",
         permission: "expenses:read",
         icon: Tags,
+      },
+    ],
+  },
+  // F9-RESTO-02 — Restaurante: el salón, el historial de cuentas y la
+  // configuración de las mesas. Las rutas llegan con F9-RESTO-19; hasta
+  // entonces ningún rol tiene estos permisos y el grupo no se pinta. Quien
+  // atiende (el Cajero, decisión de Carlos del 2026-11-27) lee; configurar
+  // las mesas es `:manage`.
+  restaurant: {
+    labelKey: "common.layout.nav.modules.restaurant.group",
+    icon: UtensilsCrossed,
+    links: [
+      {
+        to: "/restaurant/tables",
+        labelKey: "common.layout.nav.modules.restaurant.tables",
+        permission: "restaurant:read",
+        icon: LayoutGrid,
+      },
+      {
+        to: "/restaurant/orders",
+        labelKey: "common.layout.nav.modules.restaurant.orders",
+        permission: "restaurant:read",
+        icon: ReceiptText,
+      },
+      {
+        to: "/restaurant/setup",
+        labelKey: "common.layout.nav.modules.restaurant.setup",
+        permission: "restaurant:manage",
+        icon: Settings2,
       },
     ],
   },

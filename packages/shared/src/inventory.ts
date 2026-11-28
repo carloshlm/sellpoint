@@ -88,6 +88,16 @@ export const CASHBOX_FOLIO_PREFIXES = {
 } as const satisfies Record<string, string>;
 
 /**
+ * F9-RESTO-02 — la serie de la CUENTA ABIERTA de una mesa (Carlos,
+ * 2026-11-27): `CTA` en español y `TAB` en inglés. La toma al abrirse la
+ * cuenta. Cada cuenta A PAGAR en que se divide no toma número de aquí: usa el
+ * folio `COT` de su cotización, que es lo que la caja busca (ley 22).
+ */
+export const RESTAURANT_FOLIO_PREFIXES = {
+  order: "CTA",
+} as const satisfies Record<string, string>;
+
+/**
  * Todas las series del sistema, en el juego en ESPAÑOL (el de México y el de
  * siempre). Ninguna puede repetir prefijo con otra. El juego en inglés vive en
  * `FOLIO_PREFIX_SETS.en` y cumple la misma regla dentro de sí.
@@ -99,6 +109,7 @@ export const ALL_FOLIO_PREFIXES = [
   ...Object.values(EXPENSE_FOLIO_PREFIXES),
   ...Object.values(PURCHASE_FOLIO_PREFIXES),
   ...Object.values(CASHBOX_FOLIO_PREFIXES),
+  ...Object.values(RESTAURANT_FOLIO_PREFIXES),
 ] as const;
 
 /**
@@ -129,6 +140,7 @@ export const FOLIO_SERIES = [
   "purchase_order",
   "purchase_receipt",
   "cashbox_session",
+  "restaurant_order",
 ] as const;
 
 export type FolioSeries = (typeof FOLIO_SERIES)[number];
@@ -169,6 +181,7 @@ export const FOLIO_PREFIX_SETS = {
     purchase_order: PURCHASE_FOLIO_PREFIXES.order,
     purchase_receipt: PURCHASE_FOLIO_PREFIXES.receipt,
     cashbox_session: CASHBOX_FOLIO_PREFIXES.session,
+    restaurant_order: RESTAURANT_FOLIO_PREFIXES.order,
   },
   en: {
     entry: "ENT",
@@ -183,6 +196,8 @@ export const FOLIO_PREFIX_SETS = {
     purchase_order: "POR",
     purchase_receipt: "RCV",
     cashbox_session: "SHF",
+    // La cuenta de la mesa: en Canadá y Estados Unidos, el «tab» del bar.
+    restaurant_order: "TAB",
   },
 } as const satisfies Record<FolioLanguage, Record<FolioSeries, string>>;
 
