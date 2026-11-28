@@ -1,5 +1,6 @@
 import { MONEY_MAX } from "@sellpoint/shared";
 import { createSaleSchema } from "./dto/create-sale.dto";
+import { listSalesQuerySchema } from "./dto/list-sales.dto";
 import { openSessionSchema } from "./dto/open-session.dto";
 import { createQuoteSchema } from "./dto/quote.dto";
 
@@ -198,5 +199,19 @@ describe("createSaleSchema con lo recibido (F10-MANFIX-15)", () => {
       expect(r.success).toBe(false);
       expect(JSON.stringify(r.error?.issues)).toContain("pos.cash_received_invalid");
     }
+  });
+});
+
+/**
+ * F10-CHANNEL-07 — el historial de ventas filtra por canal como el reporte:
+ * un id o `none` («sin canal»). Sin el filtro, la consulta es la de siempre.
+ */
+describe("listSalesQuerySchema con canal (F10-CHANNEL-07)", () => {
+  it("acepta un canal por id o `none`; otra cosa se rechaza", () => {
+    const id = "6f1b8a2e-3c1d-4e5f-9a7b-1c2d3e4f5a6b";
+    expect(listSalesQuerySchema.parse({ channelId: id }).channelId).toBe(id);
+    expect(listSalesQuerySchema.parse({ channelId: "none" }).channelId).toBe("none");
+    expect(listSalesQuerySchema.safeParse({ channelId: "mostrador" }).success).toBe(false);
+    expect(listSalesQuerySchema.parse({})).toEqual({ page: 1, pageSize: 20 });
   });
 });

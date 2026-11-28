@@ -481,6 +481,8 @@ describe("Reporte de ventas (F5-SALES)", () => {
         "page",
         "pageSize",
         "discountTotal",
+        // F10-CHANNEL-07: los totales por canal, también al final.
+        "channelTotals",
       ]);
       const porFolio = new Map(body.rows.map((r) => [String(r.folio), r]));
       const anulada = [...porFolio.values()].find((r) => r.status === "canceled");
@@ -491,6 +493,9 @@ describe("Reporte de ventas (F5-SALES)", () => {
         "cancelReason",
         "canceledAt",
         "canceledBy",
+        // F10-CHANNEL-07: el canal y el número de pedido, después de todo.
+        "channel",
+        "channelRef",
       ]);
       expect(anulada).toMatchObject({
         discount: "10.00",
@@ -700,6 +705,9 @@ describe("Reporte de ventas (F5-SALES)", () => {
         "Canceló",
         "Fecha de cancelación",
         "Motivo de la cancelación",
+        // F10-CHANNEL-07: el canal y el número de pedido, al final.
+        "Canal",
+        "Referencia",
       ]);
       expect(anulada?.slice(HOY.length)).toEqual([
         "10",
@@ -707,6 +715,8 @@ describe("Reporte de ventas (F5-SALES)", () => {
         "Ana Pérez",
         expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),
         "prueba",
+        "",
+        "",
       ]);
       const norte = rows.find((r) => r[0]?.startsWith("VTA-N"));
       expect(norte?.slice(HOY.length, HOY.length + 2)).toEqual(["20", "Cliente frecuente"]);

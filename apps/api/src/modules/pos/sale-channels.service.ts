@@ -238,6 +238,28 @@ export async function channelBriefOf(
   return canal === null ? null : toSaleChannelBrief(canal);
 }
 
+/**
+ * F10-CHANNEL-07 — los canales de un montón de ventas (una página del
+ * historial, una tanda del Excel), en UNA consulta y solo si alguna tiene
+ * canal: nunca una consulta por renglón, y un negocio sin canales no paga
+ * ninguna. Trae también los desactivados: el historial los sigue nombrando.
+ */
+export async function channelsById(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  ids: readonly (string | null)[],
+): Promise<Map<string, SaleChannelBrief>> {
+  const unicos = [...new Set(ids.filter((id): id is string => id !== null))];
+  if (unicos.length === 0) {
+    return new Map();
+  }
+  const filas = await tx.saleChannel.findMany({
+    where: { tenantId, id: { in: unicos } },
+    select: { id: true, name: true, kind: true },
+  });
+  return new Map(filas.map((f) => [f.id, toSaleChannelBrief(f)]));
+}
+
 /** Solo lo que una venta o una cotización muestran del canal: id, nombre y tipo. */
 export function toSaleChannelBrief(canal: {
   id: string;

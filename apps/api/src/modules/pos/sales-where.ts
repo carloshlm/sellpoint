@@ -1,4 +1,4 @@
-import { endOfDayUtc, startOfDayUtc } from "@sellpoint/shared";
+import { endOfDayUtc, SALE_CHANNEL_NONE, startOfDayUtc } from "@sellpoint/shared";
 import type { Prisma } from "../../generated/prisma/client";
 
 /**
@@ -50,6 +50,11 @@ export interface SalesWhereInput {
    * pasa la lista explícitamente.
    */
   warehouseIds?: readonly string[];
+  /**
+   * F10-CHANNEL-07 — un canal por su id, o `none` (`SALE_CHANNEL_NONE`) para
+   * las ventas sin canal. Lo usan el historial y el reporte por igual.
+   */
+  channelId?: string;
 }
 
 export function buildSalesWhere(input: SalesWhereInput): Prisma.SaleWhereInput {
@@ -64,6 +69,9 @@ export function buildSalesWhere(input: SalesWhereInput): Prisma.SaleWhereInput {
     ...(input.status !== undefined && { status: input.status }),
     ...(input.sellerId !== undefined && { createdBy: input.sellerId }),
     ...(input.sessionId !== undefined && { cashboxSessionId: input.sessionId }),
+    ...(input.channelId !== undefined && {
+      channelId: input.channelId === SALE_CHANNEL_NONE ? null : input.channelId,
+    }),
     ...(input.warehouseId !== undefined
       ? { warehouseId: input.warehouseId }
       : input.warehouseIds !== undefined

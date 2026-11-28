@@ -1,10 +1,11 @@
 import { Injectable } from "@nestjs/common";
-import { shortName } from "@sellpoint/shared";
+import { type SaleChannelBrief, shortName } from "@sellpoint/shared";
 import { Prisma } from "../../generated/prisma/client";
 import { PrismaService } from "../../infrastructure/prisma/prisma.service";
 import type { UserScope } from "../../infrastructure/warehouse-scope/request-warehouse-scope";
 import type { AuthUser } from "../auth/types/auth-user";
 import { assertWarehouseInScope } from "../inventory/warehouse-scope.helpers";
+import { channelsById } from "../pos/sale-channels.service";
 import { buildSalesWhere } from "../pos/sales-where";
 import type { SalesReportQueryDto } from "./dto/sales-report.dto";
 
@@ -33,6 +34,30 @@ export interface SalesReportRow {
   cancelReason: string | null;
   canceledAt: string | null;
   canceledBy: { id: string; name: string } | null;
+  /**
+   * F10-CHANNEL-07 — por dónde llegó la venta; `null` = sin canal. Un canal
+   * desactivado sigue saliendo con su nombre: el historial no se reescribe.
+   */
+  channel: SaleChannelBrief | null;
+  /** El número de pedido de la aplicación; `null` si no lo hubo. */
+  channelRef: string | null;
+}
+
+/** F10-CHANNEL-07 — lo cobrado por canal en el periodo; `channel: null` = sin canal. */
+export interface SalesChannelTotal {
+  channel: SaleChannelBrief | null;
+  total: string;
+}
+
+/** La respuesta de `GET /reports/sales`: una página, su conteo y los totales del periodo. */
+export interface SalesReportPage {
+  rows: SalesReportRow[];
+  totals: { paymentMethod: string; total: string }[];
+  total: number;
+  page: number;
+  pageSize: number;
+  discountTotal: string;
+  channelTotals: SalesChannelTotal[];
 }
 
 /**
@@ -54,6 +79,11 @@ const ROW_SELECT = {
   discountReason: true,
   cancelReason: true,
   canceledAt: true,
+  // F10-CHANNEL-07: el id y no la relación. Prisma manda una relación como
+  // OTRA consulta aunque ninguna venta tenga canal; `channelsById` lee los
+  // nombres una vez por página o por tanda, y solo si hace falta.
+  channelId: true,
+  channelRef: true,
   warehouse: { select: { id: true, name: true } },
   seller: { select: { id: true, firstName: true, lastName: true } },
   // Quién canceló viaja en la MISMA consulta (la relación `canceler`):
@@ -74,7 +104,10 @@ const ROW_ORDER: Prisma.SaleOrderByWithRelationInput[] = [{ createdAt: "desc" },
  */
 export const EXPORT_BATCH = 200;
 
-function toReportRow(sale: Prisma.SaleGetPayload<{ select: typeof ROW_SELECT }>): SalesReportRow {
+function toReportRow(
+  sale: Prisma.SaleGetPayload<{ select: typeof ROW_SELECT }>,
+  canales: ReadonlyMap<string, SaleChannelBrief>,
+): SalesReportRow {
   return {
     id: sale.id,
     folio: sale.folio,
@@ -96,6 +129,8 @@ function toReportRow(sale: Prisma.SaleGetPayload<{ select: typeof ROW_SELECT }>)
     canceledAt: sale.canceledAt?.toISOString() ?? null,
     canceledBy:
       sale.canceler === null ? null : { id: sale.canceler.id, name: shortName(sale.canceler) },
+    channel: sale.channelId === null ? null : (canales.get(sale.channelId) ?? null),
+    channelRef: sale.channelRef,
   };
 }
 
@@ -119,7 +154,11 @@ function toReportRow(sale: Prisma.SaleGetPayload<{ select: typeof ROW_SELECT }>)
 export class SalesReportService {
   constructor(private readonly prisma: PrismaService) {}
 
-  async list(user: AuthUser, scope: UserScope, query: SalesReportQueryDto) {
+  async list(
+    user: AuthUser,
+    scope: UserScope,
+    query: SalesReportQueryDto,
+  ): Promise<SalesReportPage> {
     const where = await this.where(user, scope, query);
 
     return this.prisma.withTenantContext(user.tenantId, async (tx) => {
@@ -140,8 +179,12 @@ export class SalesReportService {
         // `{ ...where, status }`: el spread PISABA el filtro de Estado, y con
         // «Cancelada» el pie sumaba las cobradas que la tabla no lista
         // (Carlos, 2026-11-02). Ahora con «Cancelada» no hay nada que sumar.
+        //
+        // F10-CHANNEL-07: la MISMA agrupación da también los totales por
+        // canal (por forma de pago Y canal, a lo más 3 × 21 grupos): una
+        // consulta para los dos pies, no una más por canal.
         tx.sale.groupBy({
-          by: ["paymentMethod"],
+          by: ["paymentMethod", "channelId"],
           where: cobradas,
           _sum: { total: true },
         }),
@@ -151,11 +194,16 @@ export class SalesReportService {
         tx.sale.aggregate({ where: cobradas, _sum: { discount: true } }),
       ]);
 
+      const canales = await channelsById(tx, user.tenantId, [
+        ...rows.map((r) => r.channelId),
+        ...totals.map((t) => t.channelId),
+      ]);
+
       return {
-        rows: rows.map(toReportRow),
-        totals: totals.map((fila) => ({
-          paymentMethod: fila.paymentMethod,
-          total: new Prisma.Decimal((fila._sum.total ?? 0).toString()).toFixed(2),
+        rows: rows.map((r) => toReportRow(r, canales)),
+        totals: sumarPor(totals, (t) => t.paymentMethod).map(([paymentMethod, suma]) => ({
+          paymentMethod,
+          total: suma.toFixed(2),
         })),
         total,
         page: query.page,
@@ -163,6 +211,7 @@ export class SalesReportService {
         // Al final: un campo nuevo no mueve los de siempre. Suma de un periodo
         // sin descuentos = «0.00», un cero real.
         discountTotal: new Prisma.Decimal((descuentos._sum.discount ?? 0).toString()).toFixed(2),
+        channelTotals: totalesPorCanal(totals, canales),
       };
     });
   }
@@ -190,16 +239,26 @@ export class SalesReportService {
     const rows: SalesReportRow[] = [];
     let lastId: string | undefined;
     while (true) {
-      const batch = await this.prisma.withTenantContext(user.tenantId, (tx) =>
-        tx.sale.findMany({
+      const { batch, canales } = await this.prisma.withTenantContext(user.tenantId, async (tx) => {
+        const ventas = await tx.sale.findMany({
           where,
           orderBy: ROW_ORDER,
           take: batchSize,
           ...(lastId !== undefined && { cursor: { id: lastId }, skip: 1 }),
           select: ROW_SELECT,
-        }),
-      );
-      rows.push(...batch.map(toReportRow));
+        });
+        // F10-CHANNEL-07: los nombres de los canales de la TANDA, en una
+        // consulta y solo si alguna venta tiene canal.
+        return {
+          batch: ventas,
+          canales: await channelsById(
+            tx,
+            user.tenantId,
+            ventas.map((v) => v.channelId),
+          ),
+        };
+      });
+      rows.push(...batch.map((v) => toReportRow(v, canales)));
       const last = batch.at(-1);
       if (batch.length < batchSize || last === undefined) {
         return rows;
@@ -248,4 +307,40 @@ export class SalesReportService {
     // no pisar nada de lo que el builder diga.
     return discounted === true ? { AND: [ventas, { discount: { gt: 0 } }] } : ventas;
   }
+}
+
+type GrupoCobrado = {
+  paymentMethod: string;
+  channelId: string | null;
+  _sum: { total: Prisma.Decimal | null };
+};
+
+/** Suma los grupos de la agrupación por la llave que se pida, en el orden en que aparecen. */
+function sumarPor<K>(grupos: GrupoCobrado[], llave: (g: GrupoCobrado) => K): [K, Prisma.Decimal][] {
+  const sumas = new Map<K, Prisma.Decimal>();
+  for (const grupo of grupos) {
+    const k = llave(grupo);
+    sumas.set(k, (sumas.get(k) ?? new Prisma.Decimal(0)).plus((grupo._sum.total ?? 0).toString()));
+  }
+  return [...sumas.entries()];
+}
+
+/**
+ * F10-CHANNEL-07 — lo cobrado por canal: del que más vendió al que menos, con
+ * «sin canal» al final. Sale de la misma agrupación que las formas de pago, así
+ * que las dos listas suman lo mismo: el total general del periodo.
+ */
+function totalesPorCanal(
+  grupos: GrupoCobrado[],
+  canales: ReadonlyMap<string, SaleChannelBrief>,
+): SalesChannelTotal[] {
+  const sumas = sumarPor(grupos, (g) => g.channelId);
+  const conCanal = sumas
+    .filter((par): par is [string, Prisma.Decimal] => par[0] !== null)
+    .sort(([, a], [, b]) => b.comparedTo(a));
+  const sinCanal = sumas.filter(([id]) => id === null);
+  return [
+    ...conCanal.map(([id, suma]) => ({ channel: canales.get(id) ?? null, total: suma.toFixed(2) })),
+    ...sinCanal.map(([, suma]) => ({ channel: null, total: suma.toFixed(2) })),
+  ];
 }

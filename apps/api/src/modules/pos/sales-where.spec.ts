@@ -37,6 +37,22 @@ describe("buildSalesWhere", () => {
     });
   });
 
+  /**
+   * F10-CHANNEL-07 — el filtro «Canal»: un canal por su id, o «sin canal»
+   * con el valor especial `none`. Sin el filtro, la consulta es la de siempre.
+   */
+  describe("el canal (F10-CHANNEL-07)", () => {
+    it("un id filtra por ese canal; `none`, las ventas sin canal", () => {
+      const id = "6f1b8a2e-3c1d-4e5f-9a7b-1c2d3e4f5a6b";
+      expect(buildSalesWhere({ ...BASE, channelId: id }).channelId).toBe(id);
+      expect(buildSalesWhere({ ...BASE, channelId: "none" }).channelId).toBeNull();
+    });
+
+    it("sin el filtro no aparece la clave", () => {
+      expect(buildSalesWhere(BASE)).not.toHaveProperty("channelId");
+    });
+  });
+
   describe("el folio busca por las DOS identidades del papel", () => {
     it("un mismo texto se prueba contra el folio y contra el código de barras", () => {
       const where = buildSalesWhere({ ...BASE, folio: "20260824" });

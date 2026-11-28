@@ -1,3 +1,4 @@
+import { saleChannelFilterSchema } from "@sellpoint/shared";
 import { z } from "zod";
 import { idField } from "../../../common/http/id-field";
 
@@ -18,6 +19,8 @@ export const salesReportQuerySchema = z
     folio: z.string().trim().max(32).optional(),
     sellerId: idField().optional(),
     status: z.enum(["completed", "canceled"]).optional(),
+    /** F10-CHANNEL-07 — un canal por su id, o `none` para las ventas sin canal. */
+    channelId: saleChannelFilterSchema.optional(),
     /**
      * F10-KPI-11 — «Solo con descuento»: las ventas con `discount > 0` (el
      * descuento TOTAL de la venta). Llega por la URL como texto, como el
@@ -49,6 +52,8 @@ export type SalesExportQueryDto = z.infer<typeof salesExportQuerySchema>;
  *
  * Tampoco llevan `discounted` (F10-KPI-11): el descuento es del TICKET, y
  * esos reportes son de líneas. Mandarlo sigue respondiendo 400, como antes.
+ * Ni `channelId` (F10-CHANNEL-07): esos reportes no filtran por canal, y
+ * aceptarlo para ignorarlo diría una cosa y haría otra.
  *
  * Suman `itemId` (F10-RPT-02): las líneas de UN artículo, el producto en
  * «por producto» y el servicio en «por servicio». Un solo nombre para los
@@ -60,13 +65,13 @@ const lineFilters = {
 };
 
 export const salesLinesQuerySchema = salesReportQuerySchema
-  .omit({ status: true, discounted: true })
+  .omit({ status: true, discounted: true, channelId: true })
   .extend(lineFilters);
 
 export type SalesLinesQueryDto = z.infer<typeof salesLinesQuerySchema>;
 
 export const salesLinesExportQuerySchema = salesExportQuerySchema
-  .omit({ status: true, discounted: true })
+  .omit({ status: true, discounted: true, channelId: true })
   .extend(lineFilters);
 
 export type SalesLinesExportQueryDto = z.infer<typeof salesLinesExportQuerySchema>;

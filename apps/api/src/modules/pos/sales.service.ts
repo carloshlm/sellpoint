@@ -32,7 +32,7 @@ import { CashboxService, type TurnoDelArqueo } from "./cashbox.service";
 import { dailyTicketCode } from "./daily-code";
 import type { CreateSaleDto, SaleLineDto } from "./dto/create-sale.dto";
 import type { CancelSaleDto, ListSalesQuery } from "./dto/list-sales.dto";
-import { channelBriefOf, toSaleChannelBrief } from "./sale-channels.service";
+import { channelBriefOf, channelsById, toSaleChannelBrief } from "./sale-channels.service";
 import { runSaleHooks, SaleHooksRegistry } from "./sale-hooks";
 import { assertHasSalePrice } from "./sale-price";
 import { buildSalesWhere } from "./sales-where";
@@ -653,6 +653,14 @@ export class SalesService {
         }),
       ]);
 
+      // F10-CHANNEL-07: los canales de la página, en una consulta y solo si
+      // alguna venta tiene canal.
+      const canales = await channelsById(
+        tx,
+        user.tenantId,
+        rows.map((r) => r.channelId),
+      );
+
       return {
         rows: rows.map((sale) => ({
           ...sale,
@@ -660,6 +668,7 @@ export class SalesService {
             id: sale.seller.id,
             name: shortName(sale.seller),
           },
+          channel: sale.channelId === null ? null : (canales.get(sale.channelId) ?? null),
         })),
         total,
         page: query.page,
@@ -669,15 +678,18 @@ export class SalesService {
   }
 
   async detail(user: AuthUser, id: string) {
-    const venta = await this.prisma.withTenantContext(user.tenantId, (tx) =>
-      tx.sale.findFirst({
+    const venta = await this.prisma.withTenantContext(user.tenantId, async (tx) => {
+      const fila = await tx.sale.findFirst({
         where: { id, tenantId: user.tenantId },
         include: {
           items: { orderBy: { lineNo: "asc" } },
           warehouse: { select: { id: true, name: true } },
         },
-      }),
-    );
+      });
+      return fila === null
+        ? null
+        : { ...fila, channel: await channelBriefOf(tx, user.tenantId, fila.channelId) };
+    });
     if (venta === null) {
       // 404 y no 403: una venta de otro tenant no es "prohibida", NO EXISTE
       // para este. Distinguirlas filtraría información por el código de error.

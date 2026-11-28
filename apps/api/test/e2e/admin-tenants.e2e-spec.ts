@@ -346,6 +346,8 @@ describe("Expediente del negocio (F9-ADMIN-12)", () => {
       "page",
       "pageSize",
       "discountTotal",
+      // F10-CHANNEL-07: los totales por canal, también al final.
+      "channelTotals",
     ]);
     expect(cuerpo.discountTotal).toBe("0.00");
     expect(cuerpo.rows[0]).toMatchObject({

@@ -41,6 +41,8 @@ const venta = (overrides: Partial<SalesReportRow> = {}): SalesReportRow => ({
   cancelReason: null,
   canceledAt: null,
   canceledBy: null,
+  channel: null,
+  channelRef: null,
   ...overrides,
 });
 
@@ -70,7 +72,9 @@ describe("el Excel de Ventas con el descuento y los motivos (F10-KPI-11)", () =>
   it("las columnas de hoy no se mueven y las cinco nuevas van al final", async () => {
     const sheet = await hoja([venta()]);
 
-    expect(valores(sheet.getRow(1))).toEqual([
+    // Las quince de F10-KPI-11 siguen en su lugar; F10-CHANNEL-07 agrega dos
+    // DESPUÉS (las fija su propia prueba, abajo).
+    expect(valores(sheet.getRow(1)).slice(0, 15)).toEqual([
       ...HOY,
       "Descuento",
       "Motivo del descuento",
@@ -130,5 +134,28 @@ describe("el Excel de Ventas con el descuento y los motivos (F10-KPI-11)", () =>
     expect(fila.getCell(13).value).toBe("Luis Cajero");
     expect(fila.getCell(14).value).toBe("2026-11-21");
     expect(fila.getCell(15).value).toBe("Se equivocó de producto");
+  });
+});
+
+/**
+ * F10-CHANNEL-07 — el canal y el número de pedido, en dos columnas AL FINAL:
+ * las quince de antes no se mueven (quien armó una fórmula sobre ellas no se
+ * encuentra otra cosa). Sin canal, las dos celdas quedan vacías.
+ */
+describe("el Excel de Ventas con el canal (F10-CHANNEL-07)", () => {
+  it("«Canal» y «Referencia» van después de las quince de siempre, con su dato o vacías", async () => {
+    const sheet = await hoja([
+      venta({
+        channel: { id: "c-1", name: "Uber Eats", kind: "delivery_app" },
+        channelRef: "4F2A",
+      }),
+      venta({ id: "s-2", folio: "VTA-000002" }),
+    ]);
+
+    expect(valores(sheet.getRow(1)).slice(15)).toEqual(["Canal", "Referencia"]);
+    expect(sheet.getRow(2).getCell(16).value).toBe("Uber Eats");
+    expect(sheet.getRow(2).getCell(17).value).toBe("4F2A");
+    expect(vacia(sheet.getRow(3).getCell(16))).toBe(true);
+    expect(vacia(sheet.getRow(3).getCell(17))).toBe(true);
   });
 });

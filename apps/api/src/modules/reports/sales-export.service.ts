@@ -32,6 +32,10 @@ const HEADER = [
   "Canceló",
   "Fecha de cancelación",
   "Motivo de la cancelación",
+  // F10-CHANNEL-07: el canal y el número de pedido de la aplicación, también
+  // al final: las quince de antes no se mueven.
+  "Canal",
+  "Referencia",
 ];
 
 const METODOS: Record<string, string> = {
@@ -92,6 +96,8 @@ export class SalesExportService {
       // El mismo corte que «Fecha»: el día, sin la hora.
       venta.canceledAt?.slice(0, 10) ?? "",
       venta.cancelReason ?? "",
+      venta.channel?.name ?? "",
+      venta.channelRef ?? "",
     ]);
   }
 }

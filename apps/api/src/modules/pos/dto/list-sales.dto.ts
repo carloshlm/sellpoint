@@ -1,3 +1,4 @@
+import { saleChannelFilterSchema } from "@sellpoint/shared";
 import { z } from "zod";
 import { idField } from "../../../common/http/id-field";
 
@@ -36,6 +37,8 @@ export const listSalesQuerySchema = z
     sellerId: idField().optional(),
     sessionId: idField().optional(),
     status: z.enum(["completed", "canceled"]).optional(),
+    /** F10-CHANNEL-07 — un canal por su id, o `none` para las ventas sin canal. */
+    channelId: saleChannelFilterSchema.optional(),
     page: z.coerce.number().int().positive().default(1),
     pageSize: z.coerce.number().int().positive().max(100).default(20),
   })
