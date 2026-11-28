@@ -100,7 +100,55 @@
   },
   "order": {
     "title": "Tab",
-    "back": "Back to Tables"
+    "back": "Back to Tables",
+    "loadFailed": "We couldn't load the tab.",
+    "meta": "{{folio}} · {{guests}} · Opened at {{time}}",
+    "guests_one": "1 guest",
+    "guests": "{{count}} guests",
+    "status": {
+      "open": "Open",
+      "closed": "Closed",
+      "canceled": "Canceled"
+    },
+    "canceledBecause": "Canceled: {{reason}}",
+    "seat": "Guest {{seat}}",
+    "shared": "To share",
+    "empty": "Nothing has been ordered on this tab yet.",
+    "lineState": {
+      "billing": "Awaiting payment",
+      "charged": "Paid",
+      "voided": "Voided"
+    },
+    "voidedBecause": "Voided: {{reason}}",
+    "stockShort": "Not enough left",
+    "total": {
+      "label": "Estimated total",
+      "tax": "Estimated taxes",
+      "legend": "At today's prices. What's charged is what the register receipt says."
+    },
+    "round": {
+      "title": "Order",
+      "forWhom": "Who is it for?",
+      "search": "Search for a product or service",
+      "searchPlaceholder": "Name, SKU or barcode",
+      "searchFailed": "We couldn't search the catalog.",
+      "noResults": "We didn't find anything by that name.",
+      "emptyDraft": "Search for what the table orders and tap it to add it.",
+      "remove": "Remove",
+      "quantity": "Quantity",
+      "less": "One less",
+      "more": "One more",
+      "quantityInvalid": "Enter a quantity greater than zero.",
+      "presentation": "Presentation",
+      "seatLabel": "For",
+      "note": "Note for the kitchen",
+      "noteHint": "Optional, up to {{max}} characters: “no onions”, “well done”.",
+      "full": "A round holds up to {{max}} lines: add this one and start another.",
+      "submit": "Add to tab",
+      "failed": "We couldn't add the round.",
+      "done_one": "We added 1 line to the tab.",
+      "done": "We added {{count}} lines to the tab."
+    }
   },
   "settings": {
     "title": "Restaurant",

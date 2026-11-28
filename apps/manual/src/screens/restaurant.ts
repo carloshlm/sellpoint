@@ -14,10 +14,22 @@ async function centro(page: Page): Promise<void> {
 }
 
 /**
+ * La cuenta abierta de la Mesa 3, que Luis atiende (`seed.ts`): se entra
+ * desde el salón, como el mesero, y se espera su dirección.
+ */
+async function mesa3(page: Page): Promise<void> {
+  await centro(page);
+  await page.getByRole("link", { name: /^Mesa 3\b/ }).click();
+  await page.waitForURL(/\/restaurant\/orders\//);
+  await page.waitForLoadState("networkidle");
+}
+
+/**
  * Parte 8 — Restaurante (F9-RESTO-20). La tienda de ejemplo tiene encendidas
  * las mesas y cuentas: seis mesas y una barra en la Sucursal Centro, donde
- * sirve molletes y café con leche (`seed.ts`). Cada pantalla del módulo suma
- * aquí su captura en el mismo commit que la pantalla.
+ * sirve molletes y café con leche, y la Mesa 3 con su cuenta abierta: tres
+ * personas y dos rondas (`seed.ts`). Cada pantalla del módulo suma aquí su
+ * captura en el mismo commit que la pantalla.
  */
 export const RESTAURANT: Screen[] = [
   // ── Capítulo 35 — Mesas y cuentas ──────────────────────────────────────
@@ -42,6 +54,39 @@ export const RESTAURANT: Screen[] = [
       await page.getByRole("dialog").waitFor();
     },
     target: (page) => [page.getByRole("dialog")],
+  },
+  {
+    id: "restaurant-order",
+    chapter: "08-restaurant/35-tables-and-bills.md",
+    as: "cashier",
+    path: "/restaurant/tables",
+    viewport: PHONE,
+    prepare: mesa3,
+    // Lo que ya se pidió, por persona, hasta el total estimado.
+    target: (page) => [
+      page.getByRole("heading", { level: 1 }),
+      page.getByTestId("restaurant-order-total"),
+    ],
+  },
+  {
+    id: "restaurant-order-round",
+    chapter: "08-restaurant/35-tables-and-bills.md",
+    as: "cashier",
+    path: "/restaurant/tables",
+    viewport: PHONE,
+    // Se arma una ronda de un café para la persona 2; no se agrega a la cuenta.
+    prepare: async (page) => {
+      await mesa3(page);
+      const pedir = page.getByRole("region", { name: "Pedir" });
+      await pedir
+        .getByRole("group", { name: "¿Para quién?" })
+        .getByRole("button", { name: "Persona 2" })
+        .click();
+      await pedir.getByLabel("Buscar producto o servicio", { exact: true }).fill("Café con");
+      await pedir.getByRole("button", { name: /^Café con leche/ }).click();
+      await pedir.getByLabel("Nota para la cocina", { exact: true }).fill("Con canela");
+    },
+    target: (page) => [page.getByRole("region", { name: "Pedir" })],
   },
   {
     id: "restaurant-setup",

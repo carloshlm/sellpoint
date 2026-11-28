@@ -2339,6 +2339,38 @@ MARCADA al aparecer, justo debajo del tipo. «Continuar» manda `usesRestaurant`
 `PATCH /tenants/me`; sin la casilla (otro tipo, o sin el módulo) viaja `false`. Quien vuelve
 al paso 1 con un tipo de mesas encuentra lo que guardó.
 
+### 19.5 La cuenta de una mesa — `/restaurant/orders/$orderId` (`restaurant:read`)
+
+```
+┌ Volver a Mesas ────────────────────┐   390 px: todo en una columna, «Pedir» abajo;
+│ Mesa 3                             │   1440: la cuenta a la izquierda y «Pedir» a la derecha
+│ CTA-000001 · 3 personas · Abierta a las 13:05
+│ Persona 1                  $100.00 │
+│ │ 1 × Molletes con queso — Pieza $65.00 │
+│ │ 1 × Café con leche — Pieza     $35.00 │
+│ Para compartir              $14.00 │
+│ │ 1 × Agua natural 1 L — Pieza   $14.00 │
+│ Total estimado             $244.00 │
+│ Con los precios de hoy. Lo que se cobra es lo que diga el ticket de la caja.
+│ ┌ Pedir ─────────────────────────┐ │
+│ │ ¿Para quién? [Persona 1][Persona 2][Persona 3][Para compartir]
+│ │ Buscar producto o servicio [   ] │
+│ │ ┌ Café con leche      [Quitar] ┐ │
+│ │ │ Cantidad [−][1][+]  Para quién [Persona 2 ▾] │
+│ │ │ Nota para la cocina [Con canela] │
+│ │ └──────────────────────────────┘ │
+│ │ [Agregar a la cuenta]            │
+│ └────────────────────────────────┘ │
+└────────────────────────────────────┘
+```
+
+| Pieza | Qué hace | Regla |
+|---|---|---|
+| **Encabezado** (`order-screen.tsx`) | El nombre de la mesa (`h1`), el folio de la cuenta, cuántas personas y la hora de apertura (`formatBusinessTime`). | Cerrada o cancelada, su `Badge`; cancelada, también su motivo. Se vuelve a pedir cada 10 s (`FLOOR_REFRESH_MS`): otro mesero pudo pedir, o la caja cobrar. |
+| **Renglones** | Agrupados como los manda el API (`seats`): «Persona 1», «Persona 2»… y «Para compartir» al final, cada grupo con su estimado. Cada renglón: cantidad × descripción, nota, lo que suma y su estado («Por cobrar», «Cobrado», «Anulado» tachado con su motivo). | Sin «Llevar la cuenta por persona» y sin renglones con persona, una sola lista sin títulos. `stockShort` en un pendiente → `Badge` «Ya no alcanza». |
+| **Total estimado** | `estimatedTotal` con la leyenda; en un negocio que cobra el impuesto aparte (`taxMode: "excluded"`), también los impuestos estimados. | Es un estimado con los precios de hoy: lo cobrado lo dice la caja (invariante 4). |
+| **Pedir** (`order-round.tsx`, `<Card>`) | «¿Para quién?» (la persona de lo que se agrega; sin «por persona», no existe), el buscador de la caja (`useLookup` en la sucursal de la mesa, 300 ms de espera, solo productos y servicios) y la ronda: cantidad con «−» y «+», presentación (si hay más de una), «Para quién», «Nota para la cocina» (hasta 140) y «Quitar». | «Agregar a la cuenta» manda la ronda en UN `POST /restaurant/orders/:id/lines` (hasta 50 renglones). Un 4xx (p. ej. 422 `restaurant.not_enough_stock`, que nombra el componente) se muestra con su mensaje y la ronda se queda. Solo con la cuenta abierta, `restaurant:attend` y escritura del plan; buscar pide además `pos:sell`. |
+
 ## Apéndice — Documentos Relacionados
 
 - [ARQUITECTURA.md](ARQUITECTURA.md) — Stack, multi-tenancy, seguridad, roadmap

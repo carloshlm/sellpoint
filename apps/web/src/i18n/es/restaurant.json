@@ -100,7 +100,55 @@
   },
   "order": {
     "title": "Cuenta",
-    "back": "Volver a Mesas"
+    "back": "Volver a Mesas",
+    "loadFailed": "No pudimos cargar la cuenta.",
+    "meta": "{{folio}} · {{guests}} · Abierta a las {{time}}",
+    "guests_one": "1 persona",
+    "guests": "{{count}} personas",
+    "status": {
+      "open": "Abierta",
+      "closed": "Cerrada",
+      "canceled": "Cancelada"
+    },
+    "canceledBecause": "Se canceló: {{reason}}",
+    "seat": "Persona {{seat}}",
+    "shared": "Para compartir",
+    "empty": "Todavía no se pide nada en esta cuenta.",
+    "lineState": {
+      "billing": "Por cobrar",
+      "charged": "Cobrado",
+      "voided": "Anulado"
+    },
+    "voidedBecause": "Se anuló: {{reason}}",
+    "stockShort": "Ya no alcanza",
+    "total": {
+      "label": "Total estimado",
+      "tax": "Impuestos estimados",
+      "legend": "Con los precios de hoy. Lo que se cobra es lo que diga el ticket de la caja."
+    },
+    "round": {
+      "title": "Pedir",
+      "forWhom": "¿Para quién?",
+      "search": "Buscar producto o servicio",
+      "searchPlaceholder": "Nombre, SKU o código de barras",
+      "searchFailed": "No pudimos buscar en el catálogo.",
+      "noResults": "No encontramos nada con ese nombre.",
+      "emptyDraft": "Busca lo que pide la mesa y tócalo para agregarlo.",
+      "remove": "Quitar",
+      "quantity": "Cantidad",
+      "less": "Uno menos",
+      "more": "Uno más",
+      "quantityInvalid": "Escribe una cantidad mayor a cero.",
+      "presentation": "Presentación",
+      "seatLabel": "Para quién",
+      "note": "Nota para la cocina",
+      "noteHint": "Opcional, hasta {{max}} caracteres: «sin cebolla», «bien cocido».",
+      "full": "Una ronda lleva hasta {{max}} renglones: agrega esta y sigue con otra.",
+      "submit": "Agregar a la cuenta",
+      "failed": "No pudimos agregar la ronda.",
+      "done_one": "Agregamos 1 renglón a la cuenta.",
+      "done": "Agregamos {{count}} renglones a la cuenta."
+    }
   },
   "settings": {
     "title": "Restaurante",

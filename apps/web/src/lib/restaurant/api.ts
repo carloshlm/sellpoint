@@ -1,6 +1,12 @@
 import type {
+  RestaurantOrderDetail,
+  RestaurantOrderLineUpdate,
+  RestaurantOrderMoveInput,
+  RestaurantOrderRoundInput,
+  RestaurantReasonInput,
   RestaurantSettings,
   RestaurantSettingsUpdate,
+  RestaurantSplitInput,
   RestaurantTable,
   RestaurantTableInput,
   RestaurantTableRemoval,
@@ -9,6 +15,8 @@ import type {
   RestaurantTableUpdate,
 } from "@sellpoint/shared";
 import { api } from "@/lib/api";
+import { imprimirPdf } from "@/lib/download";
+import { getTicketWidthPreference, type TicketWidth } from "@/lib/ticket-width";
 
 /**
  * F9-RESTO-19 — el cliente HTTP del módulo Restaurante: las mesas, la
@@ -20,8 +28,14 @@ import { api } from "@/lib/api";
  * de `RestaurantGate`.
  */
 export type {
+  RestaurantOrderDetail,
+  RestaurantOrderLineUpdate,
+  RestaurantOrderMoveInput,
+  RestaurantOrderRoundInput,
+  RestaurantReasonInput,
   RestaurantSettings,
   RestaurantSettingsUpdate,
+  RestaurantSplitInput,
   RestaurantTable,
   RestaurantTableInput,
   RestaurantTableRemoval,
@@ -122,4 +136,115 @@ export async function openRestaurantOrder(
 ): Promise<RestaurantOrderOpened> {
   const { data } = await api.post<RestaurantOrderOpened>("/restaurant/orders", input);
   return data;
+}
+
+// ─────────────────────────────────────────────────────────────────────────
+// F9-RESTO-23 a 25 — la cuenta de una mesa
+// ─────────────────────────────────────────────────────────────────────────
+//
+// Toda acción sobre la cuenta responde el detalle completo (los renglones por
+// persona, las cuentas a pagar y el estimado): la pantalla lo pinta tal cual,
+// sin volver a pedirlo.
+
+export async function getRestaurantOrder(id: string): Promise<RestaurantOrderDetail> {
+  const { data } = await api.get<RestaurantOrderDetail>(`/restaurant/orders/${id}`);
+  return data;
+}
+
+/**
+ * Una ronda: todos sus renglones en UN `POST`, y se guardan todos o ninguno.
+ * Lo que ya no alcanza (lo comprometido en otras cuentas abiertas) responde
+ * 422 `restaurant.not_enough_stock` nombrando el componente que falta.
+ */
+export async function addRestaurantOrderRound(
+  id: string,
+  input: RestaurantOrderRoundInput,
+): Promise<RestaurantOrderDetail> {
+  const { data } = await api.post<RestaurantOrderDetail>(`/restaurant/orders/${id}/lines`, input);
+  return data;
+}
+
+/** Corregir la cantidad, la nota o la persona de un renglón que aún no va en una cuenta a pagar. */
+export async function updateRestaurantOrderLine(
+  id: string,
+  lineId: string,
+  input: RestaurantOrderLineUpdate,
+): Promise<RestaurantOrderDetail> {
+  const { data } = await api.patch<RestaurantOrderDetail>(
+    `/restaurant/orders/${id}/lines/${lineId}`,
+    input,
+  );
+  return data;
+}
+
+/** Anular un renglón con su motivo: no se borra, queda quién, cuándo y por qué. */
+export async function voidRestaurantOrderLine(
+  id: string,
+  lineId: string,
+  input: RestaurantReasonInput,
+): Promise<RestaurantOrderDetail> {
+  const { data } = await api.post<RestaurantOrderDetail>(
+    `/restaurant/orders/${id}/lines/${lineId}/void`,
+    input,
+  );
+  return data;
+}
+
+/** Cambiar la cuenta a otra mesa libre, activa y de la misma sucursal. */
+export async function moveRestaurantOrder(
+  id: string,
+  input: RestaurantOrderMoveInput,
+): Promise<RestaurantOrderDetail> {
+  const { data } = await api.post<RestaurantOrderDetail>(`/restaurant/orders/${id}/move`, input);
+  return data;
+}
+
+/** Cancelar la cuenta con su motivo: solo si nada se cobró; la mesa queda libre. */
+export async function cancelRestaurantOrder(
+  id: string,
+  input: RestaurantReasonInput,
+): Promise<RestaurantOrderDetail> {
+  const { data } = await api.post<RestaurantOrderDetail>(`/restaurant/orders/${id}/cancel`, input);
+  return data;
+}
+
+/**
+ * Pedir la cuenta: una sola, una por persona o armada a mano. El API emite
+ * una cotización `COT-` por cada cuenta a pagar, que la caja cobra por su folio.
+ */
+export async function splitRestaurantOrder(
+  id: string,
+  input: RestaurantSplitInput,
+): Promise<RestaurantOrderDetail> {
+  const { data } = await api.post<RestaurantOrderDetail>(`/restaurant/orders/${id}/checks`, input);
+  return data;
+}
+
+/** Rehacer una cuenta a pagar pendiente: sus renglones vuelven a pendientes. Cobrada → 409. */
+export async function undoRestaurantCheck(
+  id: string,
+  checkId: string,
+): Promise<RestaurantOrderDetail> {
+  const { data } = await api.delete<RestaurantOrderDetail>(
+    `/restaurant/orders/${id}/checks/${checkId}`,
+  );
+  return data;
+}
+
+/**
+ * F9-RESTO-17 — el papel de una cuenta a pagar, antes de cobrarla: dice
+ * «Cuenta» (en inglés, «Bill»), la mesa y «Cuenta 2 de 3». Directo al cuadro
+ * de impresión, como el ticket de la caja, al ancho de papel de ESTA
+ * computadora.
+ */
+export async function printRestaurantCheck(
+  checkId: string,
+  folio: string,
+  width: TicketWidth = getTicketWidthPreference(),
+): Promise<void> {
+  const { data } = await api.get<Blob>(`/restaurant/checks/${checkId}/ticket`, {
+    responseType: "blob",
+    params: { width },
+  });
+  imprimirPdf(data, `${folio}.pdf`);
 }

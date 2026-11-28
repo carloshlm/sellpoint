@@ -10,6 +10,7 @@ import * as warehousesApi from "@/lib/warehouses/api";
 import { routeTree } from "@/routeTree.gen";
 import { type AuthUser, useAuthStore } from "@/stores/auth.store";
 import { buildAuthUser } from "@/test/auth-fixture";
+import { buildOrderDetail } from "@/test/restaurant-order-fixture";
 import { SUBSCRIPTION_PLUS } from "@/test/subscription-fixture";
 import { buildTenantBlock } from "@/test/tenant-fixture";
 
@@ -22,6 +23,8 @@ vi.mock("@/lib/restaurant/api", () => ({
   getRestaurantSettings: vi.fn(),
   updateRestaurantSettings: vi.fn(),
   openRestaurantOrder: vi.fn(),
+  getRestaurantOrder: vi.fn(),
+  addRestaurantOrderRound: vi.fn(),
 }));
 vi.mock("@/lib/warehouses/api", () => ({
   listWarehouses: vi.fn(),
@@ -84,6 +87,7 @@ const ningunaLlamada = () => {
 beforeEach(() => {
   mocked.listRestaurantTables.mockResolvedValue([]);
   mocked.getRestaurantSettings.mockResolvedValue({ useSeats: true, dineInChannelId: null });
+  mocked.getRestaurantOrder.mockResolvedValue(buildOrderDetail());
   vi.mocked(warehousesApi.listWarehouses).mockResolvedValue([]);
   vi.mocked(posApi.listPosWarehouses).mockResolvedValue([]);
 });
@@ -96,7 +100,8 @@ afterEach(() => {
 const RUTAS = [
   { path: "/restaurant/tables", need: "restaurant:read", heading: "Mesas" },
   { path: "/restaurant/orders", need: "restaurant:read", heading: "Cuentas" },
-  { path: "/restaurant/orders/o-1", need: "restaurant:read", heading: "Cuenta" },
+  // La cuenta se titula con el nombre de su mesa (F9-RESTO-23).
+  { path: "/restaurant/orders/o-1", need: "restaurant:read", heading: "Mesa 3" },
   { path: "/restaurant/setup", need: "restaurant:manage", heading: "Configurar mesas" },
 ] as const;
 

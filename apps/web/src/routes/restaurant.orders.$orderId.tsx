@@ -1,9 +1,9 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
-import { useTranslation } from "react-i18next";
+import { createFileRoute } from "@tanstack/react-router";
 import { OnboardingGate } from "@/components/auth/onboarding-gate";
 import { PermissionGate } from "@/components/auth/permission-gate";
 import { ProtectedRoute } from "@/components/auth/protected-route";
 import { AppLayout } from "@/components/layout/app-layout";
+import { OrderScreen } from "@/components/restaurant/order-screen";
 import { RestaurantGate } from "@/components/restaurant/restaurant-gate";
 
 export const Route = createFileRoute("/restaurant/orders/$orderId")({
@@ -12,7 +12,8 @@ export const Route = createFileRoute("/restaurant/orders/$orderId")({
 
 /**
  * F9-RESTO-19 — la cuenta de una mesa. El salón entra aquí al abrir una mesa
- * o al tocar una ocupada; ver y pedir lo llena F9-RESTO-23.
+ * o al tocar una ocupada. Verla es `restaurant:read`; lo que la cambia,
+ * `restaurant:attend` (`OrderScreen`, F9-RESTO-23).
  */
 function RestaurantOrderPage() {
   return (
@@ -31,16 +32,8 @@ function RestaurantOrderPage() {
 }
 
 function OrderContent() {
-  const { t } = useTranslation();
-  return (
-    <div className="flex flex-col gap-4">
-      <h1 className="font-semibold text-xl">{t("restaurant.order.title")}</h1>
-      <Link
-        to="/restaurant/tables"
-        className="text-primary text-sm underline-offset-4 hover:underline"
-      >
-        {t("restaurant.order.back")}
-      </Link>
-    </div>
-  );
+  const { orderId } = Route.useParams();
+  // `key`: entrar a otra cuenta (el 409 de una mesa ocupada) monta una
+  // pantalla nueva, sin arrastrar la ronda a medias de la anterior.
+  return <OrderScreen key={orderId} orderId={orderId} />;
 }

@@ -886,8 +886,7 @@ export async function seedBusiness(stack: Stack, demo: Demo): Promise<void> {
   // con leche en seis mesas y una barra de la Sucursal Centro: con ellas se
   // explica la Parte 8. Va al final para no mover ningún folio: ni las mesas
   // ni los platillos gastan numeración, y los platillos son productos
-  // compuestos de lo que la tienda ya vende (sin entradas nuevas). La cuenta
-  // abierta de una mesa llega cuando exista el API de cuentas (F9-RESTO-09).
+  // compuestos de lo que la tienda ya vende (sin entradas nuevas).
   await api("PATCH", "/tenants/me", { usesRestaurant: true });
   await api("POST", "/restaurant/tables/bulk", {
     warehouseId: centro,
@@ -923,6 +922,52 @@ export async function seedBusiness(stack: Stack, demo: Demo): Promise<void> {
     ],
   });
   console.log("  · el restaurante: 6 mesas y una barra, y 2 platillos con receta");
+
+  // F9-RESTO-23 — la cuenta abierta de la Mesa 3, que atiende Luis: tres
+  // personas, una ronda al sentarse y otra al rato. La abre y pide por el API,
+  // como el celular del mesero. La cuenta gasta su propio folio (`CTA-`) y
+  // pedir no toca el inventario ni las cotizaciones: ningún folio se mueve.
+  const mesas = items<{ id: string; name: string }>(
+    await http("GET", `/restaurant/tables?warehouseId=${centro}`, undefined, cajero),
+  );
+  const mesa3 = mesas.find((mesa) => mesa.name === "Mesa 3");
+  if (!mesa3) throw new Error("El alta en serie no creó la Mesa 3.");
+  const cuentaMesa3 = idOf(
+    await http("POST", "/restaurant/orders", { tableId: mesa3.id, guests: 3 }, cajero),
+  );
+  await http(
+    "POST",
+    `/restaurant/orders/${cuentaMesa3}/lines`,
+    {
+      lines: [
+        { productId: molletes, quantity: 1, seat: 1 },
+        { productId: cafeConLeche, quantity: 1, seat: 1 },
+        { productId: molletes, quantity: 1, seat: 2, note: "Bien doraditos" },
+        { productId: cafeConLeche, quantity: 1, seat: 3, note: "Sin azúcar" },
+      ],
+    },
+    cajero,
+  );
+  await http(
+    "POST",
+    `/restaurant/orders/${cuentaMesa3}/lines`,
+    {
+      lines: [
+        { productId: agua, quantity: 1, seat: null },
+        { productId: molletes, quantity: 1, seat: 3 },
+      ],
+    },
+    cajero,
+  );
+  // Se sentaron hace 40 minutos y la segunda ronda se pidió hace 15.
+  shifts.push(
+    `UPDATE restaurant_orders SET opened_at = now() - interval '40 minutes', updated_at = now() - interval '15 minutes' WHERE id = '${cuentaMesa3}';`,
+    `UPDATE restaurant_order_lines SET created_at = now() - interval '38 minutes', updated_at = now() - interval '38 minutes' WHERE order_id = '${cuentaMesa3}' AND line_no <= 4;`,
+    `UPDATE restaurant_order_lines SET created_at = now() - interval '15 minutes', updated_at = now() - interval '15 minutes' WHERE order_id = '${cuentaMesa3}' AND line_no > 4;`,
+  );
+  console.log(
+    `  · la cuenta abierta de la Mesa 3: ${CASHIER.firstName} la atiende, con dos rondas`,
+  );
 
   // 8. Cada cosa a su día. Los documentos confirmados y los movimientos
   // tienen candados en la base que impiden modificarlos, y está bien que los

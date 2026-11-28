@@ -1,0 +1,333 @@
+import { QueryClientProvider } from "@tanstack/react-query";
+import { createMemoryHistory, createRouter, RouterProvider } from "@tanstack/react-router";
+import { render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { I18nextProvider } from "react-i18next";
+import { createI18n } from "@/i18n";
+import type { ApiError } from "@/lib/api";
+import * as posApi from "@/lib/pos/api";
+import { createQueryClient } from "@/lib/query-client";
+import * as restaurantApi from "@/lib/restaurant/api";
+import { routeTree } from "@/routeTree.gen";
+import { useAuthStore } from "@/stores/auth.store";
+import { buildAuthUser } from "@/test/auth-fixture";
+import {
+  buildOrderDetail,
+  buildOrderLine,
+  buildSeatGroup,
+  LOOKUP_CAFE,
+  LOOKUP_DESCORCHE,
+  LOOKUP_MOLLETES,
+} from "@/test/restaurant-order-fixture";
+import { SUBSCRIPTION_PLUS } from "@/test/subscription-fixture";
+import { buildTenantBlock } from "@/test/tenant-fixture";
+
+vi.mock("@/lib/restaurant/api", () => ({
+  listRestaurantTables: vi.fn(),
+  createRestaurantTable: vi.fn(),
+  bulkCreateRestaurantTables: vi.fn(),
+  updateRestaurantTable: vi.fn(),
+  removeRestaurantTable: vi.fn(),
+  getRestaurantSettings: vi.fn(),
+  updateRestaurantSettings: vi.fn(),
+  openRestaurantOrder: vi.fn(),
+  getRestaurantOrder: vi.fn(),
+  addRestaurantOrderRound: vi.fn(),
+  updateRestaurantOrderLine: vi.fn(),
+  voidRestaurantOrderLine: vi.fn(),
+  moveRestaurantOrder: vi.fn(),
+  cancelRestaurantOrder: vi.fn(),
+  splitRestaurantOrder: vi.fn(),
+  undoRestaurantCheck: vi.fn(),
+  printRestaurantCheck: vi.fn(),
+}));
+vi.mock("@/lib/pos/api", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/pos/api")>()),
+  lookup: vi.fn(),
+}));
+const mocked = vi.mocked(restaurantApi);
+const lookup = vi.mocked(posApi.lookup);
+
+/**
+ * F9-RESTO-23 — la cuenta de una mesa: ver y pedir.
+ *
+ * Los renglones van por persona («Persona 1») y al final lo de compartir, con
+ * el total ESTIMADO y su leyenda. Pedir usa el buscador de la caja
+ * (`useLookup`, en la sucursal de la mesa; solo productos y servicios): una
+ * ronda de varios renglones viaja en UN `POST`, y lo que ya no alcanza llega
+ * del API con el nombre del componente que falta. Con «Llevar la cuenta por
+ * persona» apagado, no se pregunta a quién va cada cosa.
+ */
+const ATIENDE = ["restaurant:read", "restaurant:attend", "pos:sell"];
+
+async function renderCuenta(opts: { permissions?: string[]; useSeats?: boolean } = {}) {
+  mocked.getRestaurantSettings.mockResolvedValue({
+    useSeats: opts.useSeats ?? true,
+    dineInChannelId: null,
+  });
+  useAuthStore.getState().setAuth(
+    "jwt-demo",
+    buildAuthUser({
+      permissions: opts.permissions ?? ATIENDE,
+      tenant: buildTenantBlock({ usesRestaurant: true }),
+      subscription: { ...SUBSCRIPTION_PLUS, modules: ["restaurant"] },
+    }),
+  );
+  const router = createRouter({
+    routeTree,
+    history: createMemoryHistory({ initialEntries: ["/restaurant/orders/o-1"] }),
+  });
+  await router.load();
+  render(
+    <I18nextProvider i18n={createI18n()}>
+      <QueryClientProvider client={createQueryClient()}>
+        <RouterProvider router={router} />
+      </QueryClientProvider>
+    </I18nextProvider>,
+  );
+  await screen.findByRole("heading", { name: "Mesa 3", level: 1 });
+  return router;
+}
+
+const renglon = (id: string) => screen.getByTestId(`restaurant-line-${id}`);
+const panelPedir = () => screen.getByRole("region", { name: "Pedir" });
+
+/** Busca en el panel «Pedir» y toca el resultado que se llama así. */
+async function agregar(u: ReturnType<typeof userEvent.setup>, texto: string, nombre: RegExp) {
+  const panel = panelPedir();
+  await u.clear(within(panel).getByLabelText("Buscar producto o servicio"));
+  await u.type(within(panel).getByLabelText("Buscar producto o servicio"), texto);
+  await u.click(await within(panel).findByRole("button", { name: nombre }));
+}
+
+beforeEach(() => {
+  mocked.getRestaurantOrder.mockResolvedValue(buildOrderDetail());
+  mocked.addRestaurantOrderRound.mockResolvedValue(buildOrderDetail());
+  lookup.mockImplementation(async (q: string) => ({
+    warehouseId: "w1",
+    exact: false,
+    items: q.startsWith("caf")
+      ? [LOOKUP_CAFE]
+      : q.startsWith("desc")
+        ? [LOOKUP_DESCORCHE]
+        : [
+            LOOKUP_MOLLETES,
+            {
+              type: "quote",
+              matchedBy: "quote",
+              id: "q-9",
+              folio: "COT-000009",
+              status: "open",
+              total: "65.00",
+              lineCount: 1,
+            },
+          ],
+  }));
+});
+
+afterEach(() => {
+  useAuthStore.getState().clearAuth();
+  vi.clearAllMocks();
+});
+
+describe("la cuenta de una mesa: ver (F9-RESTO-23)", () => {
+  it("pinta los renglones por persona, lo de compartir al final y el total estimado con su leyenda", async () => {
+    mocked.getRestaurantOrder.mockResolvedValue(
+      buildOrderDetail({
+        seats: [
+          buildSeatGroup(1, [buildOrderLine()], "130.00"),
+          buildSeatGroup(
+            2,
+            [
+              buildOrderLine({
+                id: "l3",
+                lineNo: 3,
+                seat: 2,
+                description: "Café con leche — Taza",
+                quantity: "1",
+                note: "Sin azúcar",
+                estimatedTotal: "35.00",
+                stockShort: true,
+              }),
+            ],
+            "35.00",
+          ),
+          buildSeatGroup(
+            null,
+            [
+              buildOrderLine({
+                id: "l2",
+                seat: null,
+                description: "Agua natural 1 L — Pieza",
+                quantity: "1",
+                estimatedTotal: "14.00",
+              }),
+            ],
+            "14.00",
+          ),
+        ],
+        estimatedTotal: "179.00",
+      }),
+    );
+    await renderCuenta();
+
+    expect(mocked.getRestaurantOrder).toHaveBeenCalledWith("o-1");
+    expect(screen.getByText(/CTA-000001/)).toBeInTheDocument();
+    const grupos = screen
+      .getAllByRole("heading", { level: 2 })
+      .map((h) => h.textContent)
+      .filter((texto) => /Persona|compartir/.test(texto ?? ""));
+    expect(grupos).toEqual(["Persona 1", "Persona 2", "Para compartir"]);
+
+    expect(renglon("l1")).toHaveTextContent("Molletes con queso — Pieza");
+    expect(renglon("l1")).toHaveTextContent("$130.00");
+    expect(within(renglon("l3")).getByText("Sin azúcar")).toBeInTheDocument();
+    expect(within(renglon("l3")).getByText("Ya no alcanza")).toBeInTheDocument();
+    expect(within(renglon("l1")).queryByText("Ya no alcanza")).toBeNull();
+
+    const total = screen.getByTestId("restaurant-order-total");
+    expect(within(total).getByText("Total estimado")).toBeInTheDocument();
+    expect(within(total).getByText("$179.00")).toBeInTheDocument();
+    expect(total).toHaveTextContent(
+      "Con los precios de hoy. Lo que se cobra es lo que diga el ticket de la caja.",
+    );
+  });
+
+  it("con «Llevar la cuenta por persona» apagado, los renglones no se agrupan por persona", async () => {
+    mocked.getRestaurantOrder.mockResolvedValue(
+      buildOrderDetail({
+        seats: [buildSeatGroup(null, [buildOrderLine({ seat: null })], "130.00")],
+      }),
+    );
+    await renderCuenta({ useSeats: false });
+
+    expect(renglon("l1")).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Para compartir" })).toBeNull();
+  });
+});
+
+describe("la cuenta de una mesa: pedir (F9-RESTO-23)", () => {
+  it("busca con el buscador de la caja en la sucursal de la mesa y solo ofrece productos y servicios", async () => {
+    const u = userEvent.setup();
+    await renderCuenta();
+
+    await u.type(within(panelPedir()).getByLabelText("Buscar producto o servicio"), "moll");
+
+    expect(
+      await within(panelPedir()).findByRole("button", { name: /Molletes con queso/ }),
+    ).toBeInTheDocument();
+    expect(lookup).toHaveBeenLastCalledWith("moll", "w1");
+    expect(within(panelPedir()).queryByText("COT-000009")).toBeNull();
+  });
+
+  it("una ronda de dos renglones manda UN solo POST, con la persona, la cantidad y la nota de cada uno", async () => {
+    const u = userEvent.setup();
+    await renderCuenta();
+
+    await agregar(u, "moll", /Molletes con queso/);
+    // Lo que se agrega va a la persona elegida arriba.
+    await u.click(
+      within(within(panelPedir()).getByRole("group", { name: "¿Para quién?" })).getByRole(
+        "button",
+        { name: "Persona 2" },
+      ),
+    );
+    await agregar(u, "caf", /Café con leche/);
+
+    const borrador = within(panelPedir()).getAllByTestId("restaurant-draft-line");
+    expect(borrador).toHaveLength(2);
+    expect(within(borrador[0] as HTMLElement).getByLabelText("Para quién")).toHaveValue("1");
+    const cafe = within(borrador[1] as HTMLElement);
+    expect(cafe.getByLabelText("Para quién")).toHaveValue("2");
+    await u.click(cafe.getByRole("button", { name: "Uno más" }));
+    await u.selectOptions(cafe.getByLabelText("Presentación"), "Jarra");
+    await u.type(cafe.getByLabelText("Nota para la cocina"), "Sin azúcar");
+    await u.selectOptions(cafe.getByLabelText("Para quién"), "Para compartir");
+
+    await u.click(within(panelPedir()).getByRole("button", { name: "Agregar a la cuenta" }));
+
+    await waitFor(() => expect(mocked.addRestaurantOrderRound).toHaveBeenCalledTimes(1));
+    expect(mocked.addRestaurantOrderRound).toHaveBeenCalledWith("o-1", {
+      lines: [
+        { productId: "p-moll", presentationId: "pr-moll", quantity: 1, seat: 1 },
+        {
+          productId: "p-cafe",
+          presentationId: "pr-cafe-jarra",
+          quantity: 2,
+          seat: null,
+          note: "Sin azúcar",
+        },
+      ],
+    });
+    expect(await screen.findByText("Agregamos 2 renglones a la cuenta.")).toBeInTheDocument();
+    expect(within(panelPedir()).queryAllByTestId("restaurant-draft-line")).toHaveLength(0);
+  });
+
+  it("un servicio se pide por su id, sin presentación", async () => {
+    const u = userEvent.setup();
+    await renderCuenta();
+
+    await agregar(u, "desc", /Descorche/);
+    await u.click(within(panelPedir()).getByRole("button", { name: "Agregar a la cuenta" }));
+
+    await waitFor(() =>
+      expect(mocked.addRestaurantOrderRound).toHaveBeenCalledWith("o-1", {
+        lines: [{ serviceId: "s-desc", quantity: 1, seat: 1 }],
+      }),
+    );
+  });
+
+  it("si ya no alcanza, el aviso del API nombra el componente y la ronda no se pierde", async () => {
+    const u = userEvent.setup();
+    const sinQueso: ApiError = {
+      statusCode: 422,
+      error: "Unprocessable Entity",
+      code: "restaurant.not_enough_stock",
+      message: "Ya no alcanza «Queso mozzarella»: lo demás está comprometido en cuentas abiertas.",
+    };
+    mocked.addRestaurantOrderRound.mockRejectedValue(sinQueso);
+    await renderCuenta();
+
+    await agregar(u, "moll", /Molletes con queso/);
+    await u.click(within(panelPedir()).getByRole("button", { name: "Agregar a la cuenta" }));
+
+    expect(await within(panelPedir()).findByRole("alert")).toHaveTextContent(
+      "Ya no alcanza «Queso mozzarella»",
+    );
+    expect(within(panelPedir()).getAllByTestId("restaurant-draft-line")).toHaveLength(1);
+  });
+
+  it("con «Llevar la cuenta por persona» apagado no pregunta a quién va: la ronda viaja sin persona", async () => {
+    const u = userEvent.setup();
+    await renderCuenta({ useSeats: false });
+
+    await agregar(u, "moll", /Molletes con queso/);
+
+    expect(within(panelPedir()).queryByRole("group", { name: "¿Para quién?" })).toBeNull();
+    expect(within(panelPedir()).queryByLabelText("Para quién")).toBeNull();
+    await u.click(within(panelPedir()).getByRole("button", { name: "Agregar a la cuenta" }));
+
+    await waitFor(() =>
+      expect(mocked.addRestaurantOrderRound).toHaveBeenCalledWith("o-1", {
+        lines: [{ productId: "p-moll", presentationId: "pr-moll", quantity: 1 }],
+      }),
+    );
+  });
+
+  it("sin «Atender mesas» la cuenta se consulta, pero no se pide", async () => {
+    await renderCuenta({ permissions: ["restaurant:read"] });
+
+    expect(renglon("l1")).toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "Pedir" })).toBeNull();
+  });
+
+  it("una cuenta cerrada no ofrece pedir", async () => {
+    mocked.getRestaurantOrder.mockResolvedValue(
+      buildOrderDetail({ status: "closed", closedAt: "2026-11-28T19:30:00.000Z" }),
+    );
+    await renderCuenta();
+
+    expect(screen.getByText("Cerrada")).toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "Pedir" })).toBeNull();
+  });
+});

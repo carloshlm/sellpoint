@@ -20,7 +20,7 @@ encendemos para tu negocio.
 | Tarea | Quién la hace |
 |---|---|
 | Ver el salón y las cuentas | Quien tiene el permiso **Ver mesas y cuentas**: el **Administrador**, el **Encargado**, el **Cajero** y el rol **Consulta**. |
-| Abrir la cuenta de una mesa | Quien tiene **Atender mesas**: el **Administrador**, el **Encargado** y el **Cajero**. En un restaurante, quien cobra es quien atiende. |
+| Abrir la cuenta de una mesa y pedir | Quien tiene **Atender mesas**: el **Administrador**, el **Encargado** y el **Cajero**. En un restaurante, quien cobra es quien atiende. |
 | Dar de alta, cambiar y desactivar mesas | Quien tiene **Configurar mesas**: el **Administrador** y el **Encargado**. El **Cajero** no. |
 
 Cada permiso aparece con su nombre en **Sistema** › **Roles** (apéndice B).
@@ -59,6 +59,58 @@ instante antes que tú, entras a la cuenta que él abrió. Tocar una mesa
 
 Abrir una mesa necesita el permiso **Atender mesas**. Con **Ver mesas y
 cuentas** nada más, ves el salón y las cuentas, pero no abres mesas.
+
+## La cuenta de una mesa
+
+Al abrir una mesa, o al tocar una **Ocupada**, entras a su cuenta. Arriba
+dice el nombre de la mesa, el folio de la cuenta, cuántas personas son y a
+qué hora se abrió.
+
+![La cuenta de la Mesa 3](screen:restaurant-order)
+
+- Lo que se pidió va por persona: **Persona 1**, **Persona 2**… y al final
+  lo que es **Para compartir**, cada grupo con lo que suma. Si tu negocio no
+  lleva la cuenta por persona (**Llevar la cuenta por persona**, en **Mi
+  perfil** › **Restaurante**), todo va en una sola lista.
+- Cada renglón dice cuánto se pidió, qué, la nota para la cocina y lo que
+  suma. **Ya no alcanza** avisa que, con lo que hay en la sucursal y lo que
+  ya está pedido en las cuentas abiertas, ese renglón no se podría surtir.
+- Abajo está el **Total estimado**: se calcula con los precios de hoy, y lo
+  que se cobra es lo que diga el ticket de la caja. Si tu negocio cobra los
+  impuestos aparte, también dice los **Impuestos estimados**.
+
+Pedir no descuenta nada del inventario: las existencias bajan cuando la caja
+cobra la cuenta. Mientras tanto, lo pedido en las cuentas abiertas de la
+sucursal cuenta como comprometido: una ronda que pida más de lo que queda no
+se agrega.
+
+La pantalla se actualiza sola cada 10 segundos: si otro mesero pide en la
+misma cuenta, en un momento lo ves.
+
+### Pedir
+
+**Pedir** está debajo de la cuenta (en una pantalla ancha, a un lado). Lo que
+pide la mesa se arma en una ronda y se agrega de una vez:
+
+1. En **¿Para quién?**, toca la persona a la que va lo que vas a agregar, o
+   **Para compartir**.
+2. En **Buscar producto o servicio**, escribe el nombre, el SKU o el código
+   de barras, y toca lo que pidieron. Entra a la ronda con cantidad 1.
+3. En cada renglón de la ronda cambias la **Cantidad** (con **−** y **+**),
+   la **Presentación** si el producto tiene más de una, **Para quién** y la
+   **Nota para la cocina** («sin cebolla», «bien cocido»). **Quitar** lo saca
+   de la ronda.
+4. Cuando la mesa termine de pedir, presiona **Agregar a la cuenta**.
+
+![Una ronda para la Mesa 3](screen:restaurant-order-round)
+
+La ronda se agrega entera o no se agrega: si algo ya no alcanza, el aviso
+dice qué falta y la ronda se queda como estaba para que la corrijas. Una
+ronda lleva hasta 50 renglones.
+
+Pedir necesita el permiso **Atender mesas**, y buscar en el catálogo usa el
+buscador de la caja, que pide también **Vender en caja**. El **Cajero** tiene
+los dos.
 
 ## Configurar las mesas
 
