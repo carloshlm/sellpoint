@@ -95,6 +95,10 @@ model Tenant {
   /// parciales y la compra sobre lo recibido. Apagado (de fábrica), la compra
   /// es la factura y nada más. El API solo lo exige para CREAR órdenes.
   usesPurchaseOrders Boolean   @default(false) @map("uses_purchase_orders")
+  /// F9-RESTO-32 — «Usar mesas y cuentas». El módulo Restaurante viaja con el
+  /// plan Plus, así que además se ENCIENDE por negocio: apagado (de fábrica),
+  /// el menú no lo muestra. Encenderlo exige tener el módulo (402 si no).
+  usesRestaurant     Boolean   @default(false) @map("uses_restaurant")
   /// F5-DASH-02: la meta mensual de ventas — el número contra el que el
   /// dashboard pinta «85% alcanzado». NULL = el negocio no persigue meta;
   /// borrable como phone.

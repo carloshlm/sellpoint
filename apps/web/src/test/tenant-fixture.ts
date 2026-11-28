@@ -29,6 +29,7 @@ export const TENANT_DEMO: TenantBlock = {
   usesLocations: false,
   posShowsStock: true,
   usesPurchaseOrders: false,
+  usesRestaurant: false,
   folioLanguage: "es",
   monthlySalesGoal: null,
   discountCodeSetAt: null,

@@ -104,4 +104,34 @@ describe("useModuleNav — Proveedores ya no es de Compras ni de Gastos (2026-09
       expect((grupos()[0]?.links ?? []).every((l) => !l.locked)).toBe(true);
     });
   });
+  /**
+   * F9-RESTO-32 — el restaurante viaja con el plan Plus, así que una farmacia
+   * en Plus TIENE el módulo. Lo que decide si ve «Restaurante» es el
+   * interruptor «Usar mesas y cuentas» del negocio: apagado (de fábrica), el
+   * grupo no existe; encendido, sí, con los enlaces que su rol alcanza.
+   */
+  describe("el interruptor «Usar mesas y cuentas» (F9-RESTO-32)", () => {
+    const enPlus = (usesRestaurant: boolean): AuthUser =>
+      buildAuthUser({
+        permissions: ["restaurant:read", "restaurant:attend", "restaurant:manage"],
+        tenant: buildTenantBlock({ usesRestaurant }),
+        subscription: { ...SUBSCRIPTION_PLUS, modules: ["purchases", "expenses", "restaurant"] },
+      });
+
+    it("en Plus y apagado, no hay grupo Restaurante", () => {
+      useAuthStore.getState().setAuth("jwt", enPlus(false));
+      expect(grupos().map((g) => g.key)).not.toContain("restaurant");
+    });
+
+    it("encendido, el grupo Restaurante sale con Mesas, Cuentas y Configurar mesas", () => {
+      useAuthStore.getState().setAuth("jwt", enPlus(true));
+      const restaurante = grupos().find((g) => g.key === "restaurant");
+      expect(restaurante?.label).toBe("Restaurante");
+      expect(restaurante?.links.map((l) => [l.to, l.label])).toEqual([
+        ["/restaurant/tables", "Mesas"],
+        ["/restaurant/orders", "Cuentas"],
+        ["/restaurant/setup", "Configurar mesas"],
+      ]);
+    });
+  });
 });

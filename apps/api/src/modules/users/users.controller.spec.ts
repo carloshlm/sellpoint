@@ -87,6 +87,7 @@ const ME: MeProfile = {
     usesLocations: false,
     posShowsStock: true,
     usesPurchaseOrders: false,
+    usesRestaurant: false,
     taxMode: "included",
     costTaxMode: "excluded",
     region: null,

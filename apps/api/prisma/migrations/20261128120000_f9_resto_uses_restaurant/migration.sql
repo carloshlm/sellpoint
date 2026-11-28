@@ -1,0 +1,13 @@
+-- F9-RESTO-32 — el interruptor «Usar mesas y cuentas» (2026-11-28).
+--
+-- El módulo Restaurante es DE PLAN desde Plus (`MODULE_MIN_PLAN.restaurant`,
+-- decisión de Carlos del 2026-11-27), así que lo recibe todo negocio en Plus,
+-- también una farmacia que nunca va a atender en mesa. Por eso, además de
+-- tener el módulo, el negocio lo ENCIENDE: apagado, el menú no muestra
+-- «Restaurante», la dirección no abre y la venta no hace más que una lectura
+-- (invariante 10). Molde: `uses_purchase_orders` (F9-PO-02).
+--
+-- Encenderlo exige tener el módulo, por plan o pactado (el API responde 402 si
+-- no); apagarlo no borra mesas ni cuentas. Aditiva y sin backfill: `false` de
+-- fábrica para todos, también para los negocios que ya existen.
+ALTER TABLE "tenants" ADD COLUMN "uses_restaurant" BOOLEAN NOT NULL DEFAULT false;

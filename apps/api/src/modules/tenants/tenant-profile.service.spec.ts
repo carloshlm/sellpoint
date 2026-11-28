@@ -14,6 +14,8 @@ const ACTOR: AuthUser = {
 function buildService(overrides?: {
   tenantRow?: Record<string, unknown>;
   updatedRow?: Record<string, unknown>;
+  /** F9-RESTO-32: los módulos que el negocio tiene hoy (plan + pactados). */
+  modules?: string[];
 }) {
   const tenantRow = overrides?.tenantRow ?? {
     id: "tenant-1",
@@ -51,13 +53,18 @@ function buildService(overrides?: {
   const taxSettings = { sembrar: jest.fn().mockResolvedValue(null) };
 
   const hasher = { hash: jest.fn(async (p: string) => `hash(${p})`), verify: jest.fn() };
+  // F9-RESTO-32: encender las mesas pregunta si el negocio tiene el módulo.
+  const entitlements = {
+    resolve: jest.fn().mockResolvedValue({ modules: overrides?.modules ?? [] }),
+  };
   const service = new TenantProfileService(
     prisma as never,
     auditService,
     taxSettings as never,
     hasher,
+    entitlements as never,
   );
-  return { service, prisma, auditService, tx, taxSettings, hasher };
+  return { service, prisma, auditService, tx, taxSettings, hasher, entitlements };
 }
 
 describe("TenantProfileService.getProfile (F1-WEB-ONBOARD)", () => {
@@ -500,5 +507,59 @@ describe("TenantProfileService.update — el tipo de negocio (F10-BIZTYPE-03)", 
       expect.objectContaining({ data: { businessType: null } }),
     );
     expect(result.businessType).toBeNull();
+  });
+});
+
+/**
+ * F9-RESTO-32 — «Usar mesas y cuentas». El restaurante viaja con el plan
+ * Plus, así que también lo recibe una farmacia: nace APAGADO y se enciende
+ * aquí, con `tenants:manage` (el guard) y solo si el negocio TIENE el módulo,
+ * por su plan o pactado (si no, 402 como el resto de los candados de plan).
+ * Apagarlo es siempre posible —el asistente lo manda en `false` a negocios de
+ * cualquier plan (F9-RESTO-33)— y no toca nada fuera del renglón del negocio.
+ */
+describe("TenantProfileService.update — encender el restaurante (F9-RESTO-32)", () => {
+  const meta = { ip: "1.2.3.4", userAgent: "jest" };
+
+  it("sin el módulo (un Pro sin pacto), encender responde 402 y no escribe nada", async () => {
+    const { service, tx, entitlements } = buildService({ modules: ["purchases", "expenses"] });
+
+    await expect(service.update(ACTOR, { usesRestaurant: true }, meta)).rejects.toMatchObject({
+      status: 402,
+      response: { message: "billing.module_not_enabled", args: { module: "restaurant" } },
+    });
+    expect(entitlements.resolve).toHaveBeenCalledWith("tenant-1");
+    expect(tx.tenant.update).not.toHaveBeenCalled();
+  });
+
+  it("con el módulo en el plan o pactado, encender guarda el interruptor y el bloque lo trae", async () => {
+    const { service, tx } = buildService({
+      modules: ["purchases", "expenses", "restaurant"],
+      updatedRow: { id: "tenant-1", name: "Acme", usesRestaurant: true },
+    });
+
+    const result = await service.update(ACTOR, { usesRestaurant: true }, meta);
+
+    expect(tx.tenant.update).toHaveBeenCalledWith(
+      expect.objectContaining({ data: { usesRestaurant: true } }),
+    );
+    expect(result.usesRestaurant).toBe(true);
+  });
+
+  it("apagarlo no pregunta por el plan ni toca otra tabla: solo el renglón del negocio", async () => {
+    const { service, tx, entitlements } = buildService({
+      modules: [],
+      updatedRow: { id: "tenant-1", name: "Acme", usesRestaurant: false },
+    });
+
+    const result = await service.update(ACTOR, { usesRestaurant: false }, meta);
+
+    // La transacción de prueba solo trae `tenants`: tocar cualquier otra tabla
+    // (borrar mesas o cuentas) reventaría aquí.
+    expect(entitlements.resolve).not.toHaveBeenCalled();
+    expect(tx.tenant.update).toHaveBeenCalledWith(
+      expect.objectContaining({ data: { usesRestaurant: false } }),
+    );
+    expect(result.usesRestaurant).toBe(false);
   });
 });

@@ -170,10 +170,11 @@ export const MODULE_NAV: Record<ModuleKey, ModuleNavGroup> = {
     ],
   },
   // F9-RESTO-02 — Restaurante: el salón, el historial de cuentas y la
-  // configuración de las mesas. Las rutas llegan con F9-RESTO-19; hasta
-  // entonces ningún rol tiene estos permisos y el grupo no se pinta. Quien
+  // configuración de las mesas (las rutas llegan con F9-RESTO-19). Quien
   // atiende (el Cajero, decisión de Carlos del 2026-11-27) lee; configurar
-  // las mesas es `:manage`.
+  // las mesas es `:manage`. F9-RESTO-32: el módulo viaja con el plan Plus,
+  // así que cada enlace exige además el interruptor «Usar mesas y cuentas»;
+  // apagado, el grupo se queda sin enlaces y no se pinta.
   restaurant: {
     labelKey: "common.layout.nav.modules.restaurant.group",
     icon: UtensilsCrossed,
@@ -183,18 +184,21 @@ export const MODULE_NAV: Record<ModuleKey, ModuleNavGroup> = {
         labelKey: "common.layout.nav.modules.restaurant.tables",
         permission: "restaurant:read",
         icon: LayoutGrid,
+        when: (tenant) => tenant.usesRestaurant,
       },
       {
         to: "/restaurant/orders",
         labelKey: "common.layout.nav.modules.restaurant.orders",
         permission: "restaurant:read",
         icon: ReceiptText,
+        when: (tenant) => tenant.usesRestaurant,
       },
       {
         to: "/restaurant/setup",
         labelKey: "common.layout.nav.modules.restaurant.setup",
         permission: "restaurant:manage",
         icon: Settings2,
+        when: (tenant) => tenant.usesRestaurant,
       },
     ],
   },

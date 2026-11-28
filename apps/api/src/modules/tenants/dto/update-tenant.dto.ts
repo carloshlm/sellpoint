@@ -109,6 +109,9 @@ export const updateTenantSchema = z
     // F9-PO-02: «Usar órdenes de compra». El web lo ofrece solo con el módulo
     // Compras; el API lo acepta siempre (es un ajuste, no un derecho).
     usesPurchaseOrders: z.boolean().optional(),
+    // F9-RESTO-32: «Usar mesas y cuentas». A diferencia del de arriba, SÍ es
+    // un derecho: encenderlo exige tener el módulo (402 en el servicio).
+    usesRestaurant: z.boolean().optional(),
     // F5-DASH-02: la meta mensual de ventas. Positiva y con 2 decimales — es
     // dinero, y la misma regla que valida precios (hasValidMoneyScale) valida
     // la meta: dos fuentes de verdad para "cuántos decimales tiene el dinero"

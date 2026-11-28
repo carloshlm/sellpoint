@@ -1,5 +1,6 @@
 import { Module } from "@nestjs/common";
 import { AuditModule } from "../audit/audit.module";
+import { BillingModule } from "../billing/billing.module";
 import { TenantCurrencyChangeableGuard } from "./guards/tenant-currency-changeable.guard";
 import { TaxSettingsController } from "./tax-settings.controller";
 import { TaxSettingsService } from "./tax-settings.service";
@@ -11,7 +12,10 @@ import { TicketSettingsController } from "./ticket-settings.controller";
 import { TicketSettingsService } from "./ticket-settings.service";
 
 @Module({
-  imports: [AuditModule],
+  // `BillingModule` desde F9-RESTO-32: encender las mesas pregunta si el
+  // negocio tiene el módulo (`EntitlementsService`). Billing no importa
+  // Tenants, así que no hay ciclo.
+  imports: [AuditModule, BillingModule],
   controllers: [TenantsController, TicketSettingsController, TaxSettingsController],
   // F1-LOCALE-06: TenantTransactionsGate/TenantCurrencyChangeableGuard viven
   // acá porque son infra del dominio "tenants". F1-WEB-ONBOARD-01 los cablea

@@ -57,6 +57,12 @@ export interface TenantBlock {
    */
   usesPurchaseOrders: boolean;
   /**
+   * F9-RESTO-32: «Usar mesas y cuentas». El módulo Restaurante viaja con el
+   * plan Plus; apagado (de fábrica), el menú no lo pinta. Encenderlo sin el
+   * módulo responde 402.
+   */
+  usesRestaurant: boolean;
+  /**
    * F5-DASH-02: la meta mensual de ventas — string decimal («800000») o null.
    * El dashboard pinta contra ella la barra de «% alcanzado».
    */
@@ -96,6 +102,7 @@ export type UpdateTenantInput = Partial<
     | "usesLocations"
     | "posShowsStock"
     | "usesPurchaseOrders"
+    | "usesRestaurant"
   >
 > & {
   // En el PATCH la meta viaja como NÚMERO (el DTO del API valida positivo y

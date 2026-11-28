@@ -61,6 +61,11 @@ export interface TenantBlock {
   posShowsStock: boolean;
   /** F9-PO-02: pedido → recepciones parciales → compra sobre lo recibido. */
   usesPurchaseOrders: boolean;
+  /**
+   * F9-RESTO-32: «Usar mesas y cuentas». El módulo viaja con el plan Plus, así
+   * que el menú solo pinta «Restaurante» con este interruptor encendido.
+   */
+  usesRestaurant: boolean;
   // F5-DASH-02: la meta mensual de ventas, como string decimal («800000») o
   // null. String y no number: es un Decimal de Prisma y el JSON del resto del
   // sistema ya serializa el dinero así.
@@ -110,6 +115,7 @@ export const TENANT_SELECT = {
   usesLocations: true,
   posShowsStock: true,
   usesPurchaseOrders: true,
+  usesRestaurant: true,
   monthlySalesGoal: true,
   taxMode: true,
   costTaxMode: true,
@@ -144,6 +150,7 @@ export type TenantRow = {
   /** F4-POSVIS: si el vendedor ve existencias en el punto de venta. */
   posShowsStock: boolean;
   usesPurchaseOrders: boolean;
+  usesRestaurant: boolean;
   monthlySalesGoal: { toString(): string } | null;
   taxMode: string;
   costTaxMode: string;
@@ -194,6 +201,7 @@ export function toTenantBlock(row: TenantRow): TenantBlock {
     usesLocations: row.usesLocations,
     posShowsStock: row.posShowsStock,
     usesPurchaseOrders: row.usesPurchaseOrders,
+    usesRestaurant: row.usesRestaurant,
     monthlySalesGoal: row.monthlySalesGoal?.toString() ?? null,
     taxMode: row.taxMode as TaxMode,
     costTaxMode: row.costTaxMode as TaxMode,

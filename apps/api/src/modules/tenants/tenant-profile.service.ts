@@ -14,6 +14,8 @@ import { PrismaService } from "../../infrastructure/prisma/prisma.service";
 import { AuditService } from "../audit/audit.service";
 import type { RequestMeta } from "../auth/auth.service";
 import type { AuthUser } from "../auth/types/auth-user";
+import { EntitlementsService } from "../billing/entitlements.service";
+import { PlanRequiredException } from "../billing/plan-required.exception";
 import type { UpdateTenantDto } from "./dto/update-tenant.dto";
 import { TaxSettingsService } from "./tax-settings.service";
 import { TENANT_SELECT, type TenantBlock, toTenantBlock } from "./tenant.types";
@@ -36,6 +38,7 @@ export class TenantProfileService {
     private readonly auditService: AuditService,
     private readonly taxSettings: TaxSettingsService,
     @Inject(HASHER) private readonly hasher: HashPort,
+    private readonly entitlements: EntitlementsService,
   ) {}
 
   async getProfile(actor: AuthUser): Promise<TenantBlock> {
@@ -54,6 +57,7 @@ export class TenantProfileService {
     // y no hay por qué alargar el lock) y no se guarda ni se audita en claro.
     const { discountCode, ...resto } = dto;
     this.assertBusinessType(dto);
+    await this.assertRestaurantModule(actor, dto);
     const pin =
       discountCode === undefined
         ? {}
@@ -109,6 +113,22 @@ export class TenantProfileService {
     if (dto.businessType == null) return;
     if (!businessTypeSchema.safeParse(dto.businessType).success) {
       throw new UnprocessableEntityException({ message: "tenants.invalid_business_type" });
+    }
+  }
+
+  /**
+   * F9-RESTO-32: encender «Usar mesas y cuentas» exige que el negocio TENGA el
+   * módulo, por su plan (desde Plus) o pactado desde el backoffice; si no, el
+   * mismo 402 que `@RequiresModule` (`billing.module_not_enabled`). Solo se
+   * pregunta al ENCENDER: apagarlo siempre se puede —el asistente lo manda en
+   * `false` a negocios de cualquier plan— y no borra mesas ni cuentas. Va
+   * antes de la transacción, como el tipo de negocio: un 402 no abre nada.
+   */
+  private async assertRestaurantModule(actor: AuthUser, dto: UpdateTenantDto): Promise<void> {
+    if (dto.usesRestaurant !== true) return;
+    const { modules } = await this.entitlements.resolve(actor.tenantId);
+    if (!modules.includes("restaurant")) {
+      throw new PlanRequiredException("billing.module_not_enabled", { module: "restaurant" });
     }
   }
 

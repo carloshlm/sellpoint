@@ -144,6 +144,7 @@ describe("POST /auth/login + /auth/refresh + /auth/logout (e2e)", () => {
           usesLocations: false,
           posShowsStock: true,
           usesPurchaseOrders: false,
+          usesRestaurant: false,
           // F4-TAX-16: el modo del impuesto y la región viajan en el bloque del negocio.
           taxMode: "included",
           costTaxMode: "excluded",
