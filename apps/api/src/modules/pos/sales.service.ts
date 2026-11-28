@@ -13,7 +13,6 @@ import {
   type PosLineKind,
   prorateDiscountCents,
   type SaleChannelBrief,
-  type SaleChannelKind,
   shortName,
 } from "@sellpoint/shared";
 import { Prisma } from "../../generated/prisma/client";
@@ -33,6 +32,7 @@ import { CashboxService, type TurnoDelArqueo } from "./cashbox.service";
 import { dailyTicketCode } from "./daily-code";
 import type { CreateSaleDto, SaleLineDto } from "./dto/create-sale.dto";
 import type { CancelSaleDto, ListSalesQuery } from "./dto/list-sales.dto";
+import { channelBriefOf, toSaleChannelBrief } from "./sale-channels.service";
 import { runSaleHooks, SaleHooksRegistry } from "./sale-hooks";
 import { assertHasSalePrice } from "./sale-price";
 import { buildSalesWhere } from "./sales-where";
@@ -210,14 +210,7 @@ export class SalesService {
       if (venta === null) {
         return null;
       }
-      const canal =
-        venta.channelId === null
-          ? null
-          : await tx.saleChannel.findUnique({
-              where: { id: venta.channelId },
-              select: { id: true, name: true, kind: true },
-            });
-      return { ...venta, channel: canal === null ? null : aBreve(canal) };
+      return { ...venta, channel: await channelBriefOf(tx, user.tenantId, venta.channelId) };
     });
   }
 
@@ -1174,7 +1167,7 @@ function resolverCanal(
     if (canales.requested === null || !canales.requested.isActive) {
       throw new UnprocessableEntityException({ message: "pos.channel_not_available" });
     }
-    canal = aBreve(canales.requested);
+    canal = toSaleChannelBrief(canales.requested);
   } else {
     canal = canales.quote ?? canales.fallback;
   }
@@ -1182,9 +1175,4 @@ function resolverCanal(
     throw new UnprocessableEntityException({ message: "pos.channel_ref_requires_channel" });
   }
   return canal;
-}
-
-/** Solo lo que la venta muestra del canal: id, nombre y tipo. */
-function aBreve(canal: { id: string; name: string; kind: string }): SaleChannelBrief {
-  return { id: canal.id, name: canal.name, kind: canal.kind as SaleChannelKind };
 }

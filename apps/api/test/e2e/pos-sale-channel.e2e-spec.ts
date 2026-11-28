@@ -208,6 +208,102 @@ describe("la venta guarda su canal (F10-CHANNEL-04)", () => {
     });
   });
 
+  /**
+   * F10-CHANNEL-05 — la cotización lleva su canal y la venta lo hereda: así
+   * un módulo le dice a la caja «esta cuenta es de mesa» sin que la caja lo
+   * importe. El orden: el canal que manda la caja, el de la cotización, el
+   * por omisión del negocio.
+   */
+  describe("la cotización lleva su canal (F10-CHANNEL-05)", () => {
+    let caja: Caja;
+    let mesa: string;
+    let mostrador: string;
+
+    beforeAll(async () => {
+      caja = await cajaAbierta("channel-quote");
+      mesa = await crearCanal(caja, { name: "En mesa", kind: "dine_in" });
+      mostrador = await crearCanal(caja, { name: "Mostrador", kind: "counter", isDefault: true });
+    });
+
+    const cotizar = (extra: Record<string, unknown> = {}) =>
+      http()
+        .post("/pos/quotes")
+        .set("Authorization", bearer(caja.fx.token))
+        .send({ lines: [{ productId: caja.productoId, quantity: 2 }], ...extra });
+
+    const cotizacionesDe = () =>
+      prisma.withTenantContext(caja.fx.tenantId, (tx) => tx.quote.count());
+
+    it("la cotización guarda y devuelve su canal; sin canal, queda en null", async () => {
+      const con = (await cotizar({ channelId: mesa }).expect(201)).body as CotizacionConCanal;
+      expect(con.channelId).toBe(mesa);
+      expect(con.channel).toEqual({ id: mesa, name: "En mesa", kind: "dine_in" });
+
+      const sin = (await cotizar().expect(201)).body as CotizacionConCanal;
+      expect({ channelId: sin.channelId, channel: sin.channel }).toEqual({
+        channelId: null,
+        channel: null,
+      });
+    });
+
+    it("un canal desactivado o de otro negocio → 422 pos.channel_not_available y ninguna cotización", async () => {
+      const otra = await cajaAbierta("channel-quote-other");
+      const ajeno = await crearCanal(otra, { name: "Mesa", kind: "dine_in" });
+      const apagado = await crearCanal(caja, { name: "Terraza", kind: "dine_in", isActive: false });
+      const antes = await cotizacionesDe();
+
+      for (const channelId of [ajeno, apagado]) {
+        const res = await cotizar({ channelId }).expect(422);
+        expect((res.body as { code: string }).code).toBe("pos.channel_not_available");
+      }
+      expect(await cotizacionesDe()).toBe(antes);
+    });
+
+    it("la caja carga la cotización por su folio y recibe su canal", async () => {
+      const cot = (await cotizar({ channelId: mesa }).expect(201)).body as CotizacionConCanal;
+
+      const res = await http()
+        .get(`/pos/quotes/folio/${cot.folio}/for-sale`)
+        .set("Authorization", bearer(caja.fx.token))
+        .expect(200);
+
+      expect((res.body as { channel: unknown }).channel).toEqual({
+        id: mesa,
+        name: "En mesa",
+        kind: "dine_in",
+      });
+    });
+
+    it("la venta de una cotización con canal lo hereda, por encima del canal por omisión", async () => {
+      const cot = (await cotizar({ channelId: mesa }).expect(201)).body as CotizacionConCanal;
+
+      const venta = (await vender(caja, { quoteId: cot.id }).expect(201)).body as VentaConCanal;
+
+      expect(venta.channel).toEqual({ id: mesa, name: "En mesa", kind: "dine_in" });
+      expect(await canalGuardado(caja, venta.id)).toEqual({ channelId: mesa, channelRef: null });
+    });
+
+    it("si la caja manda otro canal, gana el de la caja", async () => {
+      const cot = (await cotizar({ channelId: mesa }).expect(201)).body as CotizacionConCanal;
+
+      const venta = (await vender(caja, { quoteId: cot.id, channelId: mostrador }).expect(201))
+        .body as VentaConCanal;
+
+      expect(venta.channel).toEqual({ id: mostrador, name: "Mostrador", kind: "counter" });
+      expect(await canalGuardado(caja, venta.id)).toEqual({
+        channelId: mostrador,
+        channelRef: null,
+      });
+    });
+  });
+
+  interface CotizacionConCanal {
+    id: string;
+    folio: string;
+    channelId: string | null;
+    channel: { id: string; name: string; kind: string } | null;
+  }
+
   interface VentaConCanal {
     id: string;
     channel: { id: string; name: string; kind: string } | null;

@@ -28,6 +28,7 @@ import {
   type LookupItem,
   SELECT_PRODUCTO,
 } from "./lookup.strategies";
+import { channelBriefOf, findAvailableChannel } from "./sale-channels.service";
 import { assertHasSalePrice } from "./sale-price";
 import { allowNegativeStock } from "./stock-policy";
 import { hideStockFromItem } from "./stock-visibility";
@@ -96,6 +97,12 @@ export class QuotesService {
       assertWarehouseInScope(scope, warehouseId);
       await assertActiveWarehouse(tx, user.tenantId, warehouseId);
 
+      // F10-CHANNEL-05: el canal de la cuenta, si vino; del negocio y activo.
+      const canal =
+        dto.channelId === undefined
+          ? null
+          : await findAvailableChannel(tx, user.tenantId, dto.channelId);
+
       const lineas = await this.resolverLineas(tx, user, warehouseId, dto.lines);
 
       // F4-TAX-06: el mismo motor que la venta suma la cotización.
@@ -143,6 +150,7 @@ export class QuotesService {
             })),
           },
           ...(dto.note !== undefined && { note: dto.note }),
+          ...(canal !== null && { channelId: canal.id }),
           createdBy: user.userId,
           lines: {
             create: lineas.map((l, i) => {
@@ -167,13 +175,14 @@ export class QuotesService {
         },
       });
 
-      return tx.quote.findUniqueOrThrow({
+      const guardada = await tx.quote.findUniqueOrThrow({
         where: { id: cotizacion.id },
         include: {
           lines: { orderBy: { lineNo: "asc" } },
           taxes: { orderBy: { sortOrder: "asc" } },
         },
       });
+      return { ...guardada, channel: canal };
     });
   }
 
@@ -247,15 +256,18 @@ export class QuotesService {
   }
 
   async detail(user: AuthUser, id: string) {
-    const cotizacion = await this.prisma.withTenantContext(user.tenantId, (tx) =>
-      tx.quote.findFirst({
+    const cotizacion = await this.prisma.withTenantContext(user.tenantId, async (tx) => {
+      const fila = await tx.quote.findFirst({
         where: { id, tenantId: user.tenantId },
         include: {
           lines: { orderBy: { lineNo: "asc" } },
           warehouse: { select: { id: true, name: true } },
         },
-      }),
-    );
+      });
+      return fila === null
+        ? null
+        : { ...fila, channel: await channelBriefOf(tx, user.tenantId, fila.channelId) };
+    });
     if (cotizacion === null) {
       // 404 y no 403: una cotización de otro tenant no es "prohibida", NO
       // EXISTE para este. Distinguirlas filtraría información por el código.
@@ -538,12 +550,17 @@ export class QuotesService {
         }),
       );
 
+      // F10-CHANNEL-05: el canal de la cuenta viaja a la caja, que lo deja
+      // elegido; la venta lo hereda si la cajera no elige otro.
+      const canal = await channelBriefOf(tx, user.tenantId, cotizacion.channelId);
+
       return {
         id: cotizacion.id,
         folio: cotizacion.folio,
         status: cotizacion.status,
         warehouseId: sesion.warehouseId,
         note: cotizacion.note,
+        channel: canal,
         /** El total del PAPEL. El de hoy lo arma el carrito con los precios nuevos. */
         quotedTotal: cotizacion.total.toString(),
         quotedTaxTotal: cotizacion.taxTotal.toString(),

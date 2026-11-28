@@ -44,6 +44,12 @@ export const createQuoteSchema = z
     warehouseId: z.string().uuid().optional(),
     lines: z.array(quoteLineSchema).min(1, { message: "pos.quote_needs_lines" }),
     note: z.string().trim().max(500).optional(),
+    /**
+     * F10-CHANNEL-05 — el canal de la cuenta («En mesa»). La venta lo hereda
+     * si la caja no manda otro. Misma regla que en la venta: del negocio y
+     * activo, o 422.
+     */
+    channelId: z.string().uuid().optional(),
   })
   .strict();
 

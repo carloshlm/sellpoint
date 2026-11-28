@@ -5,7 +5,12 @@ import {
   NotFoundException,
   UnprocessableEntityException,
 } from "@nestjs/common";
-import { SALE_CHANNELS_MAX, type SaleChannel, type SaleChannelKind } from "@sellpoint/shared";
+import {
+  SALE_CHANNELS_MAX,
+  type SaleChannel,
+  type SaleChannelBrief,
+  type SaleChannelKind,
+} from "@sellpoint/shared";
 import { restriccionViolada } from "../../common/prisma/unique-violation";
 import { Prisma } from "../../generated/prisma/client";
 import { PrismaService } from "../../infrastructure/prisma/prisma.service";
@@ -191,6 +196,55 @@ export class SaleChannelsService {
       data: { isDefault: false },
     });
   }
+}
+
+/**
+ * F10-CHANNEL-05 — el canal que alguien eligió para una venta o una
+ * cotización: tiene que ser de ESTE negocio y estar activo; si no, 422
+ * `pos.channel_not_available`. El `tenantId` va en el WHERE además de la RLS.
+ */
+export async function findAvailableChannel(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  channelId: string,
+): Promise<SaleChannelBrief> {
+  const canal = await tx.saleChannel.findFirst({
+    where: { id: channelId, tenantId, isActive: true },
+    select: { id: true, name: true, kind: true },
+  });
+  if (canal === null) {
+    throw new UnprocessableEntityException({ message: "pos.channel_not_available" });
+  }
+  return toSaleChannelBrief(canal);
+}
+
+/**
+ * El canal de algo que ya se guardó (una venta, una cotización), aunque hoy
+ * esté desactivado: el historial lo sigue nombrando. Sin canal no se consulta
+ * nada, así que un negocio sin canales no paga una lectura más.
+ */
+export async function channelBriefOf(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  channelId: string | null,
+): Promise<SaleChannelBrief | null> {
+  if (channelId === null) {
+    return null;
+  }
+  const canal = await tx.saleChannel.findFirst({
+    where: { id: channelId, tenantId },
+    select: { id: true, name: true, kind: true },
+  });
+  return canal === null ? null : toSaleChannelBrief(canal);
+}
+
+/** Solo lo que una venta o una cotización muestran del canal: id, nombre y tipo. */
+export function toSaleChannelBrief(canal: {
+  id: string;
+  name: string;
+  kind: string;
+}): SaleChannelBrief {
+  return { id: canal.id, name: canal.name, kind: canal.kind as SaleChannelKind };
 }
 
 function assertDefaultIsActive(isDefault: boolean, isActive: boolean): void {
