@@ -18,5 +18,10 @@
   "order_not_open": "La cuenta ya se cerró o se canceló.",
   "round_needs_lines": "Agrega al menos un renglón.",
   "seat_out_of_range": "La persona {seat} no está en la mesa: la cuenta es de {guests} personas.",
-  "not_enough_stock": "Ya no alcanza «{name}»: lo demás está comprometido en cuentas abiertas."
+  "not_enough_stock": "Ya no alcanza «{name}»: lo demás está comprometido en cuentas abiertas.",
+  "line_not_found": "El renglón no está en esta cuenta.",
+  "line_voided": "Ese renglón ya está anulado.",
+  "line_already_charged": "Ese renglón ya se cobró: no se puede cambiar.",
+  "line_in_pending_check": "Ese renglón ya está en una cuenta por cobrar: rehaz la división para cambiarlo.",
+  "void_reason_required": "Explica por qué se anula el renglón."
 }

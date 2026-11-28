@@ -1,4 +1,5 @@
 import {
+  cuentaAPagar,
   entitlementsDePruebas,
   movimientosDe,
   negocioConSalon,
@@ -11,7 +12,12 @@ import {
   TODAS,
 } from "../../../test/support/restaurant-scenario";
 import type { PrismaService } from "../../infrastructure/prisma/prisma.service";
-import { openOrderSchema, orderRoundSchema } from "./dto/orders.dto";
+import {
+  openOrderSchema,
+  orderRoundSchema,
+  reasonSchema,
+  updateOrderLineSchema,
+} from "./dto/orders.dto";
 import { OrderLinesService } from "./order-lines.service";
 import { OrdersService } from "./orders.service";
 
@@ -240,5 +246,200 @@ describe("OrderLinesService: pedir una ronda (F9-RESTO-10)", () => {
       }),
     );
     expect(numeros.map((n) => n.lineNo)).toEqual([1, 2, 3, 4, 5, 6]);
+  });
+
+  describe("corregir y anular un renglón (F9-RESTO-12)", () => {
+    const corregir = (en: Salon, orderId: string, lineId: string, cambios: unknown) =>
+      lines.update(en.duena, TODAS, orderId, lineId, updateOrderLineSchema.parse(cambios));
+    const anular = (en: Salon, orderId: string, lineId: string, cuerpo: unknown) =>
+      lines.void(en.duena, TODAS, orderId, lineId, reasonSchema.parse(cuerpo));
+
+    /** Una cuenta de dos personas con dos renglones de tacos (2 y 1) y su id de renglón. */
+    const cuentaConTacos = async () => {
+      const otro = await negocioConSalon(prisma);
+      const platillo = await producto(prisma, otro, { name: "Tacos", price: 90, stock: 5 });
+      const cuenta = await orders.open(otro.duena, TODAS, { tableId: otro.mesas[0], guests: 2 });
+      const detalle = await pedir(
+        cuenta.id,
+        {
+          lines: [
+            { productId: platillo.productId, quantity: 2, seat: 1 },
+            { productId: platillo.productId, quantity: 1, seat: 2 },
+          ],
+        },
+        otro,
+      );
+      const [primero, segundo] = detalle.seats.flatMap((g) => g.lines).map((l) => l.id);
+      return {
+        otro,
+        platillo,
+        cuenta,
+        primero: primero as string,
+        segundo: segundo as string,
+      };
+    };
+
+    it("cambia la cantidad, la nota y la persona de un renglón pendiente, y el estimado lo sigue", async () => {
+      const { otro, cuenta, primero } = await cuentaConTacos();
+      const detalle = await corregir(otro, cuenta.id, primero, {
+        quantity: 1,
+        note: "bien dorados",
+        seat: null,
+      });
+
+      expect(detalle.seats.map((g) => [g.seat, g.lines.map((l) => [l.quantity, l.note])])).toEqual([
+        [2, [["1", null]]],
+        [null, [["1", "bien dorados"]]],
+      ]);
+      expect(detalle.estimatedTotal).toBe("180.00");
+
+      const sinNota = await corregir(otro, cuenta.id, primero, { note: "" });
+      expect(sinNota.seats.find((g) => g.seat === null)?.lines[0]?.note).toBeNull();
+      await expect(corregir(otro, cuenta.id, primero, { seat: 3 })).rejects.toMatchObject({
+        status: 422,
+        response: { message: "restaurant.seat_out_of_range", args: { seat: 3, guests: 2 } },
+      });
+    });
+
+    it("subir la cantidad vuelve a pasar por lo comprometido; bajarla, no", async () => {
+      const { otro, cuenta, primero } = await cuentaConTacos();
+      // Hay 5 y van 3 pedidos: el primer renglón puede subir de 2 a 4, no a 5.
+      await expect(corregir(otro, cuenta.id, primero, { quantity: 5 })).rejects.toMatchObject({
+        status: 422,
+        response: { message: "restaurant.not_enough_stock", args: { name: "Tacos" } },
+      });
+      await expect(corregir(otro, cuenta.id, primero, { quantity: 4 })).resolves.toMatchObject({
+        estimatedTotal: "450.00",
+      });
+      await expect(corregir(otro, cuenta.id, primero, { quantity: 0.5 })).resolves.toMatchObject({
+        estimatedTotal: "135.00",
+      });
+    });
+
+    it("anular sin motivo → 422; con motivo deja quién, cuándo y por qué, sale del estimado y libera lo comprometido", async () => {
+      const { otro, platillo, cuenta, primero } = await cuentaConTacos();
+      await expect(anular(otro, cuenta.id, primero, {})).rejects.toMatchObject({
+        status: 422,
+        response: { message: "restaurant.void_reason_required" },
+      });
+      await expect(anular(otro, cuenta.id, primero, { reason: "   " })).rejects.toMatchObject({
+        status: 422,
+      });
+
+      const detalle = await anular(otro, cuenta.id, primero, {
+        reason: "El cliente cambió de opinión",
+      });
+      const anulado = detalle.seats.flatMap((g) => g.lines).find((l) => l.id === primero);
+      expect(anulado).toMatchObject({
+        state: "voided",
+        unitPrice: null,
+        estimatedTotal: null,
+        voided: { byName: "Ana Dueña", reason: "El cliente cambió de opinión" },
+      });
+      expect(Date.parse(anulado?.voided?.at ?? "")).not.toBeNaN();
+      expect(detalle.estimatedTotal).toBe("90.00");
+
+      // Sigue en la base: anular no borra.
+      const guardado = await prisma.withTenantContext(otro.tenantId, (tx) =>
+        tx.restaurantOrderLine.findUniqueOrThrow({
+          where: { id: primero },
+          select: { voidedBy: true, voidReason: true },
+        }),
+      );
+      expect(guardado).toEqual({
+        voidedBy: otro.duena.userId,
+        voidReason: "El cliente cambió de opinión",
+      });
+      // Los 2 anulados ya no comprometen: caben 4 más (5 − 1).
+      await expect(
+        pedir(cuenta.id, { lines: [{ productId: platillo.productId, quantity: 4 }] }, otro),
+      ).resolves.toMatchObject({ id: cuenta.id });
+      await expect(anular(otro, cuenta.id, primero, { reason: "Otra vez" })).rejects.toMatchObject({
+        status: 409,
+        response: { message: "restaurant.line_voided" },
+      });
+    });
+
+    it("un renglón en una cuenta a pagar pendiente → 409 hasta rehacer la división", async () => {
+      const { otro, cuenta, primero } = await cuentaConTacos();
+      const { checkId, quoteId } = await cuentaAPagar(prisma, otro, cuenta.id, [primero], "open");
+
+      await expect(corregir(otro, cuenta.id, primero, { quantity: 1 })).rejects.toMatchObject({
+        status: 409,
+        response: { message: "restaurant.line_in_pending_check" },
+      });
+      await expect(anular(otro, cuenta.id, primero, { reason: "No" })).rejects.toMatchObject({
+        status: 409,
+        response: { message: "restaurant.line_in_pending_check" },
+      });
+
+      // Rehacer la división (F9-RESTO-15) cancela la cuenta a pagar y su cotización.
+      await prisma.withTenantContext(otro.tenantId, async (tx) => {
+        await tx.restaurantCheck.update({
+          where: { id: checkId },
+          data: { canceledAt: new Date() },
+        });
+        await tx.quote.update({
+          where: { id: quoteId },
+          data: { status: "canceled", canceledAt: new Date(), canceledBy: otro.duena.userId },
+        });
+      });
+      await expect(corregir(otro, cuenta.id, primero, { quantity: 1 })).resolves.toMatchObject({
+        estimatedTotal: "180.00",
+      });
+      // Y anularlo lo suelta de la cuenta a pagar cancelada.
+      const detalle = await anular(otro, cuenta.id, primero, { reason: "Ya no lo quiso" });
+      expect(detalle.seats.flatMap((g) => g.lines).find((l) => l.id === primero)).toMatchObject({
+        state: "voided",
+        checkId: null,
+      });
+    });
+
+    it("un renglón ya cobrado no se toca: 409 restaurant.line_already_charged al corregir y al anular", async () => {
+      const { otro, cuenta, primero } = await cuentaConTacos();
+      await cuentaAPagar(prisma, otro, cuenta.id, [primero], "loaded");
+
+      await expect(corregir(otro, cuenta.id, primero, { note: "otra" })).rejects.toMatchObject({
+        status: 409,
+        response: { message: "restaurant.line_already_charged" },
+      });
+      await expect(anular(otro, cuenta.id, primero, { reason: "No" })).rejects.toMatchObject({
+        status: 409,
+        response: { message: "restaurant.line_already_charged" },
+      });
+      const guardado = await prisma.withTenantContext(otro.tenantId, (tx) =>
+        tx.restaurantOrderLine.findUniqueOrThrow({
+          where: { id: primero },
+          select: { quantity: true, note: true, voidedAt: true },
+        }),
+      );
+      expect([guardado.quantity.toString(), guardado.note, guardado.voidedAt]).toEqual([
+        "2",
+        null,
+        null,
+      ]);
+    });
+
+    it("un renglón de otra cuenta → 404; una cuenta cerrada → 409", async () => {
+      const { otro, cuenta, primero } = await cuentaConTacos();
+      const otraCuenta = await orders.open(otro.duena, TODAS, {
+        tableId: otro.mesas[1],
+        guests: 2,
+      });
+      await expect(corregir(otro, otraCuenta.id, primero, { quantity: 1 })).rejects.toMatchObject({
+        status: 404,
+        response: { message: "restaurant.line_not_found" },
+      });
+      await prisma.withTenantContext(otro.tenantId, (tx) =>
+        tx.restaurantOrder.update({
+          where: { id: cuenta.id },
+          data: { status: "closed", closedAt: new Date() },
+        }),
+      );
+      await expect(corregir(otro, cuenta.id, primero, { quantity: 1 })).rejects.toMatchObject({
+        status: 409,
+        response: { message: "restaurant.order_not_open" },
+      });
+    });
   });
 });

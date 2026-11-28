@@ -1,4 +1,9 @@
-import { Injectable, UnprocessableEntityException } from "@nestjs/common";
+import {
+  ConflictException,
+  Injectable,
+  NotFoundException,
+  UnprocessableEntityException,
+} from "@nestjs/common";
 import type { RestaurantOrderDetail, RestaurantOrderLineInput } from "@sellpoint/shared";
 import { Prisma } from "../../generated/prisma/client";
 import { PrismaService } from "../../infrastructure/prisma/prisma.service";
@@ -9,8 +14,11 @@ import type { QuoteLineDto } from "../pos/dto/quote.dto";
 import { QuotesService } from "../pos/quotes.service";
 import { allowNegativeStock } from "../pos/stock-policy";
 import { assertAlcanza } from "./committed-stock";
-import type { OrderRoundDto } from "./dto/orders.dto";
+import type { OrderRoundDto, ReasonDto, UpdateOrderLineDto } from "./dto/orders.dto";
 import { assertAbierta, bloquearCuenta, detalleDeCuenta } from "./order-detail";
+import { lineState } from "./order-state";
+
+type Tx = Prisma.TransactionClient;
 
 /**
  * F9-RESTO-10 — pedir: una RONDA de renglones a la cuenta abierta.
@@ -117,6 +125,125 @@ export class OrderLinesService {
       return detalleDeCuenta(tx, user.tenantId, cuenta.id, null, { allowNegative });
     });
   }
+
+  /**
+   * F9-RESTO-12 — corregir un renglón: la cantidad, la nota o a quién va.
+   * Solo uno que todavía no va en una cuenta a pagar (ver `renglonEditable`).
+   * Subir la cantidad vuelve a pasar por lo comprometido, sin contar la
+   * cantidad vieja del mismo renglón; bajarla no tiene nada que revisar.
+   */
+  async update(
+    user: AuthUser,
+    scope: UserScope,
+    orderId: string,
+    lineId: string,
+    dto: UpdateOrderLineDto,
+  ): Promise<RestaurantOrderDetail> {
+    const allowNegative = await allowNegativeStock(this.entitlements, this.prisma, user.tenantId);
+    return this.prisma.withTenantContext(user.tenantId, async (tx) => {
+      const cuenta = await bloquearCuenta(tx, user.tenantId, scope, orderId);
+      assertAbierta(cuenta);
+      const renglon = await renglonEditable(tx, user.tenantId, cuenta.id, lineId);
+      if (dto.seat !== undefined) {
+        assertComensal(dto.seat, cuenta.guests);
+      }
+      const cantidad = dto.quantity === undefined ? undefined : new Prisma.Decimal(dto.quantity);
+      const sube = cantidad?.greaterThan(renglon.quantity) === true;
+      if (cantidad !== undefined && sube && renglon.productId !== null && !allowNegative) {
+        await assertAlcanza(
+          tx,
+          user.tenantId,
+          cuenta.warehouseId,
+          [
+            {
+              productId: renglon.productId,
+              quantityBase: cantidad.times(renglon.presentation?.factor ?? 1),
+            },
+          ],
+          [renglon.id],
+        );
+      }
+      await tx.restaurantOrderLine.update({
+        where: { id: renglon.id },
+        data: {
+          ...(cantidad !== undefined && { quantity: cantidad }),
+          ...(dto.seat !== undefined && { seat: dto.seat }),
+          ...(dto.note !== undefined && { note: notaLimpia(dto.note) }),
+        },
+      });
+      return detalleDeCuenta(tx, user.tenantId, cuenta.id, null, { allowNegative });
+    });
+  }
+
+  /**
+   * F9-RESTO-12 — anular un renglón. No lo borra: deja quién, cuándo y por
+   * qué (la base exige los tres), y sale del estimado y de lo comprometido.
+   * El motivo es obligatorio (422). Lo anulado no va en ninguna cuenta a
+   * pagar: si apuntaba a una ya cancelada, se suelta de ella.
+   */
+  async void(
+    user: AuthUser,
+    scope: UserScope,
+    orderId: string,
+    lineId: string,
+    dto: ReasonDto,
+  ): Promise<RestaurantOrderDetail> {
+    const motivo = dto.reason?.trim() ?? "";
+    if (motivo === "") {
+      throw new UnprocessableEntityException({ message: "restaurant.void_reason_required" });
+    }
+    const allowNegative = await allowNegativeStock(this.entitlements, this.prisma, user.tenantId);
+    return this.prisma.withTenantContext(user.tenantId, async (tx) => {
+      const cuenta = await bloquearCuenta(tx, user.tenantId, scope, orderId);
+      assertAbierta(cuenta);
+      const renglon = await renglonEditable(tx, user.tenantId, cuenta.id, lineId);
+      await tx.restaurantOrderLine.update({
+        where: { id: renglon.id },
+        data: {
+          voidedAt: new Date(),
+          voidedBy: user.userId,
+          voidReason: motivo,
+          checkId: null,
+        },
+      });
+      return detalleDeCuenta(tx, user.tenantId, cuenta.id, null, { allowNegative });
+    });
+  }
+}
+
+/**
+ * El renglón de la cuenta que todavía se puede tocar: uno PENDIENTE. Ya
+ * anulado → 409; ya cobrado → 409 `restaurant.line_already_charged` (lo
+ * cobrado no se toca, invariante 5); en una cuenta a pagar que espera la caja
+ * → 409 hasta rehacer la división (F9-RESTO-15), porque su cotización ya dice
+ * otra cosa. De otra cuenta → 404.
+ */
+async function renglonEditable(tx: Tx, tenantId: string, orderId: string, lineId: string) {
+  const renglon = await tx.restaurantOrderLine.findFirst({
+    where: { id: lineId, orderId, tenantId },
+    select: {
+      id: true,
+      productId: true,
+      quantity: true,
+      voidedAt: true,
+      presentation: { select: { factor: true } },
+      check: { select: { canceledAt: true, quote: { select: { status: true } } } },
+    },
+  });
+  if (renglon === null) {
+    throw new NotFoundException({ message: "restaurant.line_not_found" });
+  }
+  const estado = lineState(renglon);
+  if (estado === "voided") {
+    throw new ConflictException({ message: "restaurant.line_voided" });
+  }
+  if (estado === "charged") {
+    throw new ConflictException({ message: "restaurant.line_already_charged" });
+  }
+  if (estado === "billing") {
+    throw new ConflictException({ message: "restaurant.line_in_pending_check" });
+  }
+  return renglon;
 }
 
 /** La persona del renglón tiene que estar en la mesa: de la 1 a la de `guests`. */

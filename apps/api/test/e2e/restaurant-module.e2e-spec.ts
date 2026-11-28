@@ -446,6 +446,60 @@ describe("Restaurante: tener el módulo y encenderlo (F9-RESTO)", () => {
       expect(await movimientos()).toBe(antes);
     });
 
+    it("corregir y anular un renglón por HTTP: PATCH cambia la cantidad; anular sin motivo es 422 y con motivo 200 (F9-RESTO-12)", async () => {
+      const { duena, almacen, mesaId } = await restauranteConMesa("resto-fix");
+      const cajero = await usuarioConRol(app, duena, "seller", "resto-fix-cajero");
+      const platillo = await crearProducto(app, duena.token, 80);
+      await cargarStock(app, duena.token, almacen, platillo.id, 10);
+      const abierta = await http()
+        .post("/restaurant/orders")
+        .set("Authorization", bearer(cajero))
+        .send({ tableId: mesaId, guests: 2 })
+        .expect(201);
+      const orderId = (abierta.body as { id: string }).id;
+      const ronda = await http()
+        .post(`/restaurant/orders/${orderId}/lines`)
+        .set("Authorization", bearer(cajero))
+        .send({ lines: [{ productId: platillo.id, quantity: 1, seat: 1 }] })
+        .expect(201);
+      const lineId = (ronda.body as { seats: { lines: { id: string }[] }[] }).seats[0]?.lines[0]
+        ?.id as string;
+
+      const corregida = await http()
+        .patch(`/restaurant/orders/${orderId}/lines/${lineId}`)
+        .set("Authorization", bearer(cajero))
+        .send({ quantity: 3, note: "para llevar" })
+        .expect(200);
+      expect(corregida.body).toMatchObject({
+        estimatedTotal: "240.00",
+        seats: [{ seat: 1, lines: [{ id: lineId, quantity: "3", note: "para llevar" }] }],
+      });
+
+      const sinMotivo = await http()
+        .post(`/restaurant/orders/${orderId}/lines/${lineId}/void`)
+        .set("Authorization", bearer(cajero))
+        .send({})
+        .expect(422);
+      expect(sinMotivo.body).toMatchObject({
+        code: "restaurant.void_reason_required",
+        message: "Explica por qué se anula el renglón.",
+      });
+      const anulada = await http()
+        .post(`/restaurant/orders/${orderId}/lines/${lineId}/void`)
+        .set("Authorization", bearer(cajero))
+        .send({ reason: "Se equivocó de platillo" })
+        .expect(200);
+      expect(anulada.body).toMatchObject({
+        estimatedTotal: "0.00",
+        seats: [
+          {
+            seat: 1,
+            lines: [{ id: lineId, state: "voided", voided: { reason: "Se equivocó de platillo" } }],
+          },
+        ],
+      });
+    });
+
     it("lo comprometido en otra mesa cuenta: lo que ya no alcanza es 422 con el nombre del producto (F9-RESTO-11)", async () => {
       const { duena, almacen, mesaId } = await restauranteConMesa("resto-committed");
       const otraMesa = await http()

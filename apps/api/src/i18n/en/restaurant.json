@@ -18,5 +18,10 @@
   "order_not_open": "The tab is already closed or canceled.",
   "round_needs_lines": "Add at least one line.",
   "seat_out_of_range": "Guest {seat} isn't at the table: the tab is for {guests} guests.",
-  "not_enough_stock": "There isn't enough «{name}» left: the rest is committed to open tabs."
+  "not_enough_stock": "There isn't enough «{name}» left: the rest is committed to open tabs.",
+  "line_not_found": "That line isn't on this tab.",
+  "line_voided": "That line is already voided.",
+  "line_already_charged": "That line has already been paid: it can't be changed.",
+  "line_in_pending_check": "That line is already on a bill waiting to be paid: redo the split to change it.",
+  "void_reason_required": "Explain why the line is being voided."
 }

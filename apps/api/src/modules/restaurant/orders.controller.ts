@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Post, Query } from "@nestjs/common";
+import { Body, Controller, Get, HttpCode, Patch, Post, Query } from "@nestjs/common";
 import { ApiTags } from "@nestjs/swagger";
 import type { RestaurantOrderDetail, RestaurantOrderList } from "@sellpoint/shared";
 import { UuidParam } from "../../common/http/uuid-param.decorator";
@@ -16,6 +16,10 @@ import {
   type OrderRoundDto,
   openOrderSchema,
   orderRoundSchema,
+  type ReasonDto,
+  reasonSchema,
+  type UpdateOrderLineDto,
+  updateOrderLineSchema,
 } from "./dto/orders.dto";
 import { OrderLinesService } from "./order-lines.service";
 import { OrdersService } from "./orders.service";
@@ -80,5 +84,33 @@ export class OrdersController {
     @CurrentUserScope() scope: UserScope,
   ): Promise<RestaurantOrderDetail> {
     return this.lines.addRound(user, scope, id, dto);
+  }
+
+  /** Corregir la cantidad, la nota o la persona de un renglón que aún no va en una cuenta a pagar. */
+  @Patch(":id/lines/:lineId")
+  @RequirePermissions("restaurant:attend")
+  updateLine(
+    @UuidParam("id") id: string,
+    @UuidParam("lineId") lineId: string,
+    @Body(new ZodValidationPipe(updateOrderLineSchema, "restaurant.invalid_body"))
+    dto: UpdateOrderLineDto,
+    @CurrentUser() user: AuthUser,
+    @CurrentUserScope() scope: UserScope,
+  ): Promise<RestaurantOrderDetail> {
+    return this.lines.update(user, scope, id, lineId, dto);
+  }
+
+  /** Anular un renglón con su motivo: no se borra, deja quién, cuándo y por qué. */
+  @Post(":id/lines/:lineId/void")
+  @HttpCode(200)
+  @RequirePermissions("restaurant:attend")
+  voidLine(
+    @UuidParam("id") id: string,
+    @UuidParam("lineId") lineId: string,
+    @Body(new ZodValidationPipe(reasonSchema, "restaurant.invalid_body")) dto: ReasonDto,
+    @CurrentUser() user: AuthUser,
+    @CurrentUserScope() scope: UserScope,
+  ): Promise<RestaurantOrderDetail> {
+    return this.lines.void(user, scope, id, lineId, dto);
   }
 }
