@@ -7,6 +7,7 @@ import { Prisma } from "../../generated/prisma/client";
 import { PrismaService } from "../../infrastructure/prisma/prisma.service";
 import type { AuthUser } from "../auth/types/auth-user";
 import { TicketSettingsService } from "../tenants/ticket-settings.service";
+import { channelBriefOf } from "./sale-channels.service";
 import {
   buildTicketDefinition,
   type TicketAnnotation,
@@ -221,6 +222,9 @@ export class TicketService {
         // F9-RECEP-24: lo que un módulo anotó al nacer la venta («Turno: 7»).
         // Se lee de lo GUARDADO: el papel reimpreso dice lo que dijo aquel día.
         annotations: anotacionesDelTicket(venta.annotations),
+        // F10-CHANNEL-06: el canal se lee solo si la venta tiene uno; un
+        // negocio sin canales imprime sin una consulta más.
+        channel: await canalDelTicket(tx, user.tenantId, venta.channelId, venta.channelRef),
         note: null,
         currency: tenant.currency as Currency,
         locale: user.locale,
@@ -475,4 +479,15 @@ export class TicketService {
       pdf.end();
     });
   }
+}
+
+/** El renglón del canal del ticket, o `null` si la venta no tiene canal. */
+async function canalDelTicket(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  channelId: string | null,
+  channelRef: string | null,
+): Promise<TicketInput["channel"]> {
+  const canal = await channelBriefOf(tx, tenantId, channelId);
+  return canal === null ? null : { name: canal.name, ref: channelRef };
 }

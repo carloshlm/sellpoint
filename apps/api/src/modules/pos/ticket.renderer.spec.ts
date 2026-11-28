@@ -1101,3 +1101,95 @@ describe("las anotaciones del ticket (F9-RECEP-24)", () => {
     expect(json).not.toContain("TURNO 7");
   });
 });
+
+/**
+ * F10-CHANNEL-06 — el ticket imprime el canal de la venta: bajo el folio, un
+ * renglón con su nombre y, si la aplicación dio número de pedido, ese número
+ * («Uber Eats · 4F2A»). Se lee de lo GUARDADO, así que reimprime igual. Sin
+ * canal, el papel es el de antes BYTE A BYTE: la instantánea se tomó con el
+ * renderer anterior a los canales (2026-11-28) y no se regenera para que
+ * pase; si cambia, cambió el papel de todos los negocios sin canales.
+ */
+describe("el canal en el ticket (F10-CHANNEL-06)", () => {
+  const tr = (key: string) => key;
+  const base: TicketInput = {
+    tenant: {
+      name: "Fonda Doña Mary",
+      legalName: "María López",
+      taxId: "LOMM800101AB1",
+      country: "MX",
+    },
+    header: { address: "Calle 5 de Mayo 12", phone: "+525512345678" },
+    kind: "sale",
+    folio: "VTA-000777",
+    barcode: "202611280007",
+    createdAt: new Date("2026-11-28T19:42:00Z"),
+    timeZone: "America/Mexico_City",
+    sellerName: "Luis Cajero",
+    warehouseName: "Central",
+    rows: [
+      {
+        kind: "product",
+        description: "Enchiladas verdes",
+        quantity: "2",
+        baseUnit: "unit",
+        unitPrice: "85.00",
+        lineTotal: "170.00",
+        lotCode: null,
+        taxGroupCode: null,
+      },
+    ],
+    subtotal: "170.00",
+    discount: "0.00",
+    total: "170.00",
+    taxMode: "included",
+    taxBase: "170.00",
+    taxes: [],
+    taxMarks: [],
+    paymentMethod: "cash",
+    received: "200.00",
+    change: "30.00",
+    note: null,
+    currency: "MXN",
+    locale: "es",
+    width: "58mm",
+    settings: DEFAULT_TICKET_SETTINGS,
+    logo: null,
+  };
+  const nodos = (def: unknown) => (def as { content: Record<string, unknown>[] }).content;
+  /** El renglón que sigue al folio. */
+  const bajoElFolio = (def: unknown) => {
+    const contenido = nodos(def);
+    const folio = contenido.findIndex((n) => n.text === base.folio);
+    return contenido[folio + 1];
+  };
+
+  it("con canal y número de pedido, bajo el folio va «Uber Eats · 4F2A»", () => {
+    const def = buildTicketDefinition({ ...base, channel: { name: "Uber Eats", ref: "4F2A" } }, tr);
+
+    expect(bajoElFolio(def)).toEqual({
+      text: "Uber Eats · 4F2A",
+      alignment: "center",
+      fontSize: 7,
+    });
+  });
+
+  it("con canal y sin número de pedido, bajo el folio va solo el nombre del canal", () => {
+    const def = buildTicketDefinition({ ...base, channel: { name: "Para llevar", ref: null } }, tr);
+
+    expect(bajoElFolio(def)).toEqual({ text: "Para llevar", alignment: "center", fontSize: 7 });
+    // El resto del papel no se mueve: después del canal sigue la fecha.
+    const contenido = nodos(def);
+    const folio = contenido.findIndex((n) => n.text === base.folio);
+    expect(String(contenido[folio + 2]?.text)).toContain("Central");
+  });
+
+  it("sin canal, la definición es igual byte a byte a la de antes de los canales", () => {
+    for (const width of ["58mm", "80mm"] as const) {
+      expect(JSON.stringify(buildTicketDefinition({ ...base, width }, tr))).toMatchSnapshot(width);
+      expect(JSON.stringify(buildTicketDefinition({ ...base, width, channel: null }, tr))).toBe(
+        JSON.stringify(buildTicketDefinition({ ...base, width }, tr)),
+      );
+    }
+  });
+});

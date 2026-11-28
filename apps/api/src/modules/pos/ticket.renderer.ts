@@ -144,6 +144,12 @@ export interface TicketInput {
    * («Turno: 7»). Ausente o vacío, el papel es el de siempre.
    */
   annotations?: TicketAnnotation[];
+  /**
+   * F10-CHANNEL-06 — el canal de la venta y el número de pedido de la
+   * aplicación, leídos de lo GUARDADO: el papel reimpreso dice lo mismo. Solo
+   * en la venta; ausente o `null`, el papel es el de antes byte a byte.
+   */
+  channel?: { name: string; ref: string | null } | null;
   note?: string | null;
   currency: Currency;
   locale: Locale;
@@ -278,6 +284,20 @@ export function buildTicketDefinition(input: TicketInput, t: Translate) {
         : []),
 
       { text: input.folio, bold: true, alignment: "center", margin: [0, 4, 0, 2] },
+      // F10-CHANNEL-06: por dónde llegó la venta, bajo el folio («Uber Eats ·
+      // 4F2A»). El número de pedido es lo que el repartidor enseña: sirve
+      // para entregar y para conciliar con la aplicación.
+      ...(input.channel != null
+        ? [
+            {
+              text: [input.channel.name, input.channel.ref]
+                .filter((parte): parte is string => noVacio(parte))
+                .join(" · "),
+              alignment: "center",
+              fontSize: 7,
+            },
+          ]
+        : []),
       {
         // El almacén va en la línea de la fecha solo si el negocio lo quiere.
         text: input.settings.showWarehouse
