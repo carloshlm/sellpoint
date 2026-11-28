@@ -1,3 +1,21 @@
 {
-  "title": "Restaurante"
+  "title": "Restaurante",
+  "gate": {
+    "title": "Mesas y cuentas no están disponibles",
+    "notIncluded": "El plan de tu negocio no incluye el módulo Restaurante.",
+    "off": "Tu negocio todavía no usa mesas y cuentas. Quien administra el negocio las enciende en Mi perfil, en la tarjeta Restaurante."
+  },
+  "floor": {
+    "title": "Mesas"
+  },
+  "setup": {
+    "title": "Configurar mesas"
+  },
+  "orders": {
+    "title": "Cuentas"
+  },
+  "order": {
+    "title": "Cuenta",
+    "back": "Volver a Mesas"
+  }
 }

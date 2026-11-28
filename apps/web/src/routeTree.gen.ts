@@ -58,6 +58,8 @@ import { Route as ReportsStockRouteImport } from './routes/reports.stock'
 import { Route as ReportsTaxesRouteImport } from './routes/reports.taxes'
 import { Route as ReportsTopProfitRouteImport } from './routes/reports.top-profit'
 import { Route as ReportsTopSoldRouteImport } from './routes/reports.top-sold'
+import { Route as RestaurantSetupRouteImport } from './routes/restaurant.setup'
+import { Route as RestaurantTablesRouteImport } from './routes/restaurant.tables'
 import { Route as SettingsBillingRouteImport } from './routes/settings.billing'
 import { Route as SuppliersIndexRouteImport } from './routes/suppliers.index'
 import { Route as SuppliersSupplierIdRouteImport } from './routes/suppliers.$supplierId'
@@ -77,6 +79,8 @@ import { Route as PosQuotesNewRouteImport } from './routes/pos.quotes.new'
 import { Route as ReceptionCustomersIndexRouteImport } from './routes/reception.customers.index'
 import { Route as ReceptionCustomersCustomerIdRouteImport } from './routes/reception.customers.$customerId'
 import { Route as ReceptionCustomersNewRouteImport } from './routes/reception.customers.new'
+import { Route as RestaurantOrdersIndexRouteImport } from './routes/restaurant.orders.index'
+import { Route as RestaurantOrdersOrderIdRouteImport } from './routes/restaurant.orders.$orderId'
 import { Route as MedicalClinicPatientsCustomerIdIndexRouteImport } from './routes/medical-clinic.patients.$customerId.index'
 import { Route as MedicalClinicRecordsRecordIdIndexRouteImport } from './routes/medical-clinic.records.$recordId.index'
 import { Route as PurchaseOrdersOrderIdReceiptsReceiptIdRouteImport } from './routes/purchase-orders.$orderId_.receipts.$receiptId'
@@ -330,6 +334,16 @@ const ReportsTopSoldRoute = ReportsTopSoldRouteImport.update({
   path: '/reports/top-sold',
   getParentRoute: () => rootRouteImport,
 } as any)
+const RestaurantSetupRoute = RestaurantSetupRouteImport.update({
+  id: '/restaurant/setup',
+  path: '/restaurant/setup',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const RestaurantTablesRoute = RestaurantTablesRouteImport.update({
+  id: '/restaurant/tables',
+  path: '/restaurant/tables',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const SettingsBillingRoute = SettingsBillingRouteImport.update({
   id: '/settings/billing',
   path: '/settings/billing',
@@ -429,6 +443,16 @@ const ReceptionCustomersNewRoute = ReceptionCustomersNewRouteImport.update({
   path: '/reception/customers/new',
   getParentRoute: () => rootRouteImport,
 } as any)
+const RestaurantOrdersIndexRoute = RestaurantOrdersIndexRouteImport.update({
+  id: '/restaurant/orders/',
+  path: '/restaurant/orders/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const RestaurantOrdersOrderIdRoute = RestaurantOrdersOrderIdRouteImport.update({
+  id: '/restaurant/orders/$orderId',
+  path: '/restaurant/orders/$orderId',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const MedicalClinicPatientsCustomerIdIndexRoute =
   MedicalClinicPatientsCustomerIdIndexRouteImport.update({
     id: '/medical-clinic/patients/$customerId/',
@@ -511,6 +535,8 @@ export interface FileRoutesByFullPath {
   '/reports/taxes': typeof ReportsTaxesRoute
   '/reports/top-profit': typeof ReportsTopProfitRoute
   '/reports/top-sold': typeof ReportsTopSoldRoute
+  '/restaurant/setup': typeof RestaurantSetupRoute
+  '/restaurant/tables': typeof RestaurantTablesRoute
   '/settings/billing': typeof SettingsBillingRoute
   '/suppliers/$supplierId': typeof SuppliersSupplierIdRoute
   '/suppliers/new': typeof SuppliersNewRoute
@@ -531,10 +557,12 @@ export interface FileRoutesByFullPath {
   '/pos/quotes/new': typeof PosQuotesNewRoute
   '/reception/customers/$customerId': typeof ReceptionCustomersCustomerIdRoute
   '/reception/customers/new': typeof ReceptionCustomersNewRoute
+  '/restaurant/orders/$orderId': typeof RestaurantOrdersOrderIdRoute
   '/admin/tenants/': typeof AdminTenantsIndexRoute
   '/medical-clinic/records/': typeof MedicalClinicRecordsIndexRoute
   '/pos/quotes/': typeof PosQuotesIndexRoute
   '/reception/customers/': typeof ReceptionCustomersIndexRoute
+  '/restaurant/orders/': typeof RestaurantOrdersIndexRoute
   '/purchase-orders/$orderId/receipts/$receiptId': typeof PurchaseOrdersOrderIdReceiptsReceiptIdRoute
   '/medical-clinic/patients/$customerId/': typeof MedicalClinicPatientsCustomerIdIndexRoute
   '/medical-clinic/records/$recordId/': typeof MedicalClinicRecordsRecordIdIndexRoute
@@ -587,6 +615,8 @@ export interface FileRoutesByTo {
   '/reports/taxes': typeof ReportsTaxesRoute
   '/reports/top-profit': typeof ReportsTopProfitRoute
   '/reports/top-sold': typeof ReportsTopSoldRoute
+  '/restaurant/setup': typeof RestaurantSetupRoute
+  '/restaurant/tables': typeof RestaurantTablesRoute
   '/settings/billing': typeof SettingsBillingRoute
   '/suppliers/$supplierId': typeof SuppliersSupplierIdRoute
   '/suppliers/new': typeof SuppliersNewRoute
@@ -607,10 +637,12 @@ export interface FileRoutesByTo {
   '/pos/quotes/new': typeof PosQuotesNewRoute
   '/reception/customers/$customerId': typeof ReceptionCustomersCustomerIdRoute
   '/reception/customers/new': typeof ReceptionCustomersNewRoute
+  '/restaurant/orders/$orderId': typeof RestaurantOrdersOrderIdRoute
   '/admin/tenants': typeof AdminTenantsIndexRoute
   '/medical-clinic/records': typeof MedicalClinicRecordsIndexRoute
   '/pos/quotes': typeof PosQuotesIndexRoute
   '/reception/customers': typeof ReceptionCustomersIndexRoute
+  '/restaurant/orders': typeof RestaurantOrdersIndexRoute
   '/purchase-orders/$orderId/receipts/$receiptId': typeof PurchaseOrdersOrderIdReceiptsReceiptIdRoute
   '/medical-clinic/patients/$customerId': typeof MedicalClinicPatientsCustomerIdIndexRoute
   '/medical-clinic/records/$recordId': typeof MedicalClinicRecordsRecordIdIndexRoute
@@ -664,6 +696,8 @@ export interface FileRoutesById {
   '/reports/taxes': typeof ReportsTaxesRoute
   '/reports/top-profit': typeof ReportsTopProfitRoute
   '/reports/top-sold': typeof ReportsTopSoldRoute
+  '/restaurant/setup': typeof RestaurantSetupRoute
+  '/restaurant/tables': typeof RestaurantTablesRoute
   '/settings/billing': typeof SettingsBillingRoute
   '/suppliers/$supplierId': typeof SuppliersSupplierIdRoute
   '/suppliers/new': typeof SuppliersNewRoute
@@ -684,10 +718,12 @@ export interface FileRoutesById {
   '/pos/quotes/new': typeof PosQuotesNewRoute
   '/reception/customers/$customerId': typeof ReceptionCustomersCustomerIdRoute
   '/reception/customers/new': typeof ReceptionCustomersNewRoute
+  '/restaurant/orders/$orderId': typeof RestaurantOrdersOrderIdRoute
   '/admin/tenants/': typeof AdminTenantsIndexRoute
   '/medical-clinic/records/': typeof MedicalClinicRecordsIndexRoute
   '/pos/quotes/': typeof PosQuotesIndexRoute
   '/reception/customers/': typeof ReceptionCustomersIndexRoute
+  '/restaurant/orders/': typeof RestaurantOrdersIndexRoute
   '/purchase-orders/$orderId_/receipts/$receiptId': typeof PurchaseOrdersOrderIdReceiptsReceiptIdRoute
   '/medical-clinic/patients/$customerId/': typeof MedicalClinicPatientsCustomerIdIndexRoute
   '/medical-clinic/records/$recordId/': typeof MedicalClinicRecordsRecordIdIndexRoute
@@ -742,6 +778,8 @@ export interface FileRouteTypes {
     | '/reports/taxes'
     | '/reports/top-profit'
     | '/reports/top-sold'
+    | '/restaurant/setup'
+    | '/restaurant/tables'
     | '/settings/billing'
     | '/suppliers/$supplierId'
     | '/suppliers/new'
@@ -762,10 +800,12 @@ export interface FileRouteTypes {
     | '/pos/quotes/new'
     | '/reception/customers/$customerId'
     | '/reception/customers/new'
+    | '/restaurant/orders/$orderId'
     | '/admin/tenants/'
     | '/medical-clinic/records/'
     | '/pos/quotes/'
     | '/reception/customers/'
+    | '/restaurant/orders/'
     | '/purchase-orders/$orderId/receipts/$receiptId'
     | '/medical-clinic/patients/$customerId/'
     | '/medical-clinic/records/$recordId/'
@@ -818,6 +858,8 @@ export interface FileRouteTypes {
     | '/reports/taxes'
     | '/reports/top-profit'
     | '/reports/top-sold'
+    | '/restaurant/setup'
+    | '/restaurant/tables'
     | '/settings/billing'
     | '/suppliers/$supplierId'
     | '/suppliers/new'
@@ -838,10 +880,12 @@ export interface FileRouteTypes {
     | '/pos/quotes/new'
     | '/reception/customers/$customerId'
     | '/reception/customers/new'
+    | '/restaurant/orders/$orderId'
     | '/admin/tenants'
     | '/medical-clinic/records'
     | '/pos/quotes'
     | '/reception/customers'
+    | '/restaurant/orders'
     | '/purchase-orders/$orderId/receipts/$receiptId'
     | '/medical-clinic/patients/$customerId'
     | '/medical-clinic/records/$recordId'
@@ -894,6 +938,8 @@ export interface FileRouteTypes {
     | '/reports/taxes'
     | '/reports/top-profit'
     | '/reports/top-sold'
+    | '/restaurant/setup'
+    | '/restaurant/tables'
     | '/settings/billing'
     | '/suppliers/$supplierId'
     | '/suppliers/new'
@@ -914,10 +960,12 @@ export interface FileRouteTypes {
     | '/pos/quotes/new'
     | '/reception/customers/$customerId'
     | '/reception/customers/new'
+    | '/restaurant/orders/$orderId'
     | '/admin/tenants/'
     | '/medical-clinic/records/'
     | '/pos/quotes/'
     | '/reception/customers/'
+    | '/restaurant/orders/'
     | '/purchase-orders/$orderId_/receipts/$receiptId'
     | '/medical-clinic/patients/$customerId/'
     | '/medical-clinic/records/$recordId/'
@@ -971,6 +1019,8 @@ export interface RootRouteChildren {
   ReportsTaxesRoute: typeof ReportsTaxesRoute
   ReportsTopProfitRoute: typeof ReportsTopProfitRoute
   ReportsTopSoldRoute: typeof ReportsTopSoldRoute
+  RestaurantSetupRoute: typeof RestaurantSetupRoute
+  RestaurantTablesRoute: typeof RestaurantTablesRoute
   SettingsBillingRoute: typeof SettingsBillingRoute
   SuppliersSupplierIdRoute: typeof SuppliersSupplierIdRoute
   SuppliersNewRoute: typeof SuppliersNewRoute
@@ -991,10 +1041,12 @@ export interface RootRouteChildren {
   PosQuotesNewRoute: typeof PosQuotesNewRoute
   ReceptionCustomersCustomerIdRoute: typeof ReceptionCustomersCustomerIdRoute
   ReceptionCustomersNewRoute: typeof ReceptionCustomersNewRoute
+  RestaurantOrdersOrderIdRoute: typeof RestaurantOrdersOrderIdRoute
   AdminTenantsIndexRoute: typeof AdminTenantsIndexRoute
   MedicalClinicRecordsIndexRoute: typeof MedicalClinicRecordsIndexRoute
   PosQuotesIndexRoute: typeof PosQuotesIndexRoute
   ReceptionCustomersIndexRoute: typeof ReceptionCustomersIndexRoute
+  RestaurantOrdersIndexRoute: typeof RestaurantOrdersIndexRoute
   PurchaseOrdersOrderIdReceiptsReceiptIdRoute: typeof PurchaseOrdersOrderIdReceiptsReceiptIdRoute
   MedicalClinicPatientsCustomerIdIndexRoute: typeof MedicalClinicPatientsCustomerIdIndexRoute
   MedicalClinicRecordsRecordIdIndexRoute: typeof MedicalClinicRecordsRecordIdIndexRoute
@@ -1348,6 +1400,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ReportsTopSoldRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/restaurant/setup': {
+      id: '/restaurant/setup'
+      path: '/restaurant/setup'
+      fullPath: '/restaurant/setup'
+      preLoaderRoute: typeof RestaurantSetupRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/restaurant/tables': {
+      id: '/restaurant/tables'
+      path: '/restaurant/tables'
+      fullPath: '/restaurant/tables'
+      preLoaderRoute: typeof RestaurantTablesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/settings/billing': {
       id: '/settings/billing'
       path: '/settings/billing'
@@ -1481,6 +1547,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ReceptionCustomersNewRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/restaurant/orders/': {
+      id: '/restaurant/orders/'
+      path: '/restaurant/orders'
+      fullPath: '/restaurant/orders/'
+      preLoaderRoute: typeof RestaurantOrdersIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/restaurant/orders/$orderId': {
+      id: '/restaurant/orders/$orderId'
+      path: '/restaurant/orders/$orderId'
+      fullPath: '/restaurant/orders/$orderId'
+      preLoaderRoute: typeof RestaurantOrdersOrderIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/medical-clinic/patients/$customerId/': {
       id: '/medical-clinic/patients/$customerId/'
       path: '/medical-clinic/patients/$customerId'
@@ -1571,6 +1651,8 @@ const rootRouteChildren: RootRouteChildren = {
   ReportsTaxesRoute: ReportsTaxesRoute,
   ReportsTopProfitRoute: ReportsTopProfitRoute,
   ReportsTopSoldRoute: ReportsTopSoldRoute,
+  RestaurantSetupRoute: RestaurantSetupRoute,
+  RestaurantTablesRoute: RestaurantTablesRoute,
   SettingsBillingRoute: SettingsBillingRoute,
   SuppliersSupplierIdRoute: SuppliersSupplierIdRoute,
   SuppliersNewRoute: SuppliersNewRoute,
@@ -1591,10 +1673,12 @@ const rootRouteChildren: RootRouteChildren = {
   PosQuotesNewRoute: PosQuotesNewRoute,
   ReceptionCustomersCustomerIdRoute: ReceptionCustomersCustomerIdRoute,
   ReceptionCustomersNewRoute: ReceptionCustomersNewRoute,
+  RestaurantOrdersOrderIdRoute: RestaurantOrdersOrderIdRoute,
   AdminTenantsIndexRoute: AdminTenantsIndexRoute,
   MedicalClinicRecordsIndexRoute: MedicalClinicRecordsIndexRoute,
   PosQuotesIndexRoute: PosQuotesIndexRoute,
   ReceptionCustomersIndexRoute: ReceptionCustomersIndexRoute,
+  RestaurantOrdersIndexRoute: RestaurantOrdersIndexRoute,
   PurchaseOrdersOrderIdReceiptsReceiptIdRoute:
     PurchaseOrdersOrderIdReceiptsReceiptIdRoute,
   MedicalClinicPatientsCustomerIdIndexRoute:

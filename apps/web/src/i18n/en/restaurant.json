@@ -1,3 +1,21 @@
 {
-  "title": "Restaurant"
+  "title": "Restaurant",
+  "gate": {
+    "title": "Tables and tabs aren't available",
+    "notIncluded": "Your business's plan doesn't include the Restaurant module.",
+    "off": "Your business doesn't use tables and tabs yet. Whoever manages the business can turn them on in My profile, on the Restaurant card."
+  },
+  "floor": {
+    "title": "Tables"
+  },
+  "setup": {
+    "title": "Set up tables"
+  },
+  "orders": {
+    "title": "Tabs"
+  },
+  "order": {
+    "title": "Tab",
+    "back": "Back to Tables"
+  }
 }
