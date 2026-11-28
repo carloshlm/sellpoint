@@ -1336,6 +1336,13 @@ En un documento confirmado las líneas muestran **lo que el ledger asentó**: si
 > código de barras, texto, **servicios** ofrecidos en ese almacén y **folio `COT-…`**
 > (carga una cotización — ver § 9.5 y CU-POS-05).
 
+> **El folio en la dirección (F9-RESTO-26, 2026-11-28):** `/pos?folio=COT-000123` abre la
+> confirmación de esa cotización igual que si se hubiera tecleado (`validateSearch` solo deja
+> pasar un texto no vacío de hasta 64 caracteres). Es del núcleo: el botón «Cobrar» de un
+> módulo arma la dirección con `posFolioLink(folio)` (`lib/pos/folio-link.ts`) y lo muestra
+> solo con `pos:sell`. Sin turno, «Abrir turno» dice qué cotización espera y la abre al
+> abrirlo. Al cerrar la confirmación, el folio sale de la dirección (recargar no la reabre).
+
 **Acciones:**
 - Escanear código de barras con cámara (`@zxing/browser`)
 - Búsqueda predictiva por SKU/nombre/servicio, o folio `COT-…` para cargar una cotización
@@ -1619,6 +1626,10 @@ Los movimientos se piden **al abrir el diálogo**, no al cargar la venta.
   con la marca **COTIZACIÓN**, precios de referencia y la leyenda *«el precio final se
   calcula en caja»* — nunca parece un comprobante de venta
 - Listado en `/pos/quotes` con búsqueda por folio y estado (`open` / `loaded` / `canceled`)
+  y, desde F9-RESTO-29, el filtro **Origen** («Del mostrador», «De un módulo», «Todas»;
+  `origin=direct|module|all`), que ABRE en «Del mostrador»: las cotizaciones que emite un
+  módulo (las órdenes del consultorio, las cuentas de las mesas) no llenan la lista. Con un
+  folio escrito, el API busca en todas y la lista no esconde nada de lo que devuelve
 - Cancelar una cotización abierta
 - **No hay botón de cobro**: cobrar es del POS. La cotización se carga allá tecleando su
   folio (§ 9.1); al cobrarse queda `loaded`, vinculada a la venta por `Sale.quote_id`, y

@@ -517,9 +517,18 @@ export interface CreateQuoteInput {
   channelId?: string;
 }
 
+/**
+ * F9-RESTO-29 — de dónde vino la cotización: `direct`, la hizo alguien en
+ * «Nueva cotización»; `module`, la emitió un módulo (`sourceModule` no nulo);
+ * `all`, las dos. Sin el parámetro el API responde `all`. Con un folio en la
+ * búsqueda el API lo ignora y busca en todas.
+ */
+export type QuoteOrigin = "direct" | "module" | "all";
+
 export interface ListQuotesQuery {
   folio?: string;
   status?: QuoteStatus;
+  origin?: QuoteOrigin;
   /** Días del calendario del negocio (`YYYY-MM-DD`), no instantes. */
   from?: string;
   to?: string;

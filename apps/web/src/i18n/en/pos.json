@@ -86,6 +86,12 @@
     "source": {
       "medical_clinic": "Clinic"
     },
+    "origin": {
+      "label": "Origin",
+      "direct": "From the counter",
+      "module": "From a module",
+      "all": "All"
+    },
     "author": "Quoted by",
     "cancel": "Cancel",
     "cancelBody": "Quote {{folio}} stops being valid: if the customer comes back with the printout, it can no longer be charged. Nothing is deleted — it stays in the list as Canceled.",

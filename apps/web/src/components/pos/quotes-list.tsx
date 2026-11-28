@@ -11,7 +11,7 @@ import { Paginator } from "@/components/ui/paginator";
 import { ROW_ACTIONS_CELL, RowAction, RowActionsTh } from "@/components/ui/row-action";
 import { ScrollableTable } from "@/components/ui/scrollable-table";
 import { TABLE_HEAD_ROW, TABLE_ROW_HOVER } from "@/components/ui/table";
-import type { QuoteRow } from "@/lib/pos/api";
+import type { QuoteOrigin, QuoteRow } from "@/lib/pos/api";
 import { useCancelQuote, useQuotes } from "@/lib/pos/hooks";
 import { useFolioPrefix } from "@/lib/tenant/folio-prefix";
 import { useAuthStore } from "@/stores/auth.store";
@@ -22,6 +22,12 @@ import { useAuthStore } from "@/stores/auth.store";
  * La búsqueda por folio es **parcial y server-side**: el cliente llama y dicta
  * "cero cero uno", no el prefijo completo. Filtrar en el cliente solo acotaría
  * la página que ya llegó, que es justo la que no contiene lo que se busca.
+ *
+ * F9-RESTO-29 — el filtro «Origen» abre en «Del mostrador» (decisión de
+ * Carlos, 2026-11-27): un módulo que emite decenas de cotizaciones al día
+ * llenaría la lista. La caja no sabe qué módulo es cuál; solo pregunta si la
+ * cotización vino de uno. Con un folio escrito el API busca en todas, y aquí
+ * no se esconde nada de lo que devuelva.
  */
 export function QuotesList() {
   const { t, i18n } = useTranslation();
@@ -31,6 +37,7 @@ export function QuotesList() {
 
   const [folio, setFolio] = useState("");
   const [estado, setEstado] = useState<"todas" | "open" | "loaded" | "canceled">("todas");
+  const [origen, setOrigen] = useState<QuoteOrigin>("direct");
   /**
    * Sin rango al abrir, a diferencia del Kardex: acá se entra a buscar «la
    * cotización de la semana pasada», y un rango
@@ -45,11 +52,13 @@ export function QuotesList() {
   // biome-ignore lint/correctness/useExhaustiveDependencies: las deps SON los filtros
   useEffect(() => {
     setPagina(1);
-  }, [folio, estado, rango.from, rango.to]);
+  }, [folio, estado, origen, rango.from, rango.to]);
 
   const { data, isPending, error } = useQuotes({
     ...(folio.trim() !== "" && { folio: folio.trim() }),
     ...(estado !== "todas" && { status: estado }),
+    // Siempre viaja, también «Todas»: así la consulta dice lo que se pidió.
+    origin: origen,
     // Solo viajan si tienen valor: mandar `from: ""` haría que el API
     // rechace la consulta por formato.
     ...(rango.from !== "" && { from: rango.from }),
@@ -91,6 +100,20 @@ export function QuotesList() {
             <option value="open">{t("pos.quote.status.open")}</option>
             <option value="loaded">{t("pos.quote.status.loaded")}</option>
             <option value="canceled">{t("pos.quote.status.canceled")}</option>
+          </select>
+        </label>
+        <label className="flex flex-col gap-1 text-sm">
+          {t("pos.quote.origin.label")}
+          <select
+            id="quotes-origin"
+            name="origin"
+            className="h-9 rounded-md border bg-background px-2"
+            value={origen}
+            onChange={(e) => setOrigen(e.target.value as QuoteOrigin)}
+          >
+            <option value="direct">{t("pos.quote.origin.direct")}</option>
+            <option value="module">{t("pos.quote.origin.module")}</option>
+            <option value="all">{t("pos.quote.origin.all")}</option>
           </select>
         </label>
 

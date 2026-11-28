@@ -86,6 +86,12 @@
     "source": {
       "medical_clinic": "Consultorio"
     },
+    "origin": {
+      "label": "Origen",
+      "direct": "Del mostrador",
+      "module": "De un módulo",
+      "all": "Todas"
+    },
     "author": "Cotizó",
     "cancel": "Cancelar",
     "cancelBody": "La cotización {{folio}} deja de valer: si el cliente regresa con el papel, ya no se podrá cobrar. No se borra — queda en la lista como Cancelada.",

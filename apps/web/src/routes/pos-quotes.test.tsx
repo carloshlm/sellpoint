@@ -918,3 +918,90 @@ describe("Cotizaciones: rango de fechas (F4-QUOTE-01)", () => {
     expect(enviado.to).toBeUndefined();
   });
 });
+
+/**
+ * F9-RESTO-29 — la lista filtra por origen y abre en «Del mostrador»: un
+ * módulo que emite decenas de cotizaciones al día (las cuentas de las mesas)
+ * no debe llenarla. La caja no conoce a los módulos: solo distingue si la
+ * cotización vino de uno. Buscar un folio la encuentra sea cual sea su origen.
+ */
+describe("Cotizaciones: el origen (F9-RESTO-29)", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mocked.getSession.mockResolvedValue({ session: null });
+    mocked.listQuotes.mockResolvedValue({ rows: [], total: 0, page: 1, pageSize: 20 });
+  });
+
+  it("abre en «Del mostrador» y lo pide así al API", async () => {
+    await renderRuta("/pos/quotes", ["pos:quote"]);
+
+    const origen = await screen.findByLabelText("Origen");
+    expect(origen).toHaveValue("direct");
+    expect(within(origen).getByRole("option", { selected: true })).toHaveTextContent(
+      "Del mostrador",
+    );
+    expect(
+      within(origen)
+        .getAllByRole("option")
+        .map((o) => o.textContent),
+    ).toEqual(["Del mostrador", "De un módulo", "Todas"]);
+    await waitFor(() =>
+      expect(mocked.listQuotes).toHaveBeenLastCalledWith(
+        expect.objectContaining({ origin: "direct", page: 1 }),
+      ),
+    );
+  });
+
+  it("«De un módulo» pide origin=module y «Todas», origin=all, desde la página 1", async () => {
+    mocked.listQuotes.mockResolvedValue({
+      rows: [cotizacion()],
+      total: 45,
+      page: 1,
+      pageSize: 20,
+    });
+    await renderRuta("/pos/quotes", ["pos:quote"]);
+    const user = userEvent.setup();
+    await screen.findByText("COT-000001");
+    await user.click(screen.getByRole("button", { name: /siguiente/i }));
+    await waitFor(() =>
+      expect(mocked.listQuotes).toHaveBeenLastCalledWith(expect.objectContaining({ page: 2 })),
+    );
+
+    await user.selectOptions(screen.getByLabelText("Origen"), "De un módulo");
+    await waitFor(() =>
+      expect(mocked.listQuotes).toHaveBeenLastCalledWith(
+        expect.objectContaining({ origin: "module", page: 1 }),
+      ),
+    );
+
+    await user.selectOptions(screen.getByLabelText("Origen"), "Todas");
+    await waitFor(() =>
+      expect(mocked.listQuotes).toHaveBeenLastCalledWith(
+        expect.objectContaining({ origin: "all", page: 1 }),
+      ),
+    );
+  });
+
+  it("buscar un folio muestra lo que el API encuentra, aunque venga de un módulo", async () => {
+    mocked.listQuotes.mockImplementation(async (query) =>
+      query?.folio === "123"
+        ? {
+            rows: [cotizacion({ folio: "COT-000123", sourceModule: "medical_clinic" })],
+            total: 1,
+            page: 1,
+            pageSize: 20,
+          }
+        : { rows: [], total: 0, page: 1, pageSize: 20 },
+    );
+    await renderRuta("/pos/quotes", ["pos:quote"]);
+    const user = userEvent.setup();
+
+    await user.type(await screen.findByLabelText("Folio"), "123");
+
+    // El filtro sigue en «Del mostrador»: la caja no esconde lo que el API
+    // encontró por folio, porque el API ya buscó en todas.
+    expect(await screen.findByText("COT-000123")).toBeInTheDocument();
+    expect(screen.getByText("Consultorio")).toBeInTheDocument();
+    expect(screen.getByLabelText("Origen")).toHaveValue("direct");
+  });
+});

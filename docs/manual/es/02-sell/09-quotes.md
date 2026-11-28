@@ -54,6 +54,11 @@ la más antigua, con quién la hizo (**Cotizó**) y su total cuando se cotizó
 
 - Para buscar una, escribe su **Folio** o solo una parte, o filtra por
   **Estado** y por fechas (**Desde**, **Hasta**).
+- **Origen** separa las que se hicieron en **Nueva cotización** de las que
+  emitió un módulo de tu negocio, como las órdenes del consultorio; esas llevan
+  junto al folio el nombre del módulo. La lista abre en **Del mostrador**: para
+  ver las otras, elige **De un módulo** o **Todas**. Al buscar por **Folio**, la
+  cotización aparece sea cual sea su origen.
 - **Reimprimir** saca otra vez el papel, en cualquier estado.
 - **Cancelar** da de baja una cotización **Vigente**, y antes pregunta: debajo
   del renglón aparece un aviso con el folio, que te recuerda que la cotización
