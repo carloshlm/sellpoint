@@ -1,6 +1,6 @@
-import { saleChannelFilterSchema } from "@sellpoint/shared";
 import { z } from "zod";
 import { idField } from "../../../common/http/id-field";
+import { channelFilterField } from "./sale-channel.dto";
 
 /** Anular exige explicar por qué: una venta deshecha sin motivo no se audita. */
 export const cancelSaleSchema = z
@@ -38,7 +38,7 @@ export const listSalesQuerySchema = z
     sessionId: idField().optional(),
     status: z.enum(["completed", "canceled"]).optional(),
     /** F10-CHANNEL-07 — un canal por su id, o `none` para las ventas sin canal. */
-    channelId: saleChannelFilterSchema.optional(),
+    channelId: channelFilterField().optional(),
     page: z.coerce.number().int().positive().default(1),
     pageSize: z.coerce.number().int().positive().max(100).default(20),
   })

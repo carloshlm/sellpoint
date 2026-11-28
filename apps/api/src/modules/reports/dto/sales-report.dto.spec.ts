@@ -48,7 +48,10 @@ describe("los filtros del reporte de ventas", () => {
     expect(salesReportQuerySchema.parse({ channelId: id }).channelId).toBe(id);
     expect(salesReportQuerySchema.parse({ channelId: "none" }).channelId).toBe("none");
     expect(salesExportQuerySchema.parse({ channelId: "none" }).channelId).toBe("none");
-    expect(salesReportQuerySchema.safeParse({ channelId: "mostrador" }).success).toBe(false);
+    const mal = salesReportQuerySchema.safeParse({ channelId: "mostrador" });
+    expect(mal.success).toBe(false);
+    // Un id mal formado se dice como todos los ids de la consulta.
+    expect(mal.error?.issues[0]?.message).toBe("common.invalid_id");
   });
 
   it("ventas por producto y por servicio siguen rechazando `channelId`", () => {

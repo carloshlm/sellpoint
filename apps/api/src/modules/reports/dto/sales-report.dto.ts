@@ -1,6 +1,6 @@
-import { saleChannelFilterSchema } from "@sellpoint/shared";
 import { z } from "zod";
 import { idField } from "../../../common/http/id-field";
+import { channelFilterField } from "../../pos/dto/sale-channel.dto";
 
 /**
  * Los filtros del reporte de ventas (F5-SALES). Hereda los del historial del
@@ -20,7 +20,7 @@ export const salesReportQuerySchema = z
     sellerId: idField().optional(),
     status: z.enum(["completed", "canceled"]).optional(),
     /** F10-CHANNEL-07 — un canal por su id, o `none` para las ventas sin canal. */
-    channelId: saleChannelFilterSchema.optional(),
+    channelId: channelFilterField().optional(),
     /**
      * F10-KPI-11 — «Solo con descuento»: las ventas con `discount > 0` (el
      * descuento TOTAL de la venta). Llega por la URL como texto, como el
