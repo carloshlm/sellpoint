@@ -1,0 +1,150 @@
+# Deploy SOLO al sandbox: push a una rama `sandbox/**` (2026-11-28, versión
+# 1.1.0 con el módulo de restaurantes). Carlos pidió probar en sandbox ANTES
+# de producción, y `deploy.yml` despliega los dos en el mismo pipeline desde
+# `main`. Este workflow valida, construye y despliega al sandbox, y se detiene
+# ahí: no tiene job de producción ni de release.
+#
+# checks → build-push (3 imágenes a GHCR, solo con el tag del sha: `latest`
+# lo sigue poniendo únicamente `deploy.yml`) → deploy-sandbox (ssh, migrate,
+# up -d, smoke con rollback).
+#
+# ⚠️ Lo que hay que saber:
+#   - El sandbox queda con las migraciones de la rama. Si alguien pushea a
+#     `main` mientras tanto, `deploy.yml` vuelve a desplegar el sandbox con el
+#     código de `main` sobre una base que ya tiene las tablas nuevas (son
+#     aditivas, así que el código viejo las ignora).
+#   - Para llevar la rama a producción se fusiona en `main`: entonces corre el
+#     pipeline de siempre (sandbox y luego producción).
+name: Deploy sandbox
+
+on:
+  push:
+    branches: ["sandbox/**"]
+    paths-ignore:
+      - "**.md"
+      - ".claude/**"
+      - "apps/site/**"
+  workflow_dispatch:
+
+# Un deploy de sandbox a la vez desde estas ramas. Grupo propio a propósito:
+# compartir `deploy-production` haría que una corrida en espera de esta rama
+# cancelara una de producción en espera.
+concurrency:
+  group: deploy-sandbox-branch
+  cancel-in-progress: false
+
+jobs:
+  checks:
+    uses: ./.github/workflows/checks.yml
+
+  build-push:
+    name: build y push imagenes a GHCR
+    needs: checks
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - name: checkout
+        uses: actions/checkout@v4
+
+      - name: login a GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: setup buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: leer la versión
+        id: version
+        run: |
+          echo "version=$(node -p "require('./package.json').version")" >> "$GITHUB_OUTPUT"
+          echo "build=${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
+
+      - name: build y push api (runtime)
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: infrastructure/docker/api.Dockerfile
+          target: runtime
+          build-args: |
+            APP_VERSION=${{ steps.version.outputs.version }}
+            APP_BUILD=${{ steps.version.outputs.build }}
+          push: true
+          provenance: false
+          sbom: false
+          tags: |
+            ghcr.io/carloshlm/sellpoint-api:${{ github.sha }}
+          cache-from: type=gha,scope=api-runtime
+          cache-to: type=gha,mode=max,scope=api-runtime
+
+      - name: build y push migrate
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: infrastructure/docker/api.Dockerfile
+          target: migrate
+          build-args: |
+            APP_VERSION=${{ steps.version.outputs.version }}
+            APP_BUILD=${{ steps.version.outputs.build }}
+          push: true
+          provenance: false
+          sbom: false
+          tags: |
+            ghcr.io/carloshlm/sellpoint-migrate:${{ github.sha }}
+          cache-from: type=gha,scope=api-migrate
+          cache-to: type=gha,mode=max,scope=api-migrate
+
+      - name: build y push web
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: infrastructure/docker/web.Dockerfile
+          push: true
+          provenance: false
+          sbom: false
+          build-args: |
+            VITE_API_URL=/api
+            VITE_SENTRY_DSN=${{ vars.VITE_SENTRY_DSN }}
+            VITE_APP_VERSION=${{ steps.version.outputs.version }}
+            VITE_APP_BUILD=${{ steps.version.outputs.build }}
+          tags: |
+            ghcr.io/carloshlm/sellpoint-web:${{ github.sha }}
+          cache-from: type=gha,scope=web
+          cache-to: type=gha,mode=max,scope=web
+
+  # Copia exacta del job `deploy-sandbox` de deploy.yml: mismo script, mismos
+  # overrides de ambiente. Si uno cambia, cambia el otro.
+  deploy-sandbox:
+    name: deploy sandbox via ssh + smoke test
+    needs: build-push
+    runs-on: ubuntu-latest
+    steps:
+      - name: checkout
+        uses: actions/checkout@v4
+
+      - name: configurar ssh
+        run: |
+          mkdir -p ~/.ssh
+          echo "${{ secrets.DEPLOY_SSH_KEY }}" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          ssh-keyscan -H "${{ secrets.DEPLOY_HOST }}" >> ~/.ssh/known_hosts
+
+      - name: copiar compose y script al server
+        run: |
+          ssh -i ~/.ssh/deploy_key "${{ secrets.DEPLOY_USER }}@${{ secrets.DEPLOY_HOST }}" \
+            "mkdir -p /opt/sellpoint-sandbox/scripts"
+          scp -i ~/.ssh/deploy_key \
+            infrastructure/docker-compose.sandbox.yml \
+            "${{ secrets.DEPLOY_USER }}@${{ secrets.DEPLOY_HOST }}:/opt/sellpoint-sandbox/docker-compose.sandbox.yml"
+          scp -i ~/.ssh/deploy_key \
+            infrastructure/scripts/deploy-remote.sh \
+            "${{ secrets.DEPLOY_USER }}@${{ secrets.DEPLOY_HOST }}:/opt/sellpoint-sandbox/scripts/deploy-remote.sh"
+
+      - name: migrar, actualizar y smoke test (con rollback)
+        run: |
+          ssh -n -i ~/.ssh/deploy_key "${{ secrets.DEPLOY_USER }}@${{ secrets.DEPLOY_HOST }}" \
+            "BASE_DIR=/opt/sellpoint-sandbox COMPOSE_FILE=docker-compose.sandbox.yml SMOKE_DOMAIN=sandbox.sellpointy.com WITH_EDGE=0 bash /opt/sellpoint-sandbox/scripts/deploy-remote.sh '${{ github.sha }}'"

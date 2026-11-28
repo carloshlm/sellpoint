@@ -153,7 +153,7 @@ Ejemplos:
 | **F6** | Hardening de Producción | ⬜ Pendiente | 1 semana + ~10.5 h (RELEASE) | ⬜ Outline · ✅ 2026-09-11: F6-RELEASE (5 tareas) |
 | **F7** | Planes + Billing + Suscripciones | ⬜ Pendiente | 3-4 semanas + LIFECYCLE ~22 h | ✅ Sí (2026-08-27 · 2026-09-04: F7-LIFECYCLE) |
 | **F8** | Mobile | 🔮 Futuro | — | ⬜ Solo concepto |
-| **F9** | Módulos por tenant + expediente del backoffice + Recepción + Consultorio Médico (y verticales futuras) | ⬜ Pendiente | ~10 semanas + ~619 h (MOD ~20 h · ADMIN ~33 h · RECEP ~51 h · F4-CONCEPT ~23 h · CLINIC ~74 h · CLINIC-WEB ~81 h · CLINIC-HC ~71 h · CLINIC-DOC ~26 h · CLINIC-PRAC ~20 h · PLANMOD ~18.5 h · SUPPL ~27 h · EXP ~73 h · PURCH ~62 h · PO ~81.5 h · COSTMODE ~42 h · SUPPCAT ~23 h · PLANLIST ~14 h) | ✅ Parcial (2026-09-02: F9-MOD, F9-ADMIN, F9-RECEP · 2026-09-03: F4-CONCEPT, F9-CLINIC, F9-CLINIC-WEB · 2026-09-08: F9-CLINIC-HC · 2026-09-09: F9-CLINIC-DOC, F9-CLINIC-PRAC · 2026-09-10: F9-PLANMOD, F9-SUPPL, F9-EXP, F9-PURCH · 2026-09-11: F9-PO, F9-COSTMODE · 2026-09-12: F9-SUPPCAT · 2026-09-15: F9-PLANLIST; dental, óptica y taller siguen en concepto) |
+| **F9** | Módulos por tenant + expediente del backoffice + Recepción + Consultorio Médico (y verticales futuras) | ⬜ Pendiente | ~10 semanas + ~619 h (MOD ~20 h · ADMIN ~33 h · RECEP ~51 h · F4-CONCEPT ~23 h · CLINIC ~74 h · CLINIC-WEB ~81 h · CLINIC-HC ~71 h · CLINIC-DOC ~26 h · CLINIC-PRAC ~20 h · PLANMOD ~18.5 h · SUPPL ~27 h · EXP ~73 h · PURCH ~62 h · PO ~81.5 h · COSTMODE ~42 h · SUPPCAT ~23 h · PLANLIST ~14 h) | ✅ Parcial (2026-09-02: F9-MOD, F9-ADMIN, F9-RECEP · 2026-09-03: F4-CONCEPT, F9-CLINIC, F9-CLINIC-WEB · 2026-09-08: F9-CLINIC-HC · 2026-09-09: F9-CLINIC-DOC, F9-CLINIC-PRAC · 2026-09-10: F9-PLANMOD, F9-SUPPL, F9-EXP, F9-PURCH · 2026-09-11: F9-PO, F9-COSTMODE · 2026-09-12: F9-SUPPCAT · 2026-09-15: F9-PLANLIST · 2026-11-27: F10-BIZTYPE, F10-CHANNEL y F9-RESTO, plan sin empezar (~159 h); dental, óptica y taller siguen en concepto) |
 
 > Las fases marcadas como "Outline" se atomizarán cuando estemos por empezarlas, con el conocimiento que hayamos acumulado.
 
@@ -1322,6 +1322,7 @@ Ejemplos:
 > - **Cero campos de negocio en la base de datos.** Ninguna migración, seed o constante del API nombra un campo de un rubro.
 > - **Vocabulario neutro en todo el producto**: se dice *composición* y *componente*, nunca *receta* ni *ingrediente* (una óptica arma un lente con armazón + cristales; una ferretería arma un kit; una cafetería prepara un café — el motor es el mismo).
 > - Los **Layouts por rubro** (plantillas de campos sugeridas para farmacia, cafetería, etc.) son una funcionalidad **posterior y opcional**, fuera del MVP — ver Fase 9. Fase 2 no los incluye.
+> - **Excepción acotada (Carlos, 2026-11-27):** el *tipo de negocio* que pregunta el asistente inicial (F10-BIZTYPE) es un dato del PERFIL del negocio, no del motor. Vive en un solo archivo de datos, el código pregunta por RASGOS («¿atiende en mesa?») y nunca por un giro, y una prueba lo vigila. Catálogos, inventario y venta siguen sin saber de giros.
 >
 > Incluye composición + stock decimal + presentaciones desde el core. Ver [ARQUITECTURA.md § 3.3](ARQUITECTURA.md#33-motor-de-catálogos-dinámicos) y [§ 3.5](ARQUITECTURA.md#35-modelo-de-productos-unidades-presentaciones-y-composición-bom).
 
@@ -6798,6 +6799,414 @@ Cada tarea produce un apartado de `SITIO-WEB-CONTENIDO.md`. Nada de esto se prog
 
 **Pospuestos con nombre:** precios a la vista (la estructura queda lista: es F11-SITE-QA-05 en producción) · página por giro («SellPointy para farmacias»), que es lo que más tráfico de búsqueda trae y pide contenido propio por giro · blog o centro de ayuda · testimonios y casos, cuando existan de verdad · chat en vivo · un video del producto · comparativas contra Square o Shopify POS · más mercados (la matriz ya lo permite) · **el francés dentro de la aplicación — CONFIRMADO por Carlos el 2026-09-18 como «próximamente»**, y el sitio ya lo anuncia en `/fr-ca/` («Le français sera bientôt disponible»): es otro módulo y mucho más grande —`SUPPORTED_LOCALES`, los textos del web, los mensajes del API, los PDF, los correos— y trae dos deudas con nombre: **quitar esa línea del sitio el día que salga**, y **revisar F10-LANG-01**, que dejó el catálogo global con solo `name_es` y `name_en` *porque* la aplicación hablaba dos idiomas; con un tercero, esa razón deja de valer y `name_fr` pasa de «columna que nadie consulta» a necesaria · captcha · envío del prospecto a un CRM.
 
+### Módulo F10-CHANNEL — Canal de venta: mostrador, para llevar o aplicación (atomizado el 2026-11-27)
+
+> Carlos (2026-11-27): «También está la opción de vender directo como ya lo hace en sistema y registrar la venta directa por si alguien quiere para llevar o es de alguna aplicación tipo UBER Eats, entonces para restaurante debe haber algo para registrar el tipo de venta, si es por aplicación o venta al público».
+>
+> **Lo que ya existe (verificado en el código el 2026-11-27):** la venta guarda UN método de pago de una lista fija, `cash | card | transfer` (`apps/api/prisma/schema.prisma:1475`, `packages/shared/src/inventory.ts:427`), y solo el efectivo entra al esperado de la caja (`pos/cashbox.service.ts:179-215`) · el reporte de ventas filtra por fechas, folio, vendedor, estado y sucursal, y agrupa por método de pago (`pos/sales-where.ts:36-80`, `reports/sales-report.service.ts:88-89`) · el ticket se arma desde lo guardado en la venta, y por eso reimprime igual (`pos/ticket.service.ts:106`, `pos/ticket.renderer.ts:187`) · una cotización cargada en la caja viaja con su `quoteId` hasta el cobro (`apps/web/src/stores/cart.store.ts:117-120`).
+>
+> **Lo que NO existe:** ningún dato de origen, canal, cliente o nota en la venta (`Sale`, `schema.prisma:1611-1690`; lo único libre es `discountReason` y `annotations`, que solo escriben los ganchos de módulos) · un catálogo configurable por negocio para la caja: los métodos de pago son un enum · un cuarto método de pago para «lo cobra la plataforma».
+>
+> **Decisiones de diseño (se pueden discutir ANTES de F10-CHANNEL-02, no después):**
+> 1. **El canal es del NÚCLEO, no del módulo de restaurantes.** «Canal de venta» es vocabulario neutro (ley de genericidad): le sirve igual a una farmacia que vende por aplicación. Así la venta directa lo registra sin que la caja sepa nada de mesas (ley 16).
+> 2. **Un catálogo por negocio, `sale_channels`,** con nombre libre («Para llevar», «Uber Eats») y un **tipo** de lista fija para los reportes: `counter` (mostrador), `dine_in` (en mesa), `takeout` (para llevar), `delivery` (a domicilio propio), `delivery_app` (aplicación de reparto) y `other`.
+> 3. **Sin canales configurados, la venta es idéntica a la de hoy:** `channel_id` NULL, la caja no muestra nada nuevo y el ticket no cambia. Nadie nota la función hasta que da de alta su primer canal.
+> 4. **La venta por aplicación se cobra con un método que ya existe.** Cada canal puede traer su método de pago por omisión (una aplicación deposita después: «Transferencia»), y así ese dinero no entra al esperado de la caja. Un método «Plataforma» propio queda pospuesto.
+> 5. **El número de pedido de la aplicación** es un texto opcional de hasta 40 caracteres (`channel_ref`), que se imprime en el ticket y sirve para conciliar.
+> 6. **La cotización también lleva canal** (`quotes.channel_id`) y la venta lo hereda si la caja no manda otro: es como un módulo le dice a la caja «esta cuenta es de mesa» sin que la caja lo importe.
+>
+> **Invariantes:** (1) la caja no importa nada de ningún módulo: el canal es un catálogo del núcleo; (2) el canal nunca es obligatorio; (3) un canal en uso no se borra: se desactiva, y el reporte sigue mostrando su nombre; (4) a lo más un canal por omisión por negocio; (5) `channel_ref` solo existe con canal; (6) la reintentada idempotente devuelve la venta guardada con el canal que ya tenía; (7) leer los canales lo puede quien vende, cambiarlos solo quien tiene `tenants:manage`.
+>
+> **Regla:** cada tarea de pantalla corrige su capítulo del manual en el MISMO commit (skill sellpoint-manual), y sus textos se enseñan a Carlos en captura, en español y en inglés, antes del commit.
+>
+> ⚠️ **Riesgo alto (el camino de la venta):** F10-CHANNEL-04 toca `crearVenta`. Va en commit propio, con su prueba en rojo primero.
+
+#### Bloque 0 — El contrato y la tabla
+
+- [ ] **F10-CHANNEL-01** — El contrato en shared: tipos de canal y sus límites
+  - **Salida:** `packages/shared/src/sale-channels.ts` con `SALE_CHANNEL_KINDS` (los seis tipos), `saleChannelKindSchema`, `saleChannelInputSchema` (`name` de 1 a 40 sin espacios a los lados, `kind`, `defaultPaymentMethod` opcional de `PAYMENT_METHODS`, `isDefault`, `isActive`), `SALE_CHANNEL_REF_MAX = 40`, `SALE_CHANNELS_MAX = 20` y el tipo `SaleChannel`; export en `index.ts`.
+  - **Verificar:** `sale-channels.test.ts`: uno válido pasa; nombre vacío o de 41, tipo desconocido y método de pago inexistente se rechazan; `channelRef` de 41 se rechaza. **Mutante:** quitar el tope del nombre pone una prueba en rojo.
+  - **Depende de:** — · **Estimación:** 1.5 h
+
+- [ ] **F10-CHANNEL-02** — La migración: el catálogo de canales y el canal en la venta y en la cotización
+  - **Salida:** `<ts>_f10_channel_sale_channels`: tabla `sale_channels` (`tenant_id`, `name`, `kind` con CHECK de la lista, `default_payment_method` nullable, `is_default`, `is_active`, `sort_order`, auditoría), UNIQUE por negocio sobre `lower(btrim(name))`, índice único parcial `(tenant_id) WHERE is_default` y el bloque RLS canónico en la MISMA migración. `ALTER TABLE sales ADD COLUMN channel_id UUID REFERENCES sale_channels(id) ON DELETE RESTRICT` y `channel_ref VARCHAR(40)`, con CHECK `channel_ref IS NULL OR (channel_id IS NOT NULL AND btrim(channel_ref) <> '')`; `ALTER TABLE quotes ADD COLUMN channel_id` igual; índice `(tenant_id, channel_id, created_at)` en `sales`. Prisma: modelo `SaleChannel` y las relaciones. Sin backfill: lo existente queda en NULL.
+  - **Verificar:** `sale-channels-schema.integration.spec.ts`: RLS sin contexto y A/B (WITH CHECK rebota); dos por omisión en el mismo negocio → 23505; nombre repetido con otra capitalización → 23505; `channel_ref` sin canal → CHECK; borrar un canal usado por una venta → RESTRICT. `prisma migrate diff` contra una base sombra no muestra nada de lo nuevo. **Mutante:** quitar `FORCE` deja rojo el caso sin contexto.
+  - **Depende de:** F10-CHANNEL-01 · **Estimación:** 3 h
+
+#### Bloque 1 — El API
+
+- [ ] **F10-CHANNEL-03** — El catálogo de canales: listar, crear, editar y desactivar
+  - **Salida:** `pos/sale-channels.service.ts` y `pos/sale-channels.controller.ts`: `GET /pos/sale-channels` (con `pos:view` o `pos:sell`; `?active=true` para la caja), `POST` y `PATCH /pos/sale-channels/:id` (con `tenants:manage`), `DELETE` solo si ninguna venta ni cotización lo usa (si no, 409 `pos.channel_in_use`: se desactiva). Marcar uno por omisión desmarca el anterior en la misma transacción. Tope de `SALE_CHANNELS_MAX`. Mensajes en `apps/api/src/i18n/{es,en,fr}/pos.json`.
+  - **Verificar:** `sale-channels.service.spec.ts`: crear, renombrar, desactivar; el por omisión es único; el vigésimo primero → 422; borrar uno en uso → 409; sin `tenants:manage` → 403 al escribir y 200 al leer. `message-keys.spec.ts` sigue verde. **Mutante:** no desmarcar el anterior por omisión rompe la prueba (23505).
+  - **Depende de:** F10-CHANNEL-02 · **Estimación:** 3 h
+
+- [ ] **F10-CHANNEL-04** — ⚠️ La venta guarda su canal
+  - **Salida:** `pos/dto/create-sale.dto.ts` acepta `channelId` y `channelRef` opcionales. `SalesService.crearVenta`: valida que el canal sea del negocio y esté activo (si no, 422 `pos.channel_not_available`); sin `channelId`, usa el canal por omisión si existe y, si no, NULL; `channelRef` sin canal → 422. La relectura final de la venta devuelve `channel: { id, name, kind } | null` y `channelRef`. Commit propio.
+  - **Verificar:** `sales.service.spec.ts` (+6): con canal; sin canal y con uno por omisión; sin canal y sin por omisión → NULL; canal de otro negocio o inactivo → 422; `channelRef` sin canal → 422; la reintentada con la misma `Idempotency-Key` devuelve el canal original aunque llegue otro. Una prueba fija que un negocio sin canales no hace ni una consulta más. **Mutantes:** no validar el negocio del canal; aplicar el canal por omisión en la reintentada.
+  - **Depende de:** F10-CHANNEL-03 · **Estimación:** 3.5 h
+
+- [ ] **F10-CHANNEL-05** — La cotización lleva su canal y la venta lo hereda
+  - **Salida:** `POST /pos/quotes` acepta `channelId` (misma validación); `QuotesService.forSale` lo devuelve; `crearVenta` con `quoteId` y sin `channelId` toma el de la cotización antes de caer al canal por omisión. `resolverLineasParaModulo` no cambia: el canal va en la cabecera que arma cada módulo.
+  - **Verificar:** `quotes.service.spec.ts` (+3) y `sales.service.spec.ts` (+2): la cotización guarda y devuelve su canal; la venta lo hereda; la caja puede mandar otro y gana el de la caja. **Mutante:** ignorar el canal de la cotización deja rojo el caso de herencia.
+  - **Depende de:** F10-CHANNEL-04 · **Estimación:** 2.5 h
+
+- [ ] **F10-CHANNEL-06** — El ticket imprime el canal
+  - **Salida:** `pos/ticket.service.ts` y `pos/ticket.renderer.ts`: bajo el folio, un renglón con el nombre del canal y, si hay, su referencia («Uber Eats · 4F2A»). Igual al reimprimir. Sin canal, el ticket queda idéntico al de hoy. Etiquetas en `apps/api/src/i18n/{es,en,fr}/ticket.json`.
+  - **Verificar:** `ticket.renderer.spec.ts` (+3): con canal y referencia; con canal solo; sin canal, la definición es igual byte a byte a la de antes (se compara contra la instantánea actual). `pdf-keys.spec.ts` verde.
+  - **Depende de:** F10-CHANNEL-04 · **Estimación:** 2 h
+
+- [ ] **F10-CHANNEL-07** — Los reportes filtran y suman por canal
+  - **Salida:** `pos/sales-where.ts` (`SalesWhereInput.channelId`, con el valor especial «sin canal»), `reports/dto/sales-report.dto.ts`, `reports/sales-report.service.ts` (cada renglón trae su canal; `groupBy` por `channelId` para los totales por canal, junto a los de método de pago) y `reports/sales-export.service.ts` (columnas «Canal» y «Referencia»).
+  - **Verificar:** `sales-report.service.spec.ts` (+4): filtrar por un canal, por «sin canal», totales por canal que suman el total general, una venta anulada no cuenta. `sales-export` (+1): las dos columnas. **Mutante:** contar las anuladas en el total por canal.
+  - **Depende de:** F10-CHANNEL-04 · **Estimación:** 3.5 h
+
+#### Bloque 2 — El web
+
+- [ ] **F10-CHANNEL-08** — La tarjeta «Canales de venta» en Mi perfil
+  - **Salida:** `apps/web/src/components/profile/sale-channels-settings.tsx` en `routes/profile.tsx`, visible con `tenants:manage`: tabla de canales (skill sellpoint-tables) y formulario en `<Card>` (skill sellpoint-forms) con nombre, tipo, método de pago por omisión, «Usar por omisión» y «Activo». Sugerencias de nombre según el país del negocio (dato editable en `lib/pos/suggested-channels.ts`). Capa de datos en `lib/pos/api.ts` y `lib/pos/hooks.ts`. Textos en `i18n/{es,en}/pos.json`. Manual: capítulo 12 con su captura.
+  - **Verificar:** `sale-channels-settings.test.tsx`: lista, alta, edición, desactivar; sin `tenants:manage` no se pinta; el 409 del API se muestra con su `message`. `pnpm --filter manual test` verde. Captura en español y en inglés a Carlos antes del commit.
+  - **Depende de:** F10-CHANNEL-03 · **Estimación:** 4 h
+
+- [ ] **F10-CHANNEL-09** — El cobro elige el canal
+  - **Salida:** `components/pos/checkout-panel.tsx`: un selector «Canal de venta» que SOLO aparece si el negocio tiene al menos un canal activo, con el por omisión ya elegido; elegir un canal con método de pago por omisión lo preselecciona; con tipo `delivery_app` aparece «Número de pedido». `stores/cart.store.ts` guarda `channelId` y `channelRef` y los limpia con `clear()`; una cotización cargada trae su canal. El `POST` de la venta los manda. Manual: capítulo 6.
+  - **Verificar:** `checkout-panel.test.tsx` (+5): sin canales no hay selector (el DOM es el de hoy); con canales, el por omisión viene elegido; el método de pago cambia con el canal; el número de pedido viaja en el `POST`; al terminar se limpia. Navegador (Playwright) a 390 px: el selector no empuja el botón de cobrar fuera de la pantalla.
+  - **Depende de:** F10-CHANNEL-05, F10-CHANNEL-08 · **Estimación:** 4 h
+
+- [ ] **F10-CHANNEL-10** — El historial y el reporte de ventas muestran el canal
+  - **Salida:** columna y filtro «Canal» en el historial de ventas y en Reportes → Ventas, el total por canal junto al de método de pago, y las columnas del archivo exportado. Si el negocio no tiene canales, ni la columna ni el filtro aparecen. Manual: capítulos 8 y 31.
+  - **Verificar:** pruebas de las dos pantallas (+4): con y sin canales; el filtro manda `channelId`; el total por canal se pinta. `pnpm --filter manual test` verde.
+  - **Depende de:** F10-CHANNEL-07, F10-CHANNEL-09 · **Estimación:** 3 h
+
+#### Bloque 3 — Cierre
+
+- [ ] **F10-CHANNEL-11** — e2e, QA en el navegador, documentos vivos y compuertas
+  - **Salida:** `pos-sale-channel.e2e-spec.ts`: venta con canal y referencia → ticket y reporte; canal por omisión; canal inactivo → 422; cotización con canal → la venta lo hereda; negocio sin canales → respuesta idéntica a la de hoy. QA en el navegador en español y en inglés (capturas solo en `.playwright-mcp/`). `VISTAS.md`, `ARQUITECTURA.md` e `IMPLEMENTACION.md` al día; `topic_key: sellpoint/f10-channel` en engram.
+  - **Verificar:** `pnpm typecheck:full`, `pnpm test`, e2e completo (shared cambió), `pnpm --filter api build` y `pnpm lint`, todo desde la raíz. Verificado en sandbox con un negocio de México y uno de Canadá.
+  - **Depende de:** F10-CHANNEL-06, F10-CHANNEL-10 · **Estimación:** 3.5 h
+
+**Orden sugerido:** A (01 → 02) · B (03) · C (04, commit propio) · D (05 → 06 → 07) · E (08 → 09 → 10) · F (11). **Total ~34 h.** Es POS genérico: se entrega solo, sin una línea del módulo de restaurantes.
+
+**Riesgos con nombre:** un cajero que no elige canal deja ventas «sin canal» y el reporte pierde valor: por eso existe el canal por omisión · el dinero de las aplicaciones registrado como «Transferencia» se mezcla con las transferencias de clientes hasta que exista un método propio.
+
+**Pospuestos con nombre:** método de pago «Plataforma» y su conciliación · comisión por canal y utilidad neta por canal · integración directa con las aplicaciones de reparto (que el pedido entre solo) · tarjeta «Ventas por canal» en el panel · precios distintos por canal.
+
+### Módulo F9-RESTO — Restaurante: mesas, cuentas abiertas y cuentas separadas (atomizado el 2026-11-27)
+
+> Carlos (2026-11-27): «quiero antes hacer un módulo para restaurantes que sea parecido al de cotización pero que sea como venta abierta que pueda dar de alta un número determinado de mesas y dejar las ventas abiertas que si van descontando del inventario o que descuente al final como me recomiendes, el tema es que en este apartado que puede tener varios elementos del menú pueda dar de alta mesas, elegir una mesa y abrir una venta abierta, la cuenta por mesa puede generar más de un ticket porque he visto y por lo menos en canadá que en restaurantes pueden tener más de un bill por mesa, así cada persona o grupo de personas pagan lo suyo, para méxico yo no he visto eso de cuentas separadas en la misma mesa pero lo que me recomiendes para Canadá yo creo que si es necesario.» Y pidió: «armar el plan para construir este módulo para restaurantes y ventas abiertas por mesa y por persona en la mesa».
+>
+> **Lo que ya existe (verificado en el código el 2026-11-27):** un módulo vertical llega a la caja por una cotización con `source_module` y `source_ref` (leyes 16 y 22; molde: `medical-clinic/medical-orders.service.ts:115-261`) · `QuotesService.resolverLineasParaModulo` valida producto activo, presentación vendible y existencias mayores a cero (`pos/quotes.service.ts:630-751`) · la caja carga la cotización por su folio y conserva el rastro de cada renglón hasta la venta (`apps/web/src/components/pos/cart-search.tsx:168-249`, `stores/cart.store.ts:289-358`) · la venta es la ÚNICA que escribe el inventario, con FEFO y con la explosión de los productos compuestos (`pos/sales.service.ts:443-491`, `inventory/composition-expander.ts:29`) · un módulo reacciona a la venta por `SaleHooksRegistry`, dentro de su transacción, y devuelve anotaciones que el ticket imprime (ley 31, `pos/sale-hooks.ts`); el gancho recibe `tx` y `sale.id`, así que puede leer la cotización de esa venta sin tocar el núcleo · `pos/no-vertical-imports.spec.ts` vigila que la caja no importe un vertical.
+>
+> **Lo que NO existe:** mesas, cuentas abiertas, comensales ni propinas (búsqueda sin resultados en el API, en shared y en el manual) · una cotización que se pueda EDITAR: el servicio solo tiene `create`, `list`, `detail`, `cancel` y `forSale` · una cotización que se cobre dos veces o por partes: `sales.quoteId` es único (`schema.prisma:1631`) y cobrarla la deja `loaded` entera (`pos/sales.service.ts:303-310`) · existencias apartadas: la cotización «no reserva nada» (`pos/quotes.service.ts:62-64`) · una venta en espera o varios carritos a la vez en la caja (`stores/cart.store.ts` guarda uno) · un filtro por origen en la lista de cotizaciones (`pos/quotes.service.ts:194`) · un candado de sucursal al cobrar: `forSale` vende desde la sucursal del turno, sea cual sea la de la cotización (`pos/quotes.service.ts:350-370`) · un capítulo de módulos en el manual.
+>
+> **Por qué la cuenta abierta NO es una cotización:** se parece, pero la cotización no se edita y se cobra una sola vez. La cuenta de una mesa crece durante horas y puede pagarse en varios tickets. Por eso la cuenta vive en tablas del módulo, y la cotización sigue siendo el puente a la caja: cuando la mesa pide la cuenta, el módulo emite UNA cotización por cada cuenta a pagar.
+>
+> **Recomendación 1 — el inventario se descuenta AL COBRAR, no al pedir.** Carlos dejó la decisión abierta («como me recomiendes»).
+> - *Por qué:* la venta es el único camino que escribe el inventario; conservarlo deja un solo movimiento por ticket en el kardex, con su folio, y los reportes de más vendidos y de utilidad siguen contando cada platillo como producto. Descontar al pedir obligaría a cobrar después con renglones de concepto, que no llevan producto ni costo (ley 15): se perdería la utilidad por platillo.
+> - *Lo que cuesta:* mientras una mesa no paga, sus platillos todavía no bajan del inventario, y «Alcanza para» los cuenta como disponibles.
+> - *Cómo se cubre:* el módulo lleva la cuenta de lo **comprometido** en cuentas abiertas y no deja pedir lo que ya no alcanza (F9-RESTO-11). El inventario del núcleo no cambia hasta el cobro.
+>
+> **Recomendación 2 — cuentas separadas en los dos países, sin bandera por país.** En México también se pide «cuentas separadas»; una sola conducta evita dos caminos de código. La cuenta se divide **por comensal** o **armando cada cuenta a mano**; cada cuenta es una cotización y un ticket. Dividir «en partes iguales» queda pospuesto: pide varios pagos en una misma venta, y la venta guarda un solo método de pago.
+>
+> **Decisiones de Carlos (2026-11-27):** «sólo el punto 1 lo cambiaría a Plus porque restaurante ya requiere un sistema más sofisticado que una venta directa desde el mostrador». Las otras tres quedan como se propusieron.
+> 1. **Plan mínimo del módulo: Plus** (`MODULE_MIN_PLAN.restaurant = "plus"`). Es un módulo DE PLAN, como Compras (F9-PLANMOD, `packages/shared/src/plan-modules.ts`): lo recibe todo negocio en Plus o Premium y todo negocio en prueba, y puede pactarse como complemento a un plan menor desde el backoffice. **Consecuencia:** también lo recibe una farmacia en Plus (`entitlements.service.ts` une los módulos del plan con los pactados). Por eso nace APAGADO y se enciende en Mi perfil («Usar mesas y cuentas»), con el molde de las órdenes de compra (`usesPurchaseOrders`, F9-PO-11): es F9-RESTO-32. Además, por decisión de Carlos del mismo día («el modulo de mesas que sólo aparezca a los negocios que vendan en la mesa como restaurantes, cafeterías»), solo se le OFRECE a los negocios cuyo tipo atiende en mesa (F10-BIZTYPE): es F9-RESTO-33.
+>    - **Por cliente, desde el backoffice (Carlos, 2026-11-27):** «tal vez sea mejor manejarlo como un módulo vertical, ya que si en un futuro una ferretería me pide habilitar cobro por mesa entonces habilitarlo por cliente específico sería fácil desde el backoffice». Se resuelve SIN volverlo un vertical pactado, porque ese camino obliga a pasar el negocio a Premium con precio pactado (ley 4, `billing/tenant-modules.service.ts:86-94`), deja fuera la prueba gratis y haría que cada restaurante dependiera de una activación a mano. Lo que hay hoy (verificado): a un negocio en Basic o Pro el backoffice ya le puede pactar un módulo de plan sin tocar su plan; a uno en Plus le responde 409 `billing.module_included_in_plan`, porque ya lo tiene. Lo que falta es encenderlo por él cuando su tipo de negocio no atiende en mesa: es F9-RESTO-34. Carlos lo confirmó: «ok lo dejamos así para que se mantenga en Plus».
+> 2. **El Cajero atiende mesas:** recibe `restaurant:read` y `restaurant:attend`. A diferencia del consultorio (ley 23), aquí quien cobra es quien atiende. Un rol «Mesero» propio queda pospuesto.
+> 3. **Folio de la cuenta abierta:** serie propia `restaurant_order`, `CTA-` en español y `TAB-` en inglés. Cada cuenta a pagar usa el folio de su cotización (ley 22).
+> 4. **La lista de cotizaciones abre en «Del mostrador».** Un restaurante emite decenas de cuentas al día, y sin filtro llenarían esa lista. Cambia lo que hoy ve un negocio con Consultorio; Carlos lo aceptó (F9-RESTO-29).
+>
+> **Invariantes:** (1) la caja no importa nada del módulo; el módulo importa la caja; (2) una mesa tiene a lo más UNA cuenta abierta; (3) nada se descuenta del inventario hasta la venta; (4) el precio y el impuesto definitivos son los de la caja al cobrar: lo que la cuenta abierta muestra es un estimado; (5) un renglón ya cobrado no se toca; (6) cada cuenta a pagar es UNA cotización, y su estado de cobro se deriva de ella, sin tabla paralela (ley 28); (7) todas las tablas llevan RLS en su misma migración; `tenantId` sale del JWT, nunca del cuerpo; (8) sin el módulo, 402 también en las lecturas (ley 5); (9) las palabras «mesa», «cuenta» y «comensal» viven solo en los textos del módulo (ley 14); (10) incluido en el plan no es encendido: con el módulo apagado el menú no muestra nada, la dirección no abre y la venta no hace más que una lectura.
+>
+> **Clasificación:** SDD COMPLETO, como todo `F9-*` (§1.1); se confirma con Carlos antes de F9-RESTO-02.
+>
+> **Regla:** cada tarea de pantalla corrige su capítulo del manual en el MISMO commit (skill sellpoint-manual), y sus textos se enseñan a Carlos en captura, en español y en inglés, antes del commit. Las pantallas se revisan en el navegador a 390, 820 y 1440 px: las usa un mesero con celular o tableta.
+>
+> ⚠️ **Riesgo alto:** F9-RESTO-03 (permisos), F9-RESTO-14 (emite cotizaciones y toma el candado de la serie) y F9-RESTO-16 (corre dentro de la transacción de la venta). Cada una va en commit propio, con su prueba en rojo primero.
+
+#### Bloque DEF — Medir y decidir antes de programar
+
+- [ ] **F9-RESTO-01** — Medir lo que el plan da por hecho (las decisiones ya están tomadas)
+  - **Salida:** medido en el código y anotado en esta sección: (a) si `buildTicketDefinition` admite otro título que «Cotización» o si la cuenta necesita su propio renderer (decide F9-RESTO-17); (b) cuánto tarda `resolverLineasParaModulo` con 30 renglones y cuánto dura el candado de la serie `quote` al emitir 6 cotizaciones seguidas (decide si F9-RESTO-14 emite todas en una transacción); (c) si la relectura de la venta alcanza para que el gancho sepa a qué cuenta pertenece con una sola consulta.
+  - **Verificar:** las respuestas quedan escritas con su `archivo:línea`; si una cambia el plan, se corrigen las tareas afectadas ANTES de empezar.
+  - **Depende de:** — · **Estimación:** 1.5 h
+
+#### Bloque 0 — Los cimientos del módulo
+
+- [ ] **F9-RESTO-02** — La clave del módulo, su plan, su menú, sus textos y su serie de folio
+  - **Salida:** en el MISMO commit (la clave nueva rompe los `Record<ModuleKey, …>`): `"restaurant"` en `MODULE_KEYS` (`packages/shared/src/modules.ts:20`) y en `MODULE_MIN_PLAN` con `"plus"` (`plan-modules.ts:35`); el grupo «Restaurante» en `MODULE_NAV` (`apps/web/src/lib/modules/nav.ts:74`) con «Mesas», «Cuentas» y «Configurar mesas»; `RestaurantModule` vacío en `apps/api/src/modules/restaurant/` y en `app.module.ts`; los archivos `restaurant.json` del web (`es`, `en`, registrados en `i18n/index.ts`) y del API (`es`, `en`, `fr`); la serie `restaurant_order` en `FOLIO_SERIES`, `FOLIO_PREFIX_SETS` (`CTA` y `TAB`) y `ALL_FOLIO_PREFIXES` (`packages/shared/src/inventory.ts`).
+  - **Verificar:** `modules.test.ts`, `plan-modules.test.ts` (Pro no lo incluye; Plus y Premium sí) e `inventory.test.ts` (sin colisión de prefijos) actualizados y verdes; `no-vertical-imports.spec.ts` ya vigila la carpeta nueva; el backoffice lista el módulo con su nombre (`tenant-plan-tab.tsx`). `pnpm typecheck:full` verde.
+  - **Depende de:** F9-RESTO-01 · **Estimación:** 3 h
+
+- [ ] **F9-RESTO-03** — ⚠️ Los permisos, por migración
+  - **Salida:** `<ts>_f9_resto_permissions`: `restaurant:read`, `restaurant:manage` (mesas y configuración) y `restaurant:attend` (abrir cuentas, pedir y dividir), repartidos por `system_key`: Admin y Manager los tres, Cajero (Seller) `read` y `attend`, Viewer solo `read`. `role-catalog.ts`: los códigos nuevos y el comentario de por qué `restaurant:manage` NO entra en `MANAGER_EXCLUDED_CODES`. `prisma/seed.ts` al día. Commit propio.
+  - **Verificar:** `role-catalog.spec.ts` (+4): cada rol recibe exactamente lo suyo; un rol personalizado existente no gana nada. Integración: la migración corre dos veces sin duplicar. **Mutante:** darle `restaurant:manage` al Cajero pone una prueba en rojo.
+  - **Depende de:** F9-RESTO-02 · **Estimación:** 2 h
+
+- [ ] **F9-RESTO-04** — Los contratos en shared
+  - **Salida:** `packages/shared/src/restaurant.ts`: `RESTAURANT_ORDER_STATUSES = ["open","closed","canceled"]`, los esquemas zod de mesa, de alta en serie, de renglón (producto o servicio, cantidad, `seat` opcional, nota de hasta 140), de la división (`single | by_seat | custom`) y `RestaurantSettings` con `DEFAULT_RESTAURANT_SETTINGS` (`useSeats: true`, `dineInChannelId: null`); topes: 200 mesas por sucursal, 30 comensales por mesa, 12 cuentas por división.
+  - **Verificar:** `restaurant.test.ts`: válidos e inválidos de cada esquema; una división `custom` que repite un renglón en dos cuentas o deja uno fuera se rechaza. **Mutante:** aceptar un renglón en dos cuentas.
+  - **Depende de:** F9-RESTO-02 · **Estimación:** 2 h
+
+- [ ] **F9-RESTO-32** — Encender el módulo: «Usar mesas y cuentas» (agregada el 2026-11-27, por el plan Plus)
+  - **Salida:** `tenants.uses_restaurant BOOLEAN NOT NULL DEFAULT false` (migración aditiva) y `usesRestaurant` en el `TenantBlock`, con el molde de `usesPurchaseOrders` (F9-PO-11): se cambia con `tenants:manage` y solo si el plan del negocio incluye el módulo o lo tiene pactado (si no, 402). Los tres enlaces de `MODULE_NAV.restaurant` ganan `when: (tenant) => tenant.usesRestaurant`: apagado, el grupo desaparece del menú. El campo nuevo entra en los cuatro literales `toEqual` del bloque (dos specs y dos e2e) ANTES de las compuertas.
+  - **Verificar:** spec de tenants (+3): nace apagado; un negocio en Pro sin pacto no lo enciende (402); apagarlo no borra mesas ni cuentas. `use-module-nav.test.ts` (+2): en Plus y apagado no hay grupo; encendido, sí. **Mutante:** quitar el `when` le muestra «Restaurante» a una farmacia en Plus.
+  - **Depende de:** F9-RESTO-02 · **Estimación:** 2.5 h
+
+#### Bloque 1 — Las mesas y la configuración (API)
+
+- [ ] **F9-RESTO-05** — La migración de mesas y de configuración
+  - **Salida:** `<ts>_f9_resto_tables`: `restaurant_tables` (`tenant_id`, `warehouse_id` FK RESTRICT, `name`, `seats` entre 1 y 30, `sort_order`, `is_active`, auditoría; UNIQUE `(tenant_id, warehouse_id, lower(btrim(name)))`) y `restaurant_settings` (una fila por negocio: `use_seats`, `dine_in_channel_id` FK a `sale_channels` con SET NULL). Bloque RLS canónico en la misma migración. Modelos de Prisma.
+  - **Verificar:** `restaurant-schema.integration.spec.ts`: RLS sin contexto y A/B; nombre repetido en la misma sucursal → 23505 y en otra sucursal pasa; `seats` 0 o 31 → CHECK; borrar el canal deja `dine_in_channel_id` en NULL. **Mutante:** quitar `FORCE`.
+  - **Depende de:** F9-RESTO-02, F10-CHANNEL-02 · **Estimación:** 2.5 h
+
+- [ ] **F9-RESTO-06** — Las mesas: alta, alta en serie, edición y su estado
+  - **Salida:** `restaurant/tables.service.ts` y `tables.controller.ts` con `@RequiresModule("restaurant")` a nivel de clase: `GET /restaurant/tables?warehouseId=` (cada mesa con su estado: libre, ocupada o por cobrar; la ocupada trae folio, comensales, hora de apertura y total estimado), `POST`, `PATCH`, `DELETE` (solo sin cuentas; si no, se desactiva) y `POST /restaurant/tables/bulk` (`count`, `prefix`, `startAt`, `seats`: «Mesa 1» a «Mesa 12» de un golpe, saltando los nombres que ya existen). Alcance por sucursal del usuario.
+  - **Verificar:** `tables.service.spec.ts`: alta en serie de 12 con 3 ya existentes crea 9; el tope de 200; mesa de otra sucursal fuera del alcance → 404; desactivar una mesa ocupada → 409. e2e: sin el módulo → 402 también en `GET`. **Mutante:** no saltar los nombres existentes (23505).
+  - **Depende de:** F9-RESTO-03, F9-RESTO-04, F9-RESTO-05 · **Estimación:** 4 h
+
+- [ ] **F9-RESTO-07** — La configuración del módulo
+  - **Salida:** `restaurant/settings.service.ts`: `GET /restaurant/settings` con `restaurant:read` y `PUT` con `tenants:manage` (ley 29); sin fila responde los valores por omisión; `dineInChannelId` debe ser un canal activo del negocio.
+  - **Verificar:** `settings.service.spec.ts`: valores por omisión sin fila; el Cajero lee y no cambia; canal de otro negocio → 422.
+  - **Depende de:** F9-RESTO-05 · **Estimación:** 1.5 h
+
+#### Bloque 2 — La cuenta abierta (API)
+
+- [ ] **F9-RESTO-08** — La migración de cuentas, renglones y cuentas a pagar
+  - **Salida:** `<ts>_f9_resto_orders`: `restaurant_orders` (`folio`, `warehouse_id`, `table_id` FK RESTRICT, `status`, `guests`, `note`, `opened_by`, `opened_at`, `closed_at`, `canceled_at`, `canceled_by`; CHECK que ata cada estado a su fecha; índice único parcial `(tenant_id, table_id) WHERE status = 'open'`), `restaurant_order_lines` (`order_id`, `line_no`, `kind`, `product_id`, `service_id`, `presentation_id`, con `num_nonnulls(product_id, service_id) = 1`; `quantity` mayor a cero; `seat` nullable; `note`; instantánea de `description` y `unit_price`; `check_id` nullable; `voided_at`, `voided_by`, `void_reason`, par o nada) y `restaurant_checks` (`order_id`, `check_no`, `label`, `quote_id` UNIQUE FK a `quotes`, `canceled_at`). RLS en las tres.
+  - **Verificar:** `restaurant-schema.integration.spec.ts` (+8): dos cuentas abiertas en la misma mesa → 23505, y una cerrada más una abierta pasa; renglón con producto y servicio a la vez → CHECK; anulación sin motivo → CHECK; `quote_id` repetido → 23505; borrar un producto en uso → RESTRICT; RLS A/B en las tres.
+  - **Depende de:** F9-RESTO-05 · **Estimación:** 3.5 h
+
+- [ ] **F9-RESTO-09** — Abrir la cuenta de una mesa y leerla
+  - **Salida:** `restaurant/orders.service.ts`: `POST /restaurant/orders` (`tableId`, `guests`) con folio `nextFolio(tx, tenantId, "restaurant_order")`; mesa inactiva → 422; mesa ocupada → 409 `restaurant.table_busy` con el folio de la cuenta abierta. `GET /restaurant/orders/:id`: renglones agrupados por comensal, cuentas a pagar con su estado y el total ESTIMADO, calculado con `armarTotales` y los precios vigentes. `GET /restaurant/orders?status=open`.
+  - **Verificar:** `orders.service.spec.ts`: abre y devuelve folio `CTA-000001`; dos aperturas simultáneas de la misma mesa → una gana y la otra recibe 409 (se prueba con el índice, no con un `findFirst`); un negocio de Canadá recibe `TAB-`; el estimado coincide con lo que cobraría la caja hoy. **Mutante:** revisar la mesa con una lectura previa en lugar del índice único.
+  - **Depende de:** F9-RESTO-06, F9-RESTO-08 · **Estimación:** 3.5 h
+
+- [ ] **F9-RESTO-10** — Pedir: agregar una ronda de renglones
+  - **Salida:** `POST /restaurant/orders/:id/lines` recibe varios renglones a la vez. Los valida con `QuotesService.resolverLineasParaModulo` en la sucursal de la mesa (hereda vencidos, presentaciones no vendibles y sin existencias), guarda la instantánea y numera `line_no` sin huecos bajo `FOR UPDATE` de la cuenta. `seat` no puede pasar de `guests`. Solo en cuentas abiertas.
+  - **Verificar:** `order-lines.service.spec.ts`: ronda de tres renglones; producto inactivo → 422 del POS y NO se guarda ninguno de la ronda; `seat` 5 con 4 comensales → 422; cuenta cerrada → 409; dos rondas simultáneas no repiten `line_no`. `stock_movements` sigue vacío. **Mutante:** guardar los renglones válidos de una ronda con uno inválido.
+  - **Depende de:** F9-RESTO-09 · **Estimación:** 4 h
+
+- [ ] **F9-RESTO-11** — No dejar pedir lo que ya no alcanza: lo comprometido en cuentas abiertas
+  - **Salida:** `restaurant/committed-stock.ts`: por sucursal, suma lo pedido y aún no cobrado en cuentas abiertas, explotando los compuestos con `expandComposition`. Al pedir, si existencias vendibles menos comprometido no alcanza para la ronda → 422 `restaurant.not_enough_stock` con el componente que falta, salvo que el negocio permita existencias negativas (`allowNegative`, la misma regla de la venta). `GET /restaurant/orders/:id` marca los renglones que ya no alcanzarían.
+  - **Verificar:** `committed-stock.spec.ts`: 10 kg de pollo, tres mesas con 80 órdenes de 0.12 kg → la orden 84 rebota y nombra el pollo; un renglón anulado o ya cobrado no compromete; con `allowNegative` pasa. Una prueba mide que la consulta no crece con el historial (solo lee cuentas abiertas). **Mutante:** contar los renglones anulados.
+  - **Depende de:** F9-RESTO-10 · **Estimación:** 4 h
+
+- [ ] **F9-RESTO-12** — Corregir la cuenta: cantidad, nota, comensal y anular un renglón
+  - **Salida:** `PATCH /restaurant/orders/:id/lines/:lineId` (cantidad, nota, `seat`) y `POST …/void` con motivo obligatorio. Solo sobre renglones sin cuenta a pagar; uno ya cobrado → 409 `restaurant.line_already_charged`. Anular no borra: deja quién, cuándo y por qué.
+  - **Verificar:** `order-lines.service.spec.ts` (+6): subir la cantidad vuelve a pasar por lo comprometido; anular sin motivo → 422; un renglón con cuenta pendiente → 409 hasta rehacer la división; el anulado sale del estimado. **Mutante:** permitir editar un renglón cobrado.
+  - **Depende de:** F9-RESTO-10 · **Estimación:** 3 h
+
+- [ ] **F9-RESTO-13** — Cambiar de mesa y cancelar la cuenta
+  - **Salida:** `POST /restaurant/orders/:id/move` (`tableId`: la otra mesa debe estar libre, activa y en la misma sucursal) y `POST …/cancel` con motivo: solo si ninguna cuenta se cobró; cancela las cotizaciones pendientes y libera la mesa.
+  - **Verificar:** `orders.service.spec.ts` (+5): mover a una mesa ocupada → 409; mover a otra sucursal → 422; cancelar con una cuenta cobrada → 409; cancelar deja las cotizaciones `canceled` y la mesa libre. **Mutante:** cancelar sin cancelar las cotizaciones.
+  - **Depende de:** F9-RESTO-09 · **Estimación:** 2.5 h
+
+#### Bloque 3 — La cuenta por cobrar: el puente a la caja
+
+- [ ] **F9-RESTO-14** — ⚠️ Pedir la cuenta: una sola, por comensal o armada a mano
+  - **Salida:** `restaurant/checks.service.ts`: `POST /restaurant/orders/:id/checks` con `mode`. `single`: todo lo pendiente en una cuenta. `by_seat`: una por comensal; lo compartido (`seat` NULL) va a la cuenta que diga `sharedToSeat`, y sin él → 422 `restaurant.unassigned_lines`. `custom`: grupos de renglones con su etiqueta. En UNA transacción y resolviendo TODOS los renglones antes de pedir el primer folio: por cada cuenta, una cotización (`tx.quote.create`) con `sourceModule: "restaurant"`, `sourceRef` = id de la cuenta a pagar, cada renglón con `sourceRef` = id del renglón de la cuenta abierta y `channelId` = `dineInChannelId` de la configuración. Los ids se generan antes de insertar. Commit propio.
+  - **Verificar:** `checks.service.spec.ts`: `single` → un `COT-` cuyo total es la suma; `by_seat` con 3 comensales y un renglón compartido → 3 cotizaciones y el compartido en la indicada; `custom` que deja un renglón fuera → 422; un producto que se agotó → 422 del POS y NO se crea ninguna cotización ni se gasta folio; sin renglones pendientes → 422. Los renglones quedan con su `check_id`. **Mutantes:** pedir folio antes de resolver (deja un folio saltado); no fijar el canal.
+  - **Depende de:** F9-RESTO-12, F10-CHANNEL-05 · **Estimación:** 4 h
+
+- [ ] **F9-RESTO-15** — Rehacer la división y seguir pidiendo
+  - **Salida:** `DELETE /restaurant/orders/:id/checks/:checkId`: si su cotización sigue `open`, la cancela y devuelve sus renglones a «pendientes»; si ya se cobró → 409. Lo que se pide después de pedir la cuenta queda pendiente y entra en la siguiente división. El estado de cada cuenta a pagar se DERIVA de su cotización: `open` → pendiente, `loaded` → cobrada, `canceled` → cancelada.
+  - **Verificar:** `checks.service.spec.ts` (+5): rehacer una pendiente libera sus renglones; rehacer una cobrada → 409; pedir, dividir, pedir más y dividir otra vez no toca la cuenta ya cobrada. **Mutante:** liberar los renglones de una cuenta cobrada.
+  - **Depende de:** F9-RESTO-14 · **Estimación:** 3 h
+
+- [ ] **F9-RESTO-16** — ⚠️ La venta cierra la cuenta y el ticket dice de qué mesa es
+  - **Salida:** `restaurant/restaurant-sale.hook.ts`, registrado en `onModuleInit` (ley 31; molde: el gancho de Recepción). Lee la cotización de la venta con el `tx` del gancho; si no es del módulo, devuelve `[]` y no escribe nada. Si lo es: (a) si la sucursal de la venta no es la de la mesa, lanza 409 `restaurant.wrong_warehouse` y la venta se deshace; (b) si era la última cuenta pendiente y no quedan renglones sin cobrar, pasa la cuenta abierta a `closed` y la mesa queda libre; (c) devuelve dos anotaciones: la mesa, con énfasis, y «Cuenta 2 de 3» cuando hay más de una. Commit propio.
+  - **Verificar:** `restaurant-sale.hook.spec.ts`: una venta ajena al módulo no hace más que una lectura; la última cuenta cierra y la penúltima no; con renglones pendientes no cierra; otra sucursal → la venta no existe después del error; la reintentada idempotente no vuelve a correr. El ticket de la venta imprime la mesa también al reimprimir. **Mutantes:** cerrar con cuentas pendientes; no deshacer la venta de otra sucursal.
+  - **Depende de:** F9-RESTO-15 · **Estimación:** 4 h
+
+- [ ] **F9-RESTO-17** — El papel de la cuenta, antes de pagar
+  - **Salida:** `GET /restaurant/checks/:id/ticket?width=58|80` con `restaurant:attend` (el módulo no necesita `pos:quote`: la cotización es interna). El papel dice «Cuenta», no «Cotización», con la mesa, «Cuenta 2 de 3», los renglones, el impuesto y el total, y la leyenda de que el importe final es el del ticket de venta. El mecanismo sale de F9-RESTO-01(a): el título como parámetro del renderer de la caja o un renderer puro del módulo.
+  - **Verificar:** `check-ticket.spec.ts`: 58 y 80 mm; una sola cuenta no imprime «1 de 1»; en inglés dice «Bill». Si se tocó el renderer de la caja, el ticket de una cotización normal queda igual byte a byte.
+  - **Depende de:** F9-RESTO-14 · **Estimación:** 3 h
+
+- [ ] **F9-RESTO-18** — Lo vendido por mesa y el historial de cuentas
+  - **Salida:** `<ts>_f9_resto_sold_items_view`: la VISTA `restaurant_sold_items` (`sale_items` por `source_module = 'restaurant'` ⋈ renglones por `source_ref` ⋈ cuentas ⋈ mesas, `security_invoker = true`), sin tabla paralela (ley 28). `GET /restaurant/orders` con filtros de fecha, mesa y estado; cada cuenta trae sus ventas, lo cobrado y lo anulado.
+  - **Verificar:** `restaurant-sold-items.integration.spec.ts`: una venta anulada desaparece de lo cobrado; una mesa renombrada sigue en la misma fila; RLS heredada (A no ve B). El historial marca la cuenta cuya venta se anuló.
+  - **Depende de:** F9-RESTO-16 · **Estimación:** 3.5 h
+
+#### Bloque 4 — El web
+
+- [ ] **F9-RESTO-19** — La capa de datos, las rutas y sus compuertas
+  - **Salida:** `apps/web/src/lib/restaurant/{api,hooks}.ts` y las rutas `restaurant.tables.tsx`, `restaurant.orders.index.tsx`, `restaurant.orders.$orderId.tsx` y `restaurant.setup.tsx`, con el envoltorio de la casa (ProtectedRoute > OnboardingGate > AppLayout > PermissionGate) y cascarones vacíos. El menú llega resuelto por `useModuleNav`: `app-layout.tsx` no se toca.
+  - **Verificar:** una prueba hermana por ruta: sin el módulo, o con él apagado, la entrada no aparece y la URL no abre ni redirige (ley 29); sin permiso, `PermissionGate`; el Cajero ve «Mesas» y «Cuentas» pero no «Configurar mesas».
+  - **Depende de:** F9-RESTO-06, F9-RESTO-09, F9-RESTO-32 · **Estimación:** 3 h
+
+- [ ] **F9-RESTO-20** — El manual gana su primer módulo: capítulo y negocio de demostración
+  - **Salida:** `docs/manual/es/08-restaurant/35-tables-and-bills.md` con su fila en el índice (`docs/manual/README.md`), `apps/manual/src/screens/restaurant.ts` y los datos de demostración de un restaurante en el sembrado del manual (el módulo activo, mesas, dos platillos con receta y una cuenta abierta). El capítulo va marcado «Desde Plus» y nace con su estructura; cada pantalla lo llena en su propio commit.
+  - **Verificar:** `pnpm --filter manual test` verde: portada, índice, rutas y candado de plan coherentes.
+  - **Depende de:** F9-RESTO-19 · **Estimación:** 3.5 h
+
+- [ ] **F9-RESTO-21** — «Configurar mesas»
+  - **Salida:** `components/restaurant/tables-setup-screen.tsx`: tabla de mesas por sucursal (skill sellpoint-tables), formulario en `<Card>` (skill sellpoint-forms) y «Crear varias mesas» (cuántas, prefijo, desde qué número, comensales). Con `restaurant:manage`.
+  - **Verificar:** prueba de pantalla: alta, alta en serie, edición, desactivar; el 409 de la mesa ocupada se muestra con su `message`. Manual y capturas en español y en inglés a Carlos antes del commit.
+  - **Depende de:** F9-RESTO-20 · **Estimación:** 4 h
+
+- [ ] **F9-RESTO-22** — «Mesas»: el salón de un vistazo
+  - **Salida:** `components/restaurant/tables-floor.tsx`: una tarjeta por mesa con su estado (libre, ocupada con tiempo y total estimado, por cobrar), filtro de sucursal y refresco cada 10 s (otro mesero pudo abrir una mesa). Tocar una libre pregunta los comensales y abre la cuenta; tocar una ocupada entra a ella. Pensada primero para 390 px.
+  - **Verificar:** prueba de pantalla: los tres estados; el 409 de «mesa ocupada» lleva a la cuenta que ya existe. Navegador a 390, 820 y 1440 px. Manual y capturas a Carlos.
+  - **Depende de:** F9-RESTO-20 · **Estimación:** 4 h
+
+- [ ] **F9-RESTO-23** — La cuenta de la mesa: ver y pedir
+  - **Salida:** `components/restaurant/order-screen.tsx`: los renglones por comensal («Persona 1», «Para compartir»), el buscador de la caja reutilizado (`useLookup`; solo productos y servicios), cantidad, nota y a quién va; el total estimado con su leyenda; el aviso del API cuando algo ya no alcanza.
+  - **Verificar:** prueba de pantalla: pedir una ronda de dos renglones manda UN `POST`; el 422 de existencias nombra el componente; con `useSeats` apagado no se pregunta el comensal. Navegador a 390 px: se puede pedir con una mano. Manual y capturas a Carlos.
+  - **Depende de:** F9-RESTO-22, F9-RESTO-11 · **Estimación:** 4 h
+
+- [ ] **F9-RESTO-24** — La cuenta de la mesa: corregir, anular, cambiar de mesa y cancelar
+  - **Salida:** en la misma pantalla: editar cantidad, nota y comensal; «Anular» con motivo; «Cambiar de mesa» (solo las libres de la sucursal) y «Cancelar cuenta» con `ConfirmDialog`. Los renglones cobrados se ven y no se tocan.
+  - **Verificar:** prueba de pantalla (+6): cada acción y su 409. Manual y capturas a Carlos.
+  - **Depende de:** F9-RESTO-23, F9-RESTO-13 · **Estimación:** 3.5 h
+
+- [ ] **F9-RESTO-25** — «Pedir la cuenta»: dividir y ver cada cuenta con su folio
+  - **Salida:** `components/restaurant/split-dialog.tsx`: «Una sola cuenta», «Una por persona» (con «Lo compartido se cobra a…») y «Armar las cuentas» (mover renglones entre cuentas y nombrarlas). Después, la lista de cuentas: folio, total, estado, «Imprimir cuenta» (`imprimirPdf`), «Cobrar» y «Rehacer» en las pendientes. Aviso con el molde del consultorio: «Lista para cobrar en caja con el folio …».
+  - **Verificar:** prueba de pantalla: cada modo manda el cuerpo correcto; no se puede confirmar con un renglón sin cuenta; la cobrada no ofrece «Rehacer». Navegador a 390 y 820 px. Manual y capturas a Carlos.
+  - **Depende de:** F9-RESTO-24, F9-RESTO-17 · **Estimación:** 4 h
+
+- [ ] **F9-RESTO-26** — «Cobrar»: la caja abre el folio que llega en la dirección (núcleo, genérico)
+  - **Salida:** `routes/pos.index.tsx` acepta `?folio=` y abre `QuoteLoadPanel` con ese folio, igual que si se hubiera tecleado. No menciona al módulo: le sirve igual al consultorio. El botón «Cobrar» de la cuenta enlaza ahí si el usuario tiene `pos:sell`; sin turno de caja, la caja pide abrirlo y conserva el folio.
+  - **Verificar:** `pos.index.test.tsx` (+3): con `?folio=` se abre el panel; un folio ya cobrado muestra su mensaje de siempre; sin el parámetro, la caja es la de hoy. `no-vertical-imports.spec.ts` verde.
+  - **Depende de:** F9-RESTO-25 · **Estimación:** 2.5 h
+
+- [ ] **F9-RESTO-27** — La tarjeta «Restaurante» en Mi perfil
+  - **Salida:** `components/profile/restaurant-settings.tsx` en `routes/profile.tsx`, visible cuando el plan incluye el módulo o está pactado (molde: `medical-clinic-settings.tsx`; F9-RESTO-33 le suma la condición del tipo de negocio): el interruptor «Usar mesas y cuentas» y, ya encendido, «Canal de las ventas en mesa» (de los canales activos) y «Llevar la cuenta por persona».
+  - **Verificar:** prueba de la tarjeta: sin el módulo no se pinta; apagado, solo muestra el interruptor; el Cajero la ve sin poder cambiarla. Manual, capítulo 12, y capturas a Carlos.
+  - **Depende de:** F9-RESTO-07, F9-RESTO-32, F10-CHANNEL-08 · **Estimación:** 2 h
+
+- [ ] **F9-RESTO-33** — Las mesas se ofrecen solo a quien atiende en mesa (agregada el 2026-11-27, con F10-BIZTYPE)
+  - **Salida:** (a) En el paso 1 del asistente, cuando el tipo elegido tiene el rasgo `tableService` y el negocio tiene el módulo (`usePlan().hasModule`), aparece la casilla «Atiendo a mis clientes en mesas», marcada; al continuar, el mismo `PATCH /tenants/me` manda `usesRestaurant`. Con otro tipo la casilla no existe y `usesRestaurant` queda en `false`. (b) En Mi perfil, la tarjeta «Restaurante» (F9-RESTO-27) solo se pinta si `businessTypeHasTrait(tenant.businessType, "tableService")` o si el módulo ya está encendido (F9-RESTO-34 agrega: o si ya tiene mesas). (c) Cambiar el tipo a uno sin mesas NO apaga el módulo ni borra nada: la tarjeta sigue ahí mientras esté encendido. El API no cambia: encender sigue exigiendo el plan o el pacto (F9-RESTO-32).
+  - **Verificar:** `step-business.test.tsx` (+4): «Restaurante, bar o fonda» y «Cafetería» muestran la casilla y «Farmacia» no; desmarcarla manda `usesRestaurant: false`; cambiar de restaurante a farmacia la quita y manda `false`. Prueba de la tarjeta (+3): una farmacia sin el módulo encendido no la ve; un restaurante con el módulo apagado ve solo el interruptor; una farmacia con el módulo ya encendido la sigue viendo. La barrera de F10-BIZTYPE-07 sigue verde. Manual: el capítulo del asistente y el 12. Capturas a Carlos. **Mutante:** pintar la tarjeta a todo negocio en Plus.
+  - **Depende de:** F9-RESTO-27, F9-RESTO-32, F10-BIZTYPE-06 · **Estimación:** 3 h
+
+- [ ] **F9-RESTO-34** — El backoffice enciende las mesas para un negocio en particular (agregada el 2026-11-27)
+  - **Salida:** (a) `billing/admin-billing.controller.ts`: `PATCH /admin/billing/tenants/:tenantId/modules/restaurant/switch` (`on`, `reason`): exige que el negocio TENGA el módulo, por plan o por pacto (si no, 409), cambia `tenants.uses_restaurant` sin mirar el tipo de negocio y deja el rastro de quién, cuándo y por qué, como las demás acciones del backoffice. (b) Pactar el módulo a un negocio en Basic o Pro (`POST …/modules`) lo deja ya encendido, en la misma operación. (c) Web: en `components/admin/tenant-plan-tab.tsx`, la fila «Restaurante» gana el interruptor «Encendido para este negocio» y, si el tipo del negocio no atiende en mesa, un aviso: «Su tipo de negocio no ofrece mesas en Mi perfil; puedes encenderlas aquí». (d) Para que el dueño no pierda la tarjeta si lo apaga, `GET /restaurant/settings` devuelve `offered`: el tipo atiende en mesa, o el módulo está encendido, o el negocio ya tiene mesas dadas de alta; la tarjeta de Mi perfil (F9-RESTO-33) se guía por ese dato.
+  - **Verificar:** spec del servicio (+5): una ferretería en Plus queda encendida y su menú muestra «Restaurante»; una ferretería en Pro, con el pacto, queda encendida en un paso; un negocio sin el módulo → 409; apagar no borra mesas ni cuentas; el rastro guarda al administrador y el motivo. Prueba de la fila del backoffice (+3) y de la tarjeta (+2): la ferretería que lo apaga en Mi perfil sigue viendo la tarjeta porque ya tiene mesas. `no-vertical-imports.spec.ts` y la barrera de F10-BIZTYPE-07, verdes. **Mutante:** exigir el rasgo `tableService` en el API deja roja la ferretería.
+  - **Depende de:** F9-RESTO-33, F10-BIZTYPE-04 · **Estimación:** 3.5 h
+
+- [ ] **F9-RESTO-28** — «Cuentas»: el historial
+  - **Salida:** `components/restaurant/orders-list.tsx`: cuentas por fecha, mesa y estado, con comensales, total cobrado y sus folios de venta; la que tiene una venta anulada lo dice. Abre la cuenta en solo lectura.
+  - **Verificar:** prueba de pantalla: filtros, paginación y la marca de venta anulada. Manual y capturas a Carlos.
+  - **Depende de:** F9-RESTO-18, F9-RESTO-19 · **Estimación:** 3 h
+
+- [ ] **F9-RESTO-29** — La lista de cotizaciones filtra por origen (núcleo, genérico; Carlos lo aceptó el 2026-11-27)
+  - **Salida:** `GET /pos/quotes` acepta `origin=direct|module|all`, y `components/pos/quotes-list.tsx` gana el filtro «Origen» (Del mostrador, De un módulo, Todas), que abre en «Del mostrador». La caja no conoce al módulo: solo distingue si `source_module` es NULL. **Cambia lo que ya ve un negocio con Consultorio**: sus órdenes dejan de salir al abrir la lista y aparecen con «De un módulo» o con «Todas».
+  - **Verificar:** `quotes.service.spec.ts` (+3) y `quotes-list.test.tsx` (+2): cada valor del filtro; buscar un folio encuentra la cotización sea cual sea su origen. Manual, capítulo 9.
+  - **Depende de:** F9-RESTO-14 · **Estimación:** 2.5 h
+
+#### Bloque 5 — Cierre
+
+- [ ] **F9-RESTO-30** — El e2e de punta a punta
+  - **Salida:** `restaurant-orders-pos.e2e-spec.ts`: un negocio en Pro → 402; en uno en Plus con el módulo encendido: abrir la mesa → dos rondas → dividir por comensal en dos cuentas → la caja encuentra cada `COT-` → `for-sale` → cobro. Tras la primera venta, la mesa sigue ocupada y solo bajaron las existencias de esa cuenta; tras la segunda, la cuenta está `closed`, la mesa libre, `sale_items` conserva `source_module` y `source_ref`, la venta lleva el canal de mesa y `stock_movements` tiene los componentes de cada receta. Cancelar una cuenta cobrada → 409.
+  - **Verificar:** verde tres veces seguidas, sin fechas fijas vencidas ni `findFirst` sin orden. **Mutante:** quitar el gancho deja la mesa ocupada y el e2e en rojo.
+  - **Depende de:** F9-RESTO-26, F9-RESTO-28 · **Estimación:** 4 h
+
+- [ ] **F9-RESTO-31** — QA en el navegador, documentos vivos y cierre
+  - **Salida:** recorrido completo en el navegador a 390, 820 y 1440 px, en español y en inglés, con un negocio de México y uno de Canadá (capturas solo en `.playwright-mcp/`). `VISTAS.md`, `ARQUITECTURA.md` e `IMPLEMENTACION.md` al día (tareas `[x]`, roadmap, bitácora); `topic_key: sellpoint/f9-resto` en engram; en sandbox, encendido en Mi perfil en un negocio en Plus y pactado desde el backoffice en uno en Pro.
+  - **Verificar:** `pnpm typecheck:full`, `pnpm test`, e2e completo, `pnpm --filter api build`, `pnpm lint` y `pnpm --filter manual test`, desde la raíz. Al cerrar, se retoman los dos videos del restaurante (`odd/tasks/videos-restaurante.md`).
+  - **Depende de:** F9-RESTO-29, F9-RESTO-30, F9-RESTO-34 · **Estimación:** 4 h
+
+**Orden sugerido:** F10-BIZTYPE y F10-CHANNEL completos primero (cada uno se entrega solo) → A (01, mediciones) · B (02 → 32 → 03 → 04) · C (05 → 06 → 07) · D (08 → 09 → 10 → 11 → 12 → 13) · E (14 → 15 → 16 → 17 → 18) · F (19 → 20 → 21 → 22 → 23 → 24 → 25 → 26 → 27 → 33 → 34 → 28 → 29) · G (30 → 31). El API (C a E) y el web (F) pueden avanzar en paralelo desde F9-RESTO-09. **Total ~108 h**, más las ~34 h de F10-CHANNEL y las ~18 h de F10-BIZTYPE.
+
+**Riesgos con nombre:** el módulo viaja con el plan Plus, así que su gancho corre en cada venta de TODO negocio en Plus, use mesas o no: debe costar una sola lectura · un negocio que eligió «Otro» y sí atiende en mesa no ve el módulo hasta cambiar su tipo en Mi perfil o pedirlo (F9-RESTO-34) · lo que está en una mesa sin cobrar no ha bajado del inventario: quien mire «Alcanza para» fuera del módulo ve de más hasta el cobro · la caja deja quitar o agregar renglones después de cargar la cuenta: lo cobrado es lo que diga la venta, y un renglón quitado en la caja queda como cobrado en el módulo · una venta anulada no reabre su cotización ni la cuenta: se marca en el historial y se corrige con una venta nueva · un precio que cambia a media comida se cobra con el precio nuevo · dos meseros en la misma cuenta: los renglones solo se agregan y la división toma `FOR UPDATE`, pero el segundo verá su pantalla vieja hasta el refresco · cada cuenta consume un folio `COT-`: la serie de cotizaciones crecerá mucho más rápido.
+
+**Pospuestos con nombre:** propinas (registro y reparto; en Canadá se va a pedir) · dividir en partes iguales y pagar una cuenta con dos métodos de pago · dividir UN platillo entre varias cuentas · la comanda impresa o en pantalla para la cocina (F9-GASTRO-KDS) · modificadores con precio, «sin cebolla» más allá de la nota libre (F9-GASTRO-MOD) · la carta con botones por categoría, para pedir sin teclear · unir mesas y plano del salón · reservaciones · rol «Mesero» propio y ventas por mesero · «Merma desde la cuenta» para lo que se preparó y no se cobró · lo comprometido visible en el inventario del núcleo · cargo por servicio.
+
+### Módulo F10-BIZTYPE — El tipo de negocio, en el asistente inicial y en Mi perfil (atomizado el 2026-11-27)
+
+> Carlos (2026-11-27): «ok si se puede prender o apagar desde Mi perfil pero también recomiendo que desde el wizard escribas las tareas atómicas para que elija tipo de negocio, puedes poner para Mexico o Canada según el país una lista no tan larga como 10 elementos o lo que recomiendes de tipos de negocio (ejemplo: Restaurante, Tienda, Farmacia, Cafetería, Papelería, Ferretería, Otros, etc.), como tu lo recomiendes los negocios cambian según México, Canadá o Estados unidos, los demás países que se basen en este listado de tipo de negocio, lo que tu recomiendes, el modulo de mesas que sólo aparezca a los negocios que vendan en la mesa como restaurantes, cafeterías etc. cómo tu lo recomiendes.»
+>
+> **Lo que ya existe (verificado en el código el 2026-11-27):** el asistente tiene tres pasos en una sola ruta, `?step=1..3` (`apps/web/src/routes/onboarding.tsx`): el negocio (`components/onboarding/step-business.tsx`, con el PAÍS como primer campo), el almacén y el tema · el paso 1 guarda con `PATCH /tenants/me` y el asistente cierra con `POST /tenants/me/complete-onboarding` (`tenants/tenants.controller.ts:46`, `tenants/tenant-profile.service.ts`) · los datos del negocio viajan en el `TenantBlock` (`tenants/tenant.types.ts`, `apps/web/src/lib/tenant/api.ts`) · un ajuste del negocio ya enciende entradas del menú: `usesPurchaseOrders` (`schema.prisma:91`, `components/profile/business-details.tsx:489-509`).
+>
+> **Lo que NO existe:** ningún dato de giro en el negocio. `tenants.template_choice` (`schema.prisma:40`) está reservado desde F1 para la plantilla de campos elegida (§9.0, Layouts) y nada lo lee · el sitio público sí pregunta el giro, pero como texto libre de quien pide informes (`site_leads.business_type`, `schema.prisma:3254`): no es del negocio ya registrado.
+>
+> **Excepción acotada a la LEY DE GENERICIDAD (Carlos, 2026-11-27).** La ley del 2026-08-16 dice que en el código, el esquema y la pantalla no existe ningún concepto de farmacia ni de cafetería. Sigue en pie para el MOTOR: catálogos, productos, inventario y venta no saben de giros. El tipo de negocio es un dato del PERFIL del negocio, como su país, y se permite con tres candados: (1) vive en UN archivo de datos de shared y en los textos; (2) el código nunca pregunta «¿es restaurante?»: pregunta por un RASGO del tipo («¿atiende en mesa?»); (3) una prueba vigila que nadie compare contra un código de tipo fuera de ese archivo (F10-BIZTYPE-07).
+>
+> **Decisiones de diseño (Carlos aprobó la lista el 2026-11-27: «si me parece bien»):**
+> 1. **Una lista de códigos, y cada país elige cuáles muestra y en qué orden.** Los códigos son estables y en inglés; las etiquetas, por idioma. México, Canadá y Estados Unidos tienen su lista; los demás países usan la lista general.
+>
+>    | Código | En español | En inglés | Atiende en mesa |
+>    |---|---|---|---|
+>    | `restaurant` | Restaurante, bar o fonda | Restaurant, bar or pub | sí |
+>    | `cafe` | Cafetería | Café or coffee shop | sí |
+>    | `bakery` | Panadería o pastelería | Bakery | no |
+>    | `grocery` | Tienda de abarrotes | Grocery store | no |
+>    | `convenience` | Minisúper | Convenience store | no |
+>    | `fresh_food` | Carnicería, pollería o frutería | Butcher or produce shop | no |
+>    | `pharmacy` | Farmacia | Pharmacy | no |
+>    | `stationery` | Papelería | Stationery store | no |
+>    | `hardware` | Ferretería | Hardware store | no |
+>    | `clothing` | Ropa y calzado | Clothing and shoes | no |
+>    | `beauty` | Estética o barbería | Salon or barbershop | no |
+>    | `other` | Otro | Other | no |
+>
+>    - **México (10 y «Otro»):** `grocery`, `restaurant`, `cafe`, `pharmacy`, `stationery`, `hardware`, `bakery`, `fresh_food`, `clothing`, `beauty`, `other`.
+>    - **Canadá y Estados Unidos (9 y «Other»):** `restaurant`, `cafe`, `bakery`, `convenience`, `grocery`, `pharmacy`, `hardware`, `clothing`, `beauty`, `other`.
+>    - **Los demás países:** los doce, en el orden de la tabla.
+> 2. **Va en el paso 1 del asistente, justo después del país,** porque la lista depende de él. No es un paso nuevo: el asistente sigue en tres.
+> 3. **En el asistente es obligatorio; «Otro» siempre está.** En el API es opcional: los negocios que ya existen quedan sin tipo y lo eligen en Mi perfil cuando quieran.
+> 4. **Columna nueva, `tenants.business_type`.** `template_choice` se queda para lo que se reservó: el tipo de negocio dice qué ES el negocio; la plantilla, qué campos aceptó.
+> 5. **Sin CHECK con la lista en la base:** los tipos son código, como `MODULE_KEYS`. Un valor guardado que ya no esté en la lista se lee como «sin tipo», con aviso en el log.
+> 6. **Un rasgo, `tableService`,** decide a quién se le ofrece el módulo de mesas (F9-RESTO-33). El bar va dentro de `restaurant` para no alargar la lista.
+>
+> **Invariantes:** (1) cambiar el tipo no borra ni apaga nada; (2) sin tipo, el producto se comporta igual que hoy; (3) nada del motor (catálogos, inventario, venta, reportes) lee el tipo; (4) las listas por país solo ordenan y filtran lo que se muestra: el API acepta cualquier código de la lista general; (5) lo cambia quien tiene `tenants:manage`.
+>
+> **Regla:** cada tarea de pantalla corrige su capítulo del manual en el MISMO commit (skill sellpoint-manual), y sus textos se enseñan a Carlos en captura, en español y en inglés, antes del commit.
+
+#### Bloque 0 — El contrato y la columna
+
+- [ ] **F10-BIZTYPE-01** — El contrato en shared: tipos, rasgos y listas por país
+  - **Salida:** `packages/shared/src/business-types.ts`: `BUSINESS_TYPES` (los doce códigos), `businessTypeSchema`, `BUSINESS_TYPE_TRAITS` (hoy un solo rasgo, `tableService`), `BUSINESS_TYPES_BY_COUNTRY` (`MX`, `CA`, `US`), `businessTypesFor(country)` (la lista del país o la general) y `businessTypeHasTrait(type, trait)`, que responde `false` para `null` y para un código desconocido. Export en `index.ts`.
+  - **Verificar:** `business-types.test.ts`: cada lista de país usa solo códigos de la lista general, no repite y termina en `other`; ninguna pasa de 12; un país sin lista recibe la general; `restaurant` y `cafe` atienden en mesa y `pharmacy` no; `null` no tiene rasgos. **Mutante:** quitar `other` de la lista de México pone una prueba en rojo.
+  - **Depende de:** — · **Estimación:** 1.5 h
+
+- [ ] **F10-BIZTYPE-02** — La columna y el bloque del negocio
+  - **Salida:** `<ts>_f10_biztype_tenant_business_type`: `ALTER TABLE tenants ADD COLUMN business_type VARCHAR(32)`, nullable y sin backfill. Prisma: `Tenant.businessType`. `tenants/tenant.types.ts`: `businessType` en el `TenantBlock`, leído con `businessTypeSchema` (lo desconocido sale como `null`, con aviso). El campo nuevo entra en los cuatro literales `toEqual` del bloque (dos specs y dos e2e) ANTES de las compuertas. `apps/web/src/lib/tenant/api.ts` al día.
+  - **Verificar:** spec del bloque (+2): un negocio sin tipo devuelve `null`; un valor que no está en la lista devuelve `null` y no revienta el login. `prisma migrate diff` contra una base sombra no muestra nada de lo nuevo.
+  - **Depende de:** F10-BIZTYPE-01 · **Estimación:** 2 h
+
+#### Bloque 1 — El API
+
+- [ ] **F10-BIZTYPE-03** — Guardar el tipo de negocio
+  - **Salida:** `PATCH /tenants/me` acepta `businessType` (un código de la lista general o `null`), con `tenants:manage`. No mandarlo no lo borra. `tenant-profile.service.ts`, sin SQL directo, como el resto del perfil.
+  - **Verificar:** `tenant-profile.service.spec.ts` (+4): guarda un código válido; un código inventado → 422; omitirlo conserva el anterior; sin `tenants:manage` → 403. Un negocio no cambia el tipo de otro (RLS).
+  - **Depende de:** F10-BIZTYPE-02 · **Estimación:** 1.5 h
+
+- [ ] **F10-BIZTYPE-04** — El backoffice muestra y filtra por tipo de negocio
+  - **Salida:** `admin/admin-tenants.service.ts`: el tipo en el expediente del negocio y `?businessType=` en la lista (con «sin tipo»). Web: columna y filtro en `routes/admin.tenants.index.tsx` y el dato en `components/admin/tenant-overview-tab.tsx`. Sirve para saber a quién ofrecerle un módulo.
+  - **Verificar:** spec del servicio (+3) y pruebas de las dos pantallas (+3): filtrar por un tipo, por «sin tipo» y sin filtro.
+  - **Depende de:** F10-BIZTYPE-03 · **Estimación:** 3 h
+
+#### Bloque 2 — El web
+
+- [ ] **F10-BIZTYPE-05** — El asistente pregunta el tipo de negocio
+  - **Salida:** `components/onboarding/step-business.tsx`: el campo «Tipo de negocio» después del país y la región, con las opciones de `businessTypesFor(country)`; obligatorio para continuar; si se cambia el país y el tipo elegido no está en la lista nueva, se limpia. `lib/tenant/schemas.ts` (`BusinessStepValues`). Las etiquetas de los tipos van en `i18n/{es,en}/common.json` (`common.businessTypes.<código>`), porque las usan el asistente, Mi perfil y el backoffice; los textos del campo, en `onboarding.json`. `primerPasoIncompleto` NO cambia: un negocio a medio asistente no regresa al paso 1. Manual: el capítulo del asistente inicial.
+  - **Verificar:** `step-business.test.tsx` (+5): México muestra sus 11 opciones y Canadá sus 10; un país sin lista muestra las 12; no continúa sin tipo; al cambiar de México a Canadá con «Papelería» elegida, el campo se limpia; el `PATCH` manda el código. Navegador a 390 px. Capturas en español y en inglés a Carlos antes del commit. `pnpm --filter manual test` verde.
+  - **Depende de:** F10-BIZTYPE-03 · **Estimación:** 3.5 h
+
+- [ ] **F10-BIZTYPE-06** — El tipo de negocio en Mi perfil
+  - **Salida:** `components/profile/business-details.tsx`: «Tipo de negocio», con las mismas opciones; un negocio sin tipo lo ve como «Sin elegir». Se cambia con `tenants:manage`. Manual: capítulo 12.
+  - **Verificar:** `business-details.test.tsx` (+3): muestra el tipo guardado; «Sin elegir» sin tipo; sin permiso se ve y no se edita. Capturas a Carlos.
+  - **Depende de:** F10-BIZTYPE-05 · **Estimación:** 2 h
+
+#### Bloque 3 — La barrera y el cierre
+
+- [ ] **F10-BIZTYPE-07** — La barrera de la ley de genericidad
+  - **Salida:** una prueba que recorre `apps/api/src`, `apps/web/src` y `packages/shared/src` y falla si un archivo, fuera de `business-types.ts`, de los JSON de textos y de las pruebas, compara `businessType` contra un código (`===`, `!==`, `switch`, `includes([…])`) o lee `BUSINESS_TYPE_TRAITS` directamente. El único camino es `businessTypeHasTrait`. Molde: `pos/no-vertical-imports.spec.ts`.
+  - **Verificar:** la prueba pasa con el código real y se pone en rojo con un archivo de muestra que escribe `tenant.businessType === "restaurant"`.
+  - **Depende de:** F10-BIZTYPE-01 · **Estimación:** 1.5 h
+
+- [ ] **F10-BIZTYPE-08** — e2e, QA en el navegador, documentos vivos y compuertas
+  - **Salida:** `tenant-business-type.e2e-spec.ts`: el alta de un negocio guarda su tipo y el bloque lo devuelve; el backoffice lo filtra; un negocio viejo sin tipo entra y trabaja igual. QA en el navegador con un negocio de México, uno de Canadá, uno de Estados Unidos y uno de otro país (capturas solo en `.playwright-mcp/`). `ARQUITECTURA.md` (la ley de genericidad con su excepción), `MERCADOS.md` (las listas por país), `VISTAS.md` e `IMPLEMENTACION.md` al día; `topic_key: sellpoint/f10-biztype` en engram.
+  - **Verificar:** `pnpm typecheck:full`, `pnpm test`, e2e completo (shared cambió), `pnpm --filter api build`, `pnpm lint` y `pnpm --filter manual test`, desde la raíz. Verificado en sandbox.
+  - **Depende de:** F10-BIZTYPE-04, F10-BIZTYPE-06, F10-BIZTYPE-07 · **Estimación:** 3 h
+
+**Orden sugerido:** A (01 → 02) · B (03 → 04) · C (05 → 06) · D (07) · E (08). **Total ~18 h.** Se entrega solo, antes que F10-CHANNEL y que F9-RESTO: no depende de ninguno.
+
+**Riesgos con nombre:** quien elija «Otro» por prisa queda sin los ofrecimientos de su giro: por eso el tipo se puede cambiar en Mi perfil · la lista crece con cada cliente que no se encuentra: cada tipo nuevo debe justificar un rasgo o un dato, no agregarse por completar.
+
+**Pospuestos con nombre:** pedirles el tipo a los negocios que ya existen, con un aviso · que el tipo preseleccione la plantilla de campos (§9.0, F9-LAYOUT-UI) · que el formulario del sitio use esta misma lista en lugar de texto libre · sugerencias por tipo (canales de venta, catálogo de arranque) · más rasgos, por ejemplo «vende por peso» o «maneja caducidades» · «Consultorio» y «Taller» como tipos, cuando sus módulos se vendan solos.
+
 ### Orden de ejecución entre los cuatro módulos
 
 PLANMOD (mecanismo, permisos, grupos vacíos) → SUPPL (API primero: EXP y PURCH dependen de la tabla y del `SupplierPicker`) → EXP (Basic: más negocios lo ven; trae `DateField`) → PURCH (Pro; depende de `DateField` y del picker). Cada módulo con sus pushes; migraciones aditivas: `develop` primero, verificar «Applying migration», luego `main`. **Total ~180 h.**
@@ -6864,6 +7273,8 @@ Total estimado: F9-MOD ~20 h · F9-ADMIN ~33 h · F9-RECEP ~40 h · F4-CASHBOX-0
 ### 9.2 Add-on — Gastronomía Avanzada (KDS, modificadores, control por turno)
 
 > Productos compuestos + BOM básicos YA están en el core (Fase 2). Este add-on es para gastronomía **avanzada** con necesidades de cocina, modificadores y control fino.
+>
+> **2026-11-27:** las mesas, las cuentas abiertas y las cuentas separadas se atomizaron aparte, como **F9-RESTO** (y el canal de venta, como **F10-CHANNEL**). Lo de esta sección sigue pospuesto: la comanda de cocina es F9-GASTRO-KDS y los modificadores, F9-GASTRO-MOD.
 
 - **F9-GASTRO-KDS** — Kitchen Display System: pantalla en cocina con tickets entrantes ordenados por tiempo, estados (recibido → preparando → listo → entregado), notificación sonora.
 - **F9-GASTRO-MOD** — Modificadores de plato: tabla `product_modifiers` (sustituciones, adiciones con costo extra) — "con leche descremada", "extra shot de café".
@@ -6909,6 +7320,9 @@ Las 3 previsiones son baratas si se anticipan; caras si se omiten. La primera ya
 
 ### Entradas
 
+- **2026-11-27** — Las mesas se pueden encender para un negocio en particular desde el backoffice, aunque su tipo no atienda en mesa. Carlos: «si en un futuro una ferretería me pide habilitar cobro por mesa entonces habilitarlo por cliente específico sería fácil desde el backoffice». Se resuelve con un interruptor por negocio y sin volver el módulo un vertical pactado, que obligaría a Premium y dejaría fuera la prueba gratis. Carlos: «ok lo dejamos así para que se mantenga en Plus» — `topic_key: sellpoint/f9-resto` — afecta: F9-RESTO-34 (nueva), F9-RESTO-31 y 33 (mod)
+- **2026-11-27** — El asistente inicial pregunta el tipo de negocio, con una lista por país (México, Canadá y Estados Unidos; los demás, la general), y el módulo de mesas solo se ofrece a quien atiende en mesa. Carlos: «desde el wizard… que elija tipo de negocio» y «el modulo de mesas que sólo aparezca a los negocios que vendan en la mesa». Es una excepción acotada a la ley de genericidad del 2026-08-16: el tipo es un dato del perfil, el código pregunta por rasgos y una prueba lo vigila — `topic_key: sellpoint/f10-biztype` — afecta: F10-BIZTYPE-01 a 08 y F9-RESTO-33 (nuevas), F9-RESTO-27 y 31 (mod)
+- **2026-11-27** — Módulo de restaurantes: mesas, cuentas abiertas y cuentas separadas, más el canal de venta en el núcleo. Carlos pidió «un módulo para restaurantes que sea parecido al de cotización pero que sea como venta abierta» y «armar el plan». La cuenta abierta vive en tablas del módulo y cada cuenta a pagar es una cotización; el inventario se descuenta al cobrar y el módulo cuida lo comprometido; cuentas separadas en México y en Canadá. Carlos fijó el plan mínimo en Plus («restaurante ya requiere un sistema más sofisticado que una venta directa desde el mostrador») y aceptó que el Cajero atienda mesas, los folios `CTA` y `TAB` y que la lista de cotizaciones abra en «Del mostrador»; como el módulo viaja con el plan, nace apagado y se enciende en Mi perfil. Plan sin empezar — `topic_key: sellpoint/f9-resto` — afecta: F10-CHANNEL-01 a 11 y F9-RESTO-01 a 32 (nuevas)
 - **2026-11-25** — Sentry SELLPOINT-API-7: «Unable to start a transaction in the given time» en «Más vendidos» del Panel. Lo provocó un solo usuario: al renovar su sesión, el Panel reenvió sus 9 peticiones a la vez y pidieron unas 16 conexiones contra un pool de 10, con 2 s de espera. «Más vendidos» (5 consultas) y las gráficas (4) ahora hacen sus consultas en fila dentro de UNA transacción, y el pool del API sube a 20 conexiones (Postgres admite 50) con 5 s de espera. Carlos: «si» al arreglo propuesto — `topic_key: sellpoint/dashboard-pool-p2028` — afecta: nada pendiente (corrección)
 - **2026-11-25** — Reportes por artículo (más vendidos, mayor utilidad y vendidos bajo su costo) con una sola consulta compartida con el panel, ícono de producto o servicio en el panel, el aviso «creció» lleva a las ventas de ese artículo y la pantalla de Reportes en cinco secciones. Carlos: «Realiza todas estas tareas como recomiendes y sube a producción» — `topic_key: sellpoint/f10-rpt` — afecta: F10-RPT-01 a 05 (nuevas)
 - **2026-11-25** — La unidad base de un producto a granel es la unidad del precio (el queso, en kilogramos); reemplaza «la medida más chica» del 2026-11-23, porque un precio por gramo no guarda $185 el kilo. Se atomiza F10-BULK: botón de unidad junto a la cantidad, «Contar por presentaciones» y tres correcciones de inventario y catálogo. Carlos eligió «La unidad del precio» — `topic_key: sellpoint/f10-bulk` — afecta: F10-BULK-01 a 17 (nuevas)
