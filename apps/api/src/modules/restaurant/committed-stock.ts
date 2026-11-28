@@ -29,9 +29,9 @@ const UNO = new Prisma.Decimal(1);
  * asados». Lo que se compara es contra `sellableStock`, lo mismo que la caja
  * deja vender (sin vencidos).
  *
- * El costo no crece con el historial: la consulta parte del índice parcial de
- * las cuentas ABIERTAS de la sucursal y de ahí baja a sus renglones; las
- * cuentas cerradas y canceladas no se leen.
+ * El costo no crece con el historial: primero se toman las cuentas ABIERTAS
+ * de la sucursal por su índice parcial, y luego solo sus renglones por el de
+ * `(order_id, line_no)`; las cuentas cerradas y canceladas no se leen.
  */
 
 /** Un renglón que compromete existencias, en la unidad BASE del producto pedido. */
@@ -56,21 +56,33 @@ interface FilaComprometida {
 }
 
 /**
- * La consulta de lo comprometido, en el orden en que se pidió (el primero
- * que pidió es el primero en alcanzar). `exceptLineIds` deja fuera los
- * renglones que se están corrigiendo. Exportada para que la prueba mida su
- * plan de ejecución.
+ * Las cuentas ABIERTAS de la sucursal: el índice parcial
+ * `restaurant_orders_open_by_warehouse_idx`, sin tocar las cerradas ni las
+ * canceladas. Exportada para que la prueba mida su plan de ejecución.
+ */
+export function openOrdersSql(tenantId: string, warehouseId: string): Prisma.Sql {
+  return Prisma.sql`
+    SELECT o.id
+      FROM restaurant_orders o
+     WHERE o.tenant_id = ${tenantId}::uuid
+       AND o.warehouse_id = ${warehouseId}::uuid
+       AND o.status = 'open'`;
+}
+
+/**
+ * Los renglones que comprometen de ESAS cuentas, en el orden en que se
+ * pidieron (el primero que pidió es el primero en alcanzar). `exceptLineIds`
+ * deja fuera los que se están corrigiendo. Exportada para la prueba del plan.
  *
- * Arranca de las cuentas ABIERTAS a propósito: `order_id = ANY(ARRAY(…))`
- * obliga a Postgres a juntar primero sus ids (índice parcial de abiertas por
- * sucursal) y a buscar los renglones solo de esas en el índice
- * `(order_id, line_no)`. Con un JOIN suelto, y una tabla chica, el
- * planificador prefiere recorrer TODOS los renglones del negocio y filtrar
- * después por la cuenta: medido en la prueba, el historial entraba entero.
+ * Va en dos consultas a propósito, y la segunda recibe los ids ya resueltos:
+ * con la lista a la vista, Postgres busca solo esos renglones en el índice
+ * `(order_id, line_no)`. Con un JOIN, o con la lista como subconsulta, el
+ * planificador no sabe cuántas cuentas son, y con una tabla chica o sin
+ * estadísticas prefería recorrer TODOS los renglones del negocio y filtrar
+ * después: medido en la prueba, el historial entraba entero.
  */
 export function committedLinesSql(
-  tenantId: string,
-  warehouseId: string,
+  orderIds: readonly string[],
   exceptLineIds: readonly string[] = [],
 ): Prisma.Sql {
   return Prisma.sql`
@@ -83,12 +95,7 @@ export function committedLinesSql(
       LEFT JOIN product_presentations pp ON pp.id = l.presentation_id
       LEFT JOIN restaurant_checks c ON c.id = l.check_id
       LEFT JOIN quotes q ON q.id = c.quote_id
-     WHERE l.order_id = ANY (ARRAY(
-             SELECT o.id
-               FROM restaurant_orders o
-              WHERE o.tenant_id = ${tenantId}::uuid
-                AND o.warehouse_id = ${warehouseId}::uuid
-                AND o.status = 'open'))
+     WHERE l.order_id = ANY(${[...orderIds]}::uuid[])
        AND l.product_id IS NOT NULL
        AND l.voided_at IS NULL
        AND q.status IS DISTINCT FROM 'loaded'
@@ -102,8 +109,13 @@ export async function renglonesComprometidos(
   warehouseId: string,
   exceptLineIds: readonly string[] = [],
 ): Promise<RenglonComprometido[]> {
+  const abiertas = await tx.$queryRaw<{ id: string }[]>(openOrdersSql(tenantId, warehouseId));
+  if (abiertas.length === 0) return [];
   const filas = await tx.$queryRaw<FilaComprometida[]>(
-    committedLinesSql(tenantId, warehouseId, exceptLineIds),
+    committedLinesSql(
+      abiertas.map((a) => a.id),
+      exceptLineIds,
+    ),
   );
   return filas.map((f) => ({
     id: f.id,

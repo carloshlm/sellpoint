@@ -1,3 +1,4 @@
+import { PrismaPg } from "@prisma/adapter-pg";
 import {
   cuentaAPagar,
   entitlementsDePruebas,
@@ -9,9 +10,9 @@ import {
   type Salon,
   TODAS,
 } from "../../../test/support/restaurant-scenario";
-import { Prisma } from "../../generated/prisma/client";
+import { Prisma, PrismaClient } from "../../generated/prisma/client";
 import type { PrismaService } from "../../infrastructure/prisma/prisma.service";
-import { committedLinesSql } from "./committed-stock";
+import { committedLinesSql, openOrdersSql } from "./committed-stock";
 import { orderRoundSchema } from "./dto/orders.dto";
 import { OrderLinesService } from "./order-lines.service";
 import { OrdersService } from "./orders.service";
@@ -201,10 +202,14 @@ describe("lo comprometido en cuentas abiertas (F9-RESTO-11)", () => {
   });
 
   /**
-   * Se mide el PLAN de la consulta, no su tiempo: con los escaneos
-   * secuenciales apagados (en una tabla chica Postgres los prefiere aunque
-   * haya índice), cuántas filas de cuentas y de renglones toca. Treinta
-   * cuentas cerradas o canceladas con sus renglones no deben sumar ni una.
+   * Se mide el PLAN de las consultas, no su tiempo: cuántas filas de cuentas
+   * y de renglones tocan. Treinta cuentas cerradas o canceladas con sus
+   * renglones no deben sumar ni una. Para que el plan sea el de producción y
+   * no el de una base de pruebas a medio llenar, antes de medir se apagan los
+   * escaneos secuenciales (en una tabla chica Postgres los prefiere aunque
+   * haya índice) y se ponen al día las estadísticas (`ANALYZE`): el teardown
+   * vacía las tablas y, sin estadísticas, el planificador elegía a veces
+   * recorrer todos los renglones.
    */
   it("la consulta solo lee cuentas abiertas: el historial no la hace crecer", async () => {
     const { salon, refresco } = await cocina();
@@ -265,30 +270,56 @@ interface NodoDelPlan {
   Plans?: NodoDelPlan[];
 }
 
-/** Cuántas filas de cuentas y de renglones toca la consulta de lo comprometido. */
+/** Cuántas filas de cuentas y de renglones tocan las consultas de lo comprometido. */
 async function filasLeidas(
   prisma: PrismaService,
   salon: Salon,
 ): Promise<{ cuentas: number; renglones: number }> {
+  await estadisticasAlDia();
   return prisma.withTenantContext(salon.tenantId, async (tx) => {
     await tx.$executeRaw`SET LOCAL enable_seqscan = off`;
-    const [fila] = await tx.$queryRaw<{ "QUERY PLAN": unknown }[]>(
-      Prisma.sql`EXPLAIN (ANALYZE, FORMAT JSON) ${committedLinesSql(salon.tenantId, salon.centro)}`,
-    );
-    const crudo = fila?.["QUERY PLAN"];
-    const plan = (typeof crudo === "string" ? JSON.parse(crudo) : crudo) as { Plan: NodoDelPlan }[];
-    const cuenta = { cuentas: 0, renglones: 0 };
-    const recorrer = (nodo: NodoDelPlan): void => {
-      const tocadas =
-        ((nodo["Actual Rows"] ?? 0) +
-          (nodo["Rows Removed by Filter"] ?? 0) +
-          (nodo["Rows Removed by Index Recheck"] ?? 0)) *
-        (nodo["Actual Loops"] ?? 1);
-      if (nodo["Relation Name"] === "restaurant_orders") cuenta.cuentas += tocadas;
-      if (nodo["Relation Name"] === "restaurant_order_lines") cuenta.renglones += tocadas;
-      for (const hijo of nodo.Plans ?? []) recorrer(hijo);
+    const tocadas = async (consulta: Prisma.Sql, tabla: string): Promise<number> => {
+      const [fila] = await tx.$queryRaw<{ "QUERY PLAN": unknown }[]>(
+        Prisma.sql`EXPLAIN (ANALYZE, FORMAT JSON) ${consulta}`,
+      );
+      const crudo = fila?.["QUERY PLAN"];
+      const plan = (typeof crudo === "string" ? JSON.parse(crudo) : crudo) as {
+        Plan: NodoDelPlan;
+      }[];
+      let suma = 0;
+      const recorrer = (nodo: NodoDelPlan): void => {
+        if (nodo["Relation Name"] === tabla) {
+          suma +=
+            ((nodo["Actual Rows"] ?? 0) +
+              (nodo["Rows Removed by Filter"] ?? 0) +
+              (nodo["Rows Removed by Index Recheck"] ?? 0)) *
+            (nodo["Actual Loops"] ?? 1);
+        }
+        for (const hijo of nodo.Plans ?? []) recorrer(hijo);
+      };
+      recorrer((plan[0] as { Plan: NodoDelPlan }).Plan);
+      return suma;
     };
-    recorrer((plan[0] as { Plan: NodoDelPlan }).Plan);
-    return cuenta;
+
+    const deAbiertas = openOrdersSql(salon.tenantId, salon.centro);
+    const abiertas = await tx.$queryRaw<{ id: string }[]>(deAbiertas);
+    return {
+      cuentas: await tocadas(deAbiertas, "restaurant_orders"),
+      renglones: await tocadas(
+        committedLinesSql(abiertas.map((a) => a.id)),
+        "restaurant_order_lines",
+      ),
+    };
   });
+}
+
+/** `ANALYZE` de las dos tablas, con la conexión de administración (la de la app no es dueña). */
+async function estadisticasAlDia(): Promise<void> {
+  const url = process.env.DATABASE_URL_ADMIN ?? process.env.DATABASE_URL;
+  const admin = new PrismaClient({ adapter: new PrismaPg({ connectionString: url }) });
+  try {
+    await admin.$executeRaw`ANALYZE restaurant_orders, restaurant_order_lines`;
+  } finally {
+    await admin.$disconnect();
+  }
 }
