@@ -1,4 +1,4 @@
-import type { FolioLanguage, TaxMode } from "@sellpoint/shared";
+import type { BusinessType, FolioLanguage, TaxMode } from "@sellpoint/shared";
 import { api } from "@/lib/api";
 
 /**
@@ -27,6 +27,12 @@ export interface TenantBlock {
   timezone: string;
   currency: string;
   templateChoice: string | null;
+  /**
+   * F10-BIZTYPE-02: el tipo de negocio (un código de `BUSINESS_TYPES`) o null
+   * si no lo ha elegido. Nunca se compara contra un código: se pregunta por un
+   * rasgo con `businessTypeHasTrait` (la barrera de F10-BIZTYPE-07 lo vigila).
+   */
+  businessType: BusinessType | null;
   onboarded: boolean;
   country: string | null;
   /**

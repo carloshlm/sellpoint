@@ -22,6 +22,7 @@ export const TENANT_DEMO: TenantBlock = {
   timezone: "America/Mexico_City",
   currency: "MXN",
   templateChoice: null,
+  businessType: null,
   onboarded: true,
   country: "MX",
   sellWithoutStock: false,

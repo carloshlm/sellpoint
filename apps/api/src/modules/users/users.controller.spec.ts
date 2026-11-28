@@ -81,6 +81,7 @@ const ME: MeProfile = {
     timezone: "America/Mexico_City",
     currency: "MXN",
     templateChoice: null,
+    businessType: null,
     onboarded: true,
     sellWithoutStock: false,
     usesLocations: false,

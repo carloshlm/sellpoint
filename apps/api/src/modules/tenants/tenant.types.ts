@@ -1,4 +1,7 @@
+import { Logger } from "@nestjs/common";
 import {
+  type BusinessType,
+  businessTypeSchema,
   type FolioLanguage,
   folioLanguageForCountry,
   isFolioLanguage,
@@ -33,6 +36,13 @@ export interface TenantBlock {
   timezone: string;
   currency: string;
   templateChoice: string | null;
+  /**
+   * F10-BIZTYPE-02: el tipo de negocio (el giro), un código de `BUSINESS_TYPES`
+   * o `null` si el negocio no lo ha elegido. Lo que la base guarde fuera de la
+   * lista sale como `null`, con aviso en el log. El código no lo compara: pregunta
+   * por un rasgo con `businessTypeHasTrait` (`@sellpoint/shared`).
+   */
+  businessType: BusinessType | null;
   onboarded: boolean;
   country: string | null;
   /**
@@ -92,6 +102,7 @@ export const TENANT_SELECT = {
   timezone: true,
   currency: true,
   templateChoice: true,
+  businessType: true,
   onboarded: true,
   country: true,
   folioLanguage: true,
@@ -122,6 +133,8 @@ export type TenantRow = {
   timezone: string;
   currency: string;
   templateChoice: string | null;
+  /** F10-BIZTYPE-02: opcional en los literales de prueba (un negocio sin tipo). */
+  businessType?: string | null;
   onboarded: boolean;
   country: string | null;
   /** NULL hasta el primer folio (ver `folioLanguageOf`). Opcional en los literales de prueba. */
@@ -139,6 +152,23 @@ export type TenantRow = {
   discountMaxPercent: { toString(): string } | null;
 };
 
+const logger = new Logger("TenantBlock");
+
+/**
+ * F10-BIZTYPE-02: la base no tiene CHECK con la lista (los tipos son código):
+ * un valor que ya no esté en `BUSINESS_TYPES` se lee como «sin tipo» y deja
+ * aviso, en lugar de reventar el login o `GET /me`.
+ */
+function readBusinessType(value: string | null | undefined, tenantId: string): BusinessType | null {
+  if (value == null) return null;
+  const parsed = businessTypeSchema.safeParse(value);
+  if (parsed.success) return parsed.data;
+  logger.warn(
+    `tipo de negocio desconocido «${value}» en el negocio ${tenantId}: se lee como sin tipo`,
+  );
+  return null;
+}
+
 /** Función pura: fila de Prisma → `TenantBlock`. Testeable sin DB. */
 export function toTenantBlock(row: TenantRow): TenantBlock {
   return {
@@ -155,6 +185,7 @@ export function toTenantBlock(row: TenantRow): TenantBlock {
     timezone: row.timezone,
     currency: row.currency,
     templateChoice: row.templateChoice,
+    businessType: readBusinessType(row.businessType, row.id),
     onboarded: row.onboarded,
     country: row.country,
     folioLanguage: isFolioLanguage(row.folioLanguage)

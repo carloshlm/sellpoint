@@ -26,6 +26,7 @@ function buildService(overrides?: {
     timezone: "America/Mexico_City",
     currency: "MXN",
     templateChoice: null,
+    businessType: null,
     onboarded: false,
   };
   const updatedRow = overrides?.updatedRow ?? tenantRow;
@@ -74,6 +75,7 @@ describe("TenantProfileService.getProfile (F1-WEB-ONBOARD)", () => {
         onboarded: false,
         address: null,
         templateChoice: null,
+        businessType: null,
       },
     });
 
@@ -90,6 +92,7 @@ describe("TenantProfileService.getProfile (F1-WEB-ONBOARD)", () => {
       timezone: "America/Mexico_City",
       currency: "MXN",
       templateChoice: null,
+      businessType: null,
       onboarded: false,
       folioLanguage: "es",
       monthlySalesGoal: null,
@@ -124,6 +127,7 @@ describe("TenantProfileService.update (F1-WEB-ONBOARD)", () => {
         timezone: "America/Mexico_City",
         currency: "MXN",
         templateChoice: null,
+        businessType: null,
         onboarded: false,
         folioLanguage: "es",
         monthlySalesGoal: null,
@@ -173,6 +177,7 @@ describe("TenantProfileService.completeOnboarding (F1-WEB-ONBOARD)", () => {
         timezone: "America/Mexico_City",
         currency: "MXN",
         templateChoice: null,
+        businessType: null,
         onboarded: true,
         folioLanguage: "es",
         monthlySalesGoal: null,
@@ -209,6 +214,7 @@ describe("TenantProfileService.completeOnboarding (F1-WEB-ONBOARD)", () => {
         timezone: "America/Mexico_City",
         currency: "MXN",
         templateChoice: null,
+        businessType: null,
         onboarded: true,
       },
       updatedRow: {
@@ -222,6 +228,7 @@ describe("TenantProfileService.completeOnboarding (F1-WEB-ONBOARD)", () => {
         timezone: "America/Mexico_City",
         currency: "MXN",
         templateChoice: null,
+        businessType: null,
         onboarded: true,
         folioLanguage: "es",
         monthlySalesGoal: null,

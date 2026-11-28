@@ -137,6 +137,7 @@ describe("POST /auth/login + /auth/refresh + /auth/logout (e2e)", () => {
           timezone: expect.any(String),
           currency: "MXN",
           templateChoice: null,
+          businessType: null,
           onboarded: false,
           country: null,
           sellWithoutStock: false,

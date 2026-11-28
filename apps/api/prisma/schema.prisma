@@ -38,6 +38,12 @@ model Tenant {
   // 2026-09-26); los negocios que ya existían sin tema quedaron en 'light'.
   theme              String?   @default("sellpointy") @db.VarChar(16)
   templateChoice     String?   @map("template_choice")
+  /// F10-BIZTYPE-02 — el tipo de negocio (el giro): un código de
+  /// `BUSINESS_TYPES` en `packages/shared/src/business-types.ts`, o NULL en un
+  /// negocio que todavía no lo elige. Sin CHECK SQL (los tipos son código, como
+  /// `MODULE_KEYS`): un valor fuera de la lista se lee como «sin tipo». Nada del
+  /// motor lo lee; el código solo pregunta por un rasgo (`businessTypeHasTrait`).
+  businessType       String?   @map("business_type") @db.VarChar(32)
   // F1-WEB-ONBOARD-03: el paso 3 (placeholder de almacén, F2, D2) NO tiene
   // columna propia — W4 (verify-report #357) revirtió `warehouseStepSeen`
   // (Deviation 6): con negocio y plantilla completos el piso del wizard ya
