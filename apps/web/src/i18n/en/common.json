@@ -79,7 +79,7 @@
         "restaurant": {
           "group": "Restaurant",
           "tables": "Tables",
-          "orders": "Bills",
+          "orders": "Tabs",
           "setup": "Set up tables"
         }
       },

@@ -30,6 +30,7 @@ export * from "./purchase-orders";
 export * from "./purchases";
 export * from "./quantity";
 export * from "./reception";
+export * from "./restaurant";
 export * from "./sale-annotations";
 export * from "./sale-channels";
 export * from "./schemas/health";

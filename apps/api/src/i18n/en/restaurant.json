@@ -1,5 +1,10 @@
 {
   "invalid_body": "Check the table or bill details.",
   "invalid_query": "The search filters aren't valid.",
-  "empty_update": "There are no changes to save."
+  "empty_update": "There are no changes to save.",
+  "invalid_quantity": "The quantity must be greater than zero, with up to four decimals.",
+  "line_kind_invalid": "Each line takes a product or a service: exactly one of the two.",
+  "line_in_two_checks": "A line goes on one bill only: remove it from the others.",
+  "unknown_line": "One of the lines is no longer pending on this tab: refresh the screen.",
+  "unassigned_lines": "Some lines aren't on any bill: assign them all before splitting."
 }
