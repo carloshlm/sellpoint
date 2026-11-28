@@ -6,5 +6,10 @@
   "line_kind_invalid": "Each line takes a product or a service: exactly one of the two.",
   "line_in_two_checks": "A line goes on one bill only: remove it from the others.",
   "unknown_line": "One of the lines is no longer pending on this tab: refresh the screen.",
-  "unassigned_lines": "Some lines aren't on any bill: assign them all before splitting."
+  "unassigned_lines": "Some lines aren't on any bill: assign them all before splitting.",
+  "table_not_found": "The table doesn't exist.",
+  "table_name_taken": "There's already a table with that name at this store.",
+  "too_many_tables": "A store can have up to {max} tables.",
+  "table_occupied": "The table has an open tab: close it or move it to another table before deactivating.",
+  "not_enabled": "This business doesn't use tables and tabs. Turn them on in My profile."
 }

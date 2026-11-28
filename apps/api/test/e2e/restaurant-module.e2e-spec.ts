@@ -7,12 +7,14 @@ import { PrismaService } from "../../src/infrastructure/prisma/prisma.service";
 import { MAILER } from "../../src/modules/mail/mailer.port";
 import { NoopMailer } from "../../src/modules/mail/noop.mailer";
 import {
+  almacenInicial,
   bearer,
   makePlatformAdmin,
   registerTenant,
   setTenantMarket,
   type TenantFixture,
 } from "./support/billing-scenario";
+import { usuarioConRol } from "./support/medical-clinic-scenario";
 import { startTestApp } from "./support/start-test-app";
 
 /**
@@ -22,6 +24,12 @@ import { startTestApp } from "./support/start-test-app";
  * en prueba, también una farmacia. Por eso, además de tenerlo, el negocio lo
  * ENCIENDE con «Usar mesas y cuentas» (F9-RESTO-32): nace apagado, solo se
  * enciende con el módulo (402 si no) y apagarlo siempre se puede.
+ *
+ * Sin el MÓDULO, cada ruta del módulo responde 402, también las lecturas
+ * (ley 5). Con el módulo y el interruptor apagado, las mesas y la
+ * configuración se siguen leyendo y configurando (molde de las órdenes de
+ * compra): el interruptor lo exige el menú del web y, en el API, abrir una
+ * cuenta (F9-RESTO-09).
  */
 describe("Restaurante: tener el módulo y encenderlo (F9-RESTO)", () => {
   let app: INestApplication<App>;
@@ -113,6 +121,109 @@ describe("Restaurante: tener el módulo y encenderlo (F9-RESTO)", () => {
         .set("Authorization", bearer(negocio.token))
         .send({ usesRestaurant: false })
         .expect(200);
+    });
+  });
+  describe("las mesas por HTTP (F9-RESTO-06)", () => {
+    const almacenDe = (negocio: TenantFixture) => almacenInicial(prisma, negocio.tenantId);
+
+    it("sin el módulo (un Pro sin pacto) responde 402 también al LEER, y al dar de alta", async () => {
+      const negocio = await negocioEnPro("resto-tables-pro");
+      const almacen = await almacenDe(negocio);
+
+      const lectura = await http()
+        .get("/restaurant/tables")
+        .set("Authorization", bearer(negocio.token))
+        .expect(402);
+      expect(lectura.body).toMatchObject({ code: "billing.module_not_enabled" });
+
+      await http()
+        .post("/restaurant/tables")
+        .set("Authorization", bearer(negocio.token))
+        .send({ warehouseId: almacen, name: "Mesa 1", seats: 4 })
+        .expect(402);
+    });
+
+    it("la dueña arma el salón; el Cajero lo ve (200) pero no da de alta mesas (403)", async () => {
+      const duena = await registerTenant(app, "resto-tables");
+      const cajero = await usuarioConRol(app, duena, "seller", "resto-tables-cajero");
+      const almacen = await almacenDe(duena);
+
+      const alta = await http()
+        .post("/restaurant/tables")
+        .set("Authorization", bearer(duena.token))
+        .send({ warehouseId: almacen, name: " Terraza ", seats: 6 })
+        .expect(201);
+      expect(alta.body).toEqual({
+        id: expect.any(String),
+        warehouseId: almacen,
+        name: "Terraza",
+        seats: 6,
+        sortOrder: 1,
+        isActive: true,
+        state: "free",
+        order: null,
+      });
+
+      const serie = await http()
+        .post("/restaurant/tables/bulk")
+        .set("Authorization", bearer(duena.token))
+        .send({ warehouseId: almacen, count: 3, prefix: "Mesa", startAt: 1, seats: 4 })
+        .expect(201);
+      expect((serie.body as { created: { name: string }[] }).created.map((m) => m.name)).toEqual([
+        "Mesa 1",
+        "Mesa 2",
+        "Mesa 3",
+      ]);
+
+      const salon = await http()
+        .get(`/restaurant/tables?warehouseId=${almacen}&active=true`)
+        .set("Authorization", bearer(cajero))
+        .expect(200);
+      expect((salon.body as { name: string }[]).map((m) => m.name)).toEqual([
+        "Terraza",
+        "Mesa 1",
+        "Mesa 2",
+        "Mesa 3",
+      ]);
+
+      const negada = await http()
+        .post("/restaurant/tables")
+        .set("Authorization", bearer(cajero))
+        .send({ warehouseId: almacen, name: "Barra", seats: 2 })
+        .expect(403);
+      expect(negada.body).toMatchObject({ code: "auth.forbidden" });
+
+      const borrada = await http()
+        .delete(`/restaurant/tables/${(alta.body as { id: string }).id}`)
+        .set("Authorization", bearer(duena.token))
+        .expect(200);
+      expect(borrada.body).toEqual({ outcome: "deleted" });
+    });
+
+    it("apagar «Usar mesas y cuentas» no borra las mesas: el salón sigue ahí al volver a encenderlo", async () => {
+      const duena = await registerTenant(app, "resto-tables-switch");
+      const almacen = await almacenDe(duena);
+      const cambiar = (usesRestaurant: boolean) =>
+        http()
+          .patch("/tenants/me")
+          .set("Authorization", bearer(duena.token))
+          .send({ usesRestaurant })
+          .expect(200);
+
+      await cambiar(true);
+      await http()
+        .post("/restaurant/tables/bulk")
+        .set("Authorization", bearer(duena.token))
+        .send({ warehouseId: almacen, count: 2, prefix: "Mesa", startAt: 1, seats: 4 })
+        .expect(201);
+      await cambiar(false);
+      await cambiar(true);
+
+      const salon = await http()
+        .get(`/restaurant/tables?warehouseId=${almacen}`)
+        .set("Authorization", bearer(duena.token))
+        .expect(200);
+      expect((salon.body as { name: string }[]).map((m) => m.name)).toEqual(["Mesa 1", "Mesa 2"]);
     });
   });
 });

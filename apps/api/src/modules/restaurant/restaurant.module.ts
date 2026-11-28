@@ -1,4 +1,7 @@
 import { Module } from "@nestjs/common";
+import { TableOccupancyService } from "./table-occupancy.service";
+import { TablesController } from "./tables.controller";
+import { TablesService } from "./tables.service";
 
 /**
  * F9-RESTO — Restaurante: mesas, cuentas abiertas y cuentas separadas.
@@ -12,5 +15,8 @@ import { Module } from "@nestjs/common";
  * importará `PosModule` para emitir sus cotizaciones y registrar su gancho de
  * venta; la caja nunca lo importa a él (`pos/no-vertical-imports.spec.ts`).
  */
-@Module({})
+@Module({
+  controllers: [TablesController],
+  providers: [TablesService, TableOccupancyService],
+})
 export class RestaurantModule {}

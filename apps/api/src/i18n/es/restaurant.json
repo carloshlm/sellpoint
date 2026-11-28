@@ -6,5 +6,10 @@
   "line_kind_invalid": "Cada renglón lleva un producto o un servicio: exactamente uno de los dos.",
   "line_in_two_checks": "Un renglón va en una sola cuenta: quítalo de las demás.",
   "unknown_line": "Uno de los renglones ya no está pendiente en esta cuenta: actualiza la pantalla.",
-  "unassigned_lines": "Quedan renglones sin cuenta: asígnalos todos antes de dividir."
+  "unassigned_lines": "Quedan renglones sin cuenta: asígnalos todos antes de dividir.",
+  "table_not_found": "La mesa no existe.",
+  "table_name_taken": "Ya hay una mesa con ese nombre en esta sucursal.",
+  "too_many_tables": "Una sucursal tiene a lo más {max} mesas.",
+  "table_occupied": "La mesa tiene una cuenta abierta: ciérrala o cambia la cuenta de mesa antes de desactivarla.",
+  "not_enabled": "Este negocio no usa mesas y cuentas. Enciéndelas en Mi perfil."
 }

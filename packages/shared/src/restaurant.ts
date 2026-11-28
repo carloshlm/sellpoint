@@ -93,6 +93,51 @@ export const restaurantTablesBulkSchema = z
   .strict();
 export type RestaurantTablesBulkInput = z.infer<typeof restaurantTablesBulkSchema>;
 
+/**
+ * F9-RESTO-06 — el estado de una mesa en el salón: libre, ocupada (tiene su
+ * cuenta abierta) o por cobrar (ya pidió la cuenta y espera la caja).
+ */
+export const RESTAURANT_TABLE_STATES = ["free", "occupied", "billing"] as const;
+export type RestaurantTableState = (typeof RESTAURANT_TABLE_STATES)[number];
+
+/** Lo que el salón muestra de la cuenta abierta de una mesa ocupada. */
+export interface RestaurantTableOrderBrief {
+  id: string;
+  folio: string;
+  guests: number;
+  /** ISO: cuándo se abrió la cuenta (el salón pinta cuánto tiempo lleva). */
+  openedAt: string;
+  /** El total ESTIMADO con los precios de hoy (decimal en texto); lo cobrado lo dice la caja. */
+  estimatedTotal: string;
+}
+
+/** Una mesa, como la devuelve `GET /restaurant/tables`. */
+export interface RestaurantTable {
+  id: string;
+  warehouseId: string;
+  name: string;
+  seats: number;
+  sortOrder: number;
+  isActive: boolean;
+  state: RestaurantTableState;
+  /** La cuenta abierta; `null` si la mesa está libre. */
+  order: RestaurantTableOrderBrief | null;
+}
+
+/** Lo que responde el alta en serie: las mesas creadas y los nombres que ya existían. */
+export interface RestaurantTablesBulkResult {
+  created: RestaurantTable[];
+  skipped: string[];
+}
+
+/**
+ * Lo que responde borrar una mesa: sin cuentas se borra; con historial de
+ * cuentas se desactiva (sus cuentas viejas la siguen nombrando).
+ */
+export type RestaurantTableRemoval =
+  | { outcome: "deleted" }
+  | { outcome: "deactivated"; table: RestaurantTable };
+
 /** Los nombres que arma un alta en serie, en orden. Pura: el API y la pantalla dicen lo mismo. */
 export function bulkTableNames(input: {
   prefix: string;
