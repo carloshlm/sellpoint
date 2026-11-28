@@ -9,7 +9,7 @@
     },
     "sales": {
       "title": "Ventas",
-      "detail": "Ventas del período por vendedor, sucursal y forma de pago."
+      "detail": "Ventas del período por vendedor, sucursal, forma de pago y canal."
     },
     "salesByProduct": {
       "title": "Ventas por producto",

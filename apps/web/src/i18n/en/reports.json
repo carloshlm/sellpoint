@@ -9,7 +9,7 @@
     },
     "sales": {
       "title": "Sales",
-      "detail": "Sales for the period by seller, store and payment method."
+      "detail": "Sales for the period by seller, store, payment method and channel."
     },
     "salesByProduct": {
       "title": "Sales by product",

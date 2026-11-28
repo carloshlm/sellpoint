@@ -132,6 +132,21 @@ describe("Hub de reportes (F5-HUB-02)", () => {
     );
   });
 
+  /** Carlos (2026-11-28): la tarjeta «Ventas» dice que también se ve por canal. */
+  it("la tarjeta Ventas menciona el canal, en español y en inglés", async () => {
+    await renderRuta("/reports", ["reports:read"]);
+
+    const hub = await screen.findByTestId("reports-hub");
+    expect(
+      within(hub).getByText("Ventas del período por vendedor, sucursal, forma de pago y canal."),
+    ).toBeInTheDocument();
+    const i18nEn = createI18n();
+    await i18nEn.changeLanguage("en");
+    expect(i18nEn.t("reports.hub.sales.detail")).toBe(
+      "Sales for the period by seller, store, payment method and channel.",
+    );
+  });
+
   /** F10-RPT-04 — las tres pantallas nuevas, con su detalle. */
   it("Más vendidos, Mayor utilidad y Vendidos bajo su costo llevan a su pantalla", async () => {
     await renderRuta("/reports", ["reports:read"]);

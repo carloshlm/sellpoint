@@ -182,11 +182,15 @@ export function SalesReport({ initialFilters }: { initialFilters?: SalesFiltersI
   );
 }
 
-/** «Uber Eats · 4F2A», «Mostrador» o vacío si la venta no tiene canal. */
-function etiquetaDeCanal(venta: SalesReportRow): string {
+/**
+ * «Uber Eats · 4F2A», «Mostrador» o «—» si la venta no tiene canal: el mismo
+ * guion del historial de ventas (Carlos, 2026-11-28). A diferencia del código
+ * de barras, aquí la celda vacía se leía como un dato que faltó cargar.
+ */
+function etiquetaDeCanal(venta: SalesReportRow): React.ReactNode {
   const canal = venta.channel ?? null;
   if (canal === null) {
-    return "";
+    return <span className="text-muted-foreground">—</span>;
   }
   return venta.channelRef ? `${canal.name} · ${venta.channelRef}` : canal.name;
 }

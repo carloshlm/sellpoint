@@ -1292,6 +1292,18 @@ describe("Pantallas de reporte (F5-STK-04 / F5-SALES-03)", () => {
       expect(within(fila).getByText("Uber Eats · 4F2A")).toBeInTheDocument();
     });
 
+    it("una venta sin canal dice «—» en su celda, como el historial (Carlos, 2026-11-28)", async () => {
+      conCanales();
+      await renderRuta("/reports/sales");
+
+      await screen.findByRole("columnheader", { name: "Canal" });
+      const columna = screen
+        .getAllByRole("columnheader")
+        .findIndex((th) => th.textContent?.trim().startsWith("Canal"));
+      const sinCanal = screen.getByText("VTA-000002").closest("tr") as HTMLElement;
+      expect(within(sinCanal).getAllByRole("cell")[columna]).toHaveTextContent(/^—$/);
+    });
+
     it("el filtro «Canal» manda `channelId`", async () => {
       conCanales();
       await renderRuta("/reports/sales");

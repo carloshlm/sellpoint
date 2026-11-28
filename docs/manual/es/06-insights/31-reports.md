@@ -27,7 +27,7 @@ de una sección, esa sección no aparece.
 
 | Tarjeta | Qué hace |
 |---|---|
-| **Ventas** | Abre el reporte de ventas del periodo. |
+| **Ventas** | Abre el reporte de ventas del periodo, por vendedor, sucursal, forma de pago y canal. |
 | **Ventas por producto** | Abre cada producto vendido, ticket por ticket. |
 | **Ventas por servicio** | Abre cada servicio vendido, ticket por ticket. |
 | **Más vendidos** | Abre los productos y servicios que más vendiste. |
@@ -101,7 +101,8 @@ las ventas que llevaron descuento, marca **Solo con descuento**.
 
 Si el negocio usa canales de venta (capítulo 12), la tabla suma la columna
 **Canal**, con el número de pedido de las aplicaciones de reparto, y arriba
-aparece el filtro **Canal**: **Todos**, uno de los canales o **Sin canal**. Un
+aparece el filtro **Canal**: **Todos**, uno de los canales o **Sin canal**. Una
+venta sin canal dice «—» en esa columna, como en el historial de ventas. Un
 canal desactivado sigue saliendo con su nombre en las ventas que ya tiene.
 
 Al pie aparece cuánto entró por cada forma de pago y, al lado, los
