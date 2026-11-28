@@ -77,6 +77,11 @@ Cuando el cliente regresa con su papel:
 Al cobrarla, la cotización queda como **Ya cargada en una venta**. Antes de
 cobrar puedes cambiar cantidades, quitar renglones o agregar otras cosas.
 
+Si llegas a **Venta** con un enlace que ya trae el folio, la cotización se abre
+sola, como si la hubieras escaneado. Si todavía no abres tu turno, la caja te
+lo pide primero y te recuerda cuál vas a cobrar: **Al abrir tu turno se abre la
+cotización COT-000002 para cobrarla.** Al abrirlo, la cotización aparece.
+
 - **Se cobra el precio de hoy.** La cotización no congela precios: si uno
   cambió, verás el del papel tachado y **precio actualizado** junto al nuevo.
 - **La disponibilidad es la de tu sucursal**, que puede no ser donde se cotizó.

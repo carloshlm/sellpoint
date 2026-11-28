@@ -26,7 +26,7 @@ import { useOpenSession, usePosWarehouses } from "@/lib/pos/hooks";
  * importe mal escrito («50,5») se marca y NO deja abrir: abrir con un fondo
  * distinto del que se quiso daría un arqueo equivocado todo el día.
  */
-export function OpenSession() {
+export function OpenSession({ pendingFolio }: { pendingFolio?: string } = {}) {
   const { t } = useTranslation();
   const [warehouseId, setWarehouseId] = useState<string | null>(null);
   const [fondo, setFondo] = useState("");
@@ -41,6 +41,14 @@ export function OpenSession() {
         <h1 className="font-semibold text-xl">{t("pos.session.openTitle")}</h1>
         <p className="text-muted-foreground text-sm">{t("pos.session.openHint")}</p>
       </div>
+
+      {/* F9-RESTO-26 — se llegó con un folio para cobrar: espera al turno,
+          porque la confirmación se resuelve contra su almacén. */}
+      {pendingFolio !== undefined && (
+        <p role="status" className="rounded-md bg-muted px-3 py-2 text-sm">
+          {t("pos.session.pendingFolio", { folio: pendingFolio })}
+        </p>
+      )}
 
       <div className="flex flex-col gap-1">
         <label htmlFor="session-warehouse" className="font-medium text-sm">

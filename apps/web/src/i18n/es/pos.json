@@ -8,6 +8,7 @@
   "session": {
     "openTitle": "Abrir turno",
     "openHint": "Elige desde qué sucursal vas a vender. Si tienes una asignada, ya viene puesta.",
+    "pendingFolio": "Al abrir tu turno se abre la cotización {{folio}} para cobrarla.",
     "warehouse": "Sucursal",
     "warehouseEmpty": "No tienes una sucursal donde vender. Pídele a un administrador que te dé acceso a una.",
     "open": "Abrir turno",

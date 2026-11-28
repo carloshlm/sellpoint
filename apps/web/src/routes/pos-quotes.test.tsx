@@ -11,6 +11,7 @@ import { expectRowActionsColumn } from "@/test/row-actions";
 import { buildTenantBlock } from "@/test/tenant-fixture";
 import { createI18n } from "../i18n";
 import * as posApi from "../lib/pos/api";
+import { posFolioLink } from "../lib/pos/folio-link";
 import { createQueryClient } from "../lib/query-client";
 import * as warehousesApi from "../lib/warehouses/api";
 import { routeTree } from "../routeTree.gen";
@@ -156,6 +157,7 @@ async function renderRuta(path: string, permissions: string[], extra: Partial<Au
       </QueryClientProvider>
     </I18nextProvider>,
   );
+  return router;
 }
 
 describe("Cotización (F4-QUOTE-03 / F4-QUOTE-04)", () => {
@@ -758,6 +760,118 @@ describe("Cotización (F4-QUOTE-03 / F4-QUOTE-04)", () => {
 
       await waitFor(() => expect(useCartStore.getState().lines).toHaveLength(1));
     });
+  });
+});
+
+/**
+ * F9-RESTO-26 — la caja abre el folio que llega en la dirección
+ * (`/pos?folio=COT-000123`), igual que si se hubiera tecleado. Es del núcleo y
+ * no sabe quién la llama: le sirve igual a la cuenta de una mesa que al
+ * consultorio. Sin turno, pide abrirlo y el folio espera.
+ */
+describe("el folio que llega en la dirección (F9-RESTO-26)", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    useCartStore.getState().clear();
+    mocked.listPosWarehouses.mockResolvedValue([{ id: "w1", name: "Almacén Centro" }]);
+    mocked.getSessionTotals.mockResolvedValue({
+      totals: [],
+      cashExpenses: { total: "0", count: 0, items: [] },
+      openingCash: "0",
+      expectedCash: "0",
+    });
+    mockedWarehouses.listWarehouses.mockResolvedValue([
+      { id: "w1", name: "Almacén Centro", isActive: true },
+    ] as never);
+  });
+
+  it("con ?folio= abre el panel de ese folio, sin teclear nada", async () => {
+    mocked.getSession.mockResolvedValue({ session: sesion() });
+    mocked.getQuoteForSale.mockResolvedValue(paraVender({ folio: "COT-000123" }));
+
+    const router = await renderRuta("/pos?folio=COT-000123", ["pos:sell"]);
+
+    expect(await screen.findByTestId("quote-load-panel")).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { name: "Cargar la cotización COT-000123" }),
+    ).toBeInTheDocument();
+    expect(mocked.getQuoteForSale).toHaveBeenCalledWith("COT-000123");
+    expect(mocked.lookup).not.toHaveBeenCalled();
+    // Abre la confirmación, no vuelca: el carrito sigue vacío.
+    expect(useCartStore.getState().lines).toHaveLength(0);
+
+    await userEvent.click(screen.getByRole("button", { name: "Cargar al carrito" }));
+
+    await waitFor(() => expect(useCartStore.getState().quoteId).toBe("quote-1"));
+    expect(useCartStore.getState().lines).toHaveLength(1);
+    // La dirección se limpia: recargar la página no vuelve a abrir el folio.
+    await waitFor(() => expect(router.state.location.search).toEqual({}));
+    expect(screen.queryByTestId("quote-load-panel")).not.toBeInTheDocument();
+  });
+
+  it("un folio ya cobrado muestra su mensaje de siempre", async () => {
+    mocked.getSession.mockResolvedValue({ session: sesion() });
+    mocked.getQuoteForSale.mockRejectedValue({
+      statusCode: 409,
+      message: "Esa cotización ya se usó o se canceló.",
+      error: "Conflict",
+      code: "pos.quote_not_open",
+    });
+
+    await renderRuta("/pos?folio=COT-000123", ["pos:sell"]);
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Esa cotización ya se usó o se canceló.",
+    );
+    expect(useCartStore.getState().lines).toHaveLength(0);
+  });
+
+  it("sin el parámetro, la caja es la de hoy", async () => {
+    mocked.getSession.mockResolvedValue({ session: sesion() });
+
+    await renderRuta("/pos", ["pos:sell"]);
+
+    expect(await screen.findByLabelText("Buscar")).toBeInTheDocument();
+    expect(screen.queryByTestId("quote-load-panel")).not.toBeInTheDocument();
+    expect(mocked.getQuoteForSale).not.toHaveBeenCalled();
+  });
+
+  it("sin turno, pide abrirlo y conserva el folio para después", async () => {
+    mocked.getSession.mockResolvedValueOnce({ session: null });
+    mocked.openSession.mockResolvedValue(sesion());
+    mocked.getSession.mockResolvedValue({ session: sesion() });
+    mocked.listPosWarehouses.mockResolvedValue([{ id: "w1", name: "Almacén Centro" }]);
+    mocked.getQuoteForSale.mockResolvedValue(paraVender({ folio: "COT-000123" }));
+
+    await renderRuta("/pos?folio=COT-000123", ["pos:sell"]);
+
+    const apertura = await screen.findByTestId("open-session");
+    expect(apertura).toHaveTextContent(
+      "Al abrir tu turno se abre la cotización COT-000123 para cobrarla.",
+    );
+    // Sin turno no hay contra qué almacén resolverla: todavía no se pide.
+    expect(mocked.getQuoteForSale).not.toHaveBeenCalled();
+
+    await userEvent.click(screen.getByRole("button", { name: "Abrir turno" }));
+
+    expect(await screen.findByTestId("quote-load-panel")).toBeInTheDocument();
+    expect(mocked.getQuoteForSale).toHaveBeenCalledWith("COT-000123");
+  });
+
+  it("un folio vacío en la dirección se ignora", async () => {
+    mocked.getSession.mockResolvedValue({ session: sesion() });
+
+    await renderRuta("/pos?folio=%20%20", ["pos:sell"]);
+
+    expect(await screen.findByLabelText("Buscar")).toBeInTheDocument();
+    expect(screen.queryByTestId("quote-load-panel")).not.toBeInTheDocument();
+  });
+
+  it("posFolioLink arma la dirección /pos?folio=… que la caja entiende", async () => {
+    mocked.getSession.mockResolvedValue({ session: sesion() });
+    const router = await renderRuta("/pos", ["pos:sell"]);
+
+    expect(router.buildLocation(posFolioLink("COT-000123")).href).toBe("/pos?folio=COT-000123");
   });
 });
 

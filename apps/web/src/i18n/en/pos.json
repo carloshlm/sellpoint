@@ -8,6 +8,7 @@
   "session": {
     "openTitle": "Open shift",
     "openHint": "Pick the store you'll sell from. If you have one assigned, it's already set.",
+    "pendingFolio": "When you open your shift, quote {{folio}} opens so you can charge it.",
     "warehouse": "Store",
     "warehouseEmpty": "You have no store to sell from. Ask an administrator to give you access to one.",
     "open": "Open shift",

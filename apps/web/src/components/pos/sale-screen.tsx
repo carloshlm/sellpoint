@@ -35,9 +35,13 @@ import { useCartStore, useClaimCart } from "@/stores/cart.store";
 
 interface SaleScreenProps {
   session: CashboxSession;
+  /** F9-RESTO-26 — el folio que llegó en la dirección: abre su confirmación. */
+  folio?: string;
+  /** Se avisa al cerrar esa confirmación, para quitar el folio de la dirección. */
+  onFolioClosed?: () => void;
 }
 
-export function SaleScreen({ session }: SaleScreenProps) {
+export function SaleScreen({ session, folio, onFolioClosed }: SaleScreenProps) {
   const { t } = useTranslation();
   // El carrito guardado es de este turno: el de otro turno o de otra cuenta
   // se descarta al entrar (Carlos, 2026-11-01).
@@ -114,7 +118,10 @@ export function SaleScreen({ session }: SaleScreenProps) {
               onCancel={() => setCobrando(false)}
             />
           ) : (
-            <CartSearch />
+            <CartSearch
+              {...(folio !== undefined && { folio })}
+              {...(onFolioClosed !== undefined && { onFolioClosed })}
+            />
           )}
         </div>
 

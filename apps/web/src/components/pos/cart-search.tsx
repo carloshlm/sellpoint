@@ -32,6 +32,13 @@ interface CartSearchProps {
    * una bodega y descontar de otra. Esa precedencia la decide el SERVIDOR.
    */
   warehouseId?: string | null;
+  /**
+   * F9-RESTO-26 — un folio que llegó de fuera (la dirección `?folio=`): abre
+   * su confirmación como si se hubiera tecleado, sin pasar por el buscador.
+   */
+  folio?: string;
+  /** Se avisa al cerrar la confirmación de ese folio, cargada o no. */
+  onFolioClosed?: () => void;
 }
 
 /**
@@ -49,7 +56,7 @@ type Origen = "camara" | "lector";
  */
 const ESPERA_BUSQUEDA_MS = 300;
 
-export function CartSearch({ warehouseId }: CartSearchProps = {}) {
+export function CartSearch({ warehouseId, folio, onFolioClosed }: CartSearchProps = {}) {
   const { t } = useTranslation();
   const [texto, setTexto] = useState("");
   /**
@@ -65,7 +72,17 @@ export function CartSearch({ warehouseId }: CartSearchProps = {}) {
    * misma decisión del cajero, y mostrarlas juntas invitaría a seguir agregando
    * artículos sobre una cotización a medio revisar.
    */
-  const [folioCargando, setFolioCargando] = useState<string | null>(null);
+  const [folioCargando, setFolioCargando] = useState<string | null>(folio ?? null);
+  /**
+   * El folio que llega de fuera abre el panel al montar (estado inicial) y
+   * cada vez que cambia: si la caja ya estaba abierta, la dirección nueva no
+   * remonta el buscador.
+   */
+  useEffect(() => {
+    if (folio !== undefined) {
+      setFolioCargando(folio);
+    }
+  }, [folio]);
   const locale = useAuthStore((s) => s.user?.locale ?? "es");
   const currency = (useAuthStore((s) => s.user?.tenant.currency) ?? "MXN") as Currency;
   const agregar = useCartStore((s) => s.add);
@@ -251,6 +268,7 @@ export function CartSearch({ warehouseId }: CartSearchProps = {}) {
         onClose={() => {
           setFolioCargando(null);
           setTexto("");
+          onFolioClosed?.();
         }}
       />
     );
