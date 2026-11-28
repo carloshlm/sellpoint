@@ -1,6 +1,7 @@
-import { Body, Controller, Get, HttpCode, Patch, Post, Query } from "@nestjs/common";
+import { Body, Controller, Get, HttpCode, Patch, Post, Query, Req } from "@nestjs/common";
 import { ApiTags } from "@nestjs/swagger";
 import type { RestaurantOrderDetail, RestaurantOrderList } from "@sellpoint/shared";
+import type { Request } from "express";
 import { UuidParam } from "../../common/http/uuid-param.decorator";
 import { ZodValidationPipe } from "../../common/pipes/zod-validation.pipe";
 import { CurrentUserScope } from "../../infrastructure/warehouse-scope/current-user-scope.decorator";
@@ -12,6 +13,8 @@ import { RequiresModule } from "../billing/decorators/requires-module.decorator"
 import {
   type ListOrdersQuery,
   listOrdersQuerySchema,
+  type MoveOrderDto,
+  moveOrderSchema,
   type OpenOrderDto,
   type OrderRoundDto,
   openOrderSchema,
@@ -113,4 +116,36 @@ export class OrdersController {
   ): Promise<RestaurantOrderDetail> {
     return this.lines.void(user, scope, id, lineId, dto);
   }
+
+  /** Cambiar la cuenta a otra mesa libre, activa y de la misma sucursal. */
+  @Post(":id/move")
+  @HttpCode(200)
+  @RequirePermissions("restaurant:attend")
+  move(
+    @UuidParam("id") id: string,
+    @Body(new ZodValidationPipe(moveOrderSchema, "restaurant.invalid_body")) dto: MoveOrderDto,
+    @CurrentUser() user: AuthUser,
+    @CurrentUserScope() scope: UserScope,
+    @Req() request: Request,
+  ): Promise<RestaurantOrderDetail> {
+    return this.orders.move(user, scope, id, dto, metaDe(request));
+  }
+
+  /** Cancelar la cuenta con su motivo: solo si nada se cobró; cancela sus cotizaciones pendientes. */
+  @Post(":id/cancel")
+  @HttpCode(200)
+  @RequirePermissions("restaurant:attend")
+  cancel(
+    @UuidParam("id") id: string,
+    @Body(new ZodValidationPipe(reasonSchema, "restaurant.invalid_body")) dto: ReasonDto,
+    @CurrentUser() user: AuthUser,
+    @CurrentUserScope() scope: UserScope,
+    @Req() request: Request,
+  ): Promise<RestaurantOrderDetail> {
+    return this.orders.cancel(user, scope, id, dto, metaDe(request));
+  }
+}
+
+function metaDe(request: Request) {
+  return { ip: request.ip, userAgent: request.headers["user-agent"] };
 }

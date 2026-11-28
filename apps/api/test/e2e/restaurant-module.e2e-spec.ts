@@ -500,6 +500,66 @@ describe("Restaurante: tener el módulo y encenderlo (F9-RESTO)", () => {
       });
     });
 
+    it("cambiar de mesa y cancelar por HTTP: la mesa vieja queda libre; cancelar sin motivo es 422 y con motivo libera la mesa (F9-RESTO-13)", async () => {
+      const { duena, almacen, mesaId } = await restauranteConMesa("resto-move");
+      const cajero = await usuarioConRol(app, duena, "seller", "resto-move-cajero");
+      const otraMesa = (
+        (
+          await http()
+            .post("/restaurant/tables")
+            .set("Authorization", bearer(duena.token))
+            .send({ warehouseId: almacen, name: "Mesa 2", seats: 4 })
+            .expect(201)
+        ).body as { id: string }
+      ).id;
+      const abierta = await http()
+        .post("/restaurant/orders")
+        .set("Authorization", bearer(cajero))
+        .send({ tableId: mesaId, guests: 2 })
+        .expect(201);
+      const orderId = (abierta.body as { id: string }).id;
+
+      const movida = await http()
+        .post(`/restaurant/orders/${orderId}/move`)
+        .set("Authorization", bearer(cajero))
+        .send({ tableId: otraMesa })
+        .expect(200);
+      expect(movida.body).toMatchObject({ id: orderId, table: { id: otraMesa, name: "Mesa 2" } });
+      const estados = async () =>
+        (
+          (
+            await http()
+              .get(`/restaurant/tables?warehouseId=${almacen}`)
+              .set("Authorization", bearer(cajero))
+              .expect(200)
+          ).body as { name: string; state: string }[]
+        ).map((m) => [m.name, m.state]);
+      expect(await estados()).toEqual([
+        ["Mesa 1", "free"],
+        ["Mesa 2", "occupied"],
+      ]);
+
+      const sinMotivo = await http()
+        .post(`/restaurant/orders/${orderId}/cancel`)
+        .set("Authorization", bearer(cajero))
+        .send({})
+        .expect(422);
+      expect(sinMotivo.body).toMatchObject({
+        code: "restaurant.cancel_reason_required",
+        message: "Explica por qué se cancela la cuenta.",
+      });
+      const cancelada = await http()
+        .post(`/restaurant/orders/${orderId}/cancel`)
+        .set("Authorization", bearer(cajero))
+        .send({ reason: "Se fueron" })
+        .expect(200);
+      expect(cancelada.body).toMatchObject({ status: "canceled", cancelReason: "Se fueron" });
+      expect(await estados()).toEqual([
+        ["Mesa 1", "free"],
+        ["Mesa 2", "free"],
+      ]);
+    });
+
     it("lo comprometido en otra mesa cuenta: lo que ya no alcanza es 422 con el nombre del producto (F9-RESTO-11)", async () => {
       const { duena, almacen, mesaId } = await restauranteConMesa("resto-committed");
       const otraMesa = await http()

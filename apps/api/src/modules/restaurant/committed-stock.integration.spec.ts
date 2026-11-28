@@ -12,6 +12,7 @@ import {
 } from "../../../test/support/restaurant-scenario";
 import { Prisma, PrismaClient } from "../../generated/prisma/client";
 import type { PrismaService } from "../../infrastructure/prisma/prisma.service";
+import { AuditService } from "../audit/audit.service";
 import { committedLinesSql, openOrdersSql } from "./committed-stock";
 import { orderRoundSchema } from "./dto/orders.dto";
 import { OrderLinesService } from "./order-lines.service";
@@ -77,7 +78,7 @@ describe("lo comprometido en cuentas abiertas (F9-RESTO-11)", () => {
 
   beforeAll(async () => {
     prisma = await prismaDePruebas();
-    orders = new OrdersService(prisma, entitlementsDePruebas());
+    orders = new OrdersService(prisma, entitlementsDePruebas(), new AuditService());
     lines = new OrderLinesService(prisma, quotesDePruebas(prisma), entitlementsDePruebas());
   });
 

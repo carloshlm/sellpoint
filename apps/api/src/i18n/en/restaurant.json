@@ -23,5 +23,8 @@
   "line_voided": "That line is already voided.",
   "line_already_charged": "That line has already been paid: it can't be changed.",
   "line_in_pending_check": "That line is already on a bill waiting to be paid: redo the split to change it.",
-  "void_reason_required": "Explain why the line is being voided."
+  "void_reason_required": "Explain why the line is being voided.",
+  "table_other_warehouse": "A tab can only move to a table at the same store.",
+  "cancel_reason_required": "Explain why the tab is being canceled.",
+  "order_has_charges": "Part of this tab has already been paid: it can't be canceled. If needed, cancel the sale at the register."
 }

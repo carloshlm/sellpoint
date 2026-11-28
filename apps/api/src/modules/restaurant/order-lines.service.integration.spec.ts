@@ -12,6 +12,7 @@ import {
   TODAS,
 } from "../../../test/support/restaurant-scenario";
 import type { PrismaService } from "../../infrastructure/prisma/prisma.service";
+import { AuditService } from "../audit/audit.service";
 import {
   openOrderSchema,
   orderRoundSchema,
@@ -72,7 +73,7 @@ describe("OrderLinesService: pedir una ronda (F9-RESTO-10)", () => {
 
   beforeAll(async () => {
     prisma = await prismaDePruebas();
-    orders = new OrdersService(prisma, entitlementsDePruebas());
+    orders = new OrdersService(prisma, entitlementsDePruebas(), new AuditService());
     lines = new OrderLinesService(prisma, quotesDePruebas(prisma), entitlementsDePruebas());
     salon = await negocioConSalon(prisma);
     tacos = await producto(prisma, salon, { name: "Tacos", price: 89.5, stock: 100 });
