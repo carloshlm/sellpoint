@@ -87,6 +87,11 @@ se agrega.
 La pantalla se actualiza sola cada 10 segundos: si otro mesero pide en la
 misma cuenta, en un momento lo ves.
 
+Cuando algo sale bien (agregar una ronda, cambiar de mesa, pedir la cuenta), un
+aviso verde lo confirma. Se queda hasta lo siguiente que hagas en la cuenta: si
+eso tiene su propio aviso, lo reemplaza; si no (corregir o anular un renglón,
+rehacer una cuenta, cancelar la cuenta), se quita.
+
 ### Pedir
 
 **Pedir** está debajo de la cuenta (en una pantalla ancha, a un lado). Lo que

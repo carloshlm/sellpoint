@@ -12,6 +12,7 @@ import {
   useMoveRestaurantOrder,
   useRestaurantTables,
 } from "@/lib/restaurant/hooks";
+import { useOrderNotice } from "./order-notice";
 
 /**
  * F9-RESTO-24 — lo que se hace con la cuenta entera: «Cambiar de mesa» (a una
@@ -22,7 +23,8 @@ export function OrderActions({ order }: { order: RestaurantOrderDetail }) {
   const { t } = useTranslation();
   const [moving, setMoving] = useState(false);
   const [canceling, setCanceling] = useState(false);
-  const [movedTo, setMovedTo] = useState<string | null>(null);
+  const { notice, show, clear } = useOrderNotice();
+  const movedTo = notice?.kind === "moved" ? notice.table : null;
 
   return (
     <div className="flex flex-col gap-2">
@@ -31,7 +33,7 @@ export function OrderActions({ order }: { order: RestaurantOrderDetail }) {
           type="button"
           variant="outline"
           onClick={() => {
-            setMovedTo(null);
+            clear("moved");
             setMoving(true);
           }}
         >
@@ -56,7 +58,7 @@ export function OrderActions({ order }: { order: RestaurantOrderDetail }) {
           onClose={() => setMoving(false)}
           onMoved={(name) => {
             setMoving(false);
-            setMovedTo(name);
+            show({ kind: "moved", table: name });
           }}
         />
       )}
@@ -152,6 +154,7 @@ function CancelOrderConfirm({
 }) {
   const { t } = useTranslation();
   const cancel = useCancelRestaurantOrder(order.id);
+  const { clear } = useOrderNotice();
   const [reason, setReason] = useState("");
   return (
     <ConfirmDialog
@@ -166,7 +169,17 @@ function CancelOrderConfirm({
           ? apiErrorMessage(t, cancel.error, "restaurant.order.cancel.failed")
           : undefined
       }
-      onConfirm={() => cancel.mutate({ reason: reason.trim() }, { onSuccess: onClose })}
+      onConfirm={() =>
+        cancel.mutate(
+          { reason: reason.trim() },
+          {
+            onSuccess: () => {
+              clear();
+              onClose();
+            },
+          },
+        )
+      }
       onCancel={onClose}
     >
       <TextAreaField

@@ -207,6 +207,81 @@ describe("la cuenta de una mesa: ver (F9-RESTO-23)", () => {
   });
 });
 
+/**
+ * QA del restaurante (2026-11-28): «Agregamos 1 renglón a la cuenta.» seguía
+ * a la vista después de corregir y de anular. El aviso verde de la cuenta es
+ * UNO, el de lo último que salió bien: la siguiente acción lo reemplaza con
+ * el suyo o, si no tiene, lo quita.
+ */
+describe("el aviso de éxito dura hasta la siguiente acción", () => {
+  const AGREGAMOS = "Agregamos 1 renglón a la cuenta.";
+
+  async function conRondaAgregada(u: ReturnType<typeof userEvent.setup>) {
+    await renderCuenta();
+    await agregar(u, "moll", /Molletes con queso/);
+    await u.click(within(panelPedir()).getByRole("button", { name: "Agregar a la cuenta" }));
+    expect(await screen.findByText(AGREGAMOS)).toBeInTheDocument();
+  }
+
+  it("corregir un renglón quita «Agregamos…»", async () => {
+    const u = userEvent.setup();
+    mocked.updateRestaurantOrderLine.mockResolvedValue(buildOrderDetail());
+    await conRondaAgregada(u);
+
+    await u.click(within(renglon("l1")).getByRole("button", { name: "Corregir" }));
+    const form = within(screen.getByRole("form", { name: /^Corregir/ }));
+    await u.click(form.getByRole("button", { name: "Uno más" }));
+    await u.click(form.getByRole("button", { name: "Guardar" }));
+
+    await waitFor(() => expect(mocked.updateRestaurantOrderLine).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(screen.queryByText(AGREGAMOS)).toBeNull());
+    expect(screen.queryByTestId("success-notice")).toBeNull();
+  });
+
+  it("anular un renglón quita «Agregamos…»", async () => {
+    const u = userEvent.setup();
+    mocked.voidRestaurantOrderLine.mockResolvedValue(buildOrderDetail());
+    await conRondaAgregada(u);
+
+    await u.click(within(renglon("l1")).getByRole("button", { name: "Anular" }));
+    const dialogo = within(screen.getByRole("alertdialog", { name: /^Anular/ }));
+    await u.type(dialogo.getByLabelText("Motivo"), "Se equivocó de platillo");
+    await u.click(dialogo.getByRole("button", { name: "Anular renglón" }));
+
+    await waitFor(() => expect(mocked.voidRestaurantOrderLine).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(screen.queryByText(AGREGAMOS)).toBeNull());
+    expect(screen.queryByTestId("success-notice")).toBeNull();
+  });
+
+  it("cambiar de mesa lo reemplaza: queda solo «La cuenta pasó a Mesa 5.»", async () => {
+    const u = userEvent.setup();
+    mocked.listRestaurantTables.mockResolvedValue([
+      {
+        id: "t5",
+        warehouseId: "w1",
+        name: "Mesa 5",
+        seats: 6,
+        sortOrder: 50,
+        isActive: true,
+        state: "free",
+        order: null,
+      },
+    ]);
+    mocked.moveRestaurantOrder.mockResolvedValue(
+      buildOrderDetail({ table: { id: "t5", name: "Mesa 5" } }),
+    );
+    await conRondaAgregada(u);
+
+    await u.click(screen.getByRole("button", { name: "Cambiar de mesa" }));
+    const dialogo = within(await screen.findByRole("dialog", { name: "Cambiar de mesa" }));
+    await u.click(await dialogo.findByRole("button", { name: /Mesa 5/ }));
+
+    expect(await screen.findByText("La cuenta pasó a Mesa 5.")).toBeInTheDocument();
+    expect(screen.queryByText(AGREGAMOS)).toBeNull();
+    expect(screen.getAllByTestId("success-notice")).toHaveLength(1);
+  });
+});
+
 describe("la cuenta de una mesa: pedir (F9-RESTO-23)", () => {
   it("busca con el buscador de la caja en la sucursal de la mesa y solo ofrece productos y servicios", async () => {
     const u = userEvent.setup();

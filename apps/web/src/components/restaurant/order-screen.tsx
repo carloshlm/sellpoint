@@ -19,6 +19,7 @@ import { useAuthStore } from "@/stores/auth.store";
 import { OrderActions } from "./order-actions";
 import { OrderChecks } from "./order-checks";
 import { OrderLineItem } from "./order-line";
+import { OrderNoticeProvider, useOrderNotice } from "./order-notice";
 import { OrderRound } from "./order-round";
 import { SplitDialog } from "./split-dialog";
 import { FLOOR_REFRESH_MS } from "./tables-floor";
@@ -69,7 +70,12 @@ export function OrderScreen({ orderId }: { orderId: string }) {
   // panel «Pedir» preguntaría a quién va cada cosa y luego dejaría de hacerlo.
   const settingsReady = !settingsQuery.isPending;
   const useSeats = settingsQuery.data?.useSeats ?? DEFAULT_RESTAURANT_SETTINGS.useSeats;
-  return <OrderView order={orderQuery.data} useSeats={useSeats} settingsReady={settingsReady} />;
+  // Por cuenta: el aviso de una no pasa a la siguiente que se abra.
+  return (
+    <OrderNoticeProvider key={orderId}>
+      <OrderView order={orderQuery.data} useSeats={useSeats} settingsReady={settingsReady} />
+    </OrderNoticeProvider>
+  );
 }
 
 /** El regreso: al salón mientras la cuenta sigue abierta; al historial («Cuentas») si ya no. */
@@ -108,8 +114,9 @@ function OrderView({
     group.lines.some((line) => line.state === "pending"),
   );
   const [splitting, setSplitting] = useState(false);
+  const { notice, show } = useOrderNotice();
   /** Los folios de las cuentas recién pedidas: «Lista para cobrar en caja con el folio …». */
-  const [listos, setListos] = useState<string[]>([]);
+  const listos = notice?.kind === "ready" ? notice.folios : [];
   const folios = new Intl.ListFormat(i18n.language, { type: "conjunction" }).format(listos);
 
   return (
@@ -216,7 +223,7 @@ function OrderView({
           onClose={() => setSplitting(false)}
           onSplit={(nuevos) => {
             setSplitting(false);
-            setListos(nuevos);
+            show({ kind: "ready", folios: nuevos });
           }}
         />
       )}
