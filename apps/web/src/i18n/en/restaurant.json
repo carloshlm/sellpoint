@@ -96,11 +96,38 @@
     }
   },
   "orders": {
-    "title": "Tabs"
+    "title": "Tabs",
+    "intro": "Your tables' tabs, newest first: what was charged and with which sales.",
+    "warehouse": "Store",
+    "table": "Table",
+    "tableAll": "All",
+    "tableInactive": "{{name}} (inactive)",
+    "status": "Status",
+    "statusFilter": {
+      "all": "All",
+      "open": "Open",
+      "closed": "Closed",
+      "canceled": "Canceled"
+    },
+    "columns": {
+      "folio": "Folio",
+      "openedAt": "Opened",
+      "table": "Table",
+      "guests": "Guests",
+      "status": "Status",
+      "charged": "Charged",
+      "sales": "Sales"
+    },
+    "saleCanceled": "Voided",
+    "canceledAmount": "Voided: {{amount}}",
+    "empty": "No tabs match these filters.",
+    "loadFailed": "We couldn't load the tabs.",
+    "loadMore": "Show more tabs"
   },
   "order": {
     "title": "Tab",
     "back": "Back to Tables",
+    "backToOrders": "Back to Tabs",
     "loadFailed": "We couldn't load the tab.",
     "meta": "{{folio}} · {{guests}} · Opened at {{time}}",
     "guests_one": "1 guest",
@@ -124,7 +151,8 @@
     "total": {
       "label": "Estimated total",
       "tax": "Estimated taxes",
-      "legend": "At today's prices. What's charged is what the register receipt says."
+      "legend": "At today's prices. What's charged is what the register receipt says.",
+      "charged": "Total charged"
     },
     "round": {
       "title": "Order",
@@ -249,6 +277,11 @@
     "turnOffBody": "The Restaurant group leaves its menu; no tables or tabs are deleted. Who turned it off, when, and why is recorded.",
     "turnOff": "Turn off",
     "reasonLabel": "Reason for the change",
-    "reasonHint": "Between 3 and 500 characters. It stays in the business's record."
+    "reasonHint": "Between 3 and 500 characters. It stays in the business's record.",
+    "moduleNotEnabled": "This business doesn't have the Restaurant module: it isn't in their plan and hasn't been agreed as an add-on. Add it first in this same row."
+  },
+  "saleAnnotation": {
+    "table": "Table",
+    "check": "Bill"
   }
 }

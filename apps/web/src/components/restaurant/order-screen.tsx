@@ -19,6 +19,7 @@ import { useAuthStore } from "@/stores/auth.store";
 import { OrderActions } from "./order-actions";
 import { OrderChecks } from "./order-checks";
 import { OrderLineItem } from "./order-line";
+import { OrderNoticeProvider, useOrderNotice } from "./order-notice";
 import { OrderRound } from "./order-round";
 import { SplitDialog } from "./split-dialog";
 import { FLOOR_REFRESH_MS } from "./tables-floor";
@@ -38,6 +39,10 @@ import { FLOOR_REFRESH_MS } from "./tables-floor";
  *
  * Se vuelve a pedir cada 10 s, como el salón: otro mesero pudo pedir en la
  * misma cuenta, o la caja cobrar una de sus cuentas a pagar.
+ *
+ * F9-RESTO-28 — una cuenta cerrada o cancelada se abre desde «Cuentas», el
+ * historial: se ve en solo lectura y su enlace de regreso va al historial. En
+ * lugar del estimado dice el «Total cobrado».
  */
 export function OrderScreen({ orderId }: { orderId: string }) {
   const { t } = useTranslation();
@@ -65,17 +70,23 @@ export function OrderScreen({ orderId }: { orderId: string }) {
   // panel «Pedir» preguntaría a quién va cada cosa y luego dejaría de hacerlo.
   const settingsReady = !settingsQuery.isPending;
   const useSeats = settingsQuery.data?.useSeats ?? DEFAULT_RESTAURANT_SETTINGS.useSeats;
-  return <OrderView order={orderQuery.data} useSeats={useSeats} settingsReady={settingsReady} />;
+  // Por cuenta: el aviso de una no pasa a la siguiente que se abra.
+  return (
+    <OrderNoticeProvider key={orderId}>
+      <OrderView order={orderQuery.data} useSeats={useSeats} settingsReady={settingsReady} />
+    </OrderNoticeProvider>
+  );
 }
 
-function VolverAMesas() {
+/** El regreso: al salón mientras la cuenta sigue abierta; al historial («Cuentas») si ya no. */
+function VolverAMesas({ toOrders = false }: { toOrders?: boolean }) {
   const { t } = useTranslation();
   return (
     <Link
-      to="/restaurant/tables"
+      to={toOrders ? "/restaurant/orders" : "/restaurant/tables"}
       className="text-primary text-sm underline-offset-4 hover:underline"
     >
-      {t("restaurant.order.back")}
+      {t(toOrders ? "restaurant.order.backToOrders" : "restaurant.order.back")}
     </Link>
   );
 }
@@ -103,14 +114,15 @@ function OrderView({
     group.lines.some((line) => line.state === "pending"),
   );
   const [splitting, setSplitting] = useState(false);
+  const { notice, show } = useOrderNotice();
   /** Los folios de las cuentas recién pedidas: «Lista para cobrar en caja con el folio …». */
-  const [listos, setListos] = useState<string[]>([]);
+  const listos = notice?.kind === "ready" ? notice.folios : [];
   const folios = new Intl.ListFormat(i18n.language, { type: "conjunction" }).format(listos);
 
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-col gap-1">
-        <VolverAMesas />
+        <VolverAMesas toOrders={!abierta} />
         <div className="flex flex-wrap items-center gap-2">
           <h1 className="font-semibold text-xl">{order.table.name}</h1>
           {!abierta && (
@@ -161,17 +173,22 @@ function OrderView({
             <p className="text-muted-foreground text-sm">{t("restaurant.order.empty")}</p>
           )}
 
+          {/* Abierta, lo que falta cobrar con los precios de hoy; cerrada o
+              cancelada ya no falta nada, y el estimado diría «$0.00» con una
+              leyenda que engaña (QA, 2026-11-28): dice lo cobrado. */}
           <div
             data-testid="restaurant-order-total"
             className="flex flex-col gap-1 rounded-lg border bg-card p-4"
           >
             <div className="flex items-baseline justify-between gap-3">
-              <span className="font-medium">{t("restaurant.order.total.label")}</span>
+              <span className="font-medium">
+                {t(abierta ? "restaurant.order.total.label" : "restaurant.order.total.charged")}
+              </span>
               <span className="font-semibold text-lg tabular-nums">
-                <Money value={order.estimatedTotal} />
+                <Money value={abierta ? order.estimatedTotal : cobradoDe(order)} />
               </span>
             </div>
-            {order.taxMode === "excluded" && (
+            {abierta && order.taxMode === "excluded" && (
               <div className="flex items-baseline justify-between gap-3 text-sm">
                 <span className="text-muted-foreground">{t("restaurant.order.total.tax")}</span>
                 <span className="tabular-nums">
@@ -179,7 +196,9 @@ function OrderView({
                 </span>
               </div>
             )}
-            <p className="text-muted-foreground text-xs">{t("restaurant.order.total.legend")}</p>
+            {abierta && (
+              <p className="text-muted-foreground text-xs">{t("restaurant.order.total.legend")}</p>
+            )}
           </div>
 
           {canAttend && hayPendientes && (
@@ -204,12 +223,24 @@ function OrderView({
           onClose={() => setSplitting(false)}
           onSplit={(nuevos) => {
             setSplitting(false);
-            setListos(nuevos);
+            show({ kind: "ready", folios: nuevos });
           }}
         />
       )}
     </div>
   );
+}
+
+/**
+ * Lo cobrado de una cuenta: la suma de sus cuentas a pagar ya cobradas, las
+ * mismas que la lista de arriba marca «Cobrada» con su total. Se suma en
+ * centavos: los totales llegan como decimal en texto.
+ */
+function cobradoDe(order: RestaurantOrderDetail): number {
+  const centavos = order.checks
+    .filter((check) => check.status === "charged")
+    .reduce((suma, check) => suma + Math.round(Number(check.total) * 100), 0);
+  return centavos / 100;
 }
 
 /** Los renglones de una persona, o los de compartir, con lo que suman. */

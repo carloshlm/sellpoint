@@ -1,6 +1,8 @@
 import type {
   RestaurantOrderDetail,
   RestaurantOrderLineUpdate,
+  RestaurantOrderList,
+  RestaurantOrderListStatus,
   RestaurantOrderMoveInput,
   RestaurantOrderRoundInput,
   RestaurantReasonInput,
@@ -30,6 +32,8 @@ import { getTicketWidthPreference, type TicketWidth } from "@/lib/ticket-width";
 export type {
   RestaurantOrderDetail,
   RestaurantOrderLineUpdate,
+  RestaurantOrderList,
+  RestaurantOrderListStatus,
   RestaurantOrderMoveInput,
   RestaurantOrderRoundInput,
   RestaurantReasonInput,
@@ -135,6 +139,31 @@ export async function openRestaurantOrder(
   input: OpenRestaurantOrderInput,
 ): Promise<RestaurantOrderOpened> {
   const { data } = await api.post<RestaurantOrderOpened>("/restaurant/orders", input);
+  return data;
+}
+
+/**
+ * F9-RESTO-28 — los filtros de «Cuentas», el historial. Solo viaja lo que
+ * tiene valor: un `from: ""` haría que el API rechace la consulta por formato.
+ */
+export interface ListRestaurantOrdersParams {
+  /** Uno de los estados o `all`; sin él, el API devuelve solo las abiertas. */
+  status?: RestaurantOrderListStatus;
+  /** Sin él, todas las sucursales del alcance del usuario. */
+  warehouseId?: string;
+  tableId?: string;
+  /** Días del calendario del negocio (`YYYY-MM-DD`) sobre la hora en que se abrió la cuenta. */
+  from?: string;
+  to?: string;
+  /** La página siguiente empieza después de esta cuenta (`nextCursor` de la anterior). */
+  cursor?: string;
+}
+
+/** Una página de cuentas, de la más reciente a la más vieja, con las ventas que cobraron cada una. */
+export async function listRestaurantOrders(
+  params: ListRestaurantOrdersParams,
+): Promise<RestaurantOrderList> {
+  const { data } = await api.get<RestaurantOrderList>("/restaurant/orders", { params });
   return data;
 }
 

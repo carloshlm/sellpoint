@@ -123,6 +123,15 @@ export const RESTAURANT: Screen[] = [
     target: (page) => [page.getByRole("dialog")],
   },
   {
+    id: "restaurant-orders",
+    chapter: "08-restaurant/35-tables-and-bills.md",
+    as: "owner",
+    path: "/restaurant/orders",
+    // El historial de la Sucursal Centro: la cuenta abierta de la Mesa 3.
+    prepare: centro,
+    target: (page) => [title(page, "Cuentas"), page.getByRole("table")],
+  },
+  {
     id: "restaurant-setup",
     chapter: "08-restaurant/35-tables-and-bills.md",
     as: "owner",

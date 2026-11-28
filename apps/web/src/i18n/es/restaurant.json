@@ -96,11 +96,38 @@
     }
   },
   "orders": {
-    "title": "Cuentas"
+    "title": "Cuentas",
+    "intro": "Las cuentas de las mesas, de la más reciente a la más vieja: lo que se cobró y con qué ventas.",
+    "warehouse": "Sucursal",
+    "table": "Mesa",
+    "tableAll": "Todas",
+    "tableInactive": "{{name}} (inactiva)",
+    "status": "Estado",
+    "statusFilter": {
+      "all": "Todas",
+      "open": "Abiertas",
+      "closed": "Cerradas",
+      "canceled": "Canceladas"
+    },
+    "columns": {
+      "folio": "Folio",
+      "openedAt": "Abierta",
+      "table": "Mesa",
+      "guests": "Comensales",
+      "status": "Estado",
+      "charged": "Cobrado",
+      "sales": "Ventas"
+    },
+    "saleCanceled": "Anulada",
+    "canceledAmount": "Anulado: {{amount}}",
+    "empty": "No hay cuentas con estos filtros.",
+    "loadFailed": "No pudimos cargar las cuentas.",
+    "loadMore": "Ver más cuentas"
   },
   "order": {
     "title": "Cuenta",
     "back": "Volver a Mesas",
+    "backToOrders": "Volver a Cuentas",
     "loadFailed": "No pudimos cargar la cuenta.",
     "meta": "{{folio}} · {{guests}} · Abierta a las {{time}}",
     "guests_one": "1 persona",
@@ -124,7 +151,8 @@
     "total": {
       "label": "Total estimado",
       "tax": "Impuestos estimados",
-      "legend": "Con los precios de hoy. Lo que se cobra es lo que diga el ticket de la caja."
+      "legend": "Con los precios de hoy. Lo que se cobra es lo que diga el ticket de la caja.",
+      "charged": "Total cobrado"
     },
     "round": {
       "title": "Pedir",
@@ -249,6 +277,11 @@
     "turnOffBody": "El grupo Restaurante sale de su menú; no se borra ninguna mesa ni cuenta. Queda registrado quién lo apagó, cuándo y por qué.",
     "turnOff": "Apagar",
     "reasonLabel": "Motivo del cambio",
-    "reasonHint": "Entre 3 y 500 caracteres. Queda en el rastro del negocio."
+    "reasonHint": "Entre 3 y 500 caracteres. Queda en el rastro del negocio.",
+    "moduleNotEnabled": "Este negocio no tiene el módulo Restaurante: no viene en su plan ni lo tiene pactado. Páctalo primero en esta misma fila."
+  },
+  "saleAnnotation": {
+    "table": "Mesa",
+    "check": "Cuenta"
   }
 }

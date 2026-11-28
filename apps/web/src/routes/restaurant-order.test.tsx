@@ -12,6 +12,7 @@ import { routeTree } from "@/routeTree.gen";
 import { useAuthStore } from "@/stores/auth.store";
 import { buildAuthUser } from "@/test/auth-fixture";
 import {
+  buildCheck,
   buildOrderDetail,
   buildOrderLine,
   buildSeatGroup,
@@ -206,6 +207,81 @@ describe("la cuenta de una mesa: ver (F9-RESTO-23)", () => {
   });
 });
 
+/**
+ * QA del restaurante (2026-11-28): «Agregamos 1 renglón a la cuenta.» seguía
+ * a la vista después de corregir y de anular. El aviso verde de la cuenta es
+ * UNO, el de lo último que salió bien: la siguiente acción lo reemplaza con
+ * el suyo o, si no tiene, lo quita.
+ */
+describe("el aviso de éxito dura hasta la siguiente acción", () => {
+  const AGREGAMOS = "Agregamos 1 renglón a la cuenta.";
+
+  async function conRondaAgregada(u: ReturnType<typeof userEvent.setup>) {
+    await renderCuenta();
+    await agregar(u, "moll", /Molletes con queso/);
+    await u.click(within(panelPedir()).getByRole("button", { name: "Agregar a la cuenta" }));
+    expect(await screen.findByText(AGREGAMOS)).toBeInTheDocument();
+  }
+
+  it("corregir un renglón quita «Agregamos…»", async () => {
+    const u = userEvent.setup();
+    mocked.updateRestaurantOrderLine.mockResolvedValue(buildOrderDetail());
+    await conRondaAgregada(u);
+
+    await u.click(within(renglon("l1")).getByRole("button", { name: "Corregir" }));
+    const form = within(screen.getByRole("form", { name: /^Corregir/ }));
+    await u.click(form.getByRole("button", { name: "Uno más" }));
+    await u.click(form.getByRole("button", { name: "Guardar" }));
+
+    await waitFor(() => expect(mocked.updateRestaurantOrderLine).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(screen.queryByText(AGREGAMOS)).toBeNull());
+    expect(screen.queryByTestId("success-notice")).toBeNull();
+  });
+
+  it("anular un renglón quita «Agregamos…»", async () => {
+    const u = userEvent.setup();
+    mocked.voidRestaurantOrderLine.mockResolvedValue(buildOrderDetail());
+    await conRondaAgregada(u);
+
+    await u.click(within(renglon("l1")).getByRole("button", { name: "Anular" }));
+    const dialogo = within(screen.getByRole("alertdialog", { name: /^Anular/ }));
+    await u.type(dialogo.getByLabelText("Motivo"), "Se equivocó de platillo");
+    await u.click(dialogo.getByRole("button", { name: "Anular renglón" }));
+
+    await waitFor(() => expect(mocked.voidRestaurantOrderLine).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(screen.queryByText(AGREGAMOS)).toBeNull());
+    expect(screen.queryByTestId("success-notice")).toBeNull();
+  });
+
+  it("cambiar de mesa lo reemplaza: queda solo «La cuenta pasó a Mesa 5.»", async () => {
+    const u = userEvent.setup();
+    mocked.listRestaurantTables.mockResolvedValue([
+      {
+        id: "t5",
+        warehouseId: "w1",
+        name: "Mesa 5",
+        seats: 6,
+        sortOrder: 50,
+        isActive: true,
+        state: "free",
+        order: null,
+      },
+    ]);
+    mocked.moveRestaurantOrder.mockResolvedValue(
+      buildOrderDetail({ table: { id: "t5", name: "Mesa 5" } }),
+    );
+    await conRondaAgregada(u);
+
+    await u.click(screen.getByRole("button", { name: "Cambiar de mesa" }));
+    const dialogo = within(await screen.findByRole("dialog", { name: "Cambiar de mesa" }));
+    await u.click(await dialogo.findByRole("button", { name: /Mesa 5/ }));
+
+    expect(await screen.findByText("La cuenta pasó a Mesa 5.")).toBeInTheDocument();
+    expect(screen.queryByText(AGREGAMOS)).toBeNull();
+    expect(screen.getAllByTestId("success-notice")).toHaveLength(1);
+  });
+});
+
 describe("la cuenta de una mesa: pedir (F9-RESTO-23)", () => {
   it("busca con el buscador de la caja en la sucursal de la mesa y solo ofrece productos y servicios", async () => {
     const u = userEvent.setup();
@@ -329,5 +405,81 @@ describe("la cuenta de una mesa: pedir (F9-RESTO-23)", () => {
 
     expect(screen.getByText("Cerrada")).toBeInTheDocument();
     expect(screen.queryByRole("region", { name: "Pedir" })).toBeNull();
+  });
+
+  /**
+   * QA del restaurante (2026-11-28): la cuenta cerrada decía «Total estimado
+   * $0.00» con «Con los precios de hoy…»: ya no falta cobrar nada y el estimado
+   * engaña. Cerrada o cancelada, dice lo cobrado, la suma de sus cuentas
+   * cobradas, con su propia etiqueta y sin la leyenda del estimado.
+   */
+  it("una cuenta cerrada dice lo cobrado, no el total estimado ni su leyenda", async () => {
+    mocked.getRestaurantOrder.mockResolvedValue(
+      buildOrderDetail({
+        status: "closed",
+        closedAt: "2026-11-28T19:30:00.000Z",
+        taxMode: "excluded",
+        seats: [
+          buildSeatGroup(
+            1,
+            [buildOrderLine({ state: "charged", checkId: "c1", estimatedTotal: null })],
+            "0.00",
+          ),
+        ],
+        checks: [
+          buildCheck({ id: "c1", folio: "COT-000101", status: "charged", total: "130.00" }),
+          buildCheck({
+            id: "c2",
+            checkNo: 2,
+            folio: "COT-000102",
+            status: "charged",
+            total: "49.50",
+          }),
+          buildCheck({
+            id: "c0",
+            checkNo: 2,
+            folio: "COT-000099",
+            status: "canceled",
+            total: "49.50",
+          }),
+        ],
+        estimatedTotal: "0.00",
+        estimatedTaxTotal: "0.00",
+      }),
+    );
+    await renderCuenta();
+
+    const total = screen.getByTestId("restaurant-order-total");
+    expect(within(total).getByText("Total cobrado")).toBeInTheDocument();
+    expect(within(total).getByText("$179.50")).toBeInTheDocument();
+    expect(total).not.toHaveTextContent("estimado");
+    expect(total).not.toHaveTextContent("Con los precios de hoy");
+    expect(total).not.toHaveTextContent("$0.00");
+  });
+
+  it("una cuenta cancelada dice que no se cobró nada", async () => {
+    mocked.getRestaurantOrder.mockResolvedValue(
+      buildOrderDetail({
+        status: "canceled",
+        canceledAt: "2026-11-28T19:00:00.000Z",
+        cancelReason: "Se fueron sin pedir",
+      }),
+    );
+    await renderCuenta();
+
+    const total = screen.getByTestId("restaurant-order-total");
+    expect(within(total).getByText("Total cobrado")).toBeInTheDocument();
+    expect(within(total).getByText("$0.00")).toBeInTheDocument();
+    expect(total).not.toHaveTextContent("Con los precios de hoy");
+  });
+
+  it("una cuenta abierta regresa al salón, no al historial (F9-RESTO-28)", async () => {
+    await renderCuenta();
+
+    expect(screen.getByRole("link", { name: "Volver a Mesas" })).toHaveAttribute(
+      "href",
+      "/restaurant/tables",
+    );
+    expect(screen.queryByRole("link", { name: "Volver a Cuentas" })).toBeNull();
   });
 });

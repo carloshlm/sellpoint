@@ -387,6 +387,79 @@ describe("las cuentas por cobrar (F9-RESTO-25)", () => {
     expect(mocked.printRestaurantCheck).toHaveBeenCalledWith("c2", "COT-000102");
   });
 
+  /**
+   * QA del restaurante (2026-11-28): tras «Rehacer», el aviso seguía diciendo
+   * «folios COT-000003, COT-000004 y COT-000005», con el 5 ya anulado. Rehacer
+   * es la siguiente acción: el aviso se quita.
+   */
+  it("«Rehacer» quita el aviso «Listas para cobrar…»: ya no nombra un folio anulado", async () => {
+    const u = userEvent.setup();
+    mocked.splitRestaurantOrder.mockResolvedValue(
+      buildOrderDetail({
+        checks: [
+          buildCheck({ id: "c1", folio: "COT-000101" }),
+          buildCheck({ id: "c2", checkNo: 2, folio: "COT-000102" }),
+        ],
+      }),
+    );
+    mocked.undoRestaurantCheck.mockResolvedValue(
+      buildOrderDetail({
+        checks: [
+          buildCheck({ id: "c1", folio: "COT-000101" }),
+          buildCheck({ id: "c2", checkNo: 2, folio: "COT-000102", status: "canceled" }),
+        ],
+      }),
+    );
+    await renderCuenta();
+
+    const d = await abrirDivision(u);
+    await u.click(d.getByRole("button", { name: "Una sola cuenta" }));
+    await u.click(d.getByRole("button", { name: "Pedir la cuenta" }));
+    expect(
+      await screen.findByText("Listas para cobrar en caja con los folios COT-000101 y COT-000102."),
+    ).toBeInTheDocument();
+
+    await u.click(
+      within(screen.getByTestId("restaurant-check-c2")).getByRole("button", { name: "Rehacer" }),
+    );
+
+    await waitFor(() => expect(mocked.undoRestaurantCheck).toHaveBeenCalledWith("o-1", "c2"));
+    await waitFor(() => expect(screen.queryByTestId("restaurant-check-c2")).toBeNull());
+    expect(screen.queryByText(/para cobrar en caja con/)).toBeNull();
+    expect(screen.queryByText(/COT-000102/)).toBeNull();
+  });
+
+  it("cancelar la cuenta quita el aviso: sus cuentas por cobrar se cancelaron con ella", async () => {
+    const u = userEvent.setup();
+    mocked.cancelRestaurantOrder.mockResolvedValue(
+      buildOrderDetail({
+        status: "canceled",
+        canceledAt: "2026-11-28T19:00:00.000Z",
+        cancelReason: "Se fueron sin pagar",
+        checks: [buildCheck({ id: "c9", folio: "COT-000109", status: "canceled" })],
+      }),
+    );
+    await renderCuenta();
+
+    const d = await abrirDivision(u);
+    await u.click(d.getByRole("button", { name: "Una sola cuenta" }));
+    await u.click(d.getByRole("button", { name: "Pedir la cuenta" }));
+    expect(
+      await screen.findByText("Lista para cobrar en caja con el folio COT-000109."),
+    ).toBeInTheDocument();
+
+    await u.click(screen.getByRole("button", { name: "Cancelar cuenta" }));
+    const confirmacion = within(
+      screen.getByRole("alertdialog", { name: "Cancelar la cuenta de Mesa 3" }),
+    );
+    await u.type(confirmacion.getByLabelText("Motivo"), "Se fueron sin pagar");
+    await u.click(confirmacion.getByRole("button", { name: "Cancelar cuenta" }));
+
+    expect(await screen.findByText("Cancelada")).toBeInTheDocument();
+    expect(screen.queryByText(/para cobrar en caja con/)).toBeNull();
+    expect(screen.queryByTestId("success-notice")).toBeNull();
+  });
+
   it("«Rehacer» manda borrar esa cuenta; si ya se cobró (409), su mensaje se ve en ella", async () => {
     const u = userEvent.setup();
     const cobrada: ApiError = {

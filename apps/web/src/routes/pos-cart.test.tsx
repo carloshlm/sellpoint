@@ -1022,6 +1022,32 @@ describe("Cobrar (F4-UI-01 / F4-UI-02)", () => {
       ).toEqual(["Turno 7", "Turno 8"]);
     });
 
+    /**
+     * QA del restaurante (2026-11-28): la franja decía «restaurant.saleAnnotation.table 3».
+     * La anotación de cualquier módulo se traduce con el catálogo del web,
+     * no solo la de Recepción.
+     */
+    it("la anotación del restaurante sale traducida: «Mesa 3», no la clave", async () => {
+      mocked.createSale.mockResolvedValue({
+        ...venta(),
+        annotations: [
+          {
+            sourceModule: "restaurant",
+            labelKey: "restaurant.saleAnnotation.table",
+            value: "3",
+            emphasis: true,
+          },
+        ],
+      });
+      await conCarrito();
+      await userEvent.click(screen.getByRole("button", { name: "Transferencia" }));
+      await userEvent.click(screen.getByRole("button", { name: "Cobrar" }));
+
+      const aviso = await screen.findByTestId("sale-done");
+      expect(within(aviso).getByTestId("sale-annotation")).toHaveTextContent(/^Mesa 3$/);
+      expect(aviso).not.toHaveTextContent("saleAnnotation");
+    });
+
     it("una anotación NO enfática no sale en la franja: va solo en el papel", async () => {
       mocked.createSale.mockResolvedValue({
         ...venta(),

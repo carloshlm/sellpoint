@@ -26,6 +26,11 @@ const MOTIVO_MAX = 500;
  * molde de las demás acciones del backoffice (desactivar un negocio). El
  * rechazo del API se cuenta dentro del diálogo y el interruptor se queda como
  * estaba.
+ *
+ * El 409 `billing.module_not_enabled` (el negocio ya no tiene el módulo, p. ej.
+ * le quitaron el pacto en otra pestaña) trae el texto escrito para el DUEÑO
+ * («Escríbenos para activarlo»); al administrador se le dice lo suyo: pactarlo
+ * primero en la fila del módulo. Cualquier otro rechazo, su mensaje tal cual.
  */
 export function RestaurantSwitch({
   tenantId,
@@ -95,7 +100,12 @@ export function RestaurantSwitch({
                   setEncendido(resultado.usesRestaurant);
                   cerrar();
                 },
-                onError: (apiError) => setError(apiError.message || t("common.errors.server")),
+                onError: (apiError) =>
+                  setError(
+                    apiError.code === "billing.module_not_enabled"
+                      ? k("moduleNotEnabled")
+                      : apiError.message || t("common.errors.server"),
+                  ),
               },
             );
           }}

@@ -1,8 +1,10 @@
+import { MODULE_KEYS } from "@sellpoint/shared";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { createMemoryHistory, createRouter, RouterProvider } from "@tanstack/react-router";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { I18nextProvider } from "react-i18next";
+import esCommon from "@/i18n/es/common.json";
 import type { AuthUser } from "@/stores/auth.store";
 import { useAuthStore } from "@/stores/auth.store";
 import { useCartStore } from "@/stores/cart.store";
@@ -118,6 +120,9 @@ const cotizacion = (overrides: Partial<posApi.QuoteRow> = {}): posApi.QuoteRow =
   ...overrides,
 });
 
+/** El renglón de la lista con ese folio. */
+const filaDe = (folio: string) => screen.getByText(folio).closest("tr") as HTMLElement;
+
 const paraVender = (overrides: Partial<posApi.QuoteForSale> = {}): posApi.QuoteForSale => ({
   id: "quote-1",
   folio: "COT-000001",
@@ -195,8 +200,40 @@ describe("Cotización (F4-QUOTE-03 / F4-QUOTE-04)", () => {
     });
     await renderRuta("/pos/quotes", ["pos:quote"]);
     await screen.findByText("COT-000002");
-    expect(screen.getByText("Consultorio")).toBeInTheDocument();
-    expect(screen.getAllByText("Consultorio")).toHaveLength(1);
+    expect(filaDe("COT-000001")).toHaveTextContent("Consultorio Médico");
+    expect(screen.getAllByText("Consultorio Médico")).toHaveLength(1);
+  });
+
+  /**
+   * QA del restaurante (2026-11-28): con «De un módulo», la del restaurante
+   * decía «restaurant», en inglés y crudo. El nombre sale del mismo catálogo
+   * que el menú y el backoffice, para TODO módulo: la caja no sabe de módulos
+   * (ley 16) y no lleva una lista propia que se quede atrás.
+   */
+  it("cada módulo se nombra como en el menú, nunca con su clave: «Restaurante», no «restaurant»", async () => {
+    mocked.listQuotes.mockResolvedValue({
+      rows: MODULE_KEYS.map((key, i) =>
+        cotizacion({ id: `q-${key}`, folio: `COT-00010${i}`, sourceModule: key }),
+      ),
+      total: MODULE_KEYS.length,
+      page: 1,
+      pageSize: 20,
+    });
+    await renderRuta("/pos/quotes", ["pos:quote"]);
+    await screen.findByText("COT-000100");
+
+    const nombres = MODULE_KEYS.map(
+      (_key, i) => filaDe(`COT-00010${i}`).querySelector("td")?.textContent ?? "",
+    );
+    expect(nombres).toEqual(
+      MODULE_KEYS.map((key, i) => `COT-00010${i}${esCommon.layout.nav.modules[key].group}`),
+    );
+    expect(filaDe(`COT-00010${MODULE_KEYS.indexOf("restaurant")}`)).toHaveTextContent(
+      "Restaurante",
+    );
+    for (const key of MODULE_KEYS) {
+      expect(screen.queryByText(key, { exact: true })).toBeNull();
+    }
   });
 
   describe("la paginación (2026-08-25)", () => {
@@ -1001,7 +1038,7 @@ describe("Cotizaciones: el origen (F9-RESTO-29)", () => {
     // El filtro sigue en «Del mostrador»: la caja no esconde lo que el API
     // encontró por folio, porque el API ya buscó en todas.
     expect(await screen.findByText("COT-000123")).toBeInTheDocument();
-    expect(screen.getByText("Consultorio")).toBeInTheDocument();
+    expect(filaDe("COT-000123")).toHaveTextContent("Consultorio Médico");
     expect(screen.getByLabelText("Origen")).toHaveValue("direct");
   });
 });

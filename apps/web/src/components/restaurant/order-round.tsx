@@ -20,6 +20,7 @@ import type { LookupPresentation, LookupProductItem, LookupServiceItem } from "@
 import { useLookup } from "@/lib/pos/hooks";
 import { useAddRestaurantRound } from "@/lib/restaurant/hooks";
 import { useDebouncedValue } from "@/lib/use-debounced-value";
+import { useOrderNotice } from "./order-notice";
 
 /** Lo mismo que espera el buscador de la caja a que se deje de teclear. */
 const ESPERA_BUSQUEDA_MS = 300;
@@ -105,7 +106,8 @@ export function OrderRound({
   const [paraQuien, setParaQuien] = useState<number | null>(useSeats ? 1 : null);
   const [borradores, setBorradores] = useState<Borrador[]>([]);
   const [invalidos, setInvalidos] = useState<Set<string>>(new Set());
-  const [agregados, setAgregados] = useState<number | null>(null);
+  const { notice, show, clear } = useOrderNotice();
+  const agregados = notice?.kind === "round" ? notice.count : null;
 
   const busqueda = useDebouncedValue(texto, ESPERA_BUSQUEDA_MS);
   const termino = texto.trim() === "" ? "" : busqueda;
@@ -120,7 +122,7 @@ export function OrderRound({
     if (lleno) return;
     setBorradores((previos) => [...previos, borradorDe(item, paraQuien)]);
     setTexto("");
-    setAgregados(null);
+    clear("round");
     addRound.reset();
   };
 
@@ -161,7 +163,7 @@ export function OrderRound({
       { lines },
       {
         onSuccess: () => {
-          setAgregados(lines.length);
+          show({ kind: "round", count: lines.length });
           setBorradores([]);
         },
       },

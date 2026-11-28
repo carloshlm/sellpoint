@@ -10,6 +10,7 @@ import { usePermissions } from "@/lib/auth/permissions";
 import { posFolioLink } from "@/lib/pos/folio-link";
 import { printRestaurantCheck } from "@/lib/restaurant/api";
 import { useUndoRestaurantCheck } from "@/lib/restaurant/hooks";
+import { useOrderNotice } from "./order-notice";
 
 /**
  * F9-RESTO-25 — las cuentas por cobrar de la mesa: cada una es una cotización
@@ -70,6 +71,7 @@ function CheckRow({
   const { t } = useTranslation();
   const { has } = usePermissions();
   const undo = useUndoRestaurantCheck(orderId);
+  const { clear } = useOrderNotice();
   const [printFailed, setPrintFailed] = useState(false);
   const pendiente = check.status === "pending";
   const numero =
@@ -118,7 +120,9 @@ function CheckRow({
               variant="ghost"
               className="text-warning hover:text-warning"
               disabled={undo.isPending}
-              onClick={() => undo.mutate(check.id)}
+              // Rehacer es la siguiente acción: el aviso «Lista para cobrar…»
+              // nombraría el folio que se acaba de cancelar.
+              onClick={() => undo.mutate(check.id, { onSuccess: () => clear() })}
             >
               {t("restaurant.order.checks.undo")}
             </Button>

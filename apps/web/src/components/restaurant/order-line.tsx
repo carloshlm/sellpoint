@@ -18,6 +18,7 @@ import { RowAction } from "@/components/ui/row-action";
 import { apiErrorMessage } from "@/lib/api-error-message";
 import { useUpdateRestaurantLine, useVoidRestaurantLine } from "@/lib/restaurant/hooks";
 import { cn } from "@/lib/utils";
+import { useOrderNotice } from "./order-notice";
 import { cantidadValida, QuantityStepper } from "./order-round";
 
 /** Hasta cuántos decimales se lee una cantidad: «2», «0.25». */
@@ -142,6 +143,7 @@ function LineEditForm({
 }) {
   const { t } = useTranslation();
   const update = useUpdateRestaurantLine(orderId);
+  const { clear } = useOrderNotice();
   const [quantity, setQuantity] = useState(
     formatQuantityWithDecimals(line.quantity, DECIMALES_DE_CANTIDAD),
   );
@@ -167,7 +169,15 @@ function LineEditForm({
       onDone();
       return;
     }
-    update.mutate({ lineId: line.id, input }, { onSuccess: onDone });
+    update.mutate(
+      { lineId: line.id, input },
+      {
+        onSuccess: () => {
+          clear();
+          onDone();
+        },
+      },
+    );
   };
 
   return (
@@ -239,6 +249,7 @@ function VoidLineConfirm({
 }) {
   const { t } = useTranslation();
   const voidLine = useVoidRestaurantLine(orderId);
+  const { clear } = useOrderNotice();
   const [reason, setReason] = useState("");
   return (
     <ConfirmDialog
@@ -256,7 +267,12 @@ function VoidLineConfirm({
       onConfirm={() =>
         voidLine.mutate(
           { lineId: line.id, input: { reason: reason.trim() } },
-          { onSuccess: onDone },
+          {
+            onSuccess: () => {
+              clear();
+              onDone();
+            },
+          },
         )
       }
       onCancel={onDone}

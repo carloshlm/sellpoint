@@ -1,4 +1,4 @@
-import { MODULE_KEYS, type ModuleKey, type PlanFeatures } from "@sellpoint/shared";
+import { MODULE_KEYS, type ModuleKey, moduleKeySchema, type PlanFeatures } from "@sellpoint/shared";
 import {
   ClipboardList,
   ConciergeBell,
@@ -203,6 +203,19 @@ export const MODULE_NAV: Record<ModuleKey, ModuleNavGroup> = {
     ],
   },
 };
+
+/**
+ * El NOMBRE de un módulo para quien no sabe de módulos: la clave del nombre de
+ * su grupo de menú, el mismo que dicen el menú, el backoffice y el modal de
+ * planes. La caja lo usa para decir de dónde vino una cotización (QA del
+ * restaurante, 2026-11-28: decía «restaurant», crudo); recibe la clave como
+ * texto porque así la guarda la cotización, sin importar ningún módulo (ley
+ * 16). `null` si no es la clave de un módulo que el web conozca.
+ */
+export function moduleNameKey(key: string): string | null {
+  const parsed = moduleKeySchema.safeParse(key);
+  return parsed.success ? MODULE_NAV[parsed.data].labelKey : null;
+}
 
 /** Las entradas en el orden del catálogo, para iterarlas en el layout. */
 export const MODULE_NAV_ENTRIES: [ModuleKey, ModuleNavGroup][] = MODULE_KEYS.map((key) => [
