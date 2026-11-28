@@ -276,6 +276,7 @@
     "turnOffBody": "The Restaurant group leaves its menu; no tables or tabs are deleted. Who turned it off, when, and why is recorded.",
     "turnOff": "Turn off",
     "reasonLabel": "Reason for the change",
-    "reasonHint": "Between 3 and 500 characters. It stays in the business's record."
+    "reasonHint": "Between 3 and 500 characters. It stays in the business's record.",
+    "moduleNotEnabled": "This business doesn't have the Restaurant module: it isn't in their plan and hasn't been agreed as an add-on. Add it first in this same row."
   }
 }

@@ -651,14 +651,10 @@ describe("las mesas encendidas desde el backoffice (F9-RESTO-34)", () => {
     await waitFor(() => expect(interruptor).not.toBeChecked());
   });
 
-  it("el rechazo del API se ve dentro del diálogo y el interruptor queda como estaba", async () => {
+  /** Toca el interruptor, escribe el motivo y confirma: el rechazo queda en el diálogo. */
+  async function encenderConRechazo(rechazo: Error) {
     mockedOverview.mockResolvedValue(ferreteria);
-    mockedSwitch.mockRejectedValue(
-      Object.assign(new Error("Este negocio no tiene el módulo Restaurante."), {
-        status: 409,
-        code: "billing.module_not_enabled",
-      }),
-    );
+    mockedSwitch.mockRejectedValue(rechazo);
     await renderEn("/admin/tenants/t1?tab=plan");
     const user = userEvent.setup();
     const fila = await screen.findByTestId("module-restaurant");
@@ -666,10 +662,39 @@ describe("las mesas encendidas desde el backoffice (F9-RESTO-34)", () => {
     const dialogo = screen.getByRole("alertdialog", { name: "Encender las mesas y cuentas" });
     await user.type(within(dialogo).getByLabelText("Motivo del cambio"), "prueba");
     await user.click(within(dialogo).getByRole("button", { name: "Encender" }));
+    return { fila, dialogo };
+  }
+
+  it("el rechazo del API se ve dentro del diálogo y el interruptor queda como estaba", async () => {
+    const { fila, dialogo } = await encenderConRechazo(
+      Object.assign(new Error("Escribe el motivo del cambio."), {
+        statusCode: 400,
+        code: "billing.invalid_body",
+      }),
+    );
 
     expect(await within(dialogo).findByRole("alert")).toHaveTextContent(
-      "Este negocio no tiene el módulo Restaurante.",
+      "Escribe el motivo del cambio.",
     );
+    expect(
+      within(fila).getByRole("checkbox", { name: "Encendido para este negocio" }),
+    ).not.toBeChecked();
+  });
+
+  it("sin el módulo, el 409 le habla al administrador: pactarlo primero en la fila", async () => {
+    // El texto del API es el del dueño («Escríbenos para activarlo»): aquí no sirve.
+    const { fila, dialogo } = await encenderConRechazo(
+      Object.assign(
+        new Error("Este módulo no está activo en tu negocio. Escríbenos para activarlo."),
+        { statusCode: 409, code: "billing.module_not_enabled" },
+      ),
+    );
+
+    const aviso = await within(dialogo).findByRole("alert");
+    expect(aviso).toHaveTextContent(
+      "Este negocio no tiene el módulo Restaurante: no viene en su plan ni lo tiene pactado. Páctalo primero en esta misma fila.",
+    );
+    expect(aviso).not.toHaveTextContent("Escríbenos");
     expect(
       within(fila).getByRole("checkbox", { name: "Encendido para este negocio" }),
     ).not.toBeChecked();

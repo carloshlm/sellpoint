@@ -2258,8 +2258,11 @@ módulos**, la fila **Restaurante** de un negocio que tiene el módulo (por su p
 pactado) gana la casilla **Encendido para este negocio**: tocarla abre el diálogo del
 motivo (3 a 500 caracteres, como desactivar un negocio) y «Encender» / «Apagar» manda
 `PATCH /admin/billing/tenants/:tenantId/modules/restaurant/switch { on, reason }`
-(responde `{ usesRestaurant }`; 409 `billing.module_not_enabled` sin el módulo, su mensaje
-dentro del diálogo). No mira el tipo de negocio; si el tipo no tiene el rasgo
+(responde `{ usesRestaurant }`). El rechazo se lee dentro del diálogo: el 409
+`billing.module_not_enabled` (sin el módulo) con un texto propio del web para el
+administrador, «Este negocio no tiene el módulo Restaurante: no viene en su plan ni lo
+tiene pactado. Páctalo primero en esta misma fila.» (`restaurant.admin.moduleNotEnabled`;
+el del API está escrito para el dueño), y cualquier otro con su mensaje. No mira el tipo de negocio; si el tipo no tiene el rasgo
 `tableService`, la fila avisa «Su tipo de negocio no ofrece mesas en Mi perfil; puedes
 encenderlas aquí». El estado sale de `TenantOverview.tenant.usesRestaurant`.
 
