@@ -61,6 +61,6 @@ puede cambiar el nombre y siguen siendo los mismos roles: la columna
   **Administrador**, ve todas las sucursales aunque tenga un alcance marcado
   (capítulo 32).
 - La lista también muestra permisos de **Recepción** y **Consultorio médico**,
-  módulos hechos a la medida para algunos negocios, y de **Restaurante**
-  (**Ver mesas y cuentas**, **Configurar mesas** y **Atender mesas**): este
-  manual no los cubre.
+  módulos hechos a la medida para algunos negocios, que este manual no cubre.
+  Los de **Restaurante** (**Ver mesas y cuentas**, **Configurar mesas** y
+  **Atender mesas**) los explica el capítulo 35, «Mesas y cuentas».

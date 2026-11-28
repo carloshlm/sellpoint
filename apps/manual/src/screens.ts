@@ -2,6 +2,7 @@ import { INSIGHTS } from "./screens/insights.js";
 import { INVENTORY } from "./screens/inventory.js";
 import type { Screen } from "./screens/kit.js";
 import { PURCHASING } from "./screens/purchasing.js";
+import { RESTAURANT } from "./screens/restaurant.js";
 import { SELL } from "./screens/sell.js";
 import { SETUP } from "./screens/setup.js";
 import { START } from "./screens/start.js";
@@ -22,4 +23,5 @@ export const SCREENS: Screen[] = [
   ...PURCHASING,
   ...INSIGHTS,
   ...TEAM,
+  ...RESTAURANT,
 ];

@@ -20,6 +20,7 @@ computación: cada tarea va paso a paso, con la pantalla que vas a ver.
 | **5. Compras y gastos** | Los gastos, las compras y las órdenes de compra. |
 | **6. Cómo va tu negocio** | El panel y los reportes. |
 | **7. Tu equipo y tu cuenta** | Usuarios, roles y tu plan. |
+| **8. Restaurante** | Las mesas y la cuenta de cada mesa, para quien atiende en mesas. |
 | **Apéndices** | Qué incluye cada plan, qué puede hacer cada rol, el lector y la impresora, y los problemas comunes. |
 
 La **Parte 2 es la guía del cajero**: está escrita para quien cobra, y se
@@ -60,7 +61,8 @@ tu negocio.
 Las pantallas de este manual son de **«Abarrotes La Esquina»**, un negocio
 inventado: Ana Pérez es la dueña y Luis Ramírez, su cajero. Las de crear una
 cuenta son de otro negocio inventado, «Papelería Luna», de Sofía Luna. Ningún
-dato es de un cliente real.
+dato es de un cliente real. La tienda también sirve molletes y café con leche
+en sus mesas y su barra: con ellas se explica la Parte 8.
 
 La tienda tiene el plan Plus y las pantallas se tomaron con el tema Claro:
 casi todas con la cuenta de Ana, que tiene el rol **Administrador**, y las de

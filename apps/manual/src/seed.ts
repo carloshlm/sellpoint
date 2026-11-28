@@ -882,6 +882,48 @@ export async function seedBusiness(stack: Stack, demo: Demo): Promise<void> {
     `  · hoy: el turno de ${CASHIER.firstName}, abierto, con 6 ventas (una cancelada), 2 cotizaciones y un gasto de su cajón`,
   );
 
+  // F9-RESTO-20 — las mesas de la tienda. El abarrotes sirve molletes y café
+  // con leche en seis mesas y una barra de la Sucursal Centro: con ellas se
+  // explica la Parte 8. Va al final para no mover ningún folio: ni las mesas
+  // ni los platillos gastan numeración, y los platillos son productos
+  // compuestos de lo que la tienda ya vende (sin entradas nuevas). La cuenta
+  // abierta de una mesa llega cuando exista el API de cuentas (F9-RESTO-09).
+  await api("PATCH", "/tenants/me", { usesRestaurant: true });
+  await api("POST", "/restaurant/tables/bulk", {
+    warehouseId: centro,
+    count: 6,
+    prefix: "Mesa",
+    startAt: 1,
+    seats: 4,
+  });
+  await api("POST", "/restaurant/tables", { warehouseId: centro, name: "Barra", seats: 2 });
+  const molletes = await product({
+    sku: "MOLLETES",
+    name: "Molletes con queso",
+    isComposite: true,
+    price: 65,
+  });
+  await api("POST", `/products/${molletes}/composition`, {
+    lines: [
+      { componentId: pan, quantity: 0.25 },
+      { componentId: frijol, quantity: 0.08 },
+      { componentId: queso, quantity: 0.06 },
+    ],
+  });
+  const cafeConLeche = await product({
+    sku: "CAFE-LECHE",
+    name: "Café con leche",
+    isComposite: true,
+    price: 35,
+  });
+  await api("POST", `/products/${cafeConLeche}/composition`, {
+    lines: [
+      { componentId: cafe, quantity: 0.01 },
+      { componentId: leche, quantity: 0.25 },
+    ],
+  });
+  console.log("  · el restaurante: 6 mesas y una barra, y 2 platillos con receta");
+
   // 8. Cada cosa a su día. Los documentos confirmados y los movimientos
   // tienen candados en la base que impiden modificarlos, y está bien que los
   // tengan: en un negocio real nadie reescribe el pasado. En la base del

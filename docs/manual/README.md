@@ -6,7 +6,7 @@ semana y un PDF con capturas pegadas a mano envejece en días.
 
 | Pieza | Dónde vive | Estado |
 |---|---|---|
-| Textos, un archivo por capítulo | `docs/manual/es/` | Los 38: «Cómo leer este manual», los 34 capítulos y los 4 apéndices |
+| Textos, un archivo por capítulo | `docs/manual/es/` | Los 39: «Cómo leer este manual», los 35 capítulos y los 4 apéndices |
 | El registro de pantallas: qué captura cita cada capítulo y cómo se toma | `apps/manual/src/screens/`, un archivo por parte | Listo |
 | El generador: levanta un SellPointy aparte, crea el negocio de demostración, toma las capturas y arma el PDF | `apps/manual/` | Listo |
 | El PDF y las capturas | `docs/manual/dist/` (no se versiona) | Se genera |
@@ -83,6 +83,7 @@ Cada cambio de pantalla corrige su capítulo **en el mismo commit**. Lo sostiene
 1. ✅ **El índice** — este documento.
 2. ✅ Las capturas automáticas y el PDF, probados con el capítulo 2.
 3. ✅ **Los capítulos** (2026-09-24): las siete partes, los apéndices y «Cómo leer este manual».
+   La Parte 8, «Restaurante», llegó con el módulo (F9-RESTO-20, 2026-11-28).
 4. ✅ **La regla para mantenerlo al día** (2026-09-24): la prueba del CI, `affected` y la skill.
    Ver «Cómo se mantiene al día».
 
@@ -151,6 +152,8 @@ La **Parte 2 se puede imprimir sola** como guía corta del cajero.
 | 32 | Usuarios: invitar y asignarles sucursal | `07-team/32-users.md` | dueño | — |
 | 33 | Roles: los de fábrica y los personalizados | `07-team/33-roles.md` | dueño | En Plus (personalizados) |
 | 34 | Mi plan: pagos, siguiente cobro y qué pasa si vence | `07-team/34-my-plan.md` | dueño | — |
+| | **Parte 8 — Restaurante** | | | En Plus |
+| 35 | Mesas y cuentas | `08-restaurant/35-tables-and-bills.md` | todos | En Plus |
 | | **Apéndices** | | | |
 | A | Qué incluye cada plan | `90-appendix/a-plans.md` | todos | — |
 | B | Qué puede hacer cada rol | `90-appendix/b-roles.md` | todos | — |
