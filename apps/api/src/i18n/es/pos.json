@@ -61,5 +61,7 @@
   "channel_in_use": "Ese canal ya tiene ventas o cotizaciones y no se puede borrar. Desactívalo: dejará de salir en la caja y los reportes seguirán mostrando su nombre.",
   "channels_limit": "Llegaste al máximo de {max} canales de venta. Desactiva o borra uno que ya no uses.",
   "channel_default_inactive": "Un canal desactivado no puede ser el canal por omisión.",
-  "channel_empty_update": "No hay nada que cambiar en el canal."
+  "channel_empty_update": "No hay nada que cambiar en el canal.",
+  "channel_not_available": "Ese canal de venta no existe o está desactivado. Elige otro.",
+  "channel_ref_requires_channel": "El número de pedido va con un canal de venta. Elige el canal."
 }

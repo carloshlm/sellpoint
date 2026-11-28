@@ -1,0 +1,236 @@
+import path from "node:path";
+import type { INestApplication } from "@nestjs/common";
+import { Test, type TestingModule } from "@nestjs/testing";
+import request from "supertest";
+import type { App } from "supertest/types";
+import { AppModule } from "../../src/app.module";
+import { PrismaService } from "../../src/infrastructure/prisma/prisma.service";
+import { MAILER } from "../../src/modules/mail/mailer.port";
+import { NoopMailer } from "../../src/modules/mail/noop.mailer";
+import {
+  almacenInicial,
+  bearer,
+  cargarStock,
+  crearProducto,
+  registerTenant,
+  type TenantFixture,
+} from "./support/billing-scenario";
+import { startTestApp } from "./support/start-test-app";
+
+/**
+ * El `pg` que usa el adaptador de Prisma: cada sentencia SQL del API pasa por
+ * `Client.prototype.query`. Contarla es la única forma de fijar «ni una
+ * consulta más» sin tocar el `PrismaService` (que no arranca con eventos de
+ * consulta).
+ */
+const pg = require(
+  require.resolve("pg", { paths: [path.dirname(require.resolve("@prisma/adapter-pg"))] }),
+) as { Client: { prototype: { query: (...args: unknown[]) => unknown } } };
+
+/**
+ * F10-CHANNEL-04 — la venta guarda su canal, de punta a punta.
+ *
+ * Lo que fija:
+ *  - con canal (y número de pedido), la venta lo guarda y lo devuelve;
+ *  - sin canal, usa el canal por omisión si existe y, si no, NULL;
+ *  - un canal de otro negocio o desactivado → 422 y ninguna venta;
+ *  - un número de pedido sin canal → 422;
+ *  - la reintentada con la misma `Idempotency-Key` devuelve la venta guardada
+ *    con su canal, aunque llegue otro (invariante 6);
+ *  - un negocio sin canales vende con EXACTAMENTE las mismas consultas que
+ *    antes de que existieran los canales.
+ */
+describe("la venta guarda su canal (F10-CHANNEL-04)", () => {
+  let app: INestApplication<App>;
+  let prisma: PrismaService;
+  const http = () => request(app.getHttpServer());
+
+  interface Caja {
+    fx: TenantFixture;
+    productoId: string;
+  }
+
+  /** Un negocio con un producto de $20 en existencia y su turno abierto. */
+  async function cajaAbierta(prefijo: string): Promise<Caja> {
+    const fx = await registerTenant(app, prefijo);
+    const almacen = await almacenInicial(prisma, fx.tenantId);
+    const productoId = (await crearProducto(app, fx.token, 20)).id;
+    await cargarStock(app, fx.token, almacen, productoId, 500);
+    await http().post("/pos/session").set("Authorization", bearer(fx.token)).send({}).expect(201);
+    return { fx, productoId };
+  }
+
+  const vender = (caja: Caja, extra: Record<string, unknown> = {}, idempotencyKey?: string) => {
+    const req = http().post("/pos/sales").set("Authorization", bearer(caja.fx.token));
+    if (idempotencyKey !== undefined) req.set("Idempotency-Key", idempotencyKey);
+    return req.send({
+      paymentMethod: "cash",
+      lines: [{ productId: caja.productoId, quantity: 1 }],
+      ...extra,
+    });
+  };
+
+  /** Las sentencias SQL que corre `fn`. */
+  async function contarConsultas(fn: () => Promise<unknown>): Promise<number> {
+    const espia = jest.spyOn(pg.Client.prototype, "query");
+    try {
+      await fn();
+      return espia.mock.calls.length;
+    } finally {
+      espia.mockRestore();
+    }
+  }
+
+  beforeAll(async () => {
+    const moduleRef: TestingModule = await Test.createTestingModule({ imports: [AppModule] })
+      .overrideProvider(MAILER)
+      .useValue(new NoopMailer())
+      .compile();
+    app = moduleRef.createNestApplication<INestApplication<App>>();
+    await startTestApp(app);
+    prisma = app.get(PrismaService);
+  });
+
+  afterAll(async () => {
+    await app.close();
+  });
+
+  /**
+   * El presupuesto de consultas de una venta de UNA línea en un negocio sin
+   * canales, medido sobre el código ANTERIOR a los canales (commit 2a0bbb5e,
+   * 2026-11-28). El canal por omisión y la validación del canal viajan en la
+   * consulta que ya bloquea la fila del turno, así que el número no cambia.
+   * Si cambias el camino de la venta a propósito, cambia este número con su
+   * porqué; si cambió sin querer, la venta se volvió más cara para todos.
+   */
+  const CONSULTAS_DE_UNA_VENTA = 37;
+
+  it("un negocio sin canales no hace ni una consulta más al vender", async () => {
+    const caja = await cajaAbierta("channel-count");
+    // La primera calienta lo que se cachea (el plan en Redis).
+    await vender(caja).expect(201);
+
+    const consultas = await contarConsultas(() => vender(caja).expect(201));
+
+    expect(consultas).toBe(CONSULTAS_DE_UNA_VENTA);
+  });
+
+  describe("el canal de la venta", () => {
+    let caja: Caja;
+    let uber: string;
+    let inactivo: string;
+
+    beforeAll(async () => {
+      caja = await cajaAbierta("channel-sale");
+      uber = await crearCanal(caja, { name: "Uber Eats", kind: "delivery_app" });
+      inactivo = await crearCanal(caja, { name: "Rappi", kind: "delivery_app", isActive: false });
+    });
+
+    it("con canal y número de pedido, la venta los guarda y los devuelve", async () => {
+      const res = await vender(caja, { channelId: uber, channelRef: " 4F2A " }).expect(201);
+
+      const body = res.body as VentaConCanal;
+      expect(body.channel).toEqual({ id: uber, name: "Uber Eats", kind: "delivery_app" });
+      expect(body.channelRef).toBe("4F2A");
+      expect(await canalGuardado(caja, body.id)).toEqual({ channelId: uber, channelRef: "4F2A" });
+    });
+
+    it("sin canal y sin canal por omisión, la venta queda sin canal", async () => {
+      const res = await vender(caja).expect(201);
+
+      const body = res.body as VentaConCanal;
+      expect({ channel: body.channel, channelRef: body.channelRef }).toEqual({
+        channel: null,
+        channelRef: null,
+      });
+      expect(await canalGuardado(caja, body.id)).toEqual({ channelId: null, channelRef: null });
+    });
+
+    it("un canal desactivado o de otro negocio → 422 pos.channel_not_available y ninguna venta", async () => {
+      const otra = await cajaAbierta("channel-other");
+      const ajeno = await crearCanal(otra, { name: "Mostrador", kind: "counter" });
+      const antes = await ventasDe(caja);
+
+      for (const channelId of [inactivo, ajeno]) {
+        const res = await vender(caja, { channelId }).expect(422);
+        expect((res.body as { code: string }).code).toBe("pos.channel_not_available");
+      }
+      expect(await ventasDe(caja)).toBe(antes);
+    });
+
+    it("un número de pedido sin canal → 422 pos.channel_ref_requires_channel y ninguna venta", async () => {
+      const antes = await ventasDe(caja);
+
+      const res = await vender(caja, { channelRef: "4F2A" }).expect(422);
+
+      expect((res.body as { code: string }).code).toBe("pos.channel_ref_requires_channel");
+      expect(await ventasDe(caja)).toBe(antes);
+    });
+
+    it("la reintentada con la misma Idempotency-Key devuelve el canal original aunque llegue otro", async () => {
+      const llevar = await crearCanal(caja, { name: "Para llevar", kind: "takeout" });
+      const clave = `channel-${Date.now()}`;
+      const primera = (await vender(caja, { channelId: uber }, clave).expect(201))
+        .body as VentaConCanal;
+
+      const reintento = (
+        await vender(caja, { channelId: llevar, channelRef: "X" }, clave).expect(201)
+      ).body as VentaConCanal;
+
+      expect(reintento.id).toBe(primera.id);
+      expect(reintento.channel).toEqual({ id: uber, name: "Uber Eats", kind: "delivery_app" });
+      expect(reintento.channelRef).toBeNull();
+      expect(await canalGuardado(caja, primera.id)).toEqual({ channelId: uber, channelRef: null });
+    });
+
+    it("con un canal por omisión, la venta sin canal lo toma; la reintentada de una venta previa NO", async () => {
+      const clave = `channel-default-${Date.now()}`;
+      const previa = (await vender(caja, {}, clave).expect(201)).body as VentaConCanal;
+      expect(previa.channel).toBeNull();
+
+      const mostrador = await crearCanal(caja, {
+        name: "Mostrador",
+        kind: "counter",
+        isDefault: true,
+      });
+
+      const nueva = (await vender(caja).expect(201)).body as VentaConCanal;
+      expect(nueva.channel).toEqual({ id: mostrador, name: "Mostrador", kind: "counter" });
+      expect(await canalGuardado(caja, nueva.id)).toEqual({
+        channelId: mostrador,
+        channelRef: null,
+      });
+
+      const reintento = (await vender(caja, {}, clave).expect(201)).body as VentaConCanal;
+      expect(reintento.id).toBe(previa.id);
+      expect(reintento.channel).toBeNull();
+      expect(await canalGuardado(caja, previa.id)).toEqual({ channelId: null, channelRef: null });
+    });
+  });
+
+  interface VentaConCanal {
+    id: string;
+    channel: { id: string; name: string; kind: string } | null;
+    channelRef: string | null;
+  }
+
+  async function crearCanal(caja: Caja, cuerpo: Record<string, unknown>): Promise<string> {
+    const res = await http()
+      .post("/pos/sale-channels")
+      .set("Authorization", bearer(caja.fx.token))
+      .send(cuerpo)
+      .expect(201);
+    return (res.body as { id: string }).id;
+  }
+
+  const canalGuardado = (caja: Caja, saleId: string) =>
+    prisma.withTenantContext(caja.fx.tenantId, (tx) =>
+      tx.sale.findUniqueOrThrow({
+        where: { id: saleId },
+        select: { channelId: true, channelRef: true },
+      }),
+    );
+
+  const ventasDe = (caja: Caja) =>
+    prisma.withTenantContext(caja.fx.tenantId, (tx) => tx.sale.count());
+});

@@ -1,4 +1,10 @@
-import { hasValidMoneyScale, isDiscountCode, MONEY_MAX, PAYMENT_METHODS } from "@sellpoint/shared";
+import {
+  hasValidMoneyScale,
+  isDiscountCode,
+  MONEY_MAX,
+  PAYMENT_METHODS,
+  saleChannelRefSchema,
+} from "@sellpoint/shared";
 import { z } from "zod";
 
 /**
@@ -68,6 +74,15 @@ export const createSaleSchema = z
     lines: z.array(saleLineSchema).min(1, { message: "pos.sale_needs_lines" }),
     /** La cotización que se cargó, si el carrito vino de una (F4-QUOTE-02). */
     quoteId: z.string().uuid().optional(),
+    /**
+     * F10-CHANNEL-04 — por dónde llegó la venta. Opcional: sin él, la venta
+     * toma el canal de su cotización, después el canal por omisión del negocio
+     * y, si no hay ninguno, queda sin canal. Que sea del negocio y esté activo
+     * lo decide el servicio.
+     */
+    channelId: z.string().uuid().optional(),
+    /** F10-CHANNEL-04 — el número de pedido de la aplicación; solo con canal. */
+    channelRef: saleChannelRefSchema.optional(),
     /**
      * F4-DISC: el descuento del ticket, UN monto autorizado con el PIN del
      * negocio. El servidor lo verifica contra el hash guardado, lo compara

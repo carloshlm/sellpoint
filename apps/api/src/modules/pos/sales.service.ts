@@ -12,6 +12,8 @@ import {
   localCalendarDate,
   type PosLineKind,
   prorateDiscountCents,
+  type SaleChannelBrief,
+  type SaleChannelKind,
   shortName,
 } from "@sellpoint/shared";
 import { Prisma } from "../../generated/prisma/client";
@@ -69,6 +71,27 @@ interface PrecioResuelto {
   taxGroupId: string | null;
   /** F4-TAX-07: el impuesto CONGELADO de un concepto, reconstruido de la línea cotizada. */
   taxFrozen: GrupoResuelto | null;
+}
+
+/**
+ * F10-CHANNEL-04 — la venta como la devuelve el cobro: la fila con sus líneas
+ * e impuestos, más su canal (`null` = sin canal). Tipo con nombre porque lo
+ * devuelve un método público (TS4053 en `nest build`).
+ */
+export type SaleWithChannel = Prisma.SaleGetPayload<{
+  include: { items: true; taxes: true };
+}> & { channel: SaleChannelBrief | null };
+
+/**
+ * F10-CHANNEL-04 — lo que la consulta del turno trae de los canales: el que
+ * pidió la caja (con su estado), el de la cotización que se cobra y el canal
+ * por omisión del negocio. Llegan en la MISMA sentencia que bloquea la fila
+ * del turno: un negocio sin canales no paga ni una consulta más por vender.
+ */
+interface CanalesDelCobro {
+  requested: (SaleChannelBrief & { isActive: boolean }) | null;
+  quote: SaleChannelBrief | null;
+  fallback: SaleChannelBrief | null;
 }
 
 /**
@@ -152,7 +175,11 @@ export class SalesService {
    * ella: abajo, el UNIQUE parcial de la base atrapa al segundo y ahí se
    * vuelve a leer. Chequeo optimista arriba, garantía de la base abajo.
    */
-  async create(user: AuthUser, dto: CreateSaleDto, idempotencyKey?: string) {
+  async create(
+    user: AuthUser,
+    dto: CreateSaleDto,
+    idempotencyKey?: string,
+  ): Promise<SaleWithChannel> {
     if (idempotencyKey !== undefined) {
       const previa = await this.buscarPorClave(user, idempotencyKey);
       if (previa !== null) {
@@ -163,19 +190,42 @@ export class SalesService {
     return this.crearVenta(user, dto, idempotencyKey);
   }
 
-  private async buscarPorClave(user: AuthUser, idempotencyKey: string) {
-    return this.prisma.withTenantContext(user.tenantId, (tx) =>
-      tx.sale.findFirst({
+  /**
+   * La venta ya cobrada con esa clave, con el canal QUE YA TENÍA (invariante 6
+   * de F10-CHANNEL): la reintentada no vuelve a resolver el canal ni mira el
+   * por omisión de hoy. El canal se lee solo si la venta tiene uno.
+   */
+  private async buscarPorClave(
+    user: AuthUser,
+    idempotencyKey: string,
+  ): Promise<SaleWithChannel | null> {
+    return this.prisma.withTenantContext(user.tenantId, async (tx) => {
+      const venta = await tx.sale.findFirst({
         where: { tenantId: user.tenantId, idempotencyKey },
         include: {
           items: { orderBy: { lineNo: "asc" } },
           taxes: { orderBy: { sortOrder: "asc" } },
         },
-      }),
-    );
+      });
+      if (venta === null) {
+        return null;
+      }
+      const canal =
+        venta.channelId === null
+          ? null
+          : await tx.saleChannel.findUnique({
+              where: { id: venta.channelId },
+              select: { id: true, name: true, kind: true },
+            });
+      return { ...venta, channel: canal === null ? null : aBreve(canal) };
+    });
   }
 
-  private async crearVenta(user: AuthUser, dto: CreateSaleDto, idempotencyKey?: string) {
+  private async crearVenta(
+    user: AuthUser,
+    dto: CreateSaleDto,
+    idempotencyKey?: string,
+  ): Promise<SaleWithChannel> {
     const sesion = await this.cashbox.current(user);
     if (sesion === null) {
       // Antes de abrir la transacción: sin turno no hay almacén del que
@@ -215,7 +265,8 @@ export class SalesService {
 
     return this.prisma
       .withTenantContext(user.tenantId, async (tx) => {
-        await this.sostenerTurnoAbierto(tx, user, sesion.id);
+        const canales = await this.sostenerTurnoAbierto(tx, user, sesion.id, dto);
+        const canal = resolverCanal(dto, canales);
         const precios = await this.resolverPrecios(tx, user, dto.lines, dto.quoteId);
 
         // F4-DISC: el descuento del ticket se PRORRATEA entre las líneas por
@@ -350,6 +401,8 @@ export class SalesService {
             cashboxSessionId: sesion.id,
             ...(dto.quoteId !== undefined && { quoteId: dto.quoteId }),
             ...(idempotencyKey !== undefined && { idempotencyKey }),
+            ...(canal !== null && { channelId: canal.id }),
+            ...(dto.channelRef !== undefined && { channelRef: dto.channelRef }),
             paymentMethod: dto.paymentMethod,
             ...(recibido !== null && { cashReceived: recibido }),
             subtotal,
@@ -523,13 +576,15 @@ export class SalesService {
           }
         }
 
-        return tx.sale.findUniqueOrThrow({
+        const guardada = await tx.sale.findUniqueOrThrow({
           where: { id: venta.id },
           include: {
             items: { orderBy: { lineNo: "asc" } },
             taxes: { orderBy: { sortOrder: "asc" } },
           },
         });
+        // El canal ya se leyó con el turno: no hace falta otra consulta.
+        return { ...guardada, channel: canal };
       })
       .catch(async (error) => {
         // La CARRERA: dos toques casi simultáneos, ninguno terminado cuando el
@@ -751,18 +806,52 @@ export class SalesService {
    * (`FOR UPDATE`) se forman detrás. Va ANTES del stock, en el mismo orden que
    * la cancelación (turno, luego venta y stock), para no abrir un interbloqueo.
    */
+  /**
+   * El turno sigue abierto (`FOR SHARE`: el cierre espera a esta venta) y, en
+   * la MISMA sentencia, los canales que el cobro puede necesitar.
+   *
+   * F10-CHANNEL-04: el canal por omisión no se busca aparte. Buscarlo en su
+   * propia consulta haría pagar una consulta más a TODA venta, también a la de
+   * un negocio que nunca dio de alta un canal; aquí viaja en tres subconsultas
+   * que, sin canales, no encuentran nada en el índice y cuestan casi cero. El
+   * `tenant_id` va en cada una además de la RLS, como en todo el servicio.
+   */
   private async sostenerTurnoAbierto(
     tx: Prisma.TransactionClient,
     user: AuthUser,
     sessionId: string,
-  ): Promise<void> {
-    const filas = await tx.$queryRaw<{ status: string }[]>`
-      SELECT status FROM cashbox_sessions
-       WHERE id = ${sessionId}::uuid AND tenant_id = ${user.tenantId}::uuid
-       FOR SHARE`;
-    if (filas[0]?.status !== "open") {
+    dto: Pick<CreateSaleDto, "channelId" | "quoteId">,
+  ): Promise<CanalesDelCobro> {
+    const channelId = dto.channelId ?? null;
+    const quoteId = dto.quoteId ?? null;
+    const filas = await tx.$queryRaw<
+      {
+        status: string;
+        requested: CanalesDelCobro["requested"];
+        quote: CanalesDelCobro["quote"];
+        fallback: CanalesDelCobro["fallback"];
+      }[]
+    >`
+      SELECT s.status,
+             (SELECT json_build_object('id', c.id, 'name', c.name, 'kind', c.kind,
+                                       'isActive', c.is_active)
+                FROM sale_channels c
+               WHERE c.id = ${channelId}::uuid AND c.tenant_id = s.tenant_id) AS requested,
+             (SELECT json_build_object('id', c.id, 'name', c.name, 'kind', c.kind)
+                FROM quotes q
+                JOIN sale_channels c ON c.id = q.channel_id AND c.tenant_id = q.tenant_id
+               WHERE q.id = ${quoteId}::uuid AND q.tenant_id = s.tenant_id) AS quote,
+             (SELECT json_build_object('id', c.id, 'name', c.name, 'kind', c.kind)
+                FROM sale_channels c
+               WHERE c.tenant_id = s.tenant_id AND c.is_default AND c.is_active) AS fallback
+        FROM cashbox_sessions s
+       WHERE s.id = ${sessionId}::uuid AND s.tenant_id = ${user.tenantId}::uuid
+       FOR SHARE OF s`;
+    const fila = filas[0];
+    if (fila?.status !== "open") {
       throw new ConflictException({ message: "pos.no_session" });
     }
+    return { requested: fila.requested, quote: fila.quote, fallback: fila.fallback };
   }
 
   /** La fila del turno de la venta, con `FOR UPDATE`: el cierre y los movimientos la esperan. */
@@ -1064,4 +1153,38 @@ export class SalesService {
 
     return resueltos;
   }
+}
+
+/**
+ * F10-CHANNEL-04/05 — el canal de la venta, en este orden: el que mandó la
+ * caja (tiene que ser del negocio y estar activo), el de la cotización que se
+ * cobra, el canal por omisión del negocio y, si no hay ninguno, sin canal. El
+ * canal nunca es obligatorio; el número de pedido solo existe con canal.
+ *
+ * El de la cotización se hereda aunque después lo hayan desactivado: la cuenta
+ * se abrió con ese canal, y frenar el cobro de una mesa por un ajuste del
+ * catálogo dejaría a la cajera sin forma de cobrarla.
+ */
+function resolverCanal(
+  dto: Pick<CreateSaleDto, "channelId" | "channelRef">,
+  canales: CanalesDelCobro,
+): SaleChannelBrief | null {
+  let canal: SaleChannelBrief | null;
+  if (dto.channelId !== undefined) {
+    if (canales.requested === null || !canales.requested.isActive) {
+      throw new UnprocessableEntityException({ message: "pos.channel_not_available" });
+    }
+    canal = aBreve(canales.requested);
+  } else {
+    canal = canales.quote ?? canales.fallback;
+  }
+  if (dto.channelRef !== undefined && canal === null) {
+    throw new UnprocessableEntityException({ message: "pos.channel_ref_requires_channel" });
+  }
+  return canal;
+}
+
+/** Solo lo que la venta muestra del canal: id, nombre y tipo. */
+function aBreve(canal: { id: string; name: string; kind: string }): SaleChannelBrief {
+  return { id: canal.id, name: canal.name, kind: canal.kind as SaleChannelKind };
 }

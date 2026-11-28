@@ -61,5 +61,7 @@
   "channel_in_use": "That channel already has sales or quotes, so it can't be deleted. Deactivate it instead: it will no longer show at the register and reports will keep showing its name.",
   "channels_limit": "You've reached the limit of {max} sales channels. Deactivate or delete one you no longer use.",
   "channel_default_inactive": "An inactive channel can't be the default channel.",
-  "channel_empty_update": "There is nothing to change in the channel."
+  "channel_empty_update": "There is nothing to change in the channel.",
+  "channel_not_available": "That sales channel doesn't exist or is inactive. Choose another one.",
+  "channel_ref_requires_channel": "The order number goes with a sales channel. Choose the channel."
 }
