@@ -1,5 +1,7 @@
 import { Module } from "@nestjs/common";
 import { AuditModule } from "../audit/audit.module";
+import { PosModule } from "../pos/pos.module";
+import { OrderLinesService } from "./order-lines.service";
 import { OrdersController } from "./orders.controller";
 import { OrdersService } from "./orders.service";
 import { RestaurantSettingsController } from "./settings.controller";
@@ -17,13 +19,22 @@ import { TablesService } from "./tables.service";
  * módulo, sus controllers responden 402 también en las lecturas (ley 5).
  *
  * La dirección de dependencia es siempre módulo → caja (ley 16): este módulo
- * importará `PosModule` para emitir sus cotizaciones y registrar su gancho de
- * venta; la caja nunca lo importa a él (`pos/no-vertical-imports.spec.ts`).
+ * importa `PosModule` para resolver lo que se pide con las reglas de la caja
+ * (y, en el bloque E, para emitir sus cotizaciones y registrar su gancho de
+ * venta); la caja nunca lo importa a él (`pos/no-vertical-imports.spec.ts`).
  */
 @Module({
-  imports: [AuditModule],
+  // El POS presta su resolución de renglones (`QuotesService`) y, en el
+  // bloque E, sus cotizaciones y su gancho de venta.
+  imports: [AuditModule, PosModule],
   controllers: [TablesController, RestaurantSettingsController, OrdersController],
-  providers: [TablesService, TableOccupancyService, RestaurantSettingsService, OrdersService],
+  providers: [
+    TablesService,
+    TableOccupancyService,
+    RestaurantSettingsService,
+    OrdersService,
+    OrderLinesService,
+  ],
   // F9-RESTO-14 lee el canal de mesa dentro de su propia transacción.
   exports: [RestaurantSettingsService],
 })

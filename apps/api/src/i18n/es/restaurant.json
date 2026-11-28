@@ -14,5 +14,8 @@
   "not_enabled": "Este negocio no usa mesas y cuentas. Enciéndelas en Mi perfil.",
   "table_inactive": "La mesa está desactivada: actívala en «Configurar mesas» para abrirle una cuenta.",
   "table_busy": "La mesa ya tiene abierta la cuenta {folio}.",
-  "order_not_found": "La cuenta no existe."
+  "order_not_found": "La cuenta no existe.",
+  "order_not_open": "La cuenta ya se cerró o se canceló.",
+  "round_needs_lines": "Agrega al menos un renglón.",
+  "seat_out_of_range": "La persona {seat} no está en la mesa: la cuenta es de {guests} personas."
 }

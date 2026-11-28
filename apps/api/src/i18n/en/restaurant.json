@@ -14,5 +14,8 @@
   "not_enabled": "This business doesn't use tables and tabs. Turn them on in My profile.",
   "table_inactive": "The table is deactivated: turn it back on in Set up tables to open a tab on it.",
   "table_busy": "The table already has tab {folio} open.",
-  "order_not_found": "The tab doesn't exist."
+  "order_not_found": "The tab doesn't exist.",
+  "order_not_open": "The tab is already closed or canceled.",
+  "round_needs_lines": "Add at least one line.",
+  "seat_out_of_range": "Guest {seat} isn't at the table: the tab is for {guests} guests."
 }

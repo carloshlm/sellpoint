@@ -9,6 +9,8 @@ import { NoopMailer } from "../../src/modules/mail/noop.mailer";
 import {
   almacenInicial,
   bearer,
+  cargarStock,
+  crearProducto,
   makePlatformAdmin,
   registerTenant,
   setTenantMarket,
@@ -381,6 +383,67 @@ describe("Restaurante: tener el módulo y encenderlo (F9-RESTO)", () => {
         .send({ tableId: mesaId, guests: 2 })
         .expect(403);
       expect(negada.body).toMatchObject({ code: "auth.forbidden" });
+    });
+
+    it("el Cajero pide una ronda (201) por persona; una persona que no está en la mesa rechaza la ronda entera con 422; pedir no mueve el inventario (F9-RESTO-10)", async () => {
+      const { duena, almacen, mesaId } = await restauranteConMesa("resto-round");
+      const cajero = await usuarioConRol(app, duena, "seller", "resto-round-cajero");
+      const platillo = await crearProducto(app, duena.token, 120);
+      await cargarStock(app, duena.token, almacen, platillo.id, 20);
+      const movimientos = () =>
+        prisma.withTenantContext(duena.tenantId, (tx) =>
+          tx.stockMovement.count({ where: { tenantId: duena.tenantId } }),
+        );
+      const antes = await movimientos();
+
+      const abierta = await http()
+        .post("/restaurant/orders")
+        .set("Authorization", bearer(cajero))
+        .send({ tableId: mesaId, guests: 3 })
+        .expect(201);
+      const orderId = (abierta.body as { id: string }).id;
+
+      const ronda = await http()
+        .post(`/restaurant/orders/${orderId}/lines`)
+        .set("Authorization", bearer(cajero))
+        .send({
+          lines: [
+            { productId: platillo.id, quantity: 2, seat: 1, note: "sin cebolla" },
+            { productId: platillo.id, quantity: 1 },
+          ],
+        })
+        .expect(201);
+      expect(ronda.body).toMatchObject({
+        id: orderId,
+        estimatedTotal: "360.00",
+        seats: [
+          { seat: 1, estimatedTotal: "240.00", lines: [{ lineNo: 1, note: "sin cebolla" }] },
+          { seat: null, estimatedTotal: "120.00", lines: [{ lineNo: 2 }] },
+        ],
+      });
+
+      const rechazada = await http()
+        .post(`/restaurant/orders/${orderId}/lines`)
+        .set("Authorization", bearer(cajero))
+        .send({
+          lines: [
+            { productId: platillo.id, quantity: 1, seat: 2 },
+            { productId: platillo.id, quantity: 1, seat: 9 },
+          ],
+        })
+        .expect(422);
+      expect(rechazada.body).toMatchObject({
+        code: "restaurant.seat_out_of_range",
+        message: "La persona 9 no está en la mesa: la cuenta es de 3 personas.",
+      });
+      const leida = await http()
+        .get(`/restaurant/orders/${orderId}`)
+        .set("Authorization", bearer(cajero))
+        .expect(200);
+      expect(
+        (leida.body as { seats: { lines: unknown[] }[] }).seats.flatMap((g) => g.lines),
+      ).toHaveLength(2);
+      expect(await movimientos()).toBe(antes);
     });
   });
 });

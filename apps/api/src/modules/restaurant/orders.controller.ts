@@ -13,8 +13,11 @@ import {
   type ListOrdersQuery,
   listOrdersQuerySchema,
   type OpenOrderDto,
+  type OrderRoundDto,
   openOrderSchema,
+  orderRoundSchema,
 } from "./dto/orders.dto";
+import { OrderLinesService } from "./order-lines.service";
 import { OrdersService } from "./orders.service";
 
 /**
@@ -31,7 +34,10 @@ import { OrdersService } from "./orders.service";
 @RequiresModule("restaurant")
 @Controller("restaurant/orders")
 export class OrdersController {
-  constructor(private readonly orders: OrdersService) {}
+  constructor(
+    private readonly orders: OrdersService,
+    private readonly lines: OrderLinesService,
+  ) {}
 
   @Get()
   @RequirePermissions("restaurant:read")
@@ -62,5 +68,17 @@ export class OrdersController {
     @CurrentUserScope() scope: UserScope,
   ): Promise<RestaurantOrderDetail> {
     return this.orders.get(user, scope, id);
+  }
+
+  /** Una ronda: todos sus renglones se guardan, o ninguno. */
+  @Post(":id/lines")
+  @RequirePermissions("restaurant:attend")
+  addRound(
+    @UuidParam("id") id: string,
+    @Body(new ZodValidationPipe(orderRoundSchema, "restaurant.invalid_body")) dto: OrderRoundDto,
+    @CurrentUser() user: AuthUser,
+    @CurrentUserScope() scope: UserScope,
+  ): Promise<RestaurantOrderDetail> {
+    return this.lines.addRound(user, scope, id, dto);
   }
 }
