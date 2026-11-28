@@ -1,5 +1,14 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  type InfiniteData,
+  useInfiniteQuery,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
 import type { ApiError } from "@/lib/api";
+import { usePermissions } from "@/lib/auth/permissions";
+import { usePosWarehouses } from "@/lib/pos/hooks";
+import { useScopedWarehouses } from "@/lib/warehouses/hooks";
 import {
   addRestaurantOrderRound,
   bulkCreateRestaurantTables,
@@ -7,13 +16,16 @@ import {
   createRestaurantTable,
   getRestaurantOrder,
   getRestaurantSettings,
+  type ListRestaurantOrdersParams,
   type ListRestaurantTablesParams,
+  listRestaurantOrders,
   listRestaurantTables,
   moveRestaurantOrder,
   type OpenRestaurantOrderInput,
   openRestaurantOrder,
   type RestaurantOrderDetail,
   type RestaurantOrderLineUpdate,
+  type RestaurantOrderList,
   type RestaurantOrderMoveInput,
   type RestaurantOrderOpened,
   type RestaurantOrderRoundInput,
@@ -44,6 +56,23 @@ const ORDERS_KEY = [...RESTAURANT_QUERY_KEY, "orders"] as const;
 
 /** La clave de la cuenta de una mesa: cada acción sobre ella la reemplaza con el detalle que responde. */
 export const restaurantOrderKey = (orderId: string) => [...ORDERS_KEY, orderId] as const;
+/** La del historial («Cuentas»): `list` no choca con el id de una cuenta, que es un uuid. */
+const ORDERS_LIST_KEY = [...ORDERS_KEY, "list"] as const;
+
+/**
+ * Las sucursales que el usuario puede elegir en el salón y en el historial:
+ * con `warehouses:read`, las del inventario; el Cajero no lo tiene y usa las
+ * de la caja (`GET /pos/warehouses`), como «Abrir turno». Se devuelve en la
+ * forma que `WarehouseSelect` recibe por `source`.
+ */
+export function useRestaurantWarehouses() {
+  const { has } = usePermissions();
+  const leeSucursales = has("warehouses:read");
+  const delInventario = useScopedWarehouses(leeSucursales);
+  const deLaCaja = usePosWarehouses(!leeSucursales);
+  const sucursales = leeSucursales ? delInventario : deLaCaja;
+  return { data: sucursales.data, isPending: sucursales.isPending };
+}
 
 /**
  * F9-RESTO-19 — los hooks del módulo Restaurante. Toda mutación de mesas
@@ -123,6 +152,31 @@ export function useUpdateRestaurantSettings() {
         ...settings,
       }));
     },
+  });
+}
+
+/**
+ * F9-RESTO-28 — «Cuentas», el historial, por páginas con el cursor del API
+ * (`nextCursor`): cambiar un filtro cambia la clave y vuelve a empezar desde
+ * la más reciente; «Ver más» pide la página siguiente y la suma.
+ */
+export function useRestaurantOrders(
+  params: Omit<ListRestaurantOrdersParams, "cursor">,
+  options: { enabled?: boolean } = {},
+) {
+  return useInfiniteQuery<
+    RestaurantOrderList,
+    ApiError,
+    InfiniteData<RestaurantOrderList, string | null>,
+    readonly unknown[],
+    string | null
+  >({
+    queryKey: [...ORDERS_LIST_KEY, params],
+    queryFn: ({ pageParam }) =>
+      listRestaurantOrders({ ...params, ...(pageParam !== null && { cursor: pageParam }) }),
+    initialPageParam: null,
+    getNextPageParam: (last) => last.nextCursor,
+    enabled: options.enabled ?? true,
   });
 }
 

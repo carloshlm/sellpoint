@@ -330,4 +330,14 @@ describe("la cuenta de una mesa: pedir (F9-RESTO-23)", () => {
     expect(screen.getByText("Cerrada")).toBeInTheDocument();
     expect(screen.queryByRole("region", { name: "Pedir" })).toBeNull();
   });
+
+  it("una cuenta abierta regresa al salón, no al historial (F9-RESTO-28)", async () => {
+    await renderCuenta();
+
+    expect(screen.getByRole("link", { name: "Volver a Mesas" })).toHaveAttribute(
+      "href",
+      "/restaurant/tables",
+    );
+    expect(screen.queryByRole("link", { name: "Volver a Cuentas" })).toBeNull();
+  });
 });

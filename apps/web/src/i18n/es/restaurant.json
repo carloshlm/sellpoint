@@ -96,11 +96,38 @@
     }
   },
   "orders": {
-    "title": "Cuentas"
+    "title": "Cuentas",
+    "intro": "Las cuentas de las mesas, de la más reciente a la más vieja: lo que se cobró y con qué ventas.",
+    "warehouse": "Sucursal",
+    "table": "Mesa",
+    "tableAll": "Todas",
+    "tableInactive": "{{name}} (inactiva)",
+    "status": "Estado",
+    "statusFilter": {
+      "all": "Todas",
+      "open": "Abiertas",
+      "closed": "Cerradas",
+      "canceled": "Canceladas"
+    },
+    "columns": {
+      "folio": "Folio",
+      "openedAt": "Abierta",
+      "table": "Mesa",
+      "guests": "Comensales",
+      "status": "Estado",
+      "charged": "Cobrado",
+      "sales": "Ventas"
+    },
+    "saleCanceled": "Anulada",
+    "canceledAmount": "Anulado: {{amount}}",
+    "empty": "No hay cuentas con estos filtros.",
+    "loadFailed": "No pudimos cargar las cuentas.",
+    "loadMore": "Ver más cuentas"
   },
   "order": {
     "title": "Cuenta",
     "back": "Volver a Mesas",
+    "backToOrders": "Volver a Cuentas",
     "loadFailed": "No pudimos cargar la cuenta.",
     "meta": "{{folio}} · {{guests}} · Abierta a las {{time}}",
     "guests_one": "1 persona",

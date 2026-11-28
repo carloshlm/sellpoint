@@ -24,6 +24,7 @@ vi.mock("@/lib/restaurant/api", () => ({
   updateRestaurantSettings: vi.fn(),
   openRestaurantOrder: vi.fn(),
   getRestaurantOrder: vi.fn(),
+  listRestaurantOrders: vi.fn(),
   addRestaurantOrderRound: vi.fn(),
 }));
 vi.mock("@/lib/warehouses/api", () => ({
@@ -88,6 +89,7 @@ beforeEach(() => {
   mocked.listRestaurantTables.mockResolvedValue([]);
   mocked.getRestaurantSettings.mockResolvedValue({ useSeats: true, dineInChannelId: null });
   mocked.getRestaurantOrder.mockResolvedValue(buildOrderDetail());
+  mocked.listRestaurantOrders.mockResolvedValue({ items: [], nextCursor: null });
   vi.mocked(warehousesApi.listWarehouses).mockResolvedValue([]);
   vi.mocked(posApi.listPosWarehouses).mockResolvedValue([]);
 });

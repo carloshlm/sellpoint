@@ -38,6 +38,9 @@ import { FLOOR_REFRESH_MS } from "./tables-floor";
  *
  * Se vuelve a pedir cada 10 s, como el salón: otro mesero pudo pedir en la
  * misma cuenta, o la caja cobrar una de sus cuentas a pagar.
+ *
+ * F9-RESTO-28 — una cuenta cerrada o cancelada se abre desde «Cuentas», el
+ * historial: se ve en solo lectura y su enlace de regreso va al historial.
  */
 export function OrderScreen({ orderId }: { orderId: string }) {
   const { t } = useTranslation();
@@ -68,14 +71,15 @@ export function OrderScreen({ orderId }: { orderId: string }) {
   return <OrderView order={orderQuery.data} useSeats={useSeats} settingsReady={settingsReady} />;
 }
 
-function VolverAMesas() {
+/** El regreso: al salón mientras la cuenta sigue abierta; al historial («Cuentas») si ya no. */
+function VolverAMesas({ toOrders = false }: { toOrders?: boolean }) {
   const { t } = useTranslation();
   return (
     <Link
-      to="/restaurant/tables"
+      to={toOrders ? "/restaurant/orders" : "/restaurant/tables"}
       className="text-primary text-sm underline-offset-4 hover:underline"
     >
-      {t("restaurant.order.back")}
+      {t(toOrders ? "restaurant.order.backToOrders" : "restaurant.order.back")}
     </Link>
   );
 }
@@ -110,7 +114,7 @@ function OrderView({
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-col gap-1">
-        <VolverAMesas />
+        <VolverAMesas toOrders={!abierta} />
         <div className="flex flex-wrap items-center gap-2">
           <h1 className="font-semibold text-xl">{order.table.name}</h1>
           {!abierta && (

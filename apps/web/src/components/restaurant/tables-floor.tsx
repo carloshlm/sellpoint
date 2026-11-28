@@ -13,10 +13,12 @@ import type { ApiError } from "@/lib/api";
 import { apiErrorMessage } from "@/lib/api-error-message";
 import { usePermissions } from "@/lib/auth/permissions";
 import { usePlan } from "@/lib/billing/use-plan";
-import { usePosWarehouses } from "@/lib/pos/hooks";
-import { useOpenRestaurantOrder, useRestaurantTables } from "@/lib/restaurant/hooks";
+import {
+  useOpenRestaurantOrder,
+  useRestaurantTables,
+  useRestaurantWarehouses,
+} from "@/lib/restaurant/hooks";
 import { cn } from "@/lib/utils";
-import { useScopedWarehouses } from "@/lib/warehouses/hooks";
 
 /** Cada cuánto se vuelve a pedir el salón: otro mesero pudo abrir o cerrar una mesa. */
 export const FLOOR_REFRESH_MS = 10_000;
@@ -58,17 +60,14 @@ function useNow(ms: number): number {
  *
  * La sucursal sale de la lista que el usuario puede leer: con
  * `warehouses:read`, la del inventario; el Cajero no lo tiene, y usa la de la
- * caja (`GET /pos/warehouses`), como «Abrir turno».
+ * caja (`GET /pos/warehouses`), como «Abrir turno» (`useRestaurantWarehouses`).
  */
 export function TablesFloor() {
   const { t } = useTranslation();
   const { has } = usePermissions();
   const { canWrite } = usePlan();
   const canAttend = has("restaurant:attend") && canWrite;
-  const leeSucursales = has("warehouses:read");
-  const delInventario = useScopedWarehouses(leeSucursales);
-  const deLaCaja = usePosWarehouses(!leeSucursales);
-  const sucursales = leeSucursales ? delInventario : deLaCaja;
+  const sucursales = useRestaurantWarehouses();
 
   const [warehouseId, setWarehouseId] = useState<string | null>(null);
   const tablesQuery = useRestaurantTables(
@@ -92,7 +91,7 @@ export function TablesFloor() {
           id="restaurant-floor-warehouse"
           value={warehouseId}
           onChange={setWarehouseId}
-          source={{ data: sucursales.data, isPending: sucursales.isPending }}
+          source={sucursales}
         />
       </div>
 

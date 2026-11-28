@@ -2372,7 +2372,7 @@ al paso 1 con un tipo de mesas encuentra lo que guardó.
 
 | Pieza | Qué hace | Regla |
 |---|---|---|
-| **Encabezado** (`order-screen.tsx`) | El nombre de la mesa (`h1`), el folio de la cuenta, cuántas personas y la hora de apertura (`formatBusinessTime`). | Cerrada o cancelada, su `Badge`; cancelada, también su motivo. Se vuelve a pedir cada 10 s (`FLOOR_REFRESH_MS`): otro mesero pudo pedir, o la caja cobrar. |
+| **Encabezado** (`order-screen.tsx`) | El nombre de la mesa (`h1`), el folio de la cuenta, cuántas personas y la hora de apertura (`formatBusinessTime`). | Cerrada o cancelada, su `Badge`; cancelada, también su motivo, y la cuenta se ve en SOLO LECTURA (sin «Pedir», «Corregir», «Cambiar de mesa» ni «Pedir la cuenta»). El enlace de arriba es «Volver a Mesas» con la cuenta abierta y «Volver a Cuentas» (`/restaurant/orders`) si ya no (F9-RESTO-28). Se vuelve a pedir cada 10 s (`FLOOR_REFRESH_MS`): otro mesero pudo pedir, o la caja cobrar. |
 | **Renglones** | Agrupados como los manda el API (`seats`): «Persona 1», «Persona 2»… y «Para compartir» al final, cada grupo con su estimado. Cada renglón: cantidad × descripción, nota, lo que suma y su estado («Por cobrar», «Cobrado», «Anulado» tachado con su motivo). | Sin «Llevar la cuenta por persona» y sin renglones con persona, una sola lista sin títulos. `stockShort` en un pendiente → `Badge` «Ya no alcanza». |
 | **Total estimado** | `estimatedTotal` con la leyenda; en un negocio que cobra el impuesto aparte (`taxMode: "excluded"`), también los impuestos estimados. | Es un estimado con los precios de hoy: lo cobrado lo dice la caja (invariante 4). |
 | **Corregir / Anular** (`order-line.tsx`) | Bajo cada renglón PENDIENTE (cuenta abierta y `restaurant:attend`). «Corregir» abre en el renglón cantidad (−/+), «Para quién» y nota; «Guardar» manda SOLO lo que cambió (`PATCH …/lines/:lineId`; nota vacía = `null`). «Anular» es un `ConfirmDialog` con «Motivo» obligatorio (`POST …/lines/:lineId/void`). | Lo «Por cobrar», lo «Cobrado» y lo «Anulado» no ofrecen nada (invariante 5). Un 409 (`line_in_pending_check`, `line_already_charged`…) se ve en el renglón con su mensaje y el formulario sigue abierto. |
@@ -2380,6 +2380,26 @@ al paso 1 con un tipo de mesas encuentra lo que guardó.
 | **Pedir la cuenta** (`split-dialog.tsx`, `Dialog`) | Bajo el total, con renglones pendientes. Tres formas: «Una sola cuenta» (`{ mode: "single" }`), «Una por persona» (solo si algo pendiente va a nombre de una persona; con algo para compartir, «Lo compartido se cobra a…» entre las personas con pendientes → `sharedToSeat`) y «Armar las cuentas» (cada renglón «Va en» una cuenta, «Nombre de la cuenta N» opcional, «Agregar cuenta» hasta 12; las cuentas sin renglones no viajan). | `POST /restaurant/orders/:id/checks`. «Armar» no deja confirmar mientras `findCustomSplitProblem` diga `unassigned_lines` («Queda 1 renglón sin cuenta…»). Al terminar: «Lista para cobrar en caja con el folio …» (o «Listas … con los folios … y …») con los folios nuevos. Un 4xx, su mensaje dentro del diálogo. |
 | **Cuentas por cobrar** (`order-checks.tsx`) | Las cuentas a pagar vivas (las canceladas, rehechas, no se listan): «Cuenta N de M» (M = el número más alto entre las vivas, como el papel; con una sola, «Cuenta»), su nombre, folio, total y `Badge` («Por cobrar» / «Cobrada»). | Solo las pendientes: «Imprimir cuenta» (`GET /restaurant/checks/:id/ticket?width=` → `imprimirPdf`, F9-RESTO-17; `restaurant:attend`), «Cobrar» (`posFolioLink(folio)` → `/pos?folio=…`, solo con `pos:sell`) y «Rehacer» (`DELETE …/checks/:checkId`, `restaurant:attend`); el 409 `check_already_charged`, en la fila. |
 | **Pedir** (`order-round.tsx`, `<Card>`) | «¿Para quién?» (la persona de lo que se agrega; sin «por persona», no existe), el buscador de la caja (`useLookup` en la sucursal de la mesa, 300 ms de espera, solo productos y servicios) y la ronda: cantidad con «−» y «+», presentación (si hay más de una), «Para quién», «Nota para la cocina» (hasta 140) y «Quitar». | «Agregar a la cuenta» manda la ronda en UN `POST /restaurant/orders/:id/lines` (hasta 50 renglones). Un 4xx (p. ej. 422 `restaurant.not_enough_stock`, que nombra el componente) se muestra con su mensaje y la ronda se queda. Solo con la cuenta abierta, `restaurant:attend` y escritura del plan; buscar pide además `pos:sell`. |
+
+### 19.6 Cuentas, el historial — `/restaurant/orders` (`restaurant:read`)
+
+```
+┌ Cuentas ───────────────────────────────────────────────────────────────┐
+│ Las cuentas de las mesas, de la más reciente a la más vieja: …         │
+│ Sucursal [Sucursal Centro ▾]  Mesa [Todas ▾]  Estado [Todas ▾]  Desde [ ] Hasta [ ]
+│ Folio       Abierta           Mesa    Comensales  Estado     Cobrado  Ventas
+│ CTA-000003  28/11/2026 13:05  Mesa 3       3      [Abierta]   $0.00   —
+│ CTA-000002  28/11/2026 12:10  Mesa 1       2      [Cerrada]  $64.00   VEN-000041 [Anulada]
+│                                                          Anulado: $80.00  VEN-000042
+│ [Ver más cuentas]                                                      │
+└────────────────────────────────────────────────────────────────────────┘
+```
+
+| Pieza | Qué hace | Regla |
+|---|---|---|
+| **Filtros** (`orders-list.tsx`) | «Sucursal» (`WarehouseSelect` con `source` de `useRestaurantWarehouses`, la misma del salón), «Mesa» (las de esa sucursal, también las inactivas: «Terraza 1 (inactiva)»), «Estado» (Todas, Abiertas, Cerradas, Canceladas; abre en Todas) y «Desde/Hasta» (`DateRangeFilter`). | `GET /restaurant/orders?warehouseId=&status=&tableId=&from=&to=`: solo viaja lo que tiene valor; las fechas son días del calendario del negocio sobre la apertura. Cambiar de sucursal vuelve la mesa a «Todas». Sin sucursal elegida no se pide nada. |
+| **Tabla** (componente `Table`) | Por cuenta: folio (enlace a `/restaurant/orders/$orderId`), «Abierta» (`formatBusinessDate` con hora), mesa, comensales, `Badge` del estado (ámbar abierta, verde cerrada, rojo cancelada), «Cobrado» (`chargedTotal`, solo ventas vigentes) y «Ventas» (los folios de `sales`). | Una venta `canceled` va tachada con `Badge` «Anulada», y bajo lo cobrado «Anulado: $…» (`canceledTotal`): una venta anulada no reabre la cuenta ni su cotización (F9-RESTO-18). Sin cuentas: «No hay cuentas con estos filtros.» |
+| **Ver más cuentas** | Pide la página siguiente con el cursor del API (`nextCursor`, `useInfiniteQuery`) y suma sus filas. | Solo si hay `nextCursor`. Cambiar un filtro vuelve a empezar desde la más reciente (la clave de la consulta incluye los filtros). |
 
 ## Apéndice — Documentos Relacionados
 

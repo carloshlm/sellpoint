@@ -181,6 +181,38 @@ Lo que se pide después de pedir la cuenta queda pendiente y entra la siguiente
 vez que la pidas. Cuando la caja cobra la última cuenta y ya no queda nada
 pendiente, la cuenta de la mesa se cierra y la mesa vuelve a estar **Libre**.
 
+## El historial de cuentas
+
+**Restaurante** › **Cuentas** es el historial: las cuentas de las mesas de una
+sucursal, de la más reciente a la más vieja. Elige la **Sucursal** (a quien
+tiene una asignada, le aparece ya elegida) y, si quieres, acota la lista:
+
+- **Mesa**: las de esa sucursal, también las desactivadas, que conservan sus
+  cuentas.
+- **Estado**: **Abiertas**, **Cerradas** o **Canceladas**. Abre con **Todas**.
+- **Desde** y **Hasta**: el día en que se abrió la cuenta.
+
+![El historial de cuentas de la Sucursal Centro](screen:restaurant-orders)
+
+Cada cuenta dice su folio (`CTA-000001`), cuándo se abrió, la mesa, cuántos
+**Comensales** fueron, su **Estado** (**Abierta**, **Cerrada** o **Cancelada**)
+y lo **Cobrado**: lo que cobraron las ventas de esa cuenta, como lo dice cada
+ticket. En **Ventas** están los folios de esas ventas.
+
+Si una de esas ventas se canceló después en el historial de ventas (capítulo 8,
+«Historial de ventas»), su folio aparece tachado y con la marca **Anulada**, ya
+no cuenta en lo cobrado, y debajo se lee cuánto se anuló (**Anulado: …**).
+Cancelar la venta no vuelve a abrir la cuenta ni su cotización: si hay que
+cobrar otra vez, se hace con una venta nueva.
+
+La lista trae las cuentas por tandas: al final, **Ver más cuentas** trae las
+siguientes.
+
+Toca el folio de una cuenta para verla. Una **Abierta** es la misma pantalla que
+se abre desde el salón. Una **Cerrada** o **Cancelada** se ve tal como quedó:
+lo pedido, sus cuentas por cobrar con su folio y si se cobraron, sin nada que se
+pueda cambiar. **Volver a Cuentas** te regresa al historial.
+
 ## Configurar las mesas
 
 En **Restaurante** › **Configurar mesas** das de alta las mesas de cada
