@@ -278,5 +278,9 @@
     "reasonLabel": "Motivo del cambio",
     "reasonHint": "Entre 3 y 500 caracteres. Queda en el rastro del negocio.",
     "moduleNotEnabled": "Este negocio no tiene el módulo Restaurante: no viene en su plan ni lo tiene pactado. Páctalo primero en esta misma fila."
+  },
+  "saleAnnotation": {
+    "table": "Mesa",
+    "check": "Cuenta"
   }
 }

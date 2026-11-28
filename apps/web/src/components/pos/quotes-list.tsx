@@ -11,6 +11,7 @@ import { Paginator } from "@/components/ui/paginator";
 import { ROW_ACTIONS_CELL, RowAction, RowActionsTh } from "@/components/ui/row-action";
 import { ScrollableTable } from "@/components/ui/scrollable-table";
 import { TABLE_HEAD_ROW, TABLE_ROW_HOVER } from "@/components/ui/table";
+import { moduleNameKey } from "@/lib/modules/nav";
 import type { QuoteOrigin, QuoteRow } from "@/lib/pos/api";
 import { useCancelQuote, useQuotes } from "@/lib/pos/hooks";
 import { useFolioPrefix } from "@/lib/tenant/folio-prefix";
@@ -181,6 +182,8 @@ function QuoteRowView({
   const { t } = useTranslation();
   const cancelar = useCancelQuote();
   const [cancelando, setCancelando] = useState(false);
+  const nombreDelModulo =
+    cotizacion.sourceModule === null ? null : moduleNameKey(cotizacion.sourceModule);
   const [error, setError] = useState<string | null>(null);
 
   return (
@@ -191,12 +194,11 @@ function QuoteRowView({
         <td className="p-2 font-medium tabular-nums">
           {cotizacion.folio}
           {cotizacion.sourceModule !== null && (
-            // Emitida por un módulo: se dice de dónde vino. La clave se traduce
-            // si existe; si no, se muestra tal cual (el POS no sabe de módulos).
+            // Emitida por un módulo: se dice de dónde vino, con el nombre que
+            // le da el menú (el catálogo genérico de módulos: la caja no sabe
+            // cuál es cuál). Una clave que el web no conoce se muestra tal cual.
             <Badge variant="default" className="ml-2 font-normal">
-              {t(`pos.quote.source.${cotizacion.sourceModule}`, {
-                defaultValue: cotizacion.sourceModule,
-              })}
+              {nombreDelModulo === null ? cotizacion.sourceModule : t(nombreDelModulo)}
             </Badge>
           )}
         </td>

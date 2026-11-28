@@ -278,5 +278,9 @@
     "reasonLabel": "Reason for the change",
     "reasonHint": "Between 3 and 500 characters. It stays in the business's record.",
     "moduleNotEnabled": "This business doesn't have the Restaurant module: it isn't in their plan and hasn't been agreed as an add-on. Add it first in this same row."
+  },
+  "saleAnnotation": {
+    "table": "Table",
+    "check": "Bill"
   }
 }
