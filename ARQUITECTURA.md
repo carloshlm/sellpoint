@@ -918,6 +918,33 @@ de ningún módulo.
   neta por canal · integración directa con las aplicaciones · tarjeta «Ventas por canal» en el
   panel · precios por canal.
 
+#### 9.1.2 Restaurante: mesas, cuentas abiertas y cuentas separadas (F9-RESTO, 2026-11-28)
+
+Módulo de PLAN (`restaurant`, mínimo Plus), no vertical pactado: lo recibe todo negocio en Plus,
+Premium o prueba, y nace APAGADO (`tenants.uses_restaurant`). Se ofrece en el asistente y en Mi
+perfil a quien atiende en mesa (rasgo `tableService`, nunca un código de tipo), y el backoffice lo
+enciende para cualquier negocio que tenga el módulo (`PATCH …/modules/restaurant/switch`).
+
+- **La cuenta abierta vive en el módulo** (`restaurant_orders`, `restaurant_order_lines`,
+  `restaurant_checks`, todas con RLS): crece durante la comida y se paga en varias cuentas. Una
+  mesa tiene a lo más una cuenta abierta (índice único parcial; la carrera la decide el índice).
+- **El puente a la caja es la cotización** (leyes 16 y 22): pedir la cuenta emite UNA cotización
+  por cuenta a pagar, en una transacción, con los renglones resueltos antes de pedir los folios y
+  el canal de mesa. El estado de cada cuenta a pagar se deriva de su cotización (ley 28).
+- **El inventario baja al cobrar**, en la venta, como siempre. Mientras tanto el módulo cuida lo
+  **comprometido** en cuentas abiertas (`committed-stock.ts`, con la explosión de los compuestos)
+  y no deja pedir lo que ya no alcanza.
+- **El gancho de la venta** (`restaurant-sale.hook.ts`) recibe `quoteId` en `SaleHookContext` y
+  declara `readsItems: false`: una venta sin cotización no le cuesta ninguna lectura. Cierra la
+  cuenta con la última cuenta a pagar, rechaza el cobro en otra sucursal (la venta se deshace) y
+  anota la mesa y «Cuenta N de M» en el ticket.
+- **Orden de candados (regla):** la venta toma la cotización y después la cuenta abierta. Todo
+  camino del módulo que modifique una cotización existente la toma ANTES que la cuenta
+  (`tomarCotizaciones`, `tomarCotizacionesLibres` en `order-detail.ts`); al revés, Postgres los
+  interbloquea (40P01). Lo vigila `restaurant-concurrency.e2e-spec.ts`.
+- **El papel de la cuenta** reutiliza el renderer de la caja con `titleKey`/`disclaimerKey`
+  opcionales; sin ellos el ticket de una cotización o de una venta queda igual byte a byte.
+
 #### 9.2 Verticales con documento clínico/profesional
 
 **Patrón común:** cada vertical genera un **documento profesional** con folio que en el POS pre-carga las líneas del carrito.
