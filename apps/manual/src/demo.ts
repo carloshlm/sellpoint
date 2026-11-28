@@ -155,6 +155,8 @@ export async function createDemo(stack: Stack): Promise<Demo> {
       name: DEMO.business,
       legalName: `${DEMO.firstName} ${DEMO.lastName}`,
       country: "MX",
+      // F10-BIZTYPE-05: el tipo que el asistente pide justo después del país.
+      businessType: "grocery",
       currency: "MXN",
       timezone: "America/Mexico_City",
       // RFC de persona física con el formato válido; inventado.
@@ -209,6 +211,7 @@ export async function createNewcomer(stack: Stack): Promise<void> {
     "/tenants/me",
     {
       country: "MX",
+      businessType: "stationery",
       region: "CMX",
       legalName: NEWCOMER.business,
       // RFC con el formato válido; inventado.

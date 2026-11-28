@@ -226,6 +226,8 @@ describe("/onboarding", () => {
     await screen.findByLabelText("Nombre legal");
 
     await user.selectOptions(screen.getByLabelText("País"), "MX");
+    // F10-BIZTYPE-05: el tipo de negocio es obligatorio para continuar.
+    await user.selectOptions(screen.getByLabelText("Tipo de negocio"), "Farmacia");
     await user.type(screen.getByLabelText("Nombre legal"), "Acme SA de CV");
     await user.type(screen.getByLabelText("Identificación fiscal (RFC)"), "ACM010101AAA");
     await user.type(screen.getByLabelText("Calle y número"), "Av. Siempre Viva 123");
@@ -241,6 +243,8 @@ describe("/onboarding", () => {
         {
           name: "Acme SA de CV",
           country: "MX",
+          // F10-BIZTYPE-05: viaja el CÓDIGO del tipo, en el mismo PATCH.
+          businessType: "pharmacy",
           region: "CMX",
           legalName: "Acme SA de CV",
           taxId: "ACM010101AAA",
@@ -280,6 +284,8 @@ describe("/onboarding", () => {
     await screen.findByLabelText("Nombre legal");
 
     await user.selectOptions(screen.getByLabelText("País"), "MX");
+    // F10-BIZTYPE-05: el tipo de negocio es obligatorio para continuar.
+    await user.selectOptions(screen.getByLabelText("Tipo de negocio"), "Farmacia");
     await user.type(screen.getByLabelText("Nombre legal"), "Acme SA de CV");
     await user.type(screen.getByLabelText("Identificación fiscal (RFC)"), "ACM010101AAA");
     await user.type(screen.getByLabelText("Calle y número"), "Av. Siempre Viva 123");
@@ -313,6 +319,8 @@ describe("/onboarding", () => {
     await screen.findByLabelText("Nombre legal");
 
     await user.selectOptions(screen.getByLabelText("País"), "MX");
+    // F10-BIZTYPE-05: el tipo de negocio es obligatorio para continuar.
+    await user.selectOptions(screen.getByLabelText("Tipo de negocio"), "Farmacia");
     await user.type(screen.getByLabelText("Nombre legal"), "Acme SA de CV");
     await user.type(screen.getByLabelText("Identificación fiscal (RFC)"), "ACM010101AAA");
     await user.type(screen.getByLabelText("Calle y número"), "Av. Siempre Viva 123");

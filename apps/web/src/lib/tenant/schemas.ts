@@ -1,5 +1,6 @@
 import {
   type AddressField,
+  businessTypeSchema,
   COUNTRY_DIAL_CODES,
   isCountryCode,
   isPostalCode,
@@ -26,6 +27,11 @@ const requiredString = z.string().trim().min(1, "validation.required");
 export const businessStepSchema = z
   .object({
     country: requiredString,
+    // F10-BIZTYPE-05: el tipo de negocio, justo después del país porque su
+    // lista depende de él. Obligatorio en el asistente («Otro» siempre está);
+    // vacío es «sin elegir» y lo marca el `superRefine`. El select solo ofrece
+    // los códigos de `businessTypesFor(country)`.
+    businessType: businessTypeSchema.or(z.literal("")),
     // F4-TAX-18: la provincia o el estado. Obligatoria SOLO donde la tasa
     // depende de ella (CA/US, `needsRegion`); para el resto viaja vacía y el
     // container la manda en null.
@@ -45,6 +51,9 @@ export const businessStepSchema = z
     currency: z.enum(SUPPORTED_CURRENCIES),
   })
   .superRefine((values, ctx) => {
+    if (values.businessType === "") {
+      ctx.addIssue({ code: "custom", path: ["businessType"], message: "validation.required" });
+    }
     const format = resolveAddressFormat(values.country);
     for (const field of format.required) {
       const path = ADDRESS_FORM_FIELD[field];

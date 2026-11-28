@@ -148,9 +148,11 @@ function OnboardingContent() {
     // F4-TAX-18: la región viaja con el país — vacía es null (México no la
     // usa), y el API la valida contra el país del mismo body.
     // F1-ADDR-05: la línea 2, la ciudad y el CP vacíos viajan como null.
+    // F10-BIZTYPE-05: el tipo viaja como su CÓDIGO; el schema ya exigió uno.
     updateTenantMutation.mutate(
       {
         ...values,
+        businessType: values.businessType || null,
         region: values.region || null,
         addressLine2: values.addressLine2 || null,
         city: values.city || null,

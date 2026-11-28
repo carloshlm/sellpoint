@@ -21,6 +21,9 @@ function tenantFixture(overrides: Partial<TenantBlock> = {}): TenantBlock {
     taxId: "ACM010101AAA",
     address: "Av. Siempre Viva 123",
     onboarded: false,
+    // F10-BIZTYPE-05: el tipo es obligatorio para continuar; «Tienda de
+    // abarrotes» está en todas las listas, así que cambiar de país no lo limpia.
+    businessType: "grocery",
     ...overrides,
   });
 }
@@ -603,5 +606,121 @@ describe("StepBusiness — el registro fiscal por país (F1-TAXID-03)", () => {
     cleanup();
     renderStep({ country: "JP", timezone: "Asia/Tokyo", currency: "USD" });
     expect(screen.queryByText(/Por ejemplo/)).not.toBeInTheDocument();
+  });
+});
+
+/**
+ * F10-BIZTYPE-05 — el tipo de negocio va justo después del país, con la lista
+ * de ese país (México 11, Canadá y Estados Unidos 10, los demás las 12). Es
+ * obligatorio para continuar, y si el país nuevo no ofrece el tipo elegido,
+ * el campo se limpia.
+ */
+describe("StepBusiness — el tipo de negocio (F10-BIZTYPE-05)", () => {
+  function businessTypeSelect() {
+    return screen.getByLabelText("Tipo de negocio") as HTMLSelectElement;
+  }
+
+  /** Las opciones elegibles, sin el renglón «Elige…» del principio. */
+  function businessTypeLabels() {
+    return within(businessTypeSelect())
+      .getAllByRole("option")
+      .filter((option) => (option as HTMLOptionElement).value !== "")
+      .map((option) => option.textContent);
+  }
+
+  it("México muestra sus 11 opciones, en su orden, y termina en «Otro»", () => {
+    renderStep({ country: "MX" });
+    expect(businessTypeLabels()).toEqual([
+      "Tienda de abarrotes",
+      "Restaurante, bar o fonda",
+      "Cafetería",
+      "Farmacia",
+      "Papelería",
+      "Ferretería",
+      "Panadería o pastelería",
+      "Carnicería, pollería o frutería",
+      "Ropa y calzado",
+      "Estética o barbería",
+      "Otro",
+    ]);
+  });
+
+  it("va justo después del país", () => {
+    renderStep({ country: "MX" });
+    const selects = screen.getAllByRole("combobox");
+    const pais = selects.indexOf(screen.getByLabelText("País"));
+    expect(selects[pais + 1]).toBe(businessTypeSelect());
+  });
+
+  it("Canadá muestra sus 10 opciones; un país sin lista propia, las 12", async () => {
+    const user = userEvent.setup();
+    renderStep({ country: "CA", region: "ON" });
+    expect(businessTypeLabels()).toHaveLength(10);
+    expect(businessTypeLabels()).toContain("Minisúper");
+    expect(businessTypeLabels()).not.toContain("Papelería");
+
+    await selectCountry(user, "ES");
+    expect(businessTypeLabels()).toHaveLength(12);
+    expect(businessTypeLabels().at(-1)).toBe("Otro");
+  });
+
+  it("no continúa sin tipo: el campo marca que es obligatorio", async () => {
+    const user = userEvent.setup();
+    const { onSubmit } = renderStep({ businessType: null });
+    expect(businessTypeSelect()).toHaveValue("");
+
+    await user.click(screen.getByRole("button", { name: "Continuar" }));
+
+    expect(onSubmit).not.toHaveBeenCalled();
+    expect(businessTypeSelect()).toHaveAttribute("aria-invalid", "true");
+  });
+
+  it("al cambiar de México a Canadá con «Papelería» elegida, el campo se limpia", async () => {
+    const user = userEvent.setup();
+    const { onSubmit } = renderStep({ country: "MX", businessType: null });
+    await user.selectOptions(businessTypeSelect(), "Papelería");
+    expect(businessTypeSelect()).toHaveValue("stationery");
+
+    await selectCountry(user, "CA");
+    expect(businessTypeSelect()).toHaveValue("");
+
+    // Lo limpia el FORMULARIO, no solo la pantalla: con todo lo demás de
+    // Canadá lleno, no continúa hasta que se elija un tipo de su lista.
+    await escribirRegistroFiscal(user, "Identificación fiscal (GST/HST No.)", "123456789 RT0001");
+    await user.selectOptions(timezoneSelect(), "America/Toronto");
+    await user.selectOptions(screen.getByLabelText("Provincia o territorio"), "ON");
+    await user.type(screen.getByLabelText("Ciudad o municipio"), "Toronto");
+    await user.type(screen.getByLabelText("Código postal"), "M5V 3L9");
+    await user.click(screen.getByRole("button", { name: "Continuar" }));
+    expect(onSubmit).not.toHaveBeenCalled();
+    expect(businessTypeSelect()).toHaveAttribute("aria-invalid", "true");
+
+    await user.selectOptions(businessTypeSelect(), "Minisúper");
+    await user.click(screen.getByRole("button", { name: "Continuar" }));
+    expect(onSubmit).toHaveBeenCalledWith(
+      expect.objectContaining({ country: "CA", businessType: "convenience" }),
+    );
+  });
+
+  it("un tipo que sí está en la lista nueva sobrevive al cambio de país", async () => {
+    const user = userEvent.setup();
+    renderStep({ country: "MX", businessType: null });
+    await user.selectOptions(businessTypeSelect(), "Cafetería");
+
+    await selectCountry(user, "CA");
+
+    expect(businessTypeSelect()).toHaveValue("cafe");
+  });
+
+  it("el envío manda el CÓDIGO del tipo, no su etiqueta", async () => {
+    const user = userEvent.setup();
+    const { onSubmit } = renderStep({ country: "MX", region: "CMX", businessType: null });
+    await user.selectOptions(businessTypeSelect(), "Restaurante, bar o fonda");
+    await user.type(screen.getByLabelText("Código postal"), "06000");
+    await user.type(screen.getByLabelText("Ciudad o municipio"), "Ciudad de México");
+
+    await user.click(screen.getByRole("button", { name: "Continuar" }));
+
+    expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({ businessType: "restaurant" }));
   });
 });

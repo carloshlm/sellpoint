@@ -32,7 +32,8 @@ export const START: Screen[] = [
     chapter: "01-start/01-create-account.md",
     as: "newcomer",
     path: "/onboarding?step=1",
-    // El paso 1 no cabe entero en una página: de «Paso 1 de 3» al RFC.
+    // El paso 1 no cabe entero en una página: de «Paso 1 de 3» al RFC, con
+    // el país y el tipo de negocio arriba (F10-BIZTYPE-05).
     target: (page) => [
       page.getByTestId("wizard-step-label"),
       page.getByText("Por ejemplo ABC010101AB1", { exact: true }),

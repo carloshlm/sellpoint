@@ -86,19 +86,25 @@ perfil** › **Preferencias** (capítulo 4).
    horaria de tu computadora (o, si no la reconocemos, el de su idioma), y la
    zona horaria y la moneda ya son las de ese país. Si no es el tuyo,
    cámbialo.
-2. **Nombre legal**: como aparece en tus documentos. También será el nombre de
+2. **Tipo de negocio**: elige el que más se parezca al tuyo, como **Tienda de
+   abarrotes**, **Restaurante, bar o fonda** o **Farmacia**. Las opciones
+   dependen del país; si cambias de país y tu tipo no está en la lista nueva,
+   el campo se vacía y lo eliges otra vez. Si el tuyo no aparece, elige
+   **Otro**. Sin tipo no puedes continuar, y lo cambias cuando quieras en **Mi
+   perfil** › **Datos del negocio** (capítulo 12).
+3. **Nombre legal**: como aparece en tus documentos. También será el nombre de
    tu negocio en SellPointy; si lo conoces con otro, lo cambias después en
    **Mi perfil** › **Datos del negocio** (capítulo 12).
-3. **Identificación fiscal**: debajo del campo ves un ejemplo del formato de tu
+4. **Identificación fiscal**: debajo del campo ves un ejemplo del formato de tu
    país.
-4. La dirección. En México son **Calle y número**, **Colonia**, **Código
+5. La dirección. En México son **Calle y número**, **Colonia**, **Código
    postal** (de cinco dígitos), **Ciudad o municipio** y **Estado**; todo es
    obligatorio salvo la colonia. En Canadá y Estados Unidos, la provincia o el
    estado decide tus impuestos de venta.
-5. **Zona horaria**: la de tu negocio. En México hay cuatro para elegir.
-6. **Moneda operacional**: te proponemos la de tu país. Si necesitas una que no
+6. **Zona horaria**: la de tu negocio. En México hay cuatro para elegir.
+7. **Moneda operacional**: te proponemos la de tu país. Si necesitas una que no
    está en la lista, escríbenos a contact@sellpointy.com.
-7. Presiona **Continuar**.
+8. Presiona **Continuar**.
 
 > **Revisa el país y la moneda antes de seguir.** Cuando termines el asistente
 > ya no se pueden cambiar: en **Mi perfil** solo se leen (capítulo 12).

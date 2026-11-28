@@ -1,5 +1,7 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import {
+  type BusinessType,
+  businessTypesFor,
   type Currency,
   ISO_COUNTRY_CODES,
   localeToBcp47,
@@ -11,6 +13,7 @@ import {
 import * as React from "react";
 import { useForm } from "react-hook-form";
 import { useTranslation } from "react-i18next";
+import { businessTypeLabelKey } from "@/business-types/labels";
 import { AddressFields } from "@/components/form/address-fields";
 import { SelectField } from "@/components/form/select-field";
 import { TextField } from "@/components/form/text-field";
@@ -87,6 +90,16 @@ function initialLocation(
 }
 
 /**
+ * F10-BIZTYPE-05: el tipo guardado solo arranca elegido si el país lo ofrece;
+ * si no, el campo arranca vacío para no mostrar un valor que no está en la
+ * lista.
+ */
+function initialBusinessType(country: string, saved: BusinessType | null): BusinessType | "" {
+  const options: readonly string[] = businessTypesFor(country || null);
+  return saved !== null && options.includes(saved) ? saved : "";
+}
+
+/**
  * F1-WEB-ONBOARD-01, paso 1. A4 del design: `defaultValues` SIEMPRE salen
  * del tenant del server (nunca de un draft en memoria); el container le pasa
  * `key={effectiveStep}` para forzar un remount limpio en cada paso.
@@ -105,14 +118,20 @@ function initialLocation(
  *
  * Única excepción a «nunca se pisa solo»: sin país guardado, el país del
  * navegador (`detected`) llega preseleccionado — ver `initialLocation`.
+ *
+ * F10-BIZTYPE-05: el tipo de negocio va justo después del país, con las
+ * opciones de `businessTypesFor(country)`. Si el país cambia y el tipo elegido
+ * no está en la lista nueva, se limpia (las listas solo filtran lo que se ve).
  */
 function StepBusiness({ tenant, isSubmitting, formError, onSubmit, detected }: StepBusinessProps) {
   const { t, i18n } = useTranslation();
   const bcp47 = localeToBcp47(i18n.language.startsWith("en") ? "en" : "es");
 
-  const defaultValues = React.useMemo<BusinessStepValues>(
-    () => ({
-      ...initialLocation(tenant, detected),
+  const defaultValues = React.useMemo<BusinessStepValues>(() => {
+    const location = initialLocation(tenant, detected);
+    return {
+      ...location,
+      businessType: initialBusinessType(location.country, tenant.businessType),
       region: tenant.region ?? "",
       legalName: tenant.legalName ?? "",
       taxId: tenant.taxId ?? "",
@@ -120,9 +139,8 @@ function StepBusiness({ tenant, isSubmitting, formError, onSubmit, detected }: S
       addressLine2: tenant.addressLine2 ?? "",
       city: tenant.city ?? "",
       postalCode: tenant.postalCode ?? "",
-    }),
-    [tenant, detected],
-  );
+    };
+  }, [tenant, detected]);
 
   const {
     register,
@@ -156,6 +174,12 @@ function StepBusiness({ tenant, isSubmitting, formError, onSubmit, detected }: S
 
     // F4-TAX-18: la región es del país; otro país arranca sin ella.
     setValue("region", "", { shouldValidate: false });
+
+    // F10-BIZTYPE-05: un tipo que el país nuevo no ofrece se limpia.
+    const businessTypeOptions: readonly string[] = businessTypesFor(country || null);
+    if (!businessTypeOptions.includes(watch("businessType"))) {
+      setValue("businessType", "", { shouldValidate: false });
+    }
 
     const countryZones = country ? resolveCountryTimezones(country) : undefined;
     if (countryZones) {
@@ -200,6 +224,11 @@ function StepBusiness({ tenant, isSubmitting, formError, onSubmit, detected }: S
       .sort((a, b) => a.label.localeCompare(b.label, bcp47));
   }, [bcp47]);
 
+  const businessTypeOptions = businessTypesFor(country || null).map((code) => ({
+    value: code,
+    label: t(businessTypeLabelKey(code)),
+  }));
+
   const taxIdAbbreviation = getTaxIdAbbreviation(country);
   const taxIdLabel = taxIdAbbreviation
     ? t("onboarding.step1.taxIdWithAbbr", { abbr: taxIdAbbreviation })
@@ -239,6 +268,16 @@ function StepBusiness({ tenant, isSubmitting, formError, onSubmit, detected }: S
           ...countryOptions,
         ]}
         {...register("country")}
+      />
+      <SelectField
+        label={t("onboarding.step1.businessType")}
+        hint={t("onboarding.step1.businessTypeHint")}
+        error={errors.businessType?.message ? t(errors.businessType.message) : undefined}
+        options={[
+          { value: "", label: t("onboarding.step1.businessTypePlaceholder") },
+          ...businessTypeOptions,
+        ]}
+        {...register("businessType")}
       />
       <TextField
         label={t("onboarding.step1.legalName")}
