@@ -6,7 +6,37 @@
     "off": "Your business doesn't use tables and tabs yet. Whoever manages the business can turn them on in My profile, on the Restaurant card."
   },
   "floor": {
-    "title": "Tables"
+    "title": "Tables",
+    "warehouse": "Store",
+    "loadFailed": "We couldn't load the tables.",
+    "empty": "This store doesn't have any active tables yet.",
+    "setupLink": "Set up tables",
+    "summary": "How the floor looks",
+    "count": {
+      "free": "Free",
+      "occupied": "Occupied",
+      "billing": "Awaiting payment"
+    },
+    "state": {
+      "free": "Free",
+      "occupied": "Occupied",
+      "billing": "Awaiting payment"
+    },
+    "seats_one": "Seats 1",
+    "seats_other": "Seats {{count}}",
+    "guests_one": "1 guest",
+    "guests_other": "{{count}} guests",
+    "elapsedMinutes": "{{minutes}} min",
+    "elapsedHours": "{{hours}} h {{minutes}} min",
+    "estimated": "Estimated total",
+    "open": {
+      "title": "Open a tab for {{name}}",
+      "howMany": "How many guests?",
+      "guests": "Guests",
+      "guestsHint": "If there are more, type it: 1 to {{max}}.",
+      "guestsInvalid": "Enter a number from 1 to {{max}}.",
+      "submit": "Open tab"
+    }
   },
   "setup": {
     "title": "Set up tables",

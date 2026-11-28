@@ -21,6 +21,41 @@ el grupo **Restaurante**.
 
 Cada permiso aparece con su nombre en **Sistema** › **Roles** (apéndice B).
 
+## El salón
+
+**Restaurante** › **Mesas** es el salón de un vistazo: una tarjeta por cada mesa
+activa de la sucursal. Está pensado para el celular o la tableta de quien
+atiende. Si tienes más de una sucursal, elige la **Sucursal** arriba; a quien
+tiene una asignada, le aparece ya elegida.
+
+![El salón en el celular de Luis, el cajero](screen:restaurant-floor)
+
+- Una mesa **Libre** dice para cuántas personas es.
+- Una mesa **Ocupada** tiene su cuenta abierta: dice el folio de la cuenta,
+  cuántas personas son, cuánto tiempo lleva y el **Total estimado**. El
+  estimado se calcula con los precios de hoy; lo que se cobra es lo que diga
+  el ticket de la caja.
+
+Arriba, un resumen cuenta las mesas de cada estado. La pantalla se actualiza
+sola cada 10 segundos: si otro mesero abre una mesa, en un momento la ves
+ocupada.
+
+### Abrir una mesa
+
+1. Toca una mesa **Libre**.
+2. Toca cuántas personas son. Si son más que los lugares de la mesa, escribe
+   cuántas en **Personas**, de 1 a 30, y presiona **Abrir cuenta**.
+3. Entras a la cuenta de la mesa, con su folio (`CTA-000001`).
+
+![¿Cuántas personas son?](screen:restaurant-open-table)
+
+Una mesa tiene una sola cuenta abierta. Si otro mesero abrió esa mesa un
+instante antes que tú, entras a la cuenta que él abrió. Tocar una mesa
+**Ocupada** también entra a su cuenta.
+
+Abrir una mesa necesita el permiso **Atender mesas**. Con **Ver mesas y
+cuentas** nada más, ves el salón y las cuentas, pero no abres mesas.
+
 ## Configurar las mesas
 
 En **Restaurante** › **Configurar mesas** das de alta las mesas de cada

@@ -2250,7 +2250,33 @@ activos: sirve para saber a quién ofrecerle un módulo.
 > redirige, no llama al API: sin el módulo todo es 402 y abriría la vitrina de planes).
 > Las pantallas se revisan a 390, 820 y 1440 px: las usa un mesero con celular o tableta.
 
-### 19.1 Configurar mesas — `/restaurant/setup` (`restaurant:manage`)
+### 19.1 Mesas, el salón — `/restaurant/tables` (`restaurant:read`)
+
+```
+┌ Mesas ─────────────────────────────┐   390 px: dos columnas; 820: tres; 1440: cinco
+│ Sucursal [Sucursal Centro ▾]       │
+│ Libres 4  Ocupadas 1  Por cobrar 1 │
+│ ┌ Mesa 1  [Libre] ┐┌ Mesa 2 [Ocupada] ┐
+│ │ Para 4 personas ││ CTA-000002       │
+│ │                 ││ 3 personas · 25 min │
+│ │                 ││ $195.00          │
+│ └─────────────────┘└ Total estimado ──┘
+└────────────────────────────────────┘
+┌ Abrir la cuenta de Mesa 1 ─────────┐
+│ ¿Cuántas personas son?  [1][2][3][4] │
+│ Personas [  ]  Si son más, escríbelo │
+│ [Abrir cuenta] [Cancelar]          │
+└────────────────────────────────────┘
+```
+
+| Pieza | Qué hace | Regla |
+|---|---|---|
+| **Tarjetas** (`tables-floor.tsx`) | Una por mesa ACTIVA, con borde y `Badge` del estado: libre (verde), ocupada (ámbar), por cobrar (rojo). La ocupada dice folio, personas, tiempo («25 min», «1 h 05 min») y el total ESTIMADO. | Se refresca cada 10 s (`FLOOR_REFRESH_MS`); el tiempo avanza solo cada 30 s sin pedir nada. |
+| **Sucursal** | `WarehouseSelect` con `source`: la lista del inventario si hay `warehouses:read`; si no (el Cajero), la de la caja (`GET /pos/warehouses`). | La asignada del usuario, o la única, llega elegida. |
+| **Abrir una mesa** (`Dialog`) | Botones del 1 a los lugares de la mesa (hasta 8): un toque abre. «Personas» para escribir de 1 a 30. | `POST /restaurant/orders {tableId, guests}` y entra a `/restaurant/orders/$orderId`. 409 `restaurant.table_busy` con `orderId` → entra a esa cuenta; otro rechazo, su mensaje dentro del diálogo. |
+| **Mesa ocupada** | Enlace a su cuenta. | Sin `restaurant:attend` la libre no se toca; la ocupada sí se consulta. |
+
+### 19.2 Configurar mesas — `/restaurant/setup` (`restaurant:manage`)
 
 ```
 ┌ Configurar mesas ─────────────────────────────────────────────────┐

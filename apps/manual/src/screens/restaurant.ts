@@ -4,6 +4,9 @@ import { card, type Screen } from "./kit.js";
 /** El título de la pantalla. */
 const title = (page: Page, name: string) => page.getByRole("heading", { name, exact: true });
 
+/** El celular de quien atiende: el salón se piensa primero para 390 px. */
+const PHONE = { width: 390, height: 844 };
+
 /** Las mesas de la tienda están en la Sucursal Centro; Ana tiene dos sucursales para elegir. */
 async function centro(page: Page): Promise<void> {
   await page.getByLabel("Sucursal", { exact: true }).selectOption({ label: "Sucursal Centro" });
@@ -18,6 +21,28 @@ async function centro(page: Page): Promise<void> {
  */
 export const RESTAURANT: Screen[] = [
   // ── Capítulo 35 — Mesas y cuentas ──────────────────────────────────────
+  {
+    id: "restaurant-floor",
+    chapter: "08-restaurant/35-tables-and-bills.md",
+    as: "cashier",
+    path: "/restaurant/tables",
+    viewport: PHONE,
+    prepare: centro,
+  },
+  {
+    id: "restaurant-open-table",
+    chapter: "08-restaurant/35-tables-and-bills.md",
+    as: "cashier",
+    path: "/restaurant/tables",
+    viewport: PHONE,
+    // Se toca la mesa para ver la pregunta; no se abre ninguna cuenta.
+    prepare: async (page) => {
+      await centro(page);
+      await page.getByRole("button", { name: /^Mesa 1\b/ }).click();
+      await page.getByRole("dialog").waitFor();
+    },
+    target: (page) => [page.getByRole("dialog")],
+  },
   {
     id: "restaurant-setup",
     chapter: "08-restaurant/35-tables-and-bills.md",

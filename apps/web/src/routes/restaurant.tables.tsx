@@ -1,10 +1,10 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useTranslation } from "react-i18next";
 import { OnboardingGate } from "@/components/auth/onboarding-gate";
 import { PermissionGate } from "@/components/auth/permission-gate";
 import { ProtectedRoute } from "@/components/auth/protected-route";
 import { AppLayout } from "@/components/layout/app-layout";
 import { RestaurantGate } from "@/components/restaurant/restaurant-gate";
+import { TablesFloor } from "@/components/restaurant/tables-floor";
 
 export const Route = createFileRoute("/restaurant/tables")({
   component: RestaurantTablesPage,
@@ -18,16 +18,11 @@ function RestaurantTablesPage() {
         <AppLayout>
           <RestaurantGate>
             <PermissionGate need="restaurant:read">
-              <TablesContent />
+              <TablesFloor />
             </PermissionGate>
           </RestaurantGate>
         </AppLayout>
       </OnboardingGate>
     </ProtectedRoute>
   );
-}
-
-function TablesContent() {
-  const { t } = useTranslation();
-  return <h1 className="font-semibold text-xl">{t("restaurant.floor.title")}</h1>;
 }

@@ -128,10 +128,15 @@ export function useCancelCashMovement() {
  */
 const POS_WAREHOUSES_KEY = ["pos", "warehouses"] as const;
 
-export function usePosWarehouses() {
+/**
+ * `enabled` en falso no la pide: el salón del restaurante (F9-RESTO-22) la
+ * usa solo para quien cobra sin `warehouses:read` (el Cajero).
+ */
+export function usePosWarehouses(enabled = true) {
   return useQuery<PosWarehouse[], ApiError>({
     queryKey: [...POS_WAREHOUSES_KEY, "sell"],
     queryFn: listPosWarehouses,
+    enabled,
   });
 }
 

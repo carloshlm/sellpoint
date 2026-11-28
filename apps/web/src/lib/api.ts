@@ -16,6 +16,11 @@ export interface ApiError {
    */
   recordId?: string | null;
   folio?: string | null;
+  /**
+   * F9-RESTO-22: el 409 `restaurant.table_busy` (la mesa ya tiene su cuenta
+   * abierta) dice cuál es, y el salón entra a ella.
+   */
+  orderId?: string | null;
   /** F7-LIFECYCLE: el 409 de «todavía no se puede eliminar» dice desde cuándo sí. */
   deletableAt?: string | null;
 }

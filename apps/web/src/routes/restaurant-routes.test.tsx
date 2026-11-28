@@ -3,6 +3,7 @@ import { createMemoryHistory, createRouter, RouterProvider } from "@tanstack/rea
 import { render, screen, within } from "@testing-library/react";
 import { I18nextProvider } from "react-i18next";
 import { createI18n } from "@/i18n";
+import * as posApi from "@/lib/pos/api";
 import { createQueryClient } from "@/lib/query-client";
 import * as restaurantApi from "@/lib/restaurant/api";
 import * as warehousesApi from "@/lib/warehouses/api";
@@ -27,6 +28,10 @@ vi.mock("@/lib/warehouses/api", () => ({
   createWarehouse: vi.fn(),
   updateWarehouse: vi.fn(),
   deleteWarehouse: vi.fn(),
+}));
+vi.mock("@/lib/pos/api", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/pos/api")>()),
+  listPosWarehouses: vi.fn(),
 }));
 const mocked = vi.mocked(restaurantApi);
 
@@ -80,6 +85,7 @@ beforeEach(() => {
   mocked.listRestaurantTables.mockResolvedValue([]);
   mocked.getRestaurantSettings.mockResolvedValue({ useSeats: true, dineInChannelId: null });
   vi.mocked(warehousesApi.listWarehouses).mockResolvedValue([]);
+  vi.mocked(posApi.listPosWarehouses).mockResolvedValue([]);
 });
 
 afterEach(() => {

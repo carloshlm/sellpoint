@@ -6,7 +6,37 @@
     "off": "Tu negocio todavía no usa mesas y cuentas. Quien administra el negocio las enciende en Mi perfil, en la tarjeta Restaurante."
   },
   "floor": {
-    "title": "Mesas"
+    "title": "Mesas",
+    "warehouse": "Sucursal",
+    "loadFailed": "No pudimos cargar las mesas.",
+    "empty": "Esta sucursal todavía no tiene mesas activas.",
+    "setupLink": "Configurar mesas",
+    "summary": "Cómo está el salón",
+    "count": {
+      "free": "Libres",
+      "occupied": "Ocupadas",
+      "billing": "Por cobrar"
+    },
+    "state": {
+      "free": "Libre",
+      "occupied": "Ocupada",
+      "billing": "Por cobrar"
+    },
+    "seats_one": "Para 1 persona",
+    "seats_other": "Para {{count}} personas",
+    "guests_one": "1 persona",
+    "guests_other": "{{count}} personas",
+    "elapsedMinutes": "{{minutes}} min",
+    "elapsedHours": "{{hours}} h {{minutes}} min",
+    "estimated": "Total estimado",
+    "open": {
+      "title": "Abrir la cuenta de {{name}}",
+      "howMany": "¿Cuántas personas son?",
+      "guests": "Personas",
+      "guestsHint": "Si son más, escríbelo: de 1 a {{max}}.",
+      "guestsInvalid": "Escribe un número de 1 a {{max}}.",
+      "submit": "Abrir cuenta"
+    }
   },
   "setup": {
     "title": "Configurar mesas",
