@@ -178,6 +178,9 @@ model Tenant {
   expenseCategories     ExpenseCategory[]
   /// F10-CHANNEL-02 — el catálogo de canales de venta del negocio.
   saleChannels          SaleChannel[]
+  /// F9-RESTO-05 — las mesas de sus sucursales y la configuración del módulo.
+  restaurantTables      RestaurantTable[]
+  restaurantSettings    RestaurantSettings?
   expenses              Expense[]
   purchases             Purchase[]
   purchaseLines         PurchaseLine[]
@@ -258,44 +261,47 @@ model User {
   createdAt          DateTime   @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt          DateTime   @updatedAt @map("updated_at") @db.Timestamptz(6)
 
-  tenant                   Tenant                   @relation(fields: [tenantId], references: [id])
-  roles                    UserRole[]
-  refreshTokens            RefreshToken[]
-  emailVerificationTokens  EmailVerificationToken[]
-  passwordResetTokens      PasswordResetToken[]
-  warehouseScopes          UserWarehouseScope[]
-  defaultWarehouse         Warehouse?               @relation("UserDefaultWarehouse", fields: [defaultWarehouseId], references: [id], onDelete: Restrict)
+  tenant                    Tenant                   @relation(fields: [tenantId], references: [id])
+  roles                     UserRole[]
+  refreshTokens             RefreshToken[]
+  emailVerificationTokens   EmailVerificationToken[]
+  passwordResetTokens       PasswordResetToken[]
+  warehouseScopes           UserWarehouseScope[]
+  defaultWarehouse          Warehouse?               @relation("UserDefaultWarehouse", fields: [defaultWarehouseId], references: [id], onDelete: Restrict)
   // Dos relaciones al mismo modelo: quién REGISTRÓ el movimiento (siempre) y
   // quién lo AUTORIZÓ (opcional, para mermas y ajustes que piden visto bueno).
-  movementsCreated         StockMovement[]          @relation("MovementCreatedBy")
-  movementsAuthorized      StockMovement[]          @relation("MovementAuthorizedBy")
-  transfersCreated         Transfer[]               @relation("TransferCreatedBy")
-  suppliersCreated         Supplier[]               @relation("SupplierCreatedBy")
-  suppliersUpdated         Supplier[]               @relation("SupplierUpdatedBy")
-  expenseCategoriesCreated ExpenseCategory[]        @relation("ExpenseCategoryCreatedBy")
-  expenseCategoriesUpdated ExpenseCategory[]        @relation("ExpenseCategoryUpdatedBy")
-  saleChannelsCreated      SaleChannel[]            @relation("SaleChannelCreatedBy")
-  saleChannelsUpdated      SaleChannel[]            @relation("SaleChannelUpdatedBy")
-  expensesCreated          Expense[]                @relation("ExpenseCreatedBy")
-  expensesCanceled         Expense[]                @relation("ExpenseCanceledBy")
-  purchasesCreated         Purchase[]               @relation("PurchaseCreatedBy")
-  purchasesConfirmed       Purchase[]               @relation("PurchaseConfirmedBy")
-  purchasesCanceled        Purchase[]               @relation("PurchaseCanceledBy")
-  transfersReceived        Transfer[]               @relation("TransferReceivedBy")
-  transfersCanceled        Transfer[]               @relation("TransferCanceledBy")
-  tenantsSuspended         Tenant[]                 @relation("TenantSuspendedBy")
-  documentsCreated         InventoryDocument[]      @relation("DocumentCreatedBy")
-  documentsAuthorized      InventoryDocument[]      @relation("DocumentAuthorizedBy")
-  documentsConfirmed       InventoryDocument[]      @relation("DocumentConfirmedBy")
-  documentsCanceled        InventoryDocument[]      @relation("DocumentCanceledBy")
-  cashboxOpened            CashboxSession[]         @relation("CashboxOpenedBy")
-  cashboxClosed            CashboxSession[]         @relation("CashboxClosedBy")
-  cashMovementsCreated     CashMovement[]           @relation("CashMovementCreatedBy")
-  cashMovementsCanceled    CashMovement[]           @relation("CashMovementCanceledBy")
-  salesCreated             Sale[]                   @relation("SaleCreatedBy")
-  salesCanceled            Sale[]                   @relation("SaleCanceledBy")
-  quotesCreated            Quote[]                  @relation("QuoteCreatedBy")
-  quotesCanceled           Quote[]                  @relation("QuoteCanceledBy")
+  movementsCreated          StockMovement[]          @relation("MovementCreatedBy")
+  movementsAuthorized       StockMovement[]          @relation("MovementAuthorizedBy")
+  transfersCreated          Transfer[]               @relation("TransferCreatedBy")
+  suppliersCreated          Supplier[]               @relation("SupplierCreatedBy")
+  suppliersUpdated          Supplier[]               @relation("SupplierUpdatedBy")
+  expenseCategoriesCreated  ExpenseCategory[]        @relation("ExpenseCategoryCreatedBy")
+  expenseCategoriesUpdated  ExpenseCategory[]        @relation("ExpenseCategoryUpdatedBy")
+  saleChannelsCreated       SaleChannel[]            @relation("SaleChannelCreatedBy")
+  saleChannelsUpdated       SaleChannel[]            @relation("SaleChannelUpdatedBy")
+  restaurantTablesCreated   RestaurantTable[]        @relation("RestaurantTableCreatedBy")
+  restaurantTablesUpdated   RestaurantTable[]        @relation("RestaurantTableUpdatedBy")
+  restaurantSettingsUpdated RestaurantSettings[]     @relation("RestaurantSettingsUpdatedBy")
+  expensesCreated           Expense[]                @relation("ExpenseCreatedBy")
+  expensesCanceled          Expense[]                @relation("ExpenseCanceledBy")
+  purchasesCreated          Purchase[]               @relation("PurchaseCreatedBy")
+  purchasesConfirmed        Purchase[]               @relation("PurchaseConfirmedBy")
+  purchasesCanceled         Purchase[]               @relation("PurchaseCanceledBy")
+  transfersReceived         Transfer[]               @relation("TransferReceivedBy")
+  transfersCanceled         Transfer[]               @relation("TransferCanceledBy")
+  tenantsSuspended          Tenant[]                 @relation("TenantSuspendedBy")
+  documentsCreated          InventoryDocument[]      @relation("DocumentCreatedBy")
+  documentsAuthorized       InventoryDocument[]      @relation("DocumentAuthorizedBy")
+  documentsConfirmed        InventoryDocument[]      @relation("DocumentConfirmedBy")
+  documentsCanceled         InventoryDocument[]      @relation("DocumentCanceledBy")
+  cashboxOpened             CashboxSession[]         @relation("CashboxOpenedBy")
+  cashboxClosed             CashboxSession[]         @relation("CashboxClosedBy")
+  cashMovementsCreated      CashMovement[]           @relation("CashMovementCreatedBy")
+  cashMovementsCanceled     CashMovement[]           @relation("CashMovementCanceledBy")
+  salesCreated              Sale[]                   @relation("SaleCreatedBy")
+  salesCanceled             Sale[]                   @relation("SaleCanceledBy")
+  quotesCreated             Quote[]                  @relation("QuoteCreatedBy")
+  quotesCanceled            Quote[]                  @relation("QuoteCanceledBy")
 
   labStudiesCreated        MedicalClinicLabStudy[]        @relation("LabStudyCreatedBy")
   diagnosticStudiesCreated MedicalClinicDiagnosticStudy[] @relation("DiagnosticStudyCreatedBy")
@@ -757,7 +763,9 @@ model Warehouse {
   documentsLinked InventoryDocument[]  @relation("DocumentLinkedWarehouse")
   stockLots       StockLot[]
 
-  purchaseOrders PurchaseOrder[]
+  purchaseOrders   PurchaseOrder[]
+  /// F9-RESTO-05 — las mesas del salón de esta sucursal.
+  restaurantTables RestaurantTable[]
 
   @@unique([tenantId, name])
   @@unique([tenantId, code])
@@ -2342,13 +2350,60 @@ model SaleChannel {
   createdAt            DateTime       @default(dbgenerated("transaction_timestamp()")) @map("created_at") @db.Timestamptz(6)
   updatedAt            DateTime       @updatedAt @map("updated_at") @db.Timestamptz(6)
 
-  tenant  Tenant  @relation(fields: [tenantId], references: [id])
-  creator User?   @relation("SaleChannelCreatedBy", fields: [createdBy], references: [id], onDelete: SetNull)
-  updater User?   @relation("SaleChannelUpdatedBy", fields: [updatedBy], references: [id], onDelete: SetNull)
-  sales   Sale[]
-  quotes  Quote[]
+  tenant             Tenant               @relation(fields: [tenantId], references: [id])
+  creator            User?                @relation("SaleChannelCreatedBy", fields: [createdBy], references: [id], onDelete: SetNull)
+  updater            User?                @relation("SaleChannelUpdatedBy", fields: [updatedBy], references: [id], onDelete: SetNull)
+  sales              Sale[]
+  quotes             Quote[]
+  /// F9-RESTO-05 — la configuración del restaurante que lo usa para las ventas en mesa.
+  restaurantSettings RestaurantSettings[]
 
   @@map("sale_channels")
+}
+
+/// F9-RESTO-05 — una MESA del salón, por sucursal. El nombre es único por
+/// sucursal sin importar mayúsculas ni espacios: el índice
+/// `restaurant_tables_tenant_id_warehouse_id_name_key` va sobre
+/// `lower(btrim(name))` y Prisma no lo expresa (vive en la migración
+/// `20261128140000_f9_resto_tables`, con el CHECK de `seats` entre 1 y 30).
+/// Una mesa con cuentas no se borra: se desactiva.
+model RestaurantTable {
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId    String   @map("tenant_id") @db.Uuid
+  warehouseId String   @map("warehouse_id") @db.Uuid
+  name        String   @db.VarChar(40)
+  seats       Int      @db.SmallInt
+  sortOrder   Int      @default(0) @map("sort_order")
+  isActive    Boolean  @default(true) @map("is_active")
+  createdBy   String?  @map("created_by") @db.Uuid
+  updatedBy   String?  @map("updated_by") @db.Uuid
+  createdAt   DateTime @default(dbgenerated("transaction_timestamp()")) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  tenant    Tenant    @relation(fields: [tenantId], references: [id])
+  warehouse Warehouse @relation(fields: [warehouseId], references: [id])
+  creator   User?     @relation("RestaurantTableCreatedBy", fields: [createdBy], references: [id], onDelete: SetNull)
+  updater   User?     @relation("RestaurantTableUpdatedBy", fields: [updatedBy], references: [id], onDelete: SetNull)
+
+  @@map("restaurant_tables")
+}
+
+/// F9-RESTO-05 — la configuración del restaurante, una fila por negocio (la
+/// PK es el tenant). Sin fila, `DEFAULT_RESTAURANT_SETTINGS`: por persona y
+/// sin canal. Borrar el canal de mesa lo deja en NULL.
+model RestaurantSettings {
+  tenantId        String   @id @map("tenant_id") @db.Uuid
+  useSeats        Boolean  @default(true) @map("use_seats")
+  dineInChannelId String?  @map("dine_in_channel_id") @db.Uuid
+  updatedBy       String?  @map("updated_by") @db.Uuid
+  createdAt       DateTime @default(dbgenerated("transaction_timestamp()")) @map("created_at") @db.Timestamptz(6)
+  updatedAt       DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  tenant        Tenant       @relation(fields: [tenantId], references: [id])
+  dineInChannel SaleChannel? @relation(fields: [dineInChannelId], references: [id], onDelete: SetNull)
+  updater       User?        @relation("RestaurantSettingsUpdatedBy", fields: [updatedBy], references: [id], onDelete: SetNull)
+
+  @@map("restaurant_settings")
 }
 
 /// F9-EXP-04 — el GASTO: un egreso que no toca inventario. UNA línea cuyos
