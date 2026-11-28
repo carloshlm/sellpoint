@@ -1,3 +1,4 @@
+import { Logger } from "@nestjs/common";
 import { PrismaPg } from "@prisma/adapter-pg";
 import {
   cuentaAPagar,
@@ -14,7 +15,7 @@ import { Prisma, PrismaClient } from "../../generated/prisma/client";
 import type { PrismaService } from "../../infrastructure/prisma/prisma.service";
 import { AuditService } from "../audit/audit.service";
 import { committedLinesSql, openOrdersSql } from "./committed-stock";
-import { orderRoundSchema } from "./dto/orders.dto";
+import { orderRoundSchema, updateOrderLineSchema } from "./dto/orders.dto";
 import { OrderLinesService } from "./order-lines.service";
 import { OrdersService } from "./orders.service";
 
@@ -259,6 +260,60 @@ describe("lo comprometido en cuentas abiertas (F9-RESTO-11)", () => {
 
     expect(antes).toEqual({ cuentas: 1, renglones: 2 });
     expect(despues).toEqual(antes);
+  });
+
+  /**
+   * R2 (2026-11-28) — un compuesto que se quedó sin receta en una cuenta
+   * abierta (se la quitaron después de pedirlo) no puede frenar las rondas de
+   * toda la sucursal. El 409 `inventory.composite_without_composition` es solo
+   * de la ronda que PIDE ese compuesto, como en la venta; para las demás, lo
+   * comprometido lo omite y lo avisa en el log.
+   */
+  it("un compuesto sin receta en una cuenta abierta solo frena la ronda que lo pide; lo comprometido lo omite con aviso", async () => {
+    const { salon, polloAsado, refresco } = await cocina();
+    const primera = await abrir(salon, salon.mesas[0]);
+    await pedir(salon, primera.id, polloAsado.productId, 2);
+    // Le quitan la receta con la cuenta abierta.
+    await prisma.withTenantContext(salon.tenantId, (tx) =>
+      tx.productComposition.deleteMany({ where: { parentProductId: polloAsado.productId } }),
+    );
+    const aviso = jest.spyOn(Logger.prototype, "warn").mockImplementation(() => undefined);
+
+    try {
+      const segunda = await abrir(salon, salon.mesas[1]);
+      const detalle = await pedir(salon, segunda.id, refresco.productId, 1);
+      expect(detalle.seats.flatMap((g) => g.lines.map((l) => l.description))).toEqual([
+        "Refresco — Pieza",
+      ]);
+      expect(aviso).toHaveBeenCalledWith(expect.stringContaining(polloAsado.productId));
+      // La cuenta con el compuesto se sigue leyendo.
+      await expect(orders.get(salon.duena, TODAS, primera.id)).resolves.toMatchObject({
+        id: primera.id,
+      });
+
+      // La ronda que SÍ pide el compuesto sin receta rebota: sin receta no
+      // hay existencias vendibles, y la caja lo rechaza antes de lo comprometido.
+      await expect(pedir(salon, segunda.id, polloAsado.productId, 1)).rejects.toMatchObject({
+        status: 422,
+        response: { message: "pos.product_not_available" },
+      });
+      // Subirle la cantidad al renglón roto es pedir ESE compuesto: su 409.
+      const roto = (await orders.get(salon.duena, TODAS, primera.id)).seats[0]?.lines[0]?.id;
+      await expect(
+        lines.update(
+          salon.duena,
+          TODAS,
+          primera.id,
+          roto as string,
+          updateOrderLineSchema.parse({ quantity: 3 }),
+        ),
+      ).rejects.toMatchObject({
+        status: 409,
+        response: { message: "inventory.composite_without_composition" },
+      });
+    } finally {
+      aviso.mockRestore();
+    }
   });
 });
 
