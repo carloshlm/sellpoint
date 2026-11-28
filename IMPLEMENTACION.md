@@ -7112,7 +7112,7 @@ Cada tarea produce un apartado de `SITIO-WEB-CONTENIDO.md`. Nada de esto se prog
 
 **Pospuestos con nombre:** propinas (registro y reparto; en Canadá se va a pedir) · dividir en partes iguales y pagar una cuenta con dos métodos de pago · dividir UN platillo entre varias cuentas · la comanda impresa o en pantalla para la cocina (F9-GASTRO-KDS) · modificadores con precio, «sin cebolla» más allá de la nota libre (F9-GASTRO-MOD) · la carta con botones por categoría, para pedir sin teclear · unir mesas y plano del salón · reservaciones · rol «Mesero» propio y ventas por mesero · «Merma desde la cuenta» para lo que se preparó y no se cobró · lo comprometido visible en el inventario del núcleo · cargo por servicio.
 
-### Módulo F10-BIZTYPE — El tipo de negocio, en el asistente inicial y en Mi perfil (atomizado el 2026-11-27)
+### Módulo F10-BIZTYPE — El tipo de negocio, en el asistente inicial y en Mi perfil (atomizado el 2026-11-27, hecho el 2026-11-28)
 
 > Carlos (2026-11-27): «ok si se puede prender o apagar desde Mi perfil pero también recomiendo que desde el wizard escribas las tareas atómicas para que elija tipo de negocio, puedes poner para Mexico o Canada según el país una lista no tan larga como 10 elementos o lo que recomiendes de tipos de negocio (ejemplo: Restaurante, Tienda, Farmacia, Cafetería, Papelería, Ferretería, Otros, etc.), como tu lo recomiendes los negocios cambian según México, Canadá o Estados unidos, los demás países que se basen en este listado de tipo de negocio, lo que tu recomiendes, el modulo de mesas que sólo aparezca a los negocios que vendan en la mesa como restaurantes, cafeterías etc. cómo tu lo recomiendes.»
 >
@@ -7155,53 +7155,55 @@ Cada tarea produce un apartado de `SITIO-WEB-CONTENIDO.md`. Nada de esto se prog
 
 #### Bloque 0 — El contrato y la columna
 
-- [ ] **F10-BIZTYPE-01** — El contrato en shared: tipos, rasgos y listas por país
+- [x] **F10-BIZTYPE-01** *(2026-11-28, 176f4ac2)* — El contrato en shared: tipos, rasgos y listas por país
   - **Salida:** `packages/shared/src/business-types.ts`: `BUSINESS_TYPES` (los doce códigos), `businessTypeSchema`, `BUSINESS_TYPE_TRAITS` (hoy un solo rasgo, `tableService`), `BUSINESS_TYPES_BY_COUNTRY` (`MX`, `CA`, `US`), `businessTypesFor(country)` (la lista del país o la general) y `businessTypeHasTrait(type, trait)`, que responde `false` para `null` y para un código desconocido. Export en `index.ts`.
   - **Verificar:** `business-types.test.ts`: cada lista de país usa solo códigos de la lista general, no repite y termina en `other`; ninguna pasa de 12; un país sin lista recibe la general; `restaurant` y `cafe` atienden en mesa y `pharmacy` no; `null` no tiene rasgos. **Mutante:** quitar `other` de la lista de México pone una prueba en rojo.
   - **Depende de:** — · **Estimación:** 1.5 h
 
-- [ ] **F10-BIZTYPE-02** — La columna y el bloque del negocio
+- [x] **F10-BIZTYPE-02** *(2026-11-28, 27dd30a7)* — La columna y el bloque del negocio
   - **Salida:** `<ts>_f10_biztype_tenant_business_type`: `ALTER TABLE tenants ADD COLUMN business_type VARCHAR(32)`, nullable y sin backfill. Prisma: `Tenant.businessType`. `tenants/tenant.types.ts`: `businessType` en el `TenantBlock`, leído con `businessTypeSchema` (lo desconocido sale como `null`, con aviso). El campo nuevo entra en los cuatro literales `toEqual` del bloque (dos specs y dos e2e) ANTES de las compuertas. `apps/web/src/lib/tenant/api.ts` al día.
   - **Verificar:** spec del bloque (+2): un negocio sin tipo devuelve `null`; un valor que no está en la lista devuelve `null` y no revienta el login. `prisma migrate diff` contra una base sombra no muestra nada de lo nuevo.
   - **Depende de:** F10-BIZTYPE-01 · **Estimación:** 2 h
 
 #### Bloque 1 — El API
 
-- [ ] **F10-BIZTYPE-03** — Guardar el tipo de negocio
+- [x] **F10-BIZTYPE-03** *(2026-11-28, 67397a13)* — Guardar el tipo de negocio
   - **Salida:** `PATCH /tenants/me` acepta `businessType` (un código de la lista general o `null`), con `tenants:manage`. No mandarlo no lo borra. `tenant-profile.service.ts`, sin SQL directo, como el resto del perfil.
   - **Verificar:** `tenant-profile.service.spec.ts` (+4): guarda un código válido; un código inventado → 422; omitirlo conserva el anterior; sin `tenants:manage` → 403. Un negocio no cambia el tipo de otro (RLS).
   - **Depende de:** F10-BIZTYPE-02 · **Estimación:** 1.5 h
 
-- [ ] **F10-BIZTYPE-04** — El backoffice muestra y filtra por tipo de negocio
+- [x] **F10-BIZTYPE-04** *(2026-11-28, 0bb3500d)* — El backoffice muestra y filtra por tipo de negocio
   - **Salida:** `admin/admin-tenants.service.ts`: el tipo en el expediente del negocio y `?businessType=` en la lista (con «sin tipo»). Web: columna y filtro en `routes/admin.tenants.index.tsx` y el dato en `components/admin/tenant-overview-tab.tsx`. Sirve para saber a quién ofrecerle un módulo.
   - **Verificar:** spec del servicio (+3) y pruebas de las dos pantallas (+3): filtrar por un tipo, por «sin tipo» y sin filtro.
   - **Depende de:** F10-BIZTYPE-03 · **Estimación:** 3 h
 
 #### Bloque 2 — El web
 
-- [ ] **F10-BIZTYPE-05** — El asistente pregunta el tipo de negocio
+- [x] **F10-BIZTYPE-05** *(2026-11-28, 1ad815eb)* — El asistente pregunta el tipo de negocio
   - **Salida:** `components/onboarding/step-business.tsx`: el campo «Tipo de negocio» después del país y la región, con las opciones de `businessTypesFor(country)`; obligatorio para continuar; si se cambia el país y el tipo elegido no está en la lista nueva, se limpia. `lib/tenant/schemas.ts` (`BusinessStepValues`). Las etiquetas de los tipos van en `i18n/{es,en}/common.json` (`common.businessTypes.<código>`), porque las usan el asistente, Mi perfil y el backoffice; los textos del campo, en `onboarding.json`. `primerPasoIncompleto` NO cambia: un negocio a medio asistente no regresa al paso 1. Manual: el capítulo del asistente inicial.
   - **Verificar:** `step-business.test.tsx` (+5): México muestra sus 11 opciones y Canadá sus 10; un país sin lista muestra las 12; no continúa sin tipo; al cambiar de México a Canadá con «Papelería» elegida, el campo se limpia; el `PATCH` manda el código. Navegador a 390 px. Capturas en español y en inglés a Carlos antes del commit. `pnpm --filter manual test` verde.
   - **Depende de:** F10-BIZTYPE-03 · **Estimación:** 3.5 h
 
-- [ ] **F10-BIZTYPE-06** — El tipo de negocio en Mi perfil
+- [x] **F10-BIZTYPE-06** *(2026-11-28, 64b09f5e)* — El tipo de negocio en Mi perfil
   - **Salida:** `components/profile/business-details.tsx`: «Tipo de negocio», con las mismas opciones; un negocio sin tipo lo ve como «Sin elegir». Se cambia con `tenants:manage`. Manual: capítulo 12.
   - **Verificar:** `business-details.test.tsx` (+3): muestra el tipo guardado; «Sin elegir» sin tipo; sin permiso se ve y no se edita. Capturas a Carlos.
   - **Depende de:** F10-BIZTYPE-05 · **Estimación:** 2 h
 
 #### Bloque 3 — La barrera y el cierre
 
-- [ ] **F10-BIZTYPE-07** — La barrera de la ley de genericidad
+- [x] **F10-BIZTYPE-07** *(2026-11-28, 98c5614a)* — La barrera de la ley de genericidad
   - **Salida:** una prueba que recorre `apps/api/src`, `apps/web/src` y `packages/shared/src` y falla si un archivo, fuera de `business-types.ts`, de los JSON de textos y de las pruebas, compara `businessType` contra un código (`===`, `!==`, `switch`, `includes([…])`) o lee `BUSINESS_TYPE_TRAITS` directamente. El único camino es `businessTypeHasTrait`. Molde: `pos/no-vertical-imports.spec.ts`.
   - **Verificar:** la prueba pasa con el código real y se pone en rojo con un archivo de muestra que escribe `tenant.businessType === "restaurant"`.
   - **Depende de:** F10-BIZTYPE-01 · **Estimación:** 1.5 h
 
-- [ ] **F10-BIZTYPE-08** — e2e, QA en el navegador, documentos vivos y compuertas
+- [x] **F10-BIZTYPE-08** *(2026-11-28, el commit de cierre)* — e2e, QA en el navegador, documentos vivos y compuertas
   - **Salida:** `tenant-business-type.e2e-spec.ts`: el alta de un negocio guarda su tipo y el bloque lo devuelve; el backoffice lo filtra; un negocio viejo sin tipo entra y trabaja igual. QA en el navegador con un negocio de México, uno de Canadá, uno de Estados Unidos y uno de otro país (capturas solo en `.playwright-mcp/`). `ARQUITECTURA.md` (la ley de genericidad con su excepción), `MERCADOS.md` (las listas por país), `VISTAS.md` e `IMPLEMENTACION.md` al día; `topic_key: sellpoint/f10-biztype` en engram.
   - **Verificar:** `pnpm typecheck:full`, `pnpm test`, e2e completo (shared cambió), `pnpm --filter api build`, `pnpm lint` y `pnpm --filter manual test`, desde la raíz. Verificado en sandbox.
   - **Depende de:** F10-BIZTYPE-04, F10-BIZTYPE-06, F10-BIZTYPE-07 · **Estimación:** 3 h
 
 **Orden sugerido:** A (01 → 02) · B (03 → 04) · C (05 → 06) · D (07) · E (08). **Total ~18 h.** Se entrega solo, antes que F10-CHANNEL y que F9-RESTO: no depende de ninguno.
+
+**Hecho (2026-11-28):** las ocho tareas en la rama `sandbox/1.1.0`, un commit por tarea. Desvíos con nombre: (1) la lista del backoffice vive en `GET /admin/billing/tenants` (`billing/admin-billing.service.ts`), no en `admin-tenants.service.ts`: ahí va `?businessType=` (`none` = «sin tipo», que junta también los códigos que ya no existen) y el web filtra en memoria, como su buscador; (2) un código inventado da **422** desde el servicio (`tenants.invalid_business_type`), como la región y el CP, porque el DTO solo revisa la forma; (3) en Mi perfil, «sin permiso se ve y no se edita» no aplica: la tarjeta entera no existe sin `tenants:manage` (decisión del 2026-08-25), y la prueba fija eso; (4) en el asistente el campo va justo después del país, antes del nombre legal: la región ya vive dentro de la dirección. QA en el navegador y verificación en sandbox, a cargo del orquestador.
 
 **Riesgos con nombre:** quien elija «Otro» por prisa queda sin los ofrecimientos de su giro: por eso el tipo se puede cambiar en Mi perfil · la lista crece con cada cliente que no se encuentra: cada tipo nuevo debe justificar un rasgo o un dato, no agregarse por completar.
 
@@ -7320,6 +7322,7 @@ Las 3 previsiones son baratas si se anticipan; caras si se omiten. La primera ya
 
 ### Entradas
 
+- **2026-11-28** — F10-BIZTYPE cerrado: `tenants.business_type` sin CHECK, el contrato y los rasgos en `packages/shared/src/business-types.ts`, el campo obligatorio en el paso 1 del asistente y editable en Mi perfil, columna y filtro en el backoffice, y la barrera de genericidad (`business-type-genericity.spec.ts`) que solo deja preguntar por un rasgo — afecta: F10-BIZTYPE-01..08 (hechas), F9-RESTO-33 (usa `businessTypeHasTrait(tenant.businessType, "tableService")`)
 - **2026-11-27** — Las mesas se pueden encender para un negocio en particular desde el backoffice, aunque su tipo no atienda en mesa. Carlos: «si en un futuro una ferretería me pide habilitar cobro por mesa entonces habilitarlo por cliente específico sería fácil desde el backoffice». Se resuelve con un interruptor por negocio y sin volver el módulo un vertical pactado, que obligaría a Premium y dejaría fuera la prueba gratis. Carlos: «ok lo dejamos así para que se mantenga en Plus» — `topic_key: sellpoint/f9-resto` — afecta: F9-RESTO-34 (nueva), F9-RESTO-31 y 33 (mod)
 - **2026-11-27** — El asistente inicial pregunta el tipo de negocio, con una lista por país (México, Canadá y Estados Unidos; los demás, la general), y el módulo de mesas solo se ofrece a quien atiende en mesa. Carlos: «desde el wizard… que elija tipo de negocio» y «el modulo de mesas que sólo aparezca a los negocios que vendan en la mesa». Es una excepción acotada a la ley de genericidad del 2026-08-16: el tipo es un dato del perfil, el código pregunta por rasgos y una prueba lo vigila — `topic_key: sellpoint/f10-biztype` — afecta: F10-BIZTYPE-01 a 08 y F9-RESTO-33 (nuevas), F9-RESTO-27 y 31 (mod)
 - **2026-11-27** — Módulo de restaurantes: mesas, cuentas abiertas y cuentas separadas, más el canal de venta en el núcleo. Carlos pidió «un módulo para restaurantes que sea parecido al de cotización pero que sea como venta abierta» y «armar el plan». La cuenta abierta vive en tablas del módulo y cada cuenta a pagar es una cotización; el inventario se descuenta al cobrar y el módulo cuida lo comprometido; cuentas separadas en México y en Canadá. Carlos fijó el plan mínimo en Plus («restaurante ya requiere un sistema más sofisticado que una venta directa desde el mostrador») y aceptó que el Cajero atienda mesas, los folios `CTA` y `TAB` y que la lista de cotizaciones abra en «Del mostrador»; como el módulo viaja con el plan, nace apagado y se enciende en Mi perfil. Plan sin empezar — `topic_key: sellpoint/f9-resto` — afecta: F10-CHANNEL-01 a 11 y F9-RESTO-01 a 32 (nuevas)

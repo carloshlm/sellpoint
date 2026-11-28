@@ -6,8 +6,9 @@
 > (catálogo ISO 3166-1 completo) y `apps/web/src/lib/tenant/markets.ts` (zonas
 > horarias curadas, moneda por defecto y sigla fiscal por país),
 > `packages/shared/src/tax-defaults.ts` (impuestos) y
-> `packages/shared/src/names.ts` (cuántos apellidos pide cada país) y
-> `packages/shared/src/address.ts` (qué campos de dirección, en qué orden y con qué código postal).
+> `packages/shared/src/names.ts` (cuántos apellidos pide cada país),
+> `packages/shared/src/address.ts` (qué campos de dirección, en qué orden y con qué código postal) y
+> `packages/shared/src/business-types.ts` (qué tipos de negocio ofrece cada país).
 
 ---
 
@@ -314,6 +315,27 @@ profundidad todavía:
   ahí sale la tasa; México y la UE trabajan con precio final al público
   (`tax_mode = included`), Norteamérica anglófona con el impuesto agregado al
   cobrar (`excluded`). Catálogo completo en `packages/shared/src/tax-defaults.ts`.
+- **Tipo de negocio** — RESUELTO (2026-11-28, F10-BIZTYPE). Una lista general de
+  doce códigos estables en inglés (`restaurant`, `cafe`, `bakery`, `grocery`,
+  `convenience`, `fresh_food`, `pharmacy`, `stationery`, `hardware`, `clothing`,
+  `beauty`, `other`) y, por país, cuáles se muestran y en qué orden, porque los
+  giros cambian de un mercado a otro:
+
+  | País | Opciones, en orden |
+  |---|---|
+  | **México** (10 y «Otro») | Tienda de abarrotes · Restaurante, bar o fonda · Cafetería · Farmacia · Papelería · Ferretería · Panadería o pastelería · Carnicería, pollería o frutería · Ropa y calzado · Estética o barbería · Otro |
+  | **Canadá y Estados Unidos** (9 y «Other») | Restaurant, bar or pub · Café or coffee shop · Bakery · Convenience store · Grocery store · Pharmacy · Hardware store · Clothing and shoes · Salon or barbershop · Other |
+  | **Los demás países** | Los doce, en el orden de la lista general |
+
+  El minisúper es de Norteamérica anglófona (en México la tienda de abarrotes
+  hace ese papel); la papelería y la carnicería son de México. Las listas solo
+  ORDENAN y FILTRAN lo que se ve: el API acepta cualquier código de la lista
+  general, y todas terminan en «Otro». Las etiquetas van por idioma
+  (`common.businessTypes.<código>`), nunca por país. Se pregunta en el paso 1
+  del asistente, justo después del país (obligatorio), y se cambia en Mi perfil.
+  Lo que hace el producto con él se decide por un RASGO del tipo, nunca por el
+  código (ARQUITECTURA.md, la ley de genericidad y su excepción). Catálogo
+  completo en `packages/shared/src/business-types.ts`.
 - **Formato de fecha y de número** — ya resuelto vía `Intl` con el locale del
   usuario, pero conviene verificarlo cuando haya reportes impresos.
 

@@ -215,6 +215,29 @@ campos lookup.
 > indistinguibles entre sí para el sistema. Las plantillas de campos por rubro (Layouts)
 > son una funcionalidad **posterior y opcional** que se limita a *sugerir* campos que el
 > tenant acepta o no (Fase 9.0); no existen en el core.
+>
+> **Excepción acotada: el tipo de negocio (Carlos, 2026-11-27, F10-BIZTYPE).** El negocio
+> tiene un **tipo** (`tenants.business_type`: `restaurant`, `cafe`, `pharmacy`… `other`),
+> pero es un dato de su **perfil**, como el país, no del motor: catálogos, productos,
+> inventario, venta y reportes siguen sin saber de giros. Se permite con tres candados:
+> 1. **Vive en un solo archivo de datos**, `packages/shared/src/business-types.ts`
+>    (`BUSINESS_TYPES`, las listas por país y los rasgos), y en los textos
+>    (`common.businessTypes.<código>` del web).
+> 2. **El código nunca pregunta «¿es restaurante?»**: pregunta por un **rasgo** del tipo
+>    con `businessTypeHasTrait(tenant.businessType, "tableService")`. Hoy hay un rasgo,
+>    `tableService` («atiende en mesa»: `restaurant` y `cafe`), que decide a quién se le
+>    ofrece el módulo de mesas (F9-RESTO-33). Sin tipo, o con un código que ya no existe,
+>    no hay rasgos y el producto se comporta igual que hoy.
+> 3. **Una barrera lo vigila**: `apps/api/src/business-types/business-type-genericity.spec.ts`
+>    recorre el API, el web y shared y falla si algo fuera de `business-types.ts`, de los
+>    textos y de las pruebas compara `businessType` contra un código (`===`, `!==`, `=` en
+>    SQL), hace `switch` sobre él, pregunta con una lista de códigos (`includes`, `has`) o
+>    lee `BUSINESS_TYPE_TRAITS`.
+>
+> Sin CHECK en la base, como `MODULE_KEYS`: lo guardado que ya no esté en la lista se lee
+> como «sin tipo» (con aviso en el log). Cambiar el tipo no borra ni apaga nada; lo cambia
+> quien tiene `tenants:manage`, en el asistente (obligatorio) o en Mi perfil. Un tipo nuevo
+> debe justificar un rasgo o un dato: la lista no crece por completar.
 
 #### Tablas del motor
 
