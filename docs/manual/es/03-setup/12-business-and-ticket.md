@@ -95,3 +95,37 @@ ella, no a tu cuenta—, y lo elige quien cobra, no solo quien administra. Cada
 persona lo elige en **Mi perfil** › **Preferencias** › **Ancho del papel de
 esta computadora**, en la computadora donde imprime. El valor de entrada es
 **58 mm**.
+
+## Canales de venta
+
+La tarjeta **Canales de venta** registra por dónde llega cada venta: el
+mostrador, para llevar, a domicilio o una aplicación de reparto como Uber Eats o
+Rappi. Sirve para saber cuánto vendes por cada lado. Si no das de alta ningún
+canal, la caja cobra igual que siempre y no te pide nada nuevo.
+
+![Canales de venta, en Mi perfil](screen:sale-channels)
+
+Para dar de alta uno, presiona **Agregar canal**. Arriba del formulario salen
+**Sugerencias**: los canales de siempre y las aplicaciones de reparto de tu
+país. Presiona una y el formulario se llena solo; si no, captúralo tú:
+
+1. **Nombre.** Así lo verá quien cobra, por ejemplo «Para llevar» o «Uber
+   Eats». Hasta 40 caracteres, y no puede repetirse.
+2. **Tipo.** Mostrador, En mesa, Para llevar, A domicilio, Aplicación de
+   reparto u Otro: elige el que más se parezca.
+3. **Método de pago por omisión.** Al elegir el canal en la caja, este método
+   queda elegido. Una aplicación que te deposita después va como
+   **Transferencia**: así ese dinero no entra al efectivo que la caja espera al
+   cerrar el turno.
+4. **Usar por omisión.** La caja lo deja elegido en cada venta. Solo puede haber
+   uno: si marcas otro, el anterior deja de serlo.
+5. **Activo.** Un canal inactivo ya no sale en la caja.
+6. Presiona **Guardar**.
+
+En la lista, **Editar** abre el mismo formulario. **Desactivar** saca el canal
+de la caja sin perder nada: las ventas que ya tiene lo siguen mostrando en el
+historial y en los reportes. **Eliminar** lo borra, pero solo si todavía no
+tiene ventas ni cotizaciones; si ya las tiene, desactívalo. Puedes tener hasta
+20 canales.
+
+Cómo se elige el canal al cobrar está en el capítulo 6.

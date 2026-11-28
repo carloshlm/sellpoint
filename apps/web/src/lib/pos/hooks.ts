@@ -14,6 +14,8 @@ import {
   createCashMovement,
   createQuote,
   createSale,
+  createSaleChannel,
+  deleteSaleChannel,
   getQuoteForSale,
   getSession,
   getSessionTotals,
@@ -24,6 +26,7 @@ import {
   listPosWarehouses,
   listQuotes,
   listQuoteWarehouses,
+  listSaleChannels,
   listSales,
   lookup,
   type OpenSessionInput,
@@ -33,9 +36,13 @@ import {
   type QuoteForSale,
   type QuotesPage,
   type Sale,
+  type SaleChannel,
+  type SaleChannelInput,
+  type SaleChannelUpdate,
   type SalesPage,
   type SessionArqueo,
   type SessionTotal,
+  updateSaleChannel,
 } from "./api";
 
 export const POS_SESSION_KEY = ["pos", "session"] as const;
@@ -287,5 +294,59 @@ export function useQuoteForSale(folio: string) {
     enabled: folio.trim() !== "",
     retry: false,
     staleTime: 0,
+  });
+}
+
+/**
+ * F10-CHANNEL-08 — los canales de venta del negocio. Una sola clave para
+ * todos: la caja, el historial, los reportes y Mi perfil leen el mismo
+ * catálogo, y cualquier cambio lo invalida para los cuatro.
+ */
+export const POS_SALE_CHANNELS_KEY = ["pos", "sale-channels"] as const;
+
+/** Todos los canales, también los desactivados (Mi perfil, filtros del historial). */
+export function useSaleChannels(enabled = true) {
+  return useQuery<SaleChannel[], ApiError>({
+    queryKey: [...POS_SALE_CHANNELS_KEY, "all"],
+    queryFn: () => listSaleChannels(),
+    enabled,
+  });
+}
+
+/**
+ * Solo los ACTIVOS, en su orden: lo que la caja ofrece al cobrar. También lo
+ * usa la tarjeta «Restaurante» (F9-RESTO) para elegir el canal de las ventas
+ * en mesa. Una lista vacía significa «el negocio no usa canales»: la caja no
+ * pinta nada nuevo.
+ */
+export function useActiveSaleChannels(enabled = true) {
+  return useQuery<SaleChannel[], ApiError>({
+    queryKey: [...POS_SALE_CHANNELS_KEY, "active"],
+    queryFn: () => listSaleChannels({ active: true }),
+    enabled,
+  });
+}
+
+export function useCreateSaleChannel() {
+  const queryClient = useQueryClient();
+  return useMutation<SaleChannel, ApiError, SaleChannelInput>({
+    mutationFn: (input) => createSaleChannel(input),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: POS_SALE_CHANNELS_KEY }),
+  });
+}
+
+export function useUpdateSaleChannel() {
+  const queryClient = useQueryClient();
+  return useMutation<SaleChannel, ApiError, { id: string; input: SaleChannelUpdate }>({
+    mutationFn: ({ id, input }) => updateSaleChannel(id, input),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: POS_SALE_CHANNELS_KEY }),
+  });
+}
+
+export function useDeleteSaleChannel() {
+  const queryClient = useQueryClient();
+  return useMutation<void, ApiError, string>({
+    mutationFn: (id) => deleteSaleChannel(id),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: POS_SALE_CHANNELS_KEY }),
   });
 }

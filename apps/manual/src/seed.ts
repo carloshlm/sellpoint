@@ -740,8 +740,24 @@ export async function seedBusiness(stack: Stack, demo: Demo): Promise<void> {
   // la del ticket del capítulo 7, suma $243.50 y el cliente paga con $300.
   const cobrar = (paymentMethod: string, lines: Json[], extra: Json = {}) =>
     cobrarVenta(cajero, paymentMethod, lines, extra);
-  const cotizar = (lines: Json[], note: string) =>
-    http<{ id: string; folio: string }>("POST", "/pos/quotes", { lines, note }, cajero);
+  const cotizar = (lines: Json[], note: string, extra: Json = {}) =>
+    http<{ id: string; folio: string }>("POST", "/pos/quotes", { lines, note, ...extra }, cajero);
+
+  // F10-CHANNEL-08: los canales de venta del abarrotes. Nacen ANTES de las
+  // ventas de Luis: «Mostrador» es el canal por omisión, así que sus ventas
+  // lo llevan, y el pedido a domicilio nace con su canal y la venta lo hereda.
+  // Las de la mañana de Ana quedan sin canal, como las de un negocio que
+  // todavía no los usaba. Ningún folio se mueve: un canal no gasta numeración.
+  await api("POST", "/pos/sale-channels", { name: "Mostrador", kind: "counter", isDefault: true });
+  const aDomicilio = idOf(
+    await api("POST", "/pos/sale-channels", { name: "A domicilio", kind: "delivery" }),
+  );
+  await api("POST", "/pos/sale-channels", {
+    name: "Rappi",
+    kind: "delivery_app",
+    defaultPaymentMethod: "transfer",
+  });
+  console.log("  · 3 canales de venta: Mostrador (por omisión), A domicilio y Rappi");
 
   // La cotización que un cliente pidió anteayer y hoy viene a pagar.
   const pedido = await cotizar(
@@ -751,6 +767,7 @@ export async function seedBusiness(stack: Stack, demo: Demo): Promise<void> {
       { serviceId: envio, quantity: 1 },
     ],
     "Para una comida familiar; se entrega a domicilio.",
+    { channelId: aDomicilio },
   );
   const turnoLuis = idOf(
     await http("POST", "/pos/session", { warehouseId: centro, openingCash: FONDO_DE_LUIS }, cajero),

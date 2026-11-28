@@ -216,5 +216,61 @@
     "cancelReasonPlaceholder": "Por ejemplo: se registró dos veces",
     "cancelConfirm": "Anular el movimiento",
     "cancelFailed": "No pudimos anular el movimiento."
+  },
+  "channels": {
+    "title": "Canales de venta",
+    "subtitle": "Por dónde llega cada venta: el mostrador, para llevar o una aplicación de reparto. Si no das de alta ninguno, la caja cobra igual que siempre.",
+    "add": "Agregar canal",
+    "createTitle": "Nuevo canal",
+    "editTitle": "Editar canal",
+    "empty": "Todavía no tienes canales de venta. Mientras no agregues uno, la caja cobra como siempre.",
+    "limit": "Puedes tener hasta {{max}} canales.",
+    "saved": "Guardamos el canal {{name}}.",
+    "columns": {
+      "name": "Nombre",
+      "kind": "Tipo",
+      "payment": "Pago por omisión",
+      "status": "Estado"
+    },
+    "status": {
+      "active": "Activo",
+      "inactive": "Inactivo",
+      "default": "Por omisión"
+    },
+    "noPayment": "—",
+    "form": {
+      "name": "Nombre",
+      "nameHint": "Así lo verá quien cobra, por ejemplo «Para llevar» o «Uber Eats».",
+      "nameRequired": "Escribe el nombre del canal.",
+      "kind": "Tipo",
+      "payment": "Método de pago por omisión",
+      "paymentNone": "Ninguno",
+      "paymentHint": "Al elegir el canal en la caja, este método queda elegido. Una aplicación que te deposita después va como Transferencia, así no entra al efectivo de la caja.",
+      "isDefault": "Usar por omisión",
+      "isDefaultHint": "La caja lo deja elegido en cada venta. Solo puede haber uno.",
+      "isActive": "Activo",
+      "isActiveHint": "Un canal inactivo ya no sale en la caja; las ventas que ya tiene lo siguen mostrando.",
+      "suggestions": "Sugerencias"
+    },
+    "kinds": {
+      "counter": "Mostrador",
+      "dine_in": "En mesa",
+      "takeout": "Para llevar",
+      "delivery": "A domicilio",
+      "delivery_app": "Aplicación de reparto",
+      "other": "Otro"
+    },
+    "suggested": {
+      "counter": "Mostrador",
+      "dine_in": "En mesa",
+      "takeout": "Para llevar",
+      "delivery": "A domicilio"
+    },
+    "delete": {
+      "title": "Borrar el canal {{name}}",
+      "body": "Solo se puede borrar un canal que todavía no tiene ventas ni cotizaciones. Si ya las tiene, desactívalo: dejará de salir en la caja y los reportes seguirán mostrando su nombre.",
+      "confirm": "Borrar",
+      "done": "Borraste el canal {{name}}."
+    }
   }
 }

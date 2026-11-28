@@ -216,5 +216,61 @@
     "cancelReasonPlaceholder": "For example: it was recorded twice",
     "cancelConfirm": "Cancel the movement",
     "cancelFailed": "We couldn't cancel the movement."
+  },
+  "channels": {
+    "title": "Sales channels",
+    "subtitle": "Where each sale comes from: the counter, takeout or a delivery app. If you don't add any, the register charges the same as always.",
+    "add": "Add channel",
+    "createTitle": "New channel",
+    "editTitle": "Edit channel",
+    "empty": "You don't have any sales channels yet. Until you add one, the register charges as always.",
+    "limit": "You can have up to {{max}} channels.",
+    "saved": "We saved the channel {{name}}.",
+    "columns": {
+      "name": "Name",
+      "kind": "Type",
+      "payment": "Default payment",
+      "status": "Status"
+    },
+    "status": {
+      "active": "Active",
+      "inactive": "Inactive",
+      "default": "Default"
+    },
+    "noPayment": "—",
+    "form": {
+      "name": "Name",
+      "nameHint": "This is what the cashier sees, for example “Takeout” or “Uber Eats”.",
+      "nameRequired": "Enter the channel name.",
+      "kind": "Type",
+      "payment": "Default payment method",
+      "paymentNone": "None",
+      "paymentHint": "When the channel is chosen at the register, this method is selected. A delivery app that pays you later goes as Transfer, so it doesn't count toward the cash in the drawer.",
+      "isDefault": "Use as default",
+      "isDefaultHint": "The register selects it on every sale. There can only be one.",
+      "isActive": "Active",
+      "isActiveHint": "An inactive channel no longer shows at the register; the sales that already have it keep showing it.",
+      "suggestions": "Suggestions"
+    },
+    "kinds": {
+      "counter": "Counter",
+      "dine_in": "Dine-in",
+      "takeout": "Takeout",
+      "delivery": "Delivery",
+      "delivery_app": "Delivery app",
+      "other": "Other"
+    },
+    "suggested": {
+      "counter": "Counter",
+      "dine_in": "Dine-in",
+      "takeout": "Takeout",
+      "delivery": "Delivery"
+    },
+    "delete": {
+      "title": "Delete the channel {{name}}",
+      "body": "You can only delete a channel that doesn't have any sales or quotes yet. If it does, deactivate it: it will no longer show at the register and reports will keep showing its name.",
+      "confirm": "Delete",
+      "done": "You deleted the channel {{name}}."
+    }
   }
 }

@@ -1,4 +1,11 @@
-import type { PaymentMethod, SaleAnnotation } from "@sellpoint/shared";
+import type {
+  PaymentMethod,
+  SaleAnnotation,
+  SaleChannel,
+  SaleChannelBrief,
+  SaleChannelInput,
+  SaleChannelUpdate,
+} from "@sellpoint/shared";
 import { api } from "@/lib/api";
 import { descargarBlob, imprimirPdf, nombreDeDescarga } from "@/lib/download";
 import { getTicketWidthPreference, type TicketWidth } from "@/lib/ticket-width";
@@ -367,6 +374,13 @@ export interface Sale {
    * cuyo módulo no anotó nada, y en las ventas anteriores al cambio.
    */
   annotations: SaleAnnotation[];
+  /**
+   * F10-CHANNEL-04 — por dónde llegó la venta (`null` = sin canal) y el número
+   * de pedido de la aplicación. Opcionales en el tipo: una venta de antes de
+   * los canales llega igual sin canal.
+   */
+  channel?: SaleChannelBrief | null;
+  channelRef?: string | null;
 }
 
 export interface CreateSaleInput {
@@ -387,6 +401,10 @@ export interface CreateSaleInput {
     discount?: { amount: number; code: string; reason?: string };
   }[];
   quoteId?: string;
+  /** F10-CHANNEL-09 — el canal elegido en el cobro; sin él, el API usa el por omisión. */
+  channelId?: string;
+  /** F10-CHANNEL-09 — el número de pedido de la aplicación; solo con canal. */
+  channelRef?: string;
 }
 
 /**
@@ -418,6 +436,8 @@ export interface SaleRow extends Sale {
 
 export interface ListSalesQuery {
   status?: "completed" | "canceled";
+  /** F10-CHANNEL-10 — un canal por su id, o `none` para las ventas sin canal. */
+  channelId?: string;
   /** Parcial e insensible: nace con el código de barras del ticket. */
   folio?: string;
   from?: string;
@@ -480,6 +500,8 @@ export interface Quote {
   lines: QuoteLine[];
   /** F9-CLINIC-16: el módulo que la emitió, si vino de uno. Clave opaca. */
   sourceModule: string | null;
+  /** F10-CHANNEL-05 — el canal de la cuenta; la venta lo hereda. */
+  channelId?: string | null;
 }
 
 export interface QuoteRow extends Quote {
@@ -491,6 +513,8 @@ export interface CreateQuoteInput {
   warehouseId?: string;
   lines: { productId?: string; serviceId?: string; presentationId?: string; quantity: number }[];
   note?: string;
+  /** F10-CHANNEL-05 — el canal de la cuenta («En mesa»); la venta lo hereda. */
+  channelId?: string;
 }
 
 export interface ListQuotesQuery {
@@ -541,6 +565,11 @@ export interface QuoteForSale {
   note: string | null;
   quotedTotal: string;
   lines: QuoteForSaleLine[];
+  /**
+   * F10-CHANNEL-05 — el canal de la cuenta: la caja lo deja elegido al cargar
+   * la cotización. Opcional en el tipo: `null` o ausente = sin canal.
+   */
+  channel?: SaleChannelBrief | null;
 }
 
 export async function createQuote(input: CreateQuoteInput): Promise<Quote> {
@@ -576,6 +605,40 @@ export async function getQuoteForSale(folio: string): Promise<QuoteForSale> {
 }
 
 // ─────────────────────────────────────────────────────────────────────────
+// F10-CHANNEL-08 — los canales de venta
+// ─────────────────────────────────────────────────────────────────────────
+
+/**
+ * El catálogo de canales del negocio. Lo leen la caja (`active: true`), el
+ * historial, los reportes y la tarjeta de Mi perfil; lo cambia solo quien
+ * tiene `tenants:manage`. El contrato vive en shared.
+ */
+export async function listSaleChannels(query: { active?: boolean } = {}): Promise<SaleChannel[]> {
+  const { data } = await api.get<SaleChannel[]>("/pos/sale-channels", {
+    params: query.active === undefined ? {} : { active: String(query.active) },
+  });
+  return data;
+}
+
+export async function createSaleChannel(input: SaleChannelInput): Promise<SaleChannel> {
+  const { data } = await api.post<SaleChannel>("/pos/sale-channels", input);
+  return data;
+}
+
+export async function updateSaleChannel(
+  id: string,
+  input: SaleChannelUpdate,
+): Promise<SaleChannel> {
+  const { data } = await api.patch<SaleChannel>(`/pos/sale-channels/${id}`, input);
+  return data;
+}
+
+/** Un canal en uso responde 409 `pos.channel_in_use`: se desactiva en vez de borrarse. */
+export async function deleteSaleChannel(id: string): Promise<void> {
+  await api.delete(`/pos/sale-channels/${id}`);
+}
+
+// ─────────────────────────────────────────────────────────────────────────
 // F4-TICKET-02 — el papel
 // ─────────────────────────────────────────────────────────────────────────
 
@@ -585,7 +648,8 @@ export async function getQuoteForSale(folio: string): Promise<QuoteForSale> {
  * F10-MANFIX-03— y se re-exporta acá para no romper a quien ya lo importaba
  * de `lib/pos/api`.
  */
-export type { TicketWidth };
+/** F10-CHANNEL-08 — los tipos del canal, re-exportados para quien ya importa de aquí. */
+export type { SaleChannel, SaleChannelBrief, SaleChannelInput, SaleChannelUpdate, TicketWidth };
 
 /**
  * Baja el ticket y lo abre para imprimir.

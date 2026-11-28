@@ -68,6 +68,14 @@ export const SETUP: Screen[] = [
     prepare: (page) => tall(page),
     target: (page) => [card(page, "Configuración del ticket")],
   },
+  {
+    id: "sale-channels",
+    chapter: "03-setup/12-business-and-ticket.md",
+    as: "owner",
+    path: "/profile",
+    prepare: (page) => tall(page, 2400),
+    target: (page) => [card(page, "Canales de venta")],
+  },
 
   // ── Capítulo 13 — Impuestos ────────────────────────────────────────────
   {

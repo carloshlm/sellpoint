@@ -11,6 +11,7 @@ import { LanguagePreference } from "@/components/profile/language-preference";
 import { MedicalClinicSettings } from "@/components/profile/medical-clinic-settings";
 import { ProfileDetails } from "@/components/profile/profile-details";
 import { ReceptionSettings } from "@/components/profile/reception-settings";
+import { SaleChannelsSettings } from "@/components/profile/sale-channels-settings";
 import { TaxSettings } from "@/components/profile/tax-settings";
 import { ThemePreference } from "@/components/profile/theme-preference";
 import { TicketSettings } from "@/components/profile/ticket-settings";
@@ -60,6 +61,7 @@ function ProfileContent() {
       {user && <TaxSettings user={user} />}
       {user && <DiscountSettings user={user} />}
       {user && <TicketSettings user={user} />}
+      {user && <SaleChannelsSettings user={user} />}
       {user && <ReceptionSettings user={user} />}
       {user && <MedicalClinicSettings user={user} />}
       {user && <ThemePreference user={user} />}
