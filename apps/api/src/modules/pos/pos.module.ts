@@ -12,6 +12,8 @@ import { CashboxService } from "./cashbox.service";
 import { LookupService } from "./lookup.service";
 import { PosController } from "./pos.controller";
 import { QuotesService } from "./quotes.service";
+import { SaleChannelsController } from "./sale-channels.controller";
+import { SaleChannelsService } from "./sale-channels.service";
 import { SaleHooksRegistry } from "./sale-hooks";
 import { SalesService } from "./sales.service";
 import { TicketService } from "./ticket.service";
@@ -39,7 +41,7 @@ import { TicketService } from "./ticket.service";
     ReportsModule,
     AuditModule,
   ],
-  controllers: [PosController],
+  controllers: [PosController, SaleChannelsController],
   // `SaleHooksRegistry` se EXPORTA para que un módulo vertical registre su
   // gancho de venta (ley 31): el módulo importa el POS, el POS no lo importa.
   providers: [
@@ -51,6 +53,7 @@ import { TicketService } from "./ticket.service";
     QuotesService,
     TicketService,
     SaleHooksRegistry,
+    SaleChannelsService,
   ],
   exports: [
     CashboxService,
@@ -59,6 +62,7 @@ import { TicketService } from "./ticket.service";
     QuotesService,
     TicketService,
     SaleHooksRegistry,
+    SaleChannelsService,
   ],
 })
 export class PosModule {}

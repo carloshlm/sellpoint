@@ -55,5 +55,11 @@
   "cash_movement_session_closed": "That movement belongs to a closed shift: it can no longer be canceled.",
   "cash_movement_already_canceled": "That movement is already canceled.",
   "cash_movement_cancel_reason_required": "Explain why the movement is being canceled.",
-  "cash_movement_cancel_reason_too_long": "The reason allows up to 300 characters."
+  "cash_movement_cancel_reason_too_long": "The reason allows up to 300 characters.",
+  "channel_not_found": "We couldn't find that sales channel.",
+  "channel_name_taken": "You already have a channel with that name.",
+  "channel_in_use": "That channel already has sales or quotes, so it can't be deleted. Deactivate it instead: it will no longer show at the register and reports will keep showing its name.",
+  "channels_limit": "You've reached the limit of {max} sales channels. Deactivate or delete one you no longer use.",
+  "channel_default_inactive": "An inactive channel can't be the default channel.",
+  "channel_empty_update": "There is nothing to change in the channel."
 }

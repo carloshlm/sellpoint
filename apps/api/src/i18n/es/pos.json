@@ -55,5 +55,11 @@
   "cash_movement_session_closed": "Ese movimiento es de un turno cerrado: ya no se puede anular.",
   "cash_movement_already_canceled": "Ese movimiento ya está anulado.",
   "cash_movement_cancel_reason_required": "Explica por qué se anula el movimiento.",
-  "cash_movement_cancel_reason_too_long": "El motivo admite hasta 300 caracteres."
+  "cash_movement_cancel_reason_too_long": "El motivo admite hasta 300 caracteres.",
+  "channel_not_found": "No encontramos ese canal de venta.",
+  "channel_name_taken": "Ya tienes un canal con ese nombre.",
+  "channel_in_use": "Ese canal ya tiene ventas o cotizaciones y no se puede borrar. Desactívalo: dejará de salir en la caja y los reportes seguirán mostrando su nombre.",
+  "channels_limit": "Llegaste al máximo de {max} canales de venta. Desactiva o borra uno que ya no uses.",
+  "channel_default_inactive": "Un canal desactivado no puede ser el canal por omisión.",
+  "channel_empty_update": "No hay nada que cambiar en el canal."
 }
