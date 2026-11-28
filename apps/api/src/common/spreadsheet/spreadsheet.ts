@@ -1,3 +1,5 @@
+import { PassThrough } from "node:stream";
+import { setImmediate as yieldToEventLoop } from "node:timers/promises";
 import ExcelJS from "exceljs";
 import { parseCsv, toCsv } from "./csv";
 
@@ -48,6 +50,14 @@ const NUMERO = /^-?\d+(\.\d+)?$/;
 
 /** El formato «Texto» de Excel: lo que se escribe ahí se guarda tal cual se tecleó. */
 const TEXT_FORMAT = "@";
+
+/**
+ * Cada cuántos renglones el armado de un xlsx suelta el proceso para que el API atienda lo que
+ * esté esperando (ver `serializeSpreadsheet`). Una búsqueda de un cajero pasa por varios turnos
+ * del proceso (permisos, transacción, consulta), y en cada uno espera a que termine un tramo: por
+ * eso los tramos son cortos. Con 50 renglones, unos milisegundos.
+ */
+const ROWS_PER_YIELD = 50;
 
 /**
  * Las posiciones (desde 0) que ocupan `columns` dentro de `header`, para
@@ -113,13 +123,66 @@ export async function serializeSpreadsheet(
     };
   }
 
-  const workbook = new ExcelJS.Workbook();
-  const sheet = workbook.addWorksheet(options.sheetName ?? SHEET_NAME);
+  // El xlsx se arma con el escritor POR PARTES de exceljs (Carlos, 2026-11-28: «arregla el Excel
+  // de ventas para que no frene a las cajas»). El API es un solo proceso de Node, y el escritor de
+  // un jalón (`workbook.xlsx.writeBuffer`) armaba la hoja entera y la comprimía en JavaScript sin
+  // soltar el proceso: con las 3,301 ventas de un mes, en un servidor como el de producción, medio
+  // segundo en que ninguna caja era atendida. Por partes, cada renglón se escribe al confirmarlo
+  // (`commit`), la compresión corre en el zlib de Node (fuera del hilo del API) y cada
+  // ROWS_PER_YIELD el proceso atiende lo que esté esperando. El archivo sale igual, celda por
+  // celda.
+  const output = new PassThrough();
+  const chunks: Buffer[] = [];
+  output.on("data", (chunk: Buffer) => chunks.push(chunk));
+  const finished = new Promise<void>((resolve, reject) => {
+    output.on("end", resolve);
+    output.on("error", reject);
+  });
+  const workbook = new ExcelJS.stream.xlsx.WorkbookWriter({
+    stream: output,
+    useStyles: true,
+    useSharedStrings: true,
+  });
+  // El mismo autor que ponía el escritor de un jalón; el de partes pondría «ExcelJS».
+  workbook.creator = "Unknown";
+  workbook.lastModifiedBy = "Unknown";
+  // El nombre de la hoja pasa por la revisión del escritor de un jalón, que el de partes no hace:
+  // un nombre con «/» o «:» sigue fallando como antes, en vez de salir en un archivo que Excel
+  // tiene que reparar, y uno de más de 31 caracteres se corta igual que antes.
+  const sheetName = new ExcelJS.Workbook().addWorksheet(options.sheetName ?? SHEET_NAME).name;
+  // El encabezado congelado: con cientos de productos, perder de vista qué columna es cuál es el
+  // problema real de una planilla larga.
+  const sheet = workbook.addWorksheet(sheetName, {
+    views: [{ state: "frozen", ySplit: 1 }],
+  });
 
   const numericas = new Set(options.numericColumns ?? []);
   // Las fechas también van como Texto (Carlos, 2026-11-01): una fecha pegada
   // no cambia de formato; la importación las lee con `parseSpreadsheetDate`.
   const llevaTexto = (columna: number) => !numericas.has(columna);
+
+  // Las columnas se declaran ANTES del primer renglón: el escritor por partes no vuelve atrás.
+  // - Ancho por contenido, acotado: sin esto todas las columnas salen angostas y el usuario
+  //   tiene que ensancharlas a mano antes de poder leer nada. El texto más largo de cada columna
+  //   sale de UNA pasada por los renglones, que también suelta el proceso cada ROWS_PER_YIELD.
+  // - Formato «Texto» en la columna, para las filas que alguien agregue después.
+  const longest: number[] = [];
+  for (const [fila, row] of rows.entries()) {
+    for (const [columna, celda] of row.entries()) {
+      // `?? ""` como antes: un exportador puede dejar una celda sin valor.
+      longest[columna] = Math.max(longest[columna] ?? 0, (celda ?? "").length);
+    }
+    if (fila % ROWS_PER_YIELD === ROWS_PER_YIELD - 1) {
+      await yieldToEventLoop();
+    }
+  }
+  sheet.columns = Array.from({ length: longest.length }, (_, columna) => {
+    return {
+      width: Math.min(40, Math.max(12, (longest[columna] ?? 0) + 2)),
+      ...(llevaTexto(columna) && { style: { numFmt: TEXT_FORMAT } }),
+    };
+  });
+
   for (const [fila, row] of rows.entries()) {
     const added = sheet.addRow(
       fila === 0 || numericas.size === 0
@@ -129,53 +192,41 @@ export async function serializeSpreadsheet(
           ),
     );
     if (fila === 0) {
-      continue;
-    }
-    // Formato «Texto» en cada celda escrita de una columna que no es numérica.
-    // Sin esto Excel las deja en «General», y quien corrige un código en la
-    // planilla ve cómo «001000000018» se vuelve 1000000018 al dar Enter.
-    for (const [columna, celda] of row.entries()) {
-      if (llevaTexto(columna)) {
-        added.getCell(columna + 1).numFmt = TEXT_FORMAT;
-      } else if (numericas.has(columna)) {
-        // El número se guarda limpio (2.5) y se MUESTRA con los decimales que
-        // traía el texto («2.50»): Carlos decidió el 2026-09-02 que el kardex
-        // pinte dos decimales, y un precio «116.00» no debe verse «116».
-        const decimales = NUMERO.test(celda) ? (celda.split(".")[1]?.length ?? 0) : 0;
-        if (decimales > 0) {
-          added.getCell(columna + 1).numFmt = `0.${"0".repeat(decimales)}`;
+      // El encabezado en negrita y sin el formato «Texto» que sus celdas heredan de la columna:
+      // así quedaba con el escritor de un jalón, que ponía el formato después de los renglones.
+      added.eachCell((cell) => {
+        cell.style = {};
+      });
+      added.font = { bold: true };
+    } else {
+      // Formato «Texto» en cada celda escrita de una columna que no es numérica.
+      // Sin esto Excel las deja en «General», y quien corrige un código en la
+      // planilla ve cómo «001000000018» se vuelve 1000000018 al dar Enter.
+      for (const [columna, celda] of row.entries()) {
+        if (llevaTexto(columna)) {
+          added.getCell(columna + 1).numFmt = TEXT_FORMAT;
+        } else if (numericas.has(columna)) {
+          // El número se guarda limpio (2.5) y se MUESTRA con los decimales que
+          // traía el texto («2.50»): Carlos decidió el 2026-09-02 que el kardex
+          // pinte dos decimales, y un precio «116.00» no debe verse «116».
+          const decimales = NUMERO.test(celda) ? (celda.split(".")[1]?.length ?? 0) : 0;
+          if (decimales > 0) {
+            added.getCell(columna + 1).numFmt = `0.${"0".repeat(decimales)}`;
+          }
         }
       }
     }
-  }
-
-  // Y en la COLUMNA, para las filas que alguien agregue después. Se asigna el
-  // estilo sin el setter `numFmt` de exceljs, que lo propagaría también al
-  // encabezado.
-  const anchura = rows.reduce((max, row) => Math.max(max, row.length), 0);
-  for (let columna = 0; columna < anchura; columna += 1) {
-    if (llevaTexto(columna)) {
-      const column = sheet.getColumn(columna + 1);
-      column.style = { ...column.style, numFmt: TEXT_FORMAT };
+    added.commit();
+    if (fila % ROWS_PER_YIELD === ROWS_PER_YIELD - 1) {
+      await yieldToEventLoop();
     }
   }
 
-  // El encabezado en negrita y congelado: con cientos de productos, perder de
-  // vista qué columna es cuál es el problema real de una planilla larga.
-  const header = sheet.getRow(1);
-  header.font = { bold: true };
-  sheet.views = [{ state: "frozen", ySplit: 1 }];
-
-  // Ancho por contenido, acotado: sin esto todas las columnas salen angostas y
-  // el usuario tiene que ensancharlas a mano antes de poder leer nada.
-  sheet.columns.forEach((column, index) => {
-    const longest = rows.reduce((max, row) => Math.max(max, (row[index] ?? "").length), 0);
-    column.width = Math.min(40, Math.max(12, longest + 2));
-  });
-
-  const buffer = await workbook.xlsx.writeBuffer();
+  sheet.commit();
+  await workbook.commit();
+  await finished;
   return {
-    body: Buffer.from(buffer),
+    body: Buffer.concat(chunks),
     contentType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
     filename: `${base}.xlsx`,
   };

@@ -47,7 +47,7 @@ const venta = (overrides: Partial<SalesReportRow> = {}): SalesReportRow => ({
 async function hoja(rows: SalesReportRow[]): Promise<ExcelJS.Worksheet> {
   const sales = {
     count: jest.fn().mockResolvedValue(rows.length),
-    list: jest.fn().mockResolvedValue({ total: rows.length, rows }),
+    exportRows: jest.fn().mockResolvedValue(rows),
   };
   // biome-ignore lint/suspicious/noExplicitAny: doble parcial a propósito
   const servicio = new SalesExportService(sales as any);

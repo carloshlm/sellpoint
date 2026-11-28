@@ -36,6 +36,70 @@ export interface SalesReportRow {
 }
 
 /**
+ * Lo que se lee de cada venta: la pantalla y el Excel leen lo mismo. Solo las columnas que el
+ * renglón usa: la venta tiene más (entre ellas `annotations`, un JSON), y leerlas todas para el
+ * Excel de un mes le costaba al API cerca de un 30 % más de procesador.
+ */
+const ROW_SELECT = {
+  id: true,
+  folio: true,
+  barcode: true,
+  createdAt: true,
+  status: true,
+  paymentMethod: true,
+  total: true,
+  taxTotal: true,
+  warehouseId: true,
+  discount: true,
+  discountReason: true,
+  cancelReason: true,
+  canceledAt: true,
+  warehouse: { select: { id: true, name: true } },
+  seller: { select: { id: true, firstName: true, lastName: true } },
+  // Quién canceló viaja en la MISMA consulta (la relación `canceler`):
+  // nunca una consulta por fila.
+  canceler: { select: { id: true, firstName: true, lastName: true } },
+} satisfies Prisma.SaleSelect;
+
+/**
+ * El orden de la pantalla, y el del Excel. Desempate por `id`: dos ventas del MISMO instante
+ * quedarían en un orden que Postgres decide y que cambia entre consultas — una fila podría salir
+ * en dos páginas o en ninguna.
+ */
+const ROW_ORDER: Prisma.SaleOrderByWithRelationInput[] = [{ createdAt: "desc" }, { id: "desc" }];
+
+/**
+ * Cuántas ventas lee el Excel en cada consulta (`exportRows`). Con 200, convertir una tanda en
+ * renglones ocupa al API unos milisegundos antes de volver a atender a las cajas.
+ */
+export const EXPORT_BATCH = 200;
+
+function toReportRow(sale: Prisma.SaleGetPayload<{ select: typeof ROW_SELECT }>): SalesReportRow {
+  return {
+    id: sale.id,
+    folio: sale.folio,
+    barcode: sale.barcode,
+    createdAt: sale.createdAt.toISOString(),
+    status: sale.status,
+    paymentMethod: sale.paymentMethod,
+    total: sale.total.toString(),
+    taxTotal: sale.taxTotal.toString(),
+    warehouseId: sale.warehouseId,
+    warehouse: sale.warehouse,
+    seller: {
+      id: sale.seller.id,
+      name: shortName(sale.seller),
+    },
+    discount: sale.discount.toFixed(2),
+    discountReason: sale.discountReason,
+    cancelReason: sale.cancelReason,
+    canceledAt: sale.canceledAt?.toISOString() ?? null,
+    canceledBy:
+      sale.canceler === null ? null : { id: sale.canceler.id, name: shortName(sale.canceler) },
+  };
+}
+
+/**
  * F5-SALES-01 — las ventas por período, para ANALIZAR.
  *
  * Endpoint propio y no `GET /pos/sales` porque son dos contratos distintos
@@ -64,19 +128,10 @@ export class SalesReportService {
         tx.sale.count({ where }),
         tx.sale.findMany({
           where,
-          // Desempate por `id`: dos ventas del MISMO instante quedarían en un
-          // orden que Postgres decide y que cambia entre consultas — una fila
-          // podría salir en dos páginas o en ninguna.
-          orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+          orderBy: ROW_ORDER,
           skip: (query.page - 1) * query.pageSize,
           take: query.pageSize,
-          include: {
-            warehouse: { select: { id: true, name: true } },
-            seller: { select: { id: true, firstName: true, lastName: true } },
-            // Quién canceló viaja en la MISMA consulta (la relación `canceler`):
-            // nunca una consulta por fila.
-            canceler: { select: { id: true, firstName: true, lastName: true } },
-          },
+          select: ROW_SELECT,
         }),
         // Los totales son del PERÍODO entero, no de la página: es el pie de la
         // tabla, y un pie que solo sumara lo visible sería un número inútil.
@@ -97,30 +152,7 @@ export class SalesReportService {
       ]);
 
       return {
-        rows: rows.map((venta) => ({
-          id: venta.id,
-          folio: venta.folio,
-          barcode: venta.barcode,
-          createdAt: venta.createdAt.toISOString(),
-          status: venta.status,
-          paymentMethod: venta.paymentMethod,
-          total: venta.total.toString(),
-          taxTotal: venta.taxTotal.toString(),
-          warehouseId: venta.warehouseId,
-          warehouse: venta.warehouse,
-          seller: {
-            id: venta.seller.id,
-            name: shortName(venta.seller),
-          },
-          discount: venta.discount.toFixed(2),
-          discountReason: venta.discountReason,
-          cancelReason: venta.cancelReason,
-          canceledAt: venta.canceledAt?.toISOString() ?? null,
-          canceledBy:
-            venta.canceler === null
-              ? null
-              : { id: venta.canceler.id, name: shortName(venta.canceler) },
-        })),
+        rows: rows.map(toReportRow),
         totals: totals.map((fila) => ({
           paymentMethod: fila.paymentMethod,
           total: new Prisma.Decimal((fila._sum.total ?? 0).toString()).toFixed(2),
@@ -133,6 +165,47 @@ export class SalesReportService {
         discountTotal: new Prisma.Decimal((descuentos._sum.discount ?? 0).toString()).toFixed(2),
       };
     });
+  }
+
+  /**
+   * Todas las ventas del filtro, para el Excel: en el orden de la pantalla y con lo mismo que
+   * ella, pero sin su conteo ni sus totales (Carlos, 2026-11-28: «arregla el Excel de ventas para
+   * que no frene a las cajas»). Antes el Excel pedía `list` página por página, y cada página
+   * repetía el conteo, los totales por forma de pago, los descuentos del periodo y la zona del
+   * negocio: con 3,301 ventas, 170 consultas. Ahora el `where` se arma una vez y las ventas llegan
+   * por tandas; entre una y otra, el API atiende lo que esté esperando.
+   *
+   * Cada tanda arranca después de la última venta de la anterior con el CURSOR de Prisma, que
+   * compara en la base: `created_at` guarda microsegundos y una fecha de JavaScript solo
+   * milisegundos, así que un «después de esta fecha» armado aquí perdería o repetiría ventas del
+   * mismo milisegundo.
+   */
+  async exportRows(
+    user: AuthUser,
+    scope: UserScope,
+    query: SalesReportQueryDto,
+    batchSize = EXPORT_BATCH,
+  ): Promise<SalesReportRow[]> {
+    const where = await this.where(user, scope, query);
+    const rows: SalesReportRow[] = [];
+    let lastId: string | undefined;
+    while (true) {
+      const batch = await this.prisma.withTenantContext(user.tenantId, (tx) =>
+        tx.sale.findMany({
+          where,
+          orderBy: ROW_ORDER,
+          take: batchSize,
+          ...(lastId !== undefined && { cursor: { id: lastId }, skip: 1 }),
+          select: ROW_SELECT,
+        }),
+      );
+      rows.push(...batch.map(toReportRow));
+      const last = batch.at(-1);
+      if (batch.length < batchSize || last === undefined) {
+        return rows;
+      }
+      lastId = last.id;
+    }
   }
 
   async count(user: AuthUser, scope: UserScope, query: SalesReportQueryDto): Promise<number> {

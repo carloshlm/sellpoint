@@ -63,22 +63,19 @@ describe("los reportes en Excel: números como número, lo demás como texto", (
   it("ventas: neto, impuesto y total son números; el folio y el código de barras, texto", async () => {
     const sales = {
       count: jest.fn().mockResolvedValue(1),
-      list: jest.fn().mockResolvedValue({
-        total: 1,
-        rows: [
-          {
-            folio: "VTA-000001",
-            barcode: "001000000018",
-            createdAt: "2026-10-31T10:00:00.000Z",
-            seller: { name: "Ana" },
-            warehouse: { name: "Centro" },
-            status: "completed",
-            paymentMethod: "cash",
-            total: "116.00",
-            taxTotal: "16.00",
-          },
-        ],
-      }),
+      exportRows: jest.fn().mockResolvedValue([
+        {
+          folio: "VTA-000001",
+          barcode: "001000000018",
+          createdAt: "2026-10-31T10:00:00.000Z",
+          seller: { name: "Ana" },
+          warehouse: { name: "Centro" },
+          status: "completed",
+          paymentMethod: "cash",
+          total: "116.00",
+          taxTotal: "16.00",
+        },
+      ]),
     };
     const servicio = new SalesExportService(doble(sales));
 

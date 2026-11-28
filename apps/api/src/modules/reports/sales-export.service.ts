@@ -69,41 +69,29 @@ export class SalesExportService {
   }
 
   private async filas(user: AuthUser, scope: UserScope, query: SalesExportQueryDto) {
-    const acumulado: string[][] = [];
-    let page = 1;
-    while (true) {
-      const { rows, total } = await this.sales.list(user, scope, {
-        ...query,
-        ...SIN_PAGINAR,
-        page,
-      });
-      acumulado.push(
-        ...rows.map((venta) => [
-          venta.folio,
-          // Vacío y no un guion: la celda vacía de una hoja de cálculo YA
-          // significa «no hay dato», y un guion sería texto que ensucia
-          // cualquier filtro o tabla dinámica que alguien arme encima.
-          venta.barcode ?? "",
-          venta.createdAt.slice(0, 10),
-          venta.seller.name,
-          venta.warehouse.name,
-          venta.status === "canceled" ? "Anulada" : "Cobrada",
-          METODOS[venta.paymentMethod] ?? venta.paymentMethod,
-          new Prisma.Decimal(venta.total).minus(venta.taxTotal).toString(),
-          venta.taxTotal,
-          venta.total,
-          venta.discount,
-          venta.discountReason ?? "",
-          venta.canceledBy?.name ?? "",
-          // El mismo corte que «Fecha»: el día, sin la hora.
-          venta.canceledAt?.slice(0, 10) ?? "",
-          venta.cancelReason ?? "",
-        ]),
-      );
-      if (acumulado.length >= total || rows.length === 0) {
-        return acumulado;
-      }
-      page += 1;
-    }
+    // Las ventas por tandas, sin el conteo ni los totales de la pantalla (`exportRows`): pedir
+    // `list` página por página frenaba a las cajas (Carlos, 2026-11-28).
+    const rows = await this.sales.exportRows(user, scope, { ...query, ...SIN_PAGINAR });
+    return rows.map((venta) => [
+      venta.folio,
+      // Vacío y no un guion: la celda vacía de una hoja de cálculo YA
+      // significa «no hay dato», y un guion sería texto que ensucia
+      // cualquier filtro o tabla dinámica que alguien arme encima.
+      venta.barcode ?? "",
+      venta.createdAt.slice(0, 10),
+      venta.seller.name,
+      venta.warehouse.name,
+      venta.status === "canceled" ? "Anulada" : "Cobrada",
+      METODOS[venta.paymentMethod] ?? venta.paymentMethod,
+      new Prisma.Decimal(venta.total).minus(venta.taxTotal).toString(),
+      venta.taxTotal,
+      venta.total,
+      venta.discount,
+      venta.discountReason ?? "",
+      venta.canceledBy?.name ?? "",
+      // El mismo corte que «Fecha»: el día, sin la hora.
+      venta.canceledAt?.slice(0, 10) ?? "",
+      venta.cancelReason ?? "",
+    ]);
   }
 }

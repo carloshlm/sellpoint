@@ -283,6 +283,99 @@ describe("serializeSpreadsheet", () => {
 });
 
 /**
+ * Carlos (2026-11-28): «arregla el Excel de ventas para que no frene a las cajas». El API es un
+ * solo proceso de Node: mientras arma un archivo de un jalón no atiende a nadie más. En un
+ * servidor igual al de producción, mientras la dueña bajaba el Excel del mes (3,301 ventas), la
+ * búsqueda de un cajero pasó de 91 a 912 ms (p95). El archivo se arma por partes y entre una y
+ * otra el proceso atiende lo que esté esperando.
+ *
+ * La medida es relativa (el tramo más largo sin atender contra lo que tarda el archivo) para que
+ * no dependa de qué tan rápida es la máquina que corre la prueba.
+ */
+/**
+ * El escritor por partes (ver abajo) no revisa el nombre de la hoja ni pone el mismo autor que el
+ * escritor de un jalón. Estas pruebas fijan lo de antes: un nombre que Excel no admite falla en vez
+ * de salir en un archivo que Excel tiene que reparar, uno largo se corta a 31 caracteres, y el
+ * autor del archivo sigue siendo el mismo.
+ */
+describe("serializeSpreadsheet — lo que el escritor por partes no hace solo", () => {
+  const ROWS = [
+    ["folio", "total"],
+    ["VTA-000001", "20.00"],
+  ];
+
+  async function loadWorkbook(body: Buffer): Promise<ExcelJS.Workbook> {
+    const workbook = new ExcelJS.Workbook();
+    type XlsxInput = Parameters<typeof workbook.xlsx.load>[0];
+    await workbook.xlsx.load(body as unknown as XlsxInput);
+    return workbook;
+  }
+
+  it("un nombre de hoja con caracteres que Excel no admite falla, como antes", async () => {
+    await expect(
+      serializeSpreadsheet(ROWS, "xlsx", { sheetName: "Marcas / Modelos" }),
+    ).rejects.toThrow();
+  });
+
+  it("un nombre de hoja de más de 31 caracteres se corta a 31, como antes", async () => {
+    const warn = jest.spyOn(console, "warn").mockImplementation(() => undefined);
+    try {
+      const { body } = await serializeSpreadsheet(ROWS, "xlsx", {
+        sheetName: "Un catálogo con un nombre muy largo de verdad",
+      });
+
+      expect((await loadWorkbook(body)).worksheets[0]?.name).toBe(
+        "Un catálogo con un nombre muy l",
+      );
+    } finally {
+      warn.mockRestore();
+    }
+  });
+
+  it("el autor del archivo sigue siendo «Unknown»", async () => {
+    const { body } = await serializeSpreadsheet(ROWS, "xlsx");
+    const workbook = await loadWorkbook(body);
+
+    expect(workbook.creator).toBe("Unknown");
+    expect(workbook.lastModifiedBy).toBe("Unknown");
+  });
+});
+
+describe("serializeSpreadsheet — no frena al resto del API", () => {
+  it("un Excel de 10,000 renglones no deja al proceso sin atender más del 30 % del tiempo seguido", async () => {
+    const header = ["Folio", "Código de barras", "Fecha", "Vendió", "Estado", "Total"];
+    const rows = Array.from({ length: 10_000 }, (_, i) => [
+      `VTA-${String(i).padStart(6, "0")}`,
+      `29${String(i).padStart(10, "0")}`,
+      "2026-11-28",
+      "Ana Pérez",
+      "Cobrada",
+      "100.00",
+    ]);
+    // Un reloj que late cada 5 ms: el hueco más largo entre dos latidos es lo más que el proceso
+    // estuvo sin poder atender otra petición.
+    let last = performance.now();
+    let gap = 0;
+    const clock = setInterval(() => {
+      const now = performance.now();
+      gap = Math.max(gap, now - last);
+      last = now;
+    }, 5);
+    const start = performance.now();
+    try {
+      await serializeSpreadsheet([header, ...rows], "xlsx", { numericColumns: [5] });
+    } finally {
+      clearInterval(clock);
+    }
+    const end = performance.now();
+    // El último tramo, del último latido al final, también cuenta.
+    gap = Math.max(gap, end - last);
+
+    expect(gap / (end - start)).toBeLessThan(0.3);
+  });
+});
+
+/**
  * Carlos (2026-09-01): un conteo subido desde Excel llegó con TODA la columna
  * «contado» vacía. Una de las formas de llenarla es `=G2` arrastrado hacia
  * abajo, y ExcelJS descarta el valor en caché de una fórmula cuando es
