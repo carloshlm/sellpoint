@@ -36,14 +36,16 @@ type FilaCanal = Prisma.SaleChannelGetPayload<{ select: typeof SELECT_CANAL }>;
 
 /**
  * Quién LEE los canales (invariante 7): quien vende (`pos:sell`), quien ve el
- * historial (`pos:view`) y quien los administra (`tenants:manage`, la tarjeta
- * de Mi perfil). Vive aquí y no en `@RequirePermissions` porque el guard solo
- * sabe exigir TODOS los permisos y esta regla es «cualquiera de los tres».
+ * historial (`pos:view`), quien lee los reportes (`reports:read`: el filtro
+ * «Canal» de Ventas, F10-CHANNEL-10) y quien los administra (`tenants:manage`,
+ * la tarjeta de Mi perfil). Vive aquí y no en `@RequirePermissions` porque el
+ * guard solo sabe exigir TODOS los permisos y esta regla es «cualquiera».
  */
 export function assertCanReadSaleChannels(user: AuthUser): void {
   if (
     user.permissions.includes("pos:sell") ||
     user.permissions.includes("pos:view") ||
+    user.permissions.includes("reports:read") ||
     user.permissions.includes("tenants:manage")
   ) {
     return;

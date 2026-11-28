@@ -1,4 +1,4 @@
-import { type Currency, formatMoney } from "@sellpoint/shared";
+import { type Currency, formatMoney, SALE_CHANNEL_NONE } from "@sellpoint/shared";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ConfirmDialog } from "@/components/common/confirm-dialog";
@@ -11,7 +11,7 @@ import { ScrollableTable } from "@/components/ui/scrollable-table";
 import { TABLE_HEAD_ROW, TABLE_ROW_HOVER } from "@/components/ui/table";
 import { usePermissions } from "@/lib/auth/permissions";
 import type { SaleRow } from "@/lib/pos/api";
-import { useCancelSale, useSales } from "@/lib/pos/hooks";
+import { useCancelSale, useSaleChannels, useSales } from "@/lib/pos/hooks";
 import { useFolioPrefix } from "@/lib/tenant/folio-prefix";
 import { useAuthStore } from "@/stores/auth.store";
 
@@ -50,6 +50,11 @@ export function SalesHistory() {
    * por defecto escondería justo lo que se busca.
    */
   const [rango, setRango] = useState<RangoDeFechas>({ from: "", to: "" });
+  // F10-CHANNEL-10: "" = todos los canales; `none` = sin canal; si no, un id.
+  // Sin canales en el negocio, ni el filtro ni la columna aparecen.
+  const [canal, setCanal] = useState("");
+  const { data: canales } = useSaleChannels();
+  const conCanales = (canales?.length ?? 0) > 0;
 
   const { data, isPending, error } = useSales({
     ...(estado !== "todas" && { status: estado }),
@@ -58,6 +63,7 @@ export function SalesHistory() {
     // rechace la consulta por formato.
     ...(rango.from !== "" && { from: rango.from }),
     ...(rango.to !== "" && { to: rango.to }),
+    ...(conCanales && canal !== "" && { channelId: canal }),
     page: pagina,
     pageSize: 20,
   });
@@ -108,6 +114,29 @@ export function SalesHistory() {
           </select>
         </label>
 
+        {conCanales && (
+          <label htmlFor="sales-channel" className="flex flex-col gap-1 text-sm">
+            <span className="text-muted-foreground">{t("pos.history.channel")}</span>
+            <select
+              id="sales-channel"
+              className="h-9 rounded-md border border-input bg-background px-2 text-sm"
+              value={canal}
+              onChange={(e) => {
+                setCanal(e.target.value);
+                setPagina(1);
+              }}
+            >
+              <option value="">{t("pos.history.channelAll")}</option>
+              {(canales ?? []).map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.name}
+                </option>
+              ))}
+              <option value={SALE_CHANNEL_NONE}>{t("pos.history.channelNone")}</option>
+            </select>
+          </label>
+        )}
+
         <DateRangeFilter
           id="sales"
           from={rango.from}
@@ -145,6 +174,7 @@ export function SalesHistory() {
                 <th className="p-2">{t("pos.history.date")}</th>
                 <th className="p-2">{t("pos.history.seller")}</th>
                 <th className="p-2">{t("pos.history.method")}</th>
+                {conCanales && <th className="p-2">{t("pos.history.channel")}</th>}
                 <th className="p-2 text-right">{t("pos.history.discount")}</th>
                 <th className="p-2 text-right">{t("pos.history.total")}</th>
                 <th className="p-2">{t("pos.history.state")}</th>
@@ -160,6 +190,7 @@ export function SalesHistory() {
                   currency={currency}
                   uiLocale={i18n.language}
                   puedeAnular={puedeAnular}
+                  conCanales={conCanales}
                 />
               ))}
             </tbody>
@@ -183,12 +214,14 @@ function SaleRowView({
   currency,
   uiLocale,
   puedeAnular,
+  conCanales,
 }: {
   venta: SaleRow;
   locale: "es" | "en";
   currency: Currency;
   uiLocale: string;
   puedeAnular: boolean;
+  conCanales: boolean;
 }) {
   const { t } = useTranslation();
   const [anulando, setAnulando] = useState(false);
@@ -219,6 +252,16 @@ function SaleRowView({
         </td>
         <td className="p-2">{venta.seller.name}</td>
         <td className="p-2">{t(`pos.payment.${venta.paymentMethod}`)}</td>
+        {/* F10-CHANNEL-10: el canal y, si lo hubo, el número de pedido. */}
+        {conCanales && (
+          <td className="p-2">
+            {venta.channel ? (
+              [venta.channel.name, venta.channelRef].filter(Boolean).join(" · ")
+            ) : (
+              <span className="text-muted-foreground">—</span>
+            )}
+          </td>
+        )}
         {/* F4-DISC: lo descontado, con signo; sin descuento, el guion. */}
         <td className="p-2 text-right tabular-nums">
           {Number(venta.discount) > 0 ? (
@@ -280,7 +323,7 @@ function SaleRowView({
 
       {anulando && (
         <tr>
-          <td colSpan={9} className="p-2">
+          <td colSpan={conCanales ? 10 : 9} className="p-2">
             <ConfirmDialog
               data-testid={`cancel-${venta.folio}`}
               title={t("pos.history.cancelTitle", { folio: venta.folio })}

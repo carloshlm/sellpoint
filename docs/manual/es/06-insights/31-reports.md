@@ -99,16 +99,27 @@ lo del ticket completo. Si la venta no tuvo descuento, la celda queda vacía. El
 escribió el cajero; en una cancelada, el motivo de la cancelación. Para ver solo
 las ventas que llevaron descuento, marca **Solo con descuento**.
 
+Si el negocio usa canales de venta (capítulo 12), la tabla suma la columna
+**Canal**, con el número de pedido de las aplicaciones de reparto, y arriba
+aparece el filtro **Canal**: **Todos**, uno de los canales o **Sin canal**. Un
+canal desactivado sigue saliendo con su nombre en las ventas que ya tiene.
+
 Al pie aparece cuánto entró por cada forma de pago y, al lado, los
 **Descuentos**: cuánto se descontó. Esos totales son de **todo el periodo
 filtrado**, no solo de la página que estás viendo, y solo suman las ventas
 cobradas: si filtras solo las **Cancelada**, el pie no aparece, porque de una
-venta cancelada no entró dinero.
+venta cancelada no entró dinero. Con canales, debajo va **Por canal**: cuánto
+entró por cada canal, del que más vendió al que menos, y al final **Sin canal**.
+Las dos listas suman lo mismo, el total del periodo.
 
-El Excel trae, después de las columnas de siempre, cinco más: **Descuento**,
+![Lo cobrado por forma de pago y por canal](screen:reports-sales-channels)
+
+El Excel trae, después de las columnas de siempre, siete más: **Descuento**,
 **Motivo del descuento**, **Canceló** (quién canceló la venta), **Fecha de
-cancelación** y **Motivo de la cancelación**. Las columnas de siempre no
-cambian de lugar, así que lo que ya armaste sobre el archivo sigue funcionando.
+cancelación**, **Motivo de la cancelación**, **Canal** y **Referencia** (el
+número de pedido de la aplicación); las dos últimas quedan vacías si la venta
+no tiene canal. Las columnas de siempre no cambian de lugar, así que lo que ya
+armaste sobre el archivo sigue funcionando.
 
 ## Ventas por producto y por servicio
 

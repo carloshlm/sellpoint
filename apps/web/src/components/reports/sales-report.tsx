@@ -9,6 +9,7 @@ import {
   useSalesFilters,
 } from "@/components/reports/sales-filters";
 import { useAdminTenantScope, useScopedCurrency } from "@/lib/admin/scope";
+import { useSaleChannels } from "@/lib/pos/hooks";
 import { downloadSalesReport, type SalesReportRow } from "@/lib/reports/api";
 import { useSalesReport } from "@/lib/reports/hooks";
 import { useAuthStore } from "@/stores/auth.store";
@@ -35,12 +36,22 @@ export function SalesReport({ initialFilters }: { initialFilters?: SalesFiltersI
   // solo de esta pantalla, y un enlace puede traer los filtros puestos.
   const { filtros, page, setPage, barra } = useSalesFilters({
     showDiscounted: true,
+    showChannel: true,
     ...(initialFilters !== undefined && { initial: initialFilters }),
   });
+  // F10-CHANNEL-10: los canales del negocio deciden si hay columna, filtro y
+  // pie por canal. Desde el backoffice el catálogo sería el del admin, así que
+  // no se pide: ahí la columna y el pie salen si las ventas traen canal, y el
+  // filtro no se ofrece (como el de sucursal).
+  const { data: canales } = useSaleChannels(negocioAjeno === null);
   const [sortBy, setSortBy] = useState<string | undefined>(undefined);
   const [sortDir, setSortDir] = useState<"asc" | "desc" | undefined>(undefined);
 
   const { data, isPending, error } = useSalesReport({ ...filtros, page, pageSize: 20 });
+  const conCanales =
+    (canales?.length ?? 0) > 0 ||
+    (data?.channelTotals ?? []).some((fila) => fila.channel !== null) ||
+    (data?.rows ?? []).some((venta) => (venta.channel ?? null) !== null);
 
   const columnas = [
     { key: "folio", header: t("reports.sales.folio") },
@@ -50,6 +61,8 @@ export function SalesReport({ initialFilters }: { initialFilters?: SalesFiltersI
     { key: "warehouseName", header: t("reports.sales.warehouse") },
     { key: "statusLabel", header: t("reports.sales.status") },
     { key: "methodLabel", header: t("reports.sales.method") },
+    // F10-CHANNEL-10: el canal junto al pago, solo si el negocio usa canales.
+    ...(conCanales ? [{ key: "channelLabel", header: t("reports.sales.channel") }] : []),
     // F10-KPI-12: el descuento al lado del total, que ya lo trae restado; el
     // motivo al final, porque es el texto más largo.
     { key: "discount", header: t("reports.sales.discount"), numeric: true },
@@ -71,6 +84,7 @@ export function SalesReport({ initialFilters }: { initialFilters?: SalesFiltersI
     statusLabel:
       venta.status === "canceled" ? t("pos.history.canceled") : t("pos.history.completed"),
     methodLabel: t(`pos.payment.${venta.paymentMethod}`),
+    channelLabel: etiquetaDeCanal(venta),
     // Sin descuento, la celda vacía (como el código de barras): así resaltan
     // las que sí llevan. Un API anterior no lo manda y queda igual.
     discount:
@@ -85,7 +99,12 @@ export function SalesReport({ initialFilters }: { initialFilters?: SalesFiltersI
     <section className="flex flex-col gap-4" data-testid="sales-report">
       <ReportHeading title={t("reports.hub.sales.title")} />
 
-      <SalesFilterBar id="sales-report" showWarehouse={negocioAjeno === null} {...barra} />
+      <SalesFilterBar
+        id="sales-report"
+        showWarehouse={negocioAjeno === null}
+        {...barra}
+        channels={canales ?? []}
+      />
 
       <ReportTable
         columns={columnas}
@@ -136,8 +155,40 @@ export function SalesReport({ initialFilters }: { initialFilters?: SalesFiltersI
           )}
         </dl>
       )}
+
+      {/* F10-CHANNEL-10: lo cobrado por canal, junto al pie por forma de pago:
+          las dos listas suman lo mismo. Solo si el negocio usa canales. */}
+      {conCanales && (data?.channelTotals?.length ?? 0) > 0 && (
+        <div
+          className="flex flex-wrap items-baseline gap-4 rounded-lg border bg-card p-3 text-sm"
+          data-testid="sales-report-channel-totals"
+        >
+          <span className="font-medium">{t("reports.sales.channelTotals")}</span>
+          <dl className="flex flex-wrap gap-4" aria-label={t("reports.sales.channelTotals")}>
+            {data?.channelTotals?.map((fila) => (
+              <div key={fila.channel?.id ?? "none"} className="flex items-baseline gap-2">
+                <dt className="text-muted-foreground">
+                  {fila.channel?.name ?? t("reports.sales.channelNone")}
+                </dt>
+                <dd className="font-medium tabular-nums">
+                  {formatMoney(Number(fila.total), currency, locale)}
+                </dd>
+              </div>
+            ))}
+          </dl>
+        </div>
+      )}
     </section>
   );
+}
+
+/** «Uber Eats · 4F2A», «Mostrador» o vacío si la venta no tiene canal. */
+function etiquetaDeCanal(venta: SalesReportRow): string {
+  const canal = venta.channel ?? null;
+  if (canal === null) {
+    return "";
+  }
+  return venta.channelRef ? `${canal.name} · ${venta.channelRef}` : canal.name;
 }
 
 /**

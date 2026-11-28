@@ -16,15 +16,18 @@ qué se cobró.
 | **Código de barras** | El número del código que trae impreso el ticket. |
 | **Vendió** | Quién la cobró. |
 | **Descuento** | Lo que se descontó, o un guion si no hubo descuento. |
+| **Canal** | Solo si el negocio usa canales de venta (capítulo 12): por dónde llegó la venta y, si es de una aplicación, su número de pedido, como **Rappi · RP-4821**. Un guion si la venta no tiene canal. |
 | **Estado** | **Cobrada**, en verde, o **Cancelada**, en rojo. |
 
 ## Buscar una venta
 
-Arriba de la tabla tienes tres filtros, que se pueden combinar:
+Arriba de la tabla tienes estos filtros, que se pueden combinar:
 
 - **Folio o código**: escribe el folio o solo una parte («482» encuentra la
   VTA-000482), o escanea con el lector el código de barras del ticket.
 - **Estado**: **Todas**, **Cobrada** o **Cancelada**.
+- **Canal**, si el negocio usa canales de venta: **Todos**, uno de los canales
+  o **Sin canal**, para las ventas que no tienen.
 - **Desde** y **Hasta**: para ver solo ciertos días.
 
 Se ven 20 ventas por página. Para ver más, usa **Siguiente** y **Anterior**,

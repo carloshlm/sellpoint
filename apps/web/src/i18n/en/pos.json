@@ -159,7 +159,10 @@
     "status": "Status",
     "title": "Sales history",
     "total": "Total",
-    "discount": "Discount"
+    "discount": "Discount",
+    "channel": "Channel",
+    "channelAll": "All",
+    "channelNone": "No channel"
   },
   "ticket": {
     "failed": "We couldn't open the receipt. You can reprint it from the history.",

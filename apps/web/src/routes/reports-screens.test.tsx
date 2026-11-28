@@ -11,6 +11,7 @@ import { buildAuthUser } from "@/test/auth-fixture";
 import { buildTenantBlock } from "@/test/tenant-fixture";
 import { buildWarehouse } from "@/test/warehouse-fixture";
 import { createI18n } from "../i18n";
+import * as posApi from "../lib/pos/api";
 import { createQueryClient } from "../lib/query-client";
 import * as rbacApi from "../lib/rbac/api";
 import * as reportsApi from "../lib/reports/api";
@@ -20,6 +21,8 @@ import { routeTree } from "../routeTree.gen";
 vi.mock("../lib/reports/api");
 vi.mock("../lib/warehouses/api");
 vi.mock("../lib/rbac/api");
+// F10-CHANNEL-10: Ventas pide los canales del negocio para su columna y filtro.
+vi.mock("../lib/pos/api");
 
 const mocked = vi.mocked(reportsApi);
 
@@ -153,6 +156,8 @@ const turno = (overrides: Partial<reportsApi.ShiftRow> = {}): reportsApi.ShiftRo
 describe("Pantallas de reporte (F5-STK-04 / F5-SALES-03)", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    // Sin canales, Ventas es la de siempre (F10-CHANNEL-10).
+    vi.mocked(posApi.listSaleChannels).mockResolvedValue([]);
     vi.mocked(warehousesApi.listWarehouses).mockResolvedValue([
       buildWarehouse(),
       buildWarehouse({ id: "w2", code: "ALM-002", name: "Norte" }),
@@ -1230,6 +1235,107 @@ describe("Pantallas de reporte (F5-STK-04 / F5-SALES-03)", () => {
    * («Efectivo contado en caja» y la nota) junto a lo que el sistema calculó.
    * La diferencia se pinta en color y «Ver» despliega las ventas del turno.
    */
+  /**
+   * F10-CHANNEL-10 — «Ventas» muestra el canal: la columna, el filtro y lo
+   * cobrado por canal junto al pie de formas de pago. SOLO si el negocio tiene
+   * canales; sin ellos, la pantalla es la de siempre. Los reportes de líneas
+   * no filtran por canal (su API responde 400).
+   */
+  describe("ventas por canal (F10-CHANNEL-10)", () => {
+    const UBER: posApi.SaleChannel = {
+      id: "c-uber",
+      name: "Uber Eats",
+      kind: "delivery_app",
+      defaultPaymentMethod: "transfer",
+      isDefault: false,
+      isActive: true,
+      sortOrder: 10,
+    };
+    const conCanales = () => {
+      vi.mocked(posApi.listSaleChannels).mockResolvedValue([UBER]);
+      mocked.getSalesReport.mockResolvedValue({
+        rows: [
+          filaVenta({
+            channel: { id: "c-uber", name: "Uber Eats", kind: "delivery_app" },
+            channelRef: "4F2A",
+          }),
+          filaVenta({ id: "s2", folio: "VTA-000002", channel: null, channelRef: null }),
+        ],
+        totals: [{ paymentMethod: "cash", total: "200.00" }],
+        total: 2,
+        page: 1,
+        pageSize: 20,
+        channelTotals: [
+          { channel: { id: "c-uber", name: "Uber Eats", kind: "delivery_app" }, total: "150.00" },
+          { channel: null, total: "50.00" },
+        ],
+      });
+    };
+
+    it("sin canales, ni la columna, ni el filtro, ni el pie por canal", async () => {
+      await renderRuta("/reports/sales");
+      await screen.findByText("VTA-000001");
+      await waitFor(() => expect(posApi.listSaleChannels).toHaveBeenCalled());
+
+      expect(screen.queryByRole("columnheader", { name: "Canal" })).toBeNull();
+      expect(screen.queryByLabelText("Canal")).toBeNull();
+      expect(screen.queryByTestId("sales-report-channel-totals")).toBeNull();
+      expect(mocked.getSalesReport.mock.lastCall?.[0]).not.toHaveProperty("channelId");
+    });
+
+    it("con canales, cada venta dice su canal y su número de pedido", async () => {
+      conCanales();
+      await renderRuta("/reports/sales");
+
+      expect(await screen.findByRole("columnheader", { name: "Canal" })).toBeInTheDocument();
+      const fila = screen.getByText("VTA-000001").closest("tr") as HTMLElement;
+      expect(within(fila).getByText("Uber Eats · 4F2A")).toBeInTheDocument();
+    });
+
+    it("el filtro «Canal» manda `channelId`", async () => {
+      conCanales();
+      await renderRuta("/reports/sales");
+      const user = userEvent.setup();
+
+      await user.selectOptions(await screen.findByLabelText("Canal"), "c-uber");
+
+      await waitFor(() =>
+        expect(mocked.getSalesReport.mock.lastCall?.[0]).toMatchObject({
+          channelId: "c-uber",
+          page: 1,
+        }),
+      );
+      await user.selectOptions(screen.getByLabelText("Canal"), "none");
+      await waitFor(() =>
+        expect(mocked.getSalesReport.mock.lastCall?.[0]).toMatchObject({ channelId: "none" }),
+      );
+    });
+
+    it("lo cobrado por canal se pinta junto al pie, con «Sin canal» al final", async () => {
+      conCanales();
+      await renderRuta("/reports/sales");
+
+      const pie = await screen.findByTestId("sales-report-channel-totals");
+      const montos = within(pie)
+        .getAllByRole("definition")
+        .map((dd) => dd.textContent);
+      const nombres = within(pie)
+        .getAllByRole("term")
+        .map((dt) => dt.textContent);
+      expect(nombres).toEqual(["Uber Eats", "Sin canal"]);
+      expect(montos).toEqual(["$150.00", "$50.00"]);
+    });
+
+    it("«Ventas por producto» no ofrece el filtro de canal aunque el negocio tenga canales", async () => {
+      conCanales();
+      await renderRuta("/reports/sales-by-product");
+      await waitFor(() => expect(mocked.getSalesLinesReport).toHaveBeenCalled());
+
+      expect(screen.queryByLabelText("Canal")).toBeNull();
+      expect(mocked.getSalesLinesReport.mock.lastCall?.[1]).not.toHaveProperty("channelId");
+    });
+  });
+
   describe("cierres de turno (F5-SHIFT-04)", () => {
     it("lista cada turno con su sucursal, quién cerró, lo contado, la diferencia y la nota", async () => {
       await renderRuta("/reports/shifts");

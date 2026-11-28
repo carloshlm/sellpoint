@@ -1,3 +1,4 @@
+import type { SaleChannelBrief } from "@sellpoint/shared";
 import { api } from "@/lib/api";
 // Solo el tipo: el panel y el reporte por artículo hablan del mismo artículo.
 import type { SoldItemKind } from "@/lib/dashboard/api";
@@ -96,6 +97,12 @@ export interface SalesReportRow {
   cancelReason?: string | null;
   canceledAt?: string | null;
   canceledBy?: { id: string; name: string } | null;
+  /**
+   * F10-CHANNEL-07 — por dónde llegó la venta (`null` = sin canal) y el número
+   * de pedido de la aplicación. Opcionales por la misma razón que los de arriba.
+   */
+  channel?: SaleChannelBrief | null;
+  channelRef?: string | null;
 }
 
 export interface SalesReportQuery {
@@ -106,6 +113,8 @@ export interface SalesReportQuery {
   status?: "completed" | "canceled";
   /** F10-KPI-11: solo las ventas con descuento. */
   discounted?: boolean;
+  /** F10-CHANNEL-10 — un canal por su id, o `none` para las ventas sin canal. */
+  channelId?: string;
   page?: number;
   pageSize?: number;
 }
@@ -119,6 +128,12 @@ export interface SalesReportPage {
   pageSize: number;
   /** F10-KPI-11: lo que se fue en descuentos en el periodo, solo de lo cobrado. */
   discountTotal?: string;
+  /**
+   * F10-CHANNEL-07 — lo cobrado por canal en el periodo, del que más vendió al
+   * que menos y «sin canal» (`channel: null`) al final. Suma lo mismo que
+   * `totals`.
+   */
+  channelTotals?: { channel: SaleChannelBrief | null; total: string }[];
 }
 
 export async function getSalesReport(

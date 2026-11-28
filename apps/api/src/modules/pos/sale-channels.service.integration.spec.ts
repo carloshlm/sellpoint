@@ -218,15 +218,15 @@ describe("SaleChannelsService (F10-CHANNEL-03)", () => {
     });
   });
 
-  it("leer lo puede quien vende, quien ve el historial o quien administra; nadie más", async () => {
+  it("leer lo puede quien vende, ve el historial, lee reportes o administra; nadie más", async () => {
     const { duena } = await negocioNuevo();
     await service.create(duena, { name: "Mostrador", kind: "counter" });
     const con = (permissions: string[]): AuthUser => ({ ...duena, permissions });
 
-    for (const permiso of ["pos:sell", "pos:view", "tenants:manage"]) {
+    for (const permiso of ["pos:sell", "pos:view", "reports:read", "tenants:manage"]) {
       expect((await service.list(con([permiso]), {})).map((c) => c.name)).toEqual(["Mostrador"]);
     }
-    await expect(service.list(con(["reports:read"]), {})).rejects.toMatchObject({
+    await expect(service.list(con(["inventory:read"]), {})).rejects.toMatchObject({
       status: 403,
       response: { message: "auth.forbidden" },
     });

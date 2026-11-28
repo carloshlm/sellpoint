@@ -98,7 +98,11 @@
     "discount": "Descuento",
     "reason": "Motivo",
     "discountTotal": "Descuentos",
-    "onlyDiscounted": "Solo con descuento"
+    "onlyDiscounted": "Solo con descuento",
+    "channel": "Canal",
+    "channelAll": "Todos",
+    "channelNone": "Sin canal",
+    "channelTotals": "Por canal"
   },
   "salesLines": {
     "product": "Producto",

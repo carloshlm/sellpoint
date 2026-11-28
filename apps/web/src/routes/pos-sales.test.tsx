@@ -33,6 +33,8 @@ vi.mock("../lib/pos/api", () => ({
   printTicket: vi.fn(),
   // «Abrir turno» pide la lista de sucursales de la caja (F10-MANFIX-08).
   listPosWarehouses: vi.fn(),
+  // F10-CHANNEL-10: sin canales, el historial es el de siempre.
+  listSaleChannels: vi.fn().mockResolvedValue([]),
 }));
 
 const mocked = vi.mocked(posApi);
@@ -538,5 +540,79 @@ describe("Historial de ventas: la barra de filtros (F4-SALE-04)", () => {
     // La etiqueta y el control comparten un contenedor en COLUMNA: si fueran
     // hermanos en fila, la etiqueta volvería al costado.
     expect(select.closest("label,div")?.className).toContain("flex-col");
+  });
+});
+
+/**
+ * F10-CHANNEL-10 — el historial muestra el canal: una columna y un filtro
+ * «Canal», SOLO si el negocio tiene canales. El filtro manda `channelId` (un
+ * id o `none` para las ventas sin canal).
+ */
+describe("Historial de ventas: el canal (F10-CHANNEL-10)", () => {
+  const CANALES: posApi.SaleChannel[] = [
+    {
+      id: "c-uber",
+      name: "Uber Eats",
+      kind: "delivery_app",
+      defaultPaymentMethod: "transfer",
+      isDefault: false,
+      isActive: true,
+      sortOrder: 10,
+    },
+  ];
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mocked.getSession.mockResolvedValue({ session: null });
+    mocked.listSales.mockResolvedValue(
+      pagina([
+        venta({
+          channel: { id: "c-uber", name: "Uber Eats", kind: "delivery_app" },
+          channelRef: "4F2A",
+        }),
+        venta({ id: "sale-2", folio: "VTA-000002", channel: null, channelRef: null }),
+      ]),
+    );
+  });
+
+  it("sin canales en el negocio, ni la columna ni el filtro aparecen", async () => {
+    mocked.listSaleChannels.mockResolvedValue([]);
+    await renderRuta("/pos/sales", ["pos:view"]);
+
+    await screen.findByText("VTA-000002");
+    await waitFor(() => expect(mocked.listSaleChannels).toHaveBeenCalled());
+    expect(screen.queryByRole("columnheader", { name: "Canal" })).toBeNull();
+    expect(screen.queryByLabelText("Canal")).toBeNull();
+    expect(mocked.listSales.mock.calls.at(-1)?.[0]).not.toHaveProperty("channelId");
+  });
+
+  it("con canales, cada venta dice su canal y su número de pedido", async () => {
+    mocked.listSaleChannels.mockResolvedValue(CANALES);
+    await renderRuta("/pos/sales", ["pos:view"]);
+
+    expect(await screen.findByRole("columnheader", { name: "Canal" })).toBeInTheDocument();
+    const fila = screen.getByRole("row", { name: /VTA-000001/ });
+    expect(within(fila).getByText("Uber Eats · 4F2A")).toBeInTheDocument();
+  });
+
+  it("el filtro «Canal» manda el canal elegido, y «Sin canal» manda `none`", async () => {
+    mocked.listSaleChannels.mockResolvedValue(CANALES);
+    await renderRuta("/pos/sales", ["pos:view"]);
+    const user = userEvent.setup();
+
+    const filtro = await screen.findByLabelText("Canal");
+    await user.selectOptions(filtro, "c-uber");
+    await waitFor(() =>
+      expect(mocked.listSales).toHaveBeenLastCalledWith(
+        expect.objectContaining({ channelId: "c-uber", page: 1 }),
+      ),
+    );
+
+    await user.selectOptions(filtro, "none");
+    await waitFor(() =>
+      expect(mocked.listSales).toHaveBeenLastCalledWith(
+        expect.objectContaining({ channelId: "none" }),
+      ),
+    );
   });
 });

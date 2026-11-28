@@ -97,6 +97,18 @@ export const INSIGHTS: Screen[] = [
     ],
   },
   {
+    id: "reports-sales-channels",
+    chapter: REPORTS,
+    as: "owner",
+    path: "/reports/sales",
+    // Alta: los dos pies van debajo de la tabla de 20 ventas.
+    viewport: { width: 1600, height: 2000 },
+    target: (page) => [
+      page.getByTestId("sales-report-totals"),
+      page.getByTestId("sales-report-channel-totals"),
+    ],
+  },
+  {
     id: "reports-sales-by-product",
     chapter: REPORTS,
     as: "owner",

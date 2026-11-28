@@ -28,7 +28,10 @@ imprime. Arriba queda el aviso verde **Venta VTA-000483 cobrada.** con el botón
    al RFC, la dirección y el teléfono. En la tienda de ejemplo, **Abarrotes La
    Esquina** y, debajo, **Ana Pérez · RFC: PEAA850315AB3**.
 2. El **folio** de la venta (VTA-000482), la fecha y la hora, la sucursal y
-   quién **Atendió**.
+   quién **Atendió**. Si el negocio usa canales de venta (capítulo 12), bajo el
+   folio va el canal de la venta, como **Mostrador**, y, si es de una
+   aplicación de reparto, su número de pedido: **Rappi · RP-4821**. Una venta
+   sin canal no lleva ese renglón.
 3. Lo que se llevó el cliente: cada producto con su cantidad, su precio y su
    importe. La presentación va con su nombre («1 Caja con 12 (12 piezas)»), y
    si el producto se controla por lotes, sale el **Lote** que se vendió.

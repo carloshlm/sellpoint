@@ -159,7 +159,10 @@
     "status": "Estado",
     "title": "Historial de ventas",
     "total": "Total",
-    "discount": "Descuento"
+    "discount": "Descuento",
+    "channel": "Canal",
+    "channelAll": "Todos",
+    "channelNone": "Sin canal"
   },
   "ticket": {
     "failed": "No pudimos abrir el ticket. Puedes reimprimirlo desde el historial.",

@@ -1,4 +1,4 @@
-import { localCalendarDate } from "@sellpoint/shared";
+import { localCalendarDate, SALE_CHANNEL_NONE, type SaleChannel } from "@sellpoint/shared";
 import { type ReactNode, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { z } from "zod";
@@ -107,6 +107,13 @@ interface SalesFiltersOptions {
    * del ticket, y los reportes de líneas responden 400 si llega `discounted`.
    */
   showDiscounted?: boolean;
+  /**
+   * F10-CHANNEL-10 — si la pantalla puede filtrar por canal. Solo Ventas: los
+   * reportes de líneas responden 400 si llega `channelId`. Que el filtro SE
+   * PINTE lo decide además la pantalla, pasándole a la barra los canales del
+   * negocio: sin canales no aparece.
+   */
+  showChannel?: boolean;
   initial?: SalesFiltersInitial;
   /**
    * F10-RPT-02 — la sucursal con que abre, ya validada. Va aparte de
@@ -124,6 +131,7 @@ interface SalesFiltersOptions {
 export function useSalesFilters({
   showStatus = true,
   showDiscounted = false,
+  showChannel = false,
   initial = {},
   initialWarehouseId,
 }: SalesFiltersOptions = {}) {
@@ -137,6 +145,8 @@ export function useSalesFilters({
   const [warehouseId, setWarehouseId] = useState<string | null>(initialWarehouseId ?? null);
   const [estado, setEstado] = useState<Estado>(initial.status ?? "todas");
   const [soloConDescuento, setSoloConDescuento] = useState(initial.discounted === true);
+  // "" = todos los canales; `none` = las ventas sin canal; si no, un id.
+  const [canal, setCanal] = useState("");
   const [rango, setRango] = useState<RangoDeFechas>(rangoInicial);
   const [page, setPage] = useState(1);
 
@@ -148,6 +158,8 @@ export function useSalesFilters({
     ...(warehouseId !== null && { warehouseId }),
     ...(showStatus && estado !== "todas" && { status: estado }),
     ...(showDiscounted && soloConDescuento && { discounted: true }),
+    ...(showChannel && canal !== "" && { channelId: canal }),
+
     // Solo viajan con valor: mandar `from: ""` haría que el API rechace la
     // consulta por formato.
     ...(rango.from !== "" && { from: rango.from }),
@@ -166,13 +178,16 @@ export function useSalesFilters({
     barra: {
       showStatus,
       showDiscounted,
+      showChannel,
       warehouseId,
       estado,
       discounted: soloConDescuento,
+      channelId: canal,
       rango,
       onWarehouse: (valor: string | null) => alFiltrar(() => setWarehouseId(valor)),
       onEstado: (valor: Estado) => alFiltrar(() => setEstado(valor)),
       onDiscounted: (valor: boolean) => alFiltrar(() => setSoloConDescuento(valor)),
+      onChannel: (valor: string) => alFiltrar(() => setCanal(valor)),
       onRango: (valor: RangoDeFechas) => alFiltrar(() => setRango(valor)),
     },
   };
@@ -194,6 +209,12 @@ interface SalesFilterBarProps {
   onWarehouse: (valor: string | null) => void;
   onEstado: (valor: Estado) => void;
   onDiscounted: (valor: boolean) => void;
+  /** En `false` no hay filtro de Canal; lo decide `useSalesFilters`. */
+  showChannel?: boolean;
+  /** F10-CHANNEL-10 — los canales del negocio; sin ninguno, el filtro no se pinta. */
+  channels?: readonly SaleChannel[];
+  channelId?: string;
+  onChannel?: (valor: string) => void;
   onRango: (valor: RangoDeFechas) => void;
   /**
    * F10-RPT-04 — los filtros propios de una pantalla, al final de la barra:
@@ -213,6 +234,10 @@ export function SalesFilterBar({
   showWarehouse,
   showStatus,
   showDiscounted,
+  showChannel = false,
+  channels = [],
+  channelId = "",
+  onChannel,
   warehouseId,
   estado,
   discounted,
@@ -254,6 +279,26 @@ export function SalesFilterBar({
             <option value="todas">{t("pos.history.all")}</option>
             <option value="completed">{t("pos.history.completed")}</option>
             <option value="canceled">{t("pos.history.canceled")}</option>
+          </select>
+        </label>
+      )}
+
+      {showChannel && channels.length > 0 && onChannel !== undefined && (
+        <label htmlFor={`${id}-channel`} className="flex flex-col gap-1 text-sm">
+          <span className="text-muted-foreground">{t("reports.sales.channel")}</span>
+          <select
+            id={`${id}-channel`}
+            className="h-9 rounded-md border border-input bg-background px-2 text-sm"
+            value={channelId}
+            onChange={(e) => onChannel(e.target.value)}
+          >
+            <option value="">{t("reports.sales.channelAll")}</option>
+            {channels.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.name}
+              </option>
+            ))}
+            <option value={SALE_CHANNEL_NONE}>{t("reports.sales.channelNone")}</option>
           </select>
         </label>
       )}
