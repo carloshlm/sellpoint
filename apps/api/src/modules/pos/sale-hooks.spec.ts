@@ -1,5 +1,11 @@
 import type { SaleAnnotation } from "@sellpoint/shared";
-import { runSaleHooks, type SaleHook, type SaleHookContext, SaleHooksRegistry } from "./sale-hooks";
+import {
+  hooksReadItems,
+  runSaleHooks,
+  type SaleHook,
+  type SaleHookContext,
+  SaleHooksRegistry,
+} from "./sale-hooks";
 
 /**
  * F9-RECEP-23 — el punto de extensión de la venta (ley 31 de la Fase 9).
@@ -16,7 +22,13 @@ const ctx = {
   tenantId: "t-1",
   userId: "u-1",
   timeZone: "America/Mexico_City",
-  sale: { id: "s-1", folio: "VTA-000001", createdAt: new Date(), warehouseId: "w-1" },
+  sale: {
+    id: "s-1",
+    folio: "VTA-000001",
+    createdAt: new Date(),
+    warehouseId: "w-1",
+    quoteId: null,
+  },
   items: [{ lineNo: 1, kind: "service", productId: null, serviceId: "svc-1", quantity: "1" }],
 } as unknown as SaleHookContext;
 
@@ -94,5 +106,19 @@ describe("runSaleHooks", () => {
     );
 
     await expect(runSaleHooks([muchas], ctx)).rejects.toThrow();
+  });
+});
+
+describe("hooksReadItems (F9-RESTO-16)", () => {
+  const conRenglones = gancho("reception", []);
+  const sinRenglones: SaleHook = { ...gancho("restaurant", []), readsItems: false };
+
+  it("un gancho que no lo declara lee los renglones, como siempre", () => {
+    expect(hooksReadItems([conRenglones])).toBe(true);
+  });
+
+  it("si TODOS los activos declaran que no los leen, la caja no los lee", () => {
+    expect(hooksReadItems([sinRenglones])).toBe(false);
+    expect(hooksReadItems([sinRenglones, conRenglones])).toBe(true);
   });
 });

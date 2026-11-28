@@ -30,5 +30,11 @@
   "no_pending_lines": "There's nothing left to bill on this tab.",
   "too_many_checks": "A tab can be split into {max} bills at most.",
   "check_not_found": "That bill isn't on this tab.",
-  "check_already_charged": "That bill has already been paid: it can't be redone. If needed, cancel the sale at the register."
+  "check_already_charged": "That bill has already been paid: it can't be redone. If needed, cancel the sale at the register.",
+  "wrong_warehouse": "This bill belongs to the «{warehouse}» store: charge it at a register there.",
+  "saleAnnotation": {
+    "table": "Table",
+    "check": "Bill",
+    "checkOf": "{n} of {m}"
+  }
 }

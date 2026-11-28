@@ -33,7 +33,7 @@ import { dailyTicketCode } from "./daily-code";
 import type { CreateSaleDto, SaleLineDto } from "./dto/create-sale.dto";
 import type { CancelSaleDto, ListSalesQuery } from "./dto/list-sales.dto";
 import { channelBriefOf, channelsById, toSaleChannelBrief } from "./sale-channels.service";
-import { runSaleHooks, SaleHooksRegistry } from "./sale-hooks";
+import { hooksReadItems, runSaleHooks, SaleHooksRegistry } from "./sale-hooks";
 import { assertHasSalePrice } from "./sale-price";
 import { buildSalesWhere } from "./sales-where";
 import { allowNegativeStock } from "./stock-policy";
@@ -544,13 +544,25 @@ export class SalesService {
         // ESTA transacción: si uno falla, la venta entera se deshace. Lo que
         // devuelven son anotaciones genéricas («Turno: 7») que se guardan para
         // que el ticket las imprima también al reimprimirse.
+        //
+        // F9-RESTO-16: un gancho que solo mira la cotización de la venta
+        // (`readsItems: false`) no hace que la caja lea `sale_items`: una
+        // venta sin cotización no le cuesta ni una consulta.
         const ganchos = this.saleHooks.activeFor(entitlements.modules);
         if (ganchos.length > 0) {
-          const lineas = await tx.saleItem.findMany({
-            where: { saleId: venta.id, tenantId: user.tenantId },
-            select: { lineNo: true, kind: true, productId: true, serviceId: true, quantity: true },
-            orderBy: { lineNo: "asc" },
-          });
+          const lineas = hooksReadItems(ganchos)
+            ? await tx.saleItem.findMany({
+                where: { saleId: venta.id, tenantId: user.tenantId },
+                select: {
+                  lineNo: true,
+                  kind: true,
+                  productId: true,
+                  serviceId: true,
+                  quantity: true,
+                },
+                orderBy: { lineNo: "asc" },
+              })
+            : [];
           const anotaciones = await runSaleHooks(ganchos, {
             tx,
             tenantId: user.tenantId,
@@ -561,6 +573,7 @@ export class SalesService {
               folio,
               createdAt: venta.createdAt,
               warehouseId: sesion.warehouseId,
+              quoteId: dto.quoteId ?? null,
             },
             items: lineas.map((l) => ({ ...l, quantity: l.quantity.toString() })),
           });

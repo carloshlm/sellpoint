@@ -6,6 +6,7 @@ import { ChecksService } from "./checks.service";
 import { OrderLinesService } from "./order-lines.service";
 import { OrdersController } from "./orders.controller";
 import { OrdersService } from "./orders.service";
+import { RestaurantSaleHook } from "./restaurant-sale.hook";
 import { RestaurantSettingsController } from "./settings.controller";
 import { RestaurantSettingsService } from "./settings.service";
 import { TableOccupancyService } from "./table-occupancy.service";
@@ -21,13 +22,13 @@ import { TablesService } from "./tables.service";
  * módulo, sus controllers responden 402 también en las lecturas (ley 5).
  *
  * La dirección de dependencia es siempre módulo → caja (ley 16): este módulo
- * importa `PosModule` para resolver lo que se pide con las reglas de la caja
- * (y, en el bloque E, para emitir sus cotizaciones y registrar su gancho de
- * venta); la caja nunca lo importa a él (`pos/no-vertical-imports.spec.ts`).
+ * importa `PosModule` para resolver lo que se pide con las reglas de la caja,
+ * emitir sus cotizaciones y registrar su gancho de venta; la caja nunca lo
+ * importa a él (`pos/no-vertical-imports.spec.ts`).
  */
 @Module({
-  // El POS presta su resolución de renglones (`QuotesService`) y, en el
-  // bloque E, sus cotizaciones y su gancho de venta.
+  // El POS presta su resolución de renglones (`QuotesService`), sus
+  // cotizaciones, su ticket y el registro de ganchos de la venta.
   // Billing: la regla de vender sin existencias (`allowNegativeStock`) lee el plan.
   imports: [AuditModule, PosModule, BillingModule],
   controllers: [TablesController, RestaurantSettingsController, OrdersController],
@@ -38,6 +39,8 @@ import { TablesService } from "./tables.service";
     OrdersService,
     OrderLinesService,
     ChecksService,
+    // F9-RESTO-16: se registra en el punto de extensión de la venta (ley 31).
+    RestaurantSaleHook,
   ],
   // F9-RESTO-14 lee el canal de mesa dentro de su propia transacción.
   exports: [RestaurantSettingsService],

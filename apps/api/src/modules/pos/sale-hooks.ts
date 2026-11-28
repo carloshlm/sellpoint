@@ -27,6 +27,12 @@ import type { Prisma } from "../../generated/prisma/client";
  *    `sales.annotations` y las imprime en el ticket; no sabe qué significan.
  * 4. La reintentada idempotente devuelve la venta guardada sin volver a correr
  *    nada: los ganchos solo corren cuando la venta NACE.
+ * 5. F9-RESTO-16 — lo que un gancho no usa, la caja no lo lee. Un módulo DE
+ *    PLAN (Restaurante viaja con Plus) tiene su gancho activo en cada venta
+ *    de cada negocio del plan: si solo mira la cotización de la venta
+ *    (`sale.quoteId`) y no sus renglones, lo declara con `readsItems: false`
+ *    y la caja se ahorra la lectura de `sale_items`. Una venta sin cotización
+ *    le cuesta CERO consultas a un gancho así.
  */
 
 /** Una línea de la venta, como la ve un gancho. La cantidad viaja como texto decimal. */
@@ -45,14 +51,33 @@ export interface SaleHookContext {
   userId: string;
   /** La zona del NEGOCIO: el «día» de quien reaccione (el turno reinicia con él). */
   timeZone: string;
-  sale: { id: string; folio: string; createdAt: Date; warehouseId: string };
+  /**
+   * `quoteId`: la cotización que la venta cargó (F9-RESTO-16), o `null`. Con
+   * ella un módulo sabe si la venta salió de un documento suyo sin pagar una
+   * lectura en las ventas que no cargan ninguna.
+   */
+  sale: { id: string; folio: string; createdAt: Date; warehouseId: string; quoteId: string | null };
+  /**
+   * Los renglones de la venta. Llegan vacíos si ningún gancho activo los lee
+   * (todos declararon `readsItems: false`): la caja no los lee de balde.
+   */
   items: SaleHookItem[];
 }
 
 /** El puerto. Un módulo vertical lo implementa y se registra en `onModuleInit`. */
 export interface SaleHook {
   readonly sourceModule: ModuleKey;
+  /**
+   * `false` si el gancho no mira `ctx.items` (regla 5). Ausente cuenta como
+   * `true`: un gancho que no lo dice recibe los renglones, como siempre.
+   */
+  readonly readsItems?: boolean;
   afterSale(ctx: SaleHookContext): Promise<SaleAnnotation[]>;
+}
+
+/** ¿Alguno de estos ganchos lee los renglones de la venta? Si ninguno, la caja no los lee. */
+export function hooksReadItems(hooks: readonly SaleHook[]): boolean {
+  return hooks.some((hook) => hook.readsItems !== false);
 }
 
 /**

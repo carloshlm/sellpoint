@@ -38,7 +38,13 @@ function contexto(items: SaleHookContext["items"], marcados: string[]) {
     tenantId: TENANT,
     userId: "u-cajero",
     timeZone: "America/Mexico_City",
-    sale: { id: "venta-1", folio: "VTA-000123", createdAt: VENDIDA, warehouseId: "w-1" },
+    sale: {
+      id: "venta-1",
+      folio: "VTA-000123",
+      createdAt: VENDIDA,
+      warehouseId: "w-1",
+      quoteId: null,
+    },
     items,
   } as unknown as SaleHookContext;
   return { ctx, tx };
