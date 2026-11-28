@@ -532,6 +532,16 @@ export interface RestaurantSettings {
   dineInChannelId: string | null;
 }
 
+/**
+ * F9-RESTO-34 — lo que responde `GET /restaurant/settings`: la configuración y
+ * `offered`, si Mi perfil le ofrece la tarjeta «Restaurante» a este negocio:
+ * su tipo atiende en mesa (`tableService`), o las mesas están encendidas, o ya
+ * tiene mesas dadas de alta. Así la ferretería que las apaga no pierde la
+ * tarjeta. Tipo aparte a propósito: `RestaurantSettings` es también lo que
+ * responde el `PUT` y lo de fábrica, y ahí `offered` no existe.
+ */
+export type RestaurantSettingsView = RestaurantSettings & { offered: boolean };
+
 /** Sin fila, lo de fábrica: por persona y sin canal. El mismo default que la base. */
 export const DEFAULT_RESTAURANT_SETTINGS: RestaurantSettings = {
   useSeats: true,
