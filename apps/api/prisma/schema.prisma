@@ -172,6 +172,8 @@ model Tenant {
   suppliers             Supplier[]
   supplierContacts      SupplierContact[]
   expenseCategories     ExpenseCategory[]
+  /// F10-CHANNEL-02 — el catálogo de canales de venta del negocio.
+  saleChannels          SaleChannel[]
   expenses              Expense[]
   purchases             Purchase[]
   purchaseLines         PurchaseLine[]
@@ -268,6 +270,8 @@ model User {
   suppliersUpdated         Supplier[]               @relation("SupplierUpdatedBy")
   expenseCategoriesCreated ExpenseCategory[]        @relation("ExpenseCategoryCreatedBy")
   expenseCategoriesUpdated ExpenseCategory[]        @relation("ExpenseCategoryUpdatedBy")
+  saleChannelsCreated      SaleChannel[]            @relation("SaleChannelCreatedBy")
+  saleChannelsUpdated      SaleChannel[]            @relation("SaleChannelUpdatedBy")
   expensesCreated          Expense[]                @relation("ExpenseCreatedBy")
   expensesCanceled         Expense[]                @relation("ExpenseCanceledBy")
   purchasesCreated         Purchase[]               @relation("PurchaseCreatedBy")
@@ -1674,6 +1678,14 @@ model Sale {
   /// en el ticket sin saber qué significa (ley 31). El CHECK
   /// `sales_annotations_is_array` vive en SQL.
   annotations        Json          @default("[]")
+  /// F10-CHANNEL-02 — por dónde llegó la venta (mostrador, para llevar, una
+  /// aplicación). NULL = sin canal, como toda venta anterior a la columna y
+  /// toda venta de un negocio que no tiene canales. FK RESTRICT: un canal en
+  /// uso no se borra, se desactiva.
+  channelId          String?       @map("channel_id") @db.Uuid
+  /// F10-CHANNEL-02 — el número de pedido de la aplicación, para conciliar.
+  /// Solo con canal: el CHECK `sales_channel_ref_coherent` vive en la migración.
+  channelRef         String?       @map("channel_ref") @db.VarChar(40)
 
   tenant         Tenant          @relation(fields: [tenantId], references: [id])
   warehouse      Warehouse       @relation(fields: [warehouseId], references: [id])
@@ -1683,6 +1695,7 @@ model Sale {
   items          SaleItem[]
   movements      StockMovement[]
   quote          Quote?          @relation(fields: [quoteId], references: [id], onDelete: Restrict)
+  channel        SaleChannel?    @relation(fields: [channelId], references: [id], onDelete: Restrict)
   taxes          SaleTax[]
   /// F9-RECEP-22 — los turnos de Recepción que nacieron de esta venta.
   receptionTurns ReceptionTurn[]
@@ -1690,6 +1703,7 @@ model Sale {
   @@unique([tenantId, folio])
   @@index([tenantId, createdAt(sort: Desc)], map: "sales_tenant_created_idx")
   @@index([tenantId, cashboxSessionId], map: "sales_tenant_session_idx")
+  @@index([tenantId, channelId, createdAt], map: "sales_tenant_channel_created_idx")
   @@map("sales")
 }
 
@@ -1813,11 +1827,16 @@ model Quote {
   /// en la migración). El POS no sabe qué es `medical_clinic`: lo pinta.
   sourceModule String?     @map("source_module") @db.VarChar(32)
   sourceRef    String?     @map("source_ref") @db.Uuid
+  /// F10-CHANNEL-02 — el canal de la cuenta. La venta lo hereda si la caja no
+  /// manda otro (F10-CHANNEL-05): así un módulo dice «esta cuenta es de mesa»
+  /// sin que la caja lo importe.
+  channelId    String?     @map("channel_id") @db.Uuid
 
-  tenant    Tenant      @relation(fields: [tenantId], references: [id])
-  warehouse Warehouse   @relation(fields: [warehouseId], references: [id])
-  author    User        @relation("QuoteCreatedBy", fields: [createdBy], references: [id])
-  canceler  User?       @relation("QuoteCanceledBy", fields: [canceledBy], references: [id], onDelete: Restrict)
+  tenant    Tenant       @relation(fields: [tenantId], references: [id])
+  warehouse Warehouse    @relation(fields: [warehouseId], references: [id])
+  channel   SaleChannel? @relation(fields: [channelId], references: [id], onDelete: Restrict)
+  author    User         @relation("QuoteCreatedBy", fields: [createdBy], references: [id])
+  canceler  User?        @relation("QuoteCanceledBy", fields: [canceledBy], references: [id], onDelete: Restrict)
   lines     QuoteLine[]
   /// La venta que la cargó, si llegó a cobrarse. Uno a uno: una cotización se
   /// carga UNA vez (`sales.quote_id` es UNIQUE).
@@ -2295,6 +2314,37 @@ model ExpenseCategory {
   @@unique([tenantId, code])
   @@index([tenantId, sortOrder, name])
   @@map("expense_categories")
+}
+
+/// F10-CHANNEL-02 — un canal de venta del negocio: «Para llevar», «Uber Eats».
+///
+/// Del NÚCLEO, no de un módulo (ley de genericidad). `kind` es la lista fija de
+/// `SALE_CHANNEL_KINDS` (shared) con su CHECK en la migración. Dos índices que
+/// Prisma no sabe declarar viven solo en el SQL, y por eso `migrate diff` los
+/// muestra como deriva conocida: el UNIQUE por negocio sobre
+/// `lower(btrim(name))` y el UNIQUE parcial `(tenant_id) WHERE is_default` (a lo
+/// más uno por omisión). RLS canónica en la misma migración.
+model SaleChannel {
+  id                   String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId             String         @map("tenant_id") @db.Uuid
+  name                 String         @db.VarChar(40)
+  kind                 String         @db.VarChar(16)
+  defaultPaymentMethod PaymentMethod? @map("default_payment_method")
+  isDefault            Boolean        @default(false) @map("is_default")
+  isActive             Boolean        @default(true) @map("is_active")
+  sortOrder            Int            @default(0) @map("sort_order")
+  createdBy            String?        @map("created_by") @db.Uuid
+  updatedBy            String?        @map("updated_by") @db.Uuid
+  createdAt            DateTime       @default(dbgenerated("transaction_timestamp()")) @map("created_at") @db.Timestamptz(6)
+  updatedAt            DateTime       @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  tenant  Tenant  @relation(fields: [tenantId], references: [id])
+  creator User?   @relation("SaleChannelCreatedBy", fields: [createdBy], references: [id], onDelete: SetNull)
+  updater User?   @relation("SaleChannelUpdatedBy", fields: [updatedBy], references: [id], onDelete: SetNull)
+  sales   Sale[]
+  quotes  Quote[]
+
+  @@map("sale_channels")
 }
 
 /// F9-EXP-04 — el GASTO: un egreso que no toca inventario. UNA línea cuyos
