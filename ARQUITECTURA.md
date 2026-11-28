@@ -883,6 +883,41 @@ Aplica a **cualquier vertical** (B2B, B2C consultivo). El TenantAdmin lo activa 
 - En POS: input opcional **"Folio de cotización"** → carga las líneas al carrito. Al cobrar, la cotización pasa a `converted` y se vincula a la venta.
 - Útil para: ferretería con clientes constructoras, óptica con cliente que compara precios, distribuidora, mayorista, B2B en general.
 
+#### 9.1.1 Canal de venta: mostrador, para llevar o aplicación (F10-CHANNEL, 2026-11-28)
+
+El canal de venta es del **NÚCLEO**, no del módulo de restaurantes (ley de genericidad): le
+sirve igual a una farmacia que vende por aplicación, y la caja lo registra sin importar nada
+de ningún módulo.
+
+- **Catálogo por negocio, `sale_channels`:** nombre libre («Para llevar», «Uber Eats») y un
+  **tipo** de lista fija (`SALE_CHANNEL_KINDS` en `packages/shared/src/sale-channels.ts`:
+  `counter`, `dine_in`, `takeout`, `delivery`, `delivery_app`, `other`) con su CHECK; método de
+  pago por omisión opcional; UNIQUE por `lower(btrim(name))` y UNIQUE parcial
+  `(tenant_id) WHERE is_default` (a lo más uno por omisión); RLS canónica; hasta 20 por negocio.
+  Lo leen `pos:sell`, `pos:view`, `reports:read` y `tenants:manage`; lo cambia solo
+  `tenants:manage` (`/pos/sale-channels`). Un canal en uso no se borra (FK RESTRICT → 409
+  `pos.channel_in_use`): se desactiva, y el historial sigue nombrándolo.
+- **La venta:** `sales.channel_id` (NULL = sin canal) y `sales.channel_ref` (número de pedido,
+  solo con canal: CHECK `sales_channel_ref_coherent`). El canal de la venta es, en este orden:
+  el que manda la caja (del negocio y activo, o 422 `pos.channel_not_available`), el de su
+  cotización, el canal por omisión y, si no hay, ninguno. La reintentada idempotente devuelve
+  el canal que la venta ya tenía. **Ni una consulta más:** el canal pedido, el de la cotización
+  y el por omisión viajan en subconsultas de la sentencia que ya bloquea la fila del turno
+  (`sostenerTurnoAbierto`); un `select` de la relación no servía porque Prisma lo manda como
+  otra consulta. `pos-sale-channel.e2e-spec.ts` cuenta las sentencias de `pg` de una venta.
+- **La cotización:** `quotes.channel_id` y la venta lo hereda si la caja no manda otro. Es como
+  un módulo (F9-RESTO: «esta cuenta es de mesa») le habla a la caja sin que la caja lo importe.
+- **El ticket** imprime bajo el folio «Uber Eats · 4F2A», de lo guardado; sin canal, el papel es
+  el de antes byte a byte (instantánea en `ticket.renderer.spec.ts`).
+- **Los reportes:** `channelId` filtra (un id o `none`) en el historial, Reportes › Ventas y su
+  Excel; el pie por canal sale de la MISMA agrupación que el de formas de pago
+  (`groupBy ["paymentMethod", "channelId"]`), así que no cuesta una consulta y las dos listas
+  suman lo mismo. Los nombres se leen una vez por página o tanda y solo si alguna venta tiene
+  canal (`channelsById`).
+- **Pospuestos con nombre:** método de pago «Plataforma» y su conciliación · comisión y utilidad
+  neta por canal · integración directa con las aplicaciones · tarjeta «Ventas por canal» en el
+  panel · precios por canal.
+
 #### 9.2 Verticales con documento clínico/profesional
 
 **Patrón común:** cada vertical genera un **documento profesional** con folio que en el POS pre-carga las líneas del carrito.

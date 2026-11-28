@@ -1437,6 +1437,15 @@ Después de confirmar:
 - Auto-imprime ticket
 - Limpia carrito y vuelve a la pantalla principal lista para la siguiente venta
 
+> **Canal de venta (F10-CHANNEL-09, 2026-11-28):** SOLO si el negocio tiene al menos un
+> canal activo, arriba de «Cómo paga» va el select **«Canal de venta»** con el canal por
+> omisión ya elegido («Sin canal» solo si no hay por omisión). Elegir un canal con método de
+> pago por omisión lo preselecciona; con tipo `delivery_app` aparece **«Número de pedido»**
+> (hasta 40, opcional) y viaja como `channelRef`. El canal vive en el carrito (se guarda con
+> él, se limpia al cobrar) y una cotización cargada trae el suyo. Sin canales, el modal y su
+> `POST` son los de antes. Los canales activos se piden al abrir la caja y quedan en caché
+> 5 minutos: cobrar no repite la consulta.
+>
 > **Idempotencia (F4-SALE-02):** al abrirse el modal se genera una `Idempotency-Key`;
 > un doble tap en «Confirmar venta» devuelve **la misma venta** (200), no una duplicada.
 > Un 409 de stock concurrente cae SOBRE el modal, nunca se traga (lección del confirm
@@ -1447,6 +1456,11 @@ Después de confirmar:
 ### 9.3 Historial de ventas
 
 **Ruta:** `/pos/sales` · **Permiso:** `pos:view`
+
+> **Canal (F10-CHANNEL-10, 2026-11-28):** si el negocio tiene canales, la tabla suma la
+> columna **«Canal»** (después de «Pago»: «Uber Eats · 4F2A», o «—» sin canal) y la barra el
+> filtro **«Canal»** («Todos», cada canal y «Sin canal»), que manda `channelId` (un id o
+> `none`). Sin canales, ni la columna ni el filtro existen.
 
 > **`pos:view` nace en F4-DB-03.** Esta vista lo exigía desde el diseño original y el
 > permiso **no existía** en el catálogo (fantasma detectado en la atomización de F4,
@@ -1620,6 +1634,14 @@ Los movimientos se piden **al abrir el diálogo**, no al cargar la venta.
 ## 10. Reportes
 
 **Ruta:** `/reports` · **Permiso:** `reports:read`
+
+> **Ventas por canal (F10-CHANNEL-10, 2026-11-28):** en Reportes › Ventas, si el negocio
+> tiene canales: columna **«Canal»** (después de «Pago», con el número de pedido), filtro
+> **«Canal»** («Todos», cada canal, «Sin canal») y, debajo del pie de formas de pago, el pie
+> **«Por canal»** (de mayor a menor, «Sin canal» al final; suma lo mismo que el de pagos). El
+> Excel agrega «Canal» y «Referencia» al final. Desde el backoffice no hay filtro de canal
+> (el catálogo sería el del admin): la columna y el pie salen si las ventas traen canal.
+> «Ventas por producto» y «por servicio» no filtran por canal (400 si llega `channelId`).
 
 > **Sincronía pre-F5 (2026-08-21):** el permiso decía `reports:view`, que **nunca
 > existió** — el catálogo real tiene `reports:read` (en producción desde la migración
@@ -1890,6 +1912,19 @@ directos: usuarios, almacenes, vencimientos, tránsito).
 > autorización (4 a 8 dígitos)» —o «Nuevo código…»— y «Repite el código» (ocultos, solo
 > dígitos), «Tope por ticket (opcional)» en % del subtotal (vacío = sin tope), Guardar y
 > «Quitar código». El código viaja una vez, se guarda hasheado y nunca se vuelve a mostrar.
+>
+> **Tarjeta «Canales de venta» (F10-CHANNEL-08, 2026-11-28; solo `tenants:manage`, después
+> de «Configuración del ticket»):** tabla con Nombre, Tipo, Pago por omisión y Estado
+> (badges «Activo»/«Inactivo» y «Por omisión»), y por renglón Editar, Desactivar/Activar y
+> Eliminar. «Agregar canal» abre el formulario en tarjeta («Nuevo canal»/«Editar canal»):
+> Nombre (hasta 40), Tipo (Mostrador, En mesa, Para llevar, A domicilio, Aplicación de
+> reparto, Otro), Método de pago por omisión («Ninguno», Efectivo, Tarjeta, Transferencia),
+> «Usar por omisión» y «Activo». Al dar de alta, «Sugerencias» llena el formulario con los
+> genéricos traducidos y las aplicaciones del país (`lib/pos/suggested-channels.ts`: MX Uber
+> Eats, Rappi y DiDi Food; CA Uber Eats, DoorDash y SkipTheDishes), con Transferencia para las
+> aplicaciones; las que ya existen no se ofrecen. Borrar uno en uso muestra el 409
+> `pos.channel_in_use` con su mensaje. Hasta 20 canales. Sin canales, «Mientras no agregues
+> uno, la caja cobra como siempre».
 >
 > **Tipo de negocio (F10-BIZTYPE-06, 2026-11-28; en «Datos del negocio»):** un select justo
 > debajo del país (fijo), con las mismas opciones del asistente para ese país. Un negocio sin

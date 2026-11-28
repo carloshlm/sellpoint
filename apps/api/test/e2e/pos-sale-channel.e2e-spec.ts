@@ -15,6 +15,7 @@ import {
   registerTenant,
   type TenantFixture,
 } from "./support/billing-scenario";
+import { textoDelPdf } from "./support/pdf-text";
 import { startTestApp } from "./support/start-test-app";
 
 /**
@@ -294,6 +295,128 @@ describe("la venta guarda su canal (F10-CHANNEL-04)", () => {
         channelId: mostrador,
         channelRef: null,
       });
+    });
+  });
+
+  /**
+   * F10-CHANNEL-11 — de punta a punta: el canal que se cobró es el que dice el
+   * ticket (también al reimprimir) y el que suma el reporte; y un negocio que
+   * nunca dio de alta un canal recibe la venta de siempre.
+   */
+  describe("de punta a punta (F10-CHANNEL-11)", () => {
+    const ticket = async (caja: Caja, saleId: string) =>
+      textoDelPdf(
+        (
+          await http()
+            .get(`/pos/sales/${saleId}/ticket`)
+            .set("Authorization", bearer(caja.fx.token))
+            .buffer(true)
+            .parse((r, cb) => {
+              const chunks: Buffer[] = [];
+              r.on("data", (c: Buffer) => chunks.push(c));
+              r.on("end", () => cb(null, Buffer.concat(chunks)));
+            })
+            .expect(200)
+        ).body as Buffer,
+      );
+
+    it("una venta con canal y número de pedido sale así en su ticket y en el reporte", async () => {
+      const caja = await cajaAbierta("channel-e2e");
+      const uber = await crearCanal(caja, {
+        name: "Uber Eats",
+        kind: "delivery_app",
+        defaultPaymentMethod: "transfer",
+      });
+      await vender(caja).expect(201); // una de mostrador, sin canal
+
+      const venta = (
+        await vender(caja, {
+          paymentMethod: "transfer",
+          channelId: uber,
+          channelRef: "4F2A",
+        }).expect(201)
+      ).body as VentaConCanal & { folio: string };
+
+      // Bajo el folio, el canal y su número; reimprimir dice lo mismo.
+      const papel = await ticket(caja, venta.id);
+      expect(papel).toContain(`${venta.folio}Uber Eats · 4F2A`);
+      expect(await ticket(caja, venta.id)).toBe(papel);
+
+      const reporte = await http()
+        .get("/reports/sales")
+        .set("Authorization", bearer(caja.fx.token))
+        .expect(200);
+      const cuerpo = reporte.body as {
+        rows: { id: string; channel: unknown; channelRef: string | null }[];
+        channelTotals: { channel: { id: string } | null; total: string }[];
+      };
+      expect(cuerpo.rows.find((r) => r.id === venta.id)).toMatchObject({
+        channel: { id: uber, name: "Uber Eats", kind: "delivery_app" },
+        channelRef: "4F2A",
+      });
+      expect(cuerpo.channelTotals).toEqual([
+        { channel: { id: uber, name: "Uber Eats", kind: "delivery_app" }, total: "20.00" },
+        { channel: null, total: "20.00" },
+      ]);
+
+      const filtrado = await http()
+        .get(`/reports/sales?channelId=${uber}`)
+        .set("Authorization", bearer(caja.fx.token))
+        .expect(200);
+      expect((filtrado.body as { rows: { id: string }[] }).rows.map((r) => r.id)).toEqual([
+        venta.id,
+      ]);
+    });
+
+    /**
+     * Las llaves de la venta ANTES de los canales (2026-11-28), en su orden.
+     * Lo nuevo (`channelId`, `channelRef`, `channel`) llega en null y nada de
+     * lo de antes cambia de lugar ni de valor.
+     */
+    const LLAVES_DE_HOY = [
+      "id",
+      "tenantId",
+      "folio",
+      "barcode",
+      "warehouseId",
+      "cashboxSessionId",
+      "quoteId",
+      "clinicalDocumentId",
+      "status",
+      "idempotencyKey",
+      "paymentMethod",
+      "cashReceived",
+      "subtotal",
+      "discount",
+      "discountReason",
+      "total",
+      "taxMode",
+      "taxTotal",
+      "createdBy",
+      "createdAt",
+      "canceledBy",
+      "canceledAt",
+      "cancelReason",
+      "annotations",
+      "items",
+      "taxes",
+    ];
+
+    it("un negocio sin canales recibe la venta de siempre: lo nuevo en null y el ticket sin renglón de canal", async () => {
+      const caja = await cajaAbierta("channel-none");
+
+      const res = await vender(caja).expect(201);
+      const body = res.body as Record<string, unknown> & { id: string; folio: string };
+
+      const nuevas = ["channelId", "channelRef", "channel"];
+      expect(Object.keys(body).filter((k) => !nuevas.includes(k))).toEqual(LLAVES_DE_HOY);
+      expect({
+        channelId: body.channelId,
+        channelRef: body.channelRef,
+        channel: body.channel,
+      }).toEqual({ channelId: null, channelRef: null, channel: null });
+      // Después del folio viene la fecha, como siempre: no hay renglón de canal.
+      expect(await ticket(caja, body.id)).toMatch(new RegExp(`${body.folio}\\d`));
     });
   });
 

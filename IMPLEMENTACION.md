@@ -6799,7 +6799,7 @@ Cada tarea produce un apartado de `SITIO-WEB-CONTENIDO.md`. Nada de esto se prog
 
 **Pospuestos con nombre:** precios a la vista (la estructura queda lista: es F11-SITE-QA-05 en producción) · página por giro («SellPointy para farmacias»), que es lo que más tráfico de búsqueda trae y pide contenido propio por giro · blog o centro de ayuda · testimonios y casos, cuando existan de verdad · chat en vivo · un video del producto · comparativas contra Square o Shopify POS · más mercados (la matriz ya lo permite) · **el francés dentro de la aplicación — CONFIRMADO por Carlos el 2026-09-18 como «próximamente»**, y el sitio ya lo anuncia en `/fr-ca/` («Le français sera bientôt disponible»): es otro módulo y mucho más grande —`SUPPORTED_LOCALES`, los textos del web, los mensajes del API, los PDF, los correos— y trae dos deudas con nombre: **quitar esa línea del sitio el día que salga**, y **revisar F10-LANG-01**, que dejó el catálogo global con solo `name_es` y `name_en` *porque* la aplicación hablaba dos idiomas; con un tercero, esa razón deja de valer y `name_fr` pasa de «columna que nadie consulta» a necesaria · captcha · envío del prospecto a un CRM.
 
-### Módulo F10-CHANNEL — Canal de venta: mostrador, para llevar o aplicación (atomizado el 2026-11-27)
+### Módulo F10-CHANNEL — Canal de venta: mostrador, para llevar o aplicación (atomizado el 2026-11-27, hecho el 2026-11-28)
 
 > Carlos (2026-11-27): «También está la opción de vender directo como ya lo hace en sistema y registrar la venta directa por si alguien quiere para llevar o es de alguna aplicación tipo UBER Eats, entonces para restaurante debe haber algo para registrar el tipo de venta, si es por aplicación o venta al público».
 >
@@ -6823,68 +6823,70 @@ Cada tarea produce un apartado de `SITIO-WEB-CONTENIDO.md`. Nada de esto se prog
 
 #### Bloque 0 — El contrato y la tabla
 
-- [ ] **F10-CHANNEL-01** — El contrato en shared: tipos de canal y sus límites
+- [x] **F10-CHANNEL-01** *(2026-11-28, 7c289e92)* — El contrato en shared: tipos de canal y sus límites
   - **Salida:** `packages/shared/src/sale-channels.ts` con `SALE_CHANNEL_KINDS` (los seis tipos), `saleChannelKindSchema`, `saleChannelInputSchema` (`name` de 1 a 40 sin espacios a los lados, `kind`, `defaultPaymentMethod` opcional de `PAYMENT_METHODS`, `isDefault`, `isActive`), `SALE_CHANNEL_REF_MAX = 40`, `SALE_CHANNELS_MAX = 20` y el tipo `SaleChannel`; export en `index.ts`.
   - **Verificar:** `sale-channels.test.ts`: uno válido pasa; nombre vacío o de 41, tipo desconocido y método de pago inexistente se rechazan; `channelRef` de 41 se rechaza. **Mutante:** quitar el tope del nombre pone una prueba en rojo.
   - **Depende de:** — · **Estimación:** 1.5 h
 
-- [ ] **F10-CHANNEL-02** — La migración: el catálogo de canales y el canal en la venta y en la cotización
+- [x] **F10-CHANNEL-02** *(2026-11-28, d6578978)* — La migración: el catálogo de canales y el canal en la venta y en la cotización
   - **Salida:** `<ts>_f10_channel_sale_channels`: tabla `sale_channels` (`tenant_id`, `name`, `kind` con CHECK de la lista, `default_payment_method` nullable, `is_default`, `is_active`, `sort_order`, auditoría), UNIQUE por negocio sobre `lower(btrim(name))`, índice único parcial `(tenant_id) WHERE is_default` y el bloque RLS canónico en la MISMA migración. `ALTER TABLE sales ADD COLUMN channel_id UUID REFERENCES sale_channels(id) ON DELETE RESTRICT` y `channel_ref VARCHAR(40)`, con CHECK `channel_ref IS NULL OR (channel_id IS NOT NULL AND btrim(channel_ref) <> '')`; `ALTER TABLE quotes ADD COLUMN channel_id` igual; índice `(tenant_id, channel_id, created_at)` en `sales`. Prisma: modelo `SaleChannel` y las relaciones. Sin backfill: lo existente queda en NULL.
   - **Verificar:** `sale-channels-schema.integration.spec.ts`: RLS sin contexto y A/B (WITH CHECK rebota); dos por omisión en el mismo negocio → 23505; nombre repetido con otra capitalización → 23505; `channel_ref` sin canal → CHECK; borrar un canal usado por una venta → RESTRICT. `prisma migrate diff` contra una base sombra no muestra nada de lo nuevo. **Mutante:** quitar `FORCE` deja rojo el caso sin contexto.
   - **Depende de:** F10-CHANNEL-01 · **Estimación:** 3 h
 
 #### Bloque 1 — El API
 
-- [ ] **F10-CHANNEL-03** — El catálogo de canales: listar, crear, editar y desactivar
+- [x] **F10-CHANNEL-03** *(2026-11-28, 2a0bbb5e)* — El catálogo de canales: listar, crear, editar y desactivar
   - **Salida:** `pos/sale-channels.service.ts` y `pos/sale-channels.controller.ts`: `GET /pos/sale-channels` (con `pos:view` o `pos:sell`; `?active=true` para la caja), `POST` y `PATCH /pos/sale-channels/:id` (con `tenants:manage`), `DELETE` solo si ninguna venta ni cotización lo usa (si no, 409 `pos.channel_in_use`: se desactiva). Marcar uno por omisión desmarca el anterior en la misma transacción. Tope de `SALE_CHANNELS_MAX`. Mensajes en `apps/api/src/i18n/{es,en,fr}/pos.json`.
   - **Verificar:** `sale-channels.service.spec.ts`: crear, renombrar, desactivar; el por omisión es único; el vigésimo primero → 422; borrar uno en uso → 409; sin `tenants:manage` → 403 al escribir y 200 al leer. `message-keys.spec.ts` sigue verde. **Mutante:** no desmarcar el anterior por omisión rompe la prueba (23505).
   - **Depende de:** F10-CHANNEL-02 · **Estimación:** 3 h
 
-- [ ] **F10-CHANNEL-04** — ⚠️ La venta guarda su canal
+- [x] **F10-CHANNEL-04** *(2026-11-28, b9e4c83f)* — ⚠️ La venta guarda su canal
   - **Salida:** `pos/dto/create-sale.dto.ts` acepta `channelId` y `channelRef` opcionales. `SalesService.crearVenta`: valida que el canal sea del negocio y esté activo (si no, 422 `pos.channel_not_available`); sin `channelId`, usa el canal por omisión si existe y, si no, NULL; `channelRef` sin canal → 422. La relectura final de la venta devuelve `channel: { id, name, kind } | null` y `channelRef`. Commit propio.
   - **Verificar:** `sales.service.spec.ts` (+6): con canal; sin canal y con uno por omisión; sin canal y sin por omisión → NULL; canal de otro negocio o inactivo → 422; `channelRef` sin canal → 422; la reintentada con la misma `Idempotency-Key` devuelve el canal original aunque llegue otro. Una prueba fija que un negocio sin canales no hace ni una consulta más. **Mutantes:** no validar el negocio del canal; aplicar el canal por omisión en la reintentada.
   - **Depende de:** F10-CHANNEL-03 · **Estimación:** 3.5 h
 
-- [ ] **F10-CHANNEL-05** — La cotización lleva su canal y la venta lo hereda
+- [x] **F10-CHANNEL-05** *(2026-11-28, adc3d769)* — La cotización lleva su canal y la venta lo hereda
   - **Salida:** `POST /pos/quotes` acepta `channelId` (misma validación); `QuotesService.forSale` lo devuelve; `crearVenta` con `quoteId` y sin `channelId` toma el de la cotización antes de caer al canal por omisión. `resolverLineasParaModulo` no cambia: el canal va en la cabecera que arma cada módulo.
   - **Verificar:** `quotes.service.spec.ts` (+3) y `sales.service.spec.ts` (+2): la cotización guarda y devuelve su canal; la venta lo hereda; la caja puede mandar otro y gana el de la caja. **Mutante:** ignorar el canal de la cotización deja rojo el caso de herencia.
   - **Depende de:** F10-CHANNEL-04 · **Estimación:** 2.5 h
 
-- [ ] **F10-CHANNEL-06** — El ticket imprime el canal
+- [x] **F10-CHANNEL-06** *(2026-11-28, afd943ee)* — El ticket imprime el canal
   - **Salida:** `pos/ticket.service.ts` y `pos/ticket.renderer.ts`: bajo el folio, un renglón con el nombre del canal y, si hay, su referencia («Uber Eats · 4F2A»). Igual al reimprimir. Sin canal, el ticket queda idéntico al de hoy. Etiquetas en `apps/api/src/i18n/{es,en,fr}/ticket.json`.
   - **Verificar:** `ticket.renderer.spec.ts` (+3): con canal y referencia; con canal solo; sin canal, la definición es igual byte a byte a la de antes (se compara contra la instantánea actual). `pdf-keys.spec.ts` verde.
   - **Depende de:** F10-CHANNEL-04 · **Estimación:** 2 h
 
-- [ ] **F10-CHANNEL-07** — Los reportes filtran y suman por canal
+- [x] **F10-CHANNEL-07** *(2026-11-28, 08349112 y ce64e437)* — Los reportes filtran y suman por canal
   - **Salida:** `pos/sales-where.ts` (`SalesWhereInput.channelId`, con el valor especial «sin canal»), `reports/dto/sales-report.dto.ts`, `reports/sales-report.service.ts` (cada renglón trae su canal; `groupBy` por `channelId` para los totales por canal, junto a los de método de pago) y `reports/sales-export.service.ts` (columnas «Canal» y «Referencia»).
   - **Verificar:** `sales-report.service.spec.ts` (+4): filtrar por un canal, por «sin canal», totales por canal que suman el total general, una venta anulada no cuenta. `sales-export` (+1): las dos columnas. **Mutante:** contar las anuladas en el total por canal.
   - **Depende de:** F10-CHANNEL-04 · **Estimación:** 3.5 h
 
 #### Bloque 2 — El web
 
-- [ ] **F10-CHANNEL-08** — La tarjeta «Canales de venta» en Mi perfil
+- [x] **F10-CHANNEL-08** *(2026-11-28, 8eba60ff)* — La tarjeta «Canales de venta» en Mi perfil
   - **Salida:** `apps/web/src/components/profile/sale-channels-settings.tsx` en `routes/profile.tsx`, visible con `tenants:manage`: tabla de canales (skill sellpoint-tables) y formulario en `<Card>` (skill sellpoint-forms) con nombre, tipo, método de pago por omisión, «Usar por omisión» y «Activo». Sugerencias de nombre según el país del negocio (dato editable en `lib/pos/suggested-channels.ts`). Capa de datos en `lib/pos/api.ts` y `lib/pos/hooks.ts`. Textos en `i18n/{es,en}/pos.json`. Manual: capítulo 12 con su captura.
   - **Verificar:** `sale-channels-settings.test.tsx`: lista, alta, edición, desactivar; sin `tenants:manage` no se pinta; el 409 del API se muestra con su `message`. `pnpm --filter manual test` verde. Captura en español y en inglés a Carlos antes del commit.
   - **Depende de:** F10-CHANNEL-03 · **Estimación:** 4 h
 
-- [ ] **F10-CHANNEL-09** — El cobro elige el canal
+- [x] **F10-CHANNEL-09** *(2026-11-28, 0652f0f1)* — El cobro elige el canal
   - **Salida:** `components/pos/checkout-panel.tsx`: un selector «Canal de venta» que SOLO aparece si el negocio tiene al menos un canal activo, con el por omisión ya elegido; elegir un canal con método de pago por omisión lo preselecciona; con tipo `delivery_app` aparece «Número de pedido». `stores/cart.store.ts` guarda `channelId` y `channelRef` y los limpia con `clear()`; una cotización cargada trae su canal. El `POST` de la venta los manda. Manual: capítulo 6.
   - **Verificar:** `checkout-panel.test.tsx` (+5): sin canales no hay selector (el DOM es el de hoy); con canales, el por omisión viene elegido; el método de pago cambia con el canal; el número de pedido viaja en el `POST`; al terminar se limpia. Navegador (Playwright) a 390 px: el selector no empuja el botón de cobrar fuera de la pantalla.
   - **Depende de:** F10-CHANNEL-05, F10-CHANNEL-08 · **Estimación:** 4 h
 
-- [ ] **F10-CHANNEL-10** — El historial y el reporte de ventas muestran el canal
+- [x] **F10-CHANNEL-10** *(2026-11-28, fcffb774)* — El historial y el reporte de ventas muestran el canal
   - **Salida:** columna y filtro «Canal» en el historial de ventas y en Reportes → Ventas, el total por canal junto al de método de pago, y las columnas del archivo exportado. Si el negocio no tiene canales, ni la columna ni el filtro aparecen. Manual: capítulos 8 y 31.
   - **Verificar:** pruebas de las dos pantallas (+4): con y sin canales; el filtro manda `channelId`; el total por canal se pinta. `pnpm --filter manual test` verde.
   - **Depende de:** F10-CHANNEL-07, F10-CHANNEL-09 · **Estimación:** 3 h
 
 #### Bloque 3 — Cierre
 
-- [ ] **F10-CHANNEL-11** — e2e, QA en el navegador, documentos vivos y compuertas
+- [x] **F10-CHANNEL-11** *(2026-11-28, el commit de cierre)* — e2e, QA en el navegador, documentos vivos y compuertas
   - **Salida:** `pos-sale-channel.e2e-spec.ts`: venta con canal y referencia → ticket y reporte; canal por omisión; canal inactivo → 422; cotización con canal → la venta lo hereda; negocio sin canales → respuesta idéntica a la de hoy. QA en el navegador en español y en inglés (capturas solo en `.playwright-mcp/`). `VISTAS.md`, `ARQUITECTURA.md` e `IMPLEMENTACION.md` al día; `topic_key: sellpoint/f10-channel` en engram.
   - **Verificar:** `pnpm typecheck:full`, `pnpm test`, e2e completo (shared cambió), `pnpm --filter api build` y `pnpm lint`, todo desde la raíz. Verificado en sandbox con un negocio de México y uno de Canadá.
   - **Depende de:** F10-CHANNEL-06, F10-CHANNEL-10 · **Estimación:** 3.5 h
 
 **Orden sugerido:** A (01 → 02) · B (03) · C (04, commit propio) · D (05 → 06 → 07) · E (08 → 09 → 10) · F (11). **Total ~34 h.** Es POS genérico: se entrega solo, sin una línea del módulo de restaurantes.
+
+**Hecho (2026-11-28):** las once tareas en la rama `sandbox/1.1.0`, un commit por tarea (F10-CHANNEL-04 en el suyo). Desvíos con nombre: (1) el canal por omisión no se lee con un `select` de la relación en la lectura del negocio: Prisma lo manda como OTRA consulta y esa lectura corre fuera del contexto de RLS; viaja, junto con el canal pedido y el de la cotización, en subconsultas de la sentencia que ya bloquea la fila del turno, y el e2e cuenta las sentencias de `pg` de una venta sin canales (37, las mismas que antes); (2) las pruebas del cobro, de la cotización y del ticket de punta a punta van en `pos-sale-channel.e2e-spec.ts` (no existe un `sales.service.spec.ts` ni un `quotes.service.spec.ts`), y las del catálogo contra la base real (`sale-channels.service.integration.spec.ts`) más el 403/200 por HTTP (`pos-sale-channels.e2e-spec.ts`); (3) la herencia de la cotización entró en el commit de F10-CHANNEL-04 porque viaja en la misma sentencia, y la prueban los casos de F10-CHANNEL-05; el canal de una cotización se hereda aunque después lo hayan desactivado; (4) el ticket no necesitó etiqueta en `ticket.json`: el renglón es el nombre y el número, como el ejemplo; (5) leer los canales también lo puede `reports:read`, por el filtro de Reportes › Ventas; (6) «Ventas por producto» y «por servicio» siguen rechazando `channelId` con 400 en vez de ignorarlo; (7) el API traduce en `es` y `en` (no hay `fr/pos.json` ni `fr/ticket.json`); (8) el filtro `channelId` responde `common.invalid_id` con un valor mal formado, como todo id de la consulta (lo exige `query-ids.e2e-spec.ts`; arreglado en ce64e437). Capturas a Carlos, QA en el navegador a 390 px y verificación en sandbox, a cargo del orquestador.
 
 **Riesgos con nombre:** un cajero que no elige canal deja ventas «sin canal» y el reporte pierde valor: por eso existe el canal por omisión · el dinero de las aplicaciones registrado como «Transferencia» se mezcla con las transferencias de clientes hasta que exista un método propio.
 
@@ -7322,6 +7324,7 @@ Las 3 previsiones son baratas si se anticipan; caras si se omiten. La primera ya
 
 ### Entradas
 
+- **2026-11-28** — F10-CHANNEL cerrado: el catálogo `sale_channels` del núcleo (nombre libre, tipo de lista fija, método de pago por omisión, a lo más uno por omisión), el canal y el número de pedido en la venta, el canal en la cotización que la venta hereda, el renglón del ticket, el filtro y el pie por canal en el historial y en Reportes › Ventas, la tarjeta de Mi perfil y el selector del cobro. Un negocio sin canales vende con las mismas consultas y el mismo ticket que antes — `topic_key: sellpoint/f10-channel` — afecta: F10-CHANNEL-01..11 (hechas), F9-RESTO (usa `quotes.channel_id`, `SaleChannel`, `defaultPaymentMethod` y `useActiveSaleChannels`)
 - **2026-11-28** — F10-BIZTYPE cerrado: `tenants.business_type` sin CHECK, el contrato y los rasgos en `packages/shared/src/business-types.ts`, el campo obligatorio en el paso 1 del asistente y editable en Mi perfil, columna y filtro en el backoffice, y la barrera de genericidad (`business-type-genericity.spec.ts`) que solo deja preguntar por un rasgo — afecta: F10-BIZTYPE-01..08 (hechas), F9-RESTO-33 (usa `businessTypeHasTrait(tenant.businessType, "tableService")`)
 - **2026-11-27** — Las mesas se pueden encender para un negocio en particular desde el backoffice, aunque su tipo no atienda en mesa. Carlos: «si en un futuro una ferretería me pide habilitar cobro por mesa entonces habilitarlo por cliente específico sería fácil desde el backoffice». Se resuelve con un interruptor por negocio y sin volver el módulo un vertical pactado, que obligaría a Premium y dejaría fuera la prueba gratis. Carlos: «ok lo dejamos así para que se mantenga en Plus» — `topic_key: sellpoint/f9-resto` — afecta: F9-RESTO-34 (nueva), F9-RESTO-31 y 33 (mod)
 - **2026-11-27** — El asistente inicial pregunta el tipo de negocio, con una lista por país (México, Canadá y Estados Unidos; los demás, la general), y el módulo de mesas solo se ofrece a quien atiende en mesa. Carlos: «desde el wizard… que elija tipo de negocio» y «el modulo de mesas que sólo aparezca a los negocios que vendan en la mesa». Es una excepción acotada a la ley de genericidad del 2026-08-16: el tipo es un dato del perfil, el código pregunta por rasgos y una prueba lo vigila — `topic_key: sellpoint/f10-biztype` — afecta: F10-BIZTYPE-01 a 08 y F9-RESTO-33 (nuevas), F9-RESTO-27 y 31 (mod)
