@@ -132,6 +132,8 @@ export interface OpcionesDeProducto {
   /** Receta: el producto es compuesto y no lleva existencias propias. */
   recipe?: { componentId: string; quantity: number; waste?: number }[];
   taxGroupId?: string;
+  /** `false`: la presentación se vende solo en piezas enteras (por omisión admite decimales). */
+  allowFractionalInput?: boolean;
 }
 
 /** Un producto con su presentación base vendible y, si se pide, existencias o receta. */
@@ -159,7 +161,7 @@ export async function producto(
         factor: 1,
         price: opciones.price,
         isDefaultSale: true,
-        allowFractionalInput: true,
+        allowFractionalInput: opciones.allowFractionalInput ?? true,
       },
     });
     for (const componente of opciones.recipe ?? []) {

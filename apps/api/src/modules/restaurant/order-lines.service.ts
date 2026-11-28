@@ -36,7 +36,8 @@ type Tx = Prisma.TransactionClient;
  * Los renglones se resuelven con `QuotesService.resolverLineasParaModulo`
  * en la sucursal de la MESA: el mismo código con que la caja cotiza, así que
  * lo que la caja rechazaría (vencidos, presentaciones no vendibles, sin
- * existencias) aquí tampoco entra, con su mismo 422 del POS. Se guarda la
+ * existencias) aquí tampoco entra, con su mismo 422 del POS. Y, como en la
+ * venta, una presentación de piezas enteras no acepta decimales (R1). Se guarda la
  * instantánea (`description`, `unit_price`, la presentación resuelta); el
  * precio que se cobra es el de la caja al cobrar (invariante 4).
  *
@@ -85,6 +86,14 @@ export class OrderLinesService {
         user,
         cuenta.warehouseId,
         dto.lines.map(aLineaDeCaja),
+      );
+      await assertPiezasEnteras(
+        tx,
+        user.tenantId,
+        resueltas.map((r, i) => ({
+          presentationId: r.presentationId,
+          quantity: (dto.lines[i] as RestaurantOrderLineInput).quantity,
+        })),
       );
       if (!allowNegative) {
         await assertAlcanza(
@@ -146,6 +155,14 @@ export class OrderLinesService {
       const renglon = await renglonEditable(tx, user.tenantId, cuenta.id, lineId);
       if (dto.seat !== undefined) {
         assertComensal(dto.seat, cuenta.guests);
+      }
+      if (
+        dto.quantity !== undefined &&
+        renglon.presentation !== null &&
+        !renglon.presentation.allowFractionalInput &&
+        !Number.isInteger(dto.quantity)
+      ) {
+        throw piezaEntera(renglon.presentation.name);
       }
       const cantidad = dto.quantity === undefined ? undefined : new Prisma.Decimal(dto.quantity);
       const sube = cantidad?.greaterThan(renglon.quantity) === true;
@@ -226,7 +243,7 @@ async function renglonEditable(tx: Tx, tenantId: string, orderId: string, lineId
       productId: true,
       quantity: true,
       voidedAt: true,
-      presentation: { select: { factor: true } },
+      presentation: { select: { factor: true, name: true, allowFractionalInput: true } },
       check: { select: { canceledAt: true, quote: { select: { status: true } } } },
     },
   });
@@ -244,6 +261,46 @@ async function renglonEditable(tx: Tx, tenantId: string, orderId: string, lineId
     throw new ConflictException({ message: "restaurant.line_in_pending_check" });
   }
   return renglon;
+}
+
+/**
+ * R1 (2026-11-28) — media pieza no existe, tampoco en la mesa: la MISMA regla
+ * y el mismo 422 que la caja (`pos.integer_only_presentation`, criterio 11 de
+ * F4). La resolución de la cotización no la revisa, así que sin esto la ronda
+ * guardaba 1.5 refrescos que la venta rechazaría al cobrar. Una sola lectura
+ * para la ronda entera, solo de las presentaciones de piezas enteras.
+ */
+async function assertPiezasEnteras(
+  tx: Tx,
+  tenantId: string,
+  renglones: readonly { presentationId: string | null; quantity: number }[],
+): Promise<void> {
+  const conDecimales = renglones.filter(
+    (r) => r.presentationId !== null && !Number.isInteger(r.quantity),
+  );
+  if (conDecimales.length === 0) return;
+  const enteras = await tx.productPresentation.findMany({
+    where: {
+      tenantId,
+      id: { in: conDecimales.map((r) => r.presentationId as string) },
+      allowFractionalInput: false,
+    },
+    select: { id: true, name: true },
+  });
+  const nombre = new Map(enteras.map((p) => [p.id, p.name]));
+  for (const [lineIndex, r] of renglones.entries()) {
+    const presentacion = r.presentationId === null ? undefined : nombre.get(r.presentationId);
+    if (presentacion !== undefined && !Number.isInteger(r.quantity)) {
+      throw piezaEntera(presentacion, lineIndex);
+    }
+  }
+}
+
+function piezaEntera(presentationName: string, lineIndex?: number): UnprocessableEntityException {
+  return new UnprocessableEntityException({
+    message: "pos.integer_only_presentation",
+    args: { presentationName, ...(lineIndex !== undefined && { lineIndex }) },
+  });
 }
 
 /** La persona del renglón tiene que estar en la mesa: de la 1 a la de `guests`. */

@@ -443,4 +443,93 @@ describe("OrderLinesService: pedir una ronda (F9-RESTO-10)", () => {
       });
     });
   });
+
+  /**
+   * R1 (2026-11-28) — media pieza no existe, tampoco en la mesa: una
+   * presentación de solo enteros rechaza la cantidad con decimales con la
+   * MISMA regla y el mismo mensaje que la caja (`pos.integer_only_presentation`).
+   * Sin esto, la ronda guardaba 1.5 refrescos y la venta los rechazaba al cobrar.
+   */
+  describe("piezas enteras (como la caja)", () => {
+    const corregir = (en: Salon, orderId: string, lineId: string, cambios: unknown) =>
+      lines.update(en.duena, TODAS, orderId, lineId, updateOrderLineSchema.parse(cambios));
+
+    const conRefrescos = async () => {
+      const otro = await negocioConSalon(prisma);
+      const refresco = await producto(prisma, otro, {
+        name: "Refresco",
+        price: 30,
+        stock: 50,
+        allowFractionalInput: false,
+      });
+      const queso = await producto(prisma, otro, {
+        name: "Queso",
+        price: 200,
+        baseUnit: "kg",
+        stock: 10,
+      });
+      const cuenta = await orders.open(otro.duena, TODAS, { tableId: otro.mesas[0], guests: 2 });
+      return { otro, refresco, queso, cuenta };
+    };
+
+    it("una ronda con 1.5 de una presentación de piezas enteras → 422 pos.integer_only_presentation y no se guarda nada", async () => {
+      const { otro, refresco, queso, cuenta } = await conRefrescos();
+
+      await expect(
+        pedir(
+          cuenta.id,
+          {
+            lines: [
+              { productId: queso.productId, quantity: 0.25 },
+              { productId: refresco.productId, quantity: 1.5 },
+            ],
+          },
+          otro,
+        ),
+      ).rejects.toMatchObject({
+        status: 422,
+        response: {
+          message: "pos.integer_only_presentation",
+          args: { presentationName: "Pieza", lineIndex: 1 },
+        },
+      });
+      const guardados = await prisma.withTenantContext(otro.tenantId, (tx) =>
+        tx.restaurantOrderLine.count({ where: { orderId: cuenta.id } }),
+      );
+      expect(guardados).toBe(0);
+
+      // Con piezas enteras pasa, y el queso sigue admitiendo decimales.
+      const detalle = await pedir(
+        cuenta.id,
+        {
+          lines: [
+            { productId: queso.productId, quantity: 0.25 },
+            { productId: refresco.productId, quantity: 2 },
+          ],
+        },
+        otro,
+      );
+      expect(detalle.seats.flatMap((g) => g.lines.map((l) => l.quantity))).toEqual(["0.25", "2"]);
+    });
+
+    it("corregir la cantidad a 2.5 de una presentación de piezas enteras → 422; a 3, sí", async () => {
+      const { otro, refresco, cuenta } = await conRefrescos();
+      const detalle = await pedir(
+        cuenta.id,
+        { lines: [{ productId: refresco.productId, quantity: 1 }] },
+        otro,
+      );
+      const renglon = detalle.seats[0]?.lines[0]?.id as string;
+
+      await expect(corregir(otro, cuenta.id, renglon, { quantity: 2.5 })).rejects.toMatchObject({
+        status: 422,
+        response: {
+          message: "pos.integer_only_presentation",
+          args: { presentationName: "Pieza" },
+        },
+      });
+      const corregido = await corregir(otro, cuenta.id, renglon, { quantity: 3 });
+      expect(corregido.seats[0]?.lines[0]?.quantity).toBe("3");
+    });
+  });
 });
