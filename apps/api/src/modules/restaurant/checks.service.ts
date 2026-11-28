@@ -26,7 +26,7 @@ import { allowNegativeStock } from "../pos/stock-policy";
 import { contextoFiscal, grupoDe, taxRatesJson } from "../pos/tax-resolver";
 import { armarTotales, type LineaTotalizada } from "../pos/totals";
 import type { SplitDto } from "./dto/orders.dto";
-import { assertAbierta, bloquearCuenta, detalleDeCuenta } from "./order-detail";
+import { assertAbierta, bloquearCuenta, detalleDeCuenta, tomarCotizaciones } from "./order-detail";
 import { assertComensal } from "./order-lines.service";
 import { lineState } from "./order-state";
 import { RestaurantSettingsService } from "./settings.service";
@@ -269,8 +269,11 @@ export class ChecksService {
   /**
    * F9-RESTO-15 — rehacer una cuenta a pagar pendiente. Cobrada → 409
    * `restaurant.check_already_charged`, también si la caja la cobra en ese
-   * instante (la cotización ya no está `open` y el conteo no cuadra). Una ya
-   * cancelada no tiene nada que rehacer: responde el detalle sin cambiar nada.
+   * instante: la cotización se toma antes que la cuenta abierta, como la toma
+   * la venta, así que el mesero espera a que la venta termine y la encuentra
+   * cobrada (sin ese orden, los dos se esperarían y uno recibiría un 500).
+   * Una ya cancelada no tiene nada que rehacer: responde el detalle sin
+   * cambiar nada.
    */
   async undo(
     user: AuthUser,
@@ -281,6 +284,17 @@ export class ChecksService {
   ): Promise<RestaurantOrderDetail> {
     const allowNegative = await allowNegativeStock(this.entitlements, this.prisma, user.tenantId);
     return this.prisma.withTenantContext(user.tenantId, async (tx) => {
+      // La cotización ANTES que la cuenta abierta, en el orden de la venta
+      // (`tomarCotizaciones`): si la caja ya la tomó, aquí se espera a que
+      // termine y la relectura de abajo la encuentra cobrada. Una cuenta a
+      // pagar nunca cambia de cotización, así que leerla sin candado basta.
+      const suya = await tx.restaurantCheck.findFirst({
+        where: { id: checkId, orderId, tenantId: user.tenantId },
+        select: { quoteId: true },
+      });
+      if (suya !== null) {
+        await tomarCotizaciones(tx, user.tenantId, [suya.quoteId]);
+      }
       const cuenta = await bloquearCuenta(tx, user.tenantId, scope, orderId);
       assertAbierta(cuenta);
       const aPagar = await tx.restaurantCheck.findFirst({

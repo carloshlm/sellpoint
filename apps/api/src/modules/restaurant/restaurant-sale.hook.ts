@@ -47,6 +47,15 @@ interface Saldo {
  *      sin cuenta), la cuenta abierta se cierra y la mesa queda libre;
  *  (c) devuelve la mesa, con énfasis, y «Cuenta 2 de 3» cuando la mesa pagó
  *      en más de una cuenta. Las guarda la venta: el ticket reimpreso las dice.
+ *
+ * ── El orden de los candados ────────────────────────────────────────────
+ *
+ * Cuando el gancho corre, la venta ya tiene tomada su cotización (la marcó
+ * `loaded`); aquí toma la cuenta abierta. Ese es el orden de todo el módulo:
+ * primero la cotización, después la cuenta (`tomarCotizaciones`,
+ * `order-detail.ts`). Rehacer una cuenta a pagar y cancelar la cuenta lo
+ * respetan, así que nunca esperan por la cotización con la cuenta tomada, y
+ * la venta que llegó primero a la cotización termina sin error.
  */
 @Injectable()
 export class RestaurantSaleHook implements SaleHook, OnModuleInit {

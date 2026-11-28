@@ -65,6 +65,57 @@ export async function bloquearCuenta(
   };
 }
 
+/**
+ * ── El orden de los candados: primero la cotización, después la cuenta ──
+ *
+ * La venta toma la cotización que cobra (`updateMany … status = 'open'` del
+ * núcleo) y, ya en el gancho del módulo, la cuenta abierta
+ * (`restaurant-sale.hook.ts`). Quien toque una cotización existente de la
+ * cuenta (rehacer una cuenta a pagar, cancelar la cuenta) la toma ANTES de
+ * `bloquearCuenta`, en el mismo orden que la venta: si la tomara después, la
+ * venta y el mesero quedarían esperándose y Postgres abortaría a uno (40P01,
+ * un 500 para el mesero o para la cajera). Así, la venta que ya tomó la
+ * cotización siempre termina, y quien llega detrás la encuentra cobrada y
+ * responde su 409. Varias cotizaciones se toman en orden de id, para que dos
+ * meseros sobre la misma cuenta no se crucen entre ellos.
+ *
+ * Lo que solo LEE el estado de una cotización (dividir, corregir o anular un
+ * renglón) o crea cotizaciones nuevas (dividir) no la toma: no hay ciclo.
+ */
+export async function tomarCotizaciones(
+  tx: Tx,
+  tenantId: string,
+  quoteIds: readonly string[],
+): Promise<void> {
+  if (quoteIds.length === 0) return;
+  await tx.$queryRaw`
+    SELECT id FROM quotes
+     WHERE tenant_id = ${tenantId}::uuid AND id = ANY(${[...quoteIds]}::uuid[])
+     ORDER BY id
+       FOR NO KEY UPDATE`;
+}
+
+/**
+ * Para la cotización que apareció DESPUÉS de tomar las conocidas (una
+ * división que terminó mientras se esperaba la cuenta): con la cuenta ya
+ * tomada no se puede esperar por ella sin volver al ciclo, así que se toma
+ * solo si nadie la tiene (`SKIP LOCKED`). Devuelve cuántas se tomaron: si
+ * faltan, una venta la está cobrando.
+ */
+export async function tomarCotizacionesLibres(
+  tx: Tx,
+  tenantId: string,
+  quoteIds: readonly string[],
+): Promise<number> {
+  if (quoteIds.length === 0) return 0;
+  const tomadas = await tx.$queryRaw<{ id: string }[]>`
+    SELECT id FROM quotes
+     WHERE tenant_id = ${tenantId}::uuid AND id = ANY(${[...quoteIds]}::uuid[])
+     ORDER BY id
+       FOR NO KEY UPDATE SKIP LOCKED`;
+  return tomadas.length;
+}
+
 /** Lo que solo se hace sobre una cuenta abierta: pedir, corregir, cambiar de mesa, cancelar. */
 export function assertAbierta(cuenta: { status: RestaurantOrderStatus }): void {
   if (cuenta.status !== "open") {

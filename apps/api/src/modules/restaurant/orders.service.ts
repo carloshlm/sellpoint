@@ -24,7 +24,13 @@ import { nextFolio } from "../inventory/folio";
 import { assertWarehouseInScope } from "../inventory/warehouse-scope.helpers";
 import { allowNegativeStock } from "../pos/stock-policy";
 import type { ListOrdersQuery, MoveOrderDto, OpenOrderDto, ReasonDto } from "./dto/orders.dto";
-import { assertAbierta, bloquearCuenta, detalleDeCuenta } from "./order-detail";
+import {
+  assertAbierta,
+  bloquearCuenta,
+  detalleDeCuenta,
+  tomarCotizaciones,
+  tomarCotizacionesLibres,
+} from "./order-detail";
 import { estimarCuentas } from "./order-estimate";
 import { enElAlcance } from "./scope";
 
@@ -267,7 +273,11 @@ export class OrdersService {
   /**
    * Cancelar la cuenta con su motivo (422 sin él). Con una cuenta a pagar
    * cobrada → 409 `restaurant.order_has_charges`, también si la caja la cobra
-   * mientras tanto (la cotización ya no está `open` y el conteo no cuadra).
+   * mientras tanto: las cotizaciones se toman antes que la cuenta abierta,
+   * como las toma la venta (`tomarCotizaciones`), así que el mesero espera a
+   * que la venta termine y la encuentra cobrada. La que apareció mientras se
+   * esperaba (otro mesero dividió) se toma solo si está libre; si una venta
+   * la tiene, también es 409.
    */
   async cancel(
     user: AuthUser,
@@ -281,6 +291,16 @@ export class OrdersService {
       throw new UnprocessableEntityException({ message: "restaurant.cancel_reason_required" });
     }
     return this.prisma.withTenantContext(user.tenantId, async (tx) => {
+      // Las cotizaciones de las cuentas a pagar vivas ANTES que la cuenta
+      // abierta, en el orden de la venta. Una cuenta a pagar nunca cambia de
+      // cotización: leerlas sin candado basta para saber cuáles tomar.
+      const conocidas = (
+        await tx.restaurantCheck.findMany({
+          where: { orderId: id, tenantId: user.tenantId, canceledAt: null },
+          select: { quoteId: true },
+        })
+      ).map((c) => c.quoteId);
+      await tomarCotizaciones(tx, user.tenantId, conocidas);
       const cuenta = await bloquearCuenta(tx, user.tenantId, scope, id);
       assertAbierta(cuenta);
       const aPagar = await tx.restaurantCheck.findMany({
@@ -293,6 +313,10 @@ export class OrdersService {
 
       const ahora = new Date();
       const pendientes = aPagar.filter((c) => c.quote.status === "open").map((c) => c.quoteId);
+      const nuevas = pendientes.filter((quoteId) => !conocidas.includes(quoteId));
+      if ((await tomarCotizacionesLibres(tx, user.tenantId, nuevas)) !== nuevas.length) {
+        throw new ConflictException({ message: "restaurant.order_has_charges" });
+      }
       if (pendientes.length > 0) {
         const { count } = await tx.quote.updateMany({
           where: { id: { in: pendientes }, tenantId: user.tenantId, status: "open" },
