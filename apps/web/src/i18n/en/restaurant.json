@@ -151,7 +151,8 @@
     "total": {
       "label": "Estimated total",
       "tax": "Estimated taxes",
-      "legend": "At today's prices. What's charged is what the register receipt says."
+      "legend": "At today's prices. What's charged is what the register receipt says.",
+      "charged": "Total charged"
     },
     "round": {
       "title": "Order",

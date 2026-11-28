@@ -151,7 +151,8 @@
     "total": {
       "label": "Total estimado",
       "tax": "Impuestos estimados",
-      "legend": "Con los precios de hoy. Lo que se cobra es lo que diga el ticket de la caja."
+      "legend": "Con los precios de hoy. Lo que se cobra es lo que diga el ticket de la caja.",
+      "charged": "Total cobrado"
     },
     "round": {
       "title": "Pedir",

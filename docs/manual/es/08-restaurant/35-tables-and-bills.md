@@ -211,7 +211,8 @@ siguientes.
 Toca el folio de una cuenta para verla. Una **Abierta** es la misma pantalla que
 se abre desde el salón. Una **Cerrada** o **Cancelada** se ve tal como quedó:
 lo pedido, sus cuentas por cobrar con su folio y si se cobraron, sin nada que se
-pueda cambiar. **Volver a Cuentas** te regresa al historial.
+pueda cambiar. Abajo, en lugar del total estimado, dice el **Total cobrado**: lo
+que suman sus cuentas cobradas. **Volver a Cuentas** te regresa al historial.
 
 ## Configurar las mesas
 

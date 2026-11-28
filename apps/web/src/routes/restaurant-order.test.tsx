@@ -12,6 +12,7 @@ import { routeTree } from "@/routeTree.gen";
 import { useAuthStore } from "@/stores/auth.store";
 import { buildAuthUser } from "@/test/auth-fixture";
 import {
+  buildCheck,
   buildOrderDetail,
   buildOrderLine,
   buildSeatGroup,
@@ -329,6 +330,72 @@ describe("la cuenta de una mesa: pedir (F9-RESTO-23)", () => {
 
     expect(screen.getByText("Cerrada")).toBeInTheDocument();
     expect(screen.queryByRole("region", { name: "Pedir" })).toBeNull();
+  });
+
+  /**
+   * QA del restaurante (2026-11-28): la cuenta cerrada decía «Total estimado
+   * $0.00» con «Con los precios de hoy…»: ya no falta cobrar nada y el estimado
+   * engaña. Cerrada o cancelada, dice lo cobrado, la suma de sus cuentas
+   * cobradas, con su propia etiqueta y sin la leyenda del estimado.
+   */
+  it("una cuenta cerrada dice lo cobrado, no el total estimado ni su leyenda", async () => {
+    mocked.getRestaurantOrder.mockResolvedValue(
+      buildOrderDetail({
+        status: "closed",
+        closedAt: "2026-11-28T19:30:00.000Z",
+        taxMode: "excluded",
+        seats: [
+          buildSeatGroup(
+            1,
+            [buildOrderLine({ state: "charged", checkId: "c1", estimatedTotal: null })],
+            "0.00",
+          ),
+        ],
+        checks: [
+          buildCheck({ id: "c1", folio: "COT-000101", status: "charged", total: "130.00" }),
+          buildCheck({
+            id: "c2",
+            checkNo: 2,
+            folio: "COT-000102",
+            status: "charged",
+            total: "49.50",
+          }),
+          buildCheck({
+            id: "c0",
+            checkNo: 2,
+            folio: "COT-000099",
+            status: "canceled",
+            total: "49.50",
+          }),
+        ],
+        estimatedTotal: "0.00",
+        estimatedTaxTotal: "0.00",
+      }),
+    );
+    await renderCuenta();
+
+    const total = screen.getByTestId("restaurant-order-total");
+    expect(within(total).getByText("Total cobrado")).toBeInTheDocument();
+    expect(within(total).getByText("$179.50")).toBeInTheDocument();
+    expect(total).not.toHaveTextContent("estimado");
+    expect(total).not.toHaveTextContent("Con los precios de hoy");
+    expect(total).not.toHaveTextContent("$0.00");
+  });
+
+  it("una cuenta cancelada dice que no se cobró nada", async () => {
+    mocked.getRestaurantOrder.mockResolvedValue(
+      buildOrderDetail({
+        status: "canceled",
+        canceledAt: "2026-11-28T19:00:00.000Z",
+        cancelReason: "Se fueron sin pedir",
+      }),
+    );
+    await renderCuenta();
+
+    const total = screen.getByTestId("restaurant-order-total");
+    expect(within(total).getByText("Total cobrado")).toBeInTheDocument();
+    expect(within(total).getByText("$0.00")).toBeInTheDocument();
+    expect(total).not.toHaveTextContent("Con los precios de hoy");
   });
 
   it("una cuenta abierta regresa al salón, no al historial (F9-RESTO-28)", async () => {
