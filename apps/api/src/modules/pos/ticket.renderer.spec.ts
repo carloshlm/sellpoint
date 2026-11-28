@@ -1193,3 +1193,120 @@ describe("el canal en el ticket (F10-CHANNEL-06)", () => {
     }
   });
 });
+
+/**
+ * F9-RESTO-17 — el papel de la cuenta de una mesa sale del MISMO renderer que
+ * la cotización (F9-RESTO-01(a)): `titleKey` y `disclaimerKey` reemplazan la
+ * marca y la leyenda de la cotización. Ausentes, el papel de una cotización y
+ * el de una venta quedan igual byte a byte a los de antes de la cuenta: las
+ * instantáneas se tomaron con el renderer ANTERIOR a estos campos.
+ */
+describe("el papel de la cuenta del restaurante (F9-RESTO-17)", () => {
+  const tr = (key: string) => key;
+  const base: TicketInput = {
+    tenant: { name: "La Fonda", legalName: null, taxId: null, country: "MX" },
+    header: { address: null, phone: null },
+    kind: "quote",
+    folio: "COT-000031",
+    createdAt: new Date("2026-11-28T20:15:00Z"),
+    timeZone: "America/Mexico_City",
+    sellerName: "Luis Mesero",
+    warehouseName: "Centro",
+    rows: [
+      {
+        kind: "product",
+        description: "Enchiladas verdes — Orden",
+        quantity: "2",
+        baseUnit: "unit",
+        unitPrice: "95.00",
+        lineTotal: "190.00",
+        lotCode: null,
+        taxGroupCode: null,
+      },
+    ],
+    subtotal: "190.00",
+    discount: "0",
+    total: "190.00",
+    taxMode: "included",
+    taxBase: "163.79",
+    taxes: [{ name: "IVA 16%", rate: "0.16", amount: "26.21" }],
+    taxMarks: [],
+    paymentMethod: null,
+    received: null,
+    change: null,
+    note: null,
+    currency: "MXN",
+    locale: "es",
+    width: "58mm",
+    settings: DEFAULT_TICKET_SETTINGS,
+    logo: null,
+  };
+
+  it("sin titleKey ni disclaimerKey, la cotización y la venta son las de siempre byte a byte", () => {
+    for (const width of ["58mm", "80mm"] as const) {
+      expect(JSON.stringify(buildTicketDefinition({ ...base, width }, tr))).toMatchSnapshot(
+        `cotización ${width}`,
+      );
+      expect(
+        JSON.stringify(
+          buildTicketDefinition(
+            {
+              ...base,
+              width,
+              kind: "sale",
+              folio: "VTA-000031",
+              paymentMethod: "cash",
+              received: "200.00",
+              change: "10.00",
+            },
+            tr,
+          ),
+        ),
+      ).toMatchSnapshot(`venta ${width}`);
+    }
+  });
+
+  it("con titleKey y disclaimerKey, el papel dice «Cuenta» y su leyenda en lugar de los de la cotización", () => {
+    const papel = textos(
+      buildTicketDefinition(
+        {
+          ...base,
+          titleKey: "restaurant.checkTicket.title",
+          disclaimerKey: "restaurant.checkTicket.disclaimer",
+          annotations: [
+            { labelKey: "restaurant.saleAnnotation.table", value: "4", emphasis: true },
+            { labelKey: "restaurant.saleAnnotation.check", value: "2 de 3", emphasis: false },
+          ],
+        },
+        tr,
+      ),
+    );
+
+    expect(papel).toContain("restaurant.checkTicket.title");
+    expect(papel).toContain("restaurant.checkTicket.disclaimer");
+    expect(papel).not.toContain("ticket.quoteMark");
+    expect(papel).not.toContain("ticket.quoteDisclaimer");
+    // Las anotaciones del módulo se pintan como en la venta: la mesa en grande.
+    expect(papel).toContain("RESTAURANT.SALEANNOTATION.TABLE 4");
+    expect(papel).toContain("2 de 3");
+  });
+
+  it("en la venta, titleKey y disclaimerKey no pintan nada: el papel de la venta no cambia", () => {
+    const venta: TicketInput = {
+      ...base,
+      kind: "sale",
+      folio: "VTA-000031",
+      paymentMethod: "cash",
+    };
+    expect(
+      textos(
+        buildTicketDefinition(
+          { ...venta, titleKey: "restaurant.checkTicket.title", disclaimerKey: "x.y" },
+          tr,
+        ),
+      ),
+    ).toBe(textos(buildTicketDefinition(venta, tr)));
+  });
+
+  const textos = (def: unknown): string => JSON.stringify(def);
+});

@@ -36,5 +36,9 @@
     "table": "Table",
     "check": "Bill",
     "checkOf": "{n} of {m}"
+  },
+  "checkTicket": {
+    "title": "*** BILL ***",
+    "disclaimer": "Estimated total at today's prices. The final amount is the one on the sales receipt."
   }
 }

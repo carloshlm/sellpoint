@@ -1,13 +1,9 @@
 import { ConflictException, Injectable, type OnModuleInit } from "@nestjs/common";
-import {
-  FOLIO_PREFIX_SETS,
-  type Locale,
-  type SaleAnnotation,
-  SUPPORTED_LOCALES,
-} from "@sellpoint/shared";
+import { FOLIO_PREFIX_SETS, type Locale, type SaleAnnotation } from "@sellpoint/shared";
 import { I18nService } from "nestjs-i18n";
 import { AuditService } from "../audit/audit.service";
 import { type SaleHook, type SaleHookContext, SaleHooksRegistry } from "../pos/sale-hooks";
+import { TABLE_LABEL_KEY, tableAnnotationValue } from "./table-label";
 
 /** Lo que el gancho sabe de la cuenta a pagar que la venta cobró. */
 interface CuentaCobrada {
@@ -137,8 +133,8 @@ export class RestaurantSaleHook implements SaleHook, OnModuleInit {
     const anotaciones: SaleAnnotation[] = [
       {
         sourceModule: this.sourceModule,
-        labelKey: "restaurant.saleAnnotation.table",
-        value: this.nombreDeMesa(cobrada.table_name),
+        labelKey: TABLE_LABEL_KEY,
+        value: tableAnnotationValue(cobrada.table_name, this.i18n),
         emphasis: true,
       },
     ];
@@ -155,31 +151,6 @@ export class RestaurantSaleHook implements SaleHook, OnModuleInit {
       });
     }
     return anotaciones;
-  }
-
-  /**
-   * El nombre de la mesa como va en el ticket, tras la etiqueta «Mesa». La
-   * etiqueta se traduce al imprimir y casi todas las mesas se llaman «Mesa 4»
-   * (el prefijo del alta en serie): sin quitarle esa palabra, el papel diría
-   * «MESA MESA 4». Se quita solo si es la etiqueta en algún idioma y queda
-   * algo después; «Terraza» queda «Terraza».
-   */
-  private nombreDeMesa(nombre: string): string {
-    const limpio = nombre.trim();
-    for (const lang of SUPPORTED_LOCALES) {
-      const etiqueta = (
-        this.i18n.translate("restaurant.saleAnnotation.table", { lang }) as string
-      ).trim();
-      const prefijo = `${etiqueta} `;
-      if (
-        etiqueta !== "" &&
-        limpio.length > prefijo.length &&
-        limpio.slice(0, prefijo.length).toLocaleLowerCase(lang) === prefijo.toLocaleLowerCase(lang)
-      ) {
-        return limpio.slice(prefijo.length).trim();
-      }
-    }
-    return limpio;
   }
 }
 

@@ -36,5 +36,9 @@
     "table": "Mesa",
     "check": "Cuenta",
     "checkOf": "{n} de {m}"
+  },
+  "checkTicket": {
+    "title": "*** CUENTA ***",
+    "disclaimer": "Total estimado con los precios de hoy. El importe final es el del ticket de venta."
   }
 }
