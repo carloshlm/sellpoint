@@ -35,7 +35,11 @@ import {
   useSaleChannels,
   useUpdateSaleChannel,
 } from "@/lib/pos/hooks";
-import { type SuggestedChannel, suggestedChannels } from "@/lib/pos/suggested-channels";
+import {
+  type SuggestedChannel,
+  suggestedChannels,
+  untakenSuggestions,
+} from "@/lib/pos/suggested-channels";
 import type { AuthUser } from "@/stores/auth.store";
 
 /**
@@ -133,7 +137,7 @@ export function SaleChannelsSettings({ user }: { user: AuthUser }) {
               <SaleChannelForm
                 key={editing?.id ?? "create"}
                 channel={editing ?? undefined}
-                taken={rows.map((c) => c.name)}
+                taken={rows}
                 country={user.tenant.country}
                 onDone={(saved) => {
                   cerrarForm();
@@ -249,7 +253,7 @@ function SaleChannelForm({
   onError,
 }: {
   channel?: SaleChannel;
-  taken: readonly string[];
+  taken: readonly Pick<SaleChannel, "name" | "kind">[];
   country: string | null;
   onDone: (saved: SaleChannel) => void;
   onCancel: () => void;
@@ -267,13 +271,10 @@ function SaleChannelForm({
   const [isActive, setIsActive] = useState(channel?.isActive ?? true);
   const [nameError, setNameError] = useState<string | undefined>(undefined);
 
-  const yaUsados = new Set(taken.map((n) => n.trim().toLocaleLowerCase()));
+  // Las que el negocio ya tiene no se ofrecen: un genérico por su tipo, una
+  // aplicación de reparto por su nombre (`untakenSuggestions`).
   const sugerencias =
-    channel === undefined
-      ? suggestedChannels(country, t).filter(
-          (s) => !yaUsados.has(s.name.trim().toLocaleLowerCase()),
-        )
-      : [];
+    channel === undefined ? untakenSuggestions(suggestedChannels(country, t), taken) : [];
   const usar = (s: SuggestedChannel) => {
     setName(s.name);
     setKind(s.kind);

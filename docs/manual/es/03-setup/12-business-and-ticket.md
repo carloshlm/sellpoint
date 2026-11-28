@@ -107,7 +107,10 @@ canal, la caja cobra igual que siempre y no te pide nada nuevo.
 
 Para dar de alta uno, presiona **Agregar canal**. Arriba del formulario salen
 **Sugerencias**: los canales de siempre y las aplicaciones de reparto de tu
-país. Presiona una y el formulario se llena solo; si no, captúralo tú:
+país. Las que ya tienes no salen: un canal de siempre, como **Mostrador**, deja
+de sugerirse en cuanto tienes uno de su tipo, aunque lo hayas llamado distinto;
+una aplicación, en cuanto tienes una con su nombre. Presiona una y el
+formulario se llena solo; si no, captúralo tú:
 
 1. **Nombre.** Así lo verá quien cobra, por ejemplo «Para llevar» o «Uber
    Eats». Hasta 40 caracteres, y no puede repetirse.

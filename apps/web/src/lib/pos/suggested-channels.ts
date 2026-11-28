@@ -58,3 +58,29 @@ export function suggestedChannels(
     })),
   ];
 }
+
+const comparable = (name: string) => name.trim().toLocaleLowerCase();
+
+/**
+ * Las sugerencias que el negocio todavía no tiene (Carlos, 2026-11-28).
+ *
+ * Un GENÉRICO (mostrador, en mesa, para llevar, a domicilio) se oculta en
+ * cuanto hay un canal de su TIPO, se llame como se llame: comparar por nombre
+ * fallaba con la pantalla en otro idioma («Counter» con «Mostrador» ya dado
+ * de alta). Una APLICACIÓN de reparto se oculta por su nombre: todas
+ * comparten el tipo «Aplicación de reparto», y tener Uber Eats no quita
+ * sugerir Rappi. Un canal con el mismo nombre también la oculta, sea del tipo
+ * que sea.
+ */
+export function untakenSuggestions(
+  suggestions: readonly SuggestedChannel[],
+  existing: readonly { name: string; kind: SaleChannelKind }[],
+): SuggestedChannel[] {
+  const nombres = new Set(existing.map((channel) => comparable(channel.name)));
+  const tipos = new Set(existing.map((channel) => channel.kind));
+  return suggestions.filter(
+    (suggestion) =>
+      !nombres.has(comparable(suggestion.name)) &&
+      (suggestion.kind === "delivery_app" || !tipos.has(suggestion.kind)),
+  );
+}

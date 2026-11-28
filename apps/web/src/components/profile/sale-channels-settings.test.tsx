@@ -143,6 +143,25 @@ describe("Canales de venta en Mi perfil (F10-CHANNEL-08)", () => {
     expect(within(form).getByLabelText("Método de pago por omisión")).toHaveValue("transfer");
   });
 
+  it("una sugerencia genérica se oculta por su TIPO, no por su nombre (Carlos, 2026-11-28)", async () => {
+    const u = userEvent.setup();
+    mocked.listSaleChannels.mockResolvedValue([
+      ...catalogo(),
+      canal({ id: "c-3", name: "Barra", kind: "dine_in", isDefault: false, sortOrder: 30 }),
+    ]);
+    renderCard(user(["tenants:manage"]));
+    await screen.findByRole("row", { name: /Barra/ });
+
+    await u.click(screen.getByRole("button", { name: "Agregar canal" }));
+    const sugerencias = within(screen.getByRole("form", { name: "Nuevo canal" })).getByRole(
+      "group",
+      { name: "Sugerencias" },
+    );
+
+    expect(within(sugerencias).queryByRole("button", { name: "En mesa" })).toBeNull();
+    expect(within(sugerencias).getByRole("button", { name: "Para llevar" })).toBeInTheDocument();
+  });
+
   it("sin nombre no se manda nada y se dice por qué", async () => {
     const u = userEvent.setup();
     renderCard(user(["tenants:manage"]));
