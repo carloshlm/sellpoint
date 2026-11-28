@@ -165,6 +165,40 @@ describe("resolveRolePermissionCodes", () => {
     });
   });
 
+  /**
+   * F9-RESTO-03 — tres permisos: `:read` (ver mesas y cuentas), `:manage`
+   * (las mesas y la configuración) y `:attend` (abrir cuentas, pedir y
+   * dividir). Decisión de Carlos del 2026-11-27: el Cajero ATIENDE mesas —a
+   * diferencia del consultorio, aquí quien cobra es quien atiende—, pero no
+   * configura el salón. Cada rol recibe EXACTAMENTE lo suyo.
+   */
+  describe("permisos del Restaurante (F9-RESTO-03)", () => {
+    const RESTAURANTE = ["restaurant:read", "restaurant:manage", "restaurant:attend"];
+    const conRestaurante = [...catalog, ...RESTAURANTE];
+    const delRestaurante = (codes: string[]) =>
+      codes.filter((c) => c.startsWith("restaurant:")).sort();
+
+    it("Admin recibe los tres", () => {
+      const result = resolveRolePermissionCodes(conRestaurante);
+      expect(delRestaurante(result.admin)).toEqual([...RESTAURANTE].sort());
+    });
+
+    it("Manager recibe los tres: configurar las mesas es tarea diaria del encargado", () => {
+      const result = resolveRolePermissionCodes(conRestaurante);
+      expect(delRestaurante(result.manager)).toEqual([...RESTAURANTE].sort());
+    });
+
+    it("el Cajero recibe exactamente :read y :attend, nunca :manage", () => {
+      const result = resolveRolePermissionCodes(conRestaurante);
+      expect(delRestaurante(result.seller)).toEqual(["restaurant:attend", "restaurant:read"]);
+    });
+
+    it("Consulta recibe solo :read", () => {
+      const result = resolveRolePermissionCodes(conRestaurante);
+      expect(delRestaurante(result.viewer)).toEqual(["restaurant:read"]);
+    });
+  });
+
   it("catálogo vacío → todos los roles nacen sin permisos (degradación aceptada)", () => {
     const result = resolveRolePermissionCodes([]);
     for (const role of TENANT_ROLE_KEYS) {

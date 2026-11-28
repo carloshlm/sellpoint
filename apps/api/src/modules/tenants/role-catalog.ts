@@ -102,6 +102,11 @@ export const INITIAL_WAREHOUSE_NAME: Record<"es" | "en", string> = {
 // F9-CLINIC-05: `medical_clinic:attend` NO se excluye a propósito — el médico
 // suele ser Manager. El consultorio que quiera privacidad estricta (la
 // recepcionista sin acceso a expedientes) arma un rol personalizado «Médico».
+// F9-RESTO-03: `restaurant:manage` (dar de alta y acomodar las mesas, el canal
+// de las ventas en mesa) tampoco se excluye: es operación diaria del
+// encargado del salón y no cambia la forma de los datos del negocio. La
+// configuración que sí es del NEGOCIO (`PUT /restaurant/settings`) pide
+// `tenants:manage`, que el Manager ya no tiene.
 const MANAGER_EXCLUDED_CODES = new Set([
   "users:manage",
   "roles:manage",
@@ -121,12 +126,20 @@ const MANAGER_EXCLUDED_CODES = new Set([
 // F4-DB-03 suma `pos:quote` y `pos:view`: el mostrador cotiza (una recepción
 // puede tener SOLO `pos:quote` y cotizar sin poder cobrar — y el médico de F9
 // hereda ese permiso sin caja) y ve su propio historial para reimprimir.
+//
+// F9-RESTO-03 suma `restaurant:read` y `restaurant:attend` (Carlos,
+// 2026-11-27): en un restaurante quien cobra es quien atiende, así que el
+// Cajero abre cuentas, pide y divide. NO `restaurant:manage`: dar de alta o
+// desactivar mesas no es tarea de mostrador. Un rol «Mesero» propio queda
+// pospuesto.
 const POS_SELLER_CODES = new Set([
   "pos:sell",
   "pos:quote",
   "pos:view",
   "products:read",
   "services:read",
+  "restaurant:read",
+  "restaurant:attend",
 ]);
 
 /**

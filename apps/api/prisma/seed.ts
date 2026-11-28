@@ -48,6 +48,23 @@ const PERMISSIONS = [
     module: "suppliers",
     description: "Dar de alta, editar y retirar proveedores",
   },
+  // F9-RESTO-03 — el Restaurante (la migración 20261128130000_f9_resto_permissions
+  // es la fuente en el pipeline).
+  {
+    code: "restaurant:read",
+    module: "restaurant",
+    description: "Ver las mesas y las cuentas del restaurante",
+  },
+  {
+    code: "restaurant:manage",
+    module: "restaurant",
+    description: "Dar de alta y configurar las mesas del restaurante",
+  },
+  {
+    code: "restaurant:attend",
+    module: "restaurant",
+    description: "Atender mesas: abrir cuentas, pedir y dividir la cuenta",
+  },
 ] as const;
 
 type PermissionCode = (typeof PERMISSIONS)[number]["code"];
@@ -64,7 +81,8 @@ const ROLES: Record<TenantRoleKey, readonly PermissionCode[]> = {
   manager: ALL_CODES.filter(
     (c) => c !== "users:manage" && c !== "roles:manage" && c !== "tenants:manage",
   ),
-  seller: ["pos:sell", "products:read"],
+  // F9-RESTO-03: el Cajero atiende mesas (Carlos, 2026-11-27), sin configurarlas.
+  seller: ["pos:sell", "products:read", "restaurant:read", "restaurant:attend"],
   viewer: READ_CODES,
 };
 

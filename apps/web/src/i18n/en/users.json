@@ -116,7 +116,8 @@
         "medical_clinic": "Medical clinic",
         "purchases": "Purchases",
         "expenses": "Expenses",
-        "suppliers": "Suppliers"
+        "suppliers": "Suppliers",
+        "restaurant": "Restaurant"
       },
       "permissions": {
         "users": {
@@ -183,6 +184,11 @@
         "suppliers": {
           "read": "View suppliers",
           "manage": "Manage suppliers"
+        },
+        "restaurant": {
+          "read": "View tables and bills",
+          "manage": "Set up tables",
+          "attend": "Serve tables"
         }
       }
     }

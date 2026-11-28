@@ -60,6 +60,7 @@ puede cambiar el nombre y siguen siendo los mismos roles: la columna
 - Quien tiene **Administrar usuarios** y **Administrar roles**, como el
   **Administrador**, ve todas las sucursales aunque tenga un alcance marcado
   (capítulo 32).
-- La lista también muestra permisos de **Recepción** y **Consultorio médico**:
-  son de módulos hechos a la medida para algunos negocios y no los cubre este
-  manual.
+- La lista también muestra permisos de **Recepción** y **Consultorio médico**,
+  módulos hechos a la medida para algunos negocios, y de **Restaurante**
+  (**Ver mesas y cuentas**, **Configurar mesas** y **Atender mesas**): este
+  manual no los cubre.
