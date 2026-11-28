@@ -112,3 +112,22 @@ export function businessTypeHasTrait(
   const withTrait: readonly BusinessType[] = BUSINESS_TYPE_TRAITS[trait];
   return withTrait.includes(parsed.data);
 }
+
+/**
+ * Lo que la base guarda, leído como tipo: un código de la lista sale tal
+ * cual; `null`, `undefined` o un código que ya no existe salen como «sin
+ * tipo» (`null`). Quien necesite avisar del valor raro lo hace aparte.
+ */
+export function toBusinessType(value: unknown): BusinessType | null {
+  const parsed = businessTypeSchema.safeParse(value);
+  return parsed.success ? parsed.data : null;
+}
+
+/**
+ * F10-BIZTYPE-04 — el filtro «sin tipo» del backoffice (`?businessType=none`).
+ * No es un código de la lista: es la ausencia de uno, como `none` en el
+ * estado de la suscripción.
+ */
+export const NO_BUSINESS_TYPE = "none" as const;
+export const businessTypeFilterSchema = z.union([businessTypeSchema, z.literal(NO_BUSINESS_TYPE)]);
+export type BusinessTypeFilter = z.infer<typeof businessTypeFilterSchema>;

@@ -1,4 +1,4 @@
-import type { ModuleKey } from "@sellpoint/shared";
+import type { BusinessType, ModuleKey } from "@sellpoint/shared";
 import { api } from "@/lib/api";
 import type { UserDetail } from "@/lib/rbac/api";
 
@@ -10,6 +10,8 @@ export interface TenantOverview {
     currency: string;
     timezone: string;
     onboarded: boolean;
+    /** F10-BIZTYPE-04 — el tipo de negocio, o null si no lo ha elegido. */
+    businessType: BusinessType | null;
   };
   users: { active: number; invited: number; suspended: number };
   counts: { products: number; services: number; subcatalogs: number; warehouses: number };

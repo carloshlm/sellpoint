@@ -141,6 +141,69 @@ describe("AdminBillingService", () => {
   });
 
   /**
+   * F10-BIZTYPE-04 — el tipo de negocio va en cada fila y la lista se filtra
+   * por él (`?businessType=`), con «sin tipo» (`none`) para los que no lo han
+   * elegido. Sirve para saber a quién ofrecerle un módulo.
+   */
+  describe("el tipo de negocio en la lista (F10-BIZTYPE-04)", () => {
+    const negocio = (id: string, name: string, businessType: string | null) => ({
+      id,
+      name,
+      country: "MX",
+      currency: "MXN",
+      timezone: "UTC",
+      createdAt: new Date(),
+      suspendedAt: null,
+      businessType,
+    });
+
+    it("sin filtro: lee todos los negocios y cada fila trae su tipo (lo desconocido, sin tipo)", async () => {
+      prisma.tenant.findMany.mockResolvedValue([
+        negocio(TENANT_A, "Fonda", "restaurant"),
+        negocio(TENANT_B, "Viejo", "taqueria"),
+      ]);
+
+      const lista = await service.listTenants();
+
+      const consulta = prisma.tenant.findMany.mock.calls[0]?.[0] as { where?: unknown };
+      expect(consulta.where).toBeUndefined();
+      expect(lista.tenants.map((t) => [t.tenantName, t.businessType])).toEqual([
+        ["Fonda", "restaurant"],
+        ["Viejo", null],
+      ]);
+    });
+
+    it("por un tipo: la consulta pide solo ese código", async () => {
+      prisma.tenant.findMany.mockResolvedValue([negocio(TENANT_A, "Café Sol", "cafe")]);
+
+      const lista = await service.listTenants({ businessType: "cafe" });
+
+      expect(prisma.tenant.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({ where: { businessType: "cafe" } }),
+      );
+      expect(lista.tenants.map((t) => t.businessType)).toEqual(["cafe"]);
+    });
+
+    it("«sin tipo»: los que no lo eligieron y los que guardan un código que ya no existe", async () => {
+      prisma.tenant.findMany.mockResolvedValue([negocio(TENANT_B, "Viejo", null)]);
+
+      const lista = await service.listTenants({ businessType: "none" });
+
+      expect(prisma.tenant.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: {
+            OR: [
+              { businessType: null },
+              { businessType: { notIn: expect.arrayContaining(["restaurant", "other"]) } },
+            ],
+          },
+        }),
+      );
+      expect(lista.tenants.map((t) => t.businessType)).toEqual([null]);
+    });
+  });
+
+  /**
    * F9-MOD-09 — cada fila trae sus módulos, leídos de `tenant_modules` en UNA
    * query dentro del mismo contexto de billing admin (nunca una por negocio).
    */

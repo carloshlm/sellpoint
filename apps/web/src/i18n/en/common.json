@@ -423,10 +423,14 @@
       "tenants": {
         "title": "Businesses",
         "search": "Search business",
+        "filterBusinessType": "Business type",
+        "allBusinessTypes": "All",
+        "noBusinessType": "No type",
         "loadFailed": "We could not load the business file.",
         "columns": {
           "tenant": "Business",
           "market": "Market",
+          "businessType": "Business type",
           "plan": "Plan",
           "status": "Status",
           "modules": "Modules",
@@ -452,6 +456,7 @@
           "plan": "Plan",
           "dueAt": "Due",
           "customPrice": "Agreed price",
+          "businessType": "Business type",
           "modules": "Active modules",
           "noSubscription": "No subscription"
         },
@@ -654,6 +659,20 @@
     },
     "postalCodeInvalid": "Enter a valid postal code for your country, like {{example}}",
     "regionLockedHint": "Change it under Taxes: your sales tax rates come from it."
+  },
+  "businessTypes": {
+    "restaurant": "Restaurant, bar or pub",
+    "cafe": "Café or coffee shop",
+    "bakery": "Bakery",
+    "grocery": "Grocery store",
+    "convenience": "Convenience store",
+    "fresh_food": "Butcher or produce shop",
+    "pharmacy": "Pharmacy",
+    "stationery": "Stationery store",
+    "hardware": "Hardware store",
+    "clothing": "Clothing and shoes",
+    "beauty": "Salon or barbershop",
+    "other": "Other"
   },
   "import": {
     "rowError": "Row {{row}}: {{message}}",

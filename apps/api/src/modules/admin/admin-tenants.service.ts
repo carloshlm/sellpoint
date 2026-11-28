@@ -9,12 +9,14 @@ import {
   UnprocessableEntityException,
 } from "@nestjs/common";
 import {
+  type BusinessType,
   type DeleteTenantInput,
   MODULE_KEYS,
   type ModuleKey,
   type SuspendTenantInput,
   shortName,
   tenantLifecycle,
+  toBusinessType,
 } from "@sellpoint/shared";
 import type Redis from "ioredis";
 import { CLOCK, type ClockPort } from "../../infrastructure/clock/clock.port";
@@ -48,6 +50,8 @@ export interface TenantOverview {
     currency: string;
     timezone: string;
     onboarded: boolean;
+    /** F10-BIZTYPE-04 — el tipo de negocio, o `null` si no lo ha elegido. */
+    businessType: BusinessType | null;
   };
   users: { active: number; invited: number; suspended: number };
   counts: { products: number; services: number; subcatalogs: number; warehouses: number };
@@ -95,6 +99,7 @@ export class AdminTenantsService {
         currency: true,
         timezone: true,
         onboarded: true,
+        businessType: true,
         suspendedAt: true,
         suspendedById: true,
         suspendedReason: true,
@@ -103,7 +108,8 @@ export class AdminTenantsService {
     if (!fila) {
       throw new NotFoundException({ message: "billing.tenant_not_found" });
     }
-    const { suspendedAt, suspendedById, suspendedReason, ...tenant } = fila;
+    const { suspendedAt, suspendedById, suspendedReason, businessType, ...datos } = fila;
+    const tenant = { ...datos, businessType: toBusinessType(businessType) };
     const lifecycle = await this.lifecycleDe(
       { id: tenantId, country: fila.country, suspendedAt, suspendedById, suspendedReason },
       viewer,

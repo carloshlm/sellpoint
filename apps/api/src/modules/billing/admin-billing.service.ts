@@ -1,12 +1,17 @@
 import { Injectable, NotFoundException } from "@nestjs/common";
 import {
+  BUSINESS_TYPES,
+  type BusinessType,
+  type BusinessTypeFilter,
   computeChargeAmount,
   MODULE_KEYS,
   type ModuleKey,
+  NO_BUSINESS_TYPE,
   type PlanFeatures,
   planFeaturesSchema,
   resolveMarket,
   scaledInteger,
+  toBusinessType,
 } from "@sellpoint/shared";
 import { PrismaService } from "../../infrastructure/prisma/prisma.service";
 
@@ -44,6 +49,26 @@ export interface AdminTenantRow {
   lastPaymentAt: Date | null;
   /** F9-MOD-09 — los módulos avanzados activos (solo claves del catálogo). */
   modules: ModuleKey[];
+  /**
+   * F10-BIZTYPE-04 — el tipo de negocio, o `null` si no lo ha elegido (un
+   * código guardado que ya no existe también sale como `null`).
+   */
+  businessType: BusinessType | null;
+}
+
+/**
+ * F10-BIZTYPE-04 — el filtro de la lista: un código de la lista general o
+ * «sin tipo» (`none`), que junta a los que no lo eligieron y a los que guardan
+ * un código que ya no existe (los dos se leen como «sin tipo»).
+ */
+function whereBusinessType(filter: BusinessTypeFilter | undefined) {
+  if (filter === undefined) return undefined;
+  if (filter === NO_BUSINESS_TYPE) {
+    return {
+      OR: [{ businessType: null }, { businessType: { notIn: [...BUSINESS_TYPES] } }],
+    };
+  }
+  return { businessType: filter };
 }
 
 export interface UpdatePlanInput {
@@ -81,7 +106,7 @@ function centsToText(cents: number): string {
 export class AdminBillingService {
   constructor(private readonly prisma: PrismaService) {}
 
-  async listTenants() {
+  async listTenants(filter: { businessType?: BusinessTypeFilter } = {}) {
     const { subs, pagosVigentes, modulos } = await this.prisma.withBillingAdminContext(
       async (tx) => {
         const subs = await tx.tenantSubscription.findMany({
@@ -126,6 +151,7 @@ export class AdminBillingService {
     // EXACTAMENTE a los que hay que cobrarles: 8 de 10 en producción
     // (Carlos, 2026-08-29).
     const tenants = await this.prisma.tenant.findMany({
+      where: whereBusinessType(filter.businessType),
       select: {
         id: true,
         name: true,
@@ -134,6 +160,7 @@ export class AdminBillingService {
         timezone: true,
         createdAt: true,
         suspendedAt: true,
+        businessType: true,
       },
       orderBy: { createdAt: "asc" },
     });
@@ -171,6 +198,7 @@ export class AdminBillingService {
         dueAt: sub?.dueAt ?? null,
         lastPaymentAt: sub?.payments[0]?.paidAt ?? null,
         modules: modulosPorTenant.get(tenant.id) ?? [],
+        businessType: toBusinessType(tenant.businessType),
       };
     });
 

@@ -2,9 +2,12 @@ import { describe, expect, it } from "vitest";
 import {
   BUSINESS_TYPES,
   BUSINESS_TYPES_BY_COUNTRY,
+  businessTypeFilterSchema,
   businessTypeHasTrait,
   businessTypeSchema,
   businessTypesFor,
+  NO_BUSINESS_TYPE,
+  toBusinessType,
 } from "./business-types";
 
 /**
@@ -112,5 +115,20 @@ describe("tipos de negocio (F10-BIZTYPE-01)", () => {
     expect(businessTypeHasTrait(undefined, "tableService")).toBe(false);
     expect(businessTypeHasTrait("bar", "tableService")).toBe(false);
     expect(businessTypeHasTrait("", "tableService")).toBe(false);
+  });
+
+  it("toBusinessType lee lo guardado: un código de la lista sale tal cual; lo demás, sin tipo", () => {
+    expect(toBusinessType("cafe")).toBe("cafe");
+    expect(toBusinessType(null)).toBeNull();
+    expect(toBusinessType(undefined)).toBeNull();
+    expect(toBusinessType("taqueria")).toBeNull();
+  });
+
+  it("el filtro del backoffice acepta un código o «sin tipo», y nada más (F10-BIZTYPE-04)", () => {
+    expect(NO_BUSINESS_TYPE).toBe("none");
+    expect(BUSINESS_TYPES).not.toContain(NO_BUSINESS_TYPE);
+    expect(businessTypeFilterSchema.parse("pharmacy")).toBe("pharmacy");
+    expect(businessTypeFilterSchema.parse("none")).toBe("none");
+    expect(businessTypeFilterSchema.safeParse("taqueria").success).toBe(false);
   });
 });

@@ -1,7 +1,9 @@
+import { BUSINESS_TYPES, type BusinessTypeFilter, NO_BUSINESS_TYPE } from "@sellpoint/shared";
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, Link, Navigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
+import { businessTypeLabelKey } from "@/business-types/labels";
 import { OnboardingGate } from "@/components/auth/onboarding-gate";
 import { ProtectedRoute } from "@/components/auth/protected-route";
 import { AppLayout } from "@/components/layout/app-layout";
@@ -32,6 +34,11 @@ export const Route = createFileRoute("/admin/tenants/")({
  * Se ve como los demás listados (Carlos, 2026-10-22, «como el catálogo de
  * productos»): título de página, el buscador y la tabla directa. Antes era una
  * tarjeta con su título chico y otra tabla adentro, con filas de 4 px.
+ *
+ * F10-BIZTYPE-04: la columna y el filtro del tipo de negocio, para saber a
+ * quién ofrecerle un módulo. La lista ya está completa en memoria, así que el
+ * filtro corre aquí, como el buscador; «Sin tipo» junta a los que no lo
+ * eligieron (el API ya lee como `null` un código que no existe).
  */
 function TenantsPage() {
   return (
@@ -50,6 +57,7 @@ function TenantsContent() {
   const user = useAuthStore((state) => state.user);
   const locale = i18n.language === "en" ? "en" : "es";
   const [busqueda, setBusqueda] = useState("");
+  const [tipo, setTipo] = useState<BusinessTypeFilter | "">("");
   const { data } = useQuery({
     queryKey: ["admin", "billing", "tenants"],
     queryFn: getAdminTenants,
@@ -63,7 +71,9 @@ function TenantsContent() {
 
   const texto = busqueda.trim().toLowerCase();
   const filas = (data?.tenants ?? []).filter(
-    (fila) => texto === "" || fila.tenantName.toLowerCase().includes(texto),
+    (fila) =>
+      (texto === "" || fila.tenantName.toLowerCase().includes(texto)) &&
+      (tipo === "" || (fila.businessType ?? NO_BUSINESS_TYPE) === tipo),
   );
 
   return (
@@ -80,12 +90,30 @@ function TenantsContent() {
             onChange={(event) => setBusqueda(event.target.value)}
           />
         </div>
+        <div className="flex flex-col gap-1 text-sm">
+          <Label htmlFor="tenant-business-type">{k("filterBusinessType")}</Label>
+          <select
+            id="tenant-business-type"
+            value={tipo}
+            onChange={(event) => setTipo(event.target.value as BusinessTypeFilter | "")}
+            className="h-9 rounded-md border border-input bg-background px-3 text-sm"
+          >
+            <option value="">{k("allBusinessTypes")}</option>
+            <option value={NO_BUSINESS_TYPE}>{k("noBusinessType")}</option>
+            {BUSINESS_TYPES.map((code) => (
+              <option key={code} value={code}>
+                {t(businessTypeLabelKey(code))}
+              </option>
+            ))}
+          </select>
+        </div>
       </div>
       <Table>
         <TableHeader>
           <TableRow>
             <TableHead>{k("columns.tenant")}</TableHead>
             <TableHead>{k("columns.market")}</TableHead>
+            <TableHead>{k("columns.businessType")}</TableHead>
             <TableHead>{k("columns.plan")}</TableHead>
             <TableHead>{k("columns.status")}</TableHead>
             <TableHead>{k("columns.modules")}</TableHead>
@@ -111,6 +139,11 @@ function TenantsContent() {
               </TableCell>
               <TableCell>
                 {fila.country ?? "—"} · {fila.currency}
+              </TableCell>
+              <TableCell>
+                {fila.businessType === null
+                  ? k("noBusinessType")
+                  : t(businessTypeLabelKey(fila.businessType))}
               </TableCell>
               <TableCell>{fila.planName}</TableCell>
               <TableCell className="whitespace-nowrap">

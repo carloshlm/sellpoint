@@ -1,4 +1,5 @@
 import { useTranslation } from "react-i18next";
+import { businessTypeLabelKey } from "@/business-types/labels";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import type { TenantOverview } from "@/lib/admin/api";
@@ -72,6 +73,14 @@ export function TenantOverviewTab({ overview }: { overview: TenantOverview }) {
                 {overview.subscription.customPrice
                   ? `${overview.subscription.customPrice} ${overview.tenant.currency}`
                   : "—"}
+              </dd>
+            </div>
+            <div className="sm:col-span-3">
+              <dt className="text-muted-foreground text-xs">{k("businessType")}</dt>
+              <dd className="text-sm">
+                {overview.tenant.businessType === null
+                  ? t("common.billing.admin.tenants.noBusinessType")
+                  : t(businessTypeLabelKey(overview.tenant.businessType))}
               </dd>
             </div>
             <div className="sm:col-span-3">

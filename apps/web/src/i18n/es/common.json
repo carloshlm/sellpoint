@@ -423,10 +423,14 @@
       "tenants": {
         "title": "Negocios",
         "search": "Buscar negocio",
+        "filterBusinessType": "Tipo de negocio",
+        "allBusinessTypes": "Todos",
+        "noBusinessType": "Sin tipo",
         "loadFailed": "No pudimos cargar el expediente.",
         "columns": {
           "tenant": "Negocio",
           "market": "Mercado",
+          "businessType": "Tipo de negocio",
           "plan": "Plan",
           "status": "Estado",
           "modules": "Módulos",
@@ -452,6 +456,7 @@
           "plan": "Plan",
           "dueAt": "Vence",
           "customPrice": "Precio pactado",
+          "businessType": "Tipo de negocio",
           "modules": "Módulos activos",
           "noSubscription": "Sin suscripción"
         },
@@ -654,6 +659,20 @@
     },
     "postalCodeInvalid": "Escribe un código postal válido para tu país, como {{example}}",
     "regionLockedHint": "Se cambia en Impuestos: de ahí salen tus tasas de venta."
+  },
+  "businessTypes": {
+    "restaurant": "Restaurante, bar o fonda",
+    "cafe": "Cafetería",
+    "bakery": "Panadería o pastelería",
+    "grocery": "Tienda de abarrotes",
+    "convenience": "Minisúper",
+    "fresh_food": "Carnicería, pollería o frutería",
+    "pharmacy": "Farmacia",
+    "stationery": "Papelería",
+    "hardware": "Ferretería",
+    "clothing": "Ropa y calzado",
+    "beauty": "Estética o barbería",
+    "other": "Otro"
   },
   "import": {
     "rowError": "Fila {{row}}: {{message}}",

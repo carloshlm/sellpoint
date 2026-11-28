@@ -118,6 +118,7 @@ const overview: adminApi.TenantOverview = {
     currency: "MXN",
     timezone: "America/Mexico_City",
     onboarded: true,
+    businessType: "restaurant",
   },
   users: { active: 3, invited: 1, suspended: 0 },
   counts: { products: 120, services: 7, subcatalogs: 4, warehouses: 2 },
@@ -159,6 +160,7 @@ beforeEach(() => {
         modules: ["reception"],
         charges: [],
         suspendedAt: null,
+        businessType: "restaurant",
       },
       {
         tenantId: "t2",
@@ -176,6 +178,7 @@ beforeEach(() => {
         charges: [],
         // Desactivado el 1 de agosto a las 10:00 en CDMX (15:00 UTC).
         suspendedAt: "2026-08-01T15:00:00.000Z",
+        businessType: null,
       },
     ],
     mrrByCurrency: {},
@@ -275,6 +278,60 @@ describe("«Negocios» (F9-ADMIN-06)", () => {
     const router = await renderEn("/admin/tenants", false);
     await waitFor(() => expect(router.state.location.pathname).toBe("/dashboard"));
     expect(screen.queryByRole("link", { name: "Negocios" })).not.toBeInTheDocument();
+  });
+});
+
+/**
+ * F10-BIZTYPE-04 — el tipo de negocio en la lista y en el expediente: sirve
+ * para saber a quién ofrecerle un módulo. El filtro junta «Sin tipo» con los
+ * que no lo han elegido.
+ */
+describe("el tipo de negocio en el backoffice (F10-BIZTYPE-04)", () => {
+  it("sin filtro: cada fila dice su tipo, y la que no lo eligió dice «Sin tipo»", async () => {
+    await renderEn("/admin/tenants");
+    const fonda = await screen.findByTestId("tenant-row-t1");
+    expect(within(fonda).getByText("Restaurante, bar o fonda")).toBeInTheDocument();
+    expect(within(screen.getByTestId("tenant-row-t2")).getByText("Sin tipo")).toBeInTheDocument();
+    expect(screen.getByRole("columnheader", { name: "Tipo de negocio" })).toBeInTheDocument();
+    expect(screen.getByLabelText("Tipo de negocio")).toHaveValue("");
+  });
+
+  it("filtrar por un tipo deja solo los negocios de ese tipo", async () => {
+    await renderEn("/admin/tenants");
+    await screen.findByTestId("tenant-row-t1");
+    const user = userEvent.setup();
+
+    await user.selectOptions(screen.getByLabelText("Tipo de negocio"), "Restaurante, bar o fonda");
+
+    expect(screen.getByTestId("tenant-row-t1")).toBeInTheDocument();
+    expect(screen.queryByTestId("tenant-row-t2")).not.toBeInTheDocument();
+  });
+
+  it("filtrar por «Sin tipo» deja solo los que no lo han elegido", async () => {
+    await renderEn("/admin/tenants");
+    await screen.findByTestId("tenant-row-t1");
+    const user = userEvent.setup();
+
+    await user.selectOptions(screen.getByLabelText("Tipo de negocio"), "Sin tipo");
+
+    expect(screen.getByTestId("tenant-row-t2")).toBeInTheDocument();
+    expect(screen.queryByTestId("tenant-row-t1")).not.toBeInTheDocument();
+  });
+
+  it("el Resumen del expediente dice el tipo de negocio", async () => {
+    await renderEn("/admin/tenants/t1?tab=overview");
+    const resumen = await screen.findByTestId("tenant-overview");
+    expect(within(resumen).getByText("Restaurante, bar o fonda")).toBeInTheDocument();
+  });
+
+  it("el Resumen de un negocio sin tipo dice «Sin tipo»", async () => {
+    mockedOverview.mockResolvedValue({
+      ...overview,
+      tenant: { ...overview.tenant, businessType: null },
+    });
+    await renderEn("/admin/tenants/t1?tab=overview");
+    const resumen = await screen.findByTestId("tenant-overview");
+    expect(within(resumen).getByText("Sin tipo")).toBeInTheDocument();
   });
 });
 

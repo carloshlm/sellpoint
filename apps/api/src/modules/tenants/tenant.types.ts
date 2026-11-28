@@ -1,11 +1,11 @@
 import { Logger } from "@nestjs/common";
 import {
   type BusinessType,
-  businessTypeSchema,
   type FolioLanguage,
   folioLanguageForCountry,
   isFolioLanguage,
   type TaxMode,
+  toBusinessType,
 } from "@sellpoint/shared";
 /**
  * F1-WEB-ONBOARD (design A1): shape de tenant compartido entre `GET /me`
@@ -160,9 +160,8 @@ const logger = new Logger("TenantBlock");
  * aviso, en lugar de reventar el login o `GET /me`.
  */
 function readBusinessType(value: string | null | undefined, tenantId: string): BusinessType | null {
-  if (value == null) return null;
-  const parsed = businessTypeSchema.safeParse(value);
-  if (parsed.success) return parsed.data;
+  const type = toBusinessType(value);
+  if (type !== null || value == null) return type;
   logger.warn(
     `tipo de negocio desconocido «${value}» en el negocio ${tenantId}: se lee como sin tipo`,
   );

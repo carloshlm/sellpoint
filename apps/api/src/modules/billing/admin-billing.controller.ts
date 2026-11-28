@@ -9,7 +9,12 @@ import {
   Query,
   UseGuards,
 } from "@nestjs/common";
-import { type ModuleKey, moduleKeySchema } from "@sellpoint/shared";
+import {
+  type BusinessTypeFilter,
+  businessTypeFilterSchema,
+  type ModuleKey,
+  moduleKeySchema,
+} from "@sellpoint/shared";
 import { UuidParam } from "../../common/http/uuid-param.decorator";
 import { ZodValidationPipe } from "../../common/pipes/zod-validation.pipe";
 import { CurrentUser } from "../auth/decorators/current-user.decorator";
@@ -58,9 +63,16 @@ export class AdminBillingController {
     private readonly tenantModules: TenantModulesService,
   ) {}
 
+  /** F10-BIZTYPE-04: `?businessType=<código>` o `?businessType=none` («sin tipo»). */
   @Get("tenants")
-  listTenants() {
-    return this.adminBilling.listTenants();
+  listTenants(
+    @Query(
+      "businessType",
+      new ZodValidationPipe(businessTypeFilterSchema.optional(), "billing.invalid_body"),
+    )
+    businessType: BusinessTypeFilter | undefined,
+  ) {
+    return this.adminBilling.listTenants({ businessType });
   }
 
   @Get("tenants/:tenantId")

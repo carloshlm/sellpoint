@@ -89,6 +89,7 @@ describe("AdminTenantsService (F9-ADMIN-02)", () => {
       currency: "MXN",
       timezone: "America/Mexico_City",
       onboarded: true,
+      businessType: null,
     });
     expect(resumen.users).toEqual({ active: 3, invited: 1, suspended: 2 });
     expect(resumen.counts).toEqual({ products: 120, services: 7, subcatalogs: 4, warehouses: 2 });
@@ -101,6 +102,28 @@ describe("AdminTenantsService (F9-ADMIN-02)", () => {
       customPrice: null,
     });
     expect(resumen.modules).toEqual(["reception"]);
+  });
+
+  /** F10-BIZTYPE-04 — el expediente dice qué tipo de negocio es (lo desconocido, sin tipo). */
+  it("el resumen trae el tipo de negocio; un código que ya no existe sale como sin tipo", async () => {
+    const fila = {
+      suspendedAt: null,
+      suspendedById: null,
+      suspendedReason: null,
+      name: "Fonda",
+      country: "MX",
+      currency: "MXN",
+      timezone: "America/Mexico_City",
+      onboarded: true,
+    };
+    prisma.tenant.findUnique.mockResolvedValueOnce({ ...fila, businessType: "restaurant" });
+    expect((await service.overview(TENANT, VIEWER)).tenant.businessType).toBe("restaurant");
+    expect(prisma.tenant.findUnique).toHaveBeenCalledWith(
+      expect.objectContaining({ select: expect.objectContaining({ businessType: true }) }),
+    );
+
+    prisma.tenant.findUnique.mockResolvedValueOnce({ ...fila, businessType: "taqueria" });
+    expect((await service.overview(TENANT, VIEWER)).tenant.businessType).toBeNull();
   });
 
   it("los subcatálogos son los catálogos que NO son de sistema; los almacenes, los activos", async () => {
@@ -180,6 +203,7 @@ describe("AdminTenantsService (F9-ADMIN-02)", () => {
       currency: "MXN",
       timezone: "America/Mexico_City",
       onboarded: true,
+      businessType: null,
     });
   });
 

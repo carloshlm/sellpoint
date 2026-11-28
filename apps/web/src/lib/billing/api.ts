@@ -1,4 +1,4 @@
-import type { ModuleKey, PlanFeatures, SubscriptionBlock } from "@sellpoint/shared";
+import type { BusinessType, ModuleKey, PlanFeatures, SubscriptionBlock } from "@sellpoint/shared";
 import { api } from "@/lib/api";
 
 export type { SubscriptionBlock };
@@ -104,6 +104,8 @@ export interface AdminTenants {
     timezone: string;
     /** F9-MOD-09 — los módulos avanzados activos (solo claves del catálogo). */
     modules: ModuleKey[];
+    /** F10-BIZTYPE-04 — el tipo de negocio, o null si no lo ha elegido. */
+    businessType: BusinessType | null;
     /**
      * Lo que pagaría por CADA plan vendible, con su cupón ya aplicado. Por
      * plan y no solo por el vigente: el formulario deja cambiar de plan, y
