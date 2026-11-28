@@ -202,6 +202,7 @@ export class QuotesService {
 
   async list(user: AuthUser, query: ListQuotesQuery) {
     const zona = await this.zonaDelNegocio(user.tenantId);
+    const buscaFolio = query.folio !== undefined && query.folio !== "";
     const where = {
       tenantId: user.tenantId,
       ...(query.status !== undefined && { status: query.status }),
@@ -210,6 +211,10 @@ export class QuotesService {
       ...(query.folio !== undefined && {
         folio: { contains: query.folio, mode: "insensitive" as const },
       }),
+      // F9-RESTO-29: el origen, solo si no se busca un folio. La caja no sabe
+      // qué módulo la emitió; solo si alguno lo hizo.
+      ...(!buscaFolio && query.origin === "direct" && { sourceModule: null }),
+      ...(!buscaFolio && query.origin === "module" && { sourceModule: { not: null } }),
       // El rango son DÍAS del calendario del negocio, mismo contrato que
       // ventas, kardex y documentos. `lt` y no `lte`: el fin de día es el
       // ARRANQUE del siguiente, así no se pierde el último milisegundo.

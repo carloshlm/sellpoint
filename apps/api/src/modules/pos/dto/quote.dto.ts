@@ -64,10 +64,22 @@ export const cancelQuoteSchema = z
 
 export type CancelQuoteDto = z.infer<typeof cancelQuoteSchema>;
 
+/**
+ * F9-RESTO-29 — de dónde salió la cotización. La caja no conoce los módulos:
+ * `direct` es la del mostrador (`source_module` vacío) y `module` la que
+ * emitió cualquier módulo. `all`, todas.
+ */
+export const QUOTE_ORIGINS = ["direct", "module", "all"] as const;
+
 export const listQuotesQuerySchema = z
   .object({
     /** Búsqueda por folio, parcial: el cliente dicta "cero cero uno" por teléfono. */
     folio: z.string().trim().max(32).optional(),
+    /**
+     * Sin él, todas (como antes del filtro). Con un folio escrito se ignora:
+     * quien tiene el papel en la mano no sabe si lo emitió un módulo.
+     */
+    origin: z.enum(QUOTE_ORIGINS).default("all"),
     status: z.enum(["open", "loaded", "canceled"]).optional(),
     /**
      * Días del calendario del NEGOCIO (`YYYY-MM-DD`), no instantes.
