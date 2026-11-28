@@ -76,8 +76,17 @@ export async function removeRestaurantTable(id: string): Promise<RestaurantTable
   return data;
 }
 
-export async function getRestaurantSettings(): Promise<RestaurantSettings> {
-  const { data } = await api.get<RestaurantSettings>("/restaurant/settings");
+/**
+ * F9-RESTO-34 — lo que devuelve `GET /restaurant/settings`: la configuración y
+ * `offered`, si Mi perfil le ofrece la tarjeta «Restaurante» a este negocio (su
+ * tipo atiende en mesa, o el módulo está encendido, o ya tiene mesas dadas de
+ * alta). Opcional en el tipo: si no viene, la tarjeta usa la regla de
+ * F9-RESTO-33 (`restaurantOffered`).
+ */
+export type RestaurantSettingsView = RestaurantSettings & { offered?: boolean };
+
+export async function getRestaurantSettings(): Promise<RestaurantSettingsView> {
+  const { data } = await api.get<RestaurantSettingsView>("/restaurant/settings");
   return data;
 }
 

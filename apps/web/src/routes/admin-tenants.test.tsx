@@ -27,6 +27,7 @@ vi.mock("@/lib/billing/api", async (importOriginal) => ({
   enableModule: vi.fn(),
   disableModule: vi.fn(),
   updateCustomPrice: vi.fn(),
+  switchRestaurant: vi.fn(),
 }));
 vi.mock("@/lib/admin/api", () => ({
   getTenantOverview: vi.fn(),
@@ -74,6 +75,7 @@ const mockedUsers = vi.mocked(adminApi.listTenantUsers);
 const mockedSuspend = vi.mocked(adminApi.suspendTenantUser);
 const mockedEnable = vi.mocked(billingApi.enableModule);
 const mockedCustomPrice = vi.mocked(billingApi.updateCustomPrice);
+const mockedSwitch = vi.mocked(billingApi.switchRestaurant);
 const mockedKpis = vi.mocked(dashboardApi.getDashboardKpis);
 const mockedControl = vi.mocked(dashboardApi.getDashboardControl);
 const mockedSales = vi.mocked(reportsApi.getSalesReport);
@@ -119,6 +121,7 @@ const overview: adminApi.TenantOverview = {
     timezone: "America/Mexico_City",
     onboarded: true,
     businessType: "restaurant",
+    usesRestaurant: false,
   },
   users: { active: 3, invited: 1, suspended: 0 },
   counts: { products: 120, services: 7, subcatalogs: 4, warehouses: 2 },
@@ -575,6 +578,127 @@ describe("el expediente (F9-ADMIN-07..11)", () => {
         "/admin/tenants/t1/reports",
       ),
     );
+  });
+});
+
+/**
+ * F9-RESTO-34 — el backoffice enciende las mesas para un negocio en particular
+ * («si en un futuro una ferretería me pide habilitar cobro por mesa…»). La
+ * fila «Restaurante» gana el interruptor cuando el negocio tiene el módulo,
+ * por plan o por pacto; si su tipo no atiende en mesa, un aviso dice que en
+ * Mi perfil no se le ofrecen. Cambiarlo pide motivo, como las demás acciones.
+ */
+describe("las mesas encendidas desde el backoffice (F9-RESTO-34)", () => {
+  const ferreteria: adminApi.TenantOverview = {
+    ...overview,
+    tenant: { ...overview.tenant, name: "Ferretería Norte", businessType: "hardware" },
+  };
+
+  it("una ferretería en Plus: el interruptor apagado y el aviso; encenderlo pide motivo", async () => {
+    mockedOverview.mockResolvedValue(ferreteria);
+    mockedSwitch.mockResolvedValue({ usesRestaurant: true });
+    await renderEn("/admin/tenants/t1?tab=plan");
+    const user = userEvent.setup();
+    const fila = await screen.findByTestId("module-restaurant");
+    const interruptor = within(fila).getByRole("checkbox", { name: "Encendido para este negocio" });
+    expect(interruptor).not.toBeChecked();
+    expect(fila).toHaveTextContent(
+      "Su tipo de negocio no ofrece mesas en Mi perfil; puedes encenderlas aquí.",
+    );
+
+    await user.click(interruptor);
+
+    // Tocarlo no cambia nada todavía: primero el motivo.
+    const dialogo = screen.getByRole("alertdialog", { name: "Encender las mesas y cuentas" });
+    const encender = within(dialogo).getByRole("button", { name: "Encender" });
+    expect(encender).toBeDisabled();
+    expect(mockedSwitch).not.toHaveBeenCalled();
+    await user.type(within(dialogo).getByLabelText("Motivo del cambio"), "ok");
+    expect(encender).toBeDisabled();
+    await user.type(within(dialogo).getByLabelText("Motivo del cambio"), " por teléfono");
+    await user.click(encender);
+
+    await waitFor(() =>
+      expect(mockedSwitch).toHaveBeenCalledWith("t1", { on: true, reason: "ok por teléfono" }),
+    );
+    expect(
+      await within(fila).findByRole("checkbox", { name: "Encendido para este negocio" }),
+    ).toBeChecked();
+    expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+  });
+
+  it("un restaurante no lleva el aviso, y apagarlo manda on: false", async () => {
+    mockedOverview.mockResolvedValue({
+      ...overview,
+      tenant: { ...overview.tenant, usesRestaurant: true },
+    });
+    mockedSwitch.mockResolvedValue({ usesRestaurant: false });
+    await renderEn("/admin/tenants/t1?tab=plan");
+    const user = userEvent.setup();
+    const fila = await screen.findByTestId("module-restaurant");
+    const interruptor = within(fila).getByRole("checkbox", { name: "Encendido para este negocio" });
+    expect(interruptor).toBeChecked();
+    expect(fila).not.toHaveTextContent("no ofrece mesas");
+
+    await user.click(interruptor);
+    const dialogo = screen.getByRole("alertdialog", { name: "Apagar las mesas y cuentas" });
+    await user.type(within(dialogo).getByLabelText("Motivo del cambio"), "lo pidió la dueña");
+    await user.click(within(dialogo).getByRole("button", { name: "Apagar" }));
+
+    await waitFor(() =>
+      expect(mockedSwitch).toHaveBeenCalledWith("t1", { on: false, reason: "lo pidió la dueña" }),
+    );
+    await waitFor(() => expect(interruptor).not.toBeChecked());
+  });
+
+  it("el rechazo del API se ve dentro del diálogo y el interruptor queda como estaba", async () => {
+    mockedOverview.mockResolvedValue(ferreteria);
+    mockedSwitch.mockRejectedValue(
+      Object.assign(new Error("Este negocio no tiene el módulo Restaurante."), {
+        status: 409,
+        code: "billing.module_not_enabled",
+      }),
+    );
+    await renderEn("/admin/tenants/t1?tab=plan");
+    const user = userEvent.setup();
+    const fila = await screen.findByTestId("module-restaurant");
+    await user.click(within(fila).getByRole("checkbox", { name: "Encendido para este negocio" }));
+    const dialogo = screen.getByRole("alertdialog", { name: "Encender las mesas y cuentas" });
+    await user.type(within(dialogo).getByLabelText("Motivo del cambio"), "prueba");
+    await user.click(within(dialogo).getByRole("button", { name: "Encender" }));
+
+    expect(await within(dialogo).findByRole("alert")).toHaveTextContent(
+      "Este negocio no tiene el módulo Restaurante.",
+    );
+    expect(
+      within(fila).getByRole("checkbox", { name: "Encendido para este negocio" }),
+    ).not.toBeChecked();
+  });
+
+  const enPro: adminApi.TenantOverview = {
+    ...ferreteria,
+    subscription: { ...ferreteria.subscription, planCode: "pro", planName: "Pro" },
+  };
+
+  it("sin el módulo (un Pro sin pacto) no hay interruptor ni aviso", async () => {
+    mockedOverview.mockResolvedValue(enPro);
+    await renderEn("/admin/tenants/t1?tab=plan");
+    const fila = await screen.findByTestId("module-restaurant");
+
+    expect(within(fila).getByRole("button", { name: "Activar" })).toBeInTheDocument();
+    expect(within(fila).queryByRole("checkbox")).not.toBeInTheDocument();
+    expect(fila).not.toHaveTextContent("no ofrece mesas");
+  });
+
+  it("con el módulo pactado, un Pro también tiene el interruptor", async () => {
+    mockedOverview.mockResolvedValue({ ...enPro, modules: ["restaurant"] });
+    await renderEn("/admin/tenants/t1?tab=plan");
+    const fila = await screen.findByTestId("module-restaurant");
+
+    expect(within(fila).getByRole("button", { name: "Desactivar" })).toBeInTheDocument();
+    expect(
+      within(fila).getByRole("checkbox", { name: "Encendido para este negocio" }),
+    ).not.toBeChecked();
   });
 });
 

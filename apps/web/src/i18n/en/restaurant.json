@@ -118,5 +118,17 @@
     "useSeatsHint": "Each item ordered is noted for whom it is: “Person 1”, “To share”.",
     "loadFailed": "We couldn't load the restaurant settings.",
     "saved": "We saved the restaurant settings."
+  },
+  "admin": {
+    "switchLabel": "On for this business",
+    "notOffered": "Their business type doesn't offer tables in My profile; you can turn them on here.",
+    "turnOnTitle": "Turn on tables and tabs",
+    "turnOnBody": "The business will see the Restaurant group in its menu. Who turned it on, when, and why is recorded.",
+    "turnOn": "Turn on",
+    "turnOffTitle": "Turn off tables and tabs",
+    "turnOffBody": "The Restaurant group leaves its menu; no tables or tabs are deleted. Who turned it off, when, and why is recorded.",
+    "turnOff": "Turn off",
+    "reasonLabel": "Reason for the change",
+    "reasonHint": "Between 3 and 500 characters. It stays in the business's record."
   }
 }

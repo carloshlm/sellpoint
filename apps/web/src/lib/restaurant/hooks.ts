@@ -11,6 +11,7 @@ import {
   type RestaurantOrderOpened,
   type RestaurantSettings,
   type RestaurantSettingsUpdate,
+  type RestaurantSettingsView,
   type RestaurantTable,
   type RestaurantTableInput,
   type RestaurantTableRemoval,
@@ -85,7 +86,7 @@ export function useOpenRestaurantOrder() {
 
 /** La configuración del módulo. `enabled` en falso no la pide (sin el módulo, el API responde 402). */
 export function useRestaurantSettings(enabled = true) {
-  return useQuery<RestaurantSettings, ApiError>({
+  return useQuery<RestaurantSettingsView, ApiError>({
     queryKey: SETTINGS_KEY,
     queryFn: () => getRestaurantSettings(),
     enabled,
@@ -96,8 +97,13 @@ export function useUpdateRestaurantSettings() {
   const queryClient = useQueryClient();
   return useMutation<RestaurantSettings, ApiError, RestaurantSettingsUpdate>({
     mutationFn: (input) => updateRestaurantSettings(input),
+    // Se mezcla con lo leído: el `PUT` responde la configuración, y `offered`
+    // (F9-RESTO-34) sale solo de la lectura.
     onSuccess: (settings) => {
-      queryClient.setQueryData(SETTINGS_KEY, settings);
+      queryClient.setQueryData<RestaurantSettingsView>(SETTINGS_KEY, (previo) => ({
+        ...previo,
+        ...settings,
+      }));
     },
   });
 }

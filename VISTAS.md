@@ -2253,6 +2253,16 @@ para «sin tipo», que también junta a los que guardan un código que ya no exi
 **Resumen** del expediente dice el tipo en la tarjeta del plan, encima de los módulos
 activos: sirve para saber a quién ofrecerle un módulo.
 
+**Las mesas de un negocio en particular (F9-RESTO-34, 2026-11-28).** En **Plan y
+módulos**, la fila **Restaurante** de un negocio que tiene el módulo (por su plan o
+pactado) gana la casilla **Encendido para este negocio**: tocarla abre el diálogo del
+motivo (3 a 500 caracteres, como desactivar un negocio) y «Encender» / «Apagar» manda
+`PATCH /admin/billing/tenants/:tenantId/modules/restaurant/switch { on, reason }`
+(responde `{ usesRestaurant }`; 409 `billing.module_not_enabled` sin el módulo, su mensaje
+dentro del diálogo). No mira el tipo de negocio; si el tipo no tiene el rasgo
+`tableService`, la fila avisa «Su tipo de negocio no ofrece mesas en Mi perfil; puedes
+encenderlas aquí». El estado sale de `TenantOverview.tenant.usesRestaurant`.
+
 ## 19. Restaurante — mesas y cuentas
 
 > F9-RESTO (2026-11-28). Módulo DE PLAN (Plus) que nace APAGADO: se enciende en Mi perfil
@@ -2316,7 +2326,7 @@ activos: sirve para saber a quién ofrecerle un módulo.
 
 | Pieza | Qué hace | Regla |
 |---|---|---|
-| **Cuándo existe** | `restaurantOffered(user)` (`lib/restaurant/offer.ts`): el módulo en el plan (o pactado) Y (el tipo tiene el rasgo `tableService` O las mesas ya están encendidas); además `restaurant:read` o `tenants:manage`. | Una función sola porque la regla cambia: F9-RESTO-34 la guiará por `offered` de `GET /restaurant/settings`. Cambiar el tipo a uno sin mesas no apaga nada: encendida, la tarjeta sigue. |
+| **Cuándo existe** | `restaurantOffered(user, offered)` (`lib/restaurant/offer.ts`): el módulo en el plan (o pactado) Y (el tipo tiene el rasgo `tableService` O las mesas ya están encendidas O `offered` de `GET /restaurant/settings`); además `restaurant:read` o `tenants:manage`. | F9-RESTO-34: `offered` suma «ya tiene mesas dadas de alta», así que la ferretería a la que el backoffice se las encendió no pierde la tarjeta si las apaga. Solo se pide cuando la regla del negocio (`offeredByRule`) no la ofrece, con el módulo (sin él, 402) y con `restaurant:read`; mientras carga o si el campo no viene, vale la regla. Cambiar el tipo a uno sin mesas no apaga nada: encendida, la tarjeta sigue. |
 | **Usar mesas y cuentas** | Interruptor que se guarda al tocarlo: `PATCH /tenants/me { usesRestaurant }`. | Si el API lo rechaza, regresa y se dice por qué. Apagarlo no borra mesas ni cuentas. |
 | **Canal de las ventas en mesa** y **Llevar la cuenta por persona** | Solo con el interruptor encendido; el canal sale de los ACTIVOS (`useActiveSaleChannels`). | «Guardar» manda solo lo que cambió (`PUT /restaurant/settings`). Un canal elegido que luego se desactivó se nombra «Un canal desactivado». |
 | **El Cajero** | La ve (tiene `restaurant:read`) sin poder cambiarla. | Sin `tenants:manage`, todo deshabilitado y sin «Guardar». |

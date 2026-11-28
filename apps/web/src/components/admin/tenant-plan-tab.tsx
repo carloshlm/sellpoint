@@ -5,8 +5,9 @@ import {
   type PlanCode,
   planIncludesModule,
 } from "@sellpoint/shared";
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { RestaurantSwitch } from "@/components/admin/restaurant-switch";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -166,21 +167,36 @@ export function TenantPlanTab({ overview }: { overview: TenantOverview; tenantId
             </SuccessNotice>
           )}
           <ul className="divide-y rounded-md border">
-            {MODULE_KEYS.map((key) => (
-              <ModuleRow
-                key={key}
-                moduleKey={key}
-                activo={activos.has(key)}
-                esElUltimo={activos.has(key) && activos.size === 1}
-                incluidoEnPlan={planContratado !== null && planIncludesModule(planContratado, key)}
-                nombreDelPlan={nombreDelPlan}
-                deshabilitado={sinSuscripcion || reason.trim() === ""}
-                customPrice={customPrice.trim()}
-                reason={reason.trim()}
-                onError={(apiError) => setError(apiError.message)}
-                onOk={() => setError(null)}
-              />
-            ))}
+            {MODULE_KEYS.map((key) => {
+              const incluidoEnPlan =
+                planContratado !== null && planIncludesModule(planContratado, key);
+              return (
+                <ModuleRow
+                  key={key}
+                  moduleKey={key}
+                  activo={activos.has(key)}
+                  esElUltimo={activos.has(key) && activos.size === 1}
+                  incluidoEnPlan={incluidoEnPlan}
+                  nombreDelPlan={nombreDelPlan}
+                  deshabilitado={sinSuscripcion || reason.trim() === ""}
+                  customPrice={customPrice.trim()}
+                  reason={reason.trim()}
+                  onError={(apiError) => setError(apiError.message)}
+                  onOk={() => setError(null)}
+                >
+                  {/* F9-RESTO-34 — con el módulo (por plan o por pacto), las
+                      mesas se encienden aquí para este negocio. Sin él no se
+                      ofrece: el API respondería 409. */}
+                  {key === "restaurant" && (incluidoEnPlan || activos.has(key)) && (
+                    <RestaurantSwitch
+                      tenantId={tenantId}
+                      on={overview.tenant.usesRestaurant === true}
+                      businessType={overview.tenant.businessType}
+                    />
+                  )}
+                </ModuleRow>
+              );
+            })}
           </ul>
           <p className="text-muted-foreground text-xs">{k("propagationHint")}</p>
         </CardContent>
@@ -200,6 +216,7 @@ function ModuleRow({
   reason,
   onError,
   onOk,
+  children,
 }: {
   moduleKey: ModuleKey;
   activo: boolean;
@@ -212,6 +229,8 @@ function ModuleRow({
   reason: string;
   onError: (error: ApiError) => void;
   onOk: () => void;
+  /** Lo propio de un módulo, debajo de su fila (las mesas del restaurante). */
+  children?: ReactNode;
 }) {
   const { t } = useTranslation();
   const k = (sufijo: string) => t(`common.billing.admin.tenants.plan.${sufijo}`);
@@ -221,51 +240,54 @@ function ModuleRow({
   const busy = enable.isPending || disable.isPending;
 
   return (
-    <li className="flex items-center justify-between gap-3 p-3" data-testid={`module-${moduleKey}`}>
-      <div className="flex items-center gap-2">
-        <span className="font-medium text-sm">{t(MODULE_NAV[moduleKey].labelKey)}</span>
-        <Badge variant={incluidoEnPlan || activo ? "success" : "default"}>
-          {incluidoEnPlan ? k("included") : activo ? k("enabled") : k("disabled")}
-        </Badge>
-      </div>
-      {incluidoEnPlan ? (
-        <span className="text-muted-foreground text-xs">
-          {t("common.billing.admin.tenants.plan.includedInPlan", { plan: nombreDelPlan })}
-        </span>
-      ) : activo ? (
-        <div className="flex flex-col items-end gap-1">
+    <li className="flex flex-col gap-3 p-3" data-testid={`module-${moduleKey}`}>
+      <div className="flex items-center justify-between gap-3">
+        <div className="flex items-center gap-2">
+          <span className="font-medium text-sm">{t(MODULE_NAV[moduleKey].labelKey)}</span>
+          <Badge variant={incluidoEnPlan || activo ? "success" : "default"}>
+            {incluidoEnPlan ? k("included") : activo ? k("enabled") : k("disabled")}
+          </Badge>
+        </div>
+        {incluidoEnPlan ? (
+          <span className="text-muted-foreground text-xs">
+            {t("common.billing.admin.tenants.plan.includedInPlan", { plan: nombreDelPlan })}
+          </span>
+        ) : activo ? (
+          <div className="flex flex-col items-end gap-1">
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              disabled={deshabilitado || busy}
+              onClick={() => {
+                onOk();
+                disable.mutate({ moduleKey, reason }, { onError });
+              }}
+            >
+              {k("disable")}
+            </Button>
+            {esElUltimo && (
+              <span className="text-muted-foreground text-xs">{k("lastModuleHint")}</span>
+            )}
+          </div>
+        ) : (
           <Button
             type="button"
             size="sm"
-            variant="outline"
             disabled={deshabilitado || busy}
             onClick={() => {
               onOk();
-              disable.mutate({ moduleKey, reason }, { onError });
+              enable.mutate(
+                { moduleKey, reason, ...(customPrice ? { customPrice } : {}) },
+                { onError },
+              );
             }}
           >
-            {k("disable")}
+            {k("enable")}
           </Button>
-          {esElUltimo && (
-            <span className="text-muted-foreground text-xs">{k("lastModuleHint")}</span>
-          )}
-        </div>
-      ) : (
-        <Button
-          type="button"
-          size="sm"
-          disabled={deshabilitado || busy}
-          onClick={() => {
-            onOk();
-            enable.mutate(
-              { moduleKey, reason, ...(customPrice ? { customPrice } : {}) },
-              { onError },
-            );
-          }}
-        >
-          {k("enable")}
-        </Button>
-      )}
+        )}
+      </div>
+      {children}
     </li>
   );
 }

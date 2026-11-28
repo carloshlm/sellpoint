@@ -12,6 +12,11 @@ export interface TenantOverview {
     onboarded: boolean;
     /** F10-BIZTYPE-04 — el tipo de negocio, o null si no lo ha elegido. */
     businessType: BusinessType | null;
+    /**
+     * F9-RESTO-34 — las mesas encendidas para este negocio (`tenants.uses_restaurant`).
+     * Se cambia con `switchRestaurant`, sin mirar el tipo de negocio.
+     */
+    usesRestaurant: boolean;
   };
   users: { active: number; invited: number; suspended: number };
   counts: { products: number; services: number; subcatalogs: number; warehouses: number };

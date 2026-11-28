@@ -11,7 +11,9 @@ sucursal y abres la **cuenta** de cada mesa que se ocupa.
 Viene con el plan Plus y nace apagado. Quien administra el negocio lo enciende
 en **Mi perfil** › **Restaurante** con **Usar mesas y cuentas** (capítulo 12,
 «Datos del negocio y el ticket»): al encenderlo, el menú muestra el grupo
-**Restaurante**. Ahí mismo se elige el canal de las ventas en mesa.
+**Restaurante**. Ahí mismo se elige el canal de las ventas en mesa. Si el tipo
+de tu negocio no atiende en mesas, esa tarjeta no aparece: escríbenos y las
+encendemos para tu negocio.
 
 ## Quién hace qué
 

@@ -169,6 +169,33 @@ export async function disableModule(
   return data;
 }
 
+/**
+ * F9-RESTO-34 — encender o apagar las mesas de UN negocio desde el backoffice
+ * (`PATCH /admin/billing/tenants/:tenantId/modules/restaurant/switch`). El
+ * negocio tiene que tener el módulo, por plan o por pacto: si no, 409
+ * `billing.module_not_enabled`. No mira el tipo de negocio. El motivo es
+ * obligatorio (3 a 500 caracteres) y queda en el rastro con quién y cuándo.
+ */
+export interface RestaurantSwitchInput {
+  on: boolean;
+  reason: string;
+}
+
+export interface RestaurantSwitchResult {
+  usesRestaurant: boolean;
+}
+
+export async function switchRestaurant(
+  tenantId: string,
+  input: RestaurantSwitchInput,
+): Promise<RestaurantSwitchResult> {
+  const { data } = await api.patch<RestaurantSwitchResult>(
+    `/admin/billing/tenants/${tenantId}/modules/restaurant/switch`,
+    input,
+  );
+  return data;
+}
+
 export async function getAdminTenantDetail(tenantId: string): Promise<AdminTenantDetail> {
   const { data } = await api.get<AdminTenantDetail>(`/admin/billing/tenants/${tenantId}`);
   return data;

@@ -5,6 +5,9 @@ import {
   disableModule,
   type EnableModuleInput,
   enableModule,
+  type RestaurantSwitchInput,
+  type RestaurantSwitchResult,
+  switchRestaurant,
   updateCustomPrice,
 } from "@/lib/billing/api";
 import type { UserDetail } from "@/lib/rbac/api";
@@ -73,6 +76,15 @@ export function useDisableModule(tenantId: string) {
   const invalidar = useInvalidateTenant(tenantId);
   return useMutation<ModuleKey[], ApiError, { moduleKey: ModuleKey; reason: string }>({
     mutationFn: ({ moduleKey, reason }) => disableModule(tenantId, moduleKey, reason),
+    onSuccess: invalidar,
+  });
+}
+
+/** F9-RESTO-34 — las mesas encendidas o apagadas para este negocio, con motivo. */
+export function useSwitchRestaurant(tenantId: string) {
+  const invalidar = useInvalidateTenant(tenantId);
+  return useMutation<RestaurantSwitchResult, ApiError, RestaurantSwitchInput>({
+    mutationFn: (input) => switchRestaurant(tenantId, input),
     onSuccess: invalidar,
   });
 }

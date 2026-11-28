@@ -212,11 +212,18 @@ describe("La tarjeta «Restaurante» en Mi perfil (F9-RESTO-27)", () => {
  * sin mesas no apaga nada: mientras esté encendido, la tarjeta sigue ahí.
  */
 describe("A quién se le ofrece la tarjeta «Restaurante» (F9-RESTO-33)", () => {
-  it("una farmacia en Plus con las mesas apagadas no la ve ni pide nada", () => {
+  // F9-RESTO-34: ya no «ni pide nada»: a quien la regla no se la ofrece, se le
+  // pregunta al API si ya tiene mesas (`offered`).
+  it("una farmacia en Plus con las mesas apagadas y sin mesas no la ve", async () => {
+    mocked.getRestaurantSettings.mockResolvedValue({
+      useSeats: true,
+      dineInChannelId: null,
+      offered: false,
+    });
     const { container } = renderCard(usuario({ permissions: DUENA, businessType: "pharmacy" }));
 
+    await waitFor(() => expect(mocked.getRestaurantSettings).toHaveBeenCalledTimes(1));
     expect(container).toBeEmptyDOMElement();
-    expect(mocked.getRestaurantSettings).not.toHaveBeenCalled();
   });
 
   it("una cafetería con las mesas apagadas ve solo el interruptor", () => {
@@ -237,5 +244,51 @@ describe("A quién se le ofrece la tarjeta «Restaurante» (F9-RESTO-33)", () =>
     const { container } = renderCard(usuario({ permissions: DUENA, businessType: null }));
 
     expect(container).toBeEmptyDOMElement();
+  });
+});
+
+/**
+ * F9-RESTO-34 — para que el dueño no pierda la tarjeta si apaga las mesas que
+ * el backoffice le encendió, `GET /restaurant/settings` dice `offered`: su tipo
+ * atiende en mesa, o el módulo está encendido, o ya tiene mesas dadas de alta.
+ * Solo se pregunta cuando la regla de F9-RESTO-33 no se la ofrece (lo demás ya
+ * lo sabe el negocio), y mientras carga o si el campo no viene vale esa regla.
+ */
+describe("La tarjeta se guía por `offered` del API (F9-RESTO-34)", () => {
+  it("la ferretería que las apagó sigue viendo la tarjeta porque ya tiene mesas", async () => {
+    mocked.getRestaurantSettings.mockResolvedValue({
+      useSeats: true,
+      dineInChannelId: null,
+      offered: true,
+    });
+    renderCard(usuario({ permissions: DUENA, businessType: "hardware" }));
+
+    const tarjeta = await screen.findByTestId("restaurant-settings");
+    expect(
+      within(tarjeta).getByRole("checkbox", { name: "Usar mesas y cuentas" }),
+    ).not.toBeChecked();
+    expect(within(tarjeta).queryByLabelText("Canal de las ventas en mesa")).toBeNull();
+    expect(mocked.getRestaurantSettings).toHaveBeenCalledTimes(1);
+  });
+
+  it("una ferretería sin mesas, con las mesas apagadas, no la ve", async () => {
+    mocked.getRestaurantSettings.mockResolvedValue({
+      useSeats: true,
+      dineInChannelId: null,
+      offered: false,
+    });
+    const { container } = renderCard(usuario({ permissions: DUENA, businessType: "hardware" }));
+
+    await waitFor(() => expect(mocked.getRestaurantSettings).toHaveBeenCalledTimes(1));
+    expect(container).toBeEmptyDOMElement();
+  });
+
+  it("sin `restaurant:read` no se le pregunta al API y vale la regla de F9-RESTO-33", () => {
+    const { container } = renderCard(
+      usuario({ permissions: ["tenants:manage"], businessType: "hardware" }),
+    );
+
+    expect(container).toBeEmptyDOMElement();
+    expect(mocked.getRestaurantSettings).not.toHaveBeenCalled();
   });
 });

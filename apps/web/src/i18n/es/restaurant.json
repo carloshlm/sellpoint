@@ -118,5 +118,17 @@
     "useSeatsHint": "Cada cosa que se pide se anota a quién va: «Persona 1», «Para compartir».",
     "loadFailed": "No pudimos cargar la configuración del restaurante.",
     "saved": "Guardamos la configuración del restaurante."
+  },
+  "admin": {
+    "switchLabel": "Encendido para este negocio",
+    "notOffered": "Su tipo de negocio no ofrece mesas en Mi perfil; puedes encenderlas aquí.",
+    "turnOnTitle": "Encender las mesas y cuentas",
+    "turnOnBody": "El negocio verá el grupo Restaurante en su menú. Queda registrado quién lo encendió, cuándo y por qué.",
+    "turnOn": "Encender",
+    "turnOffTitle": "Apagar las mesas y cuentas",
+    "turnOffBody": "El grupo Restaurante sale de su menú; no se borra ninguna mesa ni cuenta. Queda registrado quién lo apagó, cuándo y por qué.",
+    "turnOff": "Apagar",
+    "reasonLabel": "Motivo del cambio",
+    "reasonHint": "Entre 3 y 500 caracteres. Queda en el rastro del negocio."
   }
 }

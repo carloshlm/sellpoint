@@ -143,6 +143,11 @@ cuenta de cada mesa, para atender a tus clientes en el salón (capítulo 35,
 cambies el tipo a uno que no atiende en mesas: cambiar el tipo no las apaga ni
 borra nada.
 
+Si tu negocio no atiende en mesas pero las necesitas, escríbenos: las
+encendemos para tu negocio y la tarjeta aparece. Si ya diste de alta mesas, la
+tarjeta sigue aquí aunque apagues **Usar mesas y cuentas**, para que puedas
+volver a encenderlas.
+
 ![La tarjeta Restaurante, con las mesas encendidas](screen:restaurant-settings)
 
 - **Usar mesas y cuentas** enciende el grupo **Restaurante** del menú. Viene

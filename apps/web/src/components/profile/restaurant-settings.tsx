@@ -14,7 +14,7 @@ import type {
   RestaurantSettings as Settings,
 } from "@/lib/restaurant/api";
 import { useRestaurantSettings, useUpdateRestaurantSettings } from "@/lib/restaurant/hooks";
-import { restaurantOffered } from "@/lib/restaurant/offer";
+import { offeredByRule, restaurantOffered } from "@/lib/restaurant/offer";
 import { useUpdateMyTenant } from "@/lib/tenant/hooks";
 import type { AuthUser } from "@/stores/auth.store";
 
@@ -31,13 +31,23 @@ import type { AuthUser } from "@/stores/auth.store";
  * Quién la ve: a quien se le ofrecen las mesas (`restaurantOffered`) y puede
  * leerlas o cambiarlas. El Cajero (`restaurant:read`) la ve sin poder
  * cambiarla: así sabe por qué el salón pregunta, o no, a quién va cada cosa.
+ *
+ * F9-RESTO-34 — si la regla del negocio no se la ofrece, se le pregunta al API
+ * (`offered`: ¿ya tiene mesas?). Solo con el módulo, porque sin él el API
+ * responde 402 y abriría la vitrina de planes, y con `restaurant:read`, el
+ * permiso de esa lectura.
  */
 export function RestaurantSettings({ user }: { user: AuthUser }) {
   const { t } = useTranslation();
   const k = (sufijo: string) => t(`restaurant.settings.${sufijo}`);
   const puedeLeer =
     user.permissions.includes("restaurant:read") || user.permissions.includes("tenants:manage");
-  const visible = restaurantOffered(user) && puedeLeer;
+  const preguntar =
+    user.subscription.modules.includes("restaurant") &&
+    user.permissions.includes("restaurant:read") &&
+    !offeredByRule(user);
+  const configuracion = useRestaurantSettings(preguntar);
+  const visible = restaurantOffered(user, configuracion.data?.offered) && puedeLeer;
   const canEdit = user.permissions.includes("tenants:manage") && user.subscription.writeAccess;
   const updateTenant = useUpdateMyTenant();
   const [encendido, setEncendido] = useState(user.tenant.usesRestaurant);
