@@ -1,4 +1,4 @@
-import { Body, Controller, Get, HttpCode, Patch, Post, Query, Req } from "@nestjs/common";
+import { Body, Controller, Delete, Get, HttpCode, Patch, Post, Query, Req } from "@nestjs/common";
 import { ApiTags } from "@nestjs/swagger";
 import type { RestaurantOrderDetail, RestaurantOrderList } from "@sellpoint/shared";
 import type { Request } from "express";
@@ -163,6 +163,22 @@ export class OrdersController {
     @Req() request: Request,
   ): Promise<RestaurantOrderDetail> {
     return this.checks.split(user, scope, id, dto, metaDe(request));
+  }
+
+  /**
+   * F9-RESTO-15 — rehacer una cuenta a pagar pendiente: cancela su cotización
+   * y sus renglones vuelven a estar pendientes. Cobrada → 409.
+   */
+  @Delete(":id/checks/:checkId")
+  @RequirePermissions("restaurant:attend")
+  undoCheck(
+    @UuidParam("id") id: string,
+    @UuidParam("checkId") checkId: string,
+    @CurrentUser() user: AuthUser,
+    @CurrentUserScope() scope: UserScope,
+    @Req() request: Request,
+  ): Promise<RestaurantOrderDetail> {
+    return this.checks.undo(user, scope, id, checkId, metaDe(request));
   }
 }
 

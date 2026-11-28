@@ -28,5 +28,7 @@
   "cancel_reason_required": "Explain why the tab is being canceled.",
   "order_has_charges": "Part of this tab has already been paid: it can't be canceled. If needed, cancel the sale at the register.",
   "no_pending_lines": "There's nothing left to bill on this tab.",
-  "too_many_checks": "A tab can be split into {max} bills at most."
+  "too_many_checks": "A tab can be split into {max} bills at most.",
+  "check_not_found": "That bill isn't on this tab.",
+  "check_already_charged": "That bill has already been paid: it can't be redone. If needed, cancel the sale at the register."
 }

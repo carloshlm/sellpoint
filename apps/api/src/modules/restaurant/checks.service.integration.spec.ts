@@ -31,7 +31,10 @@ import { RestaurantSettingsService } from "./settings.service";
  *    422 `restaurant.unassigned_lines`; sin pendientes → 422;
  *  - un producto que se agotó → el 422 de la caja, y NO se crea ninguna
  *    cotización ni se gasta folio;
- *  - lo que puede fallar va ANTES de tomar el candado de la serie `quote`.
+ *  - lo que puede fallar va ANTES de tomar el candado de la serie `quote`;
+ *  - F9-RESTO-15: rehacer una cuenta a pagar pendiente cancela su cotización
+ *    y devuelve sus renglones a pendientes; una cobrada no se toca (409), ni
+ *    cuando se pide más y se vuelve a dividir.
  */
 describe("ChecksService: pedir la cuenta (F9-RESTO-14)", () => {
   let prisma: PrismaService;
@@ -60,6 +63,14 @@ describe("ChecksService: pedir la cuenta (F9-RESTO-14)", () => {
     lines.addRound(salon.duena, TODAS, orderId, orderRoundSchema.parse(ronda));
   const dividir = (salon: Salon, orderId: string, division: unknown) =>
     checks.split(salon.duena, TODAS, orderId, splitSchema.parse(division), META);
+  const rehacer = (salon: Salon, orderId: string, checkId: string) =>
+    checks.undo(salon.duena, TODAS, orderId, checkId, META);
+
+  /** Lo que hace la caja al cobrar una cotización: la deja `loaded` (la venta es de F9-RESTO-16). */
+  const cobrada = (salon: Salon, quoteId: string) =>
+    prisma.withTenantContext(salon.tenantId, (tx) =>
+      tx.quote.update({ where: { id: quoteId }, data: { status: "loaded", loadedAt: new Date() } }),
+    );
 
   /** Un canal «En mesa» del negocio, puesto como canal de mesa de la configuración. */
   const canalDeMesa = async (salon: Salon): Promise<string> => {
@@ -398,5 +409,130 @@ describe("ChecksService: pedir la cuenta (F9-RESTO-14)", () => {
       soltar();
       await candado;
     }
+  });
+
+  describe("rehacer la división (F9-RESTO-15)", () => {
+    it("rehacer una cuenta pendiente cancela su cotización y libera sus renglones", async () => {
+      const salon = await negocioConSalon(prisma);
+      const menu = await menuDe(salon);
+      const cuenta = await abrir(salon, salon.mesas[0]);
+      await pedir(salon, cuenta.id, {
+        lines: [
+          { productId: menu.tacos.productId, quantity: 1, seat: 1 },
+          { productId: menu.agua.productId, quantity: 1, seat: 2 },
+        ],
+      });
+      const dividida = await dividir(salon, cuenta.id, { mode: "by_seat" });
+      const segunda = dividida.checks[1];
+
+      const detalle = await rehacer(salon, cuenta.id, segunda?.id ?? "");
+
+      expect(detalle.checks.map((c) => [c.checkNo, c.status])).toEqual([
+        [1, "pending"],
+        [2, "canceled"],
+      ]);
+      expect(detalle.seats.map((g) => [g.seat, g.lines.map((l) => l.state)])).toEqual([
+        [1, ["billing"]],
+        [2, ["pending"]],
+      ]);
+      const [, cotizacion] = await cotizacionesDe(salon);
+      expect(cotizacion).toMatchObject({ status: "canceled", canceledBy: salon.duena.userId });
+      expect(cotizacion?.canceledAt).not.toBeNull();
+      expect((await cuentasAPagarDe(salon, cuenta.id))[1]?.canceledAt).not.toBeNull();
+
+      // La siguiente división vuelve a ser la «Cuenta 2», con un folio nuevo.
+      const otraVez = await dividir(salon, cuenta.id, { mode: "single" });
+      expect(
+        otraVez.checks.filter((c) => c.status === "pending").map((c) => [c.checkNo, c.folio]),
+      ).toEqual([
+        [1, "COT-000001"],
+        [2, "COT-000003"],
+      ]);
+    });
+
+    it("rehacer una cuenta cobrada → 409 restaurant.check_already_charged y sus renglones siguen cobrados", async () => {
+      const salon = await negocioConSalon(prisma);
+      const menu = await menuDe(salon);
+      const cuenta = await abrir(salon, salon.mesas[0]);
+      await pedir(salon, cuenta.id, { lines: [{ productId: menu.tacos.productId, quantity: 1 }] });
+      const [check] = (await dividir(salon, cuenta.id, { mode: "single" })).checks;
+      await cobrada(salon, check?.quoteId ?? "");
+
+      await expect(rehacer(salon, cuenta.id, check?.id ?? "")).rejects.toMatchObject({
+        status: 409,
+        response: { message: "restaurant.check_already_charged" },
+      });
+
+      const detalle = await orders.get(salon.duena, TODAS, cuenta.id);
+      expect(detalle.checks.map((c) => c.status)).toEqual(["charged"]);
+      expect(detalle.seats.flatMap((g) => g.lines.map((l) => l.state))).toEqual(["charged"]);
+      expect((await cuentasAPagarDe(salon, cuenta.id))[0]?.canceledAt).toBeNull();
+      expect((await cotizacionesDe(salon))[0]?.status).toBe("loaded");
+    });
+
+    it("pedir, dividir, cobrar, pedir más y dividir otra vez no toca la cuenta ya cobrada", async () => {
+      const salon = await negocioConSalon(prisma);
+      const menu = await menuDe(salon);
+      const cuenta = await abrir(salon, salon.mesas[0]);
+      await pedir(salon, cuenta.id, { lines: [{ productId: menu.tacos.productId, quantity: 1 }] });
+      const [primera] = (await dividir(salon, cuenta.id, { mode: "single" })).checks;
+      await cobrada(salon, primera?.quoteId ?? "");
+      await pedir(salon, cuenta.id, { lines: [{ productId: menu.agua.productId, quantity: 1 }] });
+
+      const detalle = await dividir(salon, cuenta.id, { mode: "single" });
+
+      expect(detalle.checks.map((c) => [c.checkNo, c.status, c.total])).toEqual([
+        [1, "charged", "89.50"],
+        [2, "pending", "35.00"],
+      ]);
+      expect(detalle.seats.flatMap((g) => g.lines.map((l) => [l.lineNo, l.state]))).toEqual([
+        [1, "charged"],
+        [2, "billing"],
+      ]);
+      const renglones = await renglonesDe(salon, cuenta.id);
+      expect(renglones[0]?.checkId).toBe(primera?.id);
+      // La cotización de la cuenta cobrada no gana el renglón nuevo.
+      expect((await cotizacionesDe(salon)).map((q) => [q.status, q.lines.length])).toEqual([
+        ["loaded", 1],
+        ["open", 1],
+      ]);
+    });
+
+    it("una cuenta a pagar de otra cuenta abierta no existe aquí: 404", async () => {
+      const salon = await negocioConSalon(prisma);
+      const menu = await menuDe(salon);
+      const una = await abrir(salon, salon.mesas[0]);
+      const otra = await abrir(salon, salon.mesas[1]);
+      await pedir(salon, una.id, { lines: [{ productId: menu.tacos.productId, quantity: 1 }] });
+      const [check] = (await dividir(salon, una.id, { mode: "single" })).checks;
+
+      await expect(rehacer(salon, otra.id, check?.id ?? "")).rejects.toMatchObject({
+        status: 404,
+        response: { message: "restaurant.check_not_found" },
+      });
+      expect((await cotizacionesDe(salon))[0]?.status).toBe("open");
+    });
+
+    it("una cotización que la caja canceló libera su número para la siguiente división", async () => {
+      const salon = await negocioConSalon(prisma);
+      const menu = await menuDe(salon);
+      const cuenta = await abrir(salon, salon.mesas[0]);
+      await pedir(salon, cuenta.id, { lines: [{ productId: menu.tacos.productId, quantity: 1 }] });
+      const [check] = (await dividir(salon, cuenta.id, { mode: "single" })).checks;
+      // Alguien la canceló desde la lista de cotizaciones de la caja.
+      await prisma.withTenantContext(salon.tenantId, (tx) =>
+        tx.quote.update({
+          where: { id: check?.quoteId ?? "" },
+          data: { status: "canceled", canceledAt: new Date(), canceledBy: salon.duena.userId },
+        }),
+      );
+
+      const detalle = await dividir(salon, cuenta.id, { mode: "single" });
+
+      expect(detalle.checks.map((c) => [c.checkNo, c.status, c.folio])).toEqual([
+        [1, "canceled", "COT-000001"],
+        [1, "pending", "COT-000002"],
+      ]);
+    });
   });
 });

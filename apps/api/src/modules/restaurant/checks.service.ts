@@ -1,5 +1,11 @@
 import { randomUUID } from "node:crypto";
-import { HttpException, Injectable, UnprocessableEntityException } from "@nestjs/common";
+import {
+  ConflictException,
+  HttpException,
+  Injectable,
+  NotFoundException,
+  UnprocessableEntityException,
+} from "@nestjs/common";
 import {
   findCustomSplitProblem,
   type ModuleKey,
@@ -80,6 +86,14 @@ interface Grupo {
  * El número de cada cuenta a pagar es el más bajo libre entre las vivas de la
  * cuenta abierta: rehacer la «Cuenta 2» (F9-RESTO-15) y volver a dividir deja
  * otra «Cuenta 2», no una «Cuenta 4 de 3».
+ *
+ * ── Rehacer la división (F9-RESTO-15) ───────────────────────────────────
+ *
+ * Una cuenta a pagar cuya cotización sigue `open` se rehace: la cotización se
+ * cancela y sus renglones vuelven a estar pendientes (su estado se DERIVA de
+ * la cotización, invariante 6), listos para la siguiente división junto con
+ * lo que se pida después. Una ya cobrada no se toca (409): lo cobrado se
+ * deshace anulando la venta en caja.
  */
 @Injectable()
 export class ChecksService {
@@ -248,6 +262,71 @@ export class ChecksService {
         ip: meta.ip,
         userAgent: meta.userAgent,
       });
+      return detalleDeCuenta(tx, user.tenantId, cuenta.id, null, { allowNegative });
+    });
+  }
+
+  /**
+   * F9-RESTO-15 — rehacer una cuenta a pagar pendiente. Cobrada → 409
+   * `restaurant.check_already_charged`, también si la caja la cobra en ese
+   * instante (la cotización ya no está `open` y el conteo no cuadra). Una ya
+   * cancelada no tiene nada que rehacer: responde el detalle sin cambiar nada.
+   */
+  async undo(
+    user: AuthUser,
+    scope: UserScope,
+    orderId: string,
+    checkId: string,
+    meta: RequestMeta,
+  ): Promise<RestaurantOrderDetail> {
+    const allowNegative = await allowNegativeStock(this.entitlements, this.prisma, user.tenantId);
+    return this.prisma.withTenantContext(user.tenantId, async (tx) => {
+      const cuenta = await bloquearCuenta(tx, user.tenantId, scope, orderId);
+      assertAbierta(cuenta);
+      const aPagar = await tx.restaurantCheck.findFirst({
+        where: { id: checkId, orderId: cuenta.id, tenantId: user.tenantId },
+        select: {
+          id: true,
+          checkNo: true,
+          canceledAt: true,
+          quoteId: true,
+          quote: { select: { folio: true, status: true } },
+        },
+      });
+      if (aPagar === null) {
+        throw new NotFoundException({ message: "restaurant.check_not_found" });
+      }
+      if (aPagar.quote.status === "loaded") {
+        throw new ConflictException({ message: "restaurant.check_already_charged" });
+      }
+
+      const ahora = new Date();
+      if (aPagar.quote.status === "open") {
+        const { count } = await tx.quote.updateMany({
+          where: { id: aPagar.quoteId, tenantId: user.tenantId, status: "open" },
+          data: { status: "canceled", canceledAt: ahora, canceledBy: user.userId },
+        });
+        if (count !== 1) {
+          throw new ConflictException({ message: "restaurant.check_already_charged" });
+        }
+      }
+      if (aPagar.canceledAt === null) {
+        await tx.restaurantCheck.update({
+          where: { id: aPagar.id },
+          data: { canceledAt: ahora },
+        });
+        await this.auditService.record(tx, {
+          tenantId: user.tenantId,
+          userId: user.userId,
+          action: "restaurant.check.cancel",
+          resourceType: "restaurant_check",
+          resourceId: aPagar.id,
+          before: { orderFolio: cuenta.folio, checkNo: aPagar.checkNo, folio: aPagar.quote.folio },
+          after: { quoteCanceled: aPagar.quote.status === "open" },
+          ip: meta.ip,
+          userAgent: meta.userAgent,
+        });
+      }
       return detalleDeCuenta(tx, user.tenantId, cuenta.id, null, { allowNegative });
     });
   }
