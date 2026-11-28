@@ -11,5 +11,20 @@
   "table_name_taken": "Ya hay una mesa con ese nombre en esta sucursal.",
   "too_many_tables": "Una sucursal tiene a lo más {max} mesas.",
   "table_occupied": "La mesa tiene una cuenta abierta: ciérrala o cambia la cuenta de mesa antes de desactivarla.",
-  "not_enabled": "Este negocio no usa mesas y cuentas. Enciéndelas en Mi perfil."
+  "not_enabled": "Este negocio no usa mesas y cuentas. Enciéndelas en Mi perfil.",
+  "table_inactive": "La mesa está desactivada: actívala en «Configurar mesas» para abrirle una cuenta.",
+  "table_busy": "La mesa ya tiene abierta la cuenta {folio}.",
+  "order_not_found": "La cuenta no existe.",
+  "order_not_open": "La cuenta ya se cerró o se canceló.",
+  "round_needs_lines": "Agrega al menos un renglón.",
+  "seat_out_of_range": "La persona {seat} no está en la mesa: la cuenta es de {guests} personas.",
+  "not_enough_stock": "Ya no alcanza «{name}»: lo demás está comprometido en cuentas abiertas.",
+  "line_not_found": "El renglón no está en esta cuenta.",
+  "line_voided": "Ese renglón ya está anulado.",
+  "line_already_charged": "Ese renglón ya se cobró: no se puede cambiar.",
+  "line_in_pending_check": "Ese renglón ya está en una cuenta por cobrar: rehaz la división para cambiarlo.",
+  "void_reason_required": "Explica por qué se anula el renglón.",
+  "table_other_warehouse": "La cuenta solo se cambia a una mesa de la misma sucursal.",
+  "cancel_reason_required": "Explica por qué se cancela la cuenta.",
+  "order_has_charges": "Ya se cobró parte de la cuenta: no se puede cancelar. Si hace falta, anula la venta en caja."
 }

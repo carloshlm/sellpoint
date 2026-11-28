@@ -1,0 +1,333 @@
+import {
+  ConflictException,
+  Injectable,
+  NotFoundException,
+  UnprocessableEntityException,
+} from "@nestjs/common";
+import type {
+  RestaurantOrderDetail,
+  RestaurantOrderList,
+  RestaurantOrderStatus,
+} from "@sellpoint/shared";
+import { restriccionViolada } from "../../common/prisma/unique-violation";
+import type { Prisma } from "../../generated/prisma/client";
+import { PrismaService } from "../../infrastructure/prisma/prisma.service";
+import type { UserScope } from "../../infrastructure/warehouse-scope/request-warehouse-scope";
+import { AuditService } from "../audit/audit.service";
+import type { RequestMeta } from "../auth/auth.service";
+import type { AuthUser } from "../auth/types/auth-user";
+import { EntitlementsService } from "../billing/entitlements.service";
+import { nextFolio } from "../inventory/folio";
+import { assertWarehouseInScope } from "../inventory/warehouse-scope.helpers";
+import { allowNegativeStock } from "../pos/stock-policy";
+import type { ListOrdersQuery, MoveOrderDto, OpenOrderDto, ReasonDto } from "./dto/orders.dto";
+import { assertAbierta, bloquearCuenta, detalleDeCuenta } from "./order-detail";
+import { estimarCuentas } from "./order-estimate";
+import { enElAlcance } from "./scope";
+
+type Tx = Prisma.TransactionClient;
+
+/**
+ * F9-RESTO-09 — abrir la cuenta de una mesa, leerla y listar las cuentas.
+ *
+ * ── Abrir ───────────────────────────────────────────────────────────────
+ *
+ * Exige el interruptor «Usar mesas y cuentas» (F9-RESTO-32): con el módulo
+ * y el interruptor apagado, las mesas se configuran pero la cuenta no se
+ * abre (409 `restaurant.not_enabled`; F9-RESTO-06, decisión 1). La mesa debe
+ * existir en el alcance del usuario (404) y estar activa (422).
+ *
+ * **Quién gana entre dos aperturas de la misma mesa lo decide la BASE**, no
+ * una lectura previa: el índice único parcial
+ * `restaurant_orders_one_open_per_table` arbitra el `INSERT … ON CONFLICT DO
+ * NOTHING`. Una lectura antes de insertar dejaría pasar a los dos meseros que
+ * miran la mesa libre al mismo tiempo. El que pierde no inserta nada y
+ * recibe 409 `restaurant.table_busy` con el folio y el id de la cuenta que
+ * ganó (para que la pantalla lo lleve a ella); su transacción se deshace
+ * entera y el folio que tomó vuelve a la serie (sin huecos).
+ *
+ * El folio es de la serie `restaurant_order` (`CTA-` / `TAB-` según el
+ * idioma de folios del negocio). Abrir no escribe inventario.
+ *
+ * ── Cambiar de mesa y cancelar (F9-RESTO-13) ────────────────────────────
+ *
+ * La cuenta se muda a otra mesa libre, activa y de la MISMA sucursal (su
+ * inventario y sus cotizaciones son de esa sucursal; la FK compuesta de la
+ * base lo sostiene aunque este servicio se equivocara). Cancelar exige el
+ * motivo y que ninguna cuenta a pagar se haya cobrado (lo cobrado se deshace
+ * anulando la venta en caja); cancela con ella las cotizaciones que siguen
+ * esperando a la caja y deja la mesa libre. Las dos quedan en la bitácora.
+ */
+@Injectable()
+export class OrdersService {
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly entitlements: EntitlementsService,
+    private readonly auditService: AuditService,
+  ) {}
+
+  async open(user: AuthUser, scope: UserScope, dto: OpenOrderDto): Promise<RestaurantOrderDetail> {
+    return this.prisma.withTenantContext(user.tenantId, async (tx) => {
+      await assertEncendido(tx, user.tenantId);
+      const mesa = await tx.restaurantTable.findFirst({
+        where: { id: dto.tableId, tenantId: user.tenantId, ...enElAlcance(scope) },
+        select: { id: true, warehouseId: true, isActive: true },
+      });
+      if (mesa === null) {
+        throw new NotFoundException({ message: "restaurant.table_not_found" });
+      }
+      if (!mesa.isActive) {
+        throw new UnprocessableEntityException({ message: "restaurant.table_inactive" });
+      }
+
+      const folio = await nextFolio(tx, user.tenantId, "restaurant_order");
+      const [creada] = await tx.$queryRaw<{ id: string }[]>`
+        INSERT INTO restaurant_orders (tenant_id, folio, warehouse_id, table_id, guests, opened_by)
+        VALUES (${user.tenantId}::uuid, ${folio}, ${mesa.warehouseId}::uuid, ${mesa.id}::uuid,
+                ${dto.guests}, ${user.userId}::uuid)
+        ON CONFLICT (tenant_id, table_id) WHERE status = 'open' DO NOTHING
+        RETURNING id`;
+      if (creada === undefined) {
+        throw await mesaOcupada(tx, user.tenantId, mesa.id);
+      }
+      return detalleDeCuenta(tx, user.tenantId, creada.id, null);
+    });
+  }
+
+  /** La cuenta con sus renglones marcados si ya no alcanzarían (F9-RESTO-11). */
+  async get(user: AuthUser, scope: UserScope, id: string): Promise<RestaurantOrderDetail> {
+    const allowNegative = await allowNegativeStock(this.entitlements, this.prisma, user.tenantId);
+    return this.prisma.withTenantContext(user.tenantId, (tx) =>
+      detalleDeCuenta(tx, user.tenantId, id, scope, { allowNegative }),
+    );
+  }
+
+  /**
+   * Las cuentas de un estado (por omisión, las abiertas), de la más reciente
+   * a la más vieja y por páginas con el cursor de Prisma. Las abiertas traen
+   * su estimado; todas las de la página salen de una sola estimación.
+   */
+  async list(
+    user: AuthUser,
+    scope: UserScope,
+    query: ListOrdersQuery,
+  ): Promise<RestaurantOrderList> {
+    if (query.warehouseId !== undefined) {
+      assertWarehouseInScope(scope, query.warehouseId);
+    }
+    return this.prisma.withTenantContext(user.tenantId, async (tx) => {
+      const filas = await tx.restaurantOrder.findMany({
+        where: {
+          tenantId: user.tenantId,
+          status: query.status,
+          ...(query.warehouseId !== undefined
+            ? { warehouseId: query.warehouseId }
+            : enElAlcance(scope)),
+        },
+        select: {
+          id: true,
+          folio: true,
+          status: true,
+          warehouseId: true,
+          guests: true,
+          openedAt: true,
+          closedAt: true,
+          canceledAt: true,
+          table: { select: { id: true, name: true } },
+        },
+        orderBy: [{ openedAt: "desc" }, { id: "desc" }],
+        take: query.limit + 1,
+        ...(query.cursor !== undefined && { cursor: { id: query.cursor }, skip: 1 }),
+      });
+      const pagina = filas.slice(0, query.limit);
+      const abiertas = pagina.filter((f) => f.status === "open").map((f) => f.id);
+      const { porCuenta } =
+        abiertas.length === 0
+          ? { porCuenta: new Map() }
+          : await estimarCuentas(tx, user.tenantId, abiertas);
+      return {
+        items: pagina.map((f) => ({
+          id: f.id,
+          folio: f.folio,
+          status: f.status as RestaurantOrderStatus,
+          warehouseId: f.warehouseId,
+          table: { id: f.table.id, name: f.table.name },
+          guests: f.guests,
+          openedAt: f.openedAt.toISOString(),
+          closedAt: f.closedAt?.toISOString() ?? null,
+          canceledAt: f.canceledAt?.toISOString() ?? null,
+          estimatedTotal:
+            f.status === "open" ? (porCuenta.get(f.id)?.total.toFixed(2) ?? "0.00") : null,
+        })),
+        nextCursor: filas.length > query.limit ? (pagina.at(-1)?.id ?? null) : null,
+      };
+    });
+  }
+
+  /**
+   * Cambiar la cuenta de mesa. Ocupada → 409 con el folio de la que la ocupa;
+   * de otra sucursal o inactiva → 422; la misma mesa no cambia nada. Si otro
+   * mesero abre la mesa destino en el mismo instante, el índice único parcial
+   * decide igual que al abrir, y el que pierde recibe el mismo 409.
+   */
+  async move(
+    user: AuthUser,
+    scope: UserScope,
+    id: string,
+    dto: MoveOrderDto,
+    meta: RequestMeta,
+  ): Promise<RestaurantOrderDetail> {
+    const allowNegative = await allowNegativeStock(this.entitlements, this.prisma, user.tenantId);
+    try {
+      return await this.prisma.withTenantContext(user.tenantId, async (tx) => {
+        const cuenta = await bloquearCuenta(tx, user.tenantId, scope, id);
+        assertAbierta(cuenta);
+        if (dto.tableId !== cuenta.tableId) {
+          const destino = await tx.restaurantTable.findFirst({
+            where: { id: dto.tableId, tenantId: user.tenantId, ...enElAlcance(scope) },
+            select: { id: true, warehouseId: true, isActive: true },
+          });
+          if (destino === null) {
+            throw new NotFoundException({ message: "restaurant.table_not_found" });
+          }
+          if (destino.warehouseId !== cuenta.warehouseId) {
+            throw new UnprocessableEntityException({ message: "restaurant.table_other_warehouse" });
+          }
+          if (!destino.isActive) {
+            throw new UnprocessableEntityException({ message: "restaurant.table_inactive" });
+          }
+          const ocupada = await tx.restaurantOrder.findFirst({
+            where: { tenantId: user.tenantId, tableId: destino.id, status: "open" },
+            select: { id: true },
+          });
+          if (ocupada !== null) {
+            throw await mesaOcupada(tx, user.tenantId, destino.id);
+          }
+          await tx.restaurantOrder.update({
+            where: { id: cuenta.id },
+            data: { tableId: destino.id },
+          });
+          await this.auditService.record(tx, {
+            tenantId: user.tenantId,
+            userId: user.userId,
+            action: "restaurant.order.move",
+            resourceType: "restaurant_order",
+            resourceId: cuenta.id,
+            before: { folio: cuenta.folio, tableId: cuenta.tableId },
+            after: { folio: cuenta.folio, tableId: destino.id },
+            ip: meta.ip,
+            userAgent: meta.userAgent,
+          });
+        }
+        return detalleDeCuenta(tx, user.tenantId, cuenta.id, null, { allowNegative });
+      });
+    } catch (error) {
+      // La carrera con otra apertura: la transacción ya se deshizo, así que el
+      // folio de la que ganó se lee en otra.
+      if (restriccionViolada(error) === "restaurant_orders_one_open_per_table") {
+        throw await this.prisma.withTenantContext(user.tenantId, (tx) =>
+          mesaOcupada(tx, user.tenantId, dto.tableId),
+        );
+      }
+      throw error;
+    }
+  }
+
+  /**
+   * Cancelar la cuenta con su motivo (422 sin él). Con una cuenta a pagar
+   * cobrada → 409 `restaurant.order_has_charges`, también si la caja la cobra
+   * mientras tanto (la cotización ya no está `open` y el conteo no cuadra).
+   */
+  async cancel(
+    user: AuthUser,
+    scope: UserScope,
+    id: string,
+    dto: ReasonDto,
+    meta: RequestMeta,
+  ): Promise<RestaurantOrderDetail> {
+    const motivo = dto.reason?.trim() ?? "";
+    if (motivo === "") {
+      throw new UnprocessableEntityException({ message: "restaurant.cancel_reason_required" });
+    }
+    return this.prisma.withTenantContext(user.tenantId, async (tx) => {
+      const cuenta = await bloquearCuenta(tx, user.tenantId, scope, id);
+      assertAbierta(cuenta);
+      const aPagar = await tx.restaurantCheck.findMany({
+        where: { orderId: cuenta.id, tenantId: user.tenantId },
+        select: { quoteId: true, quote: { select: { status: true } } },
+      });
+      if (aPagar.some((c) => c.quote.status === "loaded")) {
+        throw new ConflictException({ message: "restaurant.order_has_charges" });
+      }
+
+      const ahora = new Date();
+      const pendientes = aPagar.filter((c) => c.quote.status === "open").map((c) => c.quoteId);
+      if (pendientes.length > 0) {
+        const { count } = await tx.quote.updateMany({
+          where: { id: { in: pendientes }, tenantId: user.tenantId, status: "open" },
+          data: { status: "canceled", canceledAt: ahora, canceledBy: user.userId },
+        });
+        if (count !== pendientes.length) {
+          throw new ConflictException({ message: "restaurant.order_has_charges" });
+        }
+      }
+      await tx.restaurantCheck.updateMany({
+        where: { orderId: cuenta.id, tenantId: user.tenantId, canceledAt: null },
+        data: { canceledAt: ahora },
+      });
+      await tx.restaurantOrder.update({
+        where: { id: cuenta.id },
+        data: {
+          status: "canceled",
+          canceledAt: ahora,
+          canceledBy: user.userId,
+          cancelReason: motivo,
+        },
+      });
+      await this.auditService.record(tx, {
+        tenantId: user.tenantId,
+        userId: user.userId,
+        action: "restaurant.order.cancel",
+        resourceType: "restaurant_order",
+        resourceId: cuenta.id,
+        before: { folio: cuenta.folio, status: "open" },
+        after: { status: "canceled", reason: motivo, quotesCanceled: pendientes },
+        ip: meta.ip,
+        userAgent: meta.userAgent,
+      });
+      return detalleDeCuenta(tx, user.tenantId, cuenta.id, null);
+    });
+  }
+}
+
+/** Con el módulo y el interruptor apagado, la cuenta no se abre (F9-RESTO-06, decisión 1). */
+async function assertEncendido(tx: Tx, tenantId: string): Promise<void> {
+  const negocio = await tx.tenant.findUnique({
+    where: { id: tenantId },
+    select: { usesRestaurant: true },
+  });
+  if (negocio?.usesRestaurant !== true) {
+    throw new ConflictException({ message: "restaurant.not_enabled" });
+  }
+}
+
+/**
+ * El 409 de una mesa que ya tiene su cuenta abierta, con el folio (para el
+ * texto) y el id (para que la pantalla lleve a esa cuenta).
+ */
+export async function mesaOcupada(
+  tx: Tx,
+  tenantId: string,
+  tableId: string,
+): Promise<ConflictException> {
+  const ocupante = await tx.restaurantOrder.findFirst({
+    where: { tenantId, tableId, status: "open" },
+    select: { id: true, folio: true },
+  });
+  return new ConflictException({
+    message: "restaurant.table_busy",
+    args: { folio: ocupante?.folio ?? "" },
+    folio: ocupante?.folio ?? null,
+    orderId: ocupante?.id ?? null,
+  });
+}

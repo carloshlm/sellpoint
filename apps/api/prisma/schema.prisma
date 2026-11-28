@@ -181,6 +181,10 @@ model Tenant {
   /// F9-RESTO-05 — las mesas de sus sucursales y la configuración del módulo.
   restaurantTables      RestaurantTable[]
   restaurantSettings    RestaurantSettings?
+  /// F9-RESTO-08 — las cuentas abiertas, sus renglones y sus cuentas a pagar.
+  restaurantOrders      RestaurantOrder[]
+  restaurantOrderLines  RestaurantOrderLine[]
+  restaurantChecks      RestaurantCheck[]
   expenses              Expense[]
   purchases             Purchase[]
   purchaseLines         PurchaseLine[]
@@ -282,6 +286,11 @@ model User {
   restaurantTablesCreated   RestaurantTable[]        @relation("RestaurantTableCreatedBy")
   restaurantTablesUpdated   RestaurantTable[]        @relation("RestaurantTableUpdatedBy")
   restaurantSettingsUpdated RestaurantSettings[]     @relation("RestaurantSettingsUpdatedBy")
+  restaurantOrdersOpened    RestaurantOrder[]        @relation("RestaurantOrderOpenedBy")
+  restaurantOrdersCanceled  RestaurantOrder[]        @relation("RestaurantOrderCanceledBy")
+  restaurantLinesCreated    RestaurantOrderLine[]    @relation("RestaurantOrderLineCreatedBy")
+  restaurantLinesVoided     RestaurantOrderLine[]    @relation("RestaurantOrderLineVoidedBy")
+  restaurantChecksCreated   RestaurantCheck[]        @relation("RestaurantCheckCreatedBy")
   expensesCreated           Expense[]                @relation("ExpenseCreatedBy")
   expensesCanceled          Expense[]                @relation("ExpenseCanceledBy")
   purchasesCreated          Purchase[]               @relation("PurchaseCreatedBy")
@@ -602,6 +611,9 @@ model Product {
   medicalOrderLines MedicalClinicOrderLine[]
   taxGroup          TaxGroup?                @relation("TaxGroupProducts", fields: [taxGroupId], references: [id], onDelete: Restrict)
 
+  /// F9-RESTO-08 — lo pedido en las cuentas abiertas de un restaurante.
+  restaurantOrderLines RestaurantOrderLine[]
+
   purchaseOrderLines PurchaseOrderLine[]
 
   @@unique([tenantId, sku])
@@ -666,6 +678,9 @@ model ProductPresentation {
   medicalOrderLines MedicalClinicOrderLine[]
 
   purchaseOrderLines PurchaseOrderLine[]
+
+  /// F9-RESTO-08 — lo pedido en las cuentas abiertas de un restaurante.
+  restaurantOrderLines RestaurantOrderLine[]
 
   @@unique([productId, name])
   @@index([tenantId])
@@ -766,6 +781,8 @@ model Warehouse {
   purchaseOrders   PurchaseOrder[]
   /// F9-RESTO-05 — las mesas del salón de esta sucursal.
   restaurantTables RestaurantTable[]
+  /// F9-RESTO-08 — las cuentas abiertas de esta sucursal.
+  restaurantOrders RestaurantOrder[]
 
   @@unique([tenantId, name])
   @@unique([tenantId, code])
@@ -809,6 +826,8 @@ model Service {
   taxGroup              TaxGroup?              @relation("TaxGroupServices", fields: [taxGroupId], references: [id], onDelete: Restrict)
   /// F9-RECEP-22 — si este servicio genera turno al venderse.
   receptionTurnServices ReceptionTurnService[]
+  /// F9-RESTO-08 — lo pedido en las cuentas abiertas de un restaurante.
+  restaurantOrderLines  RestaurantOrderLine[]
 
   @@unique([tenantId, code])
   @@index([tenantId])
@@ -1856,8 +1875,11 @@ model Quote {
 
   /// F9-CLINIC-04: la orden médica que la emitió, si vino de una (UNIQUE: una
   /// cotización, una orden). El origen genérico viaja en `source_module/source_ref`.
-  medicalOrder MedicalClinicOrder?
-  taxes        QuoteTax[]
+  medicalOrder    MedicalClinicOrder?
+  taxes           QuoteTax[]
+  /// F9-RESTO-08: la cuenta a pagar del restaurante que la emitió, si vino de
+  /// una (UNIQUE: una cotización, una cuenta a pagar).
+  restaurantCheck RestaurantCheck?
 
   @@unique([tenantId, folio])
   @@index([tenantId, createdAt(sort: Desc)], map: "quotes_tenant_created_idx")
@@ -2380,11 +2402,16 @@ model RestaurantTable {
   createdAt   DateTime @default(dbgenerated("transaction_timestamp()")) @map("created_at") @db.Timestamptz(6)
   updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
 
-  tenant    Tenant    @relation(fields: [tenantId], references: [id])
-  warehouse Warehouse @relation(fields: [warehouseId], references: [id])
-  creator   User?     @relation("RestaurantTableCreatedBy", fields: [createdBy], references: [id], onDelete: SetNull)
-  updater   User?     @relation("RestaurantTableUpdatedBy", fields: [updatedBy], references: [id], onDelete: SetNull)
+  tenant    Tenant            @relation(fields: [tenantId], references: [id])
+  warehouse Warehouse         @relation(fields: [warehouseId], references: [id])
+  creator   User?             @relation("RestaurantTableCreatedBy", fields: [createdBy], references: [id], onDelete: SetNull)
+  updater   User?             @relation("RestaurantTableUpdatedBy", fields: [updatedBy], references: [id], onDelete: SetNull)
+  /// F9-RESTO-08 — las cuentas de la mesa (RESTRICT: con cuentas, la mesa se desactiva).
+  orders    RestaurantOrder[]
 
+  /// El ancla de la FK compuesta `(table_id, warehouse_id)` de las cuentas:
+  /// una cuenta vive en la sucursal de su mesa.
+  @@unique([id, warehouseId])
   @@map("restaurant_tables")
 }
 
@@ -2404,6 +2431,120 @@ model RestaurantSettings {
   updater       User?        @relation("RestaurantSettingsUpdatedBy", fields: [updatedBy], references: [id], onDelete: SetNull)
 
   @@map("restaurant_settings")
+}
+
+/// F9-RESTO-08 — la CUENTA ABIERTA de una mesa. Crece durante horas y se paga
+/// en uno o varios tickets: no es una cotización. Cada cuenta a pagar sí lo es
+/// (`RestaurantCheck`). Lo que Prisma no expresa vive en la migración
+/// `20261128150000_f9_resto_orders`: el índice único PARCIAL
+/// `restaurant_orders_one_open_per_table` (una mesa, a lo más una cuenta
+/// `open`), el índice parcial de las abiertas por sucursal y los CHECKs que
+/// atan cada estado a su fecha (`restaurant_orders_status_coherent`) y la
+/// cancelación a quién y por qué (`restaurant_orders_cancel_coherent`).
+model RestaurantOrder {
+  id           String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId     String    @map("tenant_id") @db.Uuid
+  folio        String    @db.VarChar(32)
+  warehouseId  String    @map("warehouse_id") @db.Uuid
+  tableId      String    @map("table_id") @db.Uuid
+  // CHECK (status IN ('open','closed','canceled')).
+  status       String    @default("open") @db.VarChar(16)
+  guests       Int       @db.SmallInt
+  note         String?   @db.VarChar(500)
+  openedBy     String    @map("opened_by") @db.Uuid
+  openedAt     DateTime  @default(dbgenerated("transaction_timestamp()")) @map("opened_at") @db.Timestamptz(6)
+  closedAt     DateTime? @map("closed_at") @db.Timestamptz(6)
+  canceledAt   DateTime? @map("canceled_at") @db.Timestamptz(6)
+  canceledBy   String?   @map("canceled_by") @db.Uuid
+  cancelReason String?   @map("cancel_reason") @db.VarChar(200)
+  updatedAt    DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  tenant    Tenant                @relation(fields: [tenantId], references: [id])
+  warehouse Warehouse             @relation(fields: [warehouseId], references: [id])
+  /// FK compuesta: la mesa es de la MISMA sucursal que la cuenta.
+  table     RestaurantTable       @relation(fields: [tableId, warehouseId], references: [id, warehouseId], onDelete: Restrict)
+  opener    User                  @relation("RestaurantOrderOpenedBy", fields: [openedBy], references: [id], onDelete: Restrict)
+  canceler  User?                 @relation("RestaurantOrderCanceledBy", fields: [canceledBy], references: [id], onDelete: Restrict)
+  lines     RestaurantOrderLine[]
+  checks    RestaurantCheck[]
+
+  @@unique([tenantId, folio])
+  @@index([tenantId, tableId])
+  @@index([tenantId, openedAt(sort: Desc), id(sort: Desc)])
+  @@map("restaurant_orders")
+}
+
+/// F9-RESTO-08 — un renglón de la cuenta abierta: un producto (con la
+/// presentación que se resolvió) o un servicio, exactamente uno
+/// (`num_nonnulls`). `description` y `unit_price` son la instantánea del
+/// catálogo al pedir; el precio que se cobra es el de la caja. `seat` NULL es
+/// «para compartir». Anular no borra: `voided_at`, `voided_by` y
+/// `void_reason` van los tres o ninguno, y lo anulado no va en ninguna cuenta
+/// a pagar (CHECKs en la migración). Su estado de cobro se deriva de la
+/// cotización de su `check`.
+model RestaurantOrderLine {
+  id             String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId       String    @map("tenant_id") @db.Uuid
+  orderId        String    @map("order_id") @db.Uuid
+  lineNo         Int       @map("line_no")
+  // CHECK (kind IN ('product','service')).
+  kind           String    @db.VarChar(16)
+  productId      String?   @map("product_id") @db.Uuid
+  serviceId      String?   @map("service_id") @db.Uuid
+  presentationId String?   @map("presentation_id") @db.Uuid
+  quantity       Decimal   @db.Decimal(14, 4)
+  seat           Int?      @db.SmallInt
+  note           String?   @db.VarChar(140)
+  description    String
+  unitPrice      Decimal   @map("unit_price") @db.Decimal(14, 2)
+  checkId        String?   @map("check_id") @db.Uuid
+  voidedAt       DateTime? @map("voided_at") @db.Timestamptz(6)
+  voidedBy       String?   @map("voided_by") @db.Uuid
+  voidReason     String?   @map("void_reason") @db.VarChar(200)
+  createdBy      String    @map("created_by") @db.Uuid
+  createdAt      DateTime  @default(dbgenerated("transaction_timestamp()")) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  tenant       Tenant               @relation(fields: [tenantId], references: [id])
+  order        RestaurantOrder      @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  product      Product?             @relation(fields: [productId], references: [id], onDelete: Restrict)
+  service      Service?             @relation(fields: [serviceId], references: [id], onDelete: Restrict)
+  presentation ProductPresentation? @relation(fields: [presentationId], references: [id], onDelete: Restrict)
+  check        RestaurantCheck?     @relation(fields: [checkId], references: [id], onDelete: NoAction)
+  creator      User                 @relation("RestaurantOrderLineCreatedBy", fields: [createdBy], references: [id], onDelete: Restrict)
+  voider       User?                @relation("RestaurantOrderLineVoidedBy", fields: [voidedBy], references: [id], onDelete: Restrict)
+
+  /// Los renglones se leen SIEMPRE por su cuenta: sin índice por `tenant_id`
+  /// a propósito (migración `20261128160000_f9_resto_lines_tenant_index`).
+  @@unique([orderId, lineNo])
+  @@index([checkId])
+  @@map("restaurant_order_lines")
+}
+
+/// F9-RESTO-08 — una cuenta a pagar: UNA cotización (`quote_id` UNIQUE,
+/// invariante 6). Su estado se DERIVA de la cotización (ley 28): `open` →
+/// pendiente, `loaded` → cobrada, `canceled` → cancelada. El número no se
+/// repite entre las cuentas VIVAS de la cuenta abierta (índice único parcial
+/// `restaurant_checks_order_id_check_no_key`, en la migración).
+model RestaurantCheck {
+  id         String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId   String    @map("tenant_id") @db.Uuid
+  orderId    String    @map("order_id") @db.Uuid
+  checkNo    Int       @map("check_no") @db.SmallInt
+  label      String?   @db.VarChar(40)
+  quoteId    String    @unique @map("quote_id") @db.Uuid
+  canceledAt DateTime? @map("canceled_at") @db.Timestamptz(6)
+  createdBy  String    @map("created_by") @db.Uuid
+  createdAt  DateTime  @default(dbgenerated("transaction_timestamp()")) @map("created_at") @db.Timestamptz(6)
+
+  tenant  Tenant                @relation(fields: [tenantId], references: [id])
+  order   RestaurantOrder       @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  quote   Quote                 @relation(fields: [quoteId], references: [id], onDelete: Restrict)
+  creator User                  @relation("RestaurantCheckCreatedBy", fields: [createdBy], references: [id], onDelete: Restrict)
+  lines   RestaurantOrderLine[]
+
+  @@index([orderId])
+  @@map("restaurant_checks")
 }
 
 /// F9-EXP-04 — el GASTO: un egreso que no toca inventario. UNA línea cuyos

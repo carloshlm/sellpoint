@@ -11,5 +11,20 @@
   "table_name_taken": "There's already a table with that name at this store.",
   "too_many_tables": "A store can have up to {max} tables.",
   "table_occupied": "The table has an open tab: close it or move it to another table before deactivating.",
-  "not_enabled": "This business doesn't use tables and tabs. Turn them on in My profile."
+  "not_enabled": "This business doesn't use tables and tabs. Turn them on in My profile.",
+  "table_inactive": "The table is deactivated: turn it back on in Set up tables to open a tab on it.",
+  "table_busy": "The table already has tab {folio} open.",
+  "order_not_found": "The tab doesn't exist.",
+  "order_not_open": "The tab is already closed or canceled.",
+  "round_needs_lines": "Add at least one line.",
+  "seat_out_of_range": "Guest {seat} isn't at the table: the tab is for {guests} guests.",
+  "not_enough_stock": "There isn't enough «{name}» left: the rest is committed to open tabs.",
+  "line_not_found": "That line isn't on this tab.",
+  "line_voided": "That line is already voided.",
+  "line_already_charged": "That line has already been paid: it can't be changed.",
+  "line_in_pending_check": "That line is already on a bill waiting to be paid: redo the split to change it.",
+  "void_reason_required": "Explain why the line is being voided.",
+  "table_other_warehouse": "A tab can only move to a table at the same store.",
+  "cancel_reason_required": "Explain why the tab is being canceled.",
+  "order_has_charges": "Part of this tab has already been paid: it can't be canceled. If needed, cancel the sale at the register."
 }

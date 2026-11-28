@@ -6,9 +6,16 @@ import {
   RESTAURANT_CHECKS_MAX,
   RESTAURANT_LINE_NOTE_MAX,
   RESTAURANT_ORDER_STATUSES,
+  RESTAURANT_REASON_MAX,
+  RESTAURANT_ROUND_LINES_MAX,
   RESTAURANT_SEATS_MAX,
   RESTAURANT_TABLES_MAX,
   restaurantOrderLineSchema,
+  restaurantOrderLineUpdateSchema,
+  restaurantOrderMoveSchema,
+  restaurantOrderOpenSchema,
+  restaurantOrderRoundSchema,
+  restaurantReasonSchema,
   restaurantSettingsUpdateSchema,
   restaurantSplitSchema,
   restaurantTableInputSchema,
@@ -263,5 +270,63 @@ describe("la configuración del módulo", () => {
     expect(restaurantSettingsUpdateSchema.safeParse({ dineInChannelId: "uber" }).success).toBe(
       false,
     );
+  });
+});
+
+describe("abrir la cuenta, pedir y corregir (F9-RESTO-09 a 13)", () => {
+  const MESA = "6a7b8c9d-0e1f-4a2b-8c3d-4e5f6a7b8c9d";
+  const renglon = { productId: PRODUCTO, quantity: 1 };
+
+  it("abrir: la mesa y de 1 a 30 personas", () => {
+    expect(restaurantOrderOpenSchema.parse({ tableId: MESA, guests: 4 })).toEqual({
+      tableId: MESA,
+      guests: 4,
+    });
+    expect(restaurantOrderOpenSchema.safeParse({ tableId: MESA, guests: 0 }).success).toBe(false);
+    expect(
+      restaurantOrderOpenSchema.safeParse({ tableId: MESA, guests: RESTAURANT_SEATS_MAX + 1 })
+        .success,
+    ).toBe(false);
+    expect(restaurantOrderOpenSchema.safeParse({ tableId: "mesa-1", guests: 2 }).success).toBe(
+      false,
+    );
+  });
+
+  it("una ronda lleva de 1 a 50 renglones; vacía rebota con su clave", () => {
+    expect(restaurantOrderRoundSchema.parse({ lines: [renglon, renglon] }).lines).toHaveLength(2);
+    expect(mensajes(restaurantOrderRoundSchema.safeParse({ lines: [] }))).toEqual([
+      "restaurant.round_needs_lines",
+    ]);
+    const demasiados = Array.from({ length: RESTAURANT_ROUND_LINES_MAX + 1 }, () => renglon);
+    expect(restaurantOrderRoundSchema.safeParse({ lines: demasiados }).success).toBe(false);
+  });
+
+  it("corregir un renglón: cantidad, persona (null = para compartir) o nota (null la quita), y al menos uno", () => {
+    expect(restaurantOrderLineUpdateSchema.parse({ quantity: "2.5" })).toEqual({ quantity: 2.5 });
+    expect(restaurantOrderLineUpdateSchema.parse({ seat: null, note: null })).toEqual({
+      seat: null,
+      note: null,
+    });
+    expect(mensajes(restaurantOrderLineUpdateSchema.safeParse({}))).toEqual([
+      "restaurant.empty_update",
+    ]);
+    expect(restaurantOrderLineUpdateSchema.safeParse({ quantity: 0 }).success).toBe(false);
+    expect(restaurantOrderLineUpdateSchema.safeParse({ seat: 0 }).success).toBe(false);
+    expect(restaurantOrderLineUpdateSchema.safeParse({ productId: PRODUCTO }).success).toBe(false);
+  });
+
+  it("el motivo es opcional en el esquema (lo exige el API con 422) y tiene tope", () => {
+    expect(restaurantReasonSchema.parse({})).toEqual({});
+    expect(restaurantReasonSchema.parse({ reason: "  Se equivocó  " })).toEqual({
+      reason: "Se equivocó",
+    });
+    expect(
+      restaurantReasonSchema.safeParse({ reason: "x".repeat(RESTAURANT_REASON_MAX + 1) }).success,
+    ).toBe(false);
+  });
+
+  it("cambiar de mesa: solo el id de la otra mesa", () => {
+    expect(restaurantOrderMoveSchema.parse({ tableId: MESA })).toEqual({ tableId: MESA });
+    expect(restaurantOrderMoveSchema.safeParse({ tableId: MESA, guests: 2 }).success).toBe(false);
   });
 });

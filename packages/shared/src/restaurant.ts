@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { hasValidQuantityScale } from "./inventory";
+import type { TaxMode } from "./tax";
 
 /**
  * F9-RESTO-04 — los contratos del módulo Restaurante: mesas, cuentas abiertas
@@ -38,6 +39,10 @@ export const RESTAURANT_BULK_START_MAX = 9999;
 export const RESTAURANT_LINE_NOTE_MAX = 140;
 /** La etiqueta de una cuenta a pagar armada a mano («Ana»). */
 export const RESTAURANT_CHECK_LABEL_MAX = 40;
+/** Cuántos renglones caben en una ronda: lo que una mesa pide de un jalón. */
+export const RESTAURANT_ROUND_LINES_MAX = 50;
+/** El motivo de anular un renglón o de cancelar la cuenta. */
+export const RESTAURANT_REASON_MAX = 200;
 
 const nonEmpty = (value: object) => Object.keys(value).length > 0;
 
@@ -182,6 +187,215 @@ export const restaurantOrderLineSchema = z
     message: "pos.presentation_only_for_products",
   });
 export type RestaurantOrderLineInput = z.infer<typeof restaurantOrderLineSchema>;
+
+// ─────────────────────────────────────────────────────────────────────────
+// La cuenta abierta: abrirla, pedir y corregir (F9-RESTO-09 a 13)
+// ─────────────────────────────────────────────────────────────────────────
+
+/**
+ * Abrir la cuenta de una mesa: cuántas personas se sientan. Pueden ser más
+ * que los lugares de la mesa (se arrima una silla); el tope es el de
+ * comensales. Una mesa ocupada responde 409 `restaurant.table_busy` con el
+ * folio y el id de la cuenta que ya tiene (`folio`, `orderId` en el cuerpo).
+ */
+export const restaurantOrderOpenSchema = z
+  .object({
+    tableId: z.uuid(),
+    guests: seats,
+  })
+  .strict();
+export type RestaurantOrderOpenInput = z.infer<typeof restaurantOrderOpenSchema>;
+
+/**
+ * Una ronda: varios renglones que se guardan TODOS o ninguno. El API los
+ * resuelve como la caja (producto activo, presentación vendible, existencias)
+ * y revisa que no pidan lo comprometido en otras cuentas abiertas.
+ */
+export const restaurantOrderRoundSchema = z
+  .object({
+    lines: z
+      .array(restaurantOrderLineSchema)
+      .min(1, { message: "restaurant.round_needs_lines" })
+      .max(RESTAURANT_ROUND_LINES_MAX),
+  })
+  .strict();
+export type RestaurantOrderRoundInput = z.infer<typeof restaurantOrderRoundSchema>;
+
+/**
+ * Corregir un renglón que todavía no está en una cuenta a pagar: la
+ * cantidad, a quién va (`null` = para compartir) o la nota (`null` o vacía
+ * la quita). Al menos un campo.
+ */
+export const restaurantOrderLineUpdateSchema = z
+  .object({
+    quantity: z.coerce
+      .number()
+      .positive({ message: "pos.quantity_positive" })
+      .refine(hasValidQuantityScale, { message: "restaurant.invalid_quantity" })
+      .optional(),
+    seat: seatNumber.nullable().optional(),
+    note: z.string().trim().max(RESTAURANT_LINE_NOTE_MAX).nullable().optional(),
+  })
+  .strict()
+  .refine(nonEmpty, { message: "restaurant.empty_update" });
+export type RestaurantOrderLineUpdate = z.infer<typeof restaurantOrderLineUpdateSchema>;
+
+/**
+ * El motivo de anular un renglón o de cancelar la cuenta. Opcional en el
+ * esquema a propósito: el motivo es una regla del negocio y el API la
+ * responde con 422 (`restaurant.void_reason_required`,
+ * `restaurant.cancel_reason_required`), no con el 400 de un cuerpo mal
+ * formado.
+ */
+export const restaurantReasonSchema = z
+  .object({
+    reason: z.string().trim().max(RESTAURANT_REASON_MAX).optional(),
+  })
+  .strict();
+export type RestaurantReasonInput = z.infer<typeof restaurantReasonSchema>;
+
+/** Cambiar la cuenta de mesa: la otra debe estar libre, activa y en la misma sucursal. */
+export const restaurantOrderMoveSchema = z
+  .object({
+    tableId: z.uuid(),
+  })
+  .strict();
+export type RestaurantOrderMoveInput = z.infer<typeof restaurantOrderMoveSchema>;
+
+/**
+ * Dónde está un renglón en el cobro. `pending`: todavía no va en ninguna
+ * cuenta a pagar (o la suya se canceló); `billing`: va en una cuenta a pagar
+ * que espera la caja; `charged`: su cuenta a pagar ya se cobró; `voided`:
+ * anulado. Se DERIVA de la cotización de su cuenta a pagar, nunca se guarda.
+ */
+export const RESTAURANT_LINE_STATES = ["pending", "billing", "charged", "voided"] as const;
+export type RestaurantLineState = (typeof RESTAURANT_LINE_STATES)[number];
+
+/** El estado de una cuenta a pagar, derivado de su cotización: `open`, `loaded`, `canceled`. */
+export const RESTAURANT_CHECK_STATUSES = ["pending", "charged", "canceled"] as const;
+export type RestaurantCheckStatus = (typeof RESTAURANT_CHECK_STATUSES)[number];
+
+/** Quién anuló un renglón, cuándo y por qué. */
+export interface RestaurantLineVoid {
+  /** ISO. */
+  at: string;
+  byName: string;
+  reason: string;
+}
+
+/** Un renglón de la cuenta abierta, como lo devuelve `GET /restaurant/orders/:id`. */
+export interface RestaurantOrderLine {
+  id: string;
+  lineNo: number;
+  kind: "product" | "service";
+  productId: string | null;
+  serviceId: string | null;
+  presentationId: string | null;
+  /** Lo que se pidió, como lo decía el catálogo al pedirlo («Tacos — Orden»). */
+  description: string;
+  /** Decimal en texto, en la presentación pedida. */
+  quantity: string;
+  /** A qué persona va; `null` es «para compartir». */
+  seat: number | null;
+  note: string | null;
+  state: RestaurantLineState;
+  /** La cuenta a pagar en la que va (`billing` o `charged`); `null` si está pendiente o anulado. */
+  checkId: string | null;
+  /**
+   * El precio de HOY por unidad (decimal en texto) y lo que el renglón suma
+   * al estimado, con el impuesto si el negocio lo cobra aparte. `null` si el
+   * renglón está anulado, ya se cobró o el catálogo ya no lo vende.
+   */
+  unitPrice: string | null;
+  estimatedTotal: string | null;
+  /**
+   * F9-RESTO-11: con lo que hay hoy en la sucursal y lo comprometido en las
+   * cuentas abiertas (en el orden en que se pidió), este renglón ya no
+   * alcanzaría. Siempre `false` si el negocio vende sin existencias.
+   */
+  stockShort: boolean;
+  /** ISO: cuándo se pidió, y quién. */
+  orderedAt: string;
+  orderedByName: string;
+  voided: RestaurantLineVoid | null;
+}
+
+/** Los renglones de una persona («Persona 2») o los de compartir (`seat` null), con su estimado. */
+export interface RestaurantSeatGroup {
+  seat: number | null;
+  lines: RestaurantOrderLine[];
+  /** Lo que falta cobrar de esta persona, con los precios de hoy (decimal en texto). */
+  estimatedTotal: string;
+}
+
+/** Una cuenta a pagar: su cotización y su estado de cobro. */
+export interface RestaurantCheck {
+  id: string;
+  /** «Cuenta 2 de 3». */
+  checkNo: number;
+  label: string | null;
+  quoteId: string;
+  /** El folio de su cotización: con él la caja la cobra (`COT-…`). */
+  folio: string;
+  status: RestaurantCheckStatus;
+  /** El total de la cotización al pedir la cuenta; la caja relee los precios al cobrar. */
+  total: string;
+  /** La venta que la cobró, si ya se cobró. */
+  saleId: string | null;
+  /** ISO. */
+  createdAt: string;
+}
+
+/** La cuenta abierta de una mesa, como la devuelve `GET /restaurant/orders/:id` (y cada acción sobre ella). */
+export interface RestaurantOrderDetail {
+  id: string;
+  folio: string;
+  status: RestaurantOrderStatus;
+  warehouseId: string;
+  table: { id: string; name: string };
+  guests: number;
+  /** ISO. */
+  openedAt: string;
+  openedByName: string;
+  closedAt: string | null;
+  canceledAt: string | null;
+  cancelReason: string | null;
+  /** `included`: el precio ya trae el impuesto; `excluded`: se suma aparte (Canadá). */
+  taxMode: TaxMode;
+  /** Por persona, de la 1 en adelante, y al final lo de compartir. Solo las que tienen renglones. */
+  seats: RestaurantSeatGroup[];
+  /** Las cuentas a pagar, también las canceladas, por número. */
+  checks: RestaurantCheck[];
+  /**
+   * El total ESTIMADO de lo que falta cobrar (ni anulado ni cobrado), con los
+   * precios de hoy y el mismo cálculo que la caja (decimal en texto). Lo
+   * cobrado lo dice la venta.
+   */
+  estimatedTotal: string;
+  estimatedTaxTotal: string;
+}
+
+/** Una cuenta en la lista de `GET /restaurant/orders`. */
+export interface RestaurantOrderSummary {
+  id: string;
+  folio: string;
+  status: RestaurantOrderStatus;
+  warehouseId: string;
+  table: { id: string; name: string };
+  guests: number;
+  /** ISO. */
+  openedAt: string;
+  closedAt: string | null;
+  canceledAt: string | null;
+  /** Lo que falta cobrar, estimado con los precios de hoy; `null` en las cerradas y canceladas. */
+  estimatedTotal: string | null;
+}
+
+/** Una página de cuentas, de la más reciente a la más vieja. `nextCursor` pide la siguiente. */
+export interface RestaurantOrderList {
+  items: RestaurantOrderSummary[];
+  nextCursor: string | null;
+}
 
 // ─────────────────────────────────────────────────────────────────────────
 // La división: pedir la cuenta

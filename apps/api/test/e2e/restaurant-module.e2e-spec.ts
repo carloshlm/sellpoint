@@ -9,6 +9,8 @@ import { NoopMailer } from "../../src/modules/mail/noop.mailer";
 import {
   almacenInicial,
   bearer,
+  cargarStock,
+  crearProducto,
   makePlatformAdmin,
   registerTenant,
   setTenantMarket,
@@ -271,6 +273,329 @@ describe("Restaurante: tener el módulo y encenderlo (F9-RESTO)", () => {
         .set("Authorization", bearer(negocio.token))
         .expect(402);
       expect(res.body).toMatchObject({ code: "billing.module_not_enabled" });
+    });
+  });
+
+  describe("la cuenta abierta por HTTP (F9-RESTO-09 a 13)", () => {
+    /** Un negocio en prueba Plus con el interruptor encendido y una mesa en su sucursal. */
+    const restauranteConMesa = async (prefix: string) => {
+      const duena = await registerTenant(app, prefix);
+      await http()
+        .patch("/tenants/me")
+        .set("Authorization", bearer(duena.token))
+        .send({ usesRestaurant: true })
+        .expect(200);
+      const almacen = await almacenInicial(prisma, duena.tenantId);
+      const mesa = await http()
+        .post("/restaurant/tables")
+        .set("Authorization", bearer(duena.token))
+        .send({ warehouseId: almacen, name: "Mesa 1", seats: 4 })
+        .expect(201);
+      return { duena, almacen, mesaId: (mesa.body as { id: string }).id };
+    };
+
+    it("sin el módulo, la lista y la apertura responden 402", async () => {
+      const negocio = await negocioEnPro("resto-orders-pro");
+      const lista = await http()
+        .get("/restaurant/orders")
+        .set("Authorization", bearer(negocio.token))
+        .expect(402);
+      expect(lista.body).toMatchObject({ code: "billing.module_not_enabled" });
+      await http()
+        .post("/restaurant/orders")
+        .set("Authorization", bearer(negocio.token))
+        .send({ tableId: "6a7b8c9d-0e1f-4a2b-8c3d-4e5f6a7b8c9d", guests: 2 })
+        .expect(402);
+    });
+
+    it("con el módulo y el interruptor apagado, abrir una cuenta es 409 restaurant.not_enabled", async () => {
+      const duena = await registerTenant(app, "resto-orders-off");
+      const almacen = await almacenInicial(prisma, duena.tenantId);
+      const mesa = await http()
+        .post("/restaurant/tables")
+        .set("Authorization", bearer(duena.token))
+        .send({ warehouseId: almacen, name: "Mesa 1", seats: 4 })
+        .expect(201);
+
+      const res = await http()
+        .post("/restaurant/orders")
+        .set("Authorization", bearer(duena.token))
+        .send({ tableId: (mesa.body as { id: string }).id, guests: 2 })
+        .expect(409);
+      expect(res.body).toMatchObject({
+        code: "restaurant.not_enabled",
+        message: "Este negocio no usa mesas y cuentas. Enciéndelas en Mi perfil.",
+      });
+    });
+
+    it("el Cajero abre la cuenta (201) y el salón la ve ocupada; la misma mesa otra vez es 409 con el folio; el Viewer lee y no abre", async () => {
+      const { duena, almacen, mesaId } = await restauranteConMesa("resto-orders");
+      const cajero = await usuarioConRol(app, duena, "seller", "resto-orders-cajero");
+      const viewer = await usuarioConRol(app, duena, "viewer", "resto-orders-viewer");
+
+      const abierta = await http()
+        .post("/restaurant/orders")
+        .set("Authorization", bearer(cajero))
+        .send({ tableId: mesaId, guests: 3 })
+        .expect(201);
+      const cuenta = abierta.body as { id: string; folio: string; guests: number; status: string };
+      expect(cuenta).toMatchObject({ folio: "CTA-000001", guests: 3, status: "open" });
+
+      const salon = await http()
+        .get(`/restaurant/tables?warehouseId=${almacen}`)
+        .set("Authorization", bearer(cajero))
+        .expect(200);
+      expect(salon.body).toEqual([
+        expect.objectContaining({
+          id: mesaId,
+          state: "occupied",
+          order: expect.objectContaining({ id: cuenta.id, folio: "CTA-000001", guests: 3 }),
+        }),
+      ]);
+
+      const ocupada = await http()
+        .post("/restaurant/orders")
+        .set("Authorization", bearer(duena.token))
+        .send({ tableId: mesaId, guests: 2 })
+        .expect(409);
+      expect(ocupada.body).toMatchObject({
+        code: "restaurant.table_busy",
+        message: "La mesa ya tiene abierta la cuenta CTA-000001.",
+        folio: "CTA-000001",
+        orderId: cuenta.id,
+      });
+
+      const leida = await http()
+        .get(`/restaurant/orders/${cuenta.id}`)
+        .set("Authorization", bearer(viewer))
+        .expect(200);
+      expect(leida.body).toMatchObject({ id: cuenta.id, folio: "CTA-000001" });
+      const lista = await http()
+        .get("/restaurant/orders?status=open")
+        .set("Authorization", bearer(viewer))
+        .expect(200);
+      expect((lista.body as { items: { id: string }[] }).items.map((c) => c.id)).toEqual([
+        cuenta.id,
+      ]);
+      const negada = await http()
+        .post("/restaurant/orders")
+        .set("Authorization", bearer(viewer))
+        .send({ tableId: mesaId, guests: 2 })
+        .expect(403);
+      expect(negada.body).toMatchObject({ code: "auth.forbidden" });
+    });
+
+    it("el Cajero pide una ronda (201) por persona; una persona que no está en la mesa rechaza la ronda entera con 422; pedir no mueve el inventario (F9-RESTO-10)", async () => {
+      const { duena, almacen, mesaId } = await restauranteConMesa("resto-round");
+      const cajero = await usuarioConRol(app, duena, "seller", "resto-round-cajero");
+      const platillo = await crearProducto(app, duena.token, 120);
+      await cargarStock(app, duena.token, almacen, platillo.id, 20);
+      const movimientos = () =>
+        prisma.withTenantContext(duena.tenantId, (tx) =>
+          tx.stockMovement.count({ where: { tenantId: duena.tenantId } }),
+        );
+      const antes = await movimientos();
+
+      const abierta = await http()
+        .post("/restaurant/orders")
+        .set("Authorization", bearer(cajero))
+        .send({ tableId: mesaId, guests: 3 })
+        .expect(201);
+      const orderId = (abierta.body as { id: string }).id;
+
+      const ronda = await http()
+        .post(`/restaurant/orders/${orderId}/lines`)
+        .set("Authorization", bearer(cajero))
+        .send({
+          lines: [
+            { productId: platillo.id, quantity: 2, seat: 1, note: "sin cebolla" },
+            { productId: platillo.id, quantity: 1 },
+          ],
+        })
+        .expect(201);
+      expect(ronda.body).toMatchObject({
+        id: orderId,
+        estimatedTotal: "360.00",
+        seats: [
+          { seat: 1, estimatedTotal: "240.00", lines: [{ lineNo: 1, note: "sin cebolla" }] },
+          { seat: null, estimatedTotal: "120.00", lines: [{ lineNo: 2 }] },
+        ],
+      });
+
+      const rechazada = await http()
+        .post(`/restaurant/orders/${orderId}/lines`)
+        .set("Authorization", bearer(cajero))
+        .send({
+          lines: [
+            { productId: platillo.id, quantity: 1, seat: 2 },
+            { productId: platillo.id, quantity: 1, seat: 9 },
+          ],
+        })
+        .expect(422);
+      expect(rechazada.body).toMatchObject({
+        code: "restaurant.seat_out_of_range",
+        message: "La persona 9 no está en la mesa: la cuenta es de 3 personas.",
+      });
+      const leida = await http()
+        .get(`/restaurant/orders/${orderId}`)
+        .set("Authorization", bearer(cajero))
+        .expect(200);
+      expect(
+        (leida.body as { seats: { lines: unknown[] }[] }).seats.flatMap((g) => g.lines),
+      ).toHaveLength(2);
+      expect(await movimientos()).toBe(antes);
+    });
+
+    it("corregir y anular un renglón por HTTP: PATCH cambia la cantidad; anular sin motivo es 422 y con motivo 200 (F9-RESTO-12)", async () => {
+      const { duena, almacen, mesaId } = await restauranteConMesa("resto-fix");
+      const cajero = await usuarioConRol(app, duena, "seller", "resto-fix-cajero");
+      const platillo = await crearProducto(app, duena.token, 80);
+      await cargarStock(app, duena.token, almacen, platillo.id, 10);
+      const abierta = await http()
+        .post("/restaurant/orders")
+        .set("Authorization", bearer(cajero))
+        .send({ tableId: mesaId, guests: 2 })
+        .expect(201);
+      const orderId = (abierta.body as { id: string }).id;
+      const ronda = await http()
+        .post(`/restaurant/orders/${orderId}/lines`)
+        .set("Authorization", bearer(cajero))
+        .send({ lines: [{ productId: platillo.id, quantity: 1, seat: 1 }] })
+        .expect(201);
+      const lineId = (ronda.body as { seats: { lines: { id: string }[] }[] }).seats[0]?.lines[0]
+        ?.id as string;
+
+      const corregida = await http()
+        .patch(`/restaurant/orders/${orderId}/lines/${lineId}`)
+        .set("Authorization", bearer(cajero))
+        .send({ quantity: 3, note: "para llevar" })
+        .expect(200);
+      expect(corregida.body).toMatchObject({
+        estimatedTotal: "240.00",
+        seats: [{ seat: 1, lines: [{ id: lineId, quantity: "3", note: "para llevar" }] }],
+      });
+
+      const sinMotivo = await http()
+        .post(`/restaurant/orders/${orderId}/lines/${lineId}/void`)
+        .set("Authorization", bearer(cajero))
+        .send({})
+        .expect(422);
+      expect(sinMotivo.body).toMatchObject({
+        code: "restaurant.void_reason_required",
+        message: "Explica por qué se anula el renglón.",
+      });
+      const anulada = await http()
+        .post(`/restaurant/orders/${orderId}/lines/${lineId}/void`)
+        .set("Authorization", bearer(cajero))
+        .send({ reason: "Se equivocó de platillo" })
+        .expect(200);
+      expect(anulada.body).toMatchObject({
+        estimatedTotal: "0.00",
+        seats: [
+          {
+            seat: 1,
+            lines: [{ id: lineId, state: "voided", voided: { reason: "Se equivocó de platillo" } }],
+          },
+        ],
+      });
+    });
+
+    it("cambiar de mesa y cancelar por HTTP: la mesa vieja queda libre; cancelar sin motivo es 422 y con motivo libera la mesa (F9-RESTO-13)", async () => {
+      const { duena, almacen, mesaId } = await restauranteConMesa("resto-move");
+      const cajero = await usuarioConRol(app, duena, "seller", "resto-move-cajero");
+      const otraMesa = (
+        (
+          await http()
+            .post("/restaurant/tables")
+            .set("Authorization", bearer(duena.token))
+            .send({ warehouseId: almacen, name: "Mesa 2", seats: 4 })
+            .expect(201)
+        ).body as { id: string }
+      ).id;
+      const abierta = await http()
+        .post("/restaurant/orders")
+        .set("Authorization", bearer(cajero))
+        .send({ tableId: mesaId, guests: 2 })
+        .expect(201);
+      const orderId = (abierta.body as { id: string }).id;
+
+      const movida = await http()
+        .post(`/restaurant/orders/${orderId}/move`)
+        .set("Authorization", bearer(cajero))
+        .send({ tableId: otraMesa })
+        .expect(200);
+      expect(movida.body).toMatchObject({ id: orderId, table: { id: otraMesa, name: "Mesa 2" } });
+      const estados = async () =>
+        (
+          (
+            await http()
+              .get(`/restaurant/tables?warehouseId=${almacen}`)
+              .set("Authorization", bearer(cajero))
+              .expect(200)
+          ).body as { name: string; state: string }[]
+        ).map((m) => [m.name, m.state]);
+      expect(await estados()).toEqual([
+        ["Mesa 1", "free"],
+        ["Mesa 2", "occupied"],
+      ]);
+
+      const sinMotivo = await http()
+        .post(`/restaurant/orders/${orderId}/cancel`)
+        .set("Authorization", bearer(cajero))
+        .send({})
+        .expect(422);
+      expect(sinMotivo.body).toMatchObject({
+        code: "restaurant.cancel_reason_required",
+        message: "Explica por qué se cancela la cuenta.",
+      });
+      const cancelada = await http()
+        .post(`/restaurant/orders/${orderId}/cancel`)
+        .set("Authorization", bearer(cajero))
+        .send({ reason: "Se fueron" })
+        .expect(200);
+      expect(cancelada.body).toMatchObject({ status: "canceled", cancelReason: "Se fueron" });
+      expect(await estados()).toEqual([
+        ["Mesa 1", "free"],
+        ["Mesa 2", "free"],
+      ]);
+    });
+
+    it("lo comprometido en otra mesa cuenta: lo que ya no alcanza es 422 con el nombre del producto (F9-RESTO-11)", async () => {
+      const { duena, almacen, mesaId } = await restauranteConMesa("resto-committed");
+      const otraMesa = await http()
+        .post("/restaurant/tables")
+        .set("Authorization", bearer(duena.token))
+        .send({ warehouseId: almacen, name: "Mesa 2", seats: 4 })
+        .expect(201);
+      const platillo = await crearProducto(app, duena.token, 50);
+      await cargarStock(app, duena.token, almacen, platillo.id, 3);
+      const abrirEn = async (tableId: string) =>
+        (
+          (
+            await http()
+              .post("/restaurant/orders")
+              .set("Authorization", bearer(duena.token))
+              .send({ tableId, guests: 2 })
+              .expect(201)
+          ).body as { id: string }
+        ).id;
+      const pedirEn = (orderId: string, quantity: number) =>
+        http()
+          .post(`/restaurant/orders/${orderId}/lines`)
+          .set("Authorization", bearer(duena.token))
+          .send({ lines: [{ productId: platillo.id, quantity }] });
+
+      await pedirEn(await abrirEn(mesaId), 3).expect(201);
+      const rechazada = await pedirEn(
+        await abrirEn((otraMesa.body as { id: string }).id),
+        1,
+      ).expect(422);
+      expect(rechazada.body).toMatchObject({
+        code: "restaurant.not_enough_stock",
+        message:
+          "Ya no alcanza «Paracetamol 500mg»: lo demás está comprometido en cuentas abiertas.",
+        productId: platillo.id,
+      });
     });
   });
 });
