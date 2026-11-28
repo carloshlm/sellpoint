@@ -1,5 +1,6 @@
 import { Module } from "@nestjs/common";
 import { AuditModule } from "../audit/audit.module";
+import { BillingModule } from "../billing/billing.module";
 import { PosModule } from "../pos/pos.module";
 import { OrderLinesService } from "./order-lines.service";
 import { OrdersController } from "./orders.controller";
@@ -26,7 +27,8 @@ import { TablesService } from "./tables.service";
 @Module({
   // El POS presta su resolución de renglones (`QuotesService`) y, en el
   // bloque E, sus cotizaciones y su gancho de venta.
-  imports: [AuditModule, PosModule],
+  // Billing: la regla de vender sin existencias (`allowNegativeStock`) lee el plan.
+  imports: [AuditModule, PosModule, BillingModule],
   controllers: [TablesController, RestaurantSettingsController, OrdersController],
   providers: [
     TablesService,

@@ -9,6 +9,7 @@ import {
 } from "@sellpoint/shared";
 import { Prisma } from "../../generated/prisma/client";
 import type { UserScope } from "../../infrastructure/warehouse-scope/request-warehouse-scope";
+import { shortLineIds } from "./committed-stock";
 import { type EstimadoDeCuenta, estimarCuentas } from "./order-estimate";
 import { checkStatus, lineState } from "./order-state";
 import { enElAlcance, sucursalEnElAlcance } from "./scope";
@@ -121,10 +122,14 @@ const SELECT_DETALLE = {
 
 type FilaDetalle = Prisma.RestaurantOrderGetPayload<{ select: typeof SELECT_DETALLE }>;
 
-/** Opciones del detalle: los renglones que ya no alcanzarían (F9-RESTO-11). */
+/** Opciones del detalle. */
 export interface OpcionesDeDetalle {
-  /** Los ids de los renglones que ya no alcanzarían; sin él, ninguno. */
-  shortLineIds?: ReadonlySet<string>;
+  /**
+   * F9-RESTO-11: ¿el negocio vende sin existencias? En `false`, el detalle
+   * marca los renglones que ya no alcanzarían (`stockShort`); en `true`, o
+   * sin el dato (al abrir, sin renglones), no marca ninguno ni lo calcula.
+   */
+  allowNegative?: boolean;
 }
 
 /**
@@ -149,7 +154,14 @@ export async function detalleDeCuenta(
   }
   const { mode, porCuenta } = await estimarCuentas(tx, tenantId, [fila.id]);
   const estimado = porCuenta.get(fila.id);
-  return toDetail(fila, mode, estimado, opciones.shortLineIds ?? new Set());
+  const pidePorRevisar =
+    opciones.allowNegative === false &&
+    fila.status === "open" &&
+    fila.lines.some((l) => l.productId !== null && l.voidedAt === null);
+  const cortos = pidePorRevisar
+    ? await shortLineIds(tx, tenantId, fila.warehouseId)
+    : new Set<string>();
+  return toDetail(fila, mode, estimado, cortos);
 }
 
 function toDetail(

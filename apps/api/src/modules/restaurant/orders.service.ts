@@ -13,8 +13,10 @@ import type { Prisma } from "../../generated/prisma/client";
 import { PrismaService } from "../../infrastructure/prisma/prisma.service";
 import type { UserScope } from "../../infrastructure/warehouse-scope/request-warehouse-scope";
 import type { AuthUser } from "../auth/types/auth-user";
+import { EntitlementsService } from "../billing/entitlements.service";
 import { nextFolio } from "../inventory/folio";
 import { assertWarehouseInScope } from "../inventory/warehouse-scope.helpers";
+import { allowNegativeStock } from "../pos/stock-policy";
 import type { ListOrdersQuery, OpenOrderDto } from "./dto/orders.dto";
 import { detalleDeCuenta } from "./order-detail";
 import { estimarCuentas } from "./order-estimate";
@@ -46,7 +48,10 @@ type Tx = Prisma.TransactionClient;
  */
 @Injectable()
 export class OrdersService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly entitlements: EntitlementsService,
+  ) {}
 
   async open(user: AuthUser, scope: UserScope, dto: OpenOrderDto): Promise<RestaurantOrderDetail> {
     return this.prisma.withTenantContext(user.tenantId, async (tx) => {
@@ -76,9 +81,11 @@ export class OrdersService {
     });
   }
 
+  /** La cuenta con sus renglones marcados si ya no alcanzarían (F9-RESTO-11). */
   async get(user: AuthUser, scope: UserScope, id: string): Promise<RestaurantOrderDetail> {
+    const allowNegative = await allowNegativeStock(this.entitlements, this.prisma, user.tenantId);
     return this.prisma.withTenantContext(user.tenantId, (tx) =>
-      detalleDeCuenta(tx, user.tenantId, id, scope),
+      detalleDeCuenta(tx, user.tenantId, id, scope, { allowNegative }),
     );
   }
 

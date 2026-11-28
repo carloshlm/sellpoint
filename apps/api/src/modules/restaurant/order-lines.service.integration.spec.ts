@@ -1,4 +1,5 @@
 import {
+  entitlementsDePruebas,
   movimientosDe,
   negocioConSalon,
   type Producto,
@@ -65,8 +66,8 @@ describe("OrderLinesService: pedir una ronda (F9-RESTO-10)", () => {
 
   beforeAll(async () => {
     prisma = await prismaDePruebas();
-    orders = new OrdersService(prisma);
-    lines = new OrderLinesService(prisma, quotesDePruebas(prisma));
+    orders = new OrdersService(prisma, entitlementsDePruebas());
+    lines = new OrderLinesService(prisma, quotesDePruebas(prisma), entitlementsDePruebas());
     salon = await negocioConSalon(prisma);
     tacos = await producto(prisma, salon, { name: "Tacos", price: 89.5, stock: 100 });
     agua = await producto(prisma, salon, { name: "Agua", price: 35, stock: 100 });

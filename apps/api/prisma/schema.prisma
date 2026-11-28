@@ -2514,9 +2514,10 @@ model RestaurantOrderLine {
   creator      User                 @relation("RestaurantOrderLineCreatedBy", fields: [createdBy], references: [id], onDelete: Restrict)
   voider       User?                @relation("RestaurantOrderLineVoidedBy", fields: [voidedBy], references: [id], onDelete: Restrict)
 
+  /// Los renglones se leen SIEMPRE por su cuenta: sin índice por `tenant_id`
+  /// a propósito (migración `20261128160000_f9_resto_lines_tenant_index`).
   @@unique([orderId, lineNo])
   @@index([checkId])
-  @@index([tenantId])
   @@map("restaurant_order_lines")
 }
 

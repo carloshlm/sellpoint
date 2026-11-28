@@ -1,0 +1,294 @@
+import {
+  cuentaAPagar,
+  entitlementsDePruebas,
+  negocioConSalon,
+  type Producto,
+  prismaDePruebas,
+  producto,
+  quotesDePruebas,
+  type Salon,
+  TODAS,
+} from "../../../test/support/restaurant-scenario";
+import { Prisma } from "../../generated/prisma/client";
+import type { PrismaService } from "../../infrastructure/prisma/prisma.service";
+import { committedLinesSql } from "./committed-stock";
+import { orderRoundSchema } from "./dto/orders.dto";
+import { OrderLinesService } from "./order-lines.service";
+import { OrdersService } from "./orders.service";
+
+/**
+ * Integration (Postgres real) — F9-RESTO-11: no dejar pedir lo que ya no
+ * alcanza, contando lo comprometido en las cuentas abiertas.
+ *
+ * El inventario baja al cobrar; mientras, lo pedido está COMPROMETIDO. Lo que
+ * fija:
+ *  - 10 kg de pollo y un pollo asado que lleva 0.12 kg: con 80 órdenes en tres
+ *    mesas todavía caben tres más, y la 84 rebota con 422 nombrando el POLLO
+ *    (el componente, no el platillo: los compuestos se explotan);
+ *  - un producto simple también se compromete;
+ *  - un renglón anulado o ya cobrado no compromete; uno en una cuenta a pagar
+ *    que espera la caja, sí;
+ *  - con «Vender sin existencias», la regla de la venta, se pide igual;
+ *  - la cuenta marca los renglones que ya no alcanzarían, en el orden en que
+ *    se pidieron;
+ *  - la consulta solo lee las cuentas ABIERTAS: el historial no la hace
+ *    crecer (se mide en su plan de ejecución).
+ */
+describe("lo comprometido en cuentas abiertas (F9-RESTO-11)", () => {
+  let prisma: PrismaService;
+  let orders: OrdersService;
+  let lines: OrderLinesService;
+
+  interface Cocina {
+    salon: Salon;
+    pollo: Producto;
+    polloAsado: Producto;
+    refresco: Producto;
+  }
+
+  /** 10 kg de pollo, el pollo asado de 0.12 kg y 5 refrescos, en el Centro. */
+  const cocina = async (opciones: { sellWithoutStock?: boolean } = {}): Promise<Cocina> => {
+    const salon = await negocioConSalon(prisma, opciones);
+    const pollo = await producto(prisma, salon, {
+      name: "Pollo",
+      price: 180,
+      baseUnit: "kg",
+      stock: 10,
+    });
+    const polloAsado = await producto(prisma, salon, {
+      name: "Pollo asado",
+      price: 95,
+      recipe: [{ componentId: pollo.productId, quantity: 0.12 }],
+    });
+    const refresco = await producto(prisma, salon, { name: "Refresco", price: 30, stock: 5 });
+    return { salon, pollo, polloAsado, refresco };
+  };
+
+  const abrir = (salon: Salon, tableId: string) =>
+    orders.open(salon.duena, TODAS, { tableId, guests: 4 });
+  const pedir = (salon: Salon, orderId: string, productId: string, quantity: number) =>
+    lines.addRound(
+      salon.duena,
+      TODAS,
+      orderId,
+      orderRoundSchema.parse({ lines: [{ productId, quantity }] }),
+    );
+
+  beforeAll(async () => {
+    prisma = await prismaDePruebas();
+    orders = new OrdersService(prisma, entitlementsDePruebas());
+    lines = new OrderLinesService(prisma, quotesDePruebas(prisma), entitlementsDePruebas());
+  });
+
+  afterAll(async () => {
+    await prisma.onModuleDestroy();
+  });
+
+  it("10 kg de pollo y tres mesas con 80 órdenes de 0.12 kg: hasta la 83 alcanza, la 84 rebota y nombra el pollo", async () => {
+    const { salon, pollo, polloAsado } = await cocina();
+    const [m1, m2, m3] = salon.mesas;
+    const c1 = await abrir(salon, m1);
+    const c2 = await abrir(salon, m2);
+    const c3 = await abrir(salon, m3);
+    await pedir(salon, c1.id, polloAsado.productId, 27);
+    await pedir(salon, c2.id, polloAsado.productId, 27);
+    await pedir(salon, c3.id, polloAsado.productId, 26);
+
+    // 80 × 0.12 = 9.6 kg comprometidos; 83 × 0.12 = 9.96 todavía caben.
+    await pedir(salon, c1.id, polloAsado.productId, 3);
+    await expect(pedir(salon, c2.id, polloAsado.productId, 1)).rejects.toMatchObject({
+      status: 422,
+      response: {
+        message: "restaurant.not_enough_stock",
+        args: { name: "Pollo" },
+        productId: pollo.productId,
+      },
+    });
+    const renglones = await prisma.withTenantContext(salon.tenantId, (tx) =>
+      tx.restaurantOrderLine.count({ where: { orderId: c2.id } }),
+    );
+    expect(renglones).toBe(1);
+  });
+
+  it("un producto simple también se compromete: 5 refrescos y el sexto no", async () => {
+    const { salon, refresco } = await cocina();
+    const c1 = await abrir(salon, salon.mesas[0]);
+    const c2 = await abrir(salon, salon.mesas[1]);
+    await pedir(salon, c1.id, refresco.productId, 3);
+    await pedir(salon, c2.id, refresco.productId, 2);
+    await expect(pedir(salon, c2.id, refresco.productId, 1)).rejects.toMatchObject({
+      status: 422,
+      response: { message: "restaurant.not_enough_stock", args: { name: "Refresco" } },
+    });
+  });
+
+  it("un renglón anulado no compromete", async () => {
+    const { salon, polloAsado } = await cocina();
+    const c1 = await abrir(salon, salon.mesas[0]);
+    const c2 = await abrir(salon, salon.mesas[1]);
+    const detalle = await pedir(salon, c1.id, polloAsado.productId, 83);
+    await expect(pedir(salon, c2.id, polloAsado.productId, 1)).rejects.toMatchObject({
+      status: 422,
+    });
+
+    // Anular por el servicio llega con F9-RESTO-12; aquí basta su huella en la base.
+    const renglon = detalle.seats[0]?.lines[0]?.id as string;
+    await prisma.withTenantContext(salon.tenantId, (tx) =>
+      tx.restaurantOrderLine.update({
+        where: { id: renglon },
+        data: { voidedAt: new Date(), voidedBy: salon.duena.userId, voidReason: "Se canceló" },
+      }),
+    );
+    await expect(pedir(salon, c2.id, polloAsado.productId, 83)).resolves.toMatchObject({
+      id: c2.id,
+    });
+  });
+
+  it("un renglón ya cobrado no compromete; uno en una cuenta a pagar que espera la caja, sí", async () => {
+    const { salon, polloAsado } = await cocina();
+    const c1 = await abrir(salon, salon.mesas[0]);
+    const c2 = await abrir(salon, salon.mesas[1]);
+    const c3 = await abrir(salon, salon.mesas[2]);
+    const pendiente = await pedir(salon, c1.id, polloAsado.productId, 40);
+    const cobrada = await pedir(salon, c2.id, polloAsado.productId, 43);
+    await cuentaAPagar(prisma, salon, c1.id, [pendiente.seats[0]?.lines[0]?.id as string], "open");
+    await cuentaAPagar(prisma, salon, c2.id, [cobrada.seats[0]?.lines[0]?.id as string], "loaded");
+
+    // Lo cobrado ya no cuenta (la venta lo descontó); lo pendiente sí: caben 43 más, no 44.
+    await pedir(salon, c3.id, polloAsado.productId, 43);
+    await expect(pedir(salon, c3.id, polloAsado.productId, 1)).rejects.toMatchObject({
+      status: 422,
+      response: { message: "restaurant.not_enough_stock" },
+    });
+  });
+
+  it("con «Vender sin existencias» se pide aunque ya no alcance (la regla de la venta)", async () => {
+    const { salon, polloAsado } = await cocina({ sellWithoutStock: true });
+    const c1 = await abrir(salon, salon.mesas[0]);
+    await pedir(salon, c1.id, polloAsado.productId, 83);
+    await expect(pedir(salon, c1.id, polloAsado.productId, 10)).resolves.toMatchObject({
+      id: c1.id,
+    });
+    const detalle = await orders.get(salon.duena, TODAS, c1.id);
+    expect(detalle.seats.flatMap((g) => g.lines).map((l) => l.stockShort)).toEqual([false, false]);
+  });
+
+  it("la cuenta marca los renglones que ya no alcanzarían, en el orden en que se pidieron", async () => {
+    const { salon, pollo, polloAsado } = await cocina();
+    const c1 = await abrir(salon, salon.mesas[0]);
+    const c2 = await abrir(salon, salon.mesas[1]);
+    await pedir(salon, c1.id, polloAsado.productId, 30);
+    await pedir(salon, c2.id, polloAsado.productId, 20);
+    await pedir(salon, c1.id, polloAsado.productId, 2);
+    // Alguien vendió pollo en el mostrador: quedan 4 kg, alcanzan 33 órdenes.
+    await prisma.withTenantContext(salon.tenantId, (tx) =>
+      tx.stockByWarehouse.update({
+        where: { productId_warehouseId: { productId: pollo.productId, warehouseId: salon.centro } },
+        data: { quantity: 4 },
+      }),
+    );
+
+    const mesa1 = await orders.get(salon.duena, TODAS, c1.id);
+    const mesa2 = await orders.get(salon.duena, TODAS, c2.id);
+    // Las 30 primeras caben (3.6 kg); las 20 de la mesa 2 ya no; las 2 últimas sí (0.24 kg).
+    expect(mesa1.seats.flatMap((g) => g.lines).map((l) => [l.lineNo, l.stockShort])).toEqual([
+      [1, false],
+      [2, false],
+    ]);
+    expect(mesa2.seats.flatMap((g) => g.lines).map((l) => [l.lineNo, l.stockShort])).toEqual([
+      [1, true],
+    ]);
+  });
+
+  /**
+   * Se mide el PLAN de la consulta, no su tiempo: con los escaneos
+   * secuenciales apagados (en una tabla chica Postgres los prefiere aunque
+   * haya índice), cuántas filas de cuentas y de renglones toca. Treinta
+   * cuentas cerradas o canceladas con sus renglones no deben sumar ni una.
+   */
+  it("la consulta solo lee cuentas abiertas: el historial no la hace crecer", async () => {
+    const { salon, refresco } = await cocina();
+    const abierta = await abrir(salon, salon.mesas[0]);
+    await pedir(salon, abierta.id, refresco.productId, 1);
+    await pedir(salon, abierta.id, refresco.productId, 1);
+    const antes = await filasLeidas(prisma, salon);
+
+    await prisma.withTenantContext(salon.tenantId, async (tx) => {
+      for (let i = 0; i < 30; i++) {
+        const vieja = await tx.restaurantOrder.create({
+          data: {
+            tenantId: salon.tenantId,
+            folio: `CTA-H${String(i).padStart(5, "0")}`,
+            warehouseId: salon.centro,
+            tableId: salon.mesas[1],
+            guests: 2,
+            openedBy: salon.duena.userId,
+            ...(i % 2 === 0
+              ? { status: "closed", closedAt: new Date() }
+              : {
+                  status: "canceled",
+                  canceledAt: new Date(),
+                  canceledBy: salon.duena.userId,
+                  cancelReason: "Se fueron",
+                }),
+          },
+        });
+        await tx.restaurantOrderLine.createMany({
+          data: [1, 2, 3].map((lineNo) => ({
+            tenantId: salon.tenantId,
+            orderId: vieja.id,
+            lineNo,
+            kind: "product",
+            productId: refresco.productId,
+            presentationId: refresco.presentationId,
+            quantity: 1,
+            description: "Refresco — Pieza",
+            unitPrice: 30,
+            createdBy: salon.duena.userId,
+          })),
+        });
+      }
+    });
+    const despues = await filasLeidas(prisma, salon);
+
+    expect(antes).toEqual({ cuentas: 1, renglones: 2 });
+    expect(despues).toEqual(antes);
+  });
+});
+
+interface NodoDelPlan {
+  "Relation Name"?: string;
+  "Actual Rows"?: number;
+  "Actual Loops"?: number;
+  "Rows Removed by Filter"?: number;
+  "Rows Removed by Index Recheck"?: number;
+  Plans?: NodoDelPlan[];
+}
+
+/** Cuántas filas de cuentas y de renglones toca la consulta de lo comprometido. */
+async function filasLeidas(
+  prisma: PrismaService,
+  salon: Salon,
+): Promise<{ cuentas: number; renglones: number }> {
+  return prisma.withTenantContext(salon.tenantId, async (tx) => {
+    await tx.$executeRaw`SET LOCAL enable_seqscan = off`;
+    const [fila] = await tx.$queryRaw<{ "QUERY PLAN": unknown }[]>(
+      Prisma.sql`EXPLAIN (ANALYZE, FORMAT JSON) ${committedLinesSql(salon.tenantId, salon.centro)}`,
+    );
+    const crudo = fila?.["QUERY PLAN"];
+    const plan = (typeof crudo === "string" ? JSON.parse(crudo) : crudo) as { Plan: NodoDelPlan }[];
+    const cuenta = { cuentas: 0, renglones: 0 };
+    const recorrer = (nodo: NodoDelPlan): void => {
+      const tocadas =
+        ((nodo["Actual Rows"] ?? 0) +
+          (nodo["Rows Removed by Filter"] ?? 0) +
+          (nodo["Rows Removed by Index Recheck"] ?? 0)) *
+        (nodo["Actual Loops"] ?? 1);
+      if (nodo["Relation Name"] === "restaurant_orders") cuenta.cuentas += tocadas;
+      if (nodo["Relation Name"] === "restaurant_order_lines") cuenta.renglones += tocadas;
+      for (const hijo of nodo.Plans ?? []) recorrer(hijo);
+    };
+    recorrer((plan[0] as { Plan: NodoDelPlan }).Plan);
+    return cuenta;
+  });
+}

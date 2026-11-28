@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import {
+  entitlementsDePruebas,
   impuestoPorOmision,
   negocioConSalon,
   prismaDePruebas,
@@ -88,7 +89,7 @@ describe("OrdersService: abrir y leer la cuenta (F9-RESTO-09)", () => {
   beforeAll(async () => {
     prisma = await prismaDePruebas();
     quotes = quotesDePruebas(prisma);
-    service = new OrdersService(prisma);
+    service = new OrdersService(prisma, entitlementsDePruebas());
     tables = new TablesService(prisma, new TableOccupancyService());
   });
 

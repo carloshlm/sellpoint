@@ -1,0 +1,12 @@
+-- F9-RESTO-11 — los renglones de las cuentas abiertas se buscan SOLO por su
+-- cuenta (2026-11-28).
+--
+-- `restaurant_order_lines_tenant_id_idx` (F9-RESTO-08) no sirve a ninguna
+-- consulta: los renglones siempre se leen a partir de su cuenta, por el índice
+-- `(order_id, line_no)`. Y estorbaba: la RLS agrega `tenant_id = …` a toda
+-- consulta, y con ese índice a la mano el planificador prefería recorrer
+-- TODOS los renglones del negocio y filtrar después por la cuenta. Medido en
+-- `committed-stock.integration.spec.ts`: lo comprometido leía el historial
+-- entero de cuentas cerradas. Sin él, la consulta solo toca los renglones de
+-- las cuentas abiertas. La RLS no necesita índice.
+DROP INDEX IF EXISTS "restaurant_order_lines_tenant_id_idx";

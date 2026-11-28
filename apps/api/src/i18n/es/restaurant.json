@@ -17,5 +17,6 @@
   "order_not_found": "La cuenta no existe.",
   "order_not_open": "La cuenta ya se cerró o se canceló.",
   "round_needs_lines": "Agrega al menos un renglón.",
-  "seat_out_of_range": "La persona {seat} no está en la mesa: la cuenta es de {guests} personas."
+  "seat_out_of_range": "La persona {seat} no está en la mesa: la cuenta es de {guests} personas.",
+  "not_enough_stock": "Ya no alcanza «{name}»: lo demás está comprometido en cuentas abiertas."
 }

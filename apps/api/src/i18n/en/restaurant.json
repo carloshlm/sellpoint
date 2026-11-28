@@ -17,5 +17,6 @@
   "order_not_found": "The tab doesn't exist.",
   "order_not_open": "The tab is already closed or canceled.",
   "round_needs_lines": "Add at least one line.",
-  "seat_out_of_range": "Guest {seat} isn't at the table: the tab is for {guests} guests."
+  "seat_out_of_range": "Guest {seat} isn't at the table: the tab is for {guests} guests.",
+  "not_enough_stock": "There isn't enough «{name}» left: the rest is committed to open tabs."
 }

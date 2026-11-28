@@ -445,5 +445,43 @@ describe("Restaurante: tener el módulo y encenderlo (F9-RESTO)", () => {
       ).toHaveLength(2);
       expect(await movimientos()).toBe(antes);
     });
+
+    it("lo comprometido en otra mesa cuenta: lo que ya no alcanza es 422 con el nombre del producto (F9-RESTO-11)", async () => {
+      const { duena, almacen, mesaId } = await restauranteConMesa("resto-committed");
+      const otraMesa = await http()
+        .post("/restaurant/tables")
+        .set("Authorization", bearer(duena.token))
+        .send({ warehouseId: almacen, name: "Mesa 2", seats: 4 })
+        .expect(201);
+      const platillo = await crearProducto(app, duena.token, 50);
+      await cargarStock(app, duena.token, almacen, platillo.id, 3);
+      const abrirEn = async (tableId: string) =>
+        (
+          (
+            await http()
+              .post("/restaurant/orders")
+              .set("Authorization", bearer(duena.token))
+              .send({ tableId, guests: 2 })
+              .expect(201)
+          ).body as { id: string }
+        ).id;
+      const pedirEn = (orderId: string, quantity: number) =>
+        http()
+          .post(`/restaurant/orders/${orderId}/lines`)
+          .set("Authorization", bearer(duena.token))
+          .send({ lines: [{ productId: platillo.id, quantity }] });
+
+      await pedirEn(await abrirEn(mesaId), 3).expect(201);
+      const rechazada = await pedirEn(
+        await abrirEn((otraMesa.body as { id: string }).id),
+        1,
+      ).expect(422);
+      expect(rechazada.body).toMatchObject({
+        code: "restaurant.not_enough_stock",
+        message:
+          "Ya no alcanza «Paracetamol 500mg»: lo demás está comprometido en cuentas abiertas.",
+        productId: platillo.id,
+      });
+    });
   });
 });

@@ -4,8 +4,11 @@ import { Prisma } from "../../generated/prisma/client";
 import { PrismaService } from "../../infrastructure/prisma/prisma.service";
 import type { UserScope } from "../../infrastructure/warehouse-scope/request-warehouse-scope";
 import type { AuthUser } from "../auth/types/auth-user";
+import { EntitlementsService } from "../billing/entitlements.service";
 import type { QuoteLineDto } from "../pos/dto/quote.dto";
 import { QuotesService } from "../pos/quotes.service";
+import { allowNegativeStock } from "../pos/stock-policy";
+import { assertAlcanza } from "./committed-stock";
 import type { OrderRoundDto } from "./dto/orders.dto";
 import { assertAbierta, bloquearCuenta, detalleDeCuenta } from "./order-detail";
 
@@ -35,6 +38,15 @@ import { assertAbierta, bloquearCuenta, detalleDeCuenta } from "./order-detail";
  * de la cuenta: dos meseros que piden a la vez se forman y el segundo
  * numera después del primero.
  *
+ * ── Lo que ya no alcanza (F9-RESTO-11) ──────────────────────────────────
+ *
+ * Como el inventario baja al cobrar, lo pedido en las cuentas abiertas de la
+ * sucursal está COMPROMETIDO: la ronda que pida más de lo vendible menos lo
+ * comprometido rebota con 422 `restaurant.not_enough_stock`, nombrando el
+ * componente que falta (`committed-stock.ts`). Salvo que el negocio venda sin
+ * existencias: la misma regla que la caja (`allowNegativeStock`), leída
+ * fuera de la transacción como en la venta.
+ *
  * Pedir no escribe inventario: lo pedido baja del almacén al cobrar
  * (invariante 3).
  */
@@ -43,6 +55,7 @@ export class OrderLinesService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly quotes: QuotesService,
+    private readonly entitlements: EntitlementsService,
   ) {}
 
   async addRound(
@@ -51,6 +64,7 @@ export class OrderLinesService {
     orderId: string,
     dto: OrderRoundDto,
   ): Promise<RestaurantOrderDetail> {
+    const allowNegative = await allowNegativeStock(this.entitlements, this.prisma, user.tenantId);
     return this.prisma.withTenantContext(user.tenantId, async (tx) => {
       const cuenta = await bloquearCuenta(tx, user.tenantId, scope, orderId);
       assertAbierta(cuenta);
@@ -64,6 +78,16 @@ export class OrderLinesService {
         cuenta.warehouseId,
         dto.lines.map(aLineaDeCaja),
       );
+      if (!allowNegative) {
+        await assertAlcanza(
+          tx,
+          user.tenantId,
+          cuenta.warehouseId,
+          resueltas.flatMap((r) =>
+            r.productId === null ? [] : [{ productId: r.productId, quantityBase: r.quantityBase }],
+          ),
+        );
+      }
 
       const ultimo = await tx.restaurantOrderLine.aggregate({
         where: { orderId: cuenta.id },
@@ -90,7 +114,7 @@ export class OrderLinesService {
           };
         }),
       });
-      return detalleDeCuenta(tx, user.tenantId, cuenta.id, null);
+      return detalleDeCuenta(tx, user.tenantId, cuenta.id, null, { allowNegative });
     });
   }
 }
