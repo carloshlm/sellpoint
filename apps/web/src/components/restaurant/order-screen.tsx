@@ -1,8 +1,6 @@
 import {
   DEFAULT_RESTAURANT_SETTINGS,
-  formatQuantityWithDecimals,
   type RestaurantOrderDetail,
-  type RestaurantOrderLine,
   type RestaurantSeatGroup,
 } from "@sellpoint/shared";
 import { Link } from "@tanstack/react-router";
@@ -14,26 +12,16 @@ import { usePermissions } from "@/lib/auth/permissions";
 import { usePlan } from "@/lib/billing/use-plan";
 import { formatBusinessTime } from "@/lib/inventory/format-date";
 import { useRestaurantOrder, useRestaurantSettings } from "@/lib/restaurant/hooks";
-import { cn } from "@/lib/utils";
 import { useAuthStore } from "@/stores/auth.store";
+import { OrderActions } from "./order-actions";
+import { OrderLineItem } from "./order-line";
 import { OrderRound } from "./order-round";
 import { FLOOR_REFRESH_MS } from "./tables-floor";
 
-/** Hasta cuántos decimales se lee una cantidad: «2», «0.25». */
-const DECIMALES_DE_CANTIDAD = 3;
-
-const BADGE_DEL_RENGLON = {
-  billing: "warning",
-  charged: "success",
-  voided: "default",
-} as const satisfies Record<
-  Exclude<RestaurantOrderLine["state"], "pending">,
-  "warning" | "success" | "default"
->;
-
 /**
- * F9-RESTO-23 — la cuenta de una mesa: lo que se pidió, por persona, y pedir
- * más. Pensada primero para el celular del mesero.
+ * F9-RESTO-23/24 — la cuenta de una mesa: lo que se pidió, por persona, pedir
+ * más, corregir y anular renglones, cambiarla de mesa y cancelarla. Pensada
+ * primero para el celular del mesero.
  *
  * Los renglones van por persona («Persona 1») y al final lo de compartir;
  * con «Llevar la cuenta por persona» apagado (y sin renglones con persona),
@@ -130,13 +118,24 @@ function OrderView({
             {t("restaurant.order.canceledBecause", { reason: order.cancelReason })}
           </p>
         )}
+        {canAttend && (
+          <div className="mt-2">
+            <OrderActions order={order} />
+          </div>
+        )}
       </div>
 
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,26rem)] lg:items-start">
         <div className="flex flex-col gap-4">
           {hayRenglones ? (
             order.seats.map((group) => (
-              <SeatGroup key={group.seat ?? "shared"} group={group} titled={porPersona} />
+              <SeatGroup
+                key={group.seat ?? "shared"}
+                order={order}
+                group={group}
+                titled={porPersona}
+                editable={canAttend}
+              />
             ))
           ) : (
             <p className="text-muted-foreground text-sm">{t("restaurant.order.empty")}</p>
@@ -173,7 +172,17 @@ function OrderView({
 }
 
 /** Los renglones de una persona, o los de compartir, con lo que suman. */
-function SeatGroup({ group, titled }: { group: RestaurantSeatGroup; titled: boolean }) {
+function SeatGroup({
+  order,
+  group,
+  titled,
+  editable,
+}: {
+  order: RestaurantOrderDetail;
+  group: RestaurantSeatGroup;
+  titled: boolean;
+  editable: boolean;
+}) {
   const { t } = useTranslation();
   return (
     <section className="flex flex-col gap-2">
@@ -191,50 +200,16 @@ function SeatGroup({ group, titled }: { group: RestaurantSeatGroup; titled: bool
       )}
       <ul className="flex flex-col divide-y rounded-lg border bg-card">
         {group.lines.map((line) => (
-          <OrderLineItem key={line.id} line={line} />
+          <OrderLineItem
+            key={line.id}
+            orderId={order.id}
+            line={line}
+            guests={order.guests}
+            bySeat={titled}
+            editable={editable}
+          />
         ))}
       </ul>
     </section>
-  );
-}
-
-/** Un renglón: cuánto, qué, la nota para la cocina, su estado y lo que suma al estimado. */
-function OrderLineItem({ line }: { line: RestaurantOrderLine }) {
-  const { t } = useTranslation();
-  const anulado = line.state === "voided";
-  return (
-    <li data-testid={`restaurant-line-${line.id}`} className="flex flex-col gap-1 px-3 py-2">
-      <div className="flex items-start justify-between gap-3">
-        <span
-          className={cn("min-w-0 break-words", anulado && "text-muted-foreground line-through")}
-        >
-          <span className="font-semibold tabular-nums">
-            {formatQuantityWithDecimals(line.quantity, DECIMALES_DE_CANTIDAD)}
-          </span>{" "}
-          × {line.description}
-        </span>
-        <span className="shrink-0 tabular-nums">
-          {line.estimatedTotal !== null && <Money value={line.estimatedTotal} />}
-        </span>
-      </div>
-      {line.note && <span className="text-muted-foreground text-sm italic">{line.note}</span>}
-      {(line.state !== "pending" || line.stockShort) && (
-        <span className="flex flex-wrap gap-1">
-          {line.state !== "pending" && (
-            <Badge variant={BADGE_DEL_RENGLON[line.state]}>
-              {t(`restaurant.order.lineState.${line.state}`)}
-            </Badge>
-          )}
-          {line.stockShort && line.state === "pending" && (
-            <Badge variant="destructive">{t("restaurant.order.stockShort")}</Badge>
-          )}
-        </span>
-      )}
-      {line.voided && (
-        <span className="text-muted-foreground text-xs">
-          {t("restaurant.order.voidedBecause", { reason: line.voided.reason })}
-        </span>
-      )}
-    </li>
   );
 }

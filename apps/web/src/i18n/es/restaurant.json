@@ -148,6 +148,35 @@
       "failed": "No pudimos agregar la ronda.",
       "done_one": "Agregamos 1 renglón a la cuenta.",
       "done": "Agregamos {{count}} renglones a la cuenta."
+    },
+    "reason": "Motivo",
+    "line": {
+      "edit": "Corregir",
+      "editTitle": "Corregir {{description}}",
+      "editFailed": "No pudimos corregir el renglón.",
+      "void": "Anular",
+      "voidTitle": "Anular {{description}}",
+      "voidBody": "El renglón se queda en la cuenta, tachado y con su motivo, y no se cobra.",
+      "voidConfirm": "Anular renglón",
+      "voidFailed": "No pudimos anular el renglón."
+    },
+    "move": {
+      "open": "Cambiar de mesa",
+      "title": "Cambiar de mesa",
+      "body": "Elige la mesa libre a la que se pasa la cuenta de {{name}}, con todo lo pedido.",
+      "none": "No hay otra mesa libre en esta sucursal.",
+      "seats_one": "Para 1 persona",
+      "seats": "Para {{count}} personas",
+      "failed": "No pudimos cambiar la cuenta de mesa.",
+      "done": "La cuenta pasó a {{name}}."
+    },
+    "cancel": {
+      "open": "Cancelar cuenta",
+      "title": "Cancelar la cuenta de {{name}}",
+      "body": "La mesa queda libre y las cuentas por cobrar que esperan la caja se cancelan. Solo se puede si nada se ha cobrado.",
+      "confirm": "Cancelar cuenta",
+      "keep": "No cancelar",
+      "failed": "No pudimos cancelar la cuenta."
     }
   },
   "settings": {

@@ -89,6 +89,23 @@ export const RESTAURANT: Screen[] = [
     target: (page) => [page.getByRole("region", { name: "Pedir" })],
   },
   {
+    id: "restaurant-order-move",
+    chapter: "08-restaurant/35-tables-and-bills.md",
+    as: "cashier",
+    path: "/restaurant/tables",
+    viewport: PHONE,
+    // Se abre «Cambiar de mesa» para ver las libres; la cuenta no se cambia.
+    prepare: async (page) => {
+      await mesa3(page);
+      await page.getByRole("button", { name: "Cambiar de mesa" }).click();
+      await page
+        .getByRole("dialog")
+        .getByRole("button", { name: /^Mesa 1\b/ })
+        .waitFor();
+    },
+    target: (page) => [page.getByRole("dialog")],
+  },
+  {
     id: "restaurant-setup",
     chapter: "08-restaurant/35-tables-and-bills.md",
     as: "owner",

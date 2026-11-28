@@ -66,7 +66,7 @@ function borradorDe(item: Pedible, seat: number | null): Borrador {
 }
 
 /** La cantidad tecleada como número, o `null` si no es mayor a cero con hasta cuatro decimales. */
-function cantidadValida(texto: string): number | null {
+export function cantidadValida(texto: string): number | null {
   const numero = Number(texto.replace(",", "."));
   return texto.trim() !== "" && numero > 0 && hasValidQuantityScale(numero) ? numero : null;
 }
@@ -285,7 +285,7 @@ export function OrderRound({
                       </Button>
                     </div>
                     <div className="grid gap-3 sm:grid-cols-2">
-                      <Cantidad
+                      <QuantityStepper
                         value={b.quantity}
                         invalid={invalidos.has(b.key)}
                         onChange={(quantity) => cambiar(b.key, { quantity })}
@@ -369,8 +369,8 @@ function precioDe(item: Pedible): string | null {
   return (item.presentations.find((p) => p.isDefaultSale) ?? item.presentations[0])?.price ?? null;
 }
 
-/** La cantidad con «−» y «+» a un lado, para pedir con una mano. */
-function Cantidad({
+/** La cantidad con «−» y «+» a un lado, para pedir con una mano. También corrige un renglón. */
+export function QuantityStepper({
   value,
   invalid,
   onChange,

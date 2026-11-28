@@ -112,6 +112,32 @@ Pedir necesita el permiso **Atender mesas**, y buscar en el catálogo usa el
 buscador de la caja, que pide también **Vender en caja**. El **Cajero** tiene
 los dos.
 
+### Corregir y anular un renglón
+
+Debajo de cada renglón pendiente están **Corregir** y **Anular**:
+
+- **Corregir** cambia la **Cantidad**, **Para quién** y la **Nota para la
+  cocina**. Presiona **Guardar**. Si subes la cantidad, se vuelve a revisar
+  que alcance.
+- **Anular** quita el renglón de lo que se cobra: escribe el **Motivo** y
+  presiona **Anular renglón**. El renglón se queda en la cuenta, tachado y con
+  su motivo, para que se sepa qué pasó.
+
+Un renglón **Por cobrar** ya va en una cuenta que espera la caja, y uno
+**Cobrado** ya se pagó: los dos se ven, pero ya no se corrigen ni se anulan.
+
+### Cambiar de mesa y cancelar la cuenta
+
+- **Cambiar de mesa** pasa la cuenta, con todo lo pedido, a otra mesa
+  **Libre** de la misma sucursal: toca la mesa a la que se cambian. Si otro
+  mesero la abrió un instante antes, el aviso lo dice.
+- **Cancelar cuenta** es para una mesa que se va sin consumir o una cuenta
+  abierta por error. Escribe el **Motivo** y presiona **Cancelar cuenta**: la
+  mesa queda libre, y las cuentas por cobrar que esperaban la caja se
+  cancelan. Si ya se cobró una parte, no se puede cancelar: el aviso lo dice.
+
+![Las mesas libres a las que se puede pasar la cuenta](screen:restaurant-order-move)
+
 ## Configurar las mesas
 
 En **Restaurante** › **Configurar mesas** das de alta las mesas de cada

@@ -148,6 +148,35 @@
       "failed": "We couldn't add the round.",
       "done_one": "We added 1 line to the tab.",
       "done": "We added {{count}} lines to the tab."
+    },
+    "reason": "Reason",
+    "line": {
+      "edit": "Correct",
+      "editTitle": "Correct {{description}}",
+      "editFailed": "We couldn't correct the line.",
+      "void": "Void",
+      "voidTitle": "Void {{description}}",
+      "voidBody": "The line stays on the tab, crossed out with its reason, and isn't charged.",
+      "voidConfirm": "Void line",
+      "voidFailed": "We couldn't void the line."
+    },
+    "move": {
+      "open": "Change table",
+      "title": "Change table",
+      "body": "Choose the free table that {{name}}'s tab moves to, with everything ordered.",
+      "none": "There's no other free table at this store.",
+      "seats_one": "Seats 1",
+      "seats": "Seats {{count}}",
+      "failed": "We couldn't move the tab to another table.",
+      "done": "The tab moved to {{name}}."
+    },
+    "cancel": {
+      "open": "Cancel tab",
+      "title": "Cancel the tab for {{name}}",
+      "body": "The table becomes free and any bills waiting at the register are canceled. Only possible if nothing has been paid.",
+      "confirm": "Cancel tab",
+      "keep": "Keep tab",
+      "failed": "We couldn't cancel the tab."
     }
   },
   "settings": {
