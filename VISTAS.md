@@ -2242,6 +2242,39 @@ para «sin tipo», que también junta a los que guardan un código que ya no exi
 **Resumen** del expediente dice el tipo en la tarjeta del plan, encima de los módulos
 activos: sirve para saber a quién ofrecerle un módulo.
 
+## 19. Restaurante — mesas y cuentas
+
+> F9-RESTO (2026-11-28). Módulo DE PLAN (Plus) que nace APAGADO: se enciende en Mi perfil
+> («Usar mesas y cuentas»). Sin el módulo, o con el interruptor apagado, el grupo
+> «Restaurante» no sale en el menú y las cuatro rutas muestran `RestaurantGate` (no
+> redirige, no llama al API: sin el módulo todo es 402 y abriría la vitrina de planes).
+> Las pantallas se revisan a 390, 820 y 1440 px: las usa un mesero con celular o tableta.
+
+### 19.1 Configurar mesas — `/restaurant/setup` (`restaurant:manage`)
+
+```
+┌ Configurar mesas ─────────────────────────────────────────────────┐
+│ Sucursal [Sucursal Centro ▾]                                       │
+│ [Agregar mesa] [Crear varias mesas]                                │
+│ ┌ Crear varias mesas ─────────────────────────────────────────┐   │
+│ │ Cuántas [12]        Nombre antes del número [Mesa]           │   │
+│ │ Desde el número [1] Comensales de cada una [4]               │   │
+│ │ Se crean de Mesa 1 a Mesa 12. Las que ya existan se saltan.  │   │
+│ │ [Crear mesas] [Cancelar]                                     │   │
+│ └──────────────────────────────────────────────────────────────┘   │
+│ │ Mesa   │ Comensales │ Estado            │ Acciones                │
+│ │ Mesa 1 │          4 │ Activa            │ Editar Desactivar Eliminar │
+│ │ Mesa 2 │          4 │ Activa · Ocupada  │ Editar Desactivar Eliminar │
+└────────────────────────────────────────────────────────────────────┘
+```
+
+| Pieza | Qué hace | Regla |
+|---|---|---|
+| **Tabla** (`tables-setup-screen.tsx`, componente `Table`) | Las mesas de la sucursal elegida, activas e inactivas, en el orden del salón. | «Ocupada» o «Por cobrar» junto al estado: una mesa así no se desactiva ni se elimina (409 `restaurant.table_occupied`, su mensaje tal cual). |
+| **Agregar / Editar** (`<Card>`) | Nombre (hasta 40) y comensales (1 a 30). | Editar manda solo lo que cambió; el nombre no se repite en la sucursal (409 del API). |
+| **Crear varias mesas** (`<Card>`) | Cuántas, nombre antes del número, desde el número y comensales. | La vista previa sale de `bulkTableNames` (la misma función del API); el aviso dice cuántas se crearon y cuáles se saltaron por existir. Tope: 200 por sucursal. |
+| **Eliminar** (`ConfirmDialog`) | Borra la mesa sin cuentas. | Con historial de cuentas, el API la desactiva (`outcome: "deactivated"`) y el aviso lo dice. |
+
 ## Apéndice — Documentos Relacionados
 
 - [ARQUITECTURA.md](ARQUITECTURA.md) — Stack, multi-tenancy, seguridad, roadmap

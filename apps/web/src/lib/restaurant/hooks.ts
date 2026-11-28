@@ -55,12 +55,14 @@ function useMutacionDeMesas<TData, TInput>(mutationFn: (input: TInput) => Promis
 }
 
 export function useCreateRestaurantTable() {
-  return useMutacionDeMesas<RestaurantTable, RestaurantTableInput>(createRestaurantTable);
+  return useMutacionDeMesas<RestaurantTable, RestaurantTableInput>((input) =>
+    createRestaurantTable(input),
+  );
 }
 
 export function useBulkCreateRestaurantTables() {
-  return useMutacionDeMesas<RestaurantTablesBulkResult, RestaurantTablesBulkInput>(
-    bulkCreateRestaurantTables,
+  return useMutacionDeMesas<RestaurantTablesBulkResult, RestaurantTablesBulkInput>((input) =>
+    bulkCreateRestaurantTables(input),
   );
 }
 
@@ -71,19 +73,21 @@ export function useUpdateRestaurantTable() {
 }
 
 export function useRemoveRestaurantTable() {
-  return useMutacionDeMesas<RestaurantTableRemoval, string>(removeRestaurantTable);
+  return useMutacionDeMesas<RestaurantTableRemoval, string>((id) => removeRestaurantTable(id));
 }
 
 /** Abrir la cuenta de una mesa: el salón la verá ocupada en cuanto se refresque. */
 export function useOpenRestaurantOrder() {
-  return useMutacionDeMesas<RestaurantOrderOpened, OpenRestaurantOrderInput>(openRestaurantOrder);
+  return useMutacionDeMesas<RestaurantOrderOpened, OpenRestaurantOrderInput>((input) =>
+    openRestaurantOrder(input),
+  );
 }
 
 /** La configuración del módulo. `enabled` en falso no la pide (sin el módulo, el API responde 402). */
 export function useRestaurantSettings(enabled = true) {
   return useQuery<RestaurantSettings, ApiError>({
     queryKey: SETTINGS_KEY,
-    queryFn: getRestaurantSettings,
+    queryFn: () => getRestaurantSettings(),
     enabled,
   });
 }
@@ -91,7 +95,7 @@ export function useRestaurantSettings(enabled = true) {
 export function useUpdateRestaurantSettings() {
   const queryClient = useQueryClient();
   return useMutation<RestaurantSettings, ApiError, RestaurantSettingsUpdate>({
-    mutationFn: updateRestaurantSettings,
+    mutationFn: (input) => updateRestaurantSettings(input),
     onSuccess: (settings) => {
       queryClient.setQueryData(SETTINGS_KEY, settings);
     },

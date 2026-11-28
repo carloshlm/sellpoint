@@ -9,7 +9,61 @@
     "title": "Mesas"
   },
   "setup": {
-    "title": "Configurar mesas"
+    "title": "Configurar mesas",
+    "intro": "Las mesas de cada sucursal, en el orden en que aparecen en el salón. Una mesa que ya tuvo cuentas no se borra: se desactiva y conserva su historial.",
+    "warehouse": "Sucursal",
+    "add": "Agregar mesa",
+    "bulkAdd": "Crear varias mesas",
+    "limit": "Una sucursal tiene a lo más {{max}} mesas.",
+    "empty": "Esta sucursal todavía no tiene mesas. Agrega una o crea varias de un golpe.",
+    "loadFailed": "No pudimos cargar las mesas.",
+    "columns": {
+      "name": "Mesa",
+      "seats": "Comensales",
+      "status": "Estado"
+    },
+    "status": {
+      "active": "Activa",
+      "inactive": "Inactiva",
+      "occupied": "Ocupada",
+      "billing": "Por cobrar"
+    },
+    "form": {
+      "createTitle": "Nueva mesa",
+      "editTitle": "Editar mesa",
+      "name": "Nombre",
+      "nameHint": "Como la llaman en el salón: «Mesa 4», «Terraza 2», «Barra».",
+      "nameRequired": "Escribe el nombre de la mesa.",
+      "seats": "Comensales",
+      "seatsHint": "Cuántas personas caben, de 1 a {{max}}.",
+      "seatsInvalid": "Escribe un número de 1 a {{max}}.",
+      "saved": "Guardamos la mesa {{name}}."
+    },
+    "bulk": {
+      "title": "Crear varias mesas",
+      "count": "Cuántas",
+      "countHint": "De 1 a {{max}}.",
+      "prefix": "Nombre antes del número",
+      "prefixHint": "Con «Mesa» quedan «Mesa 1», «Mesa 2»… Vacío, solo el número.",
+      "defaultPrefix": "Mesa",
+      "startAt": "Desde el número",
+      "seats": "Comensales de cada una",
+      "numberInvalid": "Escribe un número de {{min}} a {{max}}.",
+      "preview_one": "Se crea {{first}}.",
+      "preview_other": "Se crean de {{first}} a {{last}}.",
+      "previewSkip": "Las que ya existan en la sucursal se saltan.",
+      "submit": "Crear mesas",
+      "done_one": "Creamos 1 mesa.",
+      "done_other": "Creamos {{count}} mesas.",
+      "skipped": "Ya existían y se saltaron: {{names}}."
+    },
+    "delete": {
+      "title": "Eliminar la mesa {{name}}",
+      "body": "Si la mesa ya tuvo cuentas, no se borra: se desactiva para conservar su historial.",
+      "confirm": "Eliminar mesa",
+      "done": "Eliminamos la mesa {{name}}.",
+      "deactivated": "La mesa {{name}} ya tuvo cuentas: la desactivamos para conservar su historial."
+    }
   },
   "orders": {
     "title": "Cuentas"

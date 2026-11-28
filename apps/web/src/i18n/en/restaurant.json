@@ -9,7 +9,61 @@
     "title": "Tables"
   },
   "setup": {
-    "title": "Set up tables"
+    "title": "Set up tables",
+    "intro": "The tables at each store, in the order they appear on the floor. A table that already had tabs isn't deleted: it's deactivated and keeps its history.",
+    "warehouse": "Store",
+    "add": "Add table",
+    "bulkAdd": "Add several tables",
+    "limit": "A store can have up to {{max}} tables.",
+    "empty": "This store doesn't have any tables yet. Add one, or add several at once.",
+    "loadFailed": "We couldn't load the tables.",
+    "columns": {
+      "name": "Table",
+      "seats": "Seats",
+      "status": "Status"
+    },
+    "status": {
+      "active": "Active",
+      "inactive": "Inactive",
+      "occupied": "Occupied",
+      "billing": "Awaiting payment"
+    },
+    "form": {
+      "createTitle": "New table",
+      "editTitle": "Edit table",
+      "name": "Name",
+      "nameHint": "What your staff calls it: “Table 4”, “Patio 2”, “Bar”.",
+      "nameRequired": "Enter the table's name.",
+      "seats": "Seats",
+      "seatsHint": "How many people fit, from 1 to {{max}}.",
+      "seatsInvalid": "Enter a number from 1 to {{max}}.",
+      "saved": "We saved table {{name}}."
+    },
+    "bulk": {
+      "title": "Add several tables",
+      "count": "How many",
+      "countHint": "From 1 to {{max}}.",
+      "prefix": "Name before the number",
+      "prefixHint": "With “Table” you get “Table 1”, “Table 2”… Leave it empty for just the number.",
+      "defaultPrefix": "Table",
+      "startAt": "Starting number",
+      "seats": "Seats at each",
+      "numberInvalid": "Enter a number from {{min}} to {{max}}.",
+      "preview_one": "This adds {{first}}.",
+      "preview_other": "This adds {{first}} through {{last}}.",
+      "previewSkip": "Any that already exist at the store are skipped.",
+      "submit": "Add tables",
+      "done_one": "We added 1 table.",
+      "done_other": "We added {{count}} tables.",
+      "skipped": "Already there, so we skipped: {{names}}."
+    },
+    "delete": {
+      "title": "Delete table {{name}}",
+      "body": "If the table already had tabs, it isn't deleted: it's deactivated to keep its history.",
+      "confirm": "Delete table",
+      "done": "We deleted table {{name}}.",
+      "deactivated": "Table {{name}} already had tabs, so we deactivated it to keep its history."
+    }
   },
   "orders": {
     "title": "Tabs"
