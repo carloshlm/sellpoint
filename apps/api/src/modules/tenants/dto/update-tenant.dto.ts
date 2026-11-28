@@ -66,6 +66,11 @@ export const updateTenantSchema = z
     timezone: z.string().trim().min(1).optional(),
     currency: z.enum(SUPPORTED_CURRENCIES).optional(),
     templateChoice: z.string().trim().min(1).optional(),
+    // F10-BIZTYPE-03: el tipo de negocio, o null para quitarlo. Acá solo la
+    // forma: que sea un código de la lista GENERAL (`BUSINESS_TYPES`) lo decide
+    // el service, con 422 como la región y el CP. Las listas por país solo
+    // ordenan lo que ve la pantalla: el API acepta cualquier código de la lista.
+    businessType: z.string().trim().min(1).max(32).nullable().optional(),
     country: z.string().refine(isCountryCode, { message: "tenants.invalid_country" }).optional(),
     // F4-TAX-18: la provincia (CA) o el estado (US), ISO 3166-2 sin el país.
     // Acá solo la forma; que pertenezca al país lo decide el service, porque

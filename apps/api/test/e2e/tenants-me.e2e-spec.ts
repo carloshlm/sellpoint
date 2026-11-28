@@ -584,6 +584,71 @@ describe("/tenants/me (e2e, F1-WEB-ONBOARD-01)", () => {
       });
     });
 
+    /**
+     * F10-BIZTYPE-03 — el tipo de negocio viaja en el mismo PATCH del perfil.
+     * Lo cambia solo quien tiene `tenants:manage`, y cada negocio cambia el
+     * suyo: el de al lado no se entera.
+     */
+    describe("businessType (F10-BIZTYPE-03)", () => {
+      const patchMe = (token: string, body: Record<string, unknown>) =>
+        request(app.getHttpServer())
+          .patch("/tenants/me")
+          .set("Authorization", bearer(token))
+          .send(body);
+
+      it("un código de la lista general se guarda; uno inventado -> 422 y no toca el guardado", async () => {
+        const owner = await registerActiveOwner();
+
+        const ok = await patchMe(owner.accessToken, { businessType: "cafe" }).expect(200);
+        expect(ok.body).toMatchObject({ businessType: "cafe" });
+
+        const malo = await patchMe(owner.accessToken, { businessType: "taqueria" }).expect(422);
+        expect(malo.body).toMatchObject({ code: "tenants.invalid_business_type" });
+
+        const row = await prisma.tenant.findUniqueOrThrow({
+          where: { id: owner.tenantId },
+          select: { businessType: true },
+        });
+        expect(row.businessType).toBe("cafe");
+      });
+
+      it("sin tenants:manage -> 403 y el tipo no cambia", async () => {
+        const owner = await registerActiveOwner();
+        await patchMe(owner.accessToken, { businessType: "pharmacy" }).expect(200);
+        const noPermToken = tokenService.signAccessToken({
+          sub: randomUUID(),
+          tenantId: owner.tenantId,
+          permissions: [],
+          locale: "es",
+        });
+
+        await patchMe(noPermToken, { businessType: "restaurant" }).expect(403);
+
+        const row = await prisma.tenant.findUniqueOrThrow({
+          where: { id: owner.tenantId },
+          select: { businessType: true },
+        });
+        expect(row.businessType).toBe("pharmacy");
+      });
+
+      it("un negocio no cambia el tipo de otro", async () => {
+        const a = await registerActiveOwner();
+        const b = await registerActiveOwner();
+        await patchMe(b.accessToken, { businessType: "hardware" }).expect(200);
+
+        await patchMe(a.accessToken, { businessType: "restaurant" }).expect(200);
+
+        const rows = await prisma.tenant.findMany({
+          where: { id: { in: [a.tenantId, b.tenantId] } },
+          select: { id: true, businessType: true },
+        });
+        expect(Object.fromEntries(rows.map((r) => [r.id, r.businessType]))).toEqual({
+          [a.tenantId]: "restaurant",
+          [b.tenantId]: "hardware",
+        });
+      });
+    });
+
     it("body vacío -> 400 tenants.invalid_body", async () => {
       const owner = await registerActiveOwner();
 

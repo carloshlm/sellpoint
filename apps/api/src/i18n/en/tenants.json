@@ -1,6 +1,7 @@
 {
   "currency_locked": "Cannot change the currency of a tenant that already has recorded transactions",
   "invalid_body": "The submitted data is not valid",
+  "invalid_business_type": "That business type does not exist.",
   "invalid_country": "The country is not valid",
   "invalid_phone": "The phone must be in international format, for example +525512345678",
   "invalid_postal_code": "The postal code does not match your country's format.",

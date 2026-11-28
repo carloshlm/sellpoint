@@ -444,3 +444,61 @@ describe("TenantProfileService.update — el registro fiscal por país (F1-TAXID
     );
   });
 });
+
+/**
+ * F10-BIZTYPE-03 — el tipo de negocio se guarda con el mismo PATCH del
+ * perfil. El API acepta cualquier código de la lista GENERAL (las listas por
+ * país solo ordenan lo que se ve) o `null`; un código inventado rebota con
+ * 422 sin tocar la base, y omitirlo conserva el que ya estaba.
+ */
+describe("TenantProfileService.update — el tipo de negocio (F10-BIZTYPE-03)", () => {
+  const meta = { ip: "1.2.3.4", userAgent: "jest" };
+
+  it("guarda un código válido de la lista general y el bloque lo devuelve", async () => {
+    const { service, tx } = buildService({
+      updatedRow: { id: "tenant-1", name: "Acme", businessType: "restaurant" },
+    });
+
+    const result = await service.update(ACTOR, { businessType: "restaurant" }, meta);
+
+    expect(tx.tenant.update).toHaveBeenCalledWith(
+      expect.objectContaining({ data: { businessType: "restaurant" } }),
+    );
+    expect(result.businessType).toBe("restaurant");
+  });
+
+  it("un código que no está en la lista general rebota con 422 y no actualiza nada", async () => {
+    const { service, tx } = buildService();
+
+    await expect(service.update(ACTOR, { businessType: "taqueria" }, meta)).rejects.toMatchObject({
+      constructor: UnprocessableEntityException,
+      response: { message: "tenants.invalid_business_type" },
+    });
+    expect(tx.tenant.update).not.toHaveBeenCalled();
+  });
+
+  it("omitirlo conserva el anterior: el update no lleva businessType", async () => {
+    const { service, tx } = buildService({
+      tenantRow: { id: "tenant-1", name: "Acme", businessType: "cafe" },
+    });
+
+    const result = await service.update(ACTOR, { name: "Acme Café" }, meta);
+
+    const [call] = tx.tenant.update.mock.calls[0] as [{ data: Record<string, unknown> }];
+    const data = call.data;
+    expect(data).toEqual({ name: "Acme Café" });
+    expect(data).not.toHaveProperty("businessType");
+    expect(result.businessType).toBe("cafe");
+  });
+
+  it("null lo quita: el negocio vuelve a quedar sin tipo", async () => {
+    const { service, tx } = buildService({ updatedRow: { id: "tenant-1", businessType: null } });
+
+    const result = await service.update(ACTOR, { businessType: null }, meta);
+
+    expect(tx.tenant.update).toHaveBeenCalledWith(
+      expect.objectContaining({ data: { businessType: null } }),
+    );
+    expect(result.businessType).toBeNull();
+  });
+});

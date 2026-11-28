@@ -89,6 +89,7 @@ export type UpdateTenantInput = Partial<
     | "timezone"
     | "currency"
     | "templateChoice"
+    | "businessType"
     | "country"
     | "region"
     | "sellWithoutStock"

@@ -1,6 +1,7 @@
 import { Inject, Injectable, UnprocessableEntityException } from "@nestjs/common";
 import {
   addressAsksRegion,
+  businessTypeSchema,
   isAddressRegionCode,
   isPostalCode,
   isTaxId,
@@ -52,6 +53,7 @@ export class TenantProfileService {
     // F4-DISC: el PIN se hashea ANTES de la transacción (argon2 tarda ~50 ms
     // y no hay por qué alargar el lock) y no se guarda ni se audita en claro.
     const { discountCode, ...resto } = dto;
+    this.assertBusinessType(dto);
     const pin =
       discountCode === undefined
         ? {}
@@ -95,6 +97,19 @@ export class TenantProfileService {
 
       return toTenantBlock(updated);
     });
+  }
+
+  /**
+   * F10-BIZTYPE-03: el tipo de negocio es un código de la lista GENERAL o
+   * `null` (lo quita). Un código inventado rebota con 422 antes de abrir la
+   * transacción; no mandarlo no lo toca. El país no cuenta aquí: su lista solo
+   * ordena lo que ve la pantalla.
+   */
+  private assertBusinessType(dto: UpdateTenantDto): void {
+    if (dto.businessType == null) return;
+    if (!businessTypeSchema.safeParse(dto.businessType).success) {
+      throw new UnprocessableEntityException({ message: "tenants.invalid_business_type" });
+    }
   }
 
   /**
