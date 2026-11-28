@@ -97,7 +97,9 @@ beforeEach(() => {
     canal({}),
     canal({ id: "c-2", name: "En mesa", kind: "dine_in", isDefault: false, sortOrder: 20 }),
   ]);
-  mockedUpdateTenant.mockImplementation(async (input) => buildTenantBlock({ ...input }));
+  mockedUpdateTenant.mockImplementation(async (input) =>
+    buildTenantBlock({ usesRestaurant: input.usesRestaurant ?? false }),
+  );
 });
 
 describe("La tarjeta «Restaurante» en Mi perfil (F9-RESTO-27)", () => {
