@@ -1,4 +1,7 @@
 import { Module } from "@nestjs/common";
+import { AuditModule } from "../audit/audit.module";
+import { RestaurantSettingsController } from "./settings.controller";
+import { RestaurantSettingsService } from "./settings.service";
 import { TableOccupancyService } from "./table-occupancy.service";
 import { TablesController } from "./tables.controller";
 import { TablesService } from "./tables.service";
@@ -16,7 +19,10 @@ import { TablesService } from "./tables.service";
  * venta; la caja nunca lo importa a él (`pos/no-vertical-imports.spec.ts`).
  */
 @Module({
-  controllers: [TablesController],
-  providers: [TablesService, TableOccupancyService],
+  imports: [AuditModule],
+  controllers: [TablesController, RestaurantSettingsController],
+  providers: [TablesService, TableOccupancyService, RestaurantSettingsService],
+  // F9-RESTO-14 lee el canal de mesa dentro de su propia transacción.
+  exports: [RestaurantSettingsService],
 })
 export class RestaurantModule {}

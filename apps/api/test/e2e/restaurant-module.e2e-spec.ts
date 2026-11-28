@@ -226,4 +226,51 @@ describe("Restaurante: tener el módulo y encenderlo (F9-RESTO)", () => {
       expect((salon.body as { name: string }[]).map((m) => m.name)).toEqual(["Mesa 1", "Mesa 2"]);
     });
   });
+  describe("la configuración por HTTP (F9-RESTO-07)", () => {
+    it("el Cajero la lee (200) y no la cambia (403); la dueña sí, con un canal suyo", async () => {
+      const duena = await registerTenant(app, "resto-settings");
+      const cajero = await usuarioConRol(app, duena, "seller", "resto-settings-cajero");
+
+      const deFabrica = await http()
+        .get("/restaurant/settings")
+        .set("Authorization", bearer(cajero))
+        .expect(200);
+      expect(deFabrica.body).toEqual({ useSeats: true, dineInChannelId: null });
+
+      const negada = await http()
+        .put("/restaurant/settings")
+        .set("Authorization", bearer(cajero))
+        .send({ useSeats: false })
+        .expect(403);
+      expect(negada.body).toMatchObject({ code: "auth.forbidden" });
+
+      const canal = await http()
+        .post("/pos/sale-channels")
+        .set("Authorization", bearer(duena.token))
+        .send({ name: "En mesa", kind: "dine_in" })
+        .expect(201);
+      const canalId = (canal.body as { id: string }).id;
+      const cambiada = await http()
+        .put("/restaurant/settings")
+        .set("Authorization", bearer(duena.token))
+        .send({ dineInChannelId: canalId })
+        .expect(200);
+      expect(cambiada.body).toEqual({ useSeats: true, dineInChannelId: canalId });
+
+      const leida = await http()
+        .get("/restaurant/settings")
+        .set("Authorization", bearer(cajero))
+        .expect(200);
+      expect(leida.body).toEqual({ useSeats: true, dineInChannelId: canalId });
+    });
+
+    it("sin el módulo, leerla también es 402", async () => {
+      const negocio = await negocioEnPro("resto-settings-pro");
+      const res = await http()
+        .get("/restaurant/settings")
+        .set("Authorization", bearer(negocio.token))
+        .expect(402);
+      expect(res.body).toMatchObject({ code: "billing.module_not_enabled" });
+    });
+  });
 });
