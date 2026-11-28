@@ -237,7 +237,8 @@ describe("Restaurante: tener el módulo y encenderlo (F9-RESTO)", () => {
         .get("/restaurant/settings")
         .set("Authorization", bearer(cajero))
         .expect(200);
-      expect(deFabrica.body).toEqual({ useSeats: true, dineInChannelId: null });
+      // F9-RESTO-34: la lectura trae `offered` (sin tipo, apagado y sin mesas: no).
+      expect(deFabrica.body).toEqual({ useSeats: true, dineInChannelId: null, offered: false });
 
       const negada = await http()
         .put("/restaurant/settings")
@@ -263,7 +264,7 @@ describe("Restaurante: tener el módulo y encenderlo (F9-RESTO)", () => {
         .get("/restaurant/settings")
         .set("Authorization", bearer(cajero))
         .expect(200);
-      expect(leida.body).toEqual({ useSeats: true, dineInChannelId: canalId });
+      expect(leida.body).toEqual({ useSeats: true, dineInChannelId: canalId, offered: false });
     });
 
     it("sin el módulo, leerla también es 402", async () => {
@@ -596,6 +597,169 @@ describe("Restaurante: tener el módulo y encenderlo (F9-RESTO)", () => {
           "Ya no alcanza «Paracetamol 500mg»: lo demás está comprometido en cuentas abiertas.",
         productId: platillo.id,
       });
+    });
+  });
+
+  /**
+   * F9-RESTO-34 — el backoffice enciende las mesas de un negocio en
+   * particular: la ferretería que cobra por mesa no necesita cambiar de giro.
+   * El API no mira el tipo de negocio; solo exige que el negocio tenga el
+   * módulo, por su plan o pactado.
+   */
+  describe("el backoffice enciende las mesas (F9-RESTO-34)", () => {
+    const interruptor = (tenantId: string) =>
+      `/admin/billing/tenants/${tenantId}/modules/restaurant/switch`;
+
+    const ferreteria = async (negocio: TenantFixture) => {
+      await http()
+        .patch("/tenants/me")
+        .set("Authorization", bearer(negocio.token))
+        .send({ businessType: "hardware" })
+        .expect(200);
+      return negocio;
+    };
+
+    const encender = (tenantId: string, on: boolean, reason = "La ferretería cobra en su barra") =>
+      http()
+        .patch(interruptor(tenantId))
+        .set("Authorization", bearer(admin.token))
+        .send({ on, reason });
+
+    it("una ferretería en Plus queda encendida, su menú tiene el módulo y el expediente lo dice", async () => {
+      const negocio = await ferreteria(await registerTenant(app, "resto-hardware-plus"));
+
+      const res = await encender(negocio.tenantId, true).expect(200);
+
+      expect(res.body).toEqual({ usesRestaurant: true });
+      const me = await http().get("/me").set("Authorization", bearer(negocio.token)).expect(200);
+      const cuerpo = me.body as {
+        tenant: { usesRestaurant: boolean; businessType: string };
+        subscription: { modules: string[] };
+      };
+      // Lo que pinta el menú «Restaurante»: el módulo y el interruptor.
+      expect(cuerpo.tenant).toMatchObject({ usesRestaurant: true, businessType: "hardware" });
+      expect(cuerpo.subscription.modules).toContain("restaurant");
+      const expediente = await http()
+        .get(`/admin/tenants/${negocio.tenantId}/overview`)
+        .set("Authorization", bearer(admin.token))
+        .expect(200);
+      expect(
+        (expediente.body as { tenant: { usesRestaurant: boolean } }).tenant.usesRestaurant,
+      ).toBe(true);
+    });
+
+    it("una ferretería en Pro, con el pacto, queda encendida en un paso", async () => {
+      const negocio = await ferreteria(await negocioEnPro("resto-hardware-pro"));
+
+      const pacto = await http()
+        .post(`/admin/billing/tenants/${negocio.tenantId}/modules`)
+        .set("Authorization", bearer(admin.token))
+        .send({ moduleKey: "restaurant", reason: "Cobra por mesa en su cafetería interna" })
+        .expect(201);
+
+      expect(pacto.body).toContain("restaurant");
+      expect(await usesRestaurantDe(negocio.token)).toEqual({ perfil: true, me: true });
+    });
+
+    it("un negocio sin el módulo → 409 billing.module_not_enabled y sigue apagado", async () => {
+      const negocio = await ferreteria(await negocioEnPro("resto-hardware-sin"));
+
+      const res = await encender(negocio.tenantId, true).expect(409);
+
+      expect(res.body).toMatchObject({ code: "billing.module_not_enabled" });
+      expect(await usesRestaurantDe(negocio.token)).toEqual({ perfil: false, me: false });
+    });
+
+    it("el motivo es obligatorio: sin él, 400", async () => {
+      const negocio = await registerTenant(app, "resto-switch-reason");
+      await encender(negocio.tenantId, true, "  ").expect(400);
+      await http()
+        .patch(interruptor(negocio.tenantId))
+        .set("Authorization", bearer(admin.token))
+        .send({ on: true })
+        .expect(400);
+    });
+
+    it("un negocio no se enciende las mesas con el interruptor del backoffice: 403", async () => {
+      const negocio = await registerTenant(app, "resto-switch-self");
+      await http()
+        .patch(interruptor(negocio.tenantId))
+        .set("Authorization", bearer(negocio.token))
+        .send({ on: true, reason: "me lo enciendo yo" })
+        .expect(403);
+    });
+
+    it("apagar no borra mesas, y el rastro guarda al administrador y el motivo", async () => {
+      const negocio = await ferreteria(await registerTenant(app, "resto-hardware-off"));
+      await encender(negocio.tenantId, true).expect(200);
+      const almacen = await almacenInicial(prisma, negocio.tenantId);
+      await http()
+        .post("/restaurant/tables")
+        .set("Authorization", bearer(negocio.token))
+        .send({ warehouseId: almacen, name: "Barra 1", seats: 2 })
+        .expect(201);
+
+      await encender(negocio.tenantId, false, "Ya no cobra en la barra").expect(200);
+
+      const mesas = await http()
+        .get("/restaurant/tables")
+        .set("Authorization", bearer(negocio.token))
+        .expect(200);
+      expect((mesas.body as { name: string }[]).map((m) => m.name)).toEqual(["Barra 1"]);
+      const rastro = await prisma.withTenantContext(negocio.tenantId, (tx) =>
+        tx.auditLog.findMany({
+          where: { tenantId: negocio.tenantId, action: "tenant.restaurant_switch" },
+          orderBy: { createdAt: "asc" },
+          select: { userId: true, before: true, after: true },
+        }),
+      );
+      expect(rastro).toEqual([
+        {
+          userId: admin.userId,
+          before: { usesRestaurant: false },
+          after: {
+            usesRestaurant: true,
+            reason: "La ferretería cobra en su barra",
+            actor: { platformAdmin: true },
+          },
+        },
+        {
+          userId: admin.userId,
+          before: { usesRestaurant: true },
+          after: {
+            usesRestaurant: false,
+            reason: "Ya no cobra en la barra",
+            actor: { platformAdmin: true },
+          },
+        },
+      ]);
+      // Mi perfil le sigue ofreciendo la tarjeta: ya tiene mesas (F9-RESTO-34, d).
+      const configuracion = await http()
+        .get("/restaurant/settings")
+        .set("Authorization", bearer(negocio.token))
+        .expect(200);
+      expect(configuracion.body).toMatchObject({ offered: true });
+    });
+
+    it("GET /restaurant/settings dice offered: una ferretería apagada y sin mesas no; un restaurante sí", async () => {
+      const ferre = await ferreteria(await registerTenant(app, "resto-offered-no"));
+      const deFerre = await http()
+        .get("/restaurant/settings")
+        .set("Authorization", bearer(ferre.token))
+        .expect(200);
+      expect(deFerre.body).toEqual({ useSeats: true, dineInChannelId: null, offered: false });
+
+      const fonda = await registerTenant(app, "resto-offered-si");
+      await http()
+        .patch("/tenants/me")
+        .set("Authorization", bearer(fonda.token))
+        .send({ businessType: "restaurant" })
+        .expect(200);
+      const deFonda = await http()
+        .get("/restaurant/settings")
+        .set("Authorization", bearer(fonda.token))
+        .expect(200);
+      expect(deFonda.body).toMatchObject({ offered: true });
     });
   });
 });

@@ -1,4 +1,4 @@
-import { UnprocessableEntityException } from "@nestjs/common";
+import { ConflictException, Logger, UnprocessableEntityException } from "@nestjs/common";
 import { Prisma } from "../../generated/prisma/client";
 import { expandComposition } from "../inventory/composition-expander";
 import type { ResolvedLine } from "../inventory/line-resolver";
@@ -8,6 +8,8 @@ type Tx = Prisma.TransactionClient;
 
 const CERO = new Prisma.Decimal(0);
 const UNO = new Prisma.Decimal(1);
+
+const logger = new Logger("RestaurantCommittedStock");
 
 /**
  * F9-RESTO-11 — lo COMPROMETIDO en cuentas abiertas.
@@ -151,7 +153,12 @@ export async function assertAlcanza(
     });
     for (const f of filas) compuesto.set(f.id, f.isComposite);
   }
-  const recetas = await recetasPorUnidad(tx, tenantId, compuesto);
+  const recetas = await recetasPorUnidad(
+    tx,
+    tenantId,
+    compuesto,
+    new Set(pedidos.map((p) => p.productId)),
+  );
 
   const pide = porComponente(pedidos, recetas);
   const yaComprometido = porComponente(comprometidos, recetas);
@@ -226,11 +233,20 @@ export async function shortLineIds(
  * `expandComposition`); uno simple, él mismo. Se pide una unidad por
  * producto, y no los renglones tal cual, porque el expansor junta los
  * renglones del mismo compuesto y aquí hace falta saber cuánto pide cada uno.
+ *
+ * R2 (2026-11-28) — un compuesto sin receta (se la quitaron con la cuenta
+ * abierta) hace que el expansor responda 409
+ * `inventory.composite_without_composition`. Ese error es de la ronda que lo
+ * PIDE (`pedidos`): la venta lo rechazaría igual. Si el roto es uno ya
+ * comprometido en otra cuenta, no frena a nadie: lo comprometido lo omite y lo
+ * avisa en el log. El camino normal cuesta lo de siempre, una explosión; solo
+ * con un dato roto se explota lo pedido aparte y lo comprometido uno por uno.
  */
 async function recetasPorUnidad(
   tx: Tx,
   tenantId: string,
   productos: ReadonlyMap<string, boolean>,
+  pedidos: ReadonlySet<string> = new Set(),
 ): Promise<Map<string, Map<string, Prisma.Decimal>>> {
   const recetas = new Map<string, Map<string, Prisma.Decimal>>();
   const compuestos: string[] = [];
@@ -240,6 +256,47 @@ async function recetasPorUnidad(
   }
   if (compuestos.length === 0) return recetas;
 
+  try {
+    await explotar(tx, tenantId, compuestos, recetas);
+  } catch (error) {
+    if (!sinReceta(error)) throw error;
+    const propios = compuestos.filter((id) => pedidos.has(id));
+    if (propios.length > 0) {
+      await explotar(tx, tenantId, propios, recetas);
+    }
+    for (const productId of compuestos.filter((id) => !pedidos.has(id))) {
+      try {
+        await explotar(tx, tenantId, [productId], recetas);
+      } catch (otro) {
+        if (!sinReceta(otro)) throw otro;
+        logger.warn(
+          `El compuesto ${productId} está en una cuenta abierta y no tiene receta: lo comprometido lo omite`,
+        );
+        recetas.set(productId, new Map());
+      }
+    }
+  }
+  return recetas;
+}
+
+/** ¿Es el 409 del expansor por un compuesto sin receta? */
+function sinReceta(error: unknown): boolean {
+  if (!(error instanceof ConflictException)) return false;
+  const cuerpo = error.getResponse();
+  return (
+    typeof cuerpo === "object" &&
+    cuerpo !== null &&
+    (cuerpo as { message?: unknown }).message === "inventory.composite_without_composition"
+  );
+}
+
+/** Explota una unidad de cada compuesto y suma lo que saca a su receta. */
+async function explotar(
+  tx: Tx,
+  tenantId: string,
+  compuestos: readonly string[],
+  recetas: Map<string, Map<string, Prisma.Decimal>>,
+): Promise<void> {
   const unidades: ResolvedLine[] = compuestos.map((productId, lineIndex) => ({
     lineIndex,
     productId,
@@ -256,7 +313,6 @@ async function recetasPorUnidad(
     receta.set(linea.productId, (receta.get(linea.productId) ?? CERO).plus(linea.quantityBase));
     recetas.set(padre, receta);
   }
-  return recetas;
 }
 
 /** Cuánto de cada componente piden unos renglones, según sus recetas por unidad. */

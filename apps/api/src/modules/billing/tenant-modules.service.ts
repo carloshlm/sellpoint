@@ -21,6 +21,18 @@ export interface EnableModuleInput {
   changedBy?: string;
 }
 
+/** F9-RESTO-34 — encender o apagar las mesas de un negocio desde el backoffice. */
+export interface RestaurantSwitchInput {
+  on: boolean;
+  reason: string;
+  changedBy?: string;
+}
+
+/** Lo que responde el interruptor: cómo quedaron las mesas del negocio. */
+export interface RestaurantSwitchResult {
+  usesRestaurant: boolean;
+}
+
 export interface DisableModuleInput {
   moduleKey: ModuleKey;
   reason: string;
@@ -53,7 +65,19 @@ export interface DisableModuleInput {
  * corregible reintentando. Hacerlo atómico exigiría partir `changePlan`, el
  * corazón probado de F7, y no vale la pena para una operación manual del
  * dueño.
+ *
+ * ── Las mesas, por cliente (F9-RESTO-34) ────────────────────────────────
+ *
+ * Restaurante es un módulo de plan que además se ENCIENDE por negocio
+ * (`tenants.uses_restaurant`, F9-RESTO-32). Pactarlo a un Basic o un Pro lo
+ * deja encendido en la misma transacción que la fila del pacto: quien lo pide
+ * es porque lo va a usar. Y el backoffice lo enciende o lo apaga a un negocio
+ * que ya lo tiene (por plan o por pacto) SIN mirar su tipo de negocio: la
+ * ferretería que cobra por mesa no necesita cambiar de giro.
  */
+/** El módulo que además se enciende por negocio (`tenants.uses_restaurant`). */
+const RESTAURANT_MODULE = "restaurant" as const satisfies ModuleKey;
+
 @Injectable()
 export class TenantModulesService {
   constructor(
@@ -118,6 +142,11 @@ export class TenantModulesService {
           notes: input.notes ?? null,
         },
       });
+      // F9-RESTO-34: pactar las mesas las deja encendidas en la misma operación.
+      const encendido = input.moduleKey === RESTAURANT_MODULE;
+      if (encendido) {
+        await tx.tenant.update({ where: { id: tenantId }, data: { usesRestaurant: true } });
+      }
       await this.auditService.record(tx, {
         tenantId,
         userId: input.changedBy,
@@ -126,7 +155,12 @@ export class TenantModulesService {
         resourceId: input.moduleKey,
         // El actor es el dueño de la plataforma, un usuario de OTRO tenant:
         // quien lea este audit no lo va a encontrar en su tabla de usuarios.
-        after: { moduleKey: input.moduleKey, reason: input.reason, actor: { platformAdmin: true } },
+        after: {
+          moduleKey: input.moduleKey,
+          reason: input.reason,
+          ...(encendido && { usesRestaurant: true }),
+          actor: { platformAdmin: true },
+        },
       });
       return true;
     });
@@ -135,6 +169,54 @@ export class TenantModulesService {
       await this.entitlements.invalidate(tenantId);
     }
     return this.list(tenantId);
+  }
+
+  /**
+   * F9-RESTO-34 — encender o apagar las mesas de un negocio. Exige que el
+   * negocio TENGA el módulo, por su plan o pactado (si no, 409
+   * `billing.module_not_enabled`: no hay nada que encender), y no mira su tipo
+   * de negocio. Apagarlo no borra mesas ni cuentas. Queda en la bitácora del
+   * negocio quién, cuándo y por qué, como las demás acciones del backoffice.
+   */
+  async switchRestaurant(
+    tenantId: string,
+    input: RestaurantSwitchInput,
+  ): Promise<RestaurantSwitchResult> {
+    const negocio = await this.prisma.tenant.findUnique({
+      where: { id: tenantId },
+      select: { id: true },
+    });
+    if (negocio === null) {
+      throw new NotFoundException({ message: "billing.tenant_not_found" });
+    }
+    const { modules } = await this.entitlements.resolve(tenantId);
+    if (!modules.includes(RESTAURANT_MODULE)) {
+      throw new ConflictException({ message: "billing.module_not_enabled" });
+    }
+    return this.prisma.withTenantContext(tenantId, async (tx) => {
+      const antes = await tx.tenant.findUniqueOrThrow({
+        where: { id: tenantId },
+        select: { usesRestaurant: true },
+      });
+      if (antes.usesRestaurant !== input.on) {
+        await tx.tenant.update({ where: { id: tenantId }, data: { usesRestaurant: input.on } });
+        await this.auditService.record(tx, {
+          tenantId,
+          userId: input.changedBy,
+          action: "tenant.restaurant_switch",
+          resourceType: "tenant",
+          resourceId: tenantId,
+          before: { usesRestaurant: antes.usesRestaurant },
+          // El actor es el dueño de la plataforma, un usuario de OTRO tenant.
+          after: {
+            usesRestaurant: input.on,
+            reason: input.reason,
+            actor: { platformAdmin: true },
+          },
+        });
+      }
+      return { usesRestaurant: input.on };
+    });
   }
 
   async disable(tenantId: string, input: DisableModuleInput): Promise<ModuleKey[]> {

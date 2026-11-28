@@ -373,6 +373,84 @@ describe("Cotización (F4-QUOTE)", () => {
       expect((res.body as { rows: { folio: string }[] }).rows[0]?.folio).toBe("COT-000001");
     });
 
+    /**
+     * F9-RESTO-29 — el filtro por ORIGEN. La caja no conoce los módulos: solo
+     * distingue si la cotización trae `source_module`. `direct` = del
+     * mostrador, `module` = la emitió un módulo, `all` (o sin el parámetro) =
+     * todas. Con un folio escrito se busca en todas: quien lo tiene en la mano
+     * no sabe de dónde salió.
+     */
+    describe("el origen de la cotización (F9-RESTO-29)", () => {
+      /** Una cotización de mostrador (COT-000001) y una que emitió un módulo (COT-000002). */
+      async function deLosDosOrigenes() {
+        const e = await escenario();
+        await cotizar(e.token, { lines: [{ productId: e.productoId, quantity: 1 }] }).expect(201);
+        const delModulo = await cotizar(e.token, {
+          lines: [{ productId: e.productoId, quantity: 2 }],
+        }).expect(201);
+        await prisma.withTenantContext(e.tenantId, (tx) =>
+          tx.quote.update({
+            where: { id: (delModulo.body as { id: string }).id },
+            data: { sourceModule: "restaurant", sourceRef: randomUUID() },
+          }),
+        );
+        return e;
+      }
+
+      const folios = async (token: string, query: Record<string, string>) => {
+        const res = await request(app.getHttpServer())
+          .get("/pos/quotes")
+          .query(query)
+          .set("Authorization", bearer(token))
+          .expect(200);
+        const cuerpo = res.body as { rows: { folio: string }[]; total: number };
+        return { folios: cuerpo.rows.map((r) => r.folio).sort(), total: cuerpo.total };
+      };
+
+      it("direct trae las del mostrador, module las de un módulo, y all o sin el parámetro, todas", async () => {
+        const e = await deLosDosOrigenes();
+
+        expect(await folios(e.token, { origin: "direct" })).toEqual({
+          folios: ["COT-000001"],
+          total: 1,
+        });
+        expect(await folios(e.token, { origin: "module" })).toEqual({
+          folios: ["COT-000002"],
+          total: 1,
+        });
+        expect(await folios(e.token, { origin: "all" })).toEqual({
+          folios: ["COT-000001", "COT-000002"],
+          total: 2,
+        });
+        expect(await folios(e.token, {})).toEqual({
+          folios: ["COT-000001", "COT-000002"],
+          total: 2,
+        });
+      });
+
+      it("buscar un folio la encuentra sea cual sea su origen: el texto ignora el filtro", async () => {
+        const e = await deLosDosOrigenes();
+
+        expect(await folios(e.token, { origin: "direct", folio: "000002" })).toEqual({
+          folios: ["COT-000002"],
+          total: 1,
+        });
+        expect(await folios(e.token, { origin: "module", folio: "000001" })).toEqual({
+          folios: ["COT-000001"],
+          total: 1,
+        });
+      });
+
+      it("un origen que no existe → 400", async () => {
+        const e = await escenario(0);
+        await request(app.getHttpServer())
+          .get("/pos/quotes")
+          .query({ origin: "restaurant" })
+          .set("Authorization", bearer(e.token))
+          .expect(400);
+      });
+    });
+
     it("cancelar la deja `canceled` con su fecha", async () => {
       const e = await escenario();
       const creada = await cotizar(e.token, {

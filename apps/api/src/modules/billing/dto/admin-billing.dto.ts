@@ -115,6 +115,19 @@ export const enableModuleSchema = z.object({
 });
 export type EnableModuleDto = z.infer<typeof enableModuleSchema>;
 
+/**
+ * F9-RESTO-34 — encender o apagar las mesas de un negocio desde el backoffice.
+ * El motivo es obligatorio, de 3 a 500 caracteres (lo mismo que pide el
+ * diálogo del backoffice).
+ */
+export const restaurantSwitchSchema = z
+  .object({
+    on: z.boolean(),
+    reason: z.string().trim().min(3).max(500),
+  })
+  .strict();
+export type RestaurantSwitchDto = z.infer<typeof restaurantSwitchSchema>;
+
 export const grantDiscountSchema = z
   .object({
     kind: z.enum(["fixed_amount", "free"]),

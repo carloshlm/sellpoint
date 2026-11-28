@@ -52,6 +52,8 @@ export interface TenantOverview {
     onboarded: boolean;
     /** F10-BIZTYPE-04 — el tipo de negocio, o `null` si no lo ha elegido. */
     businessType: BusinessType | null;
+    /** F9-RESTO-34 — las mesas encendidas para este negocio (`tenants.uses_restaurant`). */
+    usesRestaurant: boolean;
   };
   users: { active: number; invited: number; suspended: number };
   counts: { products: number; services: number; subcatalogs: number; warehouses: number };
@@ -100,6 +102,7 @@ export class AdminTenantsService {
         timezone: true,
         onboarded: true,
         businessType: true,
+        usesRestaurant: true,
         suspendedAt: true,
         suspendedById: true,
         suspendedReason: true,

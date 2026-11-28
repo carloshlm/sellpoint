@@ -1,5 +1,10 @@
 import { Injectable } from "@nestjs/common";
-import { DEFAULT_RESTAURANT_SETTINGS, type RestaurantSettings } from "@sellpoint/shared";
+import {
+  businessTypeHasTrait,
+  DEFAULT_RESTAURANT_SETTINGS,
+  type RestaurantSettings,
+  type RestaurantSettingsView,
+} from "@sellpoint/shared";
 import type { Prisma } from "../../generated/prisma/client";
 import { PrismaService } from "../../infrastructure/prisma/prisma.service";
 import { AuditService } from "../audit/audit.service";
@@ -27,8 +32,28 @@ export class RestaurantSettingsService {
     private readonly auditService: AuditService,
   ) {}
 
-  async get(user: AuthUser): Promise<RestaurantSettings> {
-    return this.prisma.withTenantContext(user.tenantId, (tx) => this.leer(tx, user.tenantId));
+  /**
+   * La configuración y `offered` (F9-RESTO-34): si Mi perfil le ofrece la
+   * tarjeta al negocio. Se pregunta por el RASGO del tipo, nunca por su código
+   * (`businessTypeHasTrait`, F10-BIZTYPE-07); las mesas dadas de alta solo se
+   * buscan si ni el tipo ni el interruptor ya lo dijeron.
+   */
+  async get(user: AuthUser): Promise<RestaurantSettingsView> {
+    return this.prisma.withTenantContext(user.tenantId, async (tx) => {
+      const configuracion = await this.leer(tx, user.tenantId);
+      const negocio = await tx.tenant.findUniqueOrThrow({
+        where: { id: user.tenantId },
+        select: { businessType: true, usesRestaurant: true },
+      });
+      const offered =
+        businessTypeHasTrait(negocio.businessType, "tableService") ||
+        negocio.usesRestaurant ||
+        (await tx.restaurantTable.findFirst({
+          where: { tenantId: user.tenantId },
+          select: { id: true },
+        })) !== null;
+      return { ...configuracion, offered };
+    });
   }
 
   /**

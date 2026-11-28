@@ -95,6 +95,16 @@ export function assertCanPrintSaleTicket(user: AuthUser, sellerId?: string): voi
   throw new ForbiddenException({ message: "auth.forbidden" });
 }
 
+/** F9-RESTO-17 — lo que un módulo cambia del papel de la cotización (ver `quoteTicket`). */
+export interface QuoteTicketOptions {
+  /** La marca en lugar de `ticket.quoteMark` («*** CUENTA ***»). */
+  titleKey?: string;
+  /** La leyenda en lugar de `ticket.quoteDisclaimer`. */
+  disclaimerKey?: string;
+  /** Lo que el módulo anota en el papel («Mesa 4», «Cuenta 2 de 3»). */
+  annotations?: TicketAnnotation[];
+}
+
 @Injectable()
 export class TicketService {
   private readonly printer = new PdfPrinter(FONTS);
@@ -237,11 +247,18 @@ export class TicketService {
     return { body: await this.aBinario(input, t), filename: `${input.folio}.pdf` };
   }
 
+  /**
+   * El papel de una cotización. F9-RESTO-17: `opciones` deja que un módulo
+   * imprima con este mismo papel el suyo antes de cobrar (la cuenta de una
+   * mesa): otra marca, otra leyenda y sus anotaciones. Sin opciones, el papel
+   * de la cotización de siempre, byte a byte.
+   */
   async quoteTicket(
     user: AuthUser,
     quoteId: string,
     width: TicketWidth,
     t: (key: string) => string,
+    opciones: QuoteTicketOptions = {},
   ): Promise<{ body: Buffer; filename: string }> {
     const input = await this.prisma.withTenantContext(user.tenantId, async (tx) => {
       const cotizacion = await tx.quote.findFirst({
@@ -306,6 +323,8 @@ export class TicketService {
         },
         header: ticketHeaderContact(tenant, cotizacion.warehouse, tenant.country),
         kind: "quote" as const,
+        ...(opciones.titleKey !== undefined && { titleKey: opciones.titleKey }),
+        ...(opciones.disclaimerKey !== undefined && { disclaimerKey: opciones.disclaimerKey }),
         folio: cotizacion.folio,
         createdAt: cotizacion.createdAt,
         timeZone: tenant.timezone,
@@ -326,6 +345,7 @@ export class TicketService {
         paymentMethod: null,
         received: null,
         change: null,
+        ...(opciones.annotations !== undefined && { annotations: opciones.annotations }),
         note: cotizacion.note,
         currency: tenant.currency as Currency,
         locale: user.locale,

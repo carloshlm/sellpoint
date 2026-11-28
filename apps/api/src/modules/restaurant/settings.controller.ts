@@ -1,6 +1,6 @@
 import { Body, Controller, Get, Put, Req } from "@nestjs/common";
 import { ApiTags } from "@nestjs/swagger";
-import type { RestaurantSettings } from "@sellpoint/shared";
+import type { RestaurantSettings, RestaurantSettingsView } from "@sellpoint/shared";
 import type { Request } from "express";
 import { ZodValidationPipe } from "../../common/pipes/zod-validation.pipe";
 import { CurrentUser } from "../auth/decorators/current-user.decorator";
@@ -18,6 +18,7 @@ import { RestaurantSettingsService } from "./settings.service";
  * del NEGOCIO (ley 29): la misma llave que «Datos del negocio»,
  * `tenants:manage`. Sin el módulo, 402 también al leer; con el módulo y el
  * interruptor apagado, se lee y se cambia igual (Mi perfil la necesita).
+ * F9-RESTO-34: la lectura trae `offered`, si Mi perfil ofrece la tarjeta.
  */
 @ApiTags("restaurant")
 @RequiresModule("restaurant")
@@ -27,7 +28,7 @@ export class RestaurantSettingsController {
 
   @Get()
   @RequirePermissions("restaurant:read")
-  get(@CurrentUser() user: AuthUser): Promise<RestaurantSettings> {
+  get(@CurrentUser() user: AuthUser): Promise<RestaurantSettingsView> {
     return this.settings.get(user);
   }
 

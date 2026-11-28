@@ -34,15 +34,17 @@ import {
   paymentQuoteQuerySchema,
   type ReasonDto,
   type RecordPaymentDto,
+  type RestaurantSwitchDto,
   reasonSchema,
   recordPaymentSchema,
+  restaurantSwitchSchema,
   type UpdatePlanDto,
   updatePlanSchema,
   type VoidPaymentDto,
   voidPaymentSchema,
 } from "./dto/admin-billing.dto";
 import { PlatformAdminGuard } from "./guards/platform-admin.guard";
-import { TenantModulesService } from "./tenant-modules.service";
+import { type RestaurantSwitchResult, TenantModulesService } from "./tenant-modules.service";
 
 /**
  * F7-ADMIN — el backoffice del dueño de la plataforma.
@@ -216,6 +218,21 @@ export class AdminBillingController {
       reason: dto.reason,
       changedBy: user.userId,
     });
+  }
+
+  /**
+   * F9-RESTO-34 — encender o apagar las mesas de un negocio que tiene el
+   * módulo (por plan o pactado), sin mirar su tipo de negocio. Sin el módulo,
+   * 409 `billing.module_not_enabled`.
+   */
+  @Patch("tenants/:tenantId/modules/restaurant/switch")
+  switchRestaurant(
+    @UuidParam("tenantId") tenantId: string,
+    @Body(new ZodValidationPipe(restaurantSwitchSchema, "billing.invalid_body"))
+    dto: RestaurantSwitchDto,
+    @CurrentUser() user: AuthUser,
+  ): Promise<RestaurantSwitchResult> {
+    return this.tenantModules.switchRestaurant(tenantId, { ...dto, changedBy: user.userId });
   }
 
   @Post("jobs/run-daily")

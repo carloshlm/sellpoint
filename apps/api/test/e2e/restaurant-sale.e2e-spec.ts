@@ -18,8 +18,8 @@ import { textoDelPdf } from "./support/pdf-text";
 import { startTestApp } from "./support/start-test-app";
 
 /**
- * F9-RESTO-14 a 16 por HTTP — pedir la cuenta, cobrarla en caja y que la
- * venta cierre la cuenta de la mesa.
+ * F9-RESTO-14 a 17 por HTTP — pedir la cuenta, imprimirla, cobrarla en caja y
+ * que la venta cierre la cuenta de la mesa.
  *
  * Lo que fija:
  *  - `POST /restaurant/orders/:id/checks` emite una cotización por persona,
@@ -176,6 +176,25 @@ describe("Restaurante: la venta cierra la cuenta de la mesa (F9-RESTO-16)", () =
       [1, "COT-000001", "pending"],
       [2, "COT-000002", "pending"],
     ]);
+
+    // F9-RESTO-17: el papel de la cuenta antes de pagar, por HTTP.
+    const papelDeLaCuenta = textoDelPdf(
+      (
+        await http()
+          .get(`/restaurant/checks/${dividida.checks[0]?.id}/ticket?width=80`)
+          .set("Authorization", bearer(r.fx.token))
+          .buffer(true)
+          .parse((res, cb) => {
+            const trozos: Buffer[] = [];
+            res.on("data", (c: Buffer) => trozos.push(c));
+            res.on("end", () => cb(null, Buffer.concat(trozos)));
+          })
+          .expect(200)
+      ).body as Buffer,
+    );
+    expect(papelDeLaCuenta).toContain("*** CUENTA ***");
+    expect(papelDeLaCuenta).toContain("MESA 1");
+    expect(papelDeLaCuenta).toContain("1 de 2");
 
     const primera = await cobrar(r, "COT-000001", 201);
     expect((primera.body as { annotations: unknown }).annotations).toEqual([

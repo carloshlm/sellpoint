@@ -1,5 +1,5 @@
 import {
-  RESTAURANT_ORDER_STATUSES,
+  RESTAURANT_ORDER_LIST_STATUSES,
   restaurantOrderLineUpdateSchema,
   restaurantOrderMoveSchema,
   restaurantOrderOpenSchema,
@@ -28,8 +28,15 @@ export const ORDERS_PAGE_MAX = 100;
 
 export const listOrdersQuerySchema = z
   .object({
-    // Sin estado, las abiertas: es lo que mira el salón.
-    status: z.enum(RESTAURANT_ORDER_STATUSES).default("open"),
+    // Sin estado, las abiertas: es lo que mira el salón. `all`: el historial
+    // (F9-RESTO-18).
+    status: z.enum(RESTAURANT_ORDER_LIST_STATUSES).default("open"),
+    // F9-RESTO-18: las de una mesa, y las abiertas en un rango de DÍAS del
+    // calendario del negocio (`YYYY-MM-DD`, el mismo contrato que ventas y
+    // cotizaciones; la traducción a instantes es del servidor).
+    tableId: idField().optional(),
+    from: z.iso.date().optional(),
+    to: z.iso.date().optional(),
     // Un id de la consulta responde `common.invalid_id` si viene mal formado
     // (`query-ids.e2e-spec.ts`). Sin él, todas las sucursales del alcance.
     warehouseId: idField().optional(),

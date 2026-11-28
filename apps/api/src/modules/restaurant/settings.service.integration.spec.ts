@@ -85,7 +85,11 @@ describe("RestaurantSettingsService (F9-RESTO-07)", () => {
   it("sin fila responde los valores de fábrica y leer no la crea", async () => {
     const { tenantId, duena } = await negocioNuevo();
 
-    await expect(service.get(duena)).resolves.toEqual({ useSeats: true, dineInChannelId: null });
+    await expect(service.get(duena)).resolves.toEqual({
+      useSeats: true,
+      dineInChannelId: null,
+      offered: false,
+    });
     expect(DEFAULT_RESTAURANT_SETTINGS).toEqual({ useSeats: true, dineInChannelId: null });
     expect(await filaDe(tenantId)).toBeNull();
   });
@@ -101,7 +105,11 @@ describe("RestaurantSettingsService (F9-RESTO-07)", () => {
       useSeats: false,
       dineInChannelId: canal,
     });
-    await expect(service.get(duena)).resolves.toEqual({ useSeats: false, dineInChannelId: canal });
+    await expect(service.get(duena)).resolves.toEqual({
+      useSeats: false,
+      dineInChannelId: canal,
+      offered: false,
+    });
     expect(await filaDe(tenantId)).toMatchObject({ useSeats: false, updatedBy: duena.userId });
 
     const rastro = await prisma.withTenantContext(tenantId, (tx) =>
@@ -144,11 +152,67 @@ describe("RestaurantSettingsService (F9-RESTO-07)", () => {
       status: 422,
       response: { message: "pos.channel_not_available" },
     });
-    await expect(service.get(duena)).resolves.toEqual({ useSeats: true, dineInChannelId: canal });
+    await expect(service.get(duena)).resolves.toEqual({
+      useSeats: true,
+      dineInChannelId: canal,
+      offered: false,
+    });
 
     await expect(cambiar(duena, { dineInChannelId: null })).resolves.toEqual({
       useSeats: true,
       dineInChannelId: null,
+    });
+  });
+
+  /**
+   * F9-RESTO-34 — `offered`: si Mi perfil le ofrece la tarjeta «Restaurante».
+   * El tipo atiende en mesa, o las mesas están encendidas, o ya hay mesas
+   * dadas de alta. La ferretería que las apaga desde Mi perfil no pierde la
+   * tarjeta porque ya tiene mesas.
+   */
+  describe("offered (F9-RESTO-34)", () => {
+    const conPerfil = (
+      tenantId: string,
+      data: { businessType?: string; usesRestaurant?: boolean },
+    ) => prisma.tenant.update({ where: { id: tenantId }, data });
+    const ofrecida = async (duena: AuthUser) => (await service.get(duena)).offered;
+
+    it("un restaurante y una cafetería la ven; una ferretería apagada y sin mesas, no", async () => {
+      const negocio = await negocioNuevo();
+      await conPerfil(negocio.tenantId, { businessType: "restaurant" });
+      expect(await ofrecida(negocio.duena)).toBe(true);
+      await conPerfil(negocio.tenantId, { businessType: "cafe" });
+      expect(await ofrecida(negocio.duena)).toBe(true);
+      await conPerfil(negocio.tenantId, { businessType: "hardware" });
+      expect(await ofrecida(negocio.duena)).toBe(false);
+    });
+
+    it("una ferretería con las mesas encendidas desde el backoffice la ve", async () => {
+      const negocio = await negocioNuevo();
+      await conPerfil(negocio.tenantId, { businessType: "hardware", usesRestaurant: true });
+
+      expect(await ofrecida(negocio.duena)).toBe(true);
+    });
+
+    it("la ferretería que las apagó la sigue viendo porque ya tiene mesas", async () => {
+      const negocio = await negocioNuevo();
+      await conPerfil(negocio.tenantId, { businessType: "hardware", usesRestaurant: false });
+      await prisma.withTenantContext(negocio.tenantId, async (tx) => {
+        const almacen = await tx.warehouse.create({
+          data: { tenantId: negocio.tenantId, code: "CEN", name: "Centro" },
+        });
+        await tx.restaurantTable.create({
+          data: {
+            tenantId: negocio.tenantId,
+            warehouseId: almacen.id,
+            name: "Mesa 1",
+            seats: 4,
+            createdBy: negocio.duena.userId,
+          },
+        });
+      });
+
+      expect(await ofrecida(negocio.duena)).toBe(true);
     });
   });
 });

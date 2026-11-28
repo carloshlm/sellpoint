@@ -375,6 +375,22 @@ export interface RestaurantOrderDetail {
   estimatedTaxTotal: string;
 }
 
+/**
+ * F9-RESTO-18 — una venta que cobró parte de la cuenta, de la vista
+ * `restaurant_sold_items`. `amount` es lo que esa venta cobró de ESTA cuenta
+ * (sus renglones con origen en ella), con impuesto: la caja pudo sumar otras
+ * cosas al mismo ticket. Una venta anulada sigue aquí, con `status: "canceled"`.
+ */
+export interface RestaurantOrderSale {
+  id: string;
+  folio: string;
+  status: "completed" | "canceled";
+  /** Decimal en texto. */
+  amount: string;
+  /** ISO. */
+  soldAt: string;
+}
+
 /** Una cuenta en la lista de `GET /restaurant/orders`. */
 export interface RestaurantOrderSummary {
   id: string;
@@ -389,7 +405,20 @@ export interface RestaurantOrderSummary {
   canceledAt: string | null;
   /** Lo que falta cobrar, estimado con los precios de hoy; `null` en las cerradas y canceladas. */
   estimatedTotal: string | null;
+  /** F9-RESTO-18: las ventas que cobraron esta cuenta, de la más vieja a la más nueva. */
+  sales: RestaurantOrderSale[];
+  /** Lo cobrado en ventas vigentes (decimal en texto): una venta anulada no cuenta. */
+  chargedTotal: string;
+  /** Lo que se cobró en ventas que después se anularon (decimal en texto); «0.00» si ninguna. */
+  canceledTotal: string;
 }
+
+/**
+ * F9-RESTO-18 — el filtro de estado de `GET /restaurant/orders`: uno de los
+ * estados o `all` (el historial). Sin él, las abiertas: es lo que mira el salón.
+ */
+export const RESTAURANT_ORDER_LIST_STATUSES = [...RESTAURANT_ORDER_STATUSES, "all"] as const;
+export type RestaurantOrderListStatus = (typeof RESTAURANT_ORDER_LIST_STATUSES)[number];
 
 /** Una página de cuentas, de la más reciente a la más vieja. `nextCursor` pide la siguiente. */
 export interface RestaurantOrderList {
@@ -502,6 +531,16 @@ export interface RestaurantSettings {
   useSeats: boolean;
   dineInChannelId: string | null;
 }
+
+/**
+ * F9-RESTO-34 — lo que responde `GET /restaurant/settings`: la configuración y
+ * `offered`, si Mi perfil le ofrece la tarjeta «Restaurante» a este negocio:
+ * su tipo atiende en mesa (`tableService`), o las mesas están encendidas, o ya
+ * tiene mesas dadas de alta. Así la ferretería que las apaga no pierde la
+ * tarjeta. Tipo aparte a propósito: `RestaurantSettings` es también lo que
+ * responde el `PUT` y lo de fábrica, y ahí `offered` no existe.
+ */
+export type RestaurantSettingsView = RestaurantSettings & { offered: boolean };
 
 /** Sin fila, lo de fábrica: por persona y sin canal. El mismo default que la base. */
 export const DEFAULT_RESTAURANT_SETTINGS: RestaurantSettings = {

@@ -98,6 +98,15 @@ export interface TicketInput {
    * que vuelve. Es lo único que decide qué se muestra y qué se advierte.
    */
   kind: "sale" | "quote";
+  /**
+   * F9-RESTO-17 — solo en la cotización: la clave de la marca que reemplaza a
+   * `ticket.quoteMark` y la de la leyenda que reemplaza a
+   * `ticket.quoteDisclaimer`. Un módulo imprime así su propio papel antes de
+   * cobrar («*** CUENTA ***») sin un renderer aparte. Ausentes, el papel de
+   * siempre byte a byte; en la venta no pintan nada.
+   */
+  titleKey?: string;
+  disclaimerKey?: string;
   folio: string;
   createdAt: Date;
   /**
@@ -275,7 +284,7 @@ export function buildTicketDefinition(input: TicketInput, t: Translate) {
       ...(esCotizacion
         ? [
             {
-              text: t("ticket.quoteMark"),
+              text: t(input.titleKey ?? "ticket.quoteMark"),
               bold: true,
               alignment: "center",
               margin: [0, 4, 0, 0],
@@ -441,7 +450,7 @@ export function buildTicketDefinition(input: TicketInput, t: Translate) {
       ...(esCotizacion
         ? [
             {
-              text: t("ticket.quoteDisclaimer"),
+              text: t(input.disclaimerKey ?? "ticket.quoteDisclaimer"),
               alignment: "center",
               fontSize: 7,
               margin: [0, 6, 0, 0],

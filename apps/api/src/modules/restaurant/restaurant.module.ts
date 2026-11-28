@@ -2,6 +2,8 @@ import { Module } from "@nestjs/common";
 import { AuditModule } from "../audit/audit.module";
 import { BillingModule } from "../billing/billing.module";
 import { PosModule } from "../pos/pos.module";
+import { CheckTicketService } from "./check-ticket.service";
+import { ChecksController } from "./checks.controller";
 import { ChecksService } from "./checks.service";
 import { OrderLinesService } from "./order-lines.service";
 import { OrdersController } from "./orders.controller";
@@ -31,7 +33,7 @@ import { TablesService } from "./tables.service";
   // cotizaciones, su ticket y el registro de ganchos de la venta.
   // Billing: la regla de vender sin existencias (`allowNegativeStock`) lee el plan.
   imports: [AuditModule, PosModule, BillingModule],
-  controllers: [TablesController, RestaurantSettingsController, OrdersController],
+  controllers: [TablesController, RestaurantSettingsController, OrdersController, ChecksController],
   providers: [
     TablesService,
     TableOccupancyService,
@@ -39,6 +41,7 @@ import { TablesService } from "./tables.service";
     OrdersService,
     OrderLinesService,
     ChecksService,
+    CheckTicketService,
     // F9-RESTO-16: se registra en el punto de extensión de la venta (ley 31).
     RestaurantSaleHook,
   ],
