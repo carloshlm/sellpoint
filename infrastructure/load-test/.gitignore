@@ -1,0 +1,4 @@
+# Lo que genera la prueba: el .env (contraseñas y llaves de la prueba), los datos y los resultados.
+.work/
+# El HTML intermedio del reporte: se rearma con build-report.mjs.
+report/*.html

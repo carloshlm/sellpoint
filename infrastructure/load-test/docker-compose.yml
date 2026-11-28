@@ -1,0 +1,165 @@
+# Entorno de la prueba de carga: el API, Postgres y Redis con los MISMOS
+# límites y la misma configuración de infrastructure/docker-compose.prod.yml.
+# Se levanta con `scripts/up.sh`; el README explica el resto.
+#
+# Lo que NO está, a propósito: nginx-edge, web y php-fpm. k6 le habla directo
+# al API por un puerto publicado, así que la prueba no mide el proxy ni el
+# servido de los estáticos (en producción los tres comparten el procesador;
+# el README lo anota entre las diferencias).
+#
+# Todos los tamaños van por variables con el valor de producción por omisión,
+# para poder repetir la prueba en otro servidor (Vultr, T2) o probar un cambio
+# sin tocar este archivo. Las variables salen del `.env` que genera
+# `scripts/prepare-env.sh` (se pasa con `--env-file`).
+name: ${LOADTEST_PROJECT:-sellpoint-loadtest}
+
+# Igual que en producción: el json-file por defecto no rota.
+x-logging: &log-rotado
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+services:
+  api:
+    image: ${API_IMAGE:-sellpoint-api:loadtest}
+    restart: unless-stopped
+    logging: *log-rotado
+    # Los topes de producción: 512 MB sin swap (un OOM se ve, no se esconde en
+    # swap) y el mismo peso de CPU que Postgres.
+    mem_limit: ${API_MEM_LIMIT:-512M}
+    memswap_limit: ${API_MEM_LIMIT:-512M}
+    cpu_shares: 1024
+    ports:
+      # En la Mac solo escucha en 127.0.0.1. En Vultr, si k6 corre desde otra
+      # máquina, API_BIND va con la IP privada (nunca 0.0.0.0 en una IP pública
+      # sin firewall).
+      - "${API_BIND:-127.0.0.1}:${API_PORT:-3900}:3000"
+    # Ningún correo sale de esta prueba: el driver de producción (Resend) se
+    # queda, porque NODE_ENV=production no admite otro, pero su dominio apunta
+    # al propio contenedor y cada envío falla al instante (el mailer nunca
+    # rechaza: solo lo anota en el log).
+    extra_hosts:
+      - "api.resend.com:127.0.0.1"
+    environment:
+      NODE_ENV: production
+      PORT: "3000"
+      # El rol de la aplicación, sin privilegios y sujeto a RLS, como en producción.
+      DATABASE_URL: postgresql://sellpoint_app:${SELLPOINT_APP_PASSWORD:?falta SELLPOINT_APP_PASSWORD}@postgres:5432/${POSTGRES_DB:-sellpoint_loadtest}
+      DATABASE_POOL_MAX: ${DATABASE_POOL_MAX:-20}
+      REDIS_URL: redis://redis:6379
+      APP_URL: ${APP_URL:-http://loadtest.localhost}
+      CORS_ORIGINS: ${APP_URL:-http://loadtest.localhost}
+      REFRESH_COOKIE_PATH: /api/auth
+      JWT_PRIVATE_KEY_BASE64: ${JWT_PRIVATE_KEY_BASE64:?falta JWT_PRIVATE_KEY_BASE64}
+      JWT_PUBLIC_KEY_BASE64: ${JWT_PUBLIC_KEY_BASE64:?falta JWT_PUBLIC_KEY_BASE64}
+      JWT_ISSUER: sellpoint-api
+      JWT_AUDIENCE: sellpoint-app
+      # Producción: 15 minutos y el navegador renueva con la cookie de refresh.
+      # k6 no simula la renovación (una petición por usuario cada 15 min), así
+      # que el token dura lo que una corrida completa.
+      JWT_ACCESS_TTL_MIN: ${JWT_ACCESS_TTL_MIN:-480}
+      MAIL_DRIVER: resend
+      MAIL_FROM: no-reply@example.com
+      RESEND_API_KEY: re_loadtest_not_a_real_key
+      # El throttling queda ENCENDIDO con el límite global de producción (300
+      # por minuto y por IP). k6 manda un X-Forwarded-For distinto por negocio,
+      # como lo haría nginx-edge con la IP real de cada uno; con
+      # TRUST_PROXY_HOPS=1 el API lo toma como la IP del cliente.
+      TRUST_PROXY_HOPS: "1"
+      THROTTLE_ENABLED: ${THROTTLE_ENABLED:-true}
+      THROTTLE_GLOBAL_LIMIT: ${THROTTLE_GLOBAL_LIMIT:-300}
+      # Los de /auth/* (5 por IP cada 15 min, 10 por correo cada hora) sí se
+      # suben: la siembra y el arranque de cada escalón inician sesión con
+      # todos los usuarios. El ciclo del cajero no pasa por /auth/*.
+      THROTTLE_AUTH_IP_LIMIT: ${THROTTLE_AUTH_IP_LIMIT:-100000}
+      THROTTLE_AUTH_EMAIL_LIMIT: ${THROTTLE_AUTH_EMAIL_LIMIT:-100000}
+      NODE_OPTIONS: ${API_NODE_OPTIONS:---max-old-space-size=256}
+      BILLING_ADMIN_EMAILS: loadtest-admin@example.com
+      # Los barridos nocturnos (cobros y prospectos) no corren en la prueba.
+      BILLING_CRON_ENABLED: "false"
+      SITE_LEADS_RETENTION_ENABLED: "false"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "node", "-e", "require('http').get('http://localhost:3000/health', r => process.exit(r.statusCode === 200 ? 0 : 1)).on('error', () => process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    logging: *log-rotado
+    # Sin `ports:`: se entra con `docker compose exec postgres psql`.
+    command:
+      - postgres
+      - -c
+      - shared_buffers=${PG_SHARED_BUFFERS:-128MB}
+      - -c
+      - effective_cache_size=${PG_EFFECTIVE_CACHE_SIZE:-512MB}
+      - -c
+      - work_mem=${PG_WORK_MEM:-4MB}
+      - -c
+      - maintenance_work_mem=64MB
+      - -c
+      - max_connections=${PG_MAX_CONNECTIONS:-50}
+      - -c
+      - random_page_cost=1.1
+      - -c
+      - max_wal_size=1GB
+      - -c
+      - min_wal_size=128MB
+      # La única diferencia de configuración con producción, y solo si se pide:
+      # anota en el log las consultas que tardan más de N ms (-1, el valor de
+      # producción, no anota nada). Solo escribe las lentas, así que casi no cuesta.
+      - -c
+      - log_min_duration_statement=${PG_LOG_MIN_DURATION_MS:--1}
+    mem_limit: ${PG_MEM_LIMIT:-320M}
+    cpu_shares: 1024
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-sellpoint}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?falta POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB:-sellpoint_loadtest}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-sellpoint} -d ${POSTGRES_DB:-sellpoint_loadtest}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    logging: *log-rotado
+    command: ["redis-server", "--appendonly", "yes", "--maxmemory", "${REDIS_MAXMEMORY:-64mb}", "--maxmemory-policy", "volatile-ttl"]
+    mem_limit: ${REDIS_MEM_LIMIT:-96M}
+    memswap_limit: ${REDIS_MEM_LIMIT:-96M}
+    cpu_shares: 512
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  # One-shot, como en producción: `docker compose run --rm migrate`.
+  migrate:
+    image: ${MIGRATE_IMAGE:-sellpoint-migrate:loadtest}
+    environment:
+      DATABASE_URL_ADMIN: postgresql://${POSTGRES_USER:-sellpoint}:${POSTGRES_PASSWORD:?falta POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-sellpoint_loadtest}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    profiles:
+      - tools
+
+volumes:
+  postgres_data:
+  redis_data:

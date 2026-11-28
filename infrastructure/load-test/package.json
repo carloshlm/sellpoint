@@ -1,0 +1,12 @@
+{
+  "name": "sellpoint-load-test",
+  "private": true,
+  "description": "Prueba de carga de SellPointy (k6). No es parte del workspace de pnpm: no tiene dependencias.",
+  "type": "module",
+  "scripts": {
+    "seed": "node seed.mjs",
+    "steps": "node run-steps.mjs",
+    "monitor": "node monitor.mjs",
+    "bench": "node cpu-bench.mjs"
+  }
+}
