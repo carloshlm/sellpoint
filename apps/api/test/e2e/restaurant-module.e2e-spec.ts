@@ -273,4 +273,114 @@ describe("Restaurante: tener el módulo y encenderlo (F9-RESTO)", () => {
       expect(res.body).toMatchObject({ code: "billing.module_not_enabled" });
     });
   });
+
+  describe("la cuenta abierta por HTTP (F9-RESTO-09 a 13)", () => {
+    /** Un negocio en prueba Plus con el interruptor encendido y una mesa en su sucursal. */
+    const restauranteConMesa = async (prefix: string) => {
+      const duena = await registerTenant(app, prefix);
+      await http()
+        .patch("/tenants/me")
+        .set("Authorization", bearer(duena.token))
+        .send({ usesRestaurant: true })
+        .expect(200);
+      const almacen = await almacenInicial(prisma, duena.tenantId);
+      const mesa = await http()
+        .post("/restaurant/tables")
+        .set("Authorization", bearer(duena.token))
+        .send({ warehouseId: almacen, name: "Mesa 1", seats: 4 })
+        .expect(201);
+      return { duena, almacen, mesaId: (mesa.body as { id: string }).id };
+    };
+
+    it("sin el módulo, la lista y la apertura responden 402", async () => {
+      const negocio = await negocioEnPro("resto-orders-pro");
+      const lista = await http()
+        .get("/restaurant/orders")
+        .set("Authorization", bearer(negocio.token))
+        .expect(402);
+      expect(lista.body).toMatchObject({ code: "billing.module_not_enabled" });
+      await http()
+        .post("/restaurant/orders")
+        .set("Authorization", bearer(negocio.token))
+        .send({ tableId: "6a7b8c9d-0e1f-4a2b-8c3d-4e5f6a7b8c9d", guests: 2 })
+        .expect(402);
+    });
+
+    it("con el módulo y el interruptor apagado, abrir una cuenta es 409 restaurant.not_enabled", async () => {
+      const duena = await registerTenant(app, "resto-orders-off");
+      const almacen = await almacenInicial(prisma, duena.tenantId);
+      const mesa = await http()
+        .post("/restaurant/tables")
+        .set("Authorization", bearer(duena.token))
+        .send({ warehouseId: almacen, name: "Mesa 1", seats: 4 })
+        .expect(201);
+
+      const res = await http()
+        .post("/restaurant/orders")
+        .set("Authorization", bearer(duena.token))
+        .send({ tableId: (mesa.body as { id: string }).id, guests: 2 })
+        .expect(409);
+      expect(res.body).toMatchObject({
+        code: "restaurant.not_enabled",
+        message: "Este negocio no usa mesas y cuentas. Enciéndelas en Mi perfil.",
+      });
+    });
+
+    it("el Cajero abre la cuenta (201) y el salón la ve ocupada; la misma mesa otra vez es 409 con el folio; el Viewer lee y no abre", async () => {
+      const { duena, almacen, mesaId } = await restauranteConMesa("resto-orders");
+      const cajero = await usuarioConRol(app, duena, "seller", "resto-orders-cajero");
+      const viewer = await usuarioConRol(app, duena, "viewer", "resto-orders-viewer");
+
+      const abierta = await http()
+        .post("/restaurant/orders")
+        .set("Authorization", bearer(cajero))
+        .send({ tableId: mesaId, guests: 3 })
+        .expect(201);
+      const cuenta = abierta.body as { id: string; folio: string; guests: number; status: string };
+      expect(cuenta).toMatchObject({ folio: "CTA-000001", guests: 3, status: "open" });
+
+      const salon = await http()
+        .get(`/restaurant/tables?warehouseId=${almacen}`)
+        .set("Authorization", bearer(cajero))
+        .expect(200);
+      expect(salon.body).toEqual([
+        expect.objectContaining({
+          id: mesaId,
+          state: "occupied",
+          order: expect.objectContaining({ id: cuenta.id, folio: "CTA-000001", guests: 3 }),
+        }),
+      ]);
+
+      const ocupada = await http()
+        .post("/restaurant/orders")
+        .set("Authorization", bearer(duena.token))
+        .send({ tableId: mesaId, guests: 2 })
+        .expect(409);
+      expect(ocupada.body).toMatchObject({
+        code: "restaurant.table_busy",
+        message: "La mesa ya tiene abierta la cuenta CTA-000001.",
+        folio: "CTA-000001",
+        orderId: cuenta.id,
+      });
+
+      const leida = await http()
+        .get(`/restaurant/orders/${cuenta.id}`)
+        .set("Authorization", bearer(viewer))
+        .expect(200);
+      expect(leida.body).toMatchObject({ id: cuenta.id, folio: "CTA-000001" });
+      const lista = await http()
+        .get("/restaurant/orders?status=open")
+        .set("Authorization", bearer(viewer))
+        .expect(200);
+      expect((lista.body as { items: { id: string }[] }).items.map((c) => c.id)).toEqual([
+        cuenta.id,
+      ]);
+      const negada = await http()
+        .post("/restaurant/orders")
+        .set("Authorization", bearer(viewer))
+        .send({ tableId: mesaId, guests: 2 })
+        .expect(403);
+      expect(negada.body).toMatchObject({ code: "auth.forbidden" });
+    });
+  });
 });

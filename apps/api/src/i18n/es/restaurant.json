@@ -11,5 +11,8 @@
   "table_name_taken": "Ya hay una mesa con ese nombre en esta sucursal.",
   "too_many_tables": "Una sucursal tiene a lo más {max} mesas.",
   "table_occupied": "La mesa tiene una cuenta abierta: ciérrala o cambia la cuenta de mesa antes de desactivarla.",
-  "not_enabled": "Este negocio no usa mesas y cuentas. Enciéndelas en Mi perfil."
+  "not_enabled": "Este negocio no usa mesas y cuentas. Enciéndelas en Mi perfil.",
+  "table_inactive": "La mesa está desactivada: actívala en «Configurar mesas» para abrirle una cuenta.",
+  "table_busy": "La mesa ya tiene abierta la cuenta {folio}.",
+  "order_not_found": "La cuenta no existe."
 }

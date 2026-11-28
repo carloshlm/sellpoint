@@ -1,5 +1,7 @@
 import { Module } from "@nestjs/common";
 import { AuditModule } from "../audit/audit.module";
+import { OrdersController } from "./orders.controller";
+import { OrdersService } from "./orders.service";
 import { RestaurantSettingsController } from "./settings.controller";
 import { RestaurantSettingsService } from "./settings.service";
 import { TableOccupancyService } from "./table-occupancy.service";
@@ -20,8 +22,8 @@ import { TablesService } from "./tables.service";
  */
 @Module({
   imports: [AuditModule],
-  controllers: [TablesController, RestaurantSettingsController],
-  providers: [TablesService, TableOccupancyService, RestaurantSettingsService],
+  controllers: [TablesController, RestaurantSettingsController, OrdersController],
+  providers: [TablesService, TableOccupancyService, RestaurantSettingsService, OrdersService],
   // F9-RESTO-14 lee el canal de mesa dentro de su propia transacción.
   exports: [RestaurantSettingsService],
 })
