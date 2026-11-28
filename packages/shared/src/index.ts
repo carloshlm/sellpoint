@@ -1,6 +1,7 @@
 export * from "./address";
 export * from "./age";
 export * from "./billing";
+export * from "./business-types";
 export * from "./capture-units";
 export * from "./code";
 export * from "./countries";
