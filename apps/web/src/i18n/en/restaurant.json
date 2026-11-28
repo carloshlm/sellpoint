@@ -101,5 +101,22 @@
   "order": {
     "title": "Tab",
     "back": "Back to Tables"
+  },
+  "settings": {
+    "title": "Restaurant",
+    "subtitle": "Tables and tabs, for serving your customers on the floor.",
+    "readOnly": "Only whoever manages the business can change these settings.",
+    "usesRestaurant": "Use tables and tabs",
+    "usesRestaurantHint": "Turns on the Restaurant group in the menu: the tables at each store and each table's tab. Turning it off doesn't delete tables or tabs.",
+    "optionsLabel": "Restaurant settings",
+    "dineInChannel": "Channel for dine-in sales",
+    "dineInChannelHint": "The channel the register records for what's charged at a table.",
+    "noChannels": "Your business doesn't have sales channels yet: add them on the Sales channels card.",
+    "noChannel": "No channel",
+    "channelInactive": "A deactivated channel",
+    "useSeats": "Track the tab by person",
+    "useSeatsHint": "Each item ordered is noted for whom it is: “Person 1”, “To share”.",
+    "loadFailed": "We couldn't load the restaurant settings.",
+    "saved": "We saved the restaurant settings."
   }
 }

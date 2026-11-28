@@ -101,5 +101,22 @@
   "order": {
     "title": "Cuenta",
     "back": "Volver a Mesas"
+  },
+  "settings": {
+    "title": "Restaurante",
+    "subtitle": "Mesas y cuentas, para atender a tus clientes en el salón.",
+    "readOnly": "Solo quien administra el negocio cambia esta configuración.",
+    "usesRestaurant": "Usar mesas y cuentas",
+    "usesRestaurantHint": "Enciende el grupo Restaurante del menú: las mesas de cada sucursal y la cuenta de cada mesa. Apagarlo no borra mesas ni cuentas.",
+    "optionsLabel": "Configuración del restaurante",
+    "dineInChannel": "Canal de las ventas en mesa",
+    "dineInChannelHint": "El canal con que la caja registra lo que se cobra en una mesa.",
+    "noChannels": "Tu negocio todavía no tiene canales de venta: dalos de alta en la tarjeta Canales de venta.",
+    "noChannel": "Sin canal",
+    "channelInactive": "Un canal desactivado",
+    "useSeats": "Llevar la cuenta por persona",
+    "useSeatsHint": "Cada cosa que se pide se anota a quién va: «Persona 1», «Para compartir».",
+    "loadFailed": "No pudimos cargar la configuración del restaurante.",
+    "saved": "Guardamos la configuración del restaurante."
   }
 }

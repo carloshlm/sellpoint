@@ -8,8 +8,10 @@ El módulo **Restaurante** es para los negocios que atienden a sus clientes en
 mesas: un restaurante, una cafetería, una fonda. Das de alta las mesas de cada
 sucursal y abres la **cuenta** de cada mesa que se ocupa.
 
-Viene con el plan Plus. Cuando tu negocio usa mesas y cuentas, el menú muestra
-el grupo **Restaurante**.
+Viene con el plan Plus y nace apagado. Quien administra el negocio lo enciende
+en **Mi perfil** › **Restaurante** con **Usar mesas y cuentas** (capítulo 12,
+«Datos del negocio y el ticket»): al encenderlo, el menú muestra el grupo
+**Restaurante**. Ahí mismo se elige el canal de las ventas en mesa.
 
 ## Quién hace qué
 

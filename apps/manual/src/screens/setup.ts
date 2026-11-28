@@ -76,6 +76,19 @@ export const SETUP: Screen[] = [
     prepare: (page) => tall(page, 2400),
     target: (page) => [card(page, "Canales de venta")],
   },
+  {
+    id: "restaurant-settings",
+    chapter: "03-setup/12-business-and-ticket.md",
+    as: "owner",
+    path: "/profile",
+    // La tarjeta va después de Canales de venta; con las mesas encendidas,
+    // se espera a que cargue su configuración.
+    prepare: async (page) => {
+      await tall(page, 3000);
+      await page.getByLabel("Canal de las ventas en mesa", { exact: true }).waitFor();
+    },
+    target: (page) => [card(page, "Restaurante")],
+  },
 
   // ── Capítulo 13 — Impuestos ────────────────────────────────────────────
   {

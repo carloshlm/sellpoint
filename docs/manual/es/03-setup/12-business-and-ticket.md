@@ -129,3 +129,24 @@ tiene ventas ni cotizaciones; si ya las tiene, desactívalo. Puedes tener hasta
 20 canales.
 
 Cómo se elige el canal al cobrar está en el capítulo 6.
+
+## Restaurante
+
+Con el plan Plus, **Mi perfil** muestra la tarjeta **Restaurante**: las mesas y
+la cuenta de cada mesa, para atender a tus clientes en el salón (capítulo 35,
+«Mesas y cuentas»).
+
+![La tarjeta Restaurante, con las mesas encendidas](screen:restaurant-settings)
+
+- **Usar mesas y cuentas** enciende el grupo **Restaurante** del menú. Viene
+  apagado. Apagarlo no borra mesas ni cuentas: al volver a encenderlo, siguen
+  ahí.
+- Ya encendido, **Canal de las ventas en mesa** es el canal con que la caja
+  registra lo que se cobra en una mesa. Se elige entre los canales activos de
+  la tarjeta **Canales de venta**.
+- **Llevar la cuenta por persona** anota a quién va cada cosa que se pide
+  («Persona 1», «Para compartir»). Viene encendida.
+
+Presiona **Guardar** para el canal y la cuenta por persona; el interruptor se
+guarda solo. Quien no administra el negocio, como el cajero, ve la tarjeta pero
+no la cambia.

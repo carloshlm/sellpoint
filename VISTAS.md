@@ -2301,6 +2301,15 @@ activos: sirve para saber a quién ofrecerle un módulo.
 | **Crear varias mesas** (`<Card>`) | Cuántas, nombre antes del número, desde el número y comensales. | La vista previa sale de `bulkTableNames` (la misma función del API); el aviso dice cuántas se crearon y cuáles se saltaron por existir. Tope: 200 por sucursal. |
 | **Eliminar** (`ConfirmDialog`) | Borra la mesa sin cuentas. | Con historial de cuentas, el API la desactiva (`outcome: "deactivated"`) y el aviso lo dice. |
 
+### 19.3 La tarjeta «Restaurante» en Mi perfil (`restaurant-settings.tsx`)
+
+| Pieza | Qué hace | Regla |
+|---|---|---|
+| **Cuándo existe** | `restaurantOffered(user)` (`lib/restaurant/offer.ts`) y además `restaurant:read` o `tenants:manage`. | Una función sola porque la regla cambia: F9-RESTO-34 la guiará por `offered` de `GET /restaurant/settings`. |
+| **Usar mesas y cuentas** | Interruptor que se guarda al tocarlo: `PATCH /tenants/me { usesRestaurant }`. | Si el API lo rechaza, regresa y se dice por qué. Apagarlo no borra mesas ni cuentas. |
+| **Canal de las ventas en mesa** y **Llevar la cuenta por persona** | Solo con el interruptor encendido; el canal sale de los ACTIVOS (`useActiveSaleChannels`). | «Guardar» manda solo lo que cambió (`PUT /restaurant/settings`). Un canal elegido que luego se desactivó se nombra «Un canal desactivado». |
+| **El Cajero** | La ve (tiene `restaurant:read`) sin poder cambiarla. | Sin `tenants:manage`, todo deshabilitado y sin «Guardar». |
+
 ## Apéndice — Documentos Relacionados
 
 - [ARQUITECTURA.md](ARQUITECTURA.md) — Stack, multi-tenancy, seguridad, roadmap
