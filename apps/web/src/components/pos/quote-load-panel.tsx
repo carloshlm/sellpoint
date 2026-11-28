@@ -29,6 +29,7 @@ export function QuoteLoadPanel({ folio, onClose }: { folio: string; onClose: () 
   const currency = (useAuthStore((s) => s.user?.tenant.currency) ?? "MXN") as Currency;
   const agregar = useCartStore((s) => s.add);
   const setQuoteId = useCartStore((s) => s.setQuoteId);
+  const setChannel = useCartStore((s) => s.setChannel);
 
   const { data, isPending, error } = useQuoteForSale(folio);
 
@@ -125,6 +126,9 @@ export function QuoteLoadPanel({ folio, onClose }: { folio: string; onClose: () 
             // El vínculo con el folio viaja al cobro: es lo que marca la
             // cotización como `loaded` y deja rastro de dónde salió la venta.
             setQuoteId(data.id);
+            // F10-CHANNEL-09: la cuenta trae su canal («En mesa»): el cobro lo
+            // deja elegido. Sin canal, el cobro propone el por omisión.
+            setChannel(data.channel?.id ?? null);
             onClose();
           }}
         >

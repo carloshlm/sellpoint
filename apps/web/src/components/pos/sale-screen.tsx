@@ -7,6 +7,7 @@ import { PrintTicketButton } from "@/components/pos/print-ticket-button";
 import { SessionBar } from "@/components/pos/session-bar";
 import { Button } from "@/components/ui/button";
 import type { CashboxSession } from "@/lib/pos/api";
+import { useActiveSaleChannels } from "@/lib/pos/hooks";
 import { useCartStore, useClaimCart } from "@/stores/cart.store";
 
 /**
@@ -45,6 +46,9 @@ export function SaleScreen({ session }: SaleScreenProps) {
   const escaneosPendientes = useCartStore((s) => s.pendingScans);
   const [cobrando, setCobrando] = useState(false);
   const [ultima, setUltima] = useState<ClosedSale | null>(null);
+  // F10-CHANNEL-09: los canales se piden al abrir la caja, no al cobrar: así
+  // el selector ya está listo cuando se abre el cobro, sin saltos.
+  useActiveSaleChannels();
   const enfaticas = ultima?.annotations.filter((a) => a.emphasis) ?? [];
 
   return (

@@ -128,7 +128,11 @@
     "missing": "{{amount}} short",
     "received": "Amount received",
     "title": "Charge",
-    "total": "Total"
+    "total": "Total",
+    "channel": "Sales channel",
+    "channelNone": "No channel",
+    "channelRef": "Order number",
+    "channelRefHint": "The one the app gives you. It prints on the ticket."
   },
   "history": {
     "all": "All",

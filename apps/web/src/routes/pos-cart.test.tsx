@@ -28,6 +28,9 @@ vi.mock("../lib/pos/api", () => ({
   closeSession: vi.fn(),
   lookup: vi.fn(),
   createSale: vi.fn(),
+  // F10-CHANNEL-09: sin canales, el cobro es el de siempre (las pruebas de
+  // los canales viven en `checkout-panel.test.tsx`).
+  listSaleChannels: vi.fn().mockResolvedValue([]),
   // Con promesa: al cobrar, el ticket sale solo y la pantalla espera un `.catch`.
   printTicket: vi.fn().mockResolvedValue(undefined),
 }));

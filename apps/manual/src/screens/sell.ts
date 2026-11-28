@@ -229,6 +229,27 @@ export const SELL: Screen[] = [
     target: (page) => [page.getByTestId("checkout-panel"), cartPanel(page)],
   },
   {
+    id: "sale-checkout-channel",
+    chapter: SALE,
+    as: "cashier",
+    path: "/pos",
+    // El mismo cobro, llegado por Rappi: el canal elige Transferencia solo y
+    // pide el número de pedido. «Cobrar» NO se presiona.
+    prepare: async (page) => {
+      await ticketCart(page);
+      await page.getByRole("button", { name: "Cobrar", exact: true }).click();
+      const checkout = page.getByTestId("checkout-panel");
+      await checkout.getByLabel("Canal de venta").selectOption({ label: "Rappi" });
+      await checkout.getByLabel("Número de pedido").fill("RP-4821");
+      await blur(page);
+      await calm(page);
+    },
+    target: (page) => [
+      page.getByTestId("checkout-channel"),
+      page.getByRole("group", { name: "Cómo paga" }),
+    ],
+  },
+  {
     id: "sale-no-stock",
     chapter: SALE,
     as: "cashier",

@@ -116,14 +116,17 @@ precio (capítulo 16), y cobra de nuevo. Una cotización tampoco lo acepta.
    Servicios: 2**: cada pieza o caja cuenta una, lo que se vende a granel
    cuenta una por renglón, y los servicios van aparte (capítulo 12).
 2. Si hay descuento, aplícalo (siguiente sección).
-3. En **Cómo paga**, elige **Efectivo**, **Tarjeta** o **Transferencia**.
-4. Con **Efectivo**, escribe en **Con cuánto paga** el dinero que te dio el
+3. Si tu negocio tiene canales de venta (capítulo 12), elige en **Canal de
+   venta** por dónde llegó la venta (siguiente sección). Sin canales, el cobro
+   no muestra nada de esto.
+4. En **Cómo paga**, elige **Efectivo**, **Tarjeta** o **Transferencia**.
+5. Con **Efectivo**, escribe en **Con cuánto paga** el dinero que te dio el
    cliente y SellPointy calcula el **Cambio**; mientras no alcance, dice cuánto
    falta y no deja cobrar. Lo que escribas se guarda con la venta: el ticket
    lo imprime como **Recibido**, junto con el **Cambio**, también cuando lo
    reimprimes (capítulo 7). Con **Tarjeta** o **Transferencia** no pide nada
    más: se cobra el total exacto.
-5. Presiona **Cobrar**.
+6. Presiona **Cobrar**.
 
 Aparece en verde **Venta VTA-000483 cobrada.**, el ticket sale a imprimir
 (capítulo 7) y el carrito queda vacío. Si presionaste **Cobrar** dos veces sin
@@ -132,6 +135,25 @@ sin perder el carrito. Sin internet no se puede cobrar: un aviso arriba de la
 pantalla lo dice, y hay que esperar a que vuelva la conexión.
 
 ![El cobro de $243.50 con un descuento autorizado: paga con $300](screen:sale-checkout)
+
+## El canal de la venta
+
+Si tu negocio dio de alta canales de venta en **Mi perfil** (capítulo 12), el
+cobro muestra **Canal de venta** arriba de **Cómo paga**, con el canal por
+omisión ya elegido. Cámbialo si la venta llegó por otro lado, por ejemplo una
+aplicación de reparto:
+
+- Si el canal tiene un método de pago por omisión, queda elegido en **Cómo
+  paga**. Una aplicación que te deposita después se cobra como
+  **Transferencia**, y así ese dinero no entra al efectivo que la caja espera.
+- Con una aplicación de reparto aparece **Número de pedido**: escribe el que te
+  da la aplicación. Es opcional, sale en el ticket bajo el folio y sirve para
+  conciliar.
+- Si el negocio no tiene un canal por omisión, la lista empieza en **Sin
+  canal**.
+- Si cargaste una cotización que tiene canal, ese canal ya viene elegido.
+
+![El cobro de un pedido de Rappi, con su número de pedido](screen:sale-checkout-channel)
 
 ## Descuentos
 

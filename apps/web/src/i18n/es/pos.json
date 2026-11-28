@@ -128,7 +128,11 @@
     "missing": "Faltan {{amount}}",
     "received": "Con cuánto paga",
     "title": "Cobrar",
-    "total": "Total"
+    "total": "Total",
+    "channel": "Canal de venta",
+    "channelNone": "Sin canal",
+    "channelRef": "Número de pedido",
+    "channelRefHint": "El que da la aplicación. Sale en el ticket."
   },
   "history": {
     "all": "Todas",

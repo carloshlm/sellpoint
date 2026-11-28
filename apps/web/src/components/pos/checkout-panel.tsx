@@ -7,16 +7,18 @@ import {
   PAYMENT_METHODS,
   type PaymentMethod,
   parseMoneyInput,
+  SALE_CHANNEL_REF_MAX,
 } from "@sellpoint/shared";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { MoneyField } from "@/components/form/money-field";
+import { SelectField } from "@/components/form/select-field";
 import { TextField } from "@/components/form/text-field";
 import { Button } from "@/components/ui/button";
 import type { ApiError } from "@/lib/api";
 import { moneyInputError } from "@/lib/money";
 import type { Sale } from "@/lib/pos/api";
-import { useCreateSale } from "@/lib/pos/hooks";
+import { useActiveSaleChannels, useCreateSale } from "@/lib/pos/hooks";
 import { useAuthStore } from "@/stores/auth.store";
 import {
   aLineasDeVenta,
@@ -79,6 +81,38 @@ export function CheckoutPanel({ onDone, onCancel }: CheckoutPanelProps) {
   const marcarCulpable = useCartStore((s) => s.setErrorSku);
 
   const [method, setMethod] = useState<PaymentMethod>("cash");
+
+  // ── F10-CHANNEL-09: el canal de la venta ──────────────────────────────
+  //
+  // SOLO si el negocio tiene al menos un canal activo: sin canales, el cobro
+  // es exactamente el de antes (ni un nodo más, ni un campo más en el POST).
+  // El elegido vive en el carrito; al abrir el cobro, si no hay uno (o el
+  // que hay ya no está activo), se propone el por omisión. Elegir un canal con
+  // método de pago por omisión lo preselecciona: una aplicación que deposita
+  // después va como Transferencia y no entra al efectivo de la caja.
+  const { data: canales } = useActiveSaleChannels();
+  const channelId = useCartStore((s) => s.channelId);
+  const channelRef = useCartStore((s) => s.channelRef);
+  const setChannel = useCartStore((s) => s.setChannel);
+  const setChannelRef = useCartStore((s) => s.setChannelRef);
+  const conCanales = canales !== undefined && canales.length > 0;
+  const canal = canales?.find((c) => c.id === channelId) ?? null;
+  const porOmision = canales?.find((c) => c.isDefault) ?? null;
+  const propuesto = useRef(false);
+  useEffect(() => {
+    if (propuesto.current || canales === undefined) return;
+    propuesto.current = true;
+    const inicial = canales.find((c) => c.id === channelId) ?? porOmision;
+    setChannel(inicial?.id ?? null);
+    if (inicial?.defaultPaymentMethod) setMethod(inicial.defaultPaymentMethod);
+  }, [canales, channelId, porOmision, setChannel]);
+  const elegirCanal = (id: string) => {
+    const nuevo = canales?.find((c) => c.id === id) ?? null;
+    setChannel(nuevo?.id ?? null);
+    if (nuevo?.defaultPaymentMethod) setMethod(nuevo.defaultPaymentMethod);
+    setError(null);
+  };
+  const pideReferencia = canal?.kind === "delivery_app";
   const [recibido, setRecibido] = useState("");
   const [error, setError] = useState<string | null>(null);
   // F4-DISC: el descuento del ticket. Solo existe si el Admin configuró el
@@ -167,6 +201,10 @@ export function CheckoutPanel({ onDone, onCancel }: CheckoutPanelProps) {
             parseMoneyInput(recibido) !== null && { cashReceived: recibidoNum }),
           lines: aLineasDeVenta(lines),
           ...(quoteId !== null && { quoteId }),
+          // F10-CHANNEL-09: el canal solo viaja si el negocio tiene canales y
+          // hay uno elegido; el número de pedido, solo con una aplicación.
+          ...(canal !== null && { channelId: canal.id }),
+          ...(pideReferencia && channelRef.trim() !== "" && { channelRef: channelRef.trim() }),
           ...(descuentoAplicado > 0 && {
             discount: {
               amount: descuentoAplicado / 100,
@@ -319,6 +357,31 @@ export function CheckoutPanel({ onDone, onCancel }: CheckoutPanelProps) {
                 {t("pos.discount.remove")}
               </Button>
             </>
+          )}
+        </div>
+      )}
+
+      {conCanales && (
+        <div className="grid gap-3 sm:grid-cols-2" data-testid="checkout-channel">
+          <SelectField
+            label={t("pos.checkout.channel")}
+            value={canal?.id ?? ""}
+            onChange={(e) => elegirCanal(e.target.value)}
+            options={[
+              // «Sin canal» solo cuando no hay uno por omisión: con él, una
+              // venta sin canal elegido toma el por omisión en el servidor.
+              ...(porOmision === null ? [{ value: "", label: t("pos.checkout.channelNone") }] : []),
+              ...canales.map((c) => ({ value: c.id, label: c.name })),
+            ]}
+          />
+          {pideReferencia && (
+            <TextField
+              label={t("pos.checkout.channelRef")}
+              hint={t("pos.checkout.channelRefHint")}
+              value={channelRef}
+              maxLength={SALE_CHANNEL_REF_MAX}
+              onChange={(e) => setChannelRef(e.target.value)}
+            />
           )}
         </div>
       )}

@@ -118,6 +118,14 @@ interface CartState {
    */
   quoteId: string | null;
   /**
+   * F10-CHANNEL-09 — el canal elegido para esta venta (`null` = ninguno
+   * elegido todavía: el cobro propone el por omisión). Una cotización cargada
+   * trae el suyo. Se guarda con el carrito: recargar no lo pierde.
+   */
+  channelId: string | null;
+  /** F10-CHANNEL-09 — el número de pedido de la aplicación, tal como se teclea. */
+  channelRef: string;
+  /**
    * El SKU del renglón que el servidor rechazó (F4-UI-02).
    *
    * Vive en el STORE y no en el panel de cobro porque quien lo pinta es la
@@ -156,6 +164,9 @@ interface CartState {
   setQuantity: (key: string, quantity: string) => void;
   setPresentation: (key: string, presentationId: string) => void;
   setQuoteId: (quoteId: string | null) => void;
+  /** Elegir otro canal borra el número de pedido: era del canal anterior. */
+  setChannel: (channelId: string | null) => void;
+  setChannelRef: (channelRef: string) => void;
   setErrorSku: (sku: string | null) => void;
   clear: () => void;
 }
@@ -224,7 +235,14 @@ function trasAgregar(state: CartState, key: string, lines: CartLine[]): Partial<
  * guardarse. Perderlo en una recarga es lo de siempre, no un error nuevo.
  */
 const VERSION = 1;
-const SIN_CARRITO = { lines: [], quoteId: null, errorSku: null, lastAdded: null } as const;
+const SIN_CARRITO = {
+  lines: [],
+  quoteId: null,
+  channelId: null,
+  channelRef: "",
+  errorSku: null,
+  lastAdded: null,
+} as const;
 const almacen = createJSONStorage<CartState>(() => localStorage);
 
 export const useCartStore = create<CartState>()(
@@ -232,6 +250,8 @@ export const useCartStore = create<CartState>()(
     (set) => ({
       lines: [],
       quoteId: null,
+      channelId: null,
+      channelRef: "",
       errorSku: null,
       lastAdded: null,
       owner: null,
@@ -424,6 +444,11 @@ export const useCartStore = create<CartState>()(
 
       setQuoteId: (quoteId) => set({ quoteId }),
 
+      setChannel: (channelId) =>
+        set((state) => (state.channelId === channelId ? {} : { channelId, channelRef: "" })),
+
+      setChannelRef: (channelRef) => set({ channelRef }),
+
       setErrorSku: (errorSku) => set({ errorSku }),
 
       clear: () => set({ ...SIN_CARRITO, lines: [] }),
@@ -461,6 +486,8 @@ export const useCartStore = create<CartState>()(
         ({
           lines: state.lines,
           quoteId: state.quoteId,
+          channelId: state.channelId,
+          channelRef: state.channelRef,
           owner: state.owner,
           sessionId: state.sessionId,
         }) as unknown as CartState,

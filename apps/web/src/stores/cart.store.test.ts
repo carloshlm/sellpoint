@@ -629,13 +629,41 @@ describe("el carrito sobrevive a una recarga", () => {
     expect(recargado.getState().lines).toEqual(useCartStore.getState().lines);
     expect(recargado.getState().lines[0]?.quantity).toBe("3");
     expect(recargado.getState().quoteId).toBe("q1");
-    // Solo los datos del carrito y su sello: nada de la sesión.
+    // Solo los datos del carrito y su sello: nada de la sesión. F10-CHANNEL-09
+    // suma el canal elegido y el número de pedido, que son de ESTA venta.
     expect(Object.keys(guardado() ?? {}).sort()).toEqual([
+      "channelId",
+      "channelRef",
       "lines",
       "owner",
       "quoteId",
       "sessionId",
     ]);
+  });
+
+  it("recargar conserva el canal elegido y el número de pedido (F10-CHANNEL-09)", async () => {
+    useCartStore.getState().claim("t1:u1", "s1");
+    useCartStore.getState().add(AGUA);
+    useCartStore.getState().setChannel("c-uber");
+    useCartStore.getState().setChannelRef("4F2A");
+
+    const recargado = await recargar();
+
+    expect(recargado.getState()).toMatchObject({ channelId: "c-uber", channelRef: "4F2A" });
+  });
+
+  it("elegir otro canal borra el número de pedido; vaciar el carrito borra los dos (F10-CHANNEL-09)", () => {
+    useCartStore.getState().setChannel("c-uber");
+    useCartStore.getState().setChannelRef("4F2A");
+    useCartStore.getState().setChannel("c-uber");
+    expect(useCartStore.getState().channelRef).toBe("4F2A");
+
+    useCartStore.getState().setChannel("c-mostrador");
+    expect(useCartStore.getState()).toMatchObject({ channelId: "c-mostrador", channelRef: "" });
+
+    useCartStore.getState().setChannelRef("X");
+    useCartStore.getState().clear();
+    expect(useCartStore.getState()).toMatchObject({ channelId: null, channelRef: "" });
   });
 
   it("otra cuenta no ve el carrito: un dueño distinto lo descarta, el mismo lo conserva", () => {

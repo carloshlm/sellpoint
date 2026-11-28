@@ -324,6 +324,11 @@ export function useActiveSaleChannels(enabled = true) {
     queryKey: [...POS_SALE_CHANNELS_KEY, "active"],
     queryFn: () => listSaleChannels({ active: true }),
     enabled,
+    // La caja lo pide al abrir la pantalla de venta y el cobro lo lee de la
+    // caché: con `staleTime` 0, cada cobro repetiría la consulta (una por
+    // venta). Un cambio en Mi perfil la invalida en este navegador; en otra
+    // caja se ve a los cinco minutos o al recargar.
+    staleTime: 5 * 60_000,
   });
 }
 
