@@ -40,6 +40,23 @@ export const START: Screen[] = [
     ],
   },
   {
+    id: "wizard-tables",
+    chapter: "01-start/01-create-account.md",
+    as: "newcomer",
+    path: "/onboarding?step=1",
+    // F9-RESTO-33: un tipo que atiende en mesa muestra la casilla de las
+    // mesas. Solo se elige en la pantalla; no se guarda nada.
+    prepare: async (page) => {
+      await page
+        .getByLabel("Tipo de negocio", { exact: true })
+        .selectOption({ label: "Restaurante, bar o fonda" });
+    },
+    target: (page) => [
+      page.getByLabel("Tipo de negocio", { exact: true }),
+      page.getByText("Atiendo a mis clientes en mesas", { exact: true }),
+    ],
+  },
+  {
     // La tarjeta del paso, sin el fondo vacío alrededor.
     id: "wizard-theme",
     chapter: "01-start/01-create-account.md",

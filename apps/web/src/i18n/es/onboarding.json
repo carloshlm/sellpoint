@@ -12,6 +12,8 @@
     "businessType": "Tipo de negocio",
     "businessTypePlaceholder": "Elige el tipo de tu negocio",
     "businessTypeHint": "Si el tuyo no aparece, elige «Otro». Puedes cambiarlo después en Mi perfil.",
+    "usesRestaurant": "Atiendo a mis clientes en mesas",
+    "usesRestaurantHint": "Enciende Mesas y cuentas: das de alta tus mesas y abres la cuenta de cada una. Puedes cambiarlo después en Mi perfil.",
     "regionCA": "Provincia o territorio",
     "regionUS": "Estado",
     "regionPlaceholder": "Elige una opción",

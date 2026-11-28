@@ -49,6 +49,10 @@ export const businessStepSchema = z
     postalCode: z.string(),
     timezone: requiredString,
     currency: z.enum(SUPPORTED_CURRENCIES),
+    // F9-RESTO-33: «Atiendo a mis clientes en mesas». La casilla solo existe
+    // si el tipo atiende en mesa y el negocio tiene el módulo; si no, el
+    // componente manda `false`. Viaja en el mismo PATCH del paso.
+    usesRestaurant: z.boolean(),
   })
   .superRefine((values, ctx) => {
     if (values.businessType === "") {

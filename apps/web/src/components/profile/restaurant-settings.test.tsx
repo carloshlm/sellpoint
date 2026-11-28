@@ -59,7 +59,7 @@ const usuario = (opts: {
     permissions: opts.permissions,
     tenant: buildTenantBlock({
       usesRestaurant: opts.usesRestaurant ?? false,
-      businessType: opts.businessType ?? "restaurant",
+      businessType: opts.businessType === undefined ? "restaurant" : opts.businessType,
     }),
     subscription: { ...SUBSCRIPTION_PLUS, modules: opts.modules ?? ["restaurant"] },
   });
@@ -199,6 +199,40 @@ describe("La tarjeta «Restaurante» en Mi perfil (F9-RESTO-27)", () => {
 
   it("sin `restaurant:read` ni `tenants:manage` no se pinta", () => {
     const { container } = renderCard(usuario({ permissions: ["pos:sell"], usesRestaurant: true }));
+
+    expect(container).toBeEmptyDOMElement();
+  });
+});
+
+/**
+ * F9-RESTO-33 — la tarjeta se le ofrece a quien atiende en mesa: un tipo con
+ * el rasgo `tableService`, o el módulo ya encendido. Cambiar el tipo a uno
+ * sin mesas no apaga nada: mientras esté encendido, la tarjeta sigue ahí.
+ */
+describe("A quién se le ofrece la tarjeta «Restaurante» (F9-RESTO-33)", () => {
+  it("una farmacia en Plus con las mesas apagadas no la ve ni pide nada", () => {
+    const { container } = renderCard(usuario({ permissions: DUENA, businessType: "pharmacy" }));
+
+    expect(container).toBeEmptyDOMElement();
+    expect(mocked.getRestaurantSettings).not.toHaveBeenCalled();
+  });
+
+  it("una cafetería con las mesas apagadas ve solo el interruptor", () => {
+    renderCard(usuario({ permissions: DUENA, businessType: "cafe" }));
+
+    expect(screen.getByRole("checkbox", { name: "Usar mesas y cuentas" })).not.toBeChecked();
+    expect(screen.queryByLabelText("Canal de las ventas en mesa")).toBeNull();
+  });
+
+  it("una farmacia que ya las tiene encendidas la sigue viendo, con todo", async () => {
+    renderCard(usuario({ permissions: DUENA, businessType: "pharmacy", usesRestaurant: true }));
+
+    expect(screen.getByRole("checkbox", { name: "Usar mesas y cuentas" })).toBeChecked();
+    expect(await screen.findByLabelText("Canal de las ventas en mesa")).toBeInTheDocument();
+  });
+
+  it("un negocio sin tipo elegido no la ve mientras estén apagadas", () => {
+    const { container } = renderCard(usuario({ permissions: DUENA, businessType: null }));
 
     expect(container).toBeEmptyDOMElement();
   });

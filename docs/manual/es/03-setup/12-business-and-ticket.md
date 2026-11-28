@@ -132,9 +132,13 @@ Cómo se elige el canal al cobrar está en el capítulo 6.
 
 ## Restaurante
 
-Con el plan Plus, **Mi perfil** muestra la tarjeta **Restaurante**: las mesas y
-la cuenta de cada mesa, para atender a tus clientes en el salón (capítulo 35,
-«Mesas y cuentas»).
+Si tu negocio atiende en mesas, como un restaurante o una cafetería, y tiene el
+plan Plus, **Mi perfil** muestra la tarjeta **Restaurante**: las mesas y la
+cuenta de cada mesa, para atender a tus clientes en el salón (capítulo 35,
+«Mesas y cuentas»). Que atiende en mesas lo dice el **Tipo de negocio** de
+**Datos del negocio**. Si ya encendiste las mesas, la tarjeta sigue ahí aunque
+cambies el tipo a uno que no atiende en mesas: cambiar el tipo no las apaga ni
+borra nada.
 
 ![La tarjeta Restaurante, con las mesas encendidas](screen:restaurant-settings)
 

@@ -2305,10 +2305,18 @@ activos: sirve para saber a quién ofrecerle un módulo.
 
 | Pieza | Qué hace | Regla |
 |---|---|---|
-| **Cuándo existe** | `restaurantOffered(user)` (`lib/restaurant/offer.ts`) y además `restaurant:read` o `tenants:manage`. | Una función sola porque la regla cambia: F9-RESTO-34 la guiará por `offered` de `GET /restaurant/settings`. |
+| **Cuándo existe** | `restaurantOffered(user)` (`lib/restaurant/offer.ts`): el módulo en el plan (o pactado) Y (el tipo tiene el rasgo `tableService` O las mesas ya están encendidas); además `restaurant:read` o `tenants:manage`. | Una función sola porque la regla cambia: F9-RESTO-34 la guiará por `offered` de `GET /restaurant/settings`. Cambiar el tipo a uno sin mesas no apaga nada: encendida, la tarjeta sigue. |
 | **Usar mesas y cuentas** | Interruptor que se guarda al tocarlo: `PATCH /tenants/me { usesRestaurant }`. | Si el API lo rechaza, regresa y se dice por qué. Apagarlo no borra mesas ni cuentas. |
 | **Canal de las ventas en mesa** y **Llevar la cuenta por persona** | Solo con el interruptor encendido; el canal sale de los ACTIVOS (`useActiveSaleChannels`). | «Guardar» manda solo lo que cambió (`PUT /restaurant/settings`). Un canal elegido que luego se desactivó se nombra «Un canal desactivado». |
 | **El Cajero** | La ve (tiene `restaurant:read`) sin poder cambiarla. | Sin `tenants:manage`, todo deshabilitado y sin «Guardar». |
+
+### 19.4 «Atiendo a mis clientes en mesas» en el asistente (`step-business.tsx`)
+
+Con un tipo de negocio que tiene el rasgo `tableService` (hoy «Restaurante, bar o fonda» y
+«Cafetería») y el módulo en el plan (la prueba gratis lo trae), el paso 1 muestra la casilla,
+MARCADA al aparecer, justo debajo del tipo. «Continuar» manda `usesRestaurant` en el mismo
+`PATCH /tenants/me`; sin la casilla (otro tipo, o sin el módulo) viaja `false`. Quien vuelve
+al paso 1 con un tipo de mesas encuentra lo que guardó.
 
 ## Apéndice — Documentos Relacionados
 

@@ -255,6 +255,8 @@ describe("/onboarding", () => {
           postalCode: "06000",
           timezone: "America/Mexico_City",
           currency: "MXN",
+          // F9-RESTO-33: una farmacia no atiende en mesa: la casilla no existe y viaja `false`.
+          usesRestaurant: false,
         },
         expect.anything(),
       ),

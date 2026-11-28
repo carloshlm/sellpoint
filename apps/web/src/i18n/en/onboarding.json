@@ -12,6 +12,8 @@
     "businessType": "Business type",
     "businessTypePlaceholder": "Choose your business type",
     "businessTypeHint": "If yours isn't listed, choose “Other”. You can change it later in My profile.",
+    "usesRestaurant": "I serve my customers at tables",
+    "usesRestaurantHint": "Turns on Tables and tabs: you add your tables and open a tab for each one. You can change it later in My profile.",
     "regionCA": "Province or territory",
     "regionUS": "State",
     "regionPlaceholder": "Choose one",

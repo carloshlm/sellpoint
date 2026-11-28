@@ -92,6 +92,12 @@ perfil** › **Preferencias** (capítulo 4).
    el campo se vacía y lo eliges otra vez. Si el tuyo no aparece, elige
    **Otro**. Sin tipo no puedes continuar, y lo cambias cuando quieras en **Mi
    perfil** › **Datos del negocio** (capítulo 12).
+
+   Si eliges un tipo que atiende en mesas, como **Restaurante, bar o fonda** o
+   **Cafetería**, aparece la casilla **Atiendo a mis clientes en mesas**, ya
+   marcada: enciende las mesas y cuentas (capítulo 35, «Mesas y cuentas»). Si
+   no atiendes en mesas, desmárcala. Lo cambias después en **Mi perfil** ›
+   **Restaurante** (capítulo 12).
 3. **Nombre legal**: como aparece en tus documentos. También será el nombre de
    tu negocio en SellPointy; si lo conoces con otro, lo cambias después en
    **Mi perfil** › **Datos del negocio** (capítulo 12).
@@ -105,6 +111,8 @@ perfil** › **Preferencias** (capítulo 4).
 7. **Moneda operacional**: te proponemos la de tu país. Si necesitas una que no
    está en la lista, escríbenos a contact@sellpointy.com.
 8. Presiona **Continuar**.
+
+![Un restaurante ve la casilla de las mesas](screen:wizard-tables)
 
 > **Revisa el país y la moneda antes de seguir.** Cuando termines el asistente
 > ya no se pueden cambiar: en **Mi perfil** solo se leen (capítulo 12).

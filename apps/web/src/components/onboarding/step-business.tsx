@@ -1,6 +1,7 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import {
   type BusinessType,
+  businessTypeHasTrait,
   businessTypesFor,
   type Currency,
   ISO_COUNTRY_CODES,
@@ -18,6 +19,9 @@ import { AddressFields } from "@/components/form/address-fields";
 import { SelectField } from "@/components/form/select-field";
 import { TextField } from "@/components/form/text-field";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Label } from "@/components/ui/label";
+import { usePlan } from "@/lib/billing/use-plan";
 import type { TenantBlock } from "@/lib/tenant/api";
 import type { DetectedLocation } from "@/lib/tenant/detect-country";
 import {
@@ -100,6 +104,15 @@ function initialBusinessType(country: string, saved: BusinessType | null): Busin
 }
 
 /**
+ * F9-RESTO-33: la casilla «Atiendo a mis clientes en mesas» aparece MARCADA.
+ * Solo se respeta lo guardado cuando el negocio ya había elegido un tipo que
+ * atiende en mesa (volvió al paso 1 y la había desmarcado).
+ */
+function initialUsesRestaurant(tenant: TenantBlock): boolean {
+  return businessTypeHasTrait(tenant.businessType, "tableService") ? tenant.usesRestaurant : true;
+}
+
+/**
  * F1-WEB-ONBOARD-01, paso 1. A4 del design: `defaultValues` SIEMPRE salen
  * del tenant del server (nunca de un draft en memoria); el container le pasa
  * `key={effectiveStep}` para forzar un remount limpio en cada paso.
@@ -139,6 +152,7 @@ function StepBusiness({ tenant, isSubmitting, formError, onSubmit, detected }: S
       addressLine2: tenant.addressLine2 ?? "",
       city: tenant.city ?? "",
       postalCode: tenant.postalCode ?? "",
+      usesRestaurant: initialUsesRestaurant(tenant),
     };
   }, [tenant, detected]);
 
@@ -155,6 +169,25 @@ function StepBusiness({ tenant, isSubmitting, formError, onSubmit, detected }: S
 
   const country = watch("country");
   const currency = watch("currency");
+  const businessType = watch("businessType");
+  const usesRestaurant = watch("usesRestaurant");
+
+  // F9-RESTO-33: las mesas se ofrecen solo a quien atiende en mesa y tiene el
+  // módulo (viaja con el plan Plus y con la prueba gratis). Sin la casilla,
+  // el paso manda `usesRestaurant: false`. Compara por RASGO, nunca por el
+  // código del tipo (barrera de F10-BIZTYPE-07).
+  const { hasModule } = usePlan();
+  const offersTables =
+    hasModule("restaurant") && businessTypeHasTrait(businessType || null, "tableService");
+  // Al aparecer, la casilla llega marcada: quien elige «Restaurante» casi
+  // siempre atiende en mesa.
+  const offeredBeforeRef = React.useRef(offersTables);
+  React.useEffect(() => {
+    if (offersTables && !offeredBeforeRef.current) {
+      setValue("usesRestaurant", true);
+    }
+    offeredBeforeRef.current = offersTables;
+  }, [offersTables, setValue]);
 
   // Decisión 7: solo re-preselecciona la moneda si el usuario NO la tocó a
   // mano. `ref`, no `useState` — tocar la moneda no debe disparar un
@@ -211,7 +244,11 @@ function StepBusiness({ tenant, isSubmitting, formError, onSubmit, detected }: S
   // F1-ADDR-05: el código postal sale NORMALIZADO (`m5v3l9` → `M5V 3L9`),
   // igual que lo guarda el API, para que lo que se ve sea lo que se manda.
   const submit = handleSubmit((values) =>
-    onSubmit({ ...values, postalCode: normalizePostalCode(values.country, values.postalCode) }),
+    onSubmit({
+      ...values,
+      postalCode: normalizePostalCode(values.country, values.postalCode),
+      usesRestaurant: offersTables && values.usesRestaurant,
+    }),
   );
   const addressFormat = resolveAddressFormat(country);
   const errorDe = (message: string | undefined) =>
@@ -279,6 +316,23 @@ function StepBusiness({ tenant, isSubmitting, formError, onSubmit, detected }: S
         ]}
         {...register("businessType")}
       />
+      {offersTables && (
+        <div className="flex items-start gap-3">
+          <Checkbox
+            id="onboarding-uses-restaurant"
+            checked={usesRestaurant}
+            onCheckedChange={(checked) => setValue("usesRestaurant", checked === true)}
+          />
+          <div className="flex flex-col gap-1">
+            <Label htmlFor="onboarding-uses-restaurant">
+              {t("onboarding.step1.usesRestaurant")}
+            </Label>
+            <p className="text-muted-foreground text-xs">
+              {t("onboarding.step1.usesRestaurantHint")}
+            </p>
+          </div>
+        </div>
+      )}
       <TextField
         label={t("onboarding.step1.legalName")}
         // El registro ya no pide "Nombre del negocio" (Carlos, 2026-08-25):

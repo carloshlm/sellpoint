@@ -3,6 +3,9 @@ import userEvent from "@testing-library/user-event";
 import { I18nextProvider } from "react-i18next";
 import { createI18n } from "@/i18n";
 import type { TenantBlock } from "@/lib/tenant/api";
+import { useAuthStore } from "@/stores/auth.store";
+import { buildAuthUser } from "@/test/auth-fixture";
+import { SUBSCRIPTION_PLUS } from "@/test/subscription-fixture";
 import { buildTenantBlock } from "@/test/tenant-fixture";
 import { StepBusiness } from "./step-business";
 
@@ -722,5 +725,116 @@ describe("StepBusiness — el tipo de negocio (F10-BIZTYPE-05)", () => {
     await user.click(screen.getByRole("button", { name: "Continuar" }));
 
     expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({ businessType: "restaurant" }));
+  });
+});
+
+/**
+ * F9-RESTO-33 — las mesas se ofrecen solo a quien atiende en mesa: con un
+ * tipo que tiene el rasgo `tableService` y el módulo en el plan (la prueba
+ * gratis lo trae), el paso 1 muestra «Atiendo a mis clientes en mesas»,
+ * marcada, y el mismo PATCH manda `usesRestaurant`. Con otro tipo la casilla
+ * no existe y viaja `false`.
+ */
+describe("StepBusiness — atiendo en mesas (F9-RESTO-33)", () => {
+  const CASILLA = "Atiendo a mis clientes en mesas";
+  const businessTypeSelect = () => screen.getByLabelText("Tipo de negocio") as HTMLSelectElement;
+
+  beforeEach(() => {
+    useAuthStore
+      .getState()
+      .setAuth(
+        "jwt-demo",
+        buildAuthUser({ subscription: { ...SUBSCRIPTION_PLUS, modules: ["restaurant"] } }),
+      );
+  });
+
+  afterEach(() => {
+    useAuthStore.getState().clearAuth();
+  });
+
+  async function llenarMexico(user: ReturnType<typeof userEvent.setup>) {
+    await user.type(screen.getByLabelText("Código postal"), "06000");
+    await user.type(screen.getByLabelText("Ciudad o municipio"), "Ciudad de México");
+  }
+
+  it("«Restaurante, bar o fonda» y «Cafetería» la muestran marcada; «Farmacia» no", async () => {
+    const user = userEvent.setup();
+    renderStep({ country: "MX", region: "CMX", businessType: null });
+    expect(screen.queryByRole("checkbox", { name: CASILLA })).toBeNull();
+
+    await user.selectOptions(businessTypeSelect(), "Restaurante, bar o fonda");
+    expect(screen.getByRole("checkbox", { name: CASILLA })).toBeChecked();
+
+    await user.selectOptions(businessTypeSelect(), "Cafetería");
+    expect(screen.getByRole("checkbox", { name: CASILLA })).toBeChecked();
+
+    await user.selectOptions(businessTypeSelect(), "Farmacia");
+    expect(screen.queryByRole("checkbox", { name: CASILLA })).toBeNull();
+  });
+
+  it("marcada, el paso manda `usesRestaurant: true`; desmarcada, `false`", async () => {
+    const user = userEvent.setup();
+    const { onSubmit } = renderStep({ country: "MX", region: "CMX", businessType: null });
+    await user.selectOptions(businessTypeSelect(), "Restaurante, bar o fonda");
+    await llenarMexico(user);
+
+    await user.click(screen.getByRole("button", { name: "Continuar" }));
+    expect(onSubmit).toHaveBeenLastCalledWith(
+      expect.objectContaining({ businessType: "restaurant", usesRestaurant: true }),
+    );
+
+    await user.click(screen.getByRole("checkbox", { name: CASILLA }));
+    await user.click(screen.getByRole("button", { name: "Continuar" }));
+    expect(onSubmit).toHaveBeenLastCalledWith(
+      expect.objectContaining({ businessType: "restaurant", usesRestaurant: false }),
+    );
+  });
+
+  it("cambiar de restaurante a farmacia quita la casilla y manda `false`", async () => {
+    const user = userEvent.setup();
+    // Ya había pasado por aquí como restaurante y con las mesas encendidas.
+    const { onSubmit } = renderStep({
+      country: "MX",
+      region: "CMX",
+      businessType: "restaurant",
+      usesRestaurant: true,
+    });
+    expect(screen.getByRole("checkbox", { name: CASILLA })).toBeChecked();
+
+    await user.selectOptions(businessTypeSelect(), "Farmacia");
+    expect(screen.queryByRole("checkbox", { name: CASILLA })).toBeNull();
+    await llenarMexico(user);
+    await user.click(screen.getByRole("button", { name: "Continuar" }));
+
+    expect(onSubmit).toHaveBeenCalledWith(
+      expect.objectContaining({ businessType: "pharmacy", usesRestaurant: false }),
+    );
+  });
+
+  it("sin el módulo en el plan no hay casilla, aunque sea restaurante, y viaja `false`", async () => {
+    const user = userEvent.setup();
+    useAuthStore
+      .getState()
+      .setAuth("jwt-demo", buildAuthUser({ subscription: { ...SUBSCRIPTION_PLUS, modules: [] } }));
+    const { onSubmit } = renderStep({ country: "MX", region: "CMX", businessType: "restaurant" });
+
+    expect(screen.queryByRole("checkbox", { name: CASILLA })).toBeNull();
+    await llenarMexico(user);
+    await user.click(screen.getByRole("button", { name: "Continuar" }));
+
+    expect(onSubmit).toHaveBeenCalledWith(
+      expect.objectContaining({ businessType: "restaurant", usesRestaurant: false }),
+    );
+  });
+
+  it("si ya la había desmarcado, al volver al paso 1 sigue desmarcada", () => {
+    renderStep({
+      country: "MX",
+      region: "CMX",
+      businessType: "restaurant",
+      usesRestaurant: false,
+    });
+
+    expect(screen.getByRole("checkbox", { name: CASILLA })).not.toBeChecked();
   });
 });
