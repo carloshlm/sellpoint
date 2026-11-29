@@ -122,8 +122,14 @@ describe("la venta guarda su canal (F10-CHANNEL-04)", () => {
    * 54df72b2, 2026-11-28). La marca viaja en la sentencia que ya toma el
    * turno, así que sin ella el número no cambia; con ella, la venta lee los
    * renglones de la cotización para compararlos: UNA sentencia más.
+   *
+   * B6-FIX-1: la venta tal cual trae el rastro de cada renglón
+   * (`quoteLineId`), y el rastro ya costaba su lectura de los renglones al
+   * resolver los precios (F4-CONCEPT-10), con o sin la marca. Por eso la
+   * comparación justa es contra la misma venta con rastro y sin la marca.
    */
   const CONSULTAS_DE_UNA_VENTA_DE_COTIZACION = 39;
+  const CONSULTAS_DE_UNA_VENTA_DE_COTIZACION_CON_RASTRO = CONSULTAS_DE_UNA_VENTA_DE_COTIZACION + 1;
 
   it("la marca «se cobra tal cual» no cuesta nada sin ella y una lectura con ella (F9-RESTO-39)", async () => {
     const caja = await cajaAbierta("quote-count");
@@ -135,17 +141,26 @@ describe("la venta guarda su canal (F10-CHANNEL-04)", () => {
           .set("Authorization", bearer(caja.fx.token))
           .send({ lines: [{ productId: caja.productoId, quantity: 1 }] })
           .expect(201)
-      ).body as { id: string };
+      ).body as { id: string; lines: { id: string }[] };
+    const conRastro = (cotizacion: { id: string; lines: { id: string }[] }) => ({
+      quoteId: cotizacion.id,
+      lines: [{ productId: caja.productoId, quoteLineId: cotizacion.lines[0]?.id, quantity: 1 }],
+    });
+    const sinMarcaNiRastro = await cotizar();
     const sinMarca = await cotizar();
     const conMarca = await cotizar();
     await prisma.withTenantContext(caja.fx.tenantId, (tx) =>
       tx.quote.update({ where: { id: conMarca.id }, data: { chargeAsIs: true } }),
     );
 
-    const sin = await contarConsultas(() => vender(caja, { quoteId: sinMarca.id }).expect(201));
-    const con = await contarConsultas(() => vender(caja, { quoteId: conMarca.id }).expect(201));
+    const sinNada = await contarConsultas(() =>
+      vender(caja, { quoteId: sinMarcaNiRastro.id }).expect(201),
+    );
+    const sin = await contarConsultas(() => vender(caja, conRastro(sinMarca)).expect(201));
+    const con = await contarConsultas(() => vender(caja, conRastro(conMarca)).expect(201));
 
-    expect(sin).toBe(CONSULTAS_DE_UNA_VENTA_DE_COTIZACION);
+    expect(sinNada).toBe(CONSULTAS_DE_UNA_VENTA_DE_COTIZACION);
+    expect(sin).toBe(CONSULTAS_DE_UNA_VENTA_DE_COTIZACION_CON_RASTRO);
     expect(con).toBe(sin + 1);
   });
 

@@ -371,7 +371,7 @@ export class SalesService {
           // F9-RESTO-39: ya tomada, la cotización tal cual se compara con lo
           // que se cobra. Una sin la marca no lee nada más.
           if (cotizacionTalCual) {
-            await this.exigirTalCual(tx, user, dto, dto.quoteId, precios);
+            await this.exigirTalCual(tx, user, dto, dto.quoteId, precios, canales);
           }
         }
 
@@ -910,13 +910,19 @@ export class SalesService {
    * cuenta a pagar) y la caja la obedece sin conocerlo: lo que falte o sobre
    * se corrige en su origen, donde queda anotado a quién va. Se compara el
    * mismo número de renglones y, emparejados por tipo + producto o servicio +
-   * presentación (la que resolvió el catálogo), la misma cantidad, en
-   * cualquier orden. El PRECIO no se compara: la caja cobra el de hoy.
+   * presentación (la que resolvió el catálogo) + el renglón de la cotización
+   * que cada uno dice ser (B6-FIX-1), la misma cantidad, en cualquier orden.
+   * El PRECIO no se compara: la caja cobra el de hoy.
+   *
+   * B6-FIX-2: el canal tampoco se cambia. Un `channelId` distinto del que la
+   * venta heredaría sin él (el de la cotización o, si no trae, el por omisión
+   * del negocio) se rechaza; sin `channelId`, la venta hereda como siempre.
    *
    * Corre DESPUÉS de tomar la cotización (el `updateMany … status='open'`):
    * una cancelada o ya cobrada responde su 409 de siempre. Cuesta UNA lectura
-   * (los renglones), y ninguna si trae descuento; la excepción deshace la
-   * venta entera, con la cotización todavía abierta.
+   * (los renglones), y ninguna si trae descuento, otro canal o un renglón sin
+   * rastro; la excepción deshace la venta entera, con la cotización todavía
+   * abierta.
    */
   private async exigirTalCual(
     tx: Prisma.TransactionClient,
@@ -924,11 +930,21 @@ export class SalesService {
     dto: CreateSaleDto,
     quoteId: string,
     precios: PrecioResuelto[],
+    canales: CanalesDelCobro,
   ): Promise<void> {
     const rechazo = new UnprocessableEntityException({ message: "pos.quote_charge_as_is" });
     const conDescuento =
       dto.discount !== undefined || dto.lines.some((line) => (line.discount ?? 0) > 0);
     if (conDescuento) {
+      throw rechazo;
+    }
+    const heredado = canales.quote ?? canales.fallback;
+    if (dto.channelId !== undefined && dto.channelId !== heredado?.id) {
+      throw rechazo;
+    }
+    // Cada renglón cotizado tiene su id: uno vendido sin rastro nunca hace
+    // pareja, y se rechaza sin leer nada.
+    if (dto.lines.some((line) => line.quoteLineId === undefined)) {
       throw rechazo;
     }
     const cotizados = await tx.quoteLine.findMany({
@@ -947,7 +963,7 @@ export class SalesService {
       productId: l.productId,
       serviceId: l.serviceId,
       presentationId: l.presentationId,
-      conceptLineId: l.kind === "concept" ? l.id : null,
+      quoteLineId: l.id,
       quantity: l.quantity,
     }));
     const deLaVenta: ChargeAsIsLine[] = dto.lines.map((line, i) => {
@@ -957,7 +973,7 @@ export class SalesService {
         productId: line.productId ?? null,
         serviceId: line.serviceId ?? null,
         presentationId: precio.presentationId,
-        conceptLineId: precio.kind === "concept" ? (line.quoteLineId ?? null) : null,
+        quoteLineId: line.quoteLineId ?? null,
         quantity: new Prisma.Decimal(line.quantity),
       };
     });

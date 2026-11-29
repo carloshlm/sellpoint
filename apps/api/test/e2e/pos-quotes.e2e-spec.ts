@@ -792,22 +792,61 @@ describe("Cotización (F4-QUOTE)", () => {
         productId: string | null;
         quantity: string;
       }
+      /** Los canales del negocio: «Mostrador» es el por omisión. */
+      interface Canales {
+        mesa: string;
+        llevar: string;
+        mostrador: string;
+      }
       interface TalCual {
         e: Awaited<ReturnType<typeof escenario>>;
         quoteId: string;
         /** Los renglones como la caja los manda tal cual: el producto ×2, el flete y el producto ×1. */
         renglones: Record<string, unknown>[];
+        canales: Canales | null;
       }
 
-      /** Una cotización de producto ×2, un flete y producto ×1, con la marca y el turno abierto. */
-      async function cotizacionTalCual(marcada = true): Promise<TalCual> {
+      const crearCanal = async (token: string, cuerpo: Record<string, unknown>) =>
+        (
+          (
+            await request(app.getHttpServer())
+              .post("/pos/sale-channels")
+              .set("Authorization", bearer(token))
+              .send(cuerpo)
+              .expect(201)
+          ).body as { id: string }
+        ).id;
+
+      /**
+       * Una cotización de producto ×2, un flete y producto ×1, con la marca y
+       * el turno abierto. Con `canal`, el negocio tiene «En mesa», «Para
+       * llevar» y «Mostrador» (el por omisión), y la cotización lleva «En
+       * mesa» o ninguno.
+       */
+      async function cotizacionTalCual(
+        marcada = true,
+        canal?: "mesa" | "ninguno",
+      ): Promise<TalCual> {
         const e = await escenario();
+        const canales =
+          canal === undefined
+            ? null
+            : {
+                mesa: await crearCanal(e.token, { name: "En mesa", kind: "dine_in" }),
+                llevar: await crearCanal(e.token, { name: "Para llevar", kind: "takeout" }),
+                mostrador: await crearCanal(e.token, {
+                  name: "Mostrador",
+                  kind: "counter",
+                  isDefault: true,
+                }),
+              };
         const creada = await cotizar(e.token, {
           lines: [
             { productId: e.productoId, quantity: 2 },
             { concept: { description: "Flete", unitPrice: 50 }, quantity: 1 },
             { productId: e.productoId, quantity: 1 },
           ],
+          ...(canal === "mesa" && canales !== null && { channelId: canales.mesa }),
         }).expect(201);
         const cuerpo = creada.body as { id: string; lines: RenglonCotizado[] };
         if (marcada) {
@@ -819,7 +858,7 @@ describe("Cotización (F4-QUOTE)", () => {
             ? { quoteLineId: l.id, quantity: Number(l.quantity) }
             : { productId: l.productId, quoteLineId: l.id, quantity: Number(l.quantity) },
         );
-        return { e, quoteId: cuerpo.id, renglones };
+        return { e, quoteId: cuerpo.id, renglones, canales };
       }
 
       const cobrar = (t: TalCual, extra: Record<string, unknown>) =>
@@ -927,6 +966,108 @@ describe("Cotización (F4-QUOTE)", () => {
         await cobrar(t, {
           lines: [{ ...doble, quantity: 3 }, flete, { productId: t.e.productoId, quantity: 4 }],
         }).expect(201);
+      });
+
+      /**
+       * B6-FIX-1 — el rastro de cada renglón (`quoteLineId`) también es parte
+       * de la firma: lo cobrado por renglón se atribuye por ese rastro
+       * (`sale_items.source_ref`), así que cobrar los mismos productos sin él,
+       * o con el de otro renglón, atribuiría mal lo vendido.
+       */
+      it("un producto sin su rastro, o con el rastro de otro renglón → 422 (B6-FIX-1)", async () => {
+        const t = await cotizacionTalCual();
+        const antes = await movimientosDe(t);
+        const [doble, flete, sencillo] = t.renglones as [
+          Record<string, unknown>,
+          Record<string, unknown>,
+          Record<string, unknown>,
+        ];
+        const sinRastro = ({ quoteLineId: _rastro, ...resto }: Record<string, unknown>) => resto;
+
+        const rastroCruzado = await cobrar(t, {
+          lines: [sinRastro(doble), flete, { ...sencillo, quoteLineId: doble.quoteLineId }],
+        }).expect(422);
+        esElRechazo(rastroCruzado.body);
+        const rastrosTrocados = await cobrar(t, {
+          lines: [
+            { ...doble, quoteLineId: sencillo.quoteLineId },
+            flete,
+            { ...sencillo, quoteLineId: doble.quoteLineId },
+          ],
+        }).expect(422);
+        esElRechazo(rastrosTrocados.body);
+        const sinNingunRastro = await cobrar(t, {
+          lines: [sinRastro(doble), flete, sinRastro(sencillo)],
+        }).expect(422);
+        esElRechazo(sinNingunRastro.body);
+        await nadaGuardado(t, antes);
+      });
+
+      const canalDeLaVenta = (t: TalCual, saleId: string) =>
+        prisma.withTenantContext(t.e.tenantId, async (tx) => {
+          const venta = await tx.sale.findUniqueOrThrow({
+            where: { id: saleId },
+            select: { channelId: true },
+          });
+          return venta.channelId;
+        });
+
+      /**
+       * B6-FIX-2 — el canal de una cotización tal cual es el suyo: la caja lo
+       * muestra fijo y el API lo hace cumplir. Sin `channelId`, la venta lo
+       * hereda como siempre.
+       */
+      it("el canal es el de la cotización: otro → 422; el suyo, mandado o no, se cobra (B6-FIX-2)", async () => {
+        const t = await cotizacionTalCual(true, "mesa");
+        const canales = t.canales as Canales;
+        const antes = await movimientosDe(t);
+
+        for (const channelId of [canales.llevar, canales.mostrador]) {
+          const res = await cobrar(t, { lines: t.renglones, channelId }).expect(422);
+          esElRechazo(res.body);
+        }
+        await nadaGuardado(t, antes);
+
+        const conElSuyo = await cobrar(t, {
+          lines: t.renglones,
+          channelId: canales.mesa,
+        }).expect(201);
+        expect(await canalDeLaVenta(t, (conElSuyo.body as { id: string }).id)).toBe(canales.mesa);
+
+        const otra = await cotizacionTalCual(true, "mesa");
+        const sinCanal = await cobrar(otra, { lines: otra.renglones }).expect(201);
+        expect(await canalDeLaVenta(otra, (sinCanal.body as { id: string }).id)).toBe(
+          (otra.canales as Canales).mesa,
+        );
+      });
+
+      it("una cotización tal cual sin canal se cobra con el por omisión, mandado o no; otro → 422 (B6-FIX-2)", async () => {
+        const t = await cotizacionTalCual(true, "ninguno");
+        const canales = t.canales as Canales;
+        const antes = await movimientosDe(t);
+
+        const res = await cobrar(t, { lines: t.renglones, channelId: canales.llevar }).expect(422);
+        esElRechazo(res.body);
+        await nadaGuardado(t, antes);
+
+        const conElPorOmision = await cobrar(t, {
+          lines: t.renglones,
+          channelId: canales.mostrador,
+        }).expect(201);
+        expect(await canalDeLaVenta(t, (conElPorOmision.body as { id: string }).id)).toBe(
+          canales.mostrador,
+        );
+      });
+
+      it("sin la marca, la venta de una cotización con canal toma el que mande la caja, como siempre", async () => {
+        const t = await cotizacionTalCual(false, "mesa");
+        const canales = t.canales as Canales;
+
+        const venta = await cobrar(t, { lines: t.renglones, channelId: canales.llevar }).expect(
+          201,
+        );
+
+        expect(await canalDeLaVenta(t, (venta.body as { id: string }).id)).toBe(canales.llevar);
       });
     });
   });

@@ -12,22 +12,28 @@ export interface ChargeAsIsLine {
   serviceId: string | null;
   presentationId: string | null;
   /**
-   * Solo en un concepto: el renglón de la cotización, que es su identidad (no
-   * tiene catálogo). En un producto o un servicio va en `null`: ahí el renglón
-   * de la cotización es solo el rastro y no decide la pareja.
+   * El renglón de la cotización al que corresponde (`quoteLineId`). En un
+   * concepto es su identidad (no tiene catálogo); en un producto o un servicio
+   * es el rastro con el que el módulo atribuye lo cobrado por renglón
+   * (`sale_items.source_ref`), así que también decide la pareja (B6-FIX-1): sin
+   * él, o con el de otro renglón, la venta no es la cotización. En la venta va
+   * en `null` cuando el renglón no lo trae.
    */
-  conceptLineId: string | null;
+  quoteLineId: string | null;
   quantity: Prisma.Decimal;
 }
 
-/** La firma con la que se emparejan: la cantidad a la escala de la columna (4 decimales). */
+/**
+ * La firma con la que se emparejan: tipo, catálogo, presentación, el renglón
+ * de la cotización y la cantidad a la escala de la columna (4 decimales).
+ */
 function firma(linea: ChargeAsIsLine): string {
   return [
     linea.kind,
     linea.productId ?? "",
     linea.serviceId ?? "",
     linea.presentationId ?? "",
-    linea.conceptLineId ?? "",
+    linea.quoteLineId ?? "",
     linea.quantity.toFixed(4),
   ].join("|");
 }
