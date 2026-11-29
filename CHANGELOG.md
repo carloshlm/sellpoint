@@ -2,6 +2,32 @@
 
 Lo que cambió en cada versión de SellPointy, escrito desde los commits (`feat` → Novedades, `fix` → Correcciones, `perf` → Rendimiento). Se corta con `pnpm release` (F6-RELEASE-03). La historia anterior a 1.0.0 vive en los tags de fase (`v0.2.0-fase1` … `v0.6.0-fase5`) y en IMPLEMENTACION.md.
 
+## [1.2.0](https://github.com/carloshlm/sellpoint/compare/v1.1.0...v1.2.0) (2026-11-29)
+
+### Novedades
+
+* **expenses:** categorías de gastos y de entradas de efectivo en una pantalla (F10-CASHREASON-02) ([fc45521](https://github.com/carloshlm/sellpoint/commit/fc455219f22e577b327cdf07ddcb1b2aea9da718))
+* **expenses:** el cajero anula su pago mientras su turno siga abierto (F10-CASHREASON-06) ([3d2cc29](https://github.com/carloshlm/sellpoint/commit/3d2cc2985d08d5ad4a9730c23562072922e1503a))
+* **expenses:** el cajero paga desde la caja con una categoría marcada (F10-CASHREASON-04) ([09aa0b9](https://github.com/carloshlm/sellpoint/commit/09aa0b912a8f39c3e4cd02d952ac2ea0c6234803))
+* **expenses:** la categoría gana clase y marca de la caja (F10-CASHREASON-01) ([c0b0a8f](https://github.com/carloshlm/sellpoint/commit/c0b0a8f94547b8714b2083d4b5fa72b01ac0f3f9))
+* **expenses:** la entrada de efectivo toma su motivo del catálogo (F10-CASHREASON-05) ([0d1f037](https://github.com/carloshlm/sellpoint/commit/0d1f037910d77bb45223ae860d727a26d19da12a))
+* **pos:** el diálogo de efectivo paga y trae el catálogo de Gastos (F10-CASHREASON-08) ([c111ab7](https://github.com/carloshlm/sellpoint/commit/c111ab70aad11a77b0b6fedf0c206066ec8d0b0e))
+* **pos:** el turno muestra sus pagos y sus entradas con su categoría (F10-CASHREASON-07) ([4ed208e](https://github.com/carloshlm/sellpoint/commit/4ed208e9ad7ae8a71a5f58627a7096f8c324cdf7))
+* **pos:** la caja respeta la cotización que se cobra tal cual (F9-RESTO-40) ([863cbcd](https://github.com/carloshlm/sellpoint/commit/863cbcdb1dd4d5bf2cf4f8ae25ba64bc420b6b67))
+* **pos:** la cotización lleva la marca «se cobra tal cual» (F9-RESTO-37) ([1efbb7a](https://github.com/carloshlm/sellpoint/commit/1efbb7a065eb867fd3eefe8a6225493f5f9f3896))
+* **pos:** la venta de una cotización tal cual trae exactamente sus renglones (F9-RESTO-39) ([f63841c](https://github.com/carloshlm/sellpoint/commit/f63841c29d37d408d59fd48e3970a96202aa48eb))
+* **pos:** las entradas ganan «De la caja fuerte» y «Aportación del dueño» (F10-CASHREASON-09) ([2cbe6d9](https://github.com/carloshlm/sellpoint/commit/2cbe6d997612aec8fc1b589831834b9ae049b0af))
+* **pos:** una entrada acepta la caja fuerte y el dueño en el API (F10-CASHREASON-09) ([c09c2a9](https://github.com/carloshlm/sellpoint/commit/c09c2a9de47896c4f99a8876cd76673e6a32e60a))
+* **resto:** las cuentas a pagar se cobran tal cual (F9-RESTO-38) ([54df72b](https://github.com/carloshlm/sellpoint/commit/54df72b294a0fd2e85e8aaf193fdcfe9bb25f473))
+
+### Correcciones
+
+* **pos:** con el carrito vacío, la cotización tal cual incompleta dice que se corrige en su origen ([9603229](https://github.com/carloshlm/sellpoint/commit/96032299bde25b446773cfc94197e23d48097851))
+* **pos:** la venta de una cotización tal cual no manda canal y hereda el de la cotización ([983060c](https://github.com/carloshlm/sellpoint/commit/983060cad9f4c713c550f1133c7ae3e57ce557f2))
+* **pos:** la venta tal cual exige el rastro de cada renglón y el canal de la cotización ([4c91181](https://github.com/carloshlm/sellpoint/commit/4c911819ce80317a79af152e231cd0ac325f51f8))
+* **resto:** desactivar o borrar una mesa toma su candado antes de leer su ocupación (F9-RESTO-41) ([d491ad7](https://github.com/carloshlm/sellpoint/commit/d491ad787505270213d8bd5f805e47c8426eb0e2))
+* **resto:** la cuenta que se suma a otra deja su línea de cancelada en la bitácora (F9-RESTO-43) ([d2185ab](https://github.com/carloshlm/sellpoint/commit/d2185ab60eb7378a2d01f3312a5f9c8d178ddaa7))
+* **resto:** las mesas unidas salen en el orden del salón (F9-RESTO-42) ([b314bec](https://github.com/carloshlm/sellpoint/commit/b314bec3129b8935de682d3c58a8db532bd139ed))
 ## [1.1.0](https://github.com/carloshlm/sellpoint/compare/v1.0.4...v1.1.0) (2026-11-29)
 
 ### Novedades
