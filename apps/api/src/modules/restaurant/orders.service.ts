@@ -298,7 +298,7 @@ export class OrdersService {
    * alguien se va. Los lugares de la mesa son referencia; la cuenta acepta de
    * 1 a 30 (el esquema del cuerpo).
    *
-   * No se quita a una persona que tiene algo pedido (ni anulado): ni lo que
+   * No se quita a una persona que tiene algo pedido sin anular: ni lo que
    * espera, ni lo que ya va en una cuenta a pagar, ni lo cobrado, porque la
    * división por persona y el papel de la cuenta la seguirían nombrando →
    * 422 `restaurant.guests_below_seats` con la primera persona que estorba.
