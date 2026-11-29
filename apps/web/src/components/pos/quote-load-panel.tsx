@@ -4,7 +4,12 @@ import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 import type { QuoteForSale } from "@/lib/pos/api";
 import { useQuoteForSale } from "@/lib/pos/hooks";
-import { loadableLines, loadQuoteIntoCart, loadsCompletely } from "@/lib/pos/load-quote";
+import {
+  loadableLines,
+  loadQuoteIntoCart,
+  loadsCompletely,
+  quoteLoadBlock,
+} from "@/lib/pos/load-quote";
 import { useAuthStore } from "@/stores/auth.store";
 import { useCartStore } from "@/stores/cart.store";
 
@@ -50,6 +55,13 @@ interface QuoteLoadPanelProps {
  * el carrito está vacío (no se mezcla con otra venta) y cada renglón se vende
  * y alcanza. Si no, o si la cotización ya no se puede cobrar, la caja muestra
  * esta confirmación o su mensaje, como siempre.
+ *
+ * ── La cotización que se cobra tal cual (F9-RESTO-40) ───────────────────
+ *
+ * Una cotización tal cual entra completa y a un carrito vacío, y un carrito
+ * que ya lleva una no recibe otra encima: aquí se dice por qué y «Cargar al
+ * carrito» no se puede presionar. Si el enlace pide cobrar directo la MISMA
+ * cotización que el carrito ya lleva, no se vuelve a volcar: se abre el cobro.
  */
 export function QuoteLoadPanel({ folio, onClose, direct = false, onLoaded }: QuoteLoadPanelProps) {
   const { t } = useTranslation();
@@ -60,6 +72,9 @@ export function QuoteLoadPanel({ folio, onClose, direct = false, onLoaded }: Quo
   const [directo, setDirecto] = useState(direct);
 
   const { data, isPending, isFetching, error } = useQuoteForSale(folio);
+  const carritoTalCual = useCartStore((s) => s.chargeAsIs);
+  const lineasDelCarrito = useCartStore((s) => s.lines);
+  const folioDelCarrito = useCartStore((s) => s.quoteFolio);
 
   useEffect(() => {
     // Con la respuesta del servidor y no con una guardada de antes: una
@@ -67,7 +82,17 @@ export function QuoteLoadPanel({ folio, onClose, direct = false, onLoaded }: Quo
     if (!directo || data === undefined || isFetching || error !== null) {
       return;
     }
-    if (useCartStore.getState().lines.length === 0 && loadsCompletely(data)) {
+    const carrito = useCartStore.getState();
+    if (carrito.chargeAsIs && carrito.quoteId === data.id) {
+      onLoaded?.(data, "direct");
+      onClose();
+      return;
+    }
+    if (
+      carrito.lines.length === 0 &&
+      loadsCompletely(data) &&
+      quoteLoadBlock(data, carrito) === null
+    ) {
       loadQuoteIntoCart(data);
       onLoaded?.(data, "direct");
       onClose();
@@ -100,6 +125,7 @@ export function QuoteLoadPanel({ folio, onClose, direct = false, onLoaded }: Quo
   }
 
   const cargables = loadableLines(data);
+  const bloqueo = quoteLoadBlock(data, { chargeAsIs: carritoTalCual, lines: lineasDelCarrito });
 
   return (
     <section
@@ -155,12 +181,26 @@ export function QuoteLoadPanel({ folio, onClose, direct = false, onLoaded }: Quo
         })}
       </ul>
 
+      {bloqueo !== null && (
+        <p
+          role="alert"
+          data-testid="charge-as-is-blocked"
+          className="rounded-md bg-warning-soft px-3 py-2 text-sm text-warning"
+        >
+          {bloqueo === "cartLocked"
+            ? t("pos.quote.cartLocked", { folio: folioDelCarrito ?? "" })
+            : t("pos.quote.chargeAsIsWhole", { folio: data.folio })}
+        </p>
+      )}
+
       <div className="flex gap-2">
         <Button
           className="flex-1"
           // Sin una sola línea cargable no hay nada que volcar. Es el caso de
-          // una cotización vieja cuyo catálogo entero cambió.
-          disabled={cargables.length === 0}
+          // una cotización vieja cuyo catálogo entero cambió. Tampoco si la
+          // cotización tal cual no puede entrar (F9-RESTO-40): el aviso dice
+          // por qué.
+          disabled={cargables.length === 0 || bloqueo !== null}
           onClick={() => {
             loadQuoteIntoCart(data);
             onLoaded?.(data, "manual");

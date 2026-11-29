@@ -1,4 +1,4 @@
-import { MODULE_KEYS } from "@sellpoint/shared";
+import { MODULE_KEYS, type SaleChannel } from "@sellpoint/shared";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { createMemoryHistory, createRouter, RouterProvider } from "@tanstack/react-router";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
@@ -1214,6 +1214,272 @@ describe("el cobro directo desde un enlace (charge)", () => {
     );
     expect(router.buildLocation(posFolioLink("COT-000009")).href).toBe("/pos?folio=COT-000009");
     expect(router.buildLocation(posFolioLink("COT-000009", {})).href).toBe("/pos?folio=COT-000009");
+  });
+});
+
+/**
+ * F9-RESTO-40 — la caja respeta la cotización que se cobra «tal cual»
+ * (`chargeAsIs`). La marca la pone quien emitió la cotización y la caja no
+ * sabe quién: con ella en el carrito no se busca ni se escanea, no se quitan
+ * renglones ni se cambian cantidades, no hay descuento y el canal es el de la
+ * cotización. Queda cobrar o «Soltar la cotización»; lo que falte o sobre se
+ * corrige donde se emitió.
+ */
+describe("la cotización que se cobra tal cual (F9-RESTO-40)", () => {
+  const DIRECTO = "/pos?folio=COT-000009&charge=1";
+  const LINEA = "product:prod-agua:pres-pieza";
+  const AVISO = "COT-000009 se cobra tal cual: lo que falte o sobre se corrige en su origen.";
+  // Con código de autorización: «Aplicar descuento» existe en el cobro.
+  const CON_PIN: Partial<AuthUser> = {
+    tenant: buildTenantBlock({
+      id: "t1",
+      name: "Demo",
+      discountCodeSetAt: "2026-11-01T00:00:00.000Z",
+    }),
+  };
+  const canal = (extra: Partial<SaleChannel>): SaleChannel => ({
+    id: "c-mostrador",
+    name: "Mostrador",
+    kind: "counter",
+    defaultPaymentMethod: null,
+    isDefault: true,
+    isActive: true,
+    sortOrder: 10,
+    ...extra,
+  });
+  const CANALES = [
+    canal({}),
+    canal({ id: "c-mesa", name: "En mesa", kind: "dine_in", isDefault: false, sortOrder: 20 }),
+  ];
+  const talCual = (overrides: Partial<posApi.QuoteForSale> = {}) =>
+    paraVender({ folio: "COT-000009", chargeAsIs: true, ...overrides });
+
+  const venta = (): posApi.Sale => ({
+    id: "sale-1",
+    folio: "VTA-000007",
+    barcode: null,
+    warehouseId: "w1",
+    status: "completed",
+    paymentMethod: "card",
+    cashReceived: null,
+    subtotal: "30.00",
+    discount: "0.00",
+    total: "30.00",
+    createdAt: "2026-11-28T16:00:00.000Z",
+    items: [],
+    annotations: [],
+  });
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    useCartStore.getState().clear();
+    mocked.getSession.mockResolvedValue({ session: sesion() });
+    mocked.listPosWarehouses.mockResolvedValue([{ id: "w1", name: "Almacén Centro" }]);
+    mocked.listSaleChannels.mockResolvedValue([]);
+    mocked.printTicket.mockResolvedValue(undefined);
+    mocked.createSale.mockResolvedValue(venta());
+    mocked.getSessionTotals.mockResolvedValue({
+      totals: [],
+      cashExpenses: { total: "0", count: 0, items: [] },
+      openingCash: "0",
+      expectedCash: "0",
+    });
+  });
+
+  /** El carrito de este turno y de esta cuenta, armado antes de entrar. */
+  function carritoPrevio() {
+    useAuthStore.getState().setAuth("jwt", demoUser(["pos:sell"]));
+    const user = useAuthStore.getState().user as AuthUser;
+    useCartStore.getState().claim(`${user.tenant.id}:${user.id}`, "s1");
+  }
+
+  /** Entra con el cobro directo, espera el cobro y lo cancela: queda el carrito. */
+  async function cargadaSinCobrar(quote = talCual(), extra: Partial<AuthUser> = CON_PIN) {
+    mocked.getQuoteForSale.mockResolvedValue(quote);
+    await renderRuta(DIRECTO, ["pos:sell"], extra);
+    const cobro = within(await screen.findByTestId("checkout-panel"));
+    await userEvent.click(cobro.getByRole("button", { name: "Cancelar" }));
+    await waitFor(() => expect(screen.queryByTestId("checkout-panel")).not.toBeInTheDocument());
+  }
+
+  it("con la marca, el cobro se abre igual pero sin «Aplicar descuento»", async () => {
+    mocked.getQuoteForSale.mockResolvedValue(talCual());
+
+    await renderRuta(DIRECTO, ["pos:sell"], CON_PIN);
+
+    const cobro = within(await screen.findByTestId("checkout-panel"));
+    expect(cobro.queryByRole("button", { name: "Aplicar descuento" })).not.toBeInTheDocument();
+    expect(useCartStore.getState()).toMatchObject({
+      quoteId: "quote-1",
+      quoteFolio: "COT-000009",
+      chargeAsIs: true,
+    });
+  });
+
+  it("con la marca no hay buscador ni «×», y tocar la cantidad no abre el teclado", async () => {
+    await cargadaSinCobrar();
+
+    expect(screen.getByTestId("charge-as-is")).toHaveTextContent(AVISO);
+    expect(screen.queryByLabelText("Buscar")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Quitar" })).not.toBeInTheDocument();
+    // «Soltar la cotización» hace lo que hacía «Vaciar carrito»: no van los dos.
+    expect(screen.queryByRole("button", { name: "Vaciar carrito" })).not.toBeInTheDocument();
+    await userEvent.click(screen.getByTestId(`cart-qty-${LINEA}`));
+    expect(screen.queryByRole("button", { name: "Ocultar teclado" })).not.toBeInTheDocument();
+    expect(useCartStore.getState().lines).toHaveLength(1);
+    expect(useCartStore.getState().lines[0]?.quantity).toBe("2");
+  });
+
+  it("el canal queda en el de la cotización, deshabilitado, y la venta lo manda", async () => {
+    mocked.listSaleChannels.mockResolvedValue(CANALES);
+    mocked.getQuoteForSale.mockResolvedValue(
+      talCual({ channel: { id: "c-mesa", name: "En mesa", kind: "dine_in" } }),
+    );
+
+    await renderRuta(DIRECTO, ["pos:sell"], CON_PIN);
+    const cobro = within(await screen.findByTestId("checkout-panel"));
+    const selector = await cobro.findByLabelText("Canal de venta");
+
+    expect(selector).toBeDisabled();
+    expect(selector).toHaveValue("c-mesa");
+    await userEvent.click(cobro.getByRole("button", { name: "Tarjeta" }));
+    await userEvent.click(cobro.getByRole("button", { name: "Cobrar" }));
+    await screen.findByTestId("sale-done");
+    const cuerpo = mocked.createSale.mock.calls[0]?.[0];
+    expect(cuerpo).toMatchObject({ quoteId: "quote-1", channelId: "c-mesa" });
+    expect(cuerpo).not.toHaveProperty("discount");
+  });
+
+  it("«Soltar la cotización» vacía el carrito, la cotización sigue pendiente y el buscador vuelve", async () => {
+    await cargadaSinCobrar();
+
+    await userEvent.click(screen.getByRole("button", { name: "Soltar la cotización" }));
+
+    expect(await screen.findByLabelText("Buscar")).toBeInTheDocument();
+    expect(screen.queryByTestId("charge-as-is")).not.toBeInTheDocument();
+    expect(useCartStore.getState()).toMatchObject({
+      lines: [],
+      quoteId: null,
+      quoteFolio: null,
+      chargeAsIs: false,
+    });
+    // Soltarla no la cancela: la cuenta sigue esperando en su origen.
+    expect(mocked.cancelQuote).not.toHaveBeenCalled();
+    expect(mocked.createSale).not.toHaveBeenCalled();
+  });
+
+  it("el rechazo «se cobra tal cual» del servidor se ve con su mensaje", async () => {
+    mocked.getQuoteForSale.mockResolvedValue(talCual());
+    mocked.createSale.mockRejectedValue({
+      statusCode: 422,
+      message: "Esta cotización se cobra tal cual: corrígela en su origen.",
+      error: "Unprocessable Entity",
+      code: "pos.quote_charge_as_is",
+    });
+
+    await renderRuta(DIRECTO, ["pos:sell"]);
+    const cobro = within(await screen.findByTestId("checkout-panel"));
+    await userEvent.click(cobro.getByRole("button", { name: "Tarjeta" }));
+    await userEvent.click(cobro.getByRole("button", { name: "Cobrar" }));
+
+    expect(await cobro.findByRole("alert")).toHaveTextContent(
+      "Esta cotización se cobra tal cual: corrígela en su origen.",
+    );
+    expect(useCartStore.getState()).toMatchObject({ quoteId: "quote-1", chargeAsIs: true });
+  });
+
+  it("sin la marca, el carrito de una cotización es el de hoy", async () => {
+    mocked.listSaleChannels.mockResolvedValue(CANALES);
+    mocked.getQuoteForSale.mockResolvedValue(paraVender({ folio: "COT-000009" }));
+
+    await renderRuta(DIRECTO, ["pos:sell"], CON_PIN);
+    const cobro = within(await screen.findByTestId("checkout-panel"));
+    expect(cobro.getByRole("button", { name: "Aplicar descuento" })).toBeInTheDocument();
+    expect(await cobro.findByLabelText("Canal de venta")).toBeEnabled();
+    await userEvent.click(cobro.getByRole("button", { name: "Cancelar" }));
+
+    expect(await screen.findByLabelText("Buscar")).toBeInTheDocument();
+    expect(screen.queryByTestId("charge-as-is")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Quitar" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Vaciar carrito" })).toBeInTheDocument();
+    await userEvent.click(screen.getByTestId(`cart-qty-${LINEA}`));
+    expect(screen.getByRole("button", { name: "Ocultar teclado" })).toBeInTheDocument();
+    expect(useCartStore.getState().chargeAsIs).toBe(false);
+  });
+
+  it("con una cotización tal cual en el carrito, otra no se carga encima", async () => {
+    carritoPrevio();
+    useCartStore.getState().add(AGUA, { quantity: "2" });
+    useCartStore.getState().setQuote({ id: "quote-9", folio: "COT-000009", chargeAsIs: true });
+    mocked.getQuoteForSale.mockResolvedValue(paraVender({ id: "quote-10", folio: "COT-000010" }));
+
+    await renderRuta("/pos?folio=COT-000010&charge=1", ["pos:sell"]);
+
+    const panel = within(await screen.findByTestId("quote-load-panel"));
+    expect(panel.getByRole("button", { name: "Cargar al carrito" })).toBeDisabled();
+    expect(panel.getByTestId("charge-as-is-blocked")).toHaveTextContent(
+      "El carrito ya tiene COT-000009, que se cobra tal cual: cóbrala o suéltala primero.",
+    );
+    expect(screen.queryByRole("dialog", { name: "Cobrar" })).not.toBeInTheDocument();
+    expect(useCartStore.getState()).toMatchObject({ quoteId: "quote-9", chargeAsIs: true });
+    expect(useCartStore.getState().lines[0]?.quantity).toBe("2");
+  });
+
+  it("el enlace de la MISMA cotización que ya está en el carrito abre el cobro sin duplicarla", async () => {
+    carritoPrevio();
+    useCartStore.getState().add(AGUA, { quantity: "2" });
+    useCartStore.getState().setQuote({ id: "quote-1", folio: "COT-000009", chargeAsIs: true });
+    mocked.getQuoteForSale.mockResolvedValue(talCual());
+
+    await renderRuta(DIRECTO, ["pos:sell"]);
+
+    expect(await screen.findByRole("dialog", { name: "Cobrar" })).toBeInTheDocument();
+    expect(screen.queryByTestId("quote-load-panel")).not.toBeInTheDocument();
+    expect(useCartStore.getState().lines).toHaveLength(1);
+    expect(useCartStore.getState().lines[0]?.quantity).toBe("2");
+  });
+
+  it("una cotización tal cual no se mezcla con lo que ya tenía el carrito", async () => {
+    carritoPrevio();
+    useCartStore.getState().add({ ...AGUA, id: "prod-otro", sku: "OTRO", name: "Otro" });
+    mocked.getQuoteForSale.mockResolvedValue(talCual());
+
+    await renderRuta(DIRECTO, ["pos:sell"]);
+
+    const panel = within(await screen.findByTestId("quote-load-panel"));
+    expect(panel.getByRole("button", { name: "Cargar al carrito" })).toBeDisabled();
+    expect(panel.getByTestId("charge-as-is-blocked")).toHaveTextContent(
+      "COT-000009 se cobra tal cual: se carga completa y en un carrito vacío.",
+    );
+    expect(useCartStore.getState()).toMatchObject({ quoteId: null, chargeAsIs: false });
+    expect(useCartStore.getState().lines).toHaveLength(1);
+  });
+
+  it("una cotización tal cual con un renglón que ya no se vende no se carga a medias", async () => {
+    const quote = talCual();
+    quote.lines.push({
+      lineNo: 2,
+      productId: "prod-viejo",
+      serviceId: null,
+      presentationId: null,
+      description: "Refresco de temporada",
+      quantity: "1",
+      quotedUnitPrice: "20",
+      unitPrice: null,
+      unavailable: true,
+      shortfall: null,
+      item: null,
+    });
+    mocked.getQuoteForSale.mockResolvedValue(quote);
+
+    await renderRuta(DIRECTO, ["pos:sell"]);
+
+    const panel = within(await screen.findByTestId("quote-load-panel"));
+    expect(panel.getByRole("button", { name: "Cargar al carrito" })).toBeDisabled();
+    expect(panel.getByTestId("charge-as-is-blocked")).toHaveTextContent(
+      "COT-000009 se cobra tal cual: se carga completa y en un carrito vacío.",
+    );
+    expect(useCartStore.getState().lines).toHaveLength(0);
   });
 });
 

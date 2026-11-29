@@ -82,7 +82,8 @@ Cuando el cliente regresa con su papel:
 ![La cotización lista para pasar al carrito](screen:quote-load)
 
 Al cobrarla, la cotización queda como **Ya cargada en una venta**. Antes de
-cobrar puedes cambiar cantidades, quitar renglones o agregar otras cosas.
+cobrar puedes cambiar cantidades, quitar renglones o agregar otras cosas, salvo
+en una cotización que se cobra tal cual (más abajo).
 
 Si llegas a **Venta** con un enlace que ya trae el folio, la cotización se abre
 sola, como si la hubieras escaneado. Si todavía no abres tu turno, la caja te
@@ -96,7 +97,9 @@ pasa sola al carrito y el cobro se abre de inmediato, en **Cómo paga**
 siempre, para que la revises, si el carrito ya tenía otra venta (no se mezclan)
 o si un renglón ya no se vende o no alcanza; y si la cotización ya se cobró o
 se canceló, te dice su mensaje y no abre el cobro. Si presionas **Cancelar** en
-el cobro, la cotización se queda en el carrito para cobrarla después. Cuando el
+el cobro, la cotización se queda en el carrito para cobrarla después; si el
+enlace vuelve a pedir cobrar esa misma cotización, el cobro se abre sin
+cargarla otra vez. Cuando el
 enlace dice de dónde vienes, al cobrar aparece junto al aviso de la venta un
 botón para regresar, como **Volver a Mesa 2**.
 
@@ -108,3 +111,23 @@ botón para regresar, como **Volver a Mesa 2**.
   cuánto falta.
 - Si el folio ya se cobró o se canceló, aparece **Esa cotización ya se usó o se
   canceló.**
+
+### Las que se cobran tal cual
+
+Las cotizaciones que emite un módulo de tu negocio pueden cobrarse **tal
+cual**, como las cuentas del restaurante (capítulo 35): la venta lleva
+exactamente sus renglones, sin descuento. Las que haces en **Nueva
+cotización** nunca son de estas.
+
+- **Entra completa y a un carrito vacío.** Si el carrito ya tiene otra venta, o
+  un renglón ya no se vende en tu sucursal, **Cargar la cotización COT-000009**
+  lo dice, por ejemplo **COT-000009 se cobra tal cual: se carga completa y en
+  un carrito vacío.**, y **Cargar al carrito** no se puede presionar.
+- **En el carrito no se toca.** No se agrega, no se quita ni se cambia nada, y
+  el cobro no ofrece descuento (capítulo 6, «Una cotización que se cobra tal
+  cual»). Si algo falta o sobra, se corrige donde se emitió.
+- **No se carga otra encima.** Mientras esté en el carrito, al abrir otra
+  cotización aparece **El carrito ya tiene COT-000009, que se cobra tal cual:
+  cóbrala o suéltala primero.**
+- **Soltar la cotización** vacía el carrito. La cotización sigue **Vigente** y
+  la puedes volver a cargar.

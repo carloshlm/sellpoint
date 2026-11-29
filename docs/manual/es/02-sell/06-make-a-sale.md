@@ -43,7 +43,8 @@ el código horizontal, sobre la línea roja.
 ## Cantidades y presentaciones
 
 Cada renglón del carrito muestra el producto, la cantidad, el importe y una
-**×** para quitarlo.
+**×** para quitarlo (con una cotización que se cobra tal cual, no: lo ves más
+abajo).
 
 - **Presentación.** Si un producto se vende de varias formas, como el agua por
   pieza o en **Caja con 12**, su renglón trae una lista para elegirla, y el
@@ -77,8 +78,30 @@ Cada renglón del carrito muestra el producto, la cantidad, el importe y una
 
 El carrito se guarda en tu navegador mientras tu turno está abierto. Si recargas
 la página o se cierra la pestaña, al volver a **Venta** los productos siguen
-ahí. Se vacía al cobrar, al presionar **Vaciar carrito** o al cerrar el turno.
+ahí. Se vacía al cobrar, al presionar **Vaciar carrito** (o **Soltar la
+cotización**, más abajo) o al cerrar el turno.
 Si otra persona entra con su cuenta en la misma computadora, no ve tu carrito.
+
+## Una cotización que se cobra tal cual
+
+Algunas cotizaciones se cobran **tal cual**: las emite un módulo de tu negocio,
+como las cuentas del restaurante (capítulo 35), y la venta tiene que llevar
+exactamente lo que dicen. Una que haces en **Nueva cotización** nunca es de
+estas. Con una de ellas en el carrito, en lugar del campo de búsqueda aparece
+un aviso, por ejemplo **COT-000009 se cobra tal cual: lo que falte o sobre se
+corrige en su origen.**:
+
+- No se escanea ni se busca: no hay campo ni **Escanear con la cámara**.
+- Los renglones se leen, pero no tienen **×**, tocarlos no abre el teclado y
+  su presentación no se cambia. Tampoco está **Vaciar carrito**.
+- En el cobro no aparece **Aplicar descuento**, y el **Canal de venta** es el
+  de la cotización: se ve, pero no se cambia.
+
+Solo eliges cómo paga y cobras. Si algo falta o sobra, se corrige donde se
+emitió la cotización. **Soltar la cotización**, en el aviso, vacía el carrito
+sin cancelarla: sigue pendiente y la puedes volver a cargar con su folio
+(capítulo 9). Si al cobrar la venta no coincide con la cotización, no se cobra
+y aparece **Esta cotización se cobra tal cual: corrígela en su origen.**
 
 ## Si no hay existencias
 
@@ -151,14 +174,16 @@ aplicación de reparto:
   conciliar.
 - Si el negocio no tiene un canal por omisión, la lista empieza en **Sin
   canal**.
-- Si cargaste una cotización que tiene canal, ese canal ya viene elegido.
+- Si cargaste una cotización que tiene canal, ese canal ya viene elegido. Si
+  la cotización se cobra tal cual, el canal no se cambia.
 
 ![El cobro de un pedido de Rappi, con su número de pedido](screen:sale-checkout-channel)
 
 ## Descuentos
 
 **Aplicar descuento** aparece en el cobro solo si el negocio definió un código
-de autorización (capítulo 14).
+de autorización (capítulo 14), y nunca con una cotización que se cobra tal
+cual.
 
 1. Presiona **Aplicar descuento**.
 2. En **Descuento**, escribe cuánto dinero se descuenta del ticket completo (es

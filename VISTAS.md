@@ -1354,6 +1354,22 @@ En un documento confirmado las líneas muestran **lo que el ledger asentó**: si
 > el aviso verde ofrece «Volver a {{backLabel}}» («Volver» sin etiqueta), que se limpia al
 > empezar otra venta. La caja no sabe quién llama: el enlace pide el comportamiento.
 
+> **La cotización que se cobra tal cual (F9-RESTO-40, 2026-11-28):** `QuoteForSale.chargeAsIs`
+> (la pone el módulo que emitió la cotización; ausente = `false`) viaja al carrito con
+> `loadQuoteIntoCart` (`cart.store.ts`: `chargeAsIs` y `quoteFolio`, guardados con el carrito;
+> `clear()` los suelta). Con la marca, el store no agrega, no quita ni cambia cantidad o
+> presentación (tampoco un escaneo que seguía en la fila), y la pantalla lo dice: el buscador y
+> la cámara ceden su lugar al aviso «COT-000009 se cobra tal cual: lo que falte o sobre se
+> corrige en su origen.» con «Soltar la cotización» (vacía el carrito; la cotización sigue
+> abierta); los renglones van sin «×», sin teclado, con la presentación deshabilitada y sin
+> «Vaciar carrito»; el cobro va sin «Aplicar descuento» y con el canal deshabilitado en el de la
+> cotización. La confirmación (`quote-load-panel.tsx`, `quoteLoadBlock`) no carga otra
+> cotización encima de una tal cual («El carrito ya tiene COT-000009, que se cobra tal cual:
+> cóbrala o suéltala primero.») ni una tal cual mezclada o a medias («COT-000009 se cobra tal
+> cual: se carga completa y en un carrito vacío.»); el cobro directo de la MISMA cotización que
+> el carrito ya lleva abre el cobro sin volcarla otra vez. El 422 `pos.quote_charge_as_is` se
+> pinta en el cobro con su `message`. Sin la marca, todo es como antes.
+
 **Acciones:**
 - Escanear código de barras con cámara (`@zxing/browser`)
 - Búsqueda predictiva por SKU/nombre/servicio, o folio `COT-…` para cargar una cotización

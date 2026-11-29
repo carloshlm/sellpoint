@@ -69,6 +69,8 @@
     "rejectedLine": "The server rejected this line",
     "noPrice": "No price",
     "remove": "Remove",
+    "chargeAsIs": "{{folio}} is charged as is: anything missing or extra is fixed where it came from.",
+    "releaseQuote": "Release the quote",
     "scan": "Scan with the camera",
     "scanHint": "Line the barcode up horizontally, over the line",
     "search": "Search",
@@ -116,6 +118,8 @@
       "open": "Open"
     },
     "unavailable": "No longer sold from this store",
+    "cartLocked": "The cart already holds {{folio}}, which is charged as is: charge it or release it first.",
+    "chargeAsIsWhole": "{{folio}} is charged as is: it loads whole, into an empty cart.",
     "warehouse": "Store",
     "warehouseEmpty": "You have no store to quote from. Ask an administrator to give you access to one.",
     "warehouseHint": "Prices and availability are calculated from this store. Quoting needs no open shift."

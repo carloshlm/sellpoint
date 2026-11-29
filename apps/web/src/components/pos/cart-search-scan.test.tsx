@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { I18nextProvider } from "react-i18next";
 import { createI18n } from "@/i18n";
@@ -452,5 +452,47 @@ describe("el lector de mano (teclea el código y un Enter)", () => {
 
     expect(await screen.findByText("Granola")).toBeInTheDocument();
     expect(useCartStore.getState().lines).toHaveLength(0);
+  });
+});
+
+/**
+ * F9-RESTO-40 — con una cotización que se cobra tal cual en el carrito no se
+ * escanea: el lector y la cámara se quedan sin campo, y un código que seguía
+ * en la fila cuando llegó la cotización tampoco entra.
+ */
+describe("con una cotización que se cobra tal cual (F9-RESTO-40)", () => {
+  beforeEach(() => {
+    lookupMock.mockReset();
+    useCartStore.getState().clear();
+  });
+
+  afterEach(() => {
+    useCartStore.getState().clear();
+  });
+
+  it("un escaneo que seguía en la fila no entra, y ya no hay campo ni cámara", async () => {
+    let responder: (r: posApi.LookupResult) => void = () => undefined;
+    lookupMock.mockImplementationOnce(
+      () =>
+        new Promise<posApi.LookupResult>((res) => {
+          responder = res;
+        }),
+    );
+    renderBuscador();
+
+    await escanear("064042603179");
+    // Mientras el código se busca, la cotización tal cual llega al carrito.
+    act(() => {
+      useCartStore.getState().add(GRANOLA);
+      useCartStore.getState().setQuote({ id: "q9", folio: "COT-000009", chargeAsIs: true });
+    });
+    await act(async () => responder(exacto(AVENA)));
+
+    await waitFor(() => expect(useCartStore.getState().pendingScans).toBe(0));
+    expect(
+      useCartStore.getState().lines.map((l) => (l.type === "concept" ? l.description : l.name)),
+    ).toEqual(["Granola"]);
+    expect(screen.queryByRole("button", { name: "simular-escaneo" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
   });
 });

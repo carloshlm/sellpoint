@@ -117,6 +117,16 @@ interface CartState {
    * para que la venta quede vinculada y la cotización pase a `loaded`.
    */
   quoteId: string | null;
+  /** F9-RESTO-40 — el folio de esa cotización, para nombrarla en el aviso. */
+  quoteFolio: string | null;
+  /**
+   * F9-RESTO-40 — la cotización se cobra «tal cual»: la marca la pone quien
+   * la emitió, y la caja la obedece sin saber quién fue. Mientras esté puesta,
+   * el carrito se queda como llegó: ni se agrega, ni se quita, ni cambian
+   * cantidades o presentaciones. Lo que falte o sobre se corrige en su origen;
+   * aquí solo se cobra o se suelta (`clear`).
+   */
+  chargeAsIs: boolean;
   /**
    * F10-CHANNEL-09 — el canal elegido para esta venta (`null` = ninguno
    * elegido todavía: el cobro propone el por omisión). Una cotización cargada
@@ -164,6 +174,8 @@ interface CartState {
   setQuantity: (key: string, quantity: string) => void;
   setPresentation: (key: string, presentationId: string) => void;
   setQuoteId: (quoteId: string | null) => void;
+  /** El vínculo completo con la cotización cargada: su id, su folio y su marca. */
+  setQuote: (quote: { id: string; folio: string; chargeAsIs: boolean }) => void;
   /** Elegir otro canal borra el número de pedido: era del canal anterior. */
   setChannel: (channelId: string | null) => void;
   setChannelRef: (channelRef: string) => void;
@@ -238,6 +250,8 @@ const VERSION = 1;
 const SIN_CARRITO = {
   lines: [],
   quoteId: null,
+  quoteFolio: null,
+  chargeAsIs: false,
   channelId: null,
   channelRef: "",
   errorSku: null,
@@ -250,6 +264,8 @@ export const useCartStore = create<CartState>()(
     (set) => ({
       lines: [],
       quoteId: null,
+      quoteFolio: null,
+      chargeAsIs: false,
       channelId: null,
       channelRef: "",
       errorSku: null,
@@ -281,6 +297,12 @@ export const useCartStore = create<CartState>()(
 
       add: (item, options) =>
         set((state) => {
+          // F9-RESTO-40: una cotización tal cual no recibe nada. Va aquí y no
+          // solo en la pantalla: un escaneo que seguía en la fila cuando llegó
+          // la cotización también se queda afuera.
+          if (state.chargeAsIs) {
+            return state;
+          }
           const cantidad = options?.quantity ?? "1";
 
           if (item.type === "quote") {
@@ -390,16 +412,24 @@ export const useCartStore = create<CartState>()(
         }),
 
       remove: (key) =>
-        set((state) => ({ lines: state.lines.filter((l) => l.key !== key), errorSku: null })),
+        set((state) =>
+          state.chargeAsIs
+            ? state
+            : { lines: state.lines.filter((l) => l.key !== key), errorSku: null },
+        ),
 
       setQuantity: (key, quantity) =>
-        set((state) => ({
-          lines: state.lines.map((l) => (l.key === key ? { ...l, quantity } : l)),
-          // Corregir la cantidad borra la marca del rechazo: el mensaje hablaba del
-          // estado anterior y dejarlo puesto haría creer que la corrección tampoco
-          // sirvió.
-          errorSku: null,
-        })),
+        set((state) =>
+          state.chargeAsIs
+            ? state
+            : {
+                lines: state.lines.map((l) => (l.key === key ? { ...l, quantity } : l)),
+                // Corregir la cantidad borra la marca del rechazo: el mensaje
+                // hablaba del estado anterior y dejarlo puesto haría creer que
+                // la corrección tampoco sirvió.
+                errorSku: null,
+              },
+        ),
 
       /**
        * Cambiar la presentación **cambia la identidad de la línea**, porque la
@@ -410,7 +440,8 @@ export const useCartStore = create<CartState>()(
       setPresentation: (key, presentationId) =>
         set((state) => {
           const linea = state.lines.find((l) => l.key === key);
-          if (linea === undefined || linea.type !== "product") {
+          // La presentación es parte del renglón de una cotización tal cual.
+          if (state.chargeAsIs || linea === undefined || linea.type !== "product") {
             return state;
           }
           if (!linea.presentations.some((p) => p.id === presentationId)) {
@@ -443,6 +474,8 @@ export const useCartStore = create<CartState>()(
         }),
 
       setQuoteId: (quoteId) => set({ quoteId }),
+
+      setQuote: ({ id, folio, chargeAsIs }) => set({ quoteId: id, quoteFolio: folio, chargeAsIs }),
 
       setChannel: (channelId) =>
         set((state) => (state.channelId === channelId ? {} : { channelId, channelRef: "" })),
@@ -486,6 +519,10 @@ export const useCartStore = create<CartState>()(
         ({
           lines: state.lines,
           quoteId: state.quoteId,
+          // F9-RESTO-40: recargar no suelta la cotización tal cual. Un carrito
+          // guardado antes de la marca se lee sin ella (`false`, el inicial).
+          quoteFolio: state.quoteFolio,
+          chargeAsIs: state.chargeAsIs,
           channelId: state.channelId,
           channelRef: state.channelRef,
           owner: state.owner,

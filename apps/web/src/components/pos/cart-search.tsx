@@ -23,6 +23,10 @@ import { useCartStore } from "@/stores/cart.store";
  * Un acierto EXACTO va derecho al carrito sin abrir una lista de un solo
  * renglón: es lo que hace que escanear se sienta instantáneo. Lo difuso se
  * muestra para que una persona elija.
+ *
+ * F9-RESTO-40 — con una cotización que se cobra «tal cual» en el carrito, el
+ * campo y la cámara ceden su lugar a un aviso: no hay dónde escanear ni
+ * teclear, y lo único que se puede hacer aquí es soltarla.
  */
 interface CartSearchProps {
   /**
@@ -102,6 +106,7 @@ export function CartSearch({
   const escaneosPendientes = useCartStore((s) => s.pendingScans);
   const escaneoEmpezado = useCartStore((s) => s.scanStarted);
   const escaneoTerminado = useCartStore((s) => s.scanFinished);
+  const talCual = useCartStore((s) => s.chargeAsIs);
 
   // Con el campo vacío no se espera: la lista anterior desaparece al instante.
   const busqueda = useDebouncedValue(texto, ESPERA_BUSQUEDA_MS);
@@ -294,6 +299,10 @@ export function CartSearch({
     );
   }
 
+  if (talCual) {
+    return <ChargeAsIsNotice />;
+  }
+
   return (
     <section className="flex flex-col gap-3" data-testid="cart-search">
       <input
@@ -426,6 +435,29 @@ export function CartSearch({
           </li>
         ))}
       </ul>
+    </section>
+  );
+}
+
+/**
+ * F9-RESTO-40 — el aviso que reemplaza a la búsqueda mientras el carrito lleva
+ * una cotización tal cual. Dice cuál es y por qué no se toca, y ofrece la
+ * única salida además de cobrar: soltarla. Soltar vacía el carrito; la
+ * cotización sigue pendiente y se puede volver a cargar.
+ */
+function ChargeAsIsNotice() {
+  const { t } = useTranslation();
+  const folio = useCartStore((s) => s.quoteFolio);
+  const soltar = useCartStore((s) => s.clear);
+  return (
+    <section
+      data-testid="charge-as-is"
+      className="flex flex-col gap-3 rounded-lg border border-warning bg-warning-soft px-4 py-3 text-sm"
+    >
+      <p>{t("pos.cart.chargeAsIs", { folio: folio ?? "" })}</p>
+      <Button type="button" variant="outline" className="w-fit" onClick={() => soltar()}>
+        {t("pos.cart.releaseQuote")}
+      </Button>
     </section>
   );
 }
