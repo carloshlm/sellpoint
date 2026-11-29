@@ -19,6 +19,11 @@ import { useOrderNotice } from "./order-notice";
  * cobró. Las pendientes ofrecen «Imprimir cuenta», «Cobrar» (abre la caja con
  * ese folio, solo con `pos:sell`) y «Rehacer» (cancela su cotización y sus
  * renglones vuelven a pendientes). Las rehechas (canceladas) ya no se listan.
+ *
+ * Cobro directo (2026-11-28, Carlos): la cuenta ya se revisó en la mesa, así
+ * que «Cobrar» pide a la caja cargarla sola y abrir el cobro, y regresar a
+ * esta cuenta con «Volver a Mesa 2». La caja no sabe qué es una mesa: el
+ * enlace se lo pide.
  */
 export function OrderChecks({
   order,
@@ -47,6 +52,7 @@ export function OrderChecks({
           <CheckRow
             key={check.id}
             orderId={order.id}
+            tableName={order.table.name}
             check={check}
             of={de}
             canAttend={canAttend && order.status === "open"}
@@ -59,11 +65,14 @@ export function OrderChecks({
 
 function CheckRow({
   orderId,
+  tableName,
   check,
   of,
   canAttend,
 }: {
   orderId: string;
+  /** El nombre de la mesa: «Volver a Mesa 2» en la caja. */
+  tableName: string;
   check: RestaurantCheck;
   of: number;
   canAttend: boolean;
@@ -110,7 +119,15 @@ function CheckRow({
           )}
           {has("pos:sell") && (
             <Button asChild size="sm">
-              <Link {...posFolioLink(check.folio)}>{t("restaurant.order.checks.charge")}</Link>
+              <Link
+                {...posFolioLink(check.folio, {
+                  charge: true,
+                  back: `/restaurant/orders/${orderId}`,
+                  backLabel: tableName,
+                })}
+              >
+                {t("restaurant.order.checks.charge")}
+              </Link>
             </Button>
           )}
           {canAttend && (

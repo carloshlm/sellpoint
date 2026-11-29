@@ -176,8 +176,13 @@ folio, su total y si está **Por cobrar** o **Cobrada**. En las que están por
 cobrar:
 
 - **Imprimir cuenta** saca el papel de esa cuenta para llevarlo a la mesa.
-- **Cobrar** abre **Venta** con ese folio, como si lo hubieras escaneado
-  (capítulo 9, «Cotizaciones»). Lo ve quien tiene **Vender en caja**.
+- **Cobrar** te lleva a **Venta** con la cuenta ya en el carrito y el cobro
+  abierto: solo eliges cómo paga y presionas **Cobrar** (capítulo 6). Cobrada
+  la venta, junto al aviso aparece **Volver a Mesa 2** (con el nombre de la
+  mesa) para regresar a esta cuenta. Si el carrito de la caja ya tenía otra
+  venta, o un renglón ya no se vende o no alcanza, la caja te muestra la
+  cotización para revisarla, como si hubieras escaneado el folio (capítulo 9,
+  «Cotizaciones»). Lo ve quien tiene **Vender en caja**.
 - **Rehacer** deshace esa cuenta: su cotización se cancela y sus renglones
   vuelven a estar pendientes, para corregirlos o dividir de otra forma. Una
   cuenta **Cobrada** ya no se rehace.

@@ -138,6 +138,10 @@
     "channelRef": "Número de pedido",
     "channelRefHint": "El que da la aplicación. Sale en el ticket."
   },
+  "sale": {
+    "back": "Volver",
+    "backTo": "Volver a {{label}}"
+  },
   "history": {
     "all": "Todas",
     "barcode": "Código de barras",

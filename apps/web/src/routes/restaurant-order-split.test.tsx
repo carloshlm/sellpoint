@@ -345,9 +345,11 @@ describe("las cuentas por cobrar (F9-RESTO-25)", () => {
     expect(porCobrar.getByText("Por cobrar")).toBeInTheDocument();
     expect(porCobrar.getByRole("button", { name: "Rehacer" })).toBeInTheDocument();
     expect(porCobrar.getByRole("button", { name: "Imprimir cuenta" })).toBeInTheDocument();
+    // Cobro directo (2026-11-28): la caja carga la cuenta sola, abre el cobro
+    // y, cobrada, ofrece «Volver a Mesa 3» a esta cuenta.
     expect(porCobrar.getByRole("link", { name: "Cobrar" })).toHaveAttribute(
       "href",
-      "/pos?folio=COT-000102",
+      "/pos?folio=COT-000102&charge=true&back=%2Frestaurant%2Forders%2Fo-1&backLabel=Mesa+3",
     );
   });
 

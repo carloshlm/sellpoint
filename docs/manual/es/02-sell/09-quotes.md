@@ -89,6 +89,17 @@ sola, como si la hubieras escaneado. Si todavía no abres tu turno, la caja te
 lo pide primero y te recuerda cuál vas a cobrar: **Al abrir tu turno se abre la
 cotización COT-000002 para cobrarla.** Al abrirlo, la cotización aparece.
 
+Un enlace también puede pedir que la caja **cobre directo**, como el botón
+**Cobrar** de las cuentas del restaurante (capítulo 35). Entonces la cotización
+pasa sola al carrito y el cobro se abre de inmediato, en **Cómo paga**
+(capítulo 6). La caja te muestra **Cargar la cotización COT-000002** como
+siempre, para que la revises, si el carrito ya tenía otra venta (no se mezclan)
+o si un renglón ya no se vende o no alcanza; y si la cotización ya se cobró o
+se canceló, te dice su mensaje y no abre el cobro. Si presionas **Cancelar** en
+el cobro, la cotización se queda en el carrito para cobrarla después. Cuando el
+enlace dice de dónde vienes, al cobrar aparece junto al aviso de la venta un
+botón para regresar, como **Volver a Mesa 2**.
+
 - **Se cobra el precio de hoy.** La cotización no congela precios: si uno
   cambió, verás el del papel tachado y **precio actualizado** junto al nuevo.
 - **La disponibilidad es la de tu sucursal**, que puede no ser donde se cotizó.

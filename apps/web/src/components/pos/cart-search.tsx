@@ -2,9 +2,9 @@ import { type Currency, formatMoney, formatQuantity, unitLabelFor } from "@sellp
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { BarcodeScanner } from "@/components/pos/barcode-scanner";
-import { QuoteLoadPanel } from "@/components/pos/quote-load-panel";
+import { type QuoteLoadedHow, QuoteLoadPanel } from "@/components/pos/quote-load-panel";
 import { Button } from "@/components/ui/button";
-import { type LookupItem, type LookupProductItem, lookup } from "@/lib/pos/api";
+import { type LookupItem, type LookupProductItem, lookup, type QuoteForSale } from "@/lib/pos/api";
 import { useLookup } from "@/lib/pos/hooks";
 import { useFolioPrefix } from "@/lib/tenant/folio-prefix";
 import { useFittingText } from "@/lib/ui/use-fitting-text";
@@ -37,6 +37,13 @@ interface CartSearchProps {
    * su confirmación como si se hubiera tecleado, sin pasar por el buscador.
    */
   folio?: string;
+  /**
+   * Cobro directo (2026-11-28): ese folio se vuelca solo, sin la confirmación,
+   * si el carrito está vacío y la cotización pasa entera.
+   */
+  charge?: boolean;
+  /** Se avisa al volcar ESE folio al carrito (solo o a mano), antes de cerrar. */
+  onFolioLoaded?: (quote: QuoteForSale, how: QuoteLoadedHow) => void;
   /** Se avisa al cerrar la confirmación de ese folio, cargada o no. */
   onFolioClosed?: () => void;
 }
@@ -56,7 +63,13 @@ type Origen = "camara" | "lector";
  */
 const ESPERA_BUSQUEDA_MS = 300;
 
-export function CartSearch({ warehouseId, folio, onFolioClosed }: CartSearchProps = {}) {
+export function CartSearch({
+  warehouseId,
+  folio,
+  charge,
+  onFolioLoaded,
+  onFolioClosed,
+}: CartSearchProps = {}) {
   const { t } = useTranslation();
   const [texto, setTexto] = useState("");
   /**
@@ -262,9 +275,16 @@ export function CartSearch({ warehouseId, folio, onFolioClosed }: CartSearchProp
   }, [aciertoExacto, agregar]);
 
   if (folioCargando !== null) {
+    // El folio de la dirección es el único que puede volcarse solo: uno que se
+    // teclea o se escanea siempre pasa por la confirmación.
+    const delEnlace = folio !== undefined && folioCargando === folio;
     return (
       <QuoteLoadPanel
+        // Un folio nuevo es otra confirmación: decide de nuevo si va directo.
+        key={folioCargando}
         folio={folioCargando}
+        direct={delEnlace && charge === true}
+        {...(delEnlace && onFolioLoaded !== undefined && { onLoaded: onFolioLoaded })}
         onClose={() => {
           setFolioCargando(null);
           setTexto("");

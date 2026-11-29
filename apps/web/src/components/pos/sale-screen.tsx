@@ -1,9 +1,11 @@
-import { useState } from "react";
+import { Link, type LinkProps } from "@tanstack/react-router";
+import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { CartPanel } from "@/components/pos/cart-panel";
 import { CartSearch } from "@/components/pos/cart-search";
 import { CheckoutPanel, type ClosedSale } from "@/components/pos/checkout-panel";
 import { PrintTicketButton } from "@/components/pos/print-ticket-button";
+import type { QuoteLoadedHow } from "@/components/pos/quote-load-panel";
 import { SessionBar } from "@/components/pos/session-bar";
 import { Button } from "@/components/ui/button";
 import type { CashboxSession } from "@/lib/pos/api";
@@ -31,17 +33,44 @@ import { useCartStore, useClaimCart } from "@/stores/cart.store";
  * sigue a la vista a la derecha. Un modal encima taparía justamente lo que hay
  * que verificar antes de cobrar. Y si el servidor rechaza una línea, el
  * renglón culpable ya está en pantalla — no hay que cerrar nada para verlo.
+ *
+ * ── El cobro directo y «Volver» (2026-11-28) ────────────────────────────
+ *
+ * Un enlace puede pedir que la cotización de su folio se cobre directo
+ * (`charge`): volcada sola, el cobro se abre de inmediato. Y puede decir a
+ * dónde regresar (`back`, `backLabel`): cobrada ESA cotización, el aviso
+ * verde ofrece «Volver a Mesa 2». La caja no sabe qué es una mesa: pinta lo
+ * que el enlace le pidió.
  */
 
 interface SaleScreenProps {
   session: CashboxSession;
   /** F9-RESTO-26 — el folio que llegó en la dirección: abre su confirmación. */
   folio?: string;
+  /** Cobro directo: ese folio se vuelca solo y se abre el cobro. */
+  charge?: boolean;
+  /** La ruta interna a la que regresar después de cobrar ese folio. */
+  back?: string;
+  /** Cómo se nombra ese regreso. */
+  backLabel?: string;
   /** Se avisa al cerrar esa confirmación, para quitar el folio de la dirección. */
   onFolioClosed?: () => void;
 }
 
-export function SaleScreen({ session, folio, onFolioClosed }: SaleScreenProps) {
+/** A dónde regresa «Volver» y cómo se llama. */
+interface ReturnTarget {
+  to: string;
+  label: string | null;
+}
+
+export function SaleScreen({
+  session,
+  folio,
+  charge,
+  back,
+  backLabel,
+  onFolioClosed,
+}: SaleScreenProps) {
   const { t } = useTranslation();
   // El carrito guardado es de este turno: el de otro turno o de otra cuenta
   // se descarta al entrar (Carlos, 2026-11-01).
@@ -50,10 +79,44 @@ export function SaleScreen({ session, folio, onFolioClosed }: SaleScreenProps) {
   const escaneosPendientes = useCartStore((s) => s.pendingScans);
   const [cobrando, setCobrando] = useState(false);
   const [ultima, setUltima] = useState<ClosedSale | null>(null);
+  /**
+   * El regreso que pidió el enlace, atado a la cotización que se volcó: solo
+   * se ofrece si la venta cobra ESA cotización, no otra que se arme después.
+   */
+  const [regreso, setRegreso] = useState<{ target: ReturnTarget; quoteId: string } | null>(null);
+  /** El «Volver» de la venta recién cobrada. Se limpia al empezar otra venta. */
+  const [volver, setVolver] = useState<ReturnTarget | null>(null);
+  /** La cotización que lleva el carrito al abrir el cobro. */
+  const cotizacionAlCobrar = useRef<string | null>(null);
   // F10-CHANNEL-09: los canales se piden al abrir la caja, no al cobrar: así
   // el selector ya está listo cuando se abre el cobro, sin saltos.
   useActiveSaleChannels();
   const enfaticas = ultima?.annotations.filter((a) => a.emphasis) ?? [];
+
+  // Agregar algo al carrito es empezar otra venta: el regreso era de la anterior.
+  useEffect(() => {
+    if (lines.length > 0) {
+      setVolver(null);
+    }
+  }, [lines.length]);
+
+  const abrirCobro = () => {
+    cotizacionAlCobrar.current = useCartStore.getState().quoteId;
+    setUltima(null);
+    setVolver(null);
+    setCobrando(true);
+  };
+
+  const alCargarFolio = (quote: { id: string }, how: QuoteLoadedHow) => {
+    setRegreso(
+      back === undefined
+        ? null
+        : { target: { to: back, label: backLabel ?? null }, quoteId: quote.id },
+    );
+    if (how === "direct") {
+      abrirCobro();
+    }
+  };
 
   return (
     <div className="flex flex-col gap-4" data-testid="sale-screen">
@@ -101,6 +164,16 @@ export function SaleScreen({ session, folio, onFolioClosed }: SaleScreenProps) {
             folio={ultima.folio}
             autoPrint
           />
+          {/* Cobro directo: el regreso que pidió el enlace («Volver a Mesa 2»). */}
+          {volver !== null && (
+            <Button asChild variant="outline">
+              <Link to={volver.to as LinkProps["to"]}>
+                {volver.label === null
+                  ? t("pos.sale.back")
+                  : t("pos.sale.backTo", { label: volver.label })}
+              </Link>
+            </Button>
+          )}
         </div>
       )}
 
@@ -114,12 +187,18 @@ export function SaleScreen({ session, folio, onFolioClosed }: SaleScreenProps) {
               onDone={(venta) => {
                 setUltima(venta);
                 setCobrando(false);
+                if (regreso !== null && regreso.quoteId === cotizacionAlCobrar.current) {
+                  setVolver(regreso.target);
+                  setRegreso(null);
+                }
               }}
               onCancel={() => setCobrando(false)}
             />
           ) : (
             <CartSearch
               {...(folio !== undefined && { folio })}
+              {...(charge === true && { charge })}
+              onFolioLoaded={alCargarFolio}
               {...(onFolioClosed !== undefined && { onFolioClosed })}
             />
           )}
@@ -140,10 +219,7 @@ export function SaleScreen({ session, folio, onFolioClosed }: SaleScreenProps) {
               // Y mientras un escaneo siga agregándose (2026-11-16): el cobro
               // desmonta el buscador y la venta saldría sin ese producto.
               disabled={lines.length === 0 || escaneosPendientes > 0}
-              onClick={() => {
-                setUltima(null);
-                setCobrando(true);
-              }}
+              onClick={abrirCobro}
             >
               {t("pos.checkout.charge")}
             </Button>

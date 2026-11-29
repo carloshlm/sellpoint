@@ -138,6 +138,10 @@
     "channelRef": "Order number",
     "channelRefHint": "The one the app gives you. It prints on the ticket."
   },
+  "sale": {
+    "back": "Go back",
+    "backTo": "Back to {{label}}"
+  },
   "history": {
     "all": "All",
     "barcode": "Barcode",

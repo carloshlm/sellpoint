@@ -1,9 +1,29 @@
 import { type Currency, formatMoney, formatQuantity } from "@sellpoint/shared";
+import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
+import type { QuoteForSale } from "@/lib/pos/api";
 import { useQuoteForSale } from "@/lib/pos/hooks";
+import { loadableLines, loadQuoteIntoCart, loadsCompletely } from "@/lib/pos/load-quote";
 import { useAuthStore } from "@/stores/auth.store";
 import { useCartStore } from "@/stores/cart.store";
+
+/** Cómo se volcó la cotización: sola (cobro directo) o con «Cargar al carrito». */
+export type QuoteLoadedHow = "direct" | "manual";
+
+interface QuoteLoadPanelProps {
+  folio: string;
+  /** Se avisa al cerrar, cargada o no. */
+  onClose: () => void;
+  /**
+   * Cobro directo (2026-11-28): si al llegar la cotización el carrito está
+   * vacío y la cotización pasa entera, se vuelca sola sin pintar la
+   * confirmación. Si no, la confirmación de siempre.
+   */
+  direct?: boolean;
+  /** Se avisa al volcarla al carrito, antes de cerrar. */
+  onLoaded?: (quote: QuoteForSale, how: QuoteLoadedHow) => void;
+}
 
 /**
  * F4-QUOTE-04 — cargar una cotización en la venta.
@@ -22,16 +42,39 @@ import { useCartStore } from "@/stores/cart.store";
  * Volcarlo al carrito sin mostrar nada haría que el cajero descubriera las dos
  * cosas en el total, con el cliente enfrente y el papel viejo en la mano. Acá
  * se ven ANTES, línea por línea, y quien atiende puede explicarlas.
+ *
+ * ── Cuándo NO hay confirmación: el cobro directo (2026-11-28) ───────────
+ *
+ * Un enlace puede pedir cobrar directo (`direct`): la cuenta de una mesa ya se
+ * revisó en la mesa. Aun así, solo se salta cuando no hay nada que explicar:
+ * el carrito está vacío (no se mezcla con otra venta) y cada renglón se vende
+ * y alcanza. Si no, o si la cotización ya no se puede cobrar, la caja muestra
+ * esta confirmación o su mensaje, como siempre.
  */
-export function QuoteLoadPanel({ folio, onClose }: { folio: string; onClose: () => void }) {
+export function QuoteLoadPanel({ folio, onClose, direct = false, onLoaded }: QuoteLoadPanelProps) {
   const { t } = useTranslation();
   const locale = useAuthStore((s) => s.user?.locale ?? "es");
   const currency = (useAuthStore((s) => s.user?.tenant.currency) ?? "MXN") as Currency;
-  const agregar = useCartStore((s) => s.add);
-  const setQuoteId = useCartStore((s) => s.setQuoteId);
-  const setChannel = useCartStore((s) => s.setChannel);
+  // Mientras sea `true`, el panel todavía no decide si se vuelca solo. Se
+  // decide una vez, con la respuesta fresca del servidor.
+  const [directo, setDirecto] = useState(direct);
 
-  const { data, isPending, error } = useQuoteForSale(folio);
+  const { data, isPending, isFetching, error } = useQuoteForSale(folio);
+
+  useEffect(() => {
+    // Con la respuesta del servidor y no con una guardada de antes: una
+    // cotización que se cobró en otra caja ya no se puede volcar.
+    if (!directo || data === undefined || isFetching || error !== null) {
+      return;
+    }
+    if (useCartStore.getState().lines.length === 0 && loadsCompletely(data)) {
+      loadQuoteIntoCart(data);
+      onLoaded?.(data, "direct");
+      onClose();
+      return;
+    }
+    setDirecto(false);
+  }, [directo, data, isFetching, error, onLoaded, onClose]);
 
   if (isPending) {
     return <p role="status">{t("common.form.loading")}</p>;
@@ -51,7 +94,12 @@ export function QuoteLoadPanel({ folio, onClose }: { folio: string; onClose: () 
     );
   }
 
-  const cargables = data.lines.filter((l) => !l.unavailable && l.item !== null);
+  // Decidiendo si se vuelca sola: la confirmación no se asoma ni un instante.
+  if (directo) {
+    return <p role="status">{t("common.form.loading")}</p>;
+  }
+
+  const cargables = loadableLines(data);
 
   return (
     <section
@@ -114,21 +162,8 @@ export function QuoteLoadPanel({ folio, onClose }: { folio: string; onClose: () 
           // una cotización vieja cuyo catálogo entero cambió.
           disabled={cargables.length === 0}
           onClick={() => {
-            for (const linea of cargables) {
-              if (linea.item === null) {
-                continue;
-              }
-              agregar(linea.item, {
-                ...(linea.presentationId !== null && { presentationId: linea.presentationId }),
-                quantity: linea.quantity,
-              });
-            }
-            // El vínculo con el folio viaja al cobro: es lo que marca la
-            // cotización como `loaded` y deja rastro de dónde salió la venta.
-            setQuoteId(data.id);
-            // F10-CHANNEL-09: la cuenta trae su canal («En mesa»): el cobro lo
-            // deja elegido. Sin canal, el cobro propone el por omisión.
-            setChannel(data.channel?.id ?? null);
+            loadQuoteIntoCart(data);
+            onLoaded?.(data, "manual");
             onClose();
           }}
         >

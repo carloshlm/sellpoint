@@ -41,6 +41,9 @@ vi.mock("../lib/pos/api", () => ({
   listQuotes: vi.fn(),
   cancelQuote: vi.fn(),
   getQuoteForSale: vi.fn(),
+  // El cobro pide los canales del negocio (F10-CHANNEL-09): sin canales, el
+  // cobro de siempre.
+  listSaleChannels: vi.fn().mockResolvedValue([]),
   // «Abrir turno» y el armador piden SU lista de sucursales (F10-MANFIX-08).
   listPosWarehouses: vi.fn(),
   listQuoteWarehouses: vi.fn(),
@@ -909,6 +912,308 @@ describe("el folio que llega en la dirección (F9-RESTO-26)", () => {
     const router = await renderRuta("/pos", ["pos:sell"]);
 
     expect(router.buildLocation(posFolioLink("COT-000123")).href).toBe("/pos?folio=COT-000123");
+  });
+});
+
+/**
+ * El cobro directo (2026-11-28, pedido de Carlos): «si viene del módulo de
+ * restaurante debería ir directo al cobro». La caja no sabe quién la llama:
+ * el enlace pide el comportamiento por la dirección (`charge`, `back`,
+ * `backLabel`). Con el carrito vacío y una cotización que se carga completa,
+ * la caja la vuelca sola y abre el cobro; en cualquier otro caso, el panel de
+ * siempre. Cobrada la venta, «Volver a {{backLabel}}» regresa a quien llamó.
+ */
+describe("el cobro directo desde un enlace (charge)", () => {
+  const DIRECTO = "/pos?folio=COT-000123&charge=1";
+  const CON_REGRESO = `${DIRECTO}&back=${encodeURIComponent("/restaurant/orders/o-1")}&backLabel=${encodeURIComponent("Mesa 2")}`;
+
+  const venta = (): posApi.Sale => ({
+    id: "sale-1",
+    folio: "VTA-000007",
+    barcode: null,
+    warehouseId: "w1",
+    status: "completed",
+    paymentMethod: "card",
+    cashReceived: null,
+    subtotal: "30.00",
+    discount: "0.00",
+    total: "30.00",
+    createdAt: "2026-11-28T16:00:00.000Z",
+    items: [],
+    annotations: [],
+  });
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    useCartStore.getState().clear();
+    mocked.listPosWarehouses.mockResolvedValue([{ id: "w1", name: "Almacén Centro" }]);
+    mocked.listSaleChannels.mockResolvedValue([]);
+    mocked.printTicket.mockResolvedValue(undefined);
+    mocked.createSale.mockResolvedValue(venta());
+    mocked.getSessionTotals.mockResolvedValue({
+      totals: [],
+      cashExpenses: { total: "0", count: 0, items: [] },
+      openingCash: "0",
+      expectedCash: "0",
+    });
+  });
+
+  /** Cobra con tarjeta lo que haya en el carrito y espera el aviso verde. */
+  async function cobrarConTarjeta() {
+    const cobro = within(await screen.findByTestId("checkout-panel"));
+    await userEvent.click(cobro.getByRole("button", { name: "Tarjeta" }));
+    await userEvent.click(cobro.getByRole("button", { name: "Cobrar" }));
+    return screen.findByTestId("sale-done");
+  }
+
+  it("con el carrito vacío carga la cotización sola y abre el cobro, sin el panel", async () => {
+    mocked.getSession.mockResolvedValue({ session: sesion() });
+    mocked.getQuoteForSale.mockResolvedValue(paraVender({ folio: "COT-000123" }));
+
+    const router = await renderRuta(DIRECTO, ["pos:sell"]);
+
+    expect(await screen.findByRole("dialog", { name: "Cobrar" })).toBeInTheDocument();
+    expect(screen.queryByTestId("quote-load-panel")).not.toBeInTheDocument();
+    expect(mocked.getQuoteForSale).toHaveBeenCalledWith("COT-000123");
+    // El mismo volcado que «Cargar al carrito»: las líneas y el vínculo.
+    expect(useCartStore.getState().lines).toHaveLength(1);
+    expect(useCartStore.getState().lines[0]?.quantity).toBe("2");
+    expect(useCartStore.getState().quoteId).toBe("quote-1");
+    // `charge` sale de la dirección junto con el folio: recargar no vuelve a
+    // disparar el cobro.
+    await waitFor(() => expect(router.state.location.search).toEqual({}));
+  });
+
+  it("si el carrito ya tiene renglones, no mezcla: muestra el panel de siempre", async () => {
+    mocked.getSession.mockResolvedValue({ session: sesion() });
+    mocked.getQuoteForSale.mockResolvedValue(paraVender({ folio: "COT-000123" }));
+    // El carrito que ya estaba armado en este turno, de esta cuenta.
+    useAuthStore.getState().setAuth("jwt", demoUser(["pos:sell"]));
+    const user = useAuthStore.getState().user as AuthUser;
+    useCartStore.getState().claim(`${user.tenant.id}:${user.id}`, "s1");
+    useCartStore.getState().add({ ...AGUA, id: "prod-otro", sku: "OTRO", name: "Otro" });
+
+    await renderRuta(DIRECTO, ["pos:sell"]);
+
+    expect(await screen.findByTestId("quote-load-panel")).toBeInTheDocument();
+    expect(screen.queryByRole("dialog", { name: "Cobrar" })).not.toBeInTheDocument();
+    expect(useCartStore.getState().lines).toHaveLength(1);
+    expect(useCartStore.getState().quoteId).toBeNull();
+  });
+
+  it("una cotización que ya no se puede cobrar muestra su mensaje de siempre y no abre el cobro", async () => {
+    mocked.getSession.mockResolvedValue({ session: sesion() });
+    mocked.getQuoteForSale.mockRejectedValue({
+      statusCode: 409,
+      message: "Esa cotización ya se usó o se canceló.",
+      error: "Conflict",
+      code: "pos.quote_not_open",
+    });
+
+    await renderRuta(DIRECTO, ["pos:sell"]);
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Esa cotización ya se usó o se canceló.",
+    );
+    expect(screen.queryByRole("dialog", { name: "Cobrar" })).not.toBeInTheDocument();
+    expect(useCartStore.getState().lines).toHaveLength(0);
+  });
+
+  it.each([
+    ["un renglón que ya no se vende", { unitPrice: null, unavailable: true, item: null }],
+    ["un renglón que no alcanza", { shortfall: "2" }],
+  ])("con %s muestra el panel de siempre y no carga nada", async (_caso, cambio) => {
+    mocked.getSession.mockResolvedValue({ session: sesion() });
+    const quote = paraVender({ folio: "COT-000123" });
+    quote.lines[0] = { ...(quote.lines[0] as posApi.QuoteForSaleLine), ...cambio };
+    mocked.getQuoteForSale.mockResolvedValue(quote);
+
+    await renderRuta(DIRECTO, ["pos:sell"]);
+
+    expect(await screen.findByTestId("quote-load-panel")).toBeInTheDocument();
+    expect(within(screen.getByTestId("quote-line-1")).getByRole("alert")).toBeInTheDocument();
+    expect(screen.queryByRole("dialog", { name: "Cobrar" })).not.toBeInTheDocument();
+    expect(useCartStore.getState().lines).toHaveLength(0);
+  });
+
+  it("sin turno, pide abrirlo y al abrirlo sigue con el cobro directo", async () => {
+    mocked.getSession.mockResolvedValueOnce({ session: null });
+    mocked.openSession.mockResolvedValue(sesion());
+    mocked.getSession.mockResolvedValue({ session: sesion() });
+    mocked.getQuoteForSale.mockResolvedValue(paraVender({ folio: "COT-000123" }));
+
+    await renderRuta(DIRECTO, ["pos:sell"]);
+
+    expect(await screen.findByTestId("open-session")).toHaveTextContent(
+      "Al abrir tu turno se abre la cotización COT-000123 para cobrarla.",
+    );
+    expect(mocked.getQuoteForSale).not.toHaveBeenCalled();
+
+    await userEvent.click(screen.getByRole("button", { name: "Abrir turno" }));
+
+    expect(await screen.findByRole("dialog", { name: "Cobrar" })).toBeInTheDocument();
+    expect(screen.queryByTestId("quote-load-panel")).not.toBeInTheDocument();
+    expect(useCartStore.getState().quoteId).toBe("quote-1");
+  });
+
+  it("si la cajera cancela el cobro, la cuenta queda en el carrito y el panel no se reabre", async () => {
+    mocked.getSession.mockResolvedValue({ session: sesion() });
+    mocked.getQuoteForSale.mockResolvedValue(paraVender({ folio: "COT-000123" }));
+
+    await renderRuta(DIRECTO, ["pos:sell"]);
+    const cobro = within(await screen.findByTestId("checkout-panel"));
+    await userEvent.click(cobro.getByRole("button", { name: "Cancelar" }));
+
+    expect(await screen.findByLabelText("Buscar")).toBeInTheDocument();
+    expect(screen.queryByTestId("checkout-panel")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("quote-load-panel")).not.toBeInTheDocument();
+    expect(useCartStore.getState().lines).toHaveLength(1);
+    expect(useCartStore.getState().quoteId).toBe("quote-1");
+  });
+
+  it("cobrada la venta, «Volver a Mesa 2» regresa a la dirección que pidió el enlace", async () => {
+    mocked.getSession.mockResolvedValue({ session: sesion() });
+    mocked.getQuoteForSale.mockResolvedValue(paraVender({ folio: "COT-000123" }));
+    // La dirección tal como la arma `posFolioLink`: la ida y la vuelta.
+    const enlace = createRouter({ routeTree, history: createMemoryHistory() }).buildLocation(
+      posFolioLink("COT-000123", {
+        charge: true,
+        back: "/restaurant/orders/o-1",
+        backLabel: "Mesa 2",
+      }),
+    ).href;
+
+    await renderRuta(enlace, ["pos:sell"]);
+    const aviso = await cobrarConTarjeta();
+
+    expect(mocked.createSale.mock.calls[0]?.[0]).toMatchObject({ quoteId: "quote-1" });
+    expect(aviso).toHaveTextContent("Venta VTA-000007 cobrada.");
+    expect(within(aviso).getByRole("link", { name: "Volver a Mesa 2" })).toHaveAttribute(
+      "href",
+      "/restaurant/orders/o-1",
+    );
+  });
+
+  it("si la venta no cobra la cotización del enlace, no hay «Volver»", async () => {
+    mocked.getSession.mockResolvedValue({ session: sesion() });
+    mocked.getQuoteForSale.mockResolvedValue(paraVender({ folio: "COT-000123" }));
+    mocked.lookup.mockResolvedValue({ warehouseId: "w1", exact: true, items: [AGUA] });
+
+    await renderRuta(CON_REGRESO, ["pos:sell"]);
+    // La cajera cancela el cobro, vacía el carrito y cobra otra cosa.
+    const cobro = within(await screen.findByTestId("checkout-panel"));
+    await userEvent.click(cobro.getByRole("button", { name: "Cancelar" }));
+    await userEvent.click(screen.getByRole("button", { name: "Vaciar carrito" }));
+    await userEvent.click(
+      within(screen.getByRole("alertdialog")).getByRole("button", { name: "Vaciar" }),
+    );
+    await userEvent.type(screen.getByLabelText("Buscar"), "AGUA");
+    await waitFor(() => expect(useCartStore.getState().lines).toHaveLength(1));
+    await userEvent.click(screen.getByRole("button", { name: "Cobrar" }));
+    const aviso = await cobrarConTarjeta();
+
+    expect(mocked.createSale.mock.calls[0]?.[0]).not.toHaveProperty("quoteId");
+    expect(within(aviso).queryByRole("link", { name: /Volver/ })).not.toBeInTheDocument();
+  });
+
+  it("sin etiqueta, el botón dice solo «Volver»", async () => {
+    mocked.getSession.mockResolvedValue({ session: sesion() });
+    mocked.getQuoteForSale.mockResolvedValue(paraVender({ folio: "COT-000123" }));
+
+    await renderRuta(`${DIRECTO}&back=${encodeURIComponent("/restaurant/orders/o-1")}`, [
+      "pos:sell",
+    ]);
+    const aviso = await cobrarConTarjeta();
+
+    expect(within(aviso).getByRole("link", { name: "Volver" })).toHaveAttribute(
+      "href",
+      "/restaurant/orders/o-1",
+    );
+  });
+
+  it("«Volver» se limpia al empezar otra venta", async () => {
+    mocked.getSession.mockResolvedValue({ session: sesion() });
+    mocked.getQuoteForSale.mockResolvedValue(paraVender({ folio: "COT-000123" }));
+    mocked.lookup.mockResolvedValue({
+      warehouseId: "w1",
+      exact: true,
+      items: [AGUA],
+    });
+
+    await renderRuta(CON_REGRESO, ["pos:sell"]);
+    const aviso = await cobrarConTarjeta();
+    expect(within(aviso).getByRole("link", { name: "Volver a Mesa 2" })).toBeInTheDocument();
+
+    await userEvent.type(screen.getByLabelText("Buscar"), "AGUA");
+
+    await waitFor(() => expect(useCartStore.getState().lines).toHaveLength(1));
+    expect(screen.queryByRole("link", { name: "Volver a Mesa 2" })).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ["https://evil.test/robar"],
+    ["//evil.test"],
+    ["/\\evil.test"],
+    ["/ok\t/evil"],
+    ["javascript:alert(1)"],
+    [`/${"x".repeat(200)}`],
+  ])("un regreso que no es una ruta interna (%s) se descarta", async (back) => {
+    mocked.getSession.mockResolvedValue({ session: sesion() });
+    mocked.getQuoteForSale.mockResolvedValue(paraVender({ folio: "COT-000123" }));
+
+    await renderRuta(`${DIRECTO}&back=${encodeURIComponent(back)}&backLabel=Mesa%202`, [
+      "pos:sell",
+    ]);
+    const aviso = await cobrarConTarjeta();
+
+    expect(aviso).toHaveTextContent("Venta VTA-000007 cobrada.");
+    expect(within(aviso).queryByRole("link", { name: /Volver/ })).not.toBeInTheDocument();
+  });
+
+  it("una etiqueta de más de 40 caracteres se descarta y el botón dice «Volver»", async () => {
+    mocked.getSession.mockResolvedValue({ session: sesion() });
+    mocked.getQuoteForSale.mockResolvedValue(paraVender({ folio: "COT-000123" }));
+
+    await renderRuta(
+      `${DIRECTO}&back=${encodeURIComponent("/restaurant/orders/o-1")}&backLabel=${"M".repeat(41)}`,
+      ["pos:sell"],
+    );
+    const aviso = await cobrarConTarjeta();
+
+    expect(within(aviso).getByRole("link", { name: "Volver" })).toBeInTheDocument();
+  });
+
+  it("sin charge, el regreso no abre el cobro: el panel de siempre", async () => {
+    mocked.getSession.mockResolvedValue({ session: sesion() });
+    mocked.getQuoteForSale.mockResolvedValue(paraVender({ folio: "COT-000123" }));
+
+    await renderRuta(
+      `/pos?folio=COT-000123&back=${encodeURIComponent("/restaurant/orders/o-1")}&backLabel=Mesa%202`,
+      ["pos:sell"],
+    );
+
+    expect(await screen.findByTestId("quote-load-panel")).toBeInTheDocument();
+    expect(screen.queryByRole("dialog", { name: "Cobrar" })).not.toBeInTheDocument();
+    expect(useCartStore.getState().lines).toHaveLength(0);
+  });
+
+  it("posFolioLink con opciones arma charge, back y backLabel; sin ellas, la dirección de siempre", async () => {
+    mocked.getSession.mockResolvedValue({ session: sesion() });
+    const router = await renderRuta("/pos", ["pos:sell"]);
+
+    const href = router.buildLocation(
+      posFolioLink("COT-000009", {
+        charge: true,
+        back: "/restaurant/orders/o-1",
+        backLabel: "Mesa 2",
+      }),
+    ).href;
+
+    expect(href).toBe(
+      "/pos?folio=COT-000009&charge=true&back=%2Frestaurant%2Forders%2Fo-1&backLabel=Mesa+2",
+    );
+    expect(router.buildLocation(posFolioLink("COT-000009")).href).toBe("/pos?folio=COT-000009");
+    expect(router.buildLocation(posFolioLink("COT-000009", {})).href).toBe("/pos?folio=COT-000009");
   });
 });
 
