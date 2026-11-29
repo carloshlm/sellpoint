@@ -296,7 +296,7 @@ describe("TablesService (F9-RESTO-06)", () => {
       openedAt: "2026-11-28T19:30:00.000Z",
       estimatedTotal: "345.50",
     };
-    ocupacion.ocupadas.set(ocupada.id, { state: "occupied", order: cuenta });
+    ocupacion.ocupadas.set(ocupada.id, { state: "occupied", order: cuenta, joinedTo: null });
 
     const salon = await service.list(duena, TODAS, { warehouseId: centro, active: true });
 
@@ -318,6 +318,7 @@ describe("TablesService (F9-RESTO-06)", () => {
         openedAt: "2026-11-28T19:30:00.000Z",
         estimatedTotal: "120.00",
       },
+      joinedTo: null,
     });
 
     await expect(editar(duena, TODAS, mesa.id, { isActive: false })).rejects.toMatchObject({

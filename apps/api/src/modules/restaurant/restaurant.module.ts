@@ -5,6 +5,7 @@ import { PosModule } from "../pos/pos.module";
 import { CheckTicketService } from "./check-ticket.service";
 import { ChecksController } from "./checks.controller";
 import { ChecksService } from "./checks.service";
+import { JoinTablesService } from "./join-tables.service";
 import { OrderLinesService } from "./order-lines.service";
 import { OrdersController } from "./orders.controller";
 import { OrdersService } from "./orders.service";
@@ -42,6 +43,8 @@ import { TablesService } from "./tables.service";
     OrderLinesService,
     ChecksService,
     CheckTicketService,
+    // F9-RESTO-36: unir y separar mesas.
+    JoinTablesService,
     // F9-RESTO-16: se registra en el punto de extensión de la venta (ley 31).
     RestaurantSaleHook,
   ],

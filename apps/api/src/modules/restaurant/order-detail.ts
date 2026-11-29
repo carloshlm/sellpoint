@@ -66,6 +66,38 @@ export async function bloquearCuenta(
 }
 
 /**
+ * F9-RESTO-36 — varias cuentas con `FOR UPDATE`, SIEMPRE en orden de id: dos
+ * meseros que unen A←B y B←A al mismo tiempo se forman en la misma cuenta en
+ * lugar de tomar una cada uno y esperarse (40P01). Las que no son del
+ * negocio no vuelven; el alcance lo revisa quien llama.
+ */
+export async function bloquearCuentas(
+  tx: Tx,
+  tenantId: string,
+  orderIds: readonly string[],
+): Promise<Map<string, CuentaBloqueada>> {
+  const filas = await tx.$queryRaw<FilaBloqueada[]>`
+    SELECT id, folio, status, warehouse_id, table_id, guests
+      FROM restaurant_orders
+     WHERE id = ANY(${[...orderIds]}::uuid[]) AND tenant_id = ${tenantId}::uuid
+     ORDER BY id
+       FOR UPDATE`;
+  return new Map(
+    filas.map((fila) => [
+      fila.id,
+      {
+        id: fila.id,
+        folio: fila.folio,
+        status: fila.status,
+        warehouseId: fila.warehouse_id,
+        tableId: fila.table_id,
+        guests: Number(fila.guests),
+      },
+    ]),
+  );
+}
+
+/**
  * ── El orden de los candados: primero la cotización, después la cuenta ──
  *
  * La venta toma la cotización que cobra (`updateMany … status = 'open'` del
@@ -134,6 +166,8 @@ const SELECT_DETALLE = {
   canceledAt: true,
   cancelReason: true,
   table: { select: { id: true, name: true } },
+  // F9-RESTO-36 — «Mesa 2 + Mesa 3», en orden de nombre.
+  joinedTables: { select: { id: true, name: true }, orderBy: [{ name: "asc" }, { id: "asc" }] },
   opener: { select: { firstName: true, lastName: true } },
   lines: {
     orderBy: { lineNo: "asc" },
@@ -271,7 +305,9 @@ function toDetail(
     status: fila.status as RestaurantOrderStatus,
     warehouseId: fila.warehouseId,
     table: { id: fila.table.id, name: fila.table.name },
-    joinedTables: [],
+    // Un puntero a una cuenta que ya no está abierta no une nada (derivado).
+    joinedTables:
+      fila.status === "open" ? fila.joinedTables.map((m) => ({ id: m.id, name: m.name })) : [],
     guests: fila.guests,
     openedAt: fila.openedAt.toISOString(),
     openedByName: shortName(fila.opener),

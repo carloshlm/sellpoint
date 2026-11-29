@@ -14,6 +14,8 @@ import { ChecksService } from "./checks.service";
 import {
   type GuestsOrderDto,
   guestsOrderSchema,
+  type JoinTableDto,
+  joinTableSchema,
   type ListOrdersQuery,
   listOrdersQuerySchema,
   type MoveOrderDto,
@@ -29,17 +31,19 @@ import {
   type UpdateOrderLineDto,
   updateOrderLineSchema,
 } from "./dto/orders.dto";
+import { JoinTablesService } from "./join-tables.service";
 import { OrderLinesService } from "./order-lines.service";
 import { OrdersService } from "./orders.service";
 
 /**
- * F9-RESTO-09 a 15 y 35 — la cuenta abierta de una mesa y sus cuentas a pagar.
+ * F9-RESTO-09 a 15, 35 y 36 — la cuenta abierta de una mesa y sus cuentas a pagar.
  *
  * `@RequiresModule("restaurant")` a nivel de clase: sin el módulo responde
  * 402 también al leer (ley 5, invariante 8). Leer la cuenta es
  * `restaurant:read`; abrirla, pedir, corregir, cambiar las personas, cambiar
- * de mesa, cancelar y pedir la cuenta es `restaurant:attend`, que el Cajero
- * tiene (quien cobra es quien atiende, decisión 2 de Carlos). El interruptor apagado lo cuida el servicio al
+ * de mesa, unir y separar mesas, cancelar y pedir la cuenta es
+ * `restaurant:attend`, que el Cajero tiene (quien cobra es quien atiende,
+ * decisión 2 de Carlos). El interruptor apagado lo cuida el servicio al
  * ABRIR (409 `restaurant.not_enabled`).
  */
 @ApiTags("restaurant")
@@ -50,6 +54,7 @@ export class OrdersController {
     private readonly orders: OrdersService,
     private readonly lines: OrderLinesService,
     private readonly checks: ChecksService,
+    private readonly joins: JoinTablesService,
   ) {}
 
   @Get()
@@ -151,6 +156,36 @@ export class OrdersController {
     @Req() request: Request,
   ): Promise<RestaurantOrderDetail> {
     return this.orders.move(user, scope, id, dto, metaDe(request));
+  }
+
+  /**
+   * F9-RESTO-36 — unir otra mesa de la misma sucursal a esta cuenta. Si esa
+   * mesa tiene su propia cuenta (sin cuentas a pagar), se suma a esta.
+   */
+  @Post(":id/join")
+  @HttpCode(200)
+  @RequirePermissions("restaurant:attend")
+  join(
+    @UuidParam("id") id: string,
+    @Body(new ZodValidationPipe(joinTableSchema, "restaurant.invalid_body")) dto: JoinTableDto,
+    @CurrentUser() user: AuthUser,
+    @CurrentUserScope() scope: UserScope,
+    @Req() request: Request,
+  ): Promise<RestaurantOrderDetail> {
+    return this.joins.join(user, scope, id, dto, metaDe(request));
+  }
+
+  /** F9-RESTO-36 — separar una mesa unida: queda libre; lo pedido se queda en la cuenta. */
+  @Delete(":id/join/:tableId")
+  @RequirePermissions("restaurant:attend")
+  unjoin(
+    @UuidParam("id") id: string,
+    @UuidParam("tableId") tableId: string,
+    @CurrentUser() user: AuthUser,
+    @CurrentUserScope() scope: UserScope,
+    @Req() request: Request,
+  ): Promise<RestaurantOrderDetail> {
+    return this.joins.unjoin(user, scope, id, tableId, metaDe(request));
   }
 
   /** Cancelar la cuenta con su motivo: solo si nada se cobró; cancela sus cotizaciones pendientes. */

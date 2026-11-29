@@ -33,6 +33,12 @@
   "check_not_found": "Esa cuenta por cobrar no está en esta cuenta.",
   "check_already_charged": "Esa cuenta ya se cobró: no se puede rehacer. Si hace falta, anula la venta en caja.",
   "wrong_warehouse": "Esta cuenta es de la sucursal «{warehouse}»: cóbrala en una caja de esa sucursal.",
+  "table_already_joined": "Esa mesa ya es parte de esta cuenta.",
+  "table_joined": "La mesa ya está unida a la cuenta {folio}.",
+  "table_not_joined": "Esa mesa no está unida a esta cuenta.",
+  "join_has_checks": "La cuenta {folio} de esa mesa ya pidió la cuenta: cóbrala o rehaz su división antes de unirla.",
+  "too_many_guests": "Una cuenta es de {max} personas como mucho.",
+  "mergedInto": "Se unió a la cuenta {folio}",
   "saleAnnotation": {
     "table": "Mesa",
     "check": "Cuenta",

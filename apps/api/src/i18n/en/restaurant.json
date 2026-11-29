@@ -33,6 +33,12 @@
   "check_not_found": "That bill isn't on this tab.",
   "check_already_charged": "That bill has already been paid: it can't be redone. If needed, cancel the sale at the register.",
   "wrong_warehouse": "This bill belongs to the «{warehouse}» store: charge it at a register there.",
+  "table_already_joined": "That table is already part of this tab.",
+  "table_joined": "The table is already joined to tab {folio}.",
+  "table_not_joined": "That table isn't joined to this tab.",
+  "join_has_checks": "That table's tab {folio} already asked for the bill: charge it or undo its split before joining it.",
+  "too_many_guests": "A tab can have up to {max} guests.",
+  "mergedInto": "Joined to tab {folio}",
   "saleAnnotation": {
     "table": "Table",
     "check": "Bill",

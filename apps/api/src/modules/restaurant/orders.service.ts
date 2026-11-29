@@ -38,7 +38,8 @@ import {
   tomarCotizacionesLibres,
 } from "./order-detail";
 import { estimarCuentas } from "./order-estimate";
-import { enElAlcance } from "./scope";
+import { enElAlcance, sucursalEnElAlcance } from "./scope";
+import { bloquearMesa, type MesaBloqueada, mesaOcupadaPor, ocupanteDeLaMesa } from "./table-lock";
 
 type Tx = Prisma.TransactionClient;
 
@@ -60,6 +61,13 @@ type Tx = Prisma.TransactionClient;
  * recibe 409 `restaurant.table_busy` con el folio y el id de la cuenta que
  * ganó (para que la pantalla lo lleve a ella); su transacción se deshace
  * entera y el folio que tomó vuelve a la serie (sin huecos).
+ *
+ * F9-RESTO-36: antes de insertar, abrir toma la fila de la MESA (`FOR
+ * UPDATE`, `table-lock.ts`), así no se cruza con quien la une a otra cuenta
+ * en el mismo instante; las dos aperturas de la misma mesa se forman ahí, y
+ * el índice sigue decidiendo cuál inserta. Una mesa unida a una cuenta
+ * abierta responde el mismo 409 con el folio y el id de la PRINCIPAL; un
+ * puntero a una cuenta que ya no está abierta se limpia.
  *
  * El folio es de la serie `restaurant_order` (`CTA-` / `TAB-` según el
  * idioma de folios del negocio). Abrir no escribe inventario.
@@ -89,16 +97,17 @@ export class OrdersService {
   async open(user: AuthUser, scope: UserScope, dto: OpenOrderDto): Promise<RestaurantOrderDetail> {
     return this.prisma.withTenantContext(user.tenantId, async (tx) => {
       await assertEncendido(tx, user.tenantId);
-      const mesa = await tx.restaurantTable.findFirst({
-        where: { id: dto.tableId, tenantId: user.tenantId, ...enElAlcance(scope) },
-        select: { id: true, warehouseId: true, isActive: true },
-      });
-      if (mesa === null) {
+      // F9-RESTO-36: la mesa con su candado ANTES de insertar, para no cruzarse
+      // con quien la une a otra cuenta en el mismo instante: el que llega
+      // segundo lee lo que dejó el primero.
+      const mesa = await bloquearMesa(tx, user.tenantId, dto.tableId);
+      if (mesa === null || !sucursalEnElAlcance(scope, mesa.warehouseId)) {
         throw new NotFoundException({ message: "restaurant.table_not_found" });
       }
       if (!mesa.isActive) {
         throw new UnprocessableEntityException({ message: "restaurant.table_inactive" });
       }
+      await liberarPunteroViejo(tx, user.tenantId, mesa);
 
       const folio = await nextFolio(tx, user.tenantId, "restaurant_order");
       const [creada] = await tx.$queryRaw<{ id: string }[]>`
@@ -231,11 +240,10 @@ export class OrdersService {
         const cuenta = await bloquearCuenta(tx, user.tenantId, scope, id);
         assertAbierta(cuenta);
         if (dto.tableId !== cuenta.tableId) {
-          const destino = await tx.restaurantTable.findFirst({
-            where: { id: dto.tableId, tenantId: user.tenantId, ...enElAlcance(scope) },
-            select: { id: true, warehouseId: true, isActive: true },
-          });
-          if (destino === null) {
+          // La cuenta y después la mesa destino (el orden del módulo,
+          // `table-lock.ts`): quien la abra o la una al mismo tiempo se forma.
+          const destino = await bloquearMesa(tx, user.tenantId, dto.tableId);
+          if (destino === null || !sucursalEnElAlcance(scope, destino.warehouseId)) {
             throw new NotFoundException({ message: "restaurant.table_not_found" });
           }
           if (destino.warehouseId !== cuenta.warehouseId) {
@@ -244,12 +252,16 @@ export class OrdersService {
           if (!destino.isActive) {
             throw new UnprocessableEntityException({ message: "restaurant.table_inactive" });
           }
-          const ocupada = await tx.restaurantOrder.findFirst({
-            where: { tenantId: user.tenantId, tableId: destino.id, status: "open" },
-            select: { id: true },
-          });
-          if (ocupada !== null) {
-            throw await mesaOcupada(tx, user.tenantId, destino.id);
+          // F9-RESTO-36: una mesa ya unida a ESTA cuenta no es otro lugar al que
+          // mudarse; separarla primero.
+          if (destino.joinedToOrderId === cuenta.id) {
+            throw new UnprocessableEntityException({ message: "restaurant.table_already_joined" });
+          }
+          // Ocupada por su propia cuenta o unida a otra cuenta abierta: 409 con
+          // la que la ocupa (la principal, si está unida).
+          const ocupante = await ocupanteDeLaMesa(tx, user.tenantId, destino.id);
+          if (ocupante !== null) {
+            throw mesaOcupadaPor("restaurant.table_busy", ocupante);
           }
           await tx.restaurantOrder.update({
             where: { id: cuenta.id },
@@ -500,22 +512,35 @@ async function assertEncendido(tx: Tx, tenantId: string): Promise<void> {
 }
 
 /**
- * El 409 de una mesa que ya tiene su cuenta abierta, con el folio (para el
- * texto) y el id (para que la pantalla lleve a esa cuenta).
+ * El 409 de una mesa que ya tiene su cuenta abierta (o que está unida a una
+ * cuenta abierta, F9-RESTO-36: la principal), con el folio (para el texto) y
+ * el id (para que la pantalla lleve a esa cuenta).
  */
 export async function mesaOcupada(
   tx: Tx,
   tenantId: string,
   tableId: string,
 ): Promise<ConflictException> {
-  const ocupante = await tx.restaurantOrder.findFirst({
-    where: { tenantId, tableId, status: "open" },
-    select: { id: true, folio: true },
+  return mesaOcupadaPor("restaurant.table_busy", await ocupanteDeLaMesa(tx, tenantId, tableId));
+}
+
+/**
+ * F9-RESTO-36 — abrir una mesa unida. Unida a una cuenta ABIERTA → 409
+ * `restaurant.table_busy` con la principal (la pantalla lleva a ella). Si su
+ * puntero apunta a una cuenta que ya se cerró o canceló, no ocupaba nada: se
+ * limpia aquí, donde estorbaría.
+ */
+async function liberarPunteroViejo(tx: Tx, tenantId: string, mesa: MesaBloqueada): Promise<void> {
+  if (mesa.joinedToOrderId === null) return;
+  const principal = await tx.restaurantOrder.findFirst({
+    where: { id: mesa.joinedToOrderId, tenantId },
+    select: { id: true, folio: true, status: true },
   });
-  return new ConflictException({
-    message: "restaurant.table_busy",
-    args: { folio: ocupante?.folio ?? "" },
-    folio: ocupante?.folio ?? null,
-    orderId: ocupante?.id ?? null,
+  if (principal?.status === "open") {
+    throw mesaOcupadaPor("restaurant.table_busy", principal);
+  }
+  await tx.restaurantTable.update({
+    where: { id: mesa.id },
+    data: { joinedToOrderId: null },
   });
 }

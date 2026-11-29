@@ -218,12 +218,12 @@ describe("OrdersService: abrir y leer la cuenta (F9-RESTO-09)", () => {
     });
 
     /**
-     * La carrera de verdad. Una transacción aparte toma el candado de la
-     * serie `restaurant_order` y lo sostiene: las dos aperturas ya revisaron
-     * la mesa y esperan su folio, las dos convencidas de que la mesa está
-     * libre. Al soltarlo, la primera inserta; la segunda choca con el índice
-     * único parcial y recibe el 409. Una lectura previa no las separaría: la
-     * segunda llegaría al INSERT y rebotaría con un error de la base.
+     * La carrera de verdad. Una transacción aparte toma la fila de la mesa y
+     * la sostiene: las dos aperturas se forman detrás de ella (F9-RESTO-36:
+     * abrir toma la mesa antes de insertar, para no cruzarse con quien la
+     * une). Al soltarla, la primera inserta; la segunda toma la mesa después,
+     * pide su folio y choca con el índice único parcial: 409, y su folio
+     * vuelve a la serie. La que pierde nunca llega a un error de la base.
      */
     it("dos aperturas simultáneas de la misma mesa: una gana y la otra recibe 409 (lo decide el índice)", async () => {
       const salon = await negocioConSalon(prisma);
@@ -234,15 +234,22 @@ describe("OrdersService: abrir y leer la cuenta (F9-RESTO-09)", () => {
       const sostenido = new Promise<void>((resolve) => {
         soltar = resolve;
       });
+      let avisar: (pid: number) => void = () => undefined;
+      const tomado = new Promise<number>((resolve) => {
+        avisar = resolve;
+      });
       const candado = prisma
         .withTenantContext(salon.tenantId, async (tx) => {
-          await tx.$queryRaw`
-            SELECT 1 FROM tenant_sequences
-             WHERE tenant_id = ${salon.tenantId}::uuid AND key = 'restaurant_order'
+          const [fila] = await tx.$queryRaw<{ pid: number }[]>`
+            SELECT pg_backend_pid() AS pid
+              FROM restaurant_tables
+             WHERE id = ${salon.mesas[0]}::uuid
                FOR UPDATE`;
+          avisar(Number(fila?.pid));
           await sostenido;
         })
         .catch(() => undefined);
+      const pid = await tomado;
 
       const intentos = [abrir(salon, salon.mesas[0]), abrir(salon, salon.mesas[0])].map((p) =>
         p.then(
@@ -250,7 +257,7 @@ describe("OrdersService: abrir y leer la cuenta (F9-RESTO-09)", () => {
           (error: unknown) => ({ ok: false as const, error }),
         ),
       );
-      await esperarBloqueadas(prisma, 2);
+      await esperarEnFila(prisma, pid, 2);
       soltar();
       await candado;
       const resultados = await Promise.all(intentos);
@@ -754,20 +761,25 @@ describe("OrdersService: abrir y leer la cuenta (F9-RESTO-09)", () => {
 });
 
 /**
- * Espera a que `cuantas` transacciones estén detenidas en un candado de la
- * serie de folios: así la prueba sabe que las dos aperturas ya pasaron sus
- * revisiones y están en la misma línea de salida.
+ * Espera a que `cuantos` procesos estén formados detrás del candado del
+ * proceso `pid`, directa o indirectamente (el segundo que pide la misma fila
+ * espera al primero): así la prueba sabe que las dos aperturas ya están en la
+ * misma línea de salida.
  */
-async function esperarBloqueadas(prisma: PrismaService, cuantas: number): Promise<void> {
+async function esperarEnFila(prisma: PrismaService, pid: number, cuantos: number): Promise<void> {
   for (let intento = 0; intento < 100; intento++) {
-    const [fila] = await prisma.$queryRaw<{ n: bigint }[]>`
-      SELECT count(*) AS n
-        FROM pg_stat_activity
-       WHERE datname = current_database()
-         AND wait_event_type = 'Lock'
-         AND query ILIKE '%tenant_sequences%'`;
-    if (Number(fila?.n ?? 0) >= cuantas) return;
+    const [fila] = await prisma.$queryRaw<{ n: number }[]>`
+      WITH RECURSIVE fila (pid) AS (
+        SELECT a.pid FROM pg_stat_activity a
+         WHERE a.datname = current_database() AND ${pid}::int = ANY (pg_blocking_pids(a.pid))
+        UNION
+        SELECT a.pid FROM pg_stat_activity a
+          JOIN fila f ON f.pid = ANY (pg_blocking_pids(a.pid))
+         WHERE a.datname = current_database()
+      )
+      SELECT count(*)::int AS n FROM fila`;
+    if ((fila?.n ?? 0) >= cuantos) return;
     await new Promise((resolve) => setTimeout(resolve, 50));
   }
-  throw new Error(`No se juntaron ${cuantas} aperturas en el candado de la serie`);
+  throw new Error(`No se formaron ${cuantos} aperturas detrás del candado de la mesa`);
 }

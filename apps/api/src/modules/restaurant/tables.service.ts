@@ -69,6 +69,7 @@ const ORDEN_DEL_SALON = [
  * 3. **Una mesa ocupada no se desactiva ni se borra** → 409; **una con
  *    historial de cuentas no se borra: se desactiva**. Las dos preguntas las
  *    contesta `TableOccupancyService`, la costura con las cuentas abiertas.
+ *    Una mesa unida a una cuenta abierta (F9-RESTO-36) también está ocupada.
  *
  * El interruptor «Usar mesas y cuentas» (F9-RESTO-32) NO cierra estas rutas:
  * es configuración, y el negocio puede preparar su salón antes de encenderlo
@@ -304,6 +305,6 @@ export function toRestaurantTable(
     isActive: fila.isActive,
     state: ocupacion?.state ?? "free",
     order: ocupacion?.order ?? null,
-    joinedTo: null,
+    joinedTo: ocupacion?.joinedTo ?? null,
   };
 }

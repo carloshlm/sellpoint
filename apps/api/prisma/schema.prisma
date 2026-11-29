@@ -2390,28 +2390,34 @@ model SaleChannel {
 /// `20261128140000_f9_resto_tables`, con el CHECK de `seats` entre 1 y 30).
 /// Una mesa con cuentas no se borra: se desactiva.
 model RestaurantTable {
-  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  tenantId    String   @map("tenant_id") @db.Uuid
-  warehouseId String   @map("warehouse_id") @db.Uuid
-  name        String   @db.VarChar(40)
-  seats       Int      @db.SmallInt
-  sortOrder   Int      @default(0) @map("sort_order")
-  isActive    Boolean  @default(true) @map("is_active")
-  createdBy   String?  @map("created_by") @db.Uuid
-  updatedBy   String?  @map("updated_by") @db.Uuid
-  createdAt   DateTime @default(dbgenerated("transaction_timestamp()")) @map("created_at") @db.Timestamptz(6)
-  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+  id              String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId        String   @map("tenant_id") @db.Uuid
+  warehouseId     String   @map("warehouse_id") @db.Uuid
+  name            String   @db.VarChar(40)
+  seats           Int      @db.SmallInt
+  sortOrder       Int      @default(0) @map("sort_order")
+  isActive        Boolean  @default(true) @map("is_active")
+  joinedToOrderId String?  @map("joined_to_order_id") @db.Uuid
+  createdBy       String?  @map("created_by") @db.Uuid
+  updatedBy       String?  @map("updated_by") @db.Uuid
+  createdAt       DateTime @default(dbgenerated("transaction_timestamp()")) @map("created_at") @db.Timestamptz(6)
+  updatedAt       DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
 
   tenant    Tenant            @relation(fields: [tenantId], references: [id])
   warehouse Warehouse         @relation(fields: [warehouseId], references: [id])
   creator   User?             @relation("RestaurantTableCreatedBy", fields: [createdBy], references: [id], onDelete: SetNull)
   updater   User?             @relation("RestaurantTableUpdatedBy", fields: [updatedBy], references: [id], onDelete: SetNull)
   /// F9-RESTO-08 — las cuentas de la mesa (RESTRICT: con cuentas, la mesa se desactiva).
-  orders    RestaurantOrder[]
+  orders    RestaurantOrder[] @relation("RestaurantOrderTable")
+  /// F9-RESTO-36 — la cuenta de OTRA mesa a la que esta se unió. Ocupa la
+  /// mesa solo mientras esa cuenta está abierta (derivado): un puntero a una
+  /// cuenta cerrada o cancelada no ocupa nada.
+  joinedTo  RestaurantOrder?  @relation("RestaurantTableJoinedTo", fields: [joinedToOrderId], references: [id], onDelete: SetNull)
 
   /// El ancla de la FK compuesta `(table_id, warehouse_id)` de las cuentas:
   /// una cuenta vive en la sucursal de su mesa.
   @@unique([id, warehouseId])
+  @@index([tenantId, joinedToOrderId])
   @@map("restaurant_tables")
 }
 
@@ -2459,14 +2465,16 @@ model RestaurantOrder {
   cancelReason String?   @map("cancel_reason") @db.VarChar(200)
   updatedAt    DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
 
-  tenant    Tenant                @relation(fields: [tenantId], references: [id])
-  warehouse Warehouse             @relation(fields: [warehouseId], references: [id])
+  tenant       Tenant                @relation(fields: [tenantId], references: [id])
+  warehouse    Warehouse             @relation(fields: [warehouseId], references: [id])
   /// FK compuesta: la mesa es de la MISMA sucursal que la cuenta.
-  table     RestaurantTable       @relation(fields: [tableId, warehouseId], references: [id, warehouseId], onDelete: Restrict)
-  opener    User                  @relation("RestaurantOrderOpenedBy", fields: [openedBy], references: [id], onDelete: Restrict)
-  canceler  User?                 @relation("RestaurantOrderCanceledBy", fields: [canceledBy], references: [id], onDelete: Restrict)
-  lines     RestaurantOrderLine[]
-  checks    RestaurantCheck[]
+  table        RestaurantTable       @relation("RestaurantOrderTable", fields: [tableId, warehouseId], references: [id, warehouseId], onDelete: Restrict)
+  /// F9-RESTO-36 — las otras mesas unidas a esta cuenta.
+  joinedTables RestaurantTable[]     @relation("RestaurantTableJoinedTo")
+  opener       User                  @relation("RestaurantOrderOpenedBy", fields: [openedBy], references: [id], onDelete: Restrict)
+  canceler     User?                 @relation("RestaurantOrderCanceledBy", fields: [canceledBy], references: [id], onDelete: Restrict)
+  lines        RestaurantOrderLine[]
+  checks       RestaurantCheck[]
 
   @@unique([tenantId, folio])
   @@index([tenantId, tableId])
