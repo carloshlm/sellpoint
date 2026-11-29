@@ -938,10 +938,18 @@ enciende para cualquier negocio que tenga el módulo (`PATCH …/modules/restaur
   declara `readsItems: false`: una venta sin cotización no le cuesta ninguna lectura. Cierra la
   cuenta con la última cuenta a pagar, rechaza el cobro en otra sucursal (la venta se deshace) y
   anota la mesa y «Cuenta N de M» en el ticket.
-- **Orden de candados (regla):** la venta toma la cotización y después la cuenta abierta. Todo
-  camino del módulo que modifique una cotización existente la toma ANTES que la cuenta
-  (`tomarCotizaciones`, `tomarCotizacionesLibres` en `order-detail.ts`); al revés, Postgres los
-  interbloquea (40P01). Lo vigila `restaurant-concurrency.e2e-spec.ts`.
+- **Orden de candados (regla):** cotizaciones → cuentas abiertas → mesa. La venta toma la
+  cotización y después la cuenta abierta. Todo camino del módulo que modifique una cotización
+  existente la toma ANTES que la cuenta (`tomarCotizaciones`, `tomarCotizacionesLibres` en
+  `order-detail.ts`); al revés, Postgres los interbloquea (40P01). Varias cuentas se toman en
+  orden de id (`bloquearCuentas`) y la mesa al final (`bloquearMesa`): abrir una mesa la toma
+  antes de insertar, y nadie que tenga una mesa espera por una cuenta. Lo vigilan
+  `restaurant-concurrency.e2e-spec.ts` y `restaurant-guests-join.e2e-spec.ts`.
+- **Unir mesas (F9-RESTO-36):** `restaurant_tables.joined_to_order_id`. La ocupación se deriva:
+  un puntero a una cuenta que ya no está abierta no ocupa nada, así que cerrar o cancelar la
+  cuenta libera sus mesas unidas sin tocar el gancho de la venta. Unir una mesa con su propia
+  cuenta (sin cuentas a pagar) la fusiona: renglones, personas y mesas unidas pasan a la
+  principal, y la otra queda cancelada con el motivo «Se unió a la cuenta …».
 - **El papel de la cuenta** reutiliza el renderer de la caja con `titleKey`/`disclaimerKey`
   opcionales; sin ellos el ticket de una cotización o de una venta queda igual byte a byte.
 
