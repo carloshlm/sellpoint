@@ -1,6 +1,7 @@
 import type {
   RestaurantOrderDetail,
   RestaurantOrderGuestsInput,
+  RestaurantOrderJoinInput,
   RestaurantOrderLineUpdate,
   RestaurantOrderList,
   RestaurantOrderListStatus,
@@ -33,6 +34,7 @@ import { getTicketWidthPreference, type TicketWidth } from "@/lib/ticket-width";
 export type {
   RestaurantOrderDetail,
   RestaurantOrderGuestsInput,
+  RestaurantOrderJoinInput,
   RestaurantOrderLineUpdate,
   RestaurantOrderList,
   RestaurantOrderListStatus,
@@ -241,6 +243,31 @@ export async function changeRestaurantOrderGuests(
   input: RestaurantOrderGuestsInput,
 ): Promise<RestaurantOrderDetail> {
   const { data } = await api.patch<RestaurantOrderDetail>(`/restaurant/orders/${id}/guests`, input);
+  return data;
+}
+
+/**
+ * F9-RESTO-36 — unir otra mesa de la misma sucursal a esta cuenta. Una libre
+ * queda ocupada por esta cuenta; una ocupada (sin cuentas a pagar) suma su
+ * cuenta a esta. Unida a otra cuenta abierta → 409 `restaurant.table_joined`;
+ * con cuentas a pagar → 409 `restaurant.join_has_checks`.
+ */
+export async function joinRestaurantTable(
+  id: string,
+  input: RestaurantOrderJoinInput,
+): Promise<RestaurantOrderDetail> {
+  const { data } = await api.post<RestaurantOrderDetail>(`/restaurant/orders/${id}/join`, input);
+  return data;
+}
+
+/** Separar una mesa unida: queda libre y lo pedido se queda en la cuenta. */
+export async function unjoinRestaurantTable(
+  id: string,
+  tableId: string,
+): Promise<RestaurantOrderDetail> {
+  const { data } = await api.delete<RestaurantOrderDetail>(
+    `/restaurant/orders/${id}/join/${tableId}`,
+  );
   return data;
 }
 

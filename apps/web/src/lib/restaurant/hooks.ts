@@ -17,6 +17,7 @@ import {
   createRestaurantTable,
   getRestaurantOrder,
   getRestaurantSettings,
+  joinRestaurantTable,
   type ListRestaurantOrdersParams,
   type ListRestaurantTablesParams,
   listRestaurantOrders,
@@ -26,6 +27,7 @@ import {
   openRestaurantOrder,
   type RestaurantOrderDetail,
   type RestaurantOrderGuestsInput,
+  type RestaurantOrderJoinInput,
   type RestaurantOrderLineUpdate,
   type RestaurantOrderList,
   type RestaurantOrderMoveInput,
@@ -45,6 +47,7 @@ import {
   removeRestaurantTable,
   splitRestaurantOrder,
   undoRestaurantCheck,
+  unjoinRestaurantTable,
   updateRestaurantOrderLine,
   updateRestaurantSettings,
   updateRestaurantTable,
@@ -248,6 +251,18 @@ export function useChangeRestaurantGuests(orderId: string) {
   return useAccionDeCuenta<RestaurantOrderGuestsInput>(orderId, (input) =>
     changeRestaurantOrderGuests(orderId, input),
   );
+}
+
+/** F9-RESTO-36 — unir otra mesa a la cuenta (si estaba ocupada, su cuenta se suma). */
+export function useJoinRestaurantTable(orderId: string) {
+  return useAccionDeCuenta<RestaurantOrderJoinInput>(orderId, (input) =>
+    joinRestaurantTable(orderId, input),
+  );
+}
+
+/** Separar una mesa unida: recibe el id de la mesa. */
+export function useUnjoinRestaurantTable(orderId: string) {
+  return useAccionDeCuenta<string>(orderId, (tableId) => unjoinRestaurantTable(orderId, tableId));
 }
 
 /** Cancelar la cuenta con su motivo. */

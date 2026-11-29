@@ -10,11 +10,15 @@ import { createContext, useContext, useMemo, useState } from "react";
  * Cada acción que sale bien REEMPLAZA el aviso con el suyo (`show`) o, si no
  * tiene, lo quita (`clear`): corregir, anular, rehacer, cancelar. Cada aviso
  * se sigue pintando donde se hizo la acción —el de la ronda en «Pedir», el de
- * la mesa junto a «Cambiar de mesa»—, pero nunca hay dos a la vez.
+ * la mesa junto a «Cambiar de mesa», y ahí mismo los de unir y separar una
+ * mesa—, pero nunca hay dos a la vez.
  */
 export type OrderNotice =
   | { kind: "round"; count: number }
   | { kind: "moved"; table: string }
+  /** F9-RESTO-36: `folio` es el de la cuenta que se sumó, si la mesa estaba ocupada. */
+  | { kind: "joined"; table: string; folio: string | null }
+  | { kind: "separated"; table: string }
   | { kind: "ready"; folios: string[] };
 
 interface OrderNoticeValue {

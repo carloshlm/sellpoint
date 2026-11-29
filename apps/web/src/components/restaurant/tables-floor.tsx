@@ -54,6 +54,10 @@ function useNow(ms: number): number {
  * ocupada entra a ella. Si otro mesero la abrió primero, el API responde 409
  * `restaurant.table_busy` con la cuenta que ya existe, y se entra a esa.
  *
+ * F9-RESTO-36 — una mesa unida a la cuenta de otra se ve ocupada (o por
+ * cobrar, como esa cuenta) con «Unida a Mesa 2» y el folio, y tocarla entra a
+ * la cuenta principal.
+ *
  * La sucursal sale de la lista que el usuario puede leer: con
  * `warehouses:read`, la del inventario; el Cajero no lo tiene, y usa la de la
  * caja (`GET /pos/warehouses`), como «Abrir turno» (`useRestaurantWarehouses`).
@@ -150,7 +154,11 @@ const TARJETA =
 const TOCABLE =
   "transition-colors hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50";
 
-/** La tarjeta de una mesa. Ocupada es un enlace a su cuenta; libre, un botón para abrirla. */
+/**
+ * La tarjeta de una mesa. Ocupada es un enlace a su cuenta; libre, un botón para
+ * abrirla. Unida a la cuenta de otra mesa (F9-RESTO-36) dice «Unida a Mesa 2»
+ * con el folio, y lleva a esa cuenta.
+ */
 function TableCard({
   table,
   now,
@@ -171,7 +179,14 @@ function TableCard({
         <span className="font-semibold">{table.name}</span>
         <Badge variant={BADGE_DEL_ESTADO[table.state]}>{k(`state.${table.state}`)}</Badge>
       </span>
-      {table.order === null ? (
+      {table.joinedTo !== null ? (
+        // F9-RESTO-36: el tiempo, las personas y el total son de la cuenta
+        // principal; se leen en su mesa, para no contarlos dos veces.
+        <>
+          <span className="text-sm">{k("joinedTo", { name: table.joinedTo.tableName })}</span>
+          <span className="text-muted-foreground text-xs">{table.joinedTo.folio}</span>
+        </>
+      ) : table.order === null ? (
         <span className="text-muted-foreground text-sm">{k("seats", { count: table.seats })}</span>
       ) : (
         <>
@@ -191,12 +206,14 @@ function TableCard({
     </>
   );
   const clases = cn(TARJETA, BORDE_DEL_ESTADO[table.state]);
+  // Una mesa unida lleva a la cuenta principal, la de la mesa a la que se unió.
+  const cuenta = table.joinedTo?.orderId ?? table.order?.id ?? null;
 
-  if (table.order !== null) {
+  if (cuenta !== null) {
     return (
       <Link
         to="/restaurant/orders/$orderId"
-        params={{ orderId: table.order.id }}
+        params={{ orderId: cuenta }}
         data-testid={`restaurant-table-${table.id}`}
         className={cn(clases, TOCABLE)}
       >

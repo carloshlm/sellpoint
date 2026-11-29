@@ -15,6 +15,7 @@ import { usePermissions } from "@/lib/auth/permissions";
 import { usePlan } from "@/lib/billing/use-plan";
 import { formatBusinessTime } from "@/lib/inventory/format-date";
 import { useRestaurantOrder, useRestaurantSettings } from "@/lib/restaurant/hooks";
+import { orderTablesLabel } from "@/lib/restaurant/tables-label";
 import { useAuthStore } from "@/stores/auth.store";
 import { OrderActions } from "./order-actions";
 import { OrderChecks } from "./order-checks";
@@ -42,7 +43,9 @@ import { FLOOR_REFRESH_MS } from "./tables-floor";
  * misma cuenta, o la caja cobrar una de sus cuentas a pagar.
  *
  * F9-RESTO-35 — junto a las personas, «Cambiar» (`ChangeGuestsButton`): la
- * cuenta acepta de 1 a 30, aunque la mesa sea para menos.
+ * cuenta acepta de 1 a 30, aunque la mesa sea para menos. F9-RESTO-36 — con
+ * mesas unidas, el título las nombra todas y «Unir mesa» y «Separar» van con
+ * las demás acciones de la cuenta (`OrderActions`).
  *
  * F9-RESTO-28 — una cuenta cerrada o cancelada se abre desde «Cuentas», el
  * historial: se ve en solo lectura y su enlace de regreso va al historial. En
@@ -118,6 +121,8 @@ function OrderView({
     group.lines.some((line) => line.state === "pending"),
   );
   const [splitting, setSplitting] = useState(false);
+  /** F9-RESTO-36: con mesas unidas, el encabezado las nombra todas («Mesa 3 + Mesa 1»). */
+  const mesas = orderTablesLabel(order);
   const { notice, show } = useOrderNotice();
   /** Los folios de las cuentas recién pedidas: «Lista para cobrar en caja con el folio …». */
   const listos = notice?.kind === "ready" ? notice.folios : [];
@@ -128,7 +133,7 @@ function OrderView({
       <div className="flex flex-col gap-1">
         <VolverAMesas toOrders={!abierta} />
         <div className="flex flex-wrap items-center gap-2">
-          <h1 className="font-semibold text-xl">{order.table.name}</h1>
+          <h1 className="font-semibold text-xl">{mesas}</h1>
           {!abierta && (
             <Badge variant={order.status === "canceled" ? "destructive" : "default"}>
               {t(`restaurant.order.status.${order.status}`)}
@@ -142,7 +147,7 @@ function OrderView({
           <span data-testid="restaurant-order-guests">
             {t("restaurant.order.guests", { count: order.guests })}
           </span>
-          {canAttend && <ChangeGuestsButton order={order} tablesLabel={order.table.name} />}
+          {canAttend && <ChangeGuestsButton order={order} tablesLabel={mesas} />}
           <span aria-hidden="true">·</span>
           <span>
             {t("restaurant.order.openedAt", {

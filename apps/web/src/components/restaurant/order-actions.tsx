@@ -1,5 +1,10 @@
-import { RESTAURANT_REASON_MAX, type RestaurantOrderDetail } from "@sellpoint/shared";
-import { useState } from "react";
+import {
+  RESTAURANT_REASON_MAX,
+  type RestaurantOrderDetail,
+  type RestaurantTable,
+} from "@sellpoint/shared";
+import type { TFunction } from "i18next";
+import { useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ConfirmDialog } from "@/components/common/confirm-dialog";
 import { TextAreaField } from "@/components/form/text-area-field";
@@ -9,22 +14,31 @@ import { SuccessNotice } from "@/components/ui/success-notice";
 import { apiErrorMessage } from "@/lib/api-error-message";
 import {
   useCancelRestaurantOrder,
+  useJoinRestaurantTable,
   useMoveRestaurantOrder,
   useRestaurantTables,
+  useUnjoinRestaurantTable,
 } from "@/lib/restaurant/hooks";
-import { useOrderNotice } from "./order-notice";
+import { orderTablesLabel } from "@/lib/restaurant/tables-label";
+import { type OrderNotice, useOrderNotice } from "./order-notice";
 
 /**
  * F9-RESTO-24 — lo que se hace con la cuenta entera: «Cambiar de mesa» (a una
  * libre de la misma sucursal) y «Cancelar cuenta» (con su motivo, solo si nada
  * se cobró). Cada rechazo del API se ve donde se pidió, con su mensaje.
+ *
+ * F9-RESTO-36 — «Unir mesa», cuando el cliente junta dos mesas, y la lista de
+ * las mesas unidas, cada una con «Separar».
  */
 export function OrderActions({ order }: { order: RestaurantOrderDetail }) {
   const { t } = useTranslation();
   const [moving, setMoving] = useState(false);
+  const [joining, setJoining] = useState(false);
+  const [separating, setSeparating] = useState<{ id: string; name: string } | null>(null);
   const [canceling, setCanceling] = useState(false);
   const { notice, show, clear } = useOrderNotice();
-  const movedTo = notice?.kind === "moved" ? notice.table : null;
+  const aviso = avisoDeMesas(t, notice);
+  const joinedId = useId();
 
   return (
     <div className="flex flex-col gap-2">
@@ -42,16 +56,71 @@ export function OrderActions({ order }: { order: RestaurantOrderDetail }) {
         <Button
           type="button"
           variant="outline"
+          onClick={() => {
+            clear("joined");
+            setJoining(true);
+          }}
+        >
+          {t("restaurant.order.join.open")}
+        </Button>
+        <Button
+          type="button"
+          variant="outline"
           className="text-destructive hover:text-destructive"
           onClick={() => setCanceling(true)}
         >
           {t("restaurant.order.cancel.open")}
         </Button>
       </div>
-      {movedTo !== null && (
-        <SuccessNotice>{t("restaurant.order.move.done", { name: movedTo })}</SuccessNotice>
+      {order.joinedTables.length > 0 && (
+        <div className="flex flex-wrap items-center gap-2">
+          <span id={joinedId} className="text-muted-foreground text-sm">
+            {t("restaurant.order.join.list")}
+          </span>
+          <ul aria-labelledby={joinedId} className="flex flex-wrap items-center gap-2">
+            {order.joinedTables.map((table) => (
+              <li
+                key={table.id}
+                className="flex items-center gap-1 rounded-md border bg-card py-0.5 pr-0.5 pl-2.5 text-sm"
+              >
+                <span>{table.name}</span>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  aria-label={t("restaurant.order.join.separateAria", { name: table.name })}
+                  onClick={() => setSeparating(table)}
+                >
+                  {t("restaurant.order.join.separate")}
+                </Button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+      {aviso !== null && <SuccessNotice>{aviso}</SuccessNotice>}
+      {separating !== null && (
+        <SeparateTableConfirm
+          order={order}
+          table={separating}
+          onClose={() => setSeparating(null)}
+          onSeparated={() => {
+            setSeparating(null);
+            show({ kind: "separated", table: separating.name });
+          }}
+        />
       )}
       {canceling && <CancelOrderConfirm order={order} onClose={() => setCanceling(false)} />}
+      {joining && (
+        <JoinTableDialog
+          order={order}
+          onClose={() => setJoining(false)}
+          onJoined={(table, folio) => {
+            setJoining(false);
+            show({ kind: "joined", table, folio });
+          }}
+        />
+      )}
       {moving && (
         <MoveTableDialog
           order={order}
@@ -138,6 +207,203 @@ function MoveTableDialog({
         </div>
       </div>
     </Dialog>
+  );
+}
+
+/** El aviso de lo último que se hizo con las mesas de la cuenta, o `null` si el aviso es de otra cosa. */
+function avisoDeMesas(t: TFunction, notice: OrderNotice | null): string | null {
+  switch (notice?.kind) {
+    case "moved":
+      return t("restaurant.order.move.done", { name: notice.table });
+    case "joined":
+      return notice.folio === null
+        ? t("restaurant.order.join.done", { name: notice.table })
+        : t("restaurant.order.join.merged", { name: notice.table, folio: notice.folio });
+    case "separated":
+      return t("restaurant.order.join.separated", { name: notice.table });
+    default:
+      return null;
+  }
+}
+
+/**
+ * Lo que se puede unir a la cuenta, de SU sucursal: las mesas libres y las
+ * ocupadas cuya cuenta todavía no pidió la cuenta (esa cuenta se suma a esta).
+ * Fuera quedan la suya, las que ya pidieron la cuenta y las unidas a una
+ * cuenta (a esta o a otra). Se filtra aquí aunque la consulta ya vaya por
+ * sucursal: unir una mesa de otra sucursal sería un error del API (422).
+ */
+function joinableTables(
+  order: RestaurantOrderDetail,
+  tables: RestaurantTable[],
+): RestaurantTable[] {
+  const unidas = new Set(order.joinedTables.map((table) => table.id));
+  return tables.filter(
+    (table) =>
+      table.warehouseId === order.warehouseId &&
+      table.id !== order.table.id &&
+      !unidas.has(table.id) &&
+      table.joinedTo === null &&
+      (table.state === "free" || (table.state === "occupied" && table.order !== null)),
+  );
+}
+
+/**
+ * «Unir mesa»: se toca la mesa y se confirma, porque unir una ocupada cancela
+ * su cuenta y pasa lo pedido a esta. Si otro mesero la abrió o pidió su cuenta
+ * en ese instante, el API responde 409 o 422 y su mensaje se ve aquí.
+ */
+function JoinTableDialog({
+  order,
+  onClose,
+  onJoined,
+}: {
+  order: RestaurantOrderDetail;
+  onClose: () => void;
+  onJoined: (tableName: string, mergedFolio: string | null) => void;
+}) {
+  const { t } = useTranslation();
+  const join = useJoinRestaurantTable(order.id);
+  const tables = useRestaurantTables({ warehouseId: order.warehouseId, active: true });
+  const [elegida, setElegida] = useState<RestaurantTable | null>(null);
+  const unibles = joinableTables(order, tables.data ?? []);
+  const folioQueSeSuma = elegida?.state === "occupied" ? (elegida.order?.folio ?? null) : null;
+
+  return (
+    <Dialog open onClose={onClose} title={t("restaurant.order.join.title")}>
+      <div className="flex flex-col gap-4">
+        {elegida === null ? (
+          <>
+            <p className="text-sm">
+              {t("restaurant.order.join.body", { name: orderTablesLabel(order) })}
+            </p>
+            {tables.isError ? (
+              <p role="alert" className="text-destructive text-sm">
+                {apiErrorMessage(t, tables.error, "restaurant.floor.loadFailed")}
+              </p>
+            ) : tables.isPending ? (
+              <p role="status" className="text-muted-foreground text-sm">
+                {t("common.form.loading")}
+              </p>
+            ) : unibles.length === 0 ? (
+              <p className="text-muted-foreground text-sm">{t("restaurant.order.join.none")}</p>
+            ) : (
+              <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+                {unibles.map((table) => (
+                  <li key={table.id}>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      className="h-auto min-h-14 w-full flex-col items-start gap-0.5 whitespace-normal py-2 text-left"
+                      onClick={() => {
+                        join.reset();
+                        setElegida(table);
+                      }}
+                    >
+                      <span className="font-semibold">{table.name}</span>
+                      {table.order === null ? (
+                        <span className="text-muted-foreground text-xs">
+                          {t("restaurant.order.join.free", { count: table.seats })}
+                        </span>
+                      ) : (
+                        <>
+                          <span className="text-muted-foreground text-xs">
+                            {table.order.folio} ·{" "}
+                            {t("restaurant.order.guests", { count: table.order.guests })}
+                          </span>
+                          <span className="text-xs">{t("restaurant.order.join.mergeHint")}</span>
+                        </>
+                      )}
+                    </Button>
+                  </li>
+                ))}
+              </ul>
+            )}
+            <div>
+              <Button type="button" variant="outline" onClick={onClose}>
+                {t("common.form.cancel")}
+              </Button>
+            </div>
+          </>
+        ) : (
+          <>
+            <p className="text-sm">
+              {folioQueSeSuma === null
+                ? t("restaurant.order.join.confirmFree", { name: elegida.name })
+                : t("restaurant.order.join.confirmMerge", {
+                    name: elegida.name,
+                    folio: folioQueSeSuma,
+                  })}
+            </p>
+            {join.isError && (
+              <p
+                role="alert"
+                className="rounded-md bg-destructive/10 px-3 py-2 text-destructive text-sm"
+              >
+                {apiErrorMessage(t, join.error, "restaurant.order.join.failed")}
+              </p>
+            )}
+            <div className="flex flex-wrap gap-2">
+              <Button
+                type="button"
+                disabled={join.isPending}
+                onClick={() =>
+                  join.mutate(
+                    { tableId: elegida.id },
+                    { onSuccess: () => onJoined(elegida.name, folioQueSeSuma) },
+                  )
+                }
+              >
+                {join.isPending ? t("common.form.submitting") : t("restaurant.order.join.confirm")}
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                disabled={join.isPending}
+                onClick={() => {
+                  join.reset();
+                  setElegida(null);
+                }}
+              >
+                {t("restaurant.order.join.back")}
+              </Button>
+            </div>
+          </>
+        )}
+      </div>
+    </Dialog>
+  );
+}
+
+/** «Separar»: la mesa queda libre; lo que se pidió se queda en esta cuenta. */
+function SeparateTableConfirm({
+  order,
+  table,
+  onClose,
+  onSeparated,
+}: {
+  order: RestaurantOrderDetail;
+  table: { id: string; name: string };
+  onClose: () => void;
+  onSeparated: () => void;
+}) {
+  const { t } = useTranslation();
+  const unjoin = useUnjoinRestaurantTable(order.id);
+  return (
+    <ConfirmDialog
+      title={t("restaurant.order.join.separateTitle", { name: table.name })}
+      body={t("restaurant.order.join.separateBody", { name: table.name })}
+      confirmLabel={t("restaurant.order.join.separateConfirm")}
+      cancelLabel={t("restaurant.order.join.separateKeep")}
+      busy={unjoin.isPending}
+      error={
+        unjoin.isError
+          ? apiErrorMessage(t, unjoin.error, "restaurant.order.join.separateFailed")
+          : undefined
+      }
+      onConfirm={() => unjoin.mutate(table.id, { onSuccess: onSeparated })}
+      onCancel={onClose}
+    />
   );
 }
 
