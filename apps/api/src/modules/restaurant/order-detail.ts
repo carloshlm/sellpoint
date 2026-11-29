@@ -166,8 +166,13 @@ const SELECT_DETALLE = {
   canceledAt: true,
   cancelReason: true,
   table: { select: { id: true, name: true } },
-  // F9-RESTO-36 — «Mesa 2 + Mesa 3», en orden de nombre.
-  joinedTables: { select: { id: true, name: true }, orderBy: [{ name: "asc" }, { id: "asc" }] },
+  // F9-RESTO-36 — «Mesa 2 + Mesa 3». F9-RESTO-42: en el orden del salón, por
+  // `sort_order` y después por nombre (solo por nombre, «Mesa 10» salía antes
+  // que «Mesa 2»). El web lo pinta en el orden en que llega.
+  joinedTables: {
+    select: { id: true, name: true },
+    orderBy: [{ sortOrder: "asc" }, { name: "asc" }, { id: "asc" }],
+  },
   opener: { select: { firstName: true, lastName: true } },
   lines: {
     orderBy: { lineNo: "asc" },

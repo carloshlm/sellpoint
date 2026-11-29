@@ -389,7 +389,10 @@ export interface RestaurantOrderDetail {
   status: RestaurantOrderStatus;
   warehouseId: string;
   table: { id: string; name: string };
-  /** F9-RESTO-36 — las otras mesas unidas a esta cuenta, en orden de nombre. */
+  /**
+   * F9-RESTO-36 — las otras mesas unidas a esta cuenta. F9-RESTO-42: en el orden del
+   * salón (`sortOrder` y después nombre); el web las pinta en el orden en que llegan.
+   */
   joinedTables: { id: string; name: string }[];
   guests: number;
   /** ISO. */

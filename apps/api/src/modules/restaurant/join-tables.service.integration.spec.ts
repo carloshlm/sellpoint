@@ -22,6 +22,7 @@ import {
   orderRoundSchema,
   reasonSchema,
 } from "./dto/orders.dto";
+import { bulkTablesSchema, updateTableSchema } from "./dto/tables.dto";
 import { JoinTablesService } from "./join-tables.service";
 import { OrderLinesService } from "./order-lines.service";
 import { OrdersService } from "./orders.service";
@@ -155,6 +156,43 @@ describe("JoinTablesService: unir mesas (F9-RESTO-36)", () => {
           after: { folio: cuenta.folio, joinedTableId: salon.mesas[1] },
         },
       ]);
+    });
+
+    /**
+     * F9-RESTO-42 — las mesas unidas van en el orden del salón: por
+     * `sort_order` y después por nombre. Por nombre, «Mesa 10» salía antes
+     * que «Mesa 2».
+     */
+    it("«Mesa 2» y «Mesa 10» dadas de alta en serie y unidas salen en el orden del salón; con el mismo orden, por nombre", async () => {
+      const salon = await negocioConSalon(prisma);
+      await tables.bulkCreate(
+        salon.duena,
+        TODAS,
+        bulkTablesSchema.parse({
+          warehouseId: salon.norte,
+          count: 10,
+          prefix: "Mesa",
+          startAt: 1,
+          seats: 4,
+        }),
+      );
+      const delNorte = await tables.list(salon.duena, TODAS, { warehouseId: salon.norte });
+      const idDe = (name: string) => delNorte.find((m) => m.name === name)?.id ?? "";
+      const cuenta = await abrir(salon, salon.mesaNorte);
+
+      await unir(salon, cuenta.id, idDe("Mesa 10"));
+      const unida = await unir(salon, cuenta.id, idDe("Mesa 2"));
+      expect(unida.joinedTables.map((m) => m.name)).toEqual(["Mesa 2", "Mesa 10"]);
+
+      const mesa10 = delNorte.find((m) => m.name === "Mesa 10");
+      await tables.update(
+        salon.duena,
+        TODAS,
+        idDe("Mesa 2"),
+        updateTableSchema.parse({ sortOrder: mesa10?.sortOrder }),
+      );
+      const empatadas = await orders.get(salon.duena, TODAS, cuenta.id);
+      expect(empatadas.joinedTables.map((m) => m.name)).toEqual(["Mesa 10", "Mesa 2"]);
     });
 
     it("la mesa unida lleva el estado de la principal: por cobrar cuando la principal pidió la cuenta", async () => {
