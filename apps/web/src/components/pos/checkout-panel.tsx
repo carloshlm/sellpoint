@@ -212,8 +212,13 @@ export function CheckoutPanel({ onDone, onCancel }: CheckoutPanelProps) {
           ...(quoteId !== null && { quoteId }),
           // F10-CHANNEL-09: el canal solo viaja si el negocio tiene canales y
           // hay uno elegido; el número de pedido, solo con una aplicación.
-          ...(canal !== null && { channelId: canal.id }),
-          ...(pideReferencia && channelRef.trim() !== "" && { channelRef: channelRef.trim() }),
+          // B6-FIX-2: con una cotización tal cual no viaja ninguno: el servidor
+          // hereda el de la cotización, aunque ya esté desactivado, y rechazaría
+          // otro (el por omisión que la pantalla propone en ese caso).
+          ...(!talCual && canal !== null && { channelId: canal.id }),
+          ...(!talCual &&
+            pideReferencia &&
+            channelRef.trim() !== "" && { channelRef: channelRef.trim() }),
           ...(descuentoAplicado > 0 && {
             discount: {
               amount: descuentoAplicado / 100,

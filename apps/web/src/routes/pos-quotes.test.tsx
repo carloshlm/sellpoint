@@ -1330,7 +1330,12 @@ describe("la cotización que se cobra tal cual (F9-RESTO-40)", () => {
     expect(useCartStore.getState().lines[0]?.quantity).toBe("2");
   });
 
-  it("el canal queda en el de la cotización, deshabilitado, y la venta lo manda", async () => {
+  /**
+   * B6-FIX-2 (2026-11-29): el servidor exige el canal de la cotización tal cual
+   * y lo hereda si la venta no manda ninguno. Por eso la caja no lo manda: así
+   * un canal que se desactivó después de pedir la cuenta no la deja sin cobrar.
+   */
+  it("el canal queda en el de la cotización, deshabilitado, y la venta no lo manda: lo hereda", async () => {
     mocked.listSaleChannels.mockResolvedValue(CANALES);
     mocked.getQuoteForSale.mockResolvedValue(
       talCual({ channel: { id: "c-mesa", name: "En mesa", kind: "dine_in" } }),
@@ -1346,8 +1351,25 @@ describe("la cotización que se cobra tal cual (F9-RESTO-40)", () => {
     await userEvent.click(cobro.getByRole("button", { name: "Cobrar" }));
     await screen.findByTestId("sale-done");
     const cuerpo = mocked.createSale.mock.calls[0]?.[0];
-    expect(cuerpo).toMatchObject({ quoteId: "quote-1", channelId: "c-mesa" });
+    expect(cuerpo).toMatchObject({ quoteId: "quote-1" });
+    expect(cuerpo).not.toHaveProperty("channelId");
     expect(cuerpo).not.toHaveProperty("discount");
+  });
+
+  it("con el canal de la cotización ya desactivado, la venta tampoco manda el canal por omisión", async () => {
+    mocked.listSaleChannels.mockResolvedValue(CANALES);
+    mocked.getQuoteForSale.mockResolvedValue(
+      talCual({ channel: { id: "c-vieja", name: "Terraza", kind: "dine_in" } }),
+    );
+
+    await renderRuta(DIRECTO, ["pos:sell"], CON_PIN);
+    const cobro = within(await screen.findByTestId("checkout-panel"));
+    await userEvent.click(cobro.getByRole("button", { name: "Tarjeta" }));
+    await userEvent.click(cobro.getByRole("button", { name: "Cobrar" }));
+    await screen.findByTestId("sale-done");
+    const cuerpo = mocked.createSale.mock.calls[0]?.[0];
+    expect(cuerpo).not.toHaveProperty("channelId");
+    expect(cuerpo).not.toHaveProperty("channelRef");
   });
 
   it("«Soltar la cotización» vacía el carrito, la cotización sigue pendiente y el buscador vuelve", async () => {
