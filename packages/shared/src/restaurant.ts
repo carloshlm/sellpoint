@@ -125,8 +125,13 @@ export interface RestaurantTable {
   sortOrder: number;
   isActive: boolean;
   state: RestaurantTableState;
-  /** La cuenta abierta; `null` si la mesa está libre. */
+  /** La cuenta abierta; `null` si la mesa está libre. En una mesa unida, la cuenta principal. */
   order: RestaurantTableOrderBrief | null;
+  /**
+   * F9-RESTO-36 — la mesa está unida a la cuenta de OTRA mesa («Unida a Mesa 2»).
+   * Se deriva: un puntero a una cuenta que ya no está abierta no ocupa nada.
+   */
+  joinedTo: { orderId: string; folio: string; tableName: string } | null;
 }
 
 /** Lo que responde el alta en serie: las mesas creadas y los nombres que ya existían. */
@@ -263,6 +268,28 @@ export const restaurantOrderMoveSchema = z
 export type RestaurantOrderMoveInput = z.infer<typeof restaurantOrderMoveSchema>;
 
 /**
+ * F9-RESTO-35 — cambiar las personas de una cuenta abierta (arriman una silla).
+ * Los lugares de la mesa son referencia: la cuenta acepta de 1 a 30.
+ */
+export const restaurantOrderGuestsSchema = z
+  .object({
+    guests: z.int().min(1).max(RESTAURANT_SEATS_MAX),
+  })
+  .strict();
+export type RestaurantOrderGuestsInput = z.infer<typeof restaurantOrderGuestsSchema>;
+
+/**
+ * F9-RESTO-36 — unir otra mesa a esta cuenta. Si la otra mesa tiene su propia
+ * cuenta abierta (sin cuentas a pagar), se suma a esta.
+ */
+export const restaurantOrderJoinSchema = z
+  .object({
+    tableId: z.uuid(),
+  })
+  .strict();
+export type RestaurantOrderJoinInput = z.infer<typeof restaurantOrderJoinSchema>;
+
+/**
  * Dónde está un renglón en el cobro. `pending`: todavía no va en ninguna
  * cuenta a pagar (o la suya se canceló); `billing`: va en una cuenta a pagar
  * que espera la caja; `charged`: su cuenta a pagar ya se cobró; `voided`:
@@ -353,6 +380,8 @@ export interface RestaurantOrderDetail {
   status: RestaurantOrderStatus;
   warehouseId: string;
   table: { id: string; name: string };
+  /** F9-RESTO-36 — las otras mesas unidas a esta cuenta, en orden de nombre. */
+  joinedTables: { id: string; name: string }[];
   guests: number;
   /** ISO. */
   openedAt: string;
