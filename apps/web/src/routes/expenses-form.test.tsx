@@ -1,6 +1,6 @@
 import { QueryClientProvider } from "@tanstack/react-query";
 import { createMemoryHistory, createRouter, RouterProvider } from "@tanstack/react-router";
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { I18nextProvider } from "react-i18next";
 import { createI18n } from "@/i18n";
@@ -110,6 +110,8 @@ beforeEach(() => {
         name: "Renta",
         isActive: true,
         sortOrder: 0,
+        kind: "expense",
+        cashboxEnabled: false,
         createdAt: "",
         updatedAt: "",
       },
@@ -140,7 +142,53 @@ afterEach(() => {
   vi.clearAllMocks();
 });
 
+/**
+ * F10-CASHREASON-02 — como el API: sin `kind` o con `expense`, las de gasto;
+ * con `cash_in`, una de entrada. Si la pantalla pidiera las de entrada, «Abono
+ * de un cliente» aparecería en el selector.
+ */
+function categoriasPorClase(params: categoriesApi.ListExpenseCategoriesParams = {}) {
+  const rows: categoriesApi.ExpenseCategory[] = [
+    params.kind === "cash_in"
+      ? {
+          id: "e1",
+          code: "abono",
+          name: "Abono de un cliente",
+          isActive: true,
+          sortOrder: 0,
+          kind: "cash_in",
+          cashboxEnabled: true,
+          createdAt: "",
+          updatedAt: "",
+        }
+      : {
+          id: "c1",
+          code: "rent",
+          name: "Renta",
+          isActive: true,
+          sortOrder: 0,
+          kind: "expense",
+          cashboxEnabled: false,
+          createdAt: "",
+          updatedAt: "",
+        },
+  ];
+  return Promise.resolve({ rows, total: 1, page: 1, pageSize: 100 });
+}
+
 describe("Gastos — formulario (F9-EXP-14)", () => {
+  it("el selector de categoría ofrece solo las de gasto (F10-CASHREASON-02)", async () => {
+    mockedCategorias.listExpenseCategories.mockImplementation(categoriasPorClase);
+    await renderNuevo();
+    const selector = await screen.findByLabelText("Categoría");
+    await within(selector).findByRole("option", { name: "Renta" });
+
+    expect(within(selector).queryByRole("option", { name: "Abono de un cliente" })).toBeNull();
+    for (const [params] of mockedCategorias.listExpenseCategories.mock.calls) {
+      expect(params).toMatchObject({ kind: "expense" });
+    }
+  });
+
   /**
    * Que «Categorías» gane en su página no puede apagar «Gastos» en las suyas:
    * en «Registrar gasto» el menú sigue diciendo dónde estás.

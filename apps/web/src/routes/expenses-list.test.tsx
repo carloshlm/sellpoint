@@ -140,6 +140,8 @@ beforeEach(() => {
         name: "Renta",
         isActive: true,
         sortOrder: 0,
+        kind: "expense",
+        cashboxEnabled: false,
         createdAt: "",
         updatedAt: "",
       },
@@ -156,7 +158,53 @@ afterEach(() => {
   vi.clearAllMocks();
 });
 
+/**
+ * F10-CASHREASON-02 — como el API: sin `kind` o con `expense`, las de gasto;
+ * con `cash_in`, una de entrada. Si la pantalla pidiera las de entrada, «Abono
+ * de un cliente» aparecería en el selector.
+ */
+function categoriasPorClase(params: categoriesApi.ListExpenseCategoriesParams = {}) {
+  const rows: categoriesApi.ExpenseCategory[] = [
+    params.kind === "cash_in"
+      ? {
+          id: "e1",
+          code: "abono",
+          name: "Abono de un cliente",
+          isActive: true,
+          sortOrder: 0,
+          kind: "cash_in",
+          cashboxEnabled: true,
+          createdAt: "",
+          updatedAt: "",
+        }
+      : {
+          id: "c1",
+          code: "rent",
+          name: "Renta",
+          isActive: true,
+          sortOrder: 0,
+          kind: "expense",
+          cashboxEnabled: false,
+          createdAt: "",
+          updatedAt: "",
+        },
+  ];
+  return Promise.resolve({ rows, total: 1, page: 1, pageSize: 100 });
+}
+
 describe("Gastos — listado (F9-EXP-13)", () => {
+  it("el filtro de categoría ofrece solo las de gasto (F10-CASHREASON-02)", async () => {
+    mockedCategorias.listExpenseCategories.mockImplementation(categoriasPorClase);
+    await renderEn("/expenses", ["expenses:read"]);
+    const filtro = await screen.findByLabelText("Categoría");
+    await within(filtro).findByRole("option", { name: "Renta" });
+
+    expect(within(filtro).queryByRole("option", { name: "Abono de un cliente" })).toBeNull();
+    for (const [params] of mockedCategorias.listExpenseCategories.mock.calls) {
+      expect(params).toMatchObject({ kind: "expense" });
+    }
+  });
+
   it("lista con folio, categoría, total y estados; los anulados se ven marcados", async () => {
     await renderEn("/expenses", ["expenses:read"]);
     const filas = await screen.findAllByTestId(/^expense-g/);

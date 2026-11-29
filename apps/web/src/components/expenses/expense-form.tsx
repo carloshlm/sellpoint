@@ -94,7 +94,9 @@ export function ExpenseForm({
 
   const pagado = expense?.paymentStatus === "paid";
   const editando = expense !== undefined;
-  const categorias = useExpenseCategories({ isActive: true, pageSize: 100 });
+  // F10-CASHREASON-02: solo las de gasto; el API rechaza un gasto con una de
+  // entrada (422), así que ni se ofrece.
+  const categorias = useExpenseCategories({ kind: "expense", isActive: true, pageSize: 100 });
   const cuentas = useExpenseAccounts();
   // La caja de origen: el turno propio (siempre elegible) y los abiertos en
   // alcance, que solo se piden con `reports:read` — sin él, con el propio basta.

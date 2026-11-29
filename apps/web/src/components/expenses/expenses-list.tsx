@@ -63,7 +63,8 @@ export function ExpensesList({
     ...(rango.to !== "" && { to: rango.to }),
   };
   const { data, isPending, error } = useExpenses({ ...filtros, page: pagina, pageSize: 20 });
-  const categorias = useExpenseCategories({ pageSize: 100 });
+  // F10-CASHREASON-02: solo las de gasto; una de entrada nunca filtra un gasto.
+  const categorias = useExpenseCategories({ kind: "expense", pageSize: 100 });
   const uiLocale = i18n.language;
 
   const cambiar =
