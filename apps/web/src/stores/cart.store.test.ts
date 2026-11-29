@@ -325,6 +325,64 @@ describe("useCartStore (F4-CART-02)", () => {
     });
   });
 
+  /**
+   * F9-RESTO-40 — una cotización que se cobra «tal cual» deja el carrito como
+   * llegó. El candado vive en el store y no solo en la pantalla: un escaneo
+   * que seguía en la fila cuando se cargó la cotización tampoco entra.
+   */
+  describe("la cotización que se cobra tal cual (F9-RESTO-40)", () => {
+    it("por omisión el carrito no está atado a una cotización tal cual", () => {
+      expect(carrito()).toMatchObject({ chargeAsIs: false, quoteFolio: null });
+    });
+
+    it("con la marca no se agrega, no se quita, ni cambian la cantidad o la presentación", () => {
+      carrito().add(AGUA, { quantity: "2" });
+      const key = carrito().lines[0]?.key as string;
+      carrito().setQuote({ id: "quote-9", folio: "COT-000009", chargeAsIs: true });
+      const antes = carrito().lines;
+
+      carrito().add(MASAJE);
+      carrito().add(AGUA);
+      carrito().remove(key);
+      carrito().setQuantity(key, "5");
+      carrito().setPresentation(key, CAJA.id);
+
+      expect(carrito().lines).toEqual(antes);
+      expect(carrito()).toMatchObject({
+        quoteId: "quote-9",
+        quoteFolio: "COT-000009",
+        chargeAsIs: true,
+      });
+    });
+
+    it("sin la marca, el carrito de una cotización se edita como siempre", () => {
+      carrito().add(AGUA);
+      const key = carrito().lines[0]?.key as string;
+      carrito().setQuote({ id: "quote-1", folio: "COT-000001", chargeAsIs: false });
+
+      carrito().setQuantity(key, "4");
+      carrito().add(MASAJE);
+
+      expect(carrito().lines.map((l) => l.quantity)).toEqual(["4", "1"]);
+    });
+
+    it("vaciar suelta la cotización: sin vínculo, sin folio y sin marca", () => {
+      carrito().add(AGUA);
+      carrito().setQuote({ id: "quote-9", folio: "COT-000009", chargeAsIs: true });
+
+      carrito().clear();
+
+      expect(carrito()).toMatchObject({
+        lines: [],
+        quoteId: null,
+        quoteFolio: null,
+        chargeAsIs: false,
+      });
+      carrito().add(AGUA);
+      expect(carrito().lines).toHaveLength(1);
+    });
+  });
+
   describe("totales derivados", () => {
     it("el precio de una línea sale de SU presentación", () => {
       carrito().add(AGUA, { presentationId: CAJA.id });
@@ -630,15 +688,65 @@ describe("el carrito sobrevive a una recarga", () => {
     expect(recargado.getState().lines[0]?.quantity).toBe("3");
     expect(recargado.getState().quoteId).toBe("q1");
     // Solo los datos del carrito y su sello: nada de la sesión. F10-CHANNEL-09
-    // suma el canal elegido y el número de pedido, que son de ESTA venta.
+    // suma el canal elegido y el número de pedido, que son de ESTA venta;
+    // F9-RESTO-40, el folio de la cotización y si se cobra tal cual.
     expect(Object.keys(guardado() ?? {}).sort()).toEqual([
       "channelId",
       "channelRef",
+      "chargeAsIs",
       "lines",
       "owner",
+      "quoteFolio",
       "quoteId",
       "sessionId",
     ]);
+  });
+
+  it("recargar no suelta la cotización tal cual: el carrito sigue atado (F9-RESTO-40)", async () => {
+    useCartStore.getState().claim("t1:u1", "s1");
+    useCartStore.getState().add(AGUA);
+    useCartStore.getState().setQuote({ id: "q9", folio: "COT-000009", chargeAsIs: true });
+
+    const recargado = await recargar();
+
+    expect(recargado.getState()).toMatchObject({
+      quoteId: "q9",
+      quoteFolio: "COT-000009",
+      chargeAsIs: true,
+    });
+  });
+
+  it("el carrito de otra cuenta o de otro turno se descarta con su marca (F9-RESTO-40)", () => {
+    useCartStore.getState().claim("t1:u1", "s1");
+    useCartStore.getState().add(AGUA);
+    useCartStore.getState().setQuote({ id: "q9", folio: "COT-000009", chargeAsIs: true });
+
+    useCartStore.getState().claim("t1:u1", "s2");
+
+    expect(useCartStore.getState()).toMatchObject({
+      lines: [],
+      quoteId: null,
+      quoteFolio: null,
+      chargeAsIs: false,
+    });
+  });
+
+  it("un carrito guardado antes de la marca se lee sin ella (F9-RESTO-40)", async () => {
+    localStorage.setItem(
+      CLAVE,
+      JSON.stringify({
+        state: { lines: [], quoteId: "q1", channelId: null, channelRef: "", owner: "t1:u1" },
+        version: 1,
+      }),
+    );
+
+    const recargado = await recargar();
+
+    expect(recargado.getState()).toMatchObject({
+      quoteId: "q1",
+      quoteFolio: null,
+      chargeAsIs: false,
+    });
   });
 
   it("recargar conserva el canal elegido y el número de pedido (F10-CHANNEL-09)", async () => {

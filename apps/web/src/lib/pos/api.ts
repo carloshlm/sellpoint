@@ -579,6 +579,13 @@ export interface QuoteForSale {
    * la cotización. Opcional en el tipo: `null` o ausente = sin canal.
    */
   channel?: SaleChannelBrief | null;
+  /**
+   * F9-RESTO-37 — la cotización se cobra «tal cual»: la pone el módulo que la
+   * emitió. La caja no deja cambiarla (F9-RESTO-40) y el API rechaza una
+   * venta que no traiga exactamente sus renglones. Opcional en el tipo:
+   * ausente = `false`.
+   */
+  chargeAsIs?: boolean;
 }
 
 export async function createQuote(input: CreateQuoteInput): Promise<Quote> {

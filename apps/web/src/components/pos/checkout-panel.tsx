@@ -50,6 +50,12 @@ import {
  * en el cuerpo, así que se pinta SOBRE su renglón: en un carrito de ocho
  * líneas, «no hay suficiente existencia» sin decir cuál obliga al cajero a
  * revisarlas una por una con el cliente enfrente.
+ *
+ * ── La cotización que se cobra tal cual (F9-RESTO-40) ───────────────────
+ *
+ * Se cobra como llegó: sin «Aplicar descuento» y con el canal de la
+ * cotización, que se ve pero no se cambia. Si aun así el servidor la rechaza
+ * (`pos.quote_charge_as_is`), su mensaje se pinta como cualquier rechazo.
  */
 
 /**
@@ -77,6 +83,7 @@ export function CheckoutPanel({ onDone, onCancel }: CheckoutPanelProps) {
     ...(conteo.services === "0" ? [] : [`${t("pos.checkout.countServices")}: ${conteo.services}`]),
   ].join(" · ");
   const quoteId = useCartStore((s) => s.quoteId);
+  const talCual = useCartStore((s) => s.chargeAsIs);
   const clear = useCartStore((s) => s.clear);
   const marcarCulpable = useCartStore((s) => s.setErrorSku);
 
@@ -118,6 +125,8 @@ export function CheckoutPanel({ onDone, onCancel }: CheckoutPanelProps) {
   // F4-DISC: el descuento del ticket. Solo existe si el Admin configuró el
   // PIN; se captura como los demás importes y lo autoriza el servidor.
   const pinConfigurado = useAuthStore((s) => s.user?.tenant.discountCodeSetAt != null);
+  // Una cotización tal cual no lleva descuento: el servidor la rechazaría.
+  const ofreceDescuento = pinConfigurado && !talCual;
   const topePorcentaje = useAuthStore((s) => s.user?.tenant.discountMaxPercent ?? null);
   const [conDescuento, setConDescuento] = useState(false);
   const [descuento, setDescuento] = useState("");
@@ -299,7 +308,7 @@ export function CheckoutPanel({ onDone, onCancel }: CheckoutPanelProps) {
             </p>
           ))}
 
-      {pinConfigurado && (
+      {ofreceDescuento && (
         <div className="flex flex-col gap-3" data-testid="checkout-discount">
           {!conDescuento ? (
             <Button
@@ -366,6 +375,8 @@ export function CheckoutPanel({ onDone, onCancel }: CheckoutPanelProps) {
           <SelectField
             label={t("pos.checkout.channel")}
             value={canal?.id ?? ""}
+            // El de la cotización tal cual: se lee, no se cambia.
+            disabled={talCual}
             onChange={(e) => elegirCanal(e.target.value)}
             options={[
               // «Sin canal» solo cuando no hay uno por omisión: con él, una

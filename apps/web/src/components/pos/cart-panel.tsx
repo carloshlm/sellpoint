@@ -25,6 +25,11 @@ import {
  *
  * El numpad aparece sobre la línea SELECCIONADA y obedece a la presentación de
  * esa línea: en una entera, el punto no existe.
+ *
+ * F9-RESTO-40 — con una cotización que se cobra «tal cual», los renglones se
+ * leen pero no se tocan: sin «×», sin teclado, sin cambio de presentación y
+ * sin «Vaciar carrito» (lo hace «Soltar la cotización», en el aviso de la
+ * izquierda).
  */
 export function CartPanel() {
   const { t } = useTranslation();
@@ -33,6 +38,7 @@ export function CartPanel() {
   const [aviso, setAviso] = useState<string | null>(null);
   const [vaciando, setVaciando] = useState(false);
   const lastAdded = useCartStore((s) => s.lastAdded);
+  const talCual = useCartStore((s) => s.chargeAsIs);
 
   // Con el teclado abierto, la selección pasa al producto que se acaba de
   // escanear o agregar (Carlos, 2026-11-01): quedarse en el anterior hacía que
@@ -52,7 +58,7 @@ export function CartPanel() {
     );
   }
 
-  const activa = lines.find((l) => l.key === seleccionada) ?? null;
+  const activa = talCual ? null : (lines.find((l) => l.key === seleccionada) ?? null);
 
   return (
     <section className="flex flex-col gap-3" data-testid="cart-panel">
@@ -62,6 +68,7 @@ export function CartPanel() {
             key={line.key}
             line={line}
             selected={line.key === seleccionada}
+            locked={talCual}
             onSelect={() => {
               setAviso(null);
               // Tocar la línea YA seleccionada cierra el teclado: es el gesto
@@ -78,14 +85,16 @@ export function CartPanel() {
           2026-11-01): limpiarlo completo es una acción explícita, con
           confirmación — veinte productos quitados por un clic de más se
           vuelven a escanear con el cliente enfrente. */}
-      <Button
-        variant="ghost"
-        size="sm"
-        className="self-end text-muted-foreground"
-        onClick={() => setVaciando(true)}
-      >
-        {t("pos.cart.clear")}
-      </Button>
+      {!talCual && (
+        <Button
+          variant="ghost"
+          size="sm"
+          className="self-end text-muted-foreground"
+          onClick={() => setVaciando(true)}
+        >
+          {t("pos.cart.clear")}
+        </Button>
+      )}
       {vaciando && (
         <ConfirmDialog
           title={t("pos.cart.clearTitle")}
@@ -181,10 +190,13 @@ function enPresentacionBase(line: CartLine): boolean {
 function CartLineRow({
   line,
   selected,
+  locked,
   onSelect,
 }: {
   line: CartLine;
   selected: boolean;
+  /** F9-RESTO-40: el renglón de una cotización tal cual se lee, no se toca. */
+  locked: boolean;
   onSelect: () => void;
 }) {
   const { t } = useTranslation();
@@ -242,7 +254,7 @@ function CartLineRow({
       {...(destello && { "data-flash": "true" })}
     >
       <div className="flex items-center justify-between gap-2">
-        <button type="button" className="flex-1 text-left" onClick={onSelect}>
+        <button type="button" className="flex-1 text-left" disabled={locked} onClick={onSelect}>
           <span className="font-medium">
             {line.type === "concept" ? line.description : line.name}
           </span>
@@ -265,6 +277,7 @@ function CartLineRow({
           type="button"
           className="tabular-nums"
           data-testid={`cart-qty-${line.key}`}
+          disabled={locked}
           onClick={onSelect}
         >
           {/* La cantidad se pinta en la PRESENTACIÓN vendida («1 Bolsa 10Kg
@@ -290,14 +303,21 @@ function CartLineRow({
           type="button"
           className={`w-24 text-right tabular-nums ${sinPrecio ? "text-destructive" : ""}`}
           data-testid={`cart-total-${line.key}`}
+          disabled={locked}
           onClick={onSelect}
         >
           {sinPrecio ? t("pos.cart.noPrice") : formatMoney(totalDeLinea(line), currency, locale)}
         </button>
 
-        <Button variant="ghost" aria-label={t("pos.cart.remove")} onClick={() => remove(line.key)}>
-          ×
-        </Button>
+        {!locked && (
+          <Button
+            variant="ghost"
+            aria-label={t("pos.cart.remove")}
+            onClick={() => remove(line.key)}
+          >
+            ×
+          </Button>
+        )}
       </div>
 
       {line.type === "product" && line.presentations.length > 1 && (
@@ -306,6 +326,7 @@ function CartLineRow({
           className="h-9 rounded-md border bg-background px-2 text-sm"
           aria-label={t("pos.cart.presentation")}
           value={line.presentationId}
+          disabled={locked}
           onChange={(e) => setPresentation(line.key, e.target.value)}
         >
           {line.presentations.map((p) => (

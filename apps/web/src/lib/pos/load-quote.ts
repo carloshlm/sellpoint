@@ -24,11 +24,40 @@ export function loadsCompletely(quote: QuoteForSale): boolean {
   );
 }
 
+/** Por qué una cotización no se puede volcar al carrito (F9-RESTO-40). */
+export type QuoteLoadBlock = "cartLocked" | "asIsNeedsWhole";
+
+/**
+ * F9-RESTO-40 — por qué la cotización no se puede volcar ahora, o `null` si
+ * sí. Un carrito atado a una cotización tal cual no recibe otra encima
+ * (`cartLocked`); y una cotización tal cual solo entra completa y a un carrito
+ * vacío (`asIsNeedsWhole`): mezclada o a medias, el cobro la rechazaría.
+ */
+export function quoteLoadBlock(
+  quote: QuoteForSale,
+  carrito: { chargeAsIs: boolean; lines: readonly unknown[] } = useCartStore.getState(),
+): QuoteLoadBlock | null {
+  if (carrito.chargeAsIs) {
+    return "cartLocked";
+  }
+  if (
+    quote.chargeAsIs === true &&
+    (carrito.lines.length > 0 || loadableLines(quote).length < quote.lines.length)
+  ) {
+    return "asIsNeedsWhole";
+  }
+  return null;
+}
+
 /**
  * Vuelca la cotización al carrito: lo que hace «Cargar al carrito» y lo que
- * hace el cobro directo, en un solo lugar.
+ * hace el cobro directo, en un solo lugar. Si no se puede (`quoteLoadBlock`),
+ * no toca nada.
  */
 export function loadQuoteIntoCart(quote: QuoteForSale): void {
+  if (quoteLoadBlock(quote) !== null) {
+    return;
+  }
   const carrito = useCartStore.getState();
   for (const linea of loadableLines(quote)) {
     if (linea.item === null) {
@@ -40,8 +69,9 @@ export function loadQuoteIntoCart(quote: QuoteForSale): void {
     });
   }
   // El vínculo con el folio viaja al cobro: es lo que marca la cotización como
-  // `loaded` y deja rastro de dónde salió la venta.
-  carrito.setQuoteId(quote.id);
+  // `loaded` y deja rastro de dónde salió la venta. La marca «tal cual» va
+  // DESPUÉS de los renglones: puesta, el carrito ya no recibe nada.
+  carrito.setQuote({ id: quote.id, folio: quote.folio, chargeAsIs: quote.chargeAsIs === true });
   // F10-CHANNEL-09: la cuenta trae su canal («En mesa»): el cobro lo deja
   // elegido. Sin canal, el cobro propone el por omisión.
   carrito.setChannel(quote.channel?.id ?? null);

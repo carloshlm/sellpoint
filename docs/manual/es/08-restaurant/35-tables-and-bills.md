@@ -229,6 +229,14 @@ cobrar:
   venta, o un renglón ya no se vende o no alcanza, la caja te muestra la
   cotización para revisarla, como si hubieras escaneado el folio (capítulo 9,
   «Cotizaciones»). Lo ve quien tiene **Vender en caja**.
+- **La cuenta se cobra tal cual.** En la caja no se le agrega ni se le quita
+  nada, no se cambian cantidades, no lleva descuento y su canal no se cambia
+  (capítulo 6, «Una cotización que se cobra tal cual»). Si algo falta o sobra,
+  corrígelo aquí: presiona **Rehacer**, pide lo que falta o anula lo que sobra
+  (una cortesía se anula con su motivo) y vuelve a pedir la cuenta. En la caja,
+  **Soltar la cotización** vacía el carrito y la cuenta sigue **Por cobrar**.
+  Con otra venta en el carrito, o con un renglón que ya no se vende, la cuenta
+  no se carga hasta que lo resuelvas.
 - **Rehacer** deshace esa cuenta: su cotización se cancela y sus renglones
   vuelven a estar pendientes, para corregirlos o dividir de otra forma. Una
   cuenta **Cobrada** ya no se rehace.
