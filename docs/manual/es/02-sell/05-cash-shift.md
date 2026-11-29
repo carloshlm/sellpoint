@@ -68,11 +68,28 @@ sobrante tuyo. Regístralo en el momento:
    ejemplo la encargada que se lleva el dinero.
 6. Presiona **Registrar retiro** o **Registrar entrada**.
 
+Si tu negocio usa **Gastos** (desde el plan Basic), el **Motivo** también trae
+las categorías que da de alta quien lo administra (capítulo 27):
+
+- En un **Retiro**, los motivos de siempre van en **Traslados** y, abajo, en
+  **Pagos**, las cosas que puedes pagar con el efectivo de tu cajón, por ejemplo
+  **Hielo**. Un pago queda registrado como gasto y su botón dice **Registrar
+  pago** (capítulo 10).
+- En una **Entrada**, abajo de los motivos de siempre va **De tu catálogo**, por
+  ejemplo **Abono de un cliente**. Con una categoría, la nota es opcional, y la
+  entrada sigue sin pedir código.
+
+Si tu negocio no tiene categorías para la caja, el motivo trae solo los de
+siempre.
+
 ![Luis registra un retiro de $500 a la caja fuerte, con el código de la encargada](screen:cash-movement)
 
 Abajo, en **Movimientos del turno**, ves lo que se registró en tu turno, del más
 nuevo al más viejo: el tipo, el motivo, el importe con su signo, la nota, la
-hora y quién lo registró. Cuando terminas, presiona **Cerrar**.
+hora y quién lo registró. Una entrada con una categoría dice el nombre de la
+categoría, y un pago se ve como **Pago**, con su categoría, su importe y su
+folio, por ejemplo «Pago · Hielo · −$80.00». Cuando terminas, presiona
+**Cerrar**.
 
 - **El código.** Es el mismo de los descuentos y comparte su límite: después de
   cinco códigos equivocados, los descuentos y los retiros se te bloquean 15
@@ -84,7 +101,10 @@ hora y quién lo registró. Cuando terminas, presiona **Cerrar**.
   efectivo de tu turno: su dinero sale de tu cajón (capítulo 8).
 - **Un retiro no es un gasto.** El dinero que llevas a la caja fuerte o al banco
   sigue siendo del negocio: no aparece en los gastos ni baja la utilidad. Si con
-  dinero del cajón se le paga algo a alguien, eso sí es un gasto (capítulo 10).
+  dinero del cajón se le paga algo a alguien, eso sí es un gasto: regístralo
+  como pago, en **Pagos** (capítulo 10).
+- **Una entrada no es una venta.** Sube el efectivo esperado, pero no aparece en
+  los gastos ni en la utilidad, aunque venga de una categoría.
 
 ### Anular una entrada o un retiro
 
@@ -95,6 +115,9 @@ anula** y presiona **Anular el movimiento**.
   **Código de autorización**, si tu negocio lo tiene, y tampoco puede dejar el
   esperado por debajo de cero.
 - Anular un **retiro** nunca pide el código.
+- Un **pago** se anula igual, con **Anular el pago**, y tampoco pide el código:
+  el gasto queda anulado y su efectivo vuelve a esperarse en tu cajón. Solo
+  puedes anular los pagos que registraste tú.
 
 Un movimiento anulado no se borra: queda en la lista tachado, marcado
 **Anulado**, con quién lo anuló y por qué, y deja de contar en el efectivo
@@ -121,7 +144,7 @@ no se puede tocar.
 | **Efectivo**, **Tarjeta**, **Transferencia** | Lo que cobraste con cada forma de pago, y en cuántas ventas. |
 | **Entradas de efectivo** | El efectivo que metiste al cajón sin una venta. Solo aparece si hubo alguna. |
 | **Retiros de efectivo** | El efectivo que sacaste del cajón sin una venta, por ejemplo a la caja fuerte. Solo aparece si hubo alguno. |
-| **Gastos en efectivo** | Lo que se pagó con dinero de tu cajón. Solo aparece si hubo alguno (capítulo 10). |
+| **Gastos en efectivo** | Lo que se pagó con dinero de tu cajón, cada gasto con su folio y su categoría. Solo aparece si hubo alguno (capítulo 10). |
 | **Efectivo esperado** | Lo que debe haber en tu cajón: el fondo inicial, más el efectivo de tus ventas, más las entradas, menos los retiros y los gastos. |
 
 Las entradas y los retiros anulados no cuentan.

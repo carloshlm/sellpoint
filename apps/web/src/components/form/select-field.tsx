@@ -15,9 +15,17 @@ interface SelectOption {
   disabled?: boolean;
 }
 
+/** F10-CASHREASON-08: un grupo de opciones con su título (`<optgroup>`). */
+interface SelectOptionGroup {
+  label: string;
+  options: readonly SelectOption[];
+}
+
 interface SelectFieldProps extends Omit<React.ComponentProps<"select">, "children"> {
   label: string;
   options: readonly SelectOption[];
+  /** Grupos con título, después de las opciones sueltas. */
+  groups?: readonly SelectOptionGroup[];
   /** Mensaje de error YA traducido. Presente → select inválido + role=alert. */
   error?: string;
   /** Ayuda contextual bajo el campo. */
@@ -29,7 +37,15 @@ interface SelectFieldProps extends Omit<React.ComponentProps<"select">, "childre
  * anunciado (role=alert + aria-describedby) y foco visible vía tokens --ring.
  * SOLO clases semánticas: el theming por tenant lo repinta sin tocarlo.
  */
-function SelectField({ label, options, error, hint, className, ...selectProps }: SelectFieldProps) {
+function SelectField({
+  label,
+  options,
+  groups = [],
+  error,
+  hint,
+  className,
+  ...selectProps
+}: SelectFieldProps) {
   const id = useId();
   const errorId = `${id}-error`;
   const hintId = `${id}-hint`;
@@ -51,6 +67,15 @@ function SelectField({ label, options, error, hint, className, ...selectProps }:
           <option key={option.value} value={option.value} disabled={option.disabled}>
             {option.label}
           </option>
+        ))}
+        {groups.map((group) => (
+          <optgroup key={group.label} label={group.label}>
+            {group.options.map((option) => (
+              <option key={option.value} value={option.value} disabled={option.disabled}>
+                {option.label}
+              </option>
+            ))}
+          </optgroup>
         ))}
       </select>
       {hint && !error && (

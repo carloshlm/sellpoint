@@ -511,8 +511,11 @@ function ShiftMovements({
                   </span>
                 </TableCell>
                 <TableCell className="px-2">
+                  {/* F10-CASHREASON-07: una entrada del catálogo dice su
+                      categoría, no «Otro». */}
                   <span className={tachado}>
-                    {t(`pos.cashMovement.reasons.${movimiento.reason}`)}
+                    {movimiento.category?.name ??
+                      t(`pos.cashMovement.reasons.${movimiento.reason}`)}
                   </span>
                 </TableCell>
                 <TableCell className="px-2">

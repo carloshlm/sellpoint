@@ -5,9 +5,9 @@ who: dueño
 
 En la caja, un descuento solo se aplica con un **código de autorización**. Así el
 cajero puede hacer una rebaja cuando tú lo permites, y nadie regala mercancía por
-su cuenta. El mismo código autoriza los **retiros de efectivo** del turno y la
-anulación de una entrada (capítulo 5). El código se define en **Mi perfil**, en la
-tarjeta **Descuentos en caja**.
+su cuenta. El mismo código autoriza los **retiros de efectivo** del turno, los
+**pagos desde la caja** (capítulo 10) y la anulación de una entrada (capítulo 5).
+El código se define en **Mi perfil**, en la tarjeta **Descuentos en caja**.
 
 ![Descuentos en caja, en Mi perfil](screen:discounts)
 
@@ -26,7 +26,8 @@ desde qué fecha está configurado. Si lo olvidas, define uno nuevo.
 ## Apagar los descuentos
 
 Presiona **Quitar código**. Sin código, el botón de descuento **no aparece** en la
-caja, y los retiros de efectivo pasan sin pedirlo: queda registrado quién los hizo.
+caja, y los retiros de efectivo y los pagos desde la caja pasan sin pedirlo: queda
+registrado quién los hizo.
 
 ## En la caja
 
@@ -36,4 +37,5 @@ la caja no lo acepta. Cómo se hace paso a paso está en el capítulo 6, «Hacer
 venta».
 
 Después de cinco códigos equivocados, la caja deja de aceptar el código durante
-15 minutos, para los descuentos y para los retiros: los intentos se cuentan juntos.
+15 minutos, para los descuentos, los retiros y los pagos desde la caja: los intentos
+se cuentan juntos.

@@ -1737,6 +1737,32 @@ describe("Pantallas de reporte (F5-STK-04 / F5-SALES-03)", () => {
       expect(within(anulado).queryByText("Sin código")).not.toBeInTheDocument();
     });
 
+    it("una entrada del catálogo dice su categoría en lugar de «Otro» (F10-CASHREASON-07)", async () => {
+      mocked.getShiftDetail.mockResolvedValue({
+        ...turno({ cashIn: "200.00", cashOut: "0" }),
+        sales: [],
+        movements: [
+          movimiento({
+            type: "in",
+            reason: "other",
+            amount: "200.00",
+            category: { id: "k3", name: "Abono de un cliente" },
+          }),
+        ],
+      });
+      await renderRuta("/reports/shifts");
+      await screen.findByText("Faltaron diez pesos");
+      await userEvent.setup().click(screen.getByRole("button", { name: /ver turno/i }));
+
+      const detalle = await screen.findByTestId("shift-detail");
+      const tabla = await within(detalle).findByRole("table", {
+        name: "Entradas y retiros de efectivo",
+      });
+      const [entrada] = within(tabla).getAllByRole("row").slice(1) as [HTMLElement];
+      expect(entrada).toHaveTextContent("Abono de un cliente");
+      expect(entrada).not.toHaveTextContent("Otro");
+    });
+
     /** Abre el detalle del único turno de la lista y lo devuelve ya cargado. */
     async function abrirDetalle() {
       await renderRuta("/reports/shifts");

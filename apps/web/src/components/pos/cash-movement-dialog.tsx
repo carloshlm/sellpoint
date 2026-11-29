@@ -10,6 +10,14 @@ import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { RowAction } from "@/components/ui/row-action";
 import { SuccessNotice } from "@/components/ui/success-notice";
+import { usePlan } from "@/lib/billing/use-plan";
+import type { CashboxCategory, CashboxPayment } from "@/lib/expenses/cashbox-api";
+import {
+  useCancelCashboxPayment,
+  useCashboxCategories,
+  useCreateCashboxEntry,
+  useCreateCashboxPayment,
+} from "@/lib/expenses/cashbox-hooks";
 import { formatBusinessTime } from "@/lib/inventory/format-date";
 import { moneyInputError } from "@/lib/money";
 import type { CashMovement, CashMovementReason, CashMovementType } from "@/lib/pos/api";
@@ -42,6 +50,49 @@ const CANCEL_REASON_MIN = 3;
 const useCodigoConfigurado = () => useAuthStore((s) => s.user?.tenant.discountCodeSetAt != null);
 
 /**
+ * F10-CASHREASON-08 — lo que se elige en «Motivo»: un motivo fijo (un
+ * traslado, o una entrada de la lista de siempre), un PAGO (una categoría de
+ * gasto que el dueño marcó «Se puede pagar desde la caja») o una entrada «de
+ * tu catálogo» (una categoría de entrada). En el `<select>` viajan como
+ * `reason:safe`, `payment:<id>` y `entry:<id>`.
+ */
+type Choice =
+  | { kind: "reason"; reason: CashMovementReason }
+  | { kind: "payment"; category: CashboxCategory }
+  | { kind: "entry"; category: CashboxCategory };
+
+const reasonValue = (reason: CashMovementReason) => `reason:${reason}`;
+const paymentValue = (category: CashboxCategory) => `payment:${category.id}`;
+const entryValue = (category: CashboxCategory) => `entry:${category.id}`;
+
+/**
+ * Lo que dice el `<select>`, contra las listas de HOY. Una categoría que ya no
+ * está (el dueño la desmarcó y la lista se refrescó), o un valor del otro
+ * tipo, cae al primer motivo fijo del tipo: nunca se manda algo que no se ve.
+ */
+function choiceOf(
+  value: string,
+  tipo: CashMovementType,
+  payments: readonly CashboxCategory[],
+  entries: readonly CashboxCategory[],
+): Choice {
+  const [clase, id] = value.split(":") as [string, string | undefined];
+  if (clase === "payment" && tipo === "out") {
+    const category = payments.find((c) => c.id === id);
+    if (category) return { kind: "payment", category };
+  }
+  if (clase === "entry" && tipo === "in") {
+    const category = entries.find((c) => c.id === id);
+    if (category) return { kind: "entry", category };
+  }
+  const reason = id as CashMovementReason;
+  if (clase === "reason" && REASONS[tipo].includes(reason)) {
+    return { kind: "reason", reason };
+  }
+  return { kind: "reason", reason: REASONS[tipo][0] as CashMovementReason };
+}
+
+/**
  * F10-CASHMOV-04 — «Efectivo»: las entradas y los retiros del turno.
  *
  * Hasta ahora del cajón solo salían gastos, así que el efectivo que el cajero
@@ -55,6 +106,14 @@ const useCodigoConfigurado = () => useAuthStore((s) => s.user?.tenant.discountCo
  * cosas bajan el efectivo esperado. Las reglas las cuida el API; la pantalla
  * solo evita mandar lo que ya sabe que va a rebotar y dice con sus palabras
  * lo que el API rechaza.
+ *
+ * F10-CASHREASON-08 — con el módulo de Gastos, el motivo trae el catálogo del
+ * negocio. En un retiro, «Traslados» (los fijos: el dinero cambia de lugar y
+ * sigue siendo del negocio) y «Pagos» (las categorías de gasto marcadas): un
+ * pago SÍ es un gasto, pagado del cajón, y pide el código igual que un
+ * retiro. En una entrada, los fijos y «De tu catálogo» (las categorías de
+ * entrada): sigue siendo un movimiento, que no toca la utilidad. Sin el
+ * módulo, o sin categorías, no hay grupos y el diálogo es el de siempre.
  *
  * Se monta solo cuando está abierto: los movimientos se piden al abrir, no
  * en cada carga de la pantalla de venta.
@@ -77,16 +136,30 @@ function CashMovementForm({ onClose }: { onClose: () => void }) {
   const { t } = useTranslation();
   const codigoConfigurado = useCodigoConfigurado();
   const registrar = useCreateCashMovement();
+  const pagar = useCreateCashboxPayment();
+  const entrar = useCreateCashboxEntry();
+
+  // Sin el módulo de Gastos no se pregunta: el API respondería 402 y el
+  // diálogo tiene que quedar como antes (molde: `alerts-block.tsx`).
+  const conGastos = usePlan().hasModule("expenses");
+  const { data: catalogo } = useCashboxCategories(conGastos);
+  const pagos = conGastos ? (catalogo?.payments ?? []) : [];
+  const entradas = conGastos ? (catalogo?.entries ?? []) : [];
 
   // El retiro va de entrada: es lo que el cajero viene a registrar casi
   // siempre (el efectivo que se lleva a la caja fuerte).
   const [tipo, setTipo] = useState<CashMovementType>("out");
-  const [motivo, setMotivo] = useState<CashMovementReason>("safe");
+  const [valor, setValor] = useState(reasonValue("safe"));
   const [importe, setImporte] = useState("");
   const [nota, setNota] = useState("");
   const [codigo, setCodigo] = useState("");
   const [error, setError] = useState<string | null>(null);
-  const [registrado, setRegistrado] = useState<CashMovementType | null>(null);
+  const [registrado, setRegistrado] = useState<"in" | "out" | "payment" | null>(null);
+  // La llave contra el doble pago nace al abrir el diálogo. Se renueva tras
+  // una respuesta del API: el siguiente pago es OTRO pago, y con la misma
+  // llave el API devolvería el anterior. Sin respuesta (se cayó la red) se
+  // conserva: el reintento es el mismo pago.
+  const [llave, setLlave] = useState(() => crypto.randomUUID());
 
   // Un aviso como «hay $768.50» deja de ser cierto en cuanto cambian los
   // movimientos (por ejemplo, al anular uno desde la lista): se borra para no
@@ -98,12 +171,15 @@ function CashMovementForm({ onClose }: { onClose: () => void }) {
     setError(null);
   }
 
+  const elegido = choiceOf(valor, tipo, pagos, entradas);
+
   const cambiarTipo = (nuevo: CashMovementType) => {
     setTipo(nuevo);
-    // El motivo que no existe en el otro tipo cambia al primero de su lista;
-    // «Otro» existe en los dos y se queda con su nota.
-    if (!REASONS[nuevo].includes(motivo)) {
-      setMotivo(REASONS[nuevo][0] as CashMovementReason);
+    // El motivo fijo que no existe en el otro tipo, o una categoría (que es
+    // de un solo tipo), cambia al primero de su lista; «Otro» existe en los
+    // dos y se queda con su nota.
+    if (elegido.kind !== "reason" || !REASONS[nuevo].includes(elegido.reason)) {
+      setValor(reasonValue(REASONS[nuevo][0] as CashMovementReason));
     }
     setError(null);
   };
@@ -121,17 +197,20 @@ function CashMovementForm({ onClose }: { onClose: () => void }) {
         : undefined;
 
   const notaLimpia = nota.trim();
-  const conOtro = motivo === "other";
+  // Una categoría ya dice de qué se trata: solo «Otro» exige la nota.
+  const conOtro = elegido.kind === "reason" && elegido.reason === "other";
   const faltaNota = conOtro && notaLimpia === "";
 
-  // El código: solo en un retiro y solo si el negocio lo tiene. Es el mismo
-  // del descuento, con su misma etiqueta, ayuda y validación.
+  // El código: solo en lo que saca dinero (un retiro o un pago) y solo si el
+  // negocio lo tiene. Es el mismo del descuento, con su misma etiqueta, ayuda
+  // y validación.
   const pideCodigo = tipo === "out" && codigoConfigurado;
   const codigoValido = !pideCodigo || isDiscountCode(codigo);
   const errorCodigo =
     pideCodigo && importeValido && !codigoValido ? t("pos.discount.codeInvalid") : undefined;
 
-  const bloquea = !importeValido || faltaNota || !codigoValido || registrar.isPending;
+  const enviando = registrar.isPending || pagar.isPending || entrar.isPending;
+  const bloquea = !importeValido || faltaNota || !codigoValido || enviando;
 
   const enviar = (event: FormEvent) => {
     event.preventDefault();
@@ -140,26 +219,104 @@ function CashMovementForm({ onClose }: { onClose: () => void }) {
     }
     setError(null);
     setRegistrado(null);
+    const conNota = notaLimpia !== "" && { note: notaLimpia };
+    const listo = (que: "in" | "out" | "payment") => () => {
+      setImporte("");
+      setNota("");
+      setCodigo("");
+      setRegistrado(que);
+    };
+    const fallo = (e: { statusCode: number; message: string }) =>
+      setError(e.message || t("pos.cashMovement.failed"));
+
+    if (elegido.kind === "payment") {
+      pagar.mutate(
+        {
+          input: {
+            categoryId: elegido.category.id,
+            amount: monto,
+            ...conNota,
+            ...(pideCodigo && { code: codigo }),
+          },
+          idempotencyKey: llave,
+        },
+        {
+          onSuccess: () => {
+            setLlave(crypto.randomUUID());
+            listo("payment")();
+          },
+          onError: (e) => {
+            if (e.statusCode !== 0) setLlave(crypto.randomUUID());
+            fallo(e);
+          },
+        },
+      );
+      return;
+    }
+    if (elegido.kind === "entry") {
+      // Una entrada nunca manda código, venga o no del catálogo.
+      entrar.mutate(
+        { categoryId: elegido.category.id, amount: monto, ...conNota },
+        { onSuccess: listo("in"), onError: fallo },
+      );
+      return;
+    }
     registrar.mutate(
       {
         type: tipo,
-        reason: motivo,
+        reason: elegido.reason,
         amount: monto,
-        ...(notaLimpia !== "" && { note: notaLimpia }),
+        ...conNota,
         // Lo que no se pidió no viaja: una entrada nunca manda código.
         ...(pideCodigo && { code: codigo }),
       },
-      {
-        onSuccess: () => {
-          setImporte("");
-          setNota("");
-          setCodigo("");
-          setRegistrado(tipo);
-        },
-        onError: (e) => setError(e.message || t("pos.cashMovement.failed")),
-      },
+      { onSuccess: listo(tipo), onError: fallo },
     );
   };
+
+  // Los motivos fijos del tipo. Con categorías, van en su grupo; sin ellas,
+  // sueltos, como siempre.
+  const fijos = REASONS[tipo].map((reason) => ({
+    value: reasonValue(reason),
+    label: t(`pos.cashMovement.reasons.${reason}`),
+  }));
+  const conPagos = tipo === "out" && pagos.length > 0;
+  const conCatalogo = tipo === "in" && entradas.length > 0;
+  const grupos = conPagos
+    ? [
+        { label: t("pos.cashMovement.groupTransfers"), options: fijos },
+        {
+          label: t("pos.cashMovement.groupPayments"),
+          options: pagos.map((c) => ({ value: paymentValue(c), label: c.name })),
+        },
+      ]
+    : conCatalogo
+      ? [
+          {
+            label: t("pos.cashMovement.groupCatalog"),
+            options: entradas.map((c) => ({ value: entryValue(c), label: c.name })),
+          },
+        ]
+      : [];
+  const sueltos = conPagos ? [] : fijos;
+  const valorElegido =
+    elegido.kind === "reason"
+      ? reasonValue(elegido.reason)
+      : elegido.kind === "payment"
+        ? paymentValue(elegido.category)
+        : entryValue(elegido.category);
+
+  const textoBoton =
+    elegido.kind === "payment"
+      ? "pos.cashMovement.submitPayment"
+      : tipo === "in"
+        ? "pos.cashMovement.submitIn"
+        : "pos.cashMovement.submitOut";
+  const textoRegistrado = {
+    in: "pos.cashMovement.createdIn",
+    out: "pos.cashMovement.createdOut",
+    payment: "pos.cashMovement.createdPayment",
+  } as const;
 
   return (
     <form onSubmit={enviar} noValidate className="flex flex-col gap-4">
@@ -170,23 +327,23 @@ function CashMovementForm({ onClose }: { onClose: () => void }) {
       )}
       {registrado !== null && (
         <SuccessNotice testId="cash-movement-created">
-          {t(registrado === "in" ? "pos.cashMovement.createdIn" : "pos.cashMovement.createdOut")}
+          {t(textoRegistrado[registrado])}
         </SuccessNotice>
       )}
 
       <fieldset className="flex flex-col gap-2">
         <legend className="mb-2 font-medium text-sm">{t("pos.cashMovement.typeLabel")}</legend>
         <div className="flex gap-2">
-          {TYPES.map((valor) => (
+          {TYPES.map((opcion) => (
             <Button
-              key={valor}
+              key={opcion}
               type="button"
-              variant={valor === tipo ? "default" : "outline"}
-              aria-pressed={valor === tipo}
+              variant={opcion === tipo ? "default" : "outline"}
+              aria-pressed={opcion === tipo}
               className="flex-1"
-              onClick={() => cambiarTipo(valor)}
+              onClick={() => cambiarTipo(opcion)}
             >
-              {t(`pos.cashMovement.type.${valor}`)}
+              {t(`pos.cashMovement.type.${opcion}`)}
             </Button>
           ))}
         </div>
@@ -196,20 +353,19 @@ function CashMovementForm({ onClose }: { onClose: () => void }) {
         <MoneyField
           label={t("pos.cashMovement.amount")}
           value={importe}
-          onChange={(valor) => {
-            setImporte(valor);
+          onChange={(nuevo) => {
+            setImporte(nuevo);
             setRegistrado(null);
           }}
           error={errorImporte}
         />
         <SelectField
           label={t("pos.cashMovement.reason")}
-          value={motivo}
-          onChange={(event) => setMotivo(event.target.value as CashMovementReason)}
-          options={REASONS[tipo].map((valor) => ({
-            value: valor,
-            label: t(`pos.cashMovement.reasons.${valor}`),
-          }))}
+          value={valorElegido}
+          onChange={(event) => setValor(event.target.value)}
+          options={sueltos}
+          groups={grupos}
+          hint={conPagos ? t("pos.cashMovement.paymentHint") : undefined}
         />
       </div>
 
@@ -239,9 +395,7 @@ function CashMovementForm({ onClose }: { onClose: () => void }) {
 
       <div className="flex flex-wrap gap-2">
         <Button type="submit" disabled={bloquea}>
-          {registrar.isPending
-            ? t("common.form.submitting")
-            : t(tipo === "in" ? "pos.cashMovement.submitIn" : "pos.cashMovement.submitOut")}
+          {enviando ? t("common.form.submitting") : t(textoBoton)}
         </Button>
         {/* «Cerrar» y no «Cancelar»: registrar no cierra el diálogo, para que
             el movimiento se vea en la lista de abajo. */}
@@ -253,12 +407,35 @@ function CashMovementForm({ onClose }: { onClose: () => void }) {
   );
 }
 
-/** Los movimientos del turno, del más nuevo al más viejo, como los manda el API. */
+/** Un renglón de la lista: un movimiento o, desde F10-CASHREASON-08, un pago desde la caja. */
+type ListItem =
+  | { kind: "movement"; id: string; createdAt: string; movement: CashMovement }
+  | { kind: "payment"; id: string; createdAt: string; payment: CashboxPayment };
+
+/**
+ * Los movimientos y los pagos del turno, del más nuevo al más viejo. El API
+ * manda cada lista ya ordenada; aquí se intercalan por la hora (`sort` es
+ * estable: dos a la misma hora quedan como llegaron). Un API anterior no
+ * manda `payments`.
+ */
 function MovementList() {
   const { t } = useTranslation();
   const titleId = useId();
   const { data, isPending, isError } = useCashMovements();
-  const movimientos = data?.movements ?? [];
+  const renglones: ListItem[] = [
+    ...(data?.movements ?? []).map((movement) => ({
+      kind: "movement" as const,
+      id: movement.id,
+      createdAt: movement.createdAt,
+      movement,
+    })),
+    ...(data?.payments ?? []).map((payment) => ({
+      kind: "payment" as const,
+      id: payment.id,
+      createdAt: payment.createdAt,
+      payment,
+    })),
+  ].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
 
   return (
     <section aria-labelledby={titleId} className="flex flex-col gap-2 border-t pt-4">
@@ -269,13 +446,17 @@ function MovementList() {
         <p className="text-muted-foreground text-sm">{t("common.form.loading")}</p>
       ) : isError ? (
         <p className="text-destructive text-sm">{t("pos.cashMovement.loadFailed")}</p>
-      ) : movimientos.length === 0 ? (
+      ) : renglones.length === 0 ? (
         <p className="text-muted-foreground text-sm">{t("pos.cashMovement.empty")}</p>
       ) : (
         <ul aria-label={t("pos.cashMovement.listTitle")} className="flex flex-col divide-y">
-          {movimientos.map((movimiento) => (
-            <MovementRow key={movimiento.id} movimiento={movimiento} />
-          ))}
+          {renglones.map((renglon) =>
+            renglon.kind === "movement" ? (
+              <MovementRow key={`m-${renglon.id}`} movimiento={renglon.movement} />
+            ) : (
+              <PaymentRow key={`p-${renglon.id}`} pago={renglon.payment} />
+            ),
+          )}
         </ul>
       )}
     </section>
@@ -319,8 +500,9 @@ function MovementRow({ movimiento }: { movimiento: CashMovement }) {
             <Badge variant={entrada ? "success" : "default"}>
               {t(`pos.cashMovement.type.${movimiento.type}`)}
             </Badge>
+            {/* Una entrada del catálogo dice su categoría, no «Otro». */}
             <span className="font-medium">
-              {t(`pos.cashMovement.reasons.${movimiento.reason}`)}
+              {movimiento.category?.name ?? t(`pos.cashMovement.reasons.${movimiento.reason}`)}
             </span>
             {anulado && <Badge variant="destructive">{t("pos.cashMovement.canceled")}</Badge>}
           </p>
@@ -411,6 +593,106 @@ function MovementRow({ movimiento }: { movimiento: CashMovement }) {
               hint={t("pos.discount.codeHint")}
             />
           )}
+        </ConfirmDialog>
+      )}
+    </li>
+  );
+}
+
+/**
+ * F10-CASHREASON-08 — un pago desde la caja: «Pago · Hielo · −$80.00». Es un
+ * gasto, no un movimiento: se anula con su propio endpoint, sin código
+ * (anular devuelve el dinero al esperado), y solo si el API lo marca
+ * `cancelable` (es tuyo y tu turno sigue abierto). El que registró otra
+ * persona se ve, pero no se anula desde aquí.
+ */
+function PaymentRow({ pago }: { pago: CashboxPayment }) {
+  const { t, i18n } = useTranslation();
+  const locale = useAuthStore((s) => s.user?.locale ?? "es");
+  const currency = (useAuthStore((s) => s.user?.tenant.currency) ?? "MXN") as Currency;
+  const timeZone = useAuthStore((s) => s.user?.tenant?.timezone);
+  const anular = useCancelCashboxPayment();
+  const [anulando, setAnulando] = useState(false);
+  const [motivo, setMotivo] = useState("");
+  const [error, setError] = useState<string | null>(null);
+
+  const anulado = pago.status === "canceled";
+  const monto = formatMoney(Number(pago.amount), currency, locale);
+  // Sin nota, la descripción del gasto ES el nombre de la categoría: no se repite.
+  const conNota = pago.description !== "" && pago.description !== pago.category.name;
+
+  return (
+    <li className="flex flex-col gap-2 py-2 text-sm" data-testid={`cashbox-payment-${pago.id}`}>
+      <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-1">
+        <div className="flex min-w-0 flex-col gap-0.5">
+          <p className="flex flex-wrap items-center gap-2">
+            <Badge variant="warning">{t("pos.cashMovement.type.payment")}</Badge>
+            <span className="font-medium">{pago.category.name}</span>
+            {anulado && <Badge variant="destructive">{t("pos.cashMovement.canceled")}</Badge>}
+          </p>
+          <p className="text-muted-foreground text-xs">
+            {formatBusinessTime(pago.createdAt, i18n.language, timeZone)}
+            {" · "}
+            {t("pos.cashMovement.by", { name: pago.createdBy.name })}
+            {" · "}
+            {pago.folio}
+          </p>
+          {conNota && (
+            <p className="break-words text-muted-foreground text-xs">{pago.description}</p>
+          )}
+        </div>
+        <div className="flex shrink-0 items-center gap-1">
+          <span
+            className={cn(
+              "font-medium tabular-nums",
+              anulado && "text-muted-foreground line-through",
+            )}
+          >
+            −{monto}
+          </span>
+          {pago.cancelable && !anulado && (
+            <RowAction
+              intent="delete"
+              onClick={() => {
+                setMotivo("");
+                setError(null);
+                setAnulando(true);
+              }}
+            >
+              {t("pos.cashMovement.cancel")}
+            </RowAction>
+          )}
+        </div>
+      </div>
+
+      {anulando && (
+        <ConfirmDialog
+          title={t("pos.cashMovement.cancelTitlePayment", { amount: monto })}
+          body={t("pos.cashMovement.cancelBodyPayment")}
+          confirmLabel={t("pos.cashMovement.cancelConfirmPayment")}
+          cancelLabel={t("common.form.cancel")}
+          busy={anular.isPending}
+          confirmDisabled={motivo.trim().length < CANCEL_REASON_MIN}
+          {...(error !== null && { error })}
+          onCancel={() => setAnulando(false)}
+          onConfirm={() => {
+            setError(null);
+            anular.mutate(
+              { id: pago.id, reason: motivo.trim() },
+              {
+                onSuccess: () => setAnulando(false),
+                onError: (e) => setError(e.message || t("pos.cashMovement.cancelPaymentFailed")),
+              },
+            );
+          }}
+        >
+          <TextField
+            label={t("pos.cashMovement.cancelReason")}
+            value={motivo}
+            maxLength={NOTE_MAX}
+            placeholder={t("pos.cashMovement.cancelReasonPlaceholder")}
+            onChange={(event) => setMotivo(event.target.value)}
+          />
         </ConfirmDialog>
       )}
     </li>

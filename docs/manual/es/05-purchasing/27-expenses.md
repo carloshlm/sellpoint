@@ -87,6 +87,17 @@ caja o banco**: la cuenta se anota al marcarlo como pagado.
 los totales, pero no se borra. Un gasto que salió del cajón de un turno que ya se
 cerró no se puede anular: registra un gasto de ajuste.
 
+## Los pagos desde la caja
+
+Lo que tu cajero paga con el efectivo de su turno, en las categorías marcadas
+**Se puede pagar desde la caja** (la sección siguiente), llega aquí solo: es un
+gasto pagado en **Efectivo**, que salió del cajón de su turno, con la categoría
+que eligió y su nota como descripción (o el nombre de la categoría, si no
+escribió nota). Cuenta en los totales y en la utilidad como cualquier otro, y su
+importe es el efectivo que salió, sin impuesto aparte. Cómo lo registra el
+cajero está en el capítulo 10. Mientras su turno siga abierto, el cajero puede
+anularlo; tú lo anulas aquí, como cualquier gasto.
+
 ## Las categorías
 
 En **Gastos › Categorías** hay dos clases de categorías, cada una en su
