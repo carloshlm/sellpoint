@@ -144,6 +144,38 @@ describe("ExpensesService (F9-EXP-05/06)", () => {
     ).rejects.toMatchObject({ status: 422 });
   });
 
+  /**
+   * F10-CASHREASON-01 — un gasto solo usa categorías de GASTO: una de entrada
+   * de efectivo es el motivo de una entrada al cajón, no un egreso, y no puede
+   * colarse al registrar ni al editar un gasto.
+   */
+  it("una categoría de entrada de efectivo es 422 al registrar y al editar un gasto", async () => {
+    const entrada = await prisma.withTenantContext(tenantId, (tx) =>
+      tx.expenseCategory.create({
+        data: {
+          tenantId,
+          code: `abono_${Date.now()}`,
+          name: "Abono de un cliente",
+          kind: "cash_in",
+          cashboxEnabled: true,
+        },
+      }),
+    );
+    const contar = () =>
+      prisma.withTenantContext(tenantId, (tx) => tx.expense.count({ where: { tenantId } }));
+    const antes = await contar();
+    await expect(
+      service.create(user, SCOPE, { ...base(), categoryId: entrada.id }, META),
+    ).rejects.toMatchObject({ status: 422, response: { message: "expenses.category_wrong_kind" } });
+    expect(await contar()).toBe(antes);
+
+    const gasto = await service.create(user, SCOPE, base(), META);
+    await expect(
+      service.update(user, gasto.id, { categoryId: entrada.id }, META),
+    ).rejects.toMatchObject({ status: 422, response: { message: "expenses.category_wrong_kind" } });
+    expect((await service.get(user, gasto.id)).categoryId).toBe(categoryId);
+  });
+
   describe("el gasto en efectivo y la caja", () => {
     // Un cajero tiene UN turno abierto (UNIQUE parcial): abrir otro cierra el
     // anterior, como haría el cierre real.

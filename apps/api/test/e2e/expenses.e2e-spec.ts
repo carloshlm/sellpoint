@@ -556,5 +556,60 @@ describe("Gastos (F9-EXP)", () => {
         (activas.body as { rows: { code: string }[] }).rows.some((c) => c.code === "rent"),
       ).toBe(false);
     });
+
+    /**
+     * F10-CASHREASON-01 — dos clases en un solo catálogo. Sin `kind`, la lista
+     * y todo lo de Gastos siguen viendo solo las de gasto; la clase se elige al
+     * crear y no cambia; una de entrada siempre lleva la marca de la caja.
+     */
+    it("las de entrada de efectivo viven aparte: se listan con ?kind=cash_in y no sirven para un gasto", async () => {
+      type Fila = { id: string; kind: string; cashboxEnabled: boolean };
+      const entrada = await api(negocio.token)
+        .post("/expenses/categories", { name: "Abono de un cliente", kind: "cash_in" })
+        .expect(201);
+      const abono = entrada.body as Fila;
+      expect(abono).toMatchObject({ kind: "cash_in", cashboxEnabled: true });
+
+      const deGasto = await api(negocio.token).get("/expenses/categories").expect(200);
+      const filasGasto = (deGasto.body as { rows: Fila[] }).rows;
+      expect(filasGasto.every((f) => f.kind === "expense")).toBe(true);
+      expect(filasGasto.some((f) => f.id === abono.id)).toBe(false);
+      expect(filasGasto[0]).toHaveProperty("cashboxEnabled", false);
+      const deEntrada = await api(negocio.token)
+        .get("/expenses/categories?kind=cash_in")
+        .expect(200);
+      expect((deEntrada.body as { rows: Fila[] }).rows.map((f) => f.id)).toEqual([abono.id]);
+      await api(negocio.token).get("/expenses/categories?kind=income").expect(400);
+
+      // La clase no cambia, y una de entrada no se desmarca.
+      await api(negocio.token)
+        .patch(`/expenses/categories/${abono.id}`, { kind: "expense" })
+        .expect(400);
+      const desmarcar = await api(negocio.token)
+        .patch(`/expenses/categories/${abono.id}`, { cashboxEnabled: false })
+        .expect(422);
+      expect((desmarcar.body as { message: string }).message).toContain("siempre");
+
+      // Una de gasto se marca y se desmarca.
+      const hielo = await api(negocio.token)
+        .post("/expenses/categories", { name: "Hielo", cashboxEnabled: true })
+        .expect(201);
+      expect(hielo.body).toMatchObject({ kind: "expense", cashboxEnabled: true });
+      const desmarcada = await api(negocio.token)
+        .patch(`/expenses/categories/${(hielo.body as Fila).id}`, { cashboxEnabled: false })
+        .expect(200);
+      expect(desmarcada.body).toMatchObject({ cashboxEnabled: false });
+
+      // Un gasto con la de entrada rebota con su mensaje.
+      const gasto = await api(negocio.token)
+        .post("/expenses", {
+          expenseDate: "2026-09-10",
+          categoryId: abono.id,
+          description: "No es un gasto",
+          amount: 50,
+        })
+        .expect(422);
+      expect((gasto.body as { message: string }).message).toContain("entradas de efectivo");
+    });
   });
 });

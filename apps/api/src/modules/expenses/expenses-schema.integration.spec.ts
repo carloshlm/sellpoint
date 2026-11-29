@@ -135,6 +135,80 @@ describe("modelo de datos de Gastos (F9-EXP-02/04)", () => {
     });
   });
 
+  /**
+   * F10-CASHREASON-01 — la clase (`kind`) y la marca «Se puede pagar desde la
+   * caja» (`cashbox_enabled`). Lo que ya existía queda de gasto y sin marcar,
+   * sin backfill; una de entrada siempre es de la caja, porque es su único uso.
+   */
+  describe("la clase y la marca de la categoría (F10-CASHREASON-01)", () => {
+    const categoria = (data: Record<string, unknown>) =>
+      prisma.withTenantContext(tenantA, (tx) =>
+        tx.expenseCategory.create({
+          data: { tenantId: tenantA, code: `c_${randomUUID().slice(0, 8)}`, name: "X", ...data },
+        }),
+      );
+
+    it("sin decir nada, una categoría nace de gasto y sin la marca de la caja", async () => {
+      const existente = await prisma.withTenantContext(tenantA, (tx) =>
+        tx.expenseCategory.findUniqueOrThrow({ where: { id: categoriaA } }),
+      );
+      expect(existente).toMatchObject({ kind: "expense", cashboxEnabled: false });
+      await expect(categoria({})).resolves.toMatchObject({
+        kind: "expense",
+        cashboxEnabled: false,
+      });
+    });
+
+    it("una clase fuera de la lista rebota en el CHECK", async () => {
+      await expect(categoria({ kind: "income" })).rejects.toThrow(/expense_categories_kind_check/);
+      await expect(categoria({ kind: "cash_in", cashboxEnabled: true })).resolves.toMatchObject({
+        kind: "cash_in",
+      });
+    });
+
+    it("una de entrada sin la marca de la caja rebota, al crearla y al desmarcarla", async () => {
+      await expect(categoria({ kind: "cash_in" })).rejects.toThrow(
+        /expense_categories_cash_in_cashbox_check/,
+      );
+      const entrada = await categoria({ kind: "cash_in", cashboxEnabled: true });
+      await expect(
+        prisma.withTenantContext(tenantA, (tx) =>
+          tx.expenseCategory.update({ where: { id: entrada.id }, data: { cashboxEnabled: false } }),
+        ),
+      ).rejects.toThrow(/expense_categories_cash_in_cashbox_check/);
+      // Una de gasto sí se marca y se desmarca.
+      const gasto = await categoria({ cashboxEnabled: true });
+      await expect(
+        prisma.withTenantContext(tenantA, (tx) =>
+          tx.expenseCategory.update({ where: { id: gasto.id }, data: { cashboxEnabled: false } }),
+        ),
+      ).resolves.toMatchObject({ cashboxEnabled: false });
+    });
+
+    it("la RLS no cambia: sigue ENABLE y FORCE, y A no ve las de entrada de B", async () => {
+      await prisma.withTenantContext(tenantB, (tx) =>
+        tx.expenseCategory.create({
+          data: {
+            tenantId: tenantB,
+            code: `abono_${stamp}`,
+            name: "Abono de un cliente",
+            kind: "cash_in",
+            cashboxEnabled: true,
+          },
+        }),
+      );
+      const filas = await asAppRole(async (tx) => {
+        await tx.$executeRaw`SELECT set_config('app.tenant_id', ${tenantA}::text, true)`;
+        return tx.expenseCategory.findMany({ where: { kind: "cash_in" } });
+      });
+      expect(filas.every((f) => f.tenantId === tenantA)).toBe(true);
+      const [rls] = await prisma.$queryRaw<{ rls: boolean; forced: boolean }[]>`
+        SELECT relrowsecurity AS rls, relforcerowsecurity AS forced
+          FROM pg_class WHERE relname = 'expense_categories'`;
+      expect(rls).toEqual({ rls: true, forced: true });
+    });
+  });
+
   describe("CHECKs de expenses", () => {
     it("un gasto mínimo nace activo, pendiente y sin método de pago", async () => {
       const creado = await crear();

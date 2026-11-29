@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest";
 import {
+  EXPENSE_CATEGORY_KINDS,
   EXPENSE_CATEGORY_SEED,
   EXPENSE_PAYMENT_STATUSES,
   EXPENSE_STATUSES,
+  expenseCategoryKindSchema,
   expenseCategorySortOrder,
   expensePaymentStatusSchema,
   expenseStatusSchema,
@@ -35,5 +37,14 @@ describe("contratos de Gastos (F9-EXP-01)", () => {
   it("el orden deja hueco: índice × 10", () => {
     expect(expenseCategorySortOrder(0)).toBe(0);
     expect(expenseCategorySortOrder(17)).toBe(170);
+  });
+});
+
+/** F10-CASHREASON-01 — una categoría es de gasto o de entrada de efectivo: dos clases, una tabla. */
+describe("clases de categoría (F10-CASHREASON-01)", () => {
+  it("son dos, con la de gasto primero (la de siempre)", () => {
+    expect(EXPENSE_CATEGORY_KINDS).toEqual(["expense", "cash_in"]);
+    expect(expenseCategoryKindSchema.parse("cash_in")).toBe("cash_in");
+    expect(() => expenseCategoryKindSchema.parse("income")).toThrow();
   });
 });

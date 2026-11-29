@@ -1,4 +1,10 @@
-import { ConflictException, Injectable, NotFoundException } from "@nestjs/common";
+import {
+  ConflictException,
+  Injectable,
+  NotFoundException,
+  UnprocessableEntityException,
+} from "@nestjs/common";
+import type { ExpenseCategoryKind } from "@sellpoint/shared";
 import { Prisma } from "../../generated/prisma/client";
 import { PrismaService } from "../../infrastructure/prisma/prisma.service";
 import { AuditService } from "../audit/audit.service";
@@ -19,6 +25,10 @@ export interface ExpenseCategorySummary {
   sortOrder: number;
   createdAt: string;
   updatedAt: string;
+  /** F10-CASHREASON-01: de gasto o de entrada de efectivo. Al final: un web anterior la ignora. */
+  kind: ExpenseCategoryKind;
+  /** F10-CASHREASON-01: «Se puede pagar desde la caja». Una de entrada, siempre `true`. */
+  cashboxEnabled: boolean;
 }
 
 type CategoryRow = {
@@ -29,6 +39,8 @@ type CategoryRow = {
   sortOrder: number;
   createdAt: Date;
   updatedAt: Date;
+  kind: string;
+  cashboxEnabled: boolean;
 };
 
 /**
@@ -40,6 +52,11 @@ type CategoryRow = {
  * Borrar una categoría con gastos rebota por la FK (RESTRICT) → 409
  * `expenses.category_in_use`: se desactiva, y desactivada desaparece del
  * selector sin perder el historial que la nombra.
+ *
+ * F10-CASHREASON-01 — dos clases en la misma tabla: de gasto (`expense`) y de
+ * entrada de efectivo (`cash_in`). La lista es de UNA clase (de gasto si no
+ * se dice), la clase se elige al crear y no cambia, y una de entrada siempre
+ * lleva la marca de la caja: es su único uso.
  */
 @Injectable()
 export class ExpenseCategoriesService {
@@ -56,6 +73,7 @@ export class ExpenseCategoriesService {
     const texto = query.query?.trim();
     const where: Prisma.ExpenseCategoryWhereInput = {
       tenantId: user.tenantId,
+      kind: query.kind,
       ...(query.isActive !== undefined ? { isActive: query.isActive } : {}),
       ...(texto
         ? {
@@ -97,6 +115,10 @@ export class ExpenseCategoriesService {
     input: CreateExpenseCategoryDto,
     meta: RequestMeta,
   ): Promise<ExpenseCategorySummary> {
+    const kind = input.kind ?? "expense";
+    // Una de entrada siempre es de la caja (el CHECK de la base lo exige): se
+    // marca aquí aunque llegue sin marca, en vez de rebotar con un 500.
+    const cashboxEnabled = kind === "cash_in" ? true : (input.cashboxEnabled ?? false);
     return this.prisma.withTenantContext(user.tenantId, async (tx) => {
       let creado: CategoryRow;
       try {
@@ -105,6 +127,8 @@ export class ExpenseCategoriesService {
             tenantId: user.tenantId,
             code: input.code ?? categoryCodeFromName(input.name),
             name: input.name,
+            kind,
+            cashboxEnabled,
             // Sin orden explícito, al final de la lista: después de las 18.
             sortOrder: input.sortOrder ?? (await this.siguienteOrden(tx, user.tenantId)),
             createdBy: user.userId,
@@ -123,7 +147,12 @@ export class ExpenseCategoriesService {
         action: "expenses.category.create",
         resourceType: "expense_category",
         resourceId: creado.id,
-        after: { code: creado.code, name: creado.name },
+        after: {
+          code: creado.code,
+          name: creado.name,
+          kind: creado.kind,
+          cashboxEnabled: creado.cashboxEnabled,
+        },
         ip: meta.ip,
         userAgent: meta.userAgent,
       });
@@ -142,10 +171,16 @@ export class ExpenseCategoriesService {
       if (antes === null) {
         throw new NotFoundException({ message: "expenses.category_not_found" });
       }
+      if (antes.kind === "cash_in" && input.cashboxEnabled === false) {
+        throw new UnprocessableEntityException({
+          message: "expenses.category_cash_in_always_cashbox",
+        });
+      }
       const data: Prisma.ExpenseCategoryUpdateInput = {
         ...(input.name !== undefined ? { name: input.name } : {}),
         ...(input.sortOrder !== undefined ? { sortOrder: input.sortOrder } : {}),
         ...(input.isActive !== undefined ? { isActive: input.isActive } : {}),
+        ...(input.cashboxEnabled !== undefined ? { cashboxEnabled: input.cashboxEnabled } : {}),
         updater: { connect: { id: user.userId } },
       };
       const despues = await tx.expenseCategory.update({ where: { id }, data });
@@ -156,7 +191,12 @@ export class ExpenseCategoriesService {
         action: "expenses.category.update",
         resourceType: "expense_category",
         resourceId: id,
-        before: { name: antes.name, isActive: antes.isActive, sortOrder: antes.sortOrder },
+        before: {
+          name: antes.name,
+          isActive: antes.isActive,
+          sortOrder: antes.sortOrder,
+          cashboxEnabled: antes.cashboxEnabled,
+        },
         after: cambios as Prisma.InputJsonValue,
         ip: meta.ip,
         userAgent: meta.userAgent,
@@ -221,5 +261,7 @@ export function toSummary(row: CategoryRow): ExpenseCategorySummary {
     sortOrder: row.sortOrder,
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
+    kind: row.kind as ExpenseCategoryKind,
+    cashboxEnabled: row.cashboxEnabled,
   };
 }

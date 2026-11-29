@@ -17,6 +17,22 @@ export const EXPENSE_PAYMENT_STATUSES = ["pending", "paid"] as const;
 export type ExpensePaymentStatus = (typeof EXPENSE_PAYMENT_STATUSES)[number];
 export const expensePaymentStatusSchema = z.enum(EXPENSE_PAYMENT_STATUSES);
 
+/**
+ * F10-CASHREASON-01 — las dos clases de una categoría, en UNA tabla
+ * (`expense_categories.kind`, con su CHECK en la migración
+ * `f10_cashreason_category_kind`):
+ *
+ * · `expense` — de gasto: lo que existía. Un gasto solo usa estas.
+ * · `cash_in` — de entrada de efectivo: el motivo de una entrada al cajón
+ *   («Abono de un cliente»). No es un gasto ni toca la utilidad; siempre se
+ *   puede usar desde la caja, porque es su único uso.
+ *
+ * La clase se elige al crear y no cambia después.
+ */
+export const EXPENSE_CATEGORY_KINDS = ["expense", "cash_in"] as const;
+export type ExpenseCategoryKind = (typeof EXPENSE_CATEGORY_KINDS)[number];
+export const expenseCategoryKindSchema = z.enum(EXPENSE_CATEGORY_KINDS);
+
 export interface ExpenseCategorySeed {
   /** Clave estable en `snake_case`: es lo que identifica la categoría, no el nombre. */
   code: string;

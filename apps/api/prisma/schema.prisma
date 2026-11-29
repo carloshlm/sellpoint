@@ -2344,6 +2344,13 @@ model ExpenseCategory {
   updatedBy String?  @map("updated_by") @db.Uuid
   createdAt DateTime @default(dbgenerated("transaction_timestamp()")) @map("created_at") @db.Timestamptz(6)
   updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+  /// F10-CASHREASON-01 — la clase: `expense` (de gasto) o `cash_in` (de entrada
+  /// de efectivo), de `EXPENSE_CATEGORY_KINDS` (shared), con su CHECK en la
+  /// migración. Se elige al crear y no cambia.
+  kind           String  @default("expense") @db.VarChar(16)
+  /// F10-CASHREASON-01 — «Se puede pagar desde la caja»: el dueño decide qué
+  /// categorías de gasto ve el cajero. Una de entrada siempre la lleva (CHECK).
+  cashboxEnabled Boolean @default(false) @map("cashbox_enabled")
 
   tenant   Tenant    @relation(fields: [tenantId], references: [id])
   creator  User?     @relation("ExpenseCategoryCreatedBy", fields: [createdBy], references: [id], onDelete: SetNull)

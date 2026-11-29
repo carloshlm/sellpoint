@@ -1,9 +1,14 @@
+import { EXPENSE_CATEGORY_KINDS } from "@sellpoint/shared";
 import { z } from "zod";
 
 /**
  * F9-EXP-03 — los cuerpos de las categorías de gasto. Hay 18 de fábrica; el
  * negocio agrega las suyas. El `code` es la identidad estable (snake_case,
  * como las sembradas); si no viene, se deriva del nombre.
+ *
+ * F10-CASHREASON-01 — la clase (`kind`) va SOLO al crear: el esquema de la
+ * edición es `.strict()` y no la conoce, así que un PATCH con `kind` es 400.
+ * La marca «Se puede pagar desde la caja» (`cashboxEnabled`) va en los dos.
  */
 const codigo = z
   .string()
@@ -31,6 +36,10 @@ export const createExpenseCategorySchema = z
     code: codigo.optional(),
     name: nombre,
     sortOrder: z.number().int().min(0).max(100_000).optional(),
+    /** Sin ella, de gasto: lo de siempre. */
+    kind: z.enum(EXPENSE_CATEGORY_KINDS).optional(),
+    /** Sin ella, sin marcar. Una de entrada queda marcada siempre (el service). */
+    cashboxEnabled: z.boolean().optional(),
   })
   .strict();
 
@@ -39,6 +48,7 @@ export const updateExpenseCategorySchema = z
     name: nombre.optional(),
     sortOrder: z.number().int().min(0).max(100_000).optional(),
     isActive: z.boolean().optional(),
+    cashboxEnabled: z.boolean().optional(),
   })
   .strict()
   .refine((value) => Object.keys(value).length > 0, { message: "expenses.empty_update" });
@@ -50,6 +60,9 @@ export const listExpenseCategoriesQuerySchema = z.object({
     .enum(["true", "false"])
     .transform((v) => v === "true")
     .optional(),
+  // Sin `kind`, las de gasto: así el formulario y los filtros de Gastos
+  // siguen viendo lo de siempre, y una de entrada no se les cuela.
+  kind: z.enum(EXPENSE_CATEGORY_KINDS).default("expense"),
   page: z.coerce.number().int().positive().default(1),
   pageSize: z.coerce.number().int().positive().max(100).default(50),
 });

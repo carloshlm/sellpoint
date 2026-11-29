@@ -608,6 +608,11 @@ export class ExpensesService {
     }
   }
 
+  /**
+   * La categoría de un gasto: del negocio, de GASTO y activa. F10-CASHREASON-01:
+   * una de entrada de efectivo (`cash_in`) es el motivo de una entrada al
+   * cajón, no un egreso; si se colara aquí, bajaría la utilidad.
+   */
   private async assertCategoriaActiva(
     tx: Prisma.TransactionClient,
     tenantId: string,
@@ -615,10 +620,13 @@ export class ExpensesService {
   ): Promise<void> {
     const categoria = await tx.expenseCategory.findFirst({
       where: { id: categoryId, tenantId },
-      select: { isActive: true },
+      select: { isActive: true, kind: true },
     });
     if (categoria === null) {
       throw new NotFoundException({ message: "expenses.category_not_found" });
+    }
+    if (categoria.kind !== "expense") {
+      throw new UnprocessableEntityException({ message: "expenses.category_wrong_kind" });
     }
     if (!categoria.isActive) {
       throw new UnprocessableEntityException({ message: "expenses.category_inactive" });

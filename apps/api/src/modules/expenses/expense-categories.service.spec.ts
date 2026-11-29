@@ -1,6 +1,10 @@
-import { ConflictException } from "@nestjs/common";
+import { ConflictException, UnprocessableEntityException } from "@nestjs/common";
 import { Prisma } from "../../generated/prisma/client";
-import { categoryCodeFromName } from "./dto/expense-category.dto";
+import {
+  categoryCodeFromName,
+  listExpenseCategoriesQuerySchema,
+  updateExpenseCategorySchema,
+} from "./dto/expense-category.dto";
 import { ExpenseCategoriesService } from "./expense-categories.service";
 
 /**
@@ -20,6 +24,8 @@ const fila = (extra: Record<string, unknown> = {}) => ({
   name: "Renta",
   isActive: true,
   sortOrder: 0,
+  kind: "expense",
+  cashboxEnabled: false,
   createdBy: "u-1",
   updatedBy: "u-1",
   createdAt: new Date("2026-09-10T18:00:00.000Z"),
@@ -74,7 +80,13 @@ describe("ExpenseCategoriesService (F9-EXP-03)", () => {
   });
 
   it("lista por nombre, busca por código y nombre, y filtra activas", async () => {
-    await service.list(USER, { query: "ren", isActive: true, page: 1, pageSize: 50 });
+    await service.list(USER, {
+      query: "ren",
+      isActive: true,
+      kind: "expense",
+      page: 1,
+      pageSize: 50,
+    });
     const args = tx.expenseCategory.findMany.mock.calls[0][0];
     expect(args.orderBy).toEqual([{ name: "asc" }, { id: "asc" }]);
     expect(args.where.isActive).toBe(true);
@@ -112,5 +124,90 @@ describe("ExpenseCategoriesService (F9-EXP-03)", () => {
     const data = tx.expenseCategory.update.mock.calls[0][0].data;
     expect(data).toEqual({ isActive: false, updater: { connect: { id: "u-1" } } });
     expect(audit.record.mock.calls[0][1].after).toEqual({ isActive: false });
+  });
+
+  /**
+   * F10-CASHREASON-01 — la clase (`expense` o `cash_in`) y la marca «Se puede
+   * pagar desde la caja». La clase se elige al crear y no cambia; una de
+   * entrada siempre es de la caja.
+   */
+  describe("la clase y la marca (F10-CASHREASON-01)", () => {
+    it("da de alta una de cada clase: la de gasto nace sin marca, salvo que se pida", async () => {
+      const gasto = await service.create(USER, { name: "Hielo" }, META);
+      expect(gasto).toMatchObject({ kind: "expense", cashboxEnabled: false });
+      const marcada = await service.create(USER, { name: "Gas", cashboxEnabled: true }, META);
+      expect(marcada).toMatchObject({ kind: "expense", cashboxEnabled: true });
+      expect(tx.expenseCategory.create.mock.calls[1][0].data).toMatchObject({
+        kind: "expense",
+        cashboxEnabled: true,
+      });
+      expect(audit.record.mock.calls[1][1].after).toMatchObject({
+        kind: "expense",
+        cashboxEnabled: true,
+      });
+    });
+
+    it("la de entrada nace marcada aunque se mande sin marca o desmarcada", async () => {
+      const sinDecir = await service.create(
+        USER,
+        { name: "Abono de un cliente", kind: "cash_in" },
+        META,
+      );
+      expect(sinDecir).toMatchObject({ kind: "cash_in", cashboxEnabled: true });
+      const desmarcada = await service.create(
+        USER,
+        { name: "Préstamo", kind: "cash_in", cashboxEnabled: false },
+        META,
+      );
+      expect(desmarcada).toMatchObject({ kind: "cash_in", cashboxEnabled: true });
+    });
+
+    it("la lista filtra por clase, y sin decirla son las de gasto, como siempre", async () => {
+      await service.list(USER, { kind: "cash_in", page: 1, pageSize: 50 });
+      expect(tx.expenseCategory.findMany.mock.calls[0][0].where.kind).toBe("cash_in");
+      expect(tx.expenseCategory.count.mock.calls[0][0].where.kind).toBe("cash_in");
+      expect(listExpenseCategoriesQuerySchema.parse({}).kind).toBe("expense");
+      expect(listExpenseCategoriesQuerySchema.safeParse({ kind: "income" }).success).toBe(false);
+      const fila0 = (await service.list(USER, { kind: "expense", page: 1, pageSize: 50 })).rows[0];
+      expect(fila0).toMatchObject({ kind: "expense", cashboxEnabled: false });
+    });
+
+    it("la clase no se cambia: el PATCH con `kind` rebota en el esquema", () => {
+      expect(updateExpenseCategorySchema.safeParse({ kind: "cash_in" }).success).toBe(false);
+      expect(updateExpenseCategorySchema.safeParse({ cashboxEnabled: true }).success).toBe(true);
+    });
+
+    it("marcar y desmarcar queda en la bitácora con el antes y el después", async () => {
+      await service.update(USER, "c-1", { cashboxEnabled: true }, META);
+      expect(tx.expenseCategory.update.mock.calls[0][0].data).toEqual({
+        cashboxEnabled: true,
+        updater: { connect: { id: "u-1" } },
+      });
+      expect(audit.record.mock.calls[0][1]).toMatchObject({
+        action: "expenses.category.update",
+        before: { cashboxEnabled: false },
+        after: { cashboxEnabled: true },
+      });
+      tx.expenseCategory.findFirst.mockResolvedValue(fila({ cashboxEnabled: true }));
+      await service.update(USER, "c-1", { cashboxEnabled: false }, META);
+      expect(audit.record.mock.calls[1][1]).toMatchObject({
+        before: { cashboxEnabled: true },
+        after: { cashboxEnabled: false },
+      });
+    });
+
+    it("desmarcar una de entrada es 422 y no escribe nada", async () => {
+      tx.expenseCategory.findFirst.mockResolvedValue(
+        fila({ kind: "cash_in", cashboxEnabled: true }),
+      );
+      await expect(
+        service.update(USER, "c-1", { cashboxEnabled: false }, META),
+      ).rejects.toMatchObject({
+        constructor: UnprocessableEntityException,
+        response: { message: "expenses.category_cash_in_always_cashbox" },
+      });
+      expect(tx.expenseCategory.update).not.toHaveBeenCalled();
+      expect(audit.record).not.toHaveBeenCalled();
+    });
   });
 });
