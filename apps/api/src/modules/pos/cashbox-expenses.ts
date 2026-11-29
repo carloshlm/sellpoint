@@ -108,6 +108,71 @@ export async function gastosDelCajon(
   }));
 }
 
+/** Una persona en un pago desde la caja: su id y su nombre corto. */
+export interface CashboxPaymentPerson {
+  id: string;
+  name: string;
+}
+
+/**
+ * F10-CASHREASON-04 — un PAGO DESDE LA CAJA como lo ve el web: el gasto que el
+ * cajero registró con efectivo de su turno. Vive en el POS y no en Gastos
+ * porque la lista del turno (`GET /pos/session/movements`, F10-CASHREASON-07)
+ * también lo devuelve, y el POS no importa Gastos (ley 16). En el orden del
+ * contrato; el dinero viaja como texto y `amount` es el TOTAL del gasto, que
+ * en un pago desde la caja es el efectivo que salió.
+ */
+export interface CashboxPayment {
+  id: string;
+  folio: string;
+  amount: string;
+  description: string;
+  category: { id: string; name: string };
+  createdAt: string;
+  createdBy: CashboxPaymentPerson;
+  status: "active" | "canceled";
+  /** Si quien mira lo puede anular: activo, suyo y con el turno abierto. */
+  cancelable: boolean;
+}
+
+/** Lo que hay que leer de un gasto para armar su `CashboxPayment`. */
+export const CASHBOX_PAYMENT_SELECT = {
+  id: true,
+  folio: true,
+  total: true,
+  description: true,
+  status: true,
+  createdAt: true,
+  createdBy: true,
+  category: { select: { id: true, name: true } },
+  creator: { select: { id: true, firstName: true, lastName: true } },
+} as const satisfies Prisma.ExpenseSelect;
+
+export type CashboxPaymentRow = Prisma.ExpenseGetPayload<{ select: typeof CASHBOX_PAYMENT_SELECT }>;
+
+/**
+ * F10-CASHREASON-04 — la fila de un pago desde la caja, en UN solo lugar: la
+ * arman el alta (Gastos) y la lista del turno (el POS). `cancelable` depende
+ * de quién mira: solo quien lo registró, mientras su turno siga abierto.
+ */
+export function toCashboxPayment(
+  row: CashboxPaymentRow,
+  viewer: { userId: string; sessionOpen: boolean },
+): CashboxPayment {
+  const status = row.status as CashboxPayment["status"];
+  return {
+    id: row.id,
+    folio: row.folio,
+    amount: row.total.toString(),
+    description: row.description,
+    category: { id: row.category.id, name: row.category.name },
+    createdAt: row.createdAt.toISOString(),
+    createdBy: { id: row.creator.id, name: shortName(row.creator) },
+    status,
+    cancelable: status === "active" && row.createdBy === viewer.userId && viewer.sessionOpen,
+  };
+}
+
 /** Sin gastos: lo que devuelve un turno del que no salió nada. */
 export function sinGastos(): SessionCashExpenses {
   return { total: "0", count: 0 };

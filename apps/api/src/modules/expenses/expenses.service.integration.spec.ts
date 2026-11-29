@@ -42,8 +42,10 @@ describe("ExpensesService (F9-EXP-05/06)", () => {
       new ConfigService<Env, true>({ DATABASE_URL: process.env.DATABASE_URL }),
     );
     await prisma.onModuleInit();
+    // La caja y Redis (F10-CASHREASON-04) solo los usa el pago desde la caja,
+    // que tiene su propio spec (`expenses-cashbox.integration.spec.ts`).
     // biome-ignore lint/suspicious/noExplicitAny: el audit se mockea a propósito
-    service = new ExpensesService(prisma, audit as any);
+    service = new ExpensesService(prisma, audit as any, {} as never, {} as never, {} as never);
     const stamp = Date.now();
     tenantId = (await prisma.tenant.create({ data: { name: `ExpSvc ${stamp}` } })).id;
     await prisma.withTenantContext(tenantId, async (tx) => {

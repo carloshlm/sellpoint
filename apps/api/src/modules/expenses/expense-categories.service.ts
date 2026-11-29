@@ -31,6 +31,21 @@ export interface ExpenseCategorySummary {
   cashboxEnabled: boolean;
 }
 
+/** F10-CASHREASON-04 — una categoría como la ve la caja: lo justo para elegirla. */
+export interface CashboxCategory {
+  id: string;
+  code: string;
+  name: string;
+}
+
+/** `GET /expenses/cashbox/categories`: con qué se paga y con qué se registra una entrada. */
+export interface CashboxCategories {
+  /** De gasto, activas y con «Se puede pagar desde la caja». */
+  payments: CashboxCategory[];
+  /** De entrada de efectivo y activas (todas son de la caja). */
+  entries: CashboxCategory[];
+}
+
 type CategoryRow = {
   id: string;
   code: string;
@@ -97,6 +112,28 @@ export class ExpenseCategoriesService {
         }),
       ]);
       return { rows: rows.map(toSummary), total, page, pageSize };
+    });
+  }
+
+  /**
+   * F10-CASHREASON-04 — lo que ve el cajero en su diálogo de efectivo, en UNA
+   * consulta: las de gasto que el dueño marcó y las de entrada, solo activas,
+   * por `sort_order` y luego nombre (el dueño acomoda las que más se usan).
+   */
+  async forCashbox(user: AuthUser): Promise<CashboxCategories> {
+    return this.prisma.withTenantContext(user.tenantId, async (tx) => {
+      const filas = await tx.expenseCategory.findMany({
+        where: {
+          tenantId: user.tenantId,
+          isActive: true,
+          OR: [{ kind: "expense", cashboxEnabled: true }, { kind: "cash_in" }],
+        },
+        orderBy: [{ sortOrder: "asc" }, { name: "asc" }, { id: "asc" }],
+        select: { id: true, code: true, name: true, kind: true },
+      });
+      const deClase = (kind: string): CashboxCategory[] =>
+        filas.filter((f) => f.kind === kind).map(({ id, code, name }) => ({ id, code, name }));
+      return { payments: deClase("expense"), entries: deClase("cash_in") };
     });
   }
 

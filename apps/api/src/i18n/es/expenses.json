@@ -25,5 +25,9 @@
   "invalid_payment_method": "El método de pago no es válido.",
   "warehouse_required": "No tienes una sucursal asignada: elige una para el gasto.",
   "category_wrong_kind": "Esa categoría es de entradas de efectivo, no de gastos. Elige una categoría de gasto.",
-  "category_cash_in_always_cashbox": "Una categoría de entrada de efectivo siempre se usa desde la caja: no se puede desmarcar."
+  "category_cash_in_always_cashbox": "Una categoría de entrada de efectivo siempre se usa desde la caja: no se puede desmarcar.",
+  "category_not_for_cashbox": "Esa categoría no se puede pagar desde la caja. El dueño la marca en Gastos › Categorías con «Se puede pagar desde la caja».",
+  "cashbox_note_too_long": "La nota del pago puede tener hasta 300 caracteres.",
+  "cashbox_idempotency_key_invalid": "Falta la llave del pago o no es válida. Cierra el diálogo y vuelve a abrirlo.",
+  "cashbox_payment_in_progress": "Este pago todavía se está registrando. Espera un momento y revisa la lista del turno antes de intentarlo otra vez."
 }

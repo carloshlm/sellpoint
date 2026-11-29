@@ -1,14 +1,18 @@
 import {
   ConflictException,
   ForbiddenException,
+  Inject,
   Injectable,
+  Logger,
   NotFoundException,
   UnprocessableEntityException,
 } from "@nestjs/common";
 import { type TaxMode } from "@sellpoint/shared";
+import type { Redis } from "ioredis";
 import { hoyDelNegocio } from "../../common/business-today";
 import { Prisma } from "../../generated/prisma/client";
 import { PrismaService } from "../../infrastructure/prisma/prisma.service";
+import { REDIS_CLIENT } from "../../infrastructure/redis/redis.tokens";
 import type { UserScope } from "../../infrastructure/warehouse-scope/request-warehouse-scope";
 import { AuditService } from "../audit/audit.service";
 import type { RequestMeta } from "../auth/auth.service";
@@ -18,6 +22,13 @@ import {
   assertActiveWarehouse,
   assertWarehouseInScope,
 } from "../inventory/warehouse-scope.helpers";
+import { CashDrawerGuardService } from "../pos/cash-drawer-guard.service";
+import { CashboxService } from "../pos/cashbox.service";
+import {
+  CASHBOX_PAYMENT_SELECT,
+  type CashboxPayment,
+  toCashboxPayment,
+} from "../pos/cashbox-expenses";
 import { contextoFiscal, grupoDe } from "../pos/tax-resolver";
 import { armarTotales, type GrupoResuelto } from "../pos/totals";
 import type {
@@ -27,6 +38,7 @@ import type {
   PayExpenseDto,
   UpdateExpenseDto,
 } from "./dto/expense.dto";
+import type { CreateCashboxPaymentDto } from "./dto/expense-cashbox.dto";
 
 /** El snapshot de un componente de impuesto: la FORMA EXACTA de `sale_taxes`. */
 export interface ExpenseTaxRate {
@@ -90,6 +102,27 @@ const INCLUDE = {
 
 type ExpenseRow = Prisma.ExpenseGetPayload<{ include: typeof INCLUDE }>;
 
+/**
+ * F10-CASHREASON-04 — cuánto vive la llave contra el doble clic de un pago
+ * desde la caja: la repetida dentro de este plazo devuelve el MISMO gasto.
+ */
+export const CASHBOX_PAYMENT_IDEMPOTENCY_SECONDS = 60;
+
+/** Cuánto espera una repetida a que termine la primera antes de rendirse con 409. */
+const ESPERA_DE_LA_PRIMERA_MS = 5_000;
+
+/** Lo que guarda la llave mientras la primera petición sigue en curso. */
+const EN_CURSO = "pending";
+
+/** La llave de Redis de un pago desde la caja: por negocio, persona y la llave del diálogo. */
+export function cashboxPaymentIdempotencyKey(
+  tenantId: string,
+  userId: string,
+  idempotencyKey: string,
+): string {
+  return `expenses:cashbox-payment:${tenantId}:${userId}:${idempotencyKey}`;
+}
+
 /** Los campos que MUEVEN dinero: en un gasto pagado no se tocan (corregir = anular y recargar). */
 const CAMPOS_DE_DINERO = ["amount", "discount", "taxGroupId"] as const;
 
@@ -111,12 +144,22 @@ const CAMPOS_DE_DINERO = ["amount", "discount", "taxGroupId"] as const;
  * Dos hechos ortogonales: `status` (existe o se anuló) y `payment_status`.
  * Pagado ⇒ los campos de dinero quedan inmutables; anular uno ligado a una
  * sesión CERRADA es 409 (libro cerrado: la corrección es un gasto de ajuste).
+ *
+ * F10-CASHREASON-04 — el cajero también registra gastos, solo de una forma:
+ * PAGAR DESDE LA CAJA (`createFromCashbox`), con las protecciones del retiro
+ * que presta el POS (`CashDrawerGuardService`). Gastos importa al POS, nunca
+ * al revés (ley 16).
  */
 @Injectable()
 export class ExpensesService {
+  private readonly logger = new Logger(ExpensesService.name);
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly auditService: AuditService,
+    private readonly cashbox: CashboxService,
+    private readonly drawer: CashDrawerGuardService,
+    @Inject(REDIS_CLIENT) private readonly redis: Redis,
   ) {}
 
   async create(
@@ -193,6 +236,58 @@ export class ExpensesService {
         await this.nombresPorCodigo(tx, user.tenantId, [creado.taxGroupCode]),
       );
     });
+  }
+
+  /**
+   * F10-CASHREASON-04 — PAGAR DESDE LA CAJA: el cajero saca efectivo de su
+   * turno para pagar algo de una categoría de gasto que el dueño marcó
+   * («Hielo»). Es un gasto de verdad, pagado, en efectivo y ligado al turno, así
+   * que el esperado ya lo resta (`gastosEnEfectivoPorSesion`) y baja la
+   * utilidad; nunca crea un movimiento de efectivo: no hay doble conteo.
+   *
+   * ── El orden, como el retiro ────────────────────────────────────────────
+   *
+   * El turno abierto propio (sin él, 409 `pos.no_session`); el código de
+   * autorización ANTES de la transacción; y en UNA transacción: el turno con
+   * `FOR UPDATE`, la categoría, «no deja el cajón debajo de cero», el folio y
+   * el gasto. Con el turno tomado, dos pagos simultáneos se forman: el segundo
+   * hace la cuenta con el primero ya restado.
+   *
+   * ── El doble clic ───────────────────────────────────────────────────────
+   *
+   * `idempotencyKey` es la cabecera `Idempotency-Key` que el diálogo genera al
+   * abrirse. Se toma en Redis con `SET NX` por 60 s: la repetida devuelve el
+   * MISMO gasto, sin gastar otro folio ni restar dos veces. Si la primera
+   * rebota (no alcanza, falta el código), la llave se suelta: el diálogo sigue
+   * abierto con ella y el reintento corregido tiene que poder pasar.
+   */
+  async createFromCashbox(
+    user: AuthUser,
+    input: CreateCashboxPaymentDto,
+    idempotencyKey: string,
+    meta: RequestMeta,
+  ): Promise<CashboxPayment> {
+    const llave = cashboxPaymentIdempotencyKey(user.tenantId, user.userId, idempotencyKey);
+    const previo = await this.tomarLlave(llave);
+    if (previo !== null) {
+      return this.pagoDeCaja(user, previo);
+    }
+    let pago: CashboxPayment;
+    try {
+      pago = await this.registrarPagoDeCaja(user, input, meta);
+    } catch (error) {
+      await this.redis.del(llave).catch((fallo: unknown) => {
+        this.logger.warn({ fallo, llave }, "expenses.cashbox_idempotency_release_failed");
+      });
+      throw error;
+    }
+    // El gasto ya existe: si Redis falla aquí, el cajero recibe su pago igual.
+    await this.redis
+      .set(llave, pago.id, "EX", CASHBOX_PAYMENT_IDEMPOTENCY_SECONDS)
+      .catch((fallo: unknown) => {
+        this.logger.warn({ fallo, llave }, "expenses.cashbox_idempotency_store_failed");
+      });
+    return pago;
   }
 
   async get(user: AuthUser, id: string): Promise<ExpenseSummary> {
@@ -497,6 +592,147 @@ export class ExpensesService {
         await this.nombresPorCodigo(tx, user.tenantId, [despues.taxGroupCode]),
       );
     });
+  }
+
+  /** El pago desde la caja, ya validado lo que no necesita la transacción. */
+  private async registrarPagoDeCaja(
+    user: AuthUser,
+    input: CreateCashboxPaymentDto,
+    meta: RequestMeta,
+  ): Promise<CashboxPayment> {
+    const sesion = await this.cashbox.current(user);
+    if (sesion === null) {
+      throw new ConflictException({ message: "pos.no_session" });
+    }
+    // Antes de la transacción, como el retiro: argon2 no alarga el candado.
+    const authorized = await this.drawer.authorize(user, input.code, this.logger);
+
+    return this.prisma.withTenantContext(user.tenantId, async (tx) => {
+      await this.drawer.lockOpenSession(tx, user, sesion.id, "pos.no_session");
+      const categoria = await this.categoriaDeCaja(tx, user.tenantId, input.categoryId);
+      // `null` = sin impuesto: el total es el efectivo que salió del cajón. Con
+      // el impuesto por omisión, un negocio que lo cobra aparte guardaría
+      // $92.80 por un pago de $80 (decisión 6).
+      const { totales, fiscal } = await this.totalizar(tx, user.tenantId, input.amount, 0, null);
+      await this.drawer.assertDrawerCovers(tx, user, sesion, totales.total);
+      const folio = await nextFolio(tx, user.tenantId, "expense");
+      // El DTO ya la recorta; aquí otra vez, porque una nota de puros espacios
+      // dejaría el gasto sin descripción legible.
+      const nota = input.note?.trim() ?? "";
+      const creado = await tx.expense.create({
+        data: {
+          tenantId: user.tenantId,
+          folio,
+          warehouseId: sesion.warehouseId,
+          expenseDate: new Date(await hoyDelNegocio(tx, user.tenantId)),
+          categoryId: categoria.id,
+          description: nota !== "" ? nota : categoria.name,
+          amount: new Prisma.Decimal(input.amount),
+          discount: new Prisma.Decimal(0),
+          taxGroupCode: null,
+          taxRates: [],
+          taxAmount: totales.taxTotal,
+          total: totales.total,
+          taxMode: fiscal.mode,
+          paymentStatus: "paid",
+          paymentMethod: "cash",
+          paidAt: new Date(),
+          cashboxSessionId: sesion.id,
+          createdBy: user.userId,
+        },
+        select: CASHBOX_PAYMENT_SELECT,
+      });
+      await this.auditService.record(tx, {
+        tenantId: user.tenantId,
+        userId: user.userId,
+        action: "expenses.create",
+        resourceType: "expense",
+        resourceId: creado.id,
+        after: {
+          folio,
+          total: creado.total.toString(),
+          paymentStatus: "paid",
+          paymentMethod: "cash",
+          cashboxSessionId: sesion.id,
+          source: "cashbox",
+          authorized,
+        },
+        ip: meta.ip,
+        userAgent: meta.userAgent,
+      });
+      return toCashboxPayment(creado, { userId: user.userId, sessionOpen: true });
+    });
+  }
+
+  /**
+   * La llave contra el doble clic. La primera petición la toma con `SET NX` y
+   * sigue (`null`). Una repetida encuentra el id del gasto, y lo devuelve, o la
+   * marca de la primera, que todavía no termina: espera a que termine o a que
+   * suelte la llave (rebotó, y entonces esta lo intenta de nuevo). Si la
+   * primera tarda más de lo razonable, 409.
+   */
+  private async tomarLlave(llave: string): Promise<string | null> {
+    const limite = Date.now() + ESPERA_DE_LA_PRIMERA_MS;
+    for (;;) {
+      const tomada = await this.redis.set(
+        llave,
+        EN_CURSO,
+        "EX",
+        CASHBOX_PAYMENT_IDEMPOTENCY_SECONDS,
+        "NX",
+      );
+      if (tomada === "OK") {
+        return null;
+      }
+      const valor = await this.redis.get(llave);
+      if (valor !== null && valor !== EN_CURSO) {
+        return valor;
+      }
+      if (Date.now() >= limite) {
+        throw new ConflictException({ message: "expenses.cashbox_payment_in_progress" });
+      }
+      await new Promise((resolve) => setTimeout(resolve, 100));
+    }
+  }
+
+  /** El pago que ya registró esta llave, como lo devolvió la primera vez. */
+  private async pagoDeCaja(user: AuthUser, id: string): Promise<CashboxPayment> {
+    return this.prisma.withTenantContext(user.tenantId, async (tx) => {
+      const fila = await tx.expense.findFirst({
+        where: { id, tenantId: user.tenantId, createdBy: user.userId },
+        select: { ...CASHBOX_PAYMENT_SELECT, cashboxSession: { select: { status: true } } },
+      });
+      if (fila === null) {
+        throw new NotFoundException({ message: "expenses.not_found" });
+      }
+      return toCashboxPayment(fila, {
+        userId: user.userId,
+        sessionOpen: fila.cashboxSession?.status === "open",
+      });
+    });
+  }
+
+  /**
+   * La categoría de un pago desde la caja: del negocio (si no, 404), de GASTO,
+   * activa y con «Se puede pagar desde la caja» (si no, 422). Es lo que el
+   * dueño decidió que el cajero puede pagar.
+   */
+  private async categoriaDeCaja(
+    tx: Prisma.TransactionClient,
+    tenantId: string,
+    categoryId: string,
+  ): Promise<{ id: string; name: string }> {
+    const categoria = await tx.expenseCategory.findFirst({
+      where: { id: categoryId, tenantId },
+      select: { id: true, name: true, isActive: true, kind: true, cashboxEnabled: true },
+    });
+    if (categoria === null) {
+      throw new NotFoundException({ message: "expenses.category_not_found" });
+    }
+    if (categoria.kind !== "expense" || !categoria.isActive || !categoria.cashboxEnabled) {
+      throw new UnprocessableEntityException({ message: "expenses.category_not_for_cashbox" });
+    }
+    return { id: categoria.id, name: categoria.name };
   }
 
   private async buscar(tx: Prisma.TransactionClient, user: AuthUser, id: string) {

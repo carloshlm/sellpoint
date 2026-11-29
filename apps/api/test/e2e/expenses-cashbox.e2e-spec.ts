@@ -1,0 +1,178 @@
+import { randomUUID } from "node:crypto";
+import type { INestApplication } from "@nestjs/common";
+import { Test, type TestingModule } from "@nestjs/testing";
+import request from "supertest";
+import type { App } from "supertest/types";
+import { AppModule } from "../../src/app.module";
+import { PrismaService } from "../../src/infrastructure/prisma/prisma.service";
+import { EntitlementsService } from "../../src/modules/billing/entitlements.service";
+import { MAILER } from "../../src/modules/mail/mailer.port";
+import { NoopMailer } from "../../src/modules/mail/noop.mailer";
+import {
+  almacenInicial,
+  bearer,
+  registerTenant,
+  type TenantFixture,
+} from "./support/billing-scenario";
+import { usuarioConRol } from "./support/medical-clinic-scenario";
+import { startTestApp } from "./support/start-test-app";
+
+/**
+ * F10-CASHREASON-04 — pagar desde la caja, de punta a punta: todo entra por el
+ * módulo de Gastos (`/expenses/cashbox/*`), así que sin el módulo es 402,
+ * también al leer; el Cajero de fábrica paga con `pos:sell`; el Viewer, que
+ * no vende, recibe 403. La forma de la respuesta es el contrato con el web.
+ */
+describe("Pagar desde la caja (F10-CASHREASON-04)", () => {
+  let app: INestApplication<App>;
+  let prisma: PrismaService;
+  let negocio: TenantFixture;
+  let sinModulo: TenantFixture;
+  let principal: string;
+  let hielo: string;
+  const http = () => request(app.getHttpServer());
+
+  const PAGO = [
+    "id",
+    "folio",
+    "amount",
+    "description",
+    "category",
+    "createdAt",
+    "createdBy",
+    "status",
+    "cancelable",
+  ];
+
+  const categorias = (token: string) =>
+    http().get("/expenses/cashbox/categories").set("Authorization", bearer(token));
+  const pagar = (
+    token: string,
+    body: Record<string, unknown>,
+    llave: string | null = randomUUID(),
+  ) => {
+    const peticion = http().post("/expenses/cashbox").set("Authorization", bearer(token));
+    return (llave === null ? peticion : peticion.set("Idempotency-Key", llave)).send(body);
+  };
+  const mensaje = (res: { body: unknown }) => (res.body as { message: string }).message;
+
+  beforeAll(async () => {
+    const moduleRef: TestingModule = await Test.createTestingModule({ imports: [AppModule] })
+      .overrideProvider(MAILER)
+      .useValue(new NoopMailer())
+      .compile();
+    app = moduleRef.createNestApplication<INestApplication<App>>();
+    await startTestApp(app);
+    prisma = app.get(PrismaService);
+
+    // El trial Plus trae Gastos incluido (F9-PLANMOD).
+    negocio = await registerTenant(app, "cashpay");
+    principal = await almacenInicial(prisma, negocio.tenantId);
+    hielo = (
+      (
+        await http()
+          .post("/expenses/categories")
+          .set("Authorization", bearer(negocio.token))
+          .send({ name: "Hielo", cashboxEnabled: true })
+          .expect(201)
+      ).body as { id: string }
+    ).id;
+
+    // Un Free NO incluye Gastos: el plan contratado se fija en la fila y se
+    // limpia la caché de entitlements, como en `expenses.e2e-spec.ts`.
+    sinModulo = await registerTenant(app, "cashpay-free");
+    await prisma.withTenantContext(sinModulo.tenantId, async (tx) => {
+      const free = await tx.plan.findUniqueOrThrow({ where: { code: "free" } });
+      await tx.tenantSubscription.update({
+        where: { tenantId: sinModulo.tenantId },
+        data: { planId: free.id },
+      });
+    });
+    await app.get(EntitlementsService).invalidate(sinModulo.tenantId);
+  });
+
+  afterAll(async () => {
+    await app.close();
+  });
+
+  it("sin el módulo de Gastos es 402, también al leer las categorías", async () => {
+    await categorias(sinModulo.token).expect(402);
+    await pagar(sinModulo.token, { categoryId: randomUUID(), amount: 10 }).expect(402);
+  });
+
+  it("el Viewer, que no vende, recibe 403 al leer y al pagar", async () => {
+    const viewer = await usuarioConRol(app, negocio, "viewer", "cashpay-viewer");
+    await categorias(viewer).expect(403);
+    await pagar(viewer, { categoryId: hielo, amount: 10 }).expect(403);
+  });
+
+  it("el Cajero ve las categorías marcadas y paga con 201: el esperado baja y no hay movimiento", async () => {
+    const cajero = await usuarioConRol(app, negocio, "seller", "cashpay-cajero");
+    await http()
+      .post("/pos/session")
+      .set("Authorization", bearer(cajero))
+      .send({ warehouseId: principal, openingCash: 500 })
+      .expect(201);
+
+    const lista = (await categorias(cajero).expect(200)).body as {
+      payments: { id: string; name: string }[];
+      entries: unknown[];
+    };
+    expect(Object.keys(lista)).toEqual(["payments", "entries"]);
+    expect(lista.payments.map((c) => c.name)).toEqual(["Hielo"]);
+    expect(Object.keys(lista.payments[0] ?? {})).toEqual(["id", "code", "name"]);
+    expect(lista.entries).toEqual([]);
+
+    const llave = randomUUID();
+    const alta = await pagar(cajero, { categoryId: hielo, amount: 80 }, llave).expect(201);
+    expect(Object.keys(alta.body as object)).toEqual(PAGO);
+    expect(alta.body).toMatchObject({
+      amount: "80",
+      description: "Hielo",
+      category: { id: hielo, name: "Hielo" },
+      status: "active",
+      cancelable: true,
+    });
+    // La repetida con la misma llave: el MISMO gasto, también con 201.
+    const repetida = await pagar(cajero, { categoryId: hielo, amount: 80 }, llave).expect(201);
+    expect(repetida.body).toEqual(alta.body);
+
+    const totales = await http()
+      .get("/pos/session/totals")
+      .set("Authorization", bearer(cajero))
+      .expect(200);
+    expect(totales.body).toMatchObject({ expectedCash: "420", cashOut: "0" });
+    const movimientos = await http()
+      .get("/pos/session/movements")
+      .set("Authorization", bearer(cajero))
+      .expect(200);
+    expect((movimientos.body as { movements: unknown[] }).movements).toEqual([]);
+  });
+
+  it("sin la llave es 400, y las reglas responden con su mensaje traducido", async () => {
+    const cajero = await usuarioConRol(app, negocio, "seller", "cashpay-reglas");
+    const sinTurno = await pagar(cajero, { categoryId: hielo, amount: 10 }).expect(409);
+    expect(mensaje(sinTurno)).toBe("Abre un turno antes de vender.");
+    await http()
+      .post("/pos/session")
+      .set("Authorization", bearer(cajero))
+      .send({ warehouseId: principal, openingCash: 50 })
+      .expect(201);
+
+    const sinLlave = await pagar(cajero, { categoryId: hielo, amount: 10 }, null).expect(400);
+    expect(mensaje(sinLlave)).toContain("llave del pago");
+    await pagar(cajero, { categoryId: hielo, amount: 10 }, "no-es-un-uuid").expect(400);
+
+    const noAlcanza = await pagar(cajero, { categoryId: hielo, amount: 80 }).expect(422);
+    expect(mensaje(noAlcanza)).toContain("50.00");
+    const renta = await prisma.withTenantContext(negocio.tenantId, (tx) =>
+      tx.expenseCategory.findFirstOrThrow({
+        where: { tenantId: negocio.tenantId, code: "rent" },
+        select: { id: true },
+      }),
+    );
+    const sinMarca = await pagar(cajero, { categoryId: renta.id, amount: 10 }).expect(422);
+    expect(mensaje(sinMarca)).toContain("Se puede pagar desde la caja");
+    await pagar(cajero, { categoryId: randomUUID(), amount: 10 }).expect(404);
+  });
+});
