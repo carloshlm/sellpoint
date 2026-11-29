@@ -7,6 +7,7 @@ import { ReportsModule } from "../reports/reports.module";
 import { TenantsModule } from "../tenants/tenants.module";
 import { WarehousesModule } from "../warehouses/warehouses.module";
 import { AuthorizationCodeService } from "./authorization-code.service";
+import { CashDrawerGuardService } from "./cash-drawer-guard.service";
 import { CashMovementsService } from "./cash-movements.service";
 import { CashboxService } from "./cashbox.service";
 import { LookupService } from "./lookup.service";
@@ -28,6 +29,11 @@ import { TicketService } from "./ticket.service";
  * `AuditModule` por las entradas y los retiros de efectivo (F10-CASHMOV-02):
  * su alta y su anulación quedan en la bitácora, como los gastos. Es el mismo
  * módulo que importa Gastos; el POS no importa `ExpensesModule`.
+ *
+ * `CashDrawerGuardService` se EXPORTA (F10-CASHREASON-03): el pago desde la
+ * caja de Gastos usa las mismas protecciones que un retiro (el código del
+ * negocio, el turno con `FOR UPDATE` y no dejar el cajón debajo de cero).
+ * Gastos importa al POS; el POS sigue sin importar Gastos.
  */
 @Module({
   // ReportsModule por el PDF del cierre (Carlos, 2026-11-16): sale del mismo
@@ -47,6 +53,7 @@ import { TicketService } from "./ticket.service";
   providers: [
     CashboxService,
     CashMovementsService,
+    CashDrawerGuardService,
     AuthorizationCodeService,
     SalesService,
     LookupService,
@@ -57,6 +64,7 @@ import { TicketService } from "./ticket.service";
   ],
   exports: [
     CashboxService,
+    CashDrawerGuardService,
     SalesService,
     LookupService,
     QuotesService,

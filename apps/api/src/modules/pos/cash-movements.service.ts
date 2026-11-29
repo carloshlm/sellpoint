@@ -1,26 +1,24 @@
 import {
-  BadRequestException,
   ConflictException,
   ForbiddenException,
   Injectable,
   Logger,
   NotFoundException,
-  UnprocessableEntityException,
 } from "@nestjs/common";
-import { type Currency, formatMoney, isDiscountCode } from "@sellpoint/shared";
 import { Prisma } from "../../generated/prisma/client";
 import { PrismaService } from "../../infrastructure/prisma/prisma.service";
 import { AuditService } from "../audit/audit.service";
 import type { RequestMeta } from "../auth/auth.service";
 import type { AuthUser } from "../auth/types/auth-user";
 import { AuthorizationCodeService } from "./authorization-code.service";
+import { CashDrawerGuardService } from "./cash-drawer-guard.service";
 import {
   CASH_MOVEMENT_ROW_INCLUDE,
   type CashMovementRow,
   movimientosDeSesion,
   toCashMovementRow,
 } from "./cash-movements";
-import { CashboxService, type TurnoDelArqueo } from "./cashbox.service";
+import { CashboxService } from "./cashbox.service";
 import type {
   CancelCashMovementDto,
   CashMovementTypeCode,
@@ -71,17 +69,28 @@ type MovimientoAAnular = {
  * turno con un `UPDATE` sobre esa misma fila, así que los dos se forman: si el
  * movimiento llega primero, el cierre lo espera y lo cuenta; si llega el
  * cierre, el movimiento encuentra el turno cerrado y rebota.
+ *
+ * ── Las protecciones, en otro lado ──────────────────────────────────────
+ *
+ * F10-CASHREASON-03: el código, el turno con `FOR UPDATE` y «no debajo de
+ * cero» viven en `CashDrawerGuardService`, que también usa el pago desde la
+ * caja de Gastos: una sola fórmula para los dos. Se arma aquí con las mismas
+ * dependencias que ya recibía este servicio (no guarda estado), así que su
+ * constructor no cambió.
  */
 @Injectable()
 export class CashMovementsService {
   private readonly logger = new Logger(CashMovementsService.name);
+  private readonly drawer: CashDrawerGuardService;
 
   constructor(
     private readonly prisma: PrismaService,
     private readonly cashbox: CashboxService,
-    private readonly authorizationCode: AuthorizationCodeService,
+    authorizationCode: AuthorizationCodeService,
     private readonly audit: AuditService,
-  ) {}
+  ) {
+    this.drawer = new CashDrawerGuardService(prisma, cashbox, authorizationCode);
+  }
 
   /** Los movimientos del turno abierto propio. Sin turno, la lista vacía: no es un error. */
   async list(user: AuthUser): Promise<CashMovementList> {
@@ -105,13 +114,14 @@ export class CashMovementsService {
     }
     // El código se verifica ANTES de la transacción, como el del descuento:
     // argon2 (~50 ms) no tiene por qué alargar el lock del turno.
-    const authorized = dto.type === "out" ? await this.autorizar(user, dto.code) : false;
+    const authorized =
+      dto.type === "out" ? await this.drawer.authorize(user, dto.code, this.logger) : false;
     const importe = new Prisma.Decimal(dto.amount);
 
     return this.prisma.withTenantContext(user.tenantId, async (tx) => {
-      await this.tomarTurno(tx, user, sesion.id, "pos.no_session");
+      await this.drawer.lockOpenSession(tx, user, sesion.id, "pos.no_session");
       if (dto.type === "out") {
-        await this.assertAlcanza(tx, user, sesion, importe);
+        await this.drawer.assertDrawerCovers(tx, user, sesion, importe);
       }
       const creado = await tx.cashMovement.create({
         data: {
@@ -163,15 +173,16 @@ export class CashMovementsService {
       this.buscarParaAnular(tx, user, id),
     );
     assertAnulable(previo, sesion.id);
-    const authorized = previo.type === "in" ? await this.autorizar(user, dto.code) : false;
+    const authorized =
+      previo.type === "in" ? await this.drawer.authorize(user, dto.code, this.logger) : false;
 
     return this.prisma.withTenantContext(user.tenantId, async (tx) => {
-      await this.tomarTurno(tx, user, sesion.id, "pos.cash_movement_session_closed");
+      await this.drawer.lockOpenSession(tx, user, sesion.id, "pos.cash_movement_session_closed");
       // Otra vez, ya con la fila del turno tomada: otra pestaña pudo anularlo.
       const actual = await this.buscarParaAnular(tx, user, id);
       assertAnulable(actual, sesion.id);
       if (actual.type === "in") {
-        await this.assertAlcanza(tx, user, sesion, actual.amount);
+        await this.drawer.assertDrawerCovers(tx, user, sesion, actual.amount);
       }
       const anulado = await tx.cashMovement.update({
         where: { id },
@@ -195,88 +206,6 @@ export class CashMovementsService {
         userAgent: meta.userAgent,
       });
       return toCashMovementRow(anulado);
-    });
-  }
-
-  /**
-   * El código de autorización, si el negocio lo tiene. Sin código configurado
-   * no hay nada que pedir: pasa sin autorización (`false`). Con código, sin
-   * mandarlo es 422; mandado, lo verifica `AuthorizationCodeService` con la
-   * cuenta de intentos del descuento.
-   *
-   * F10-PEND-02: la FORMA del código (4 a 8 dígitos) se revisa aquí y no en el
-   * DTO, porque solo aquí se sabe si hace falta. En el DTO, un código mal
-   * escrito tumbaba una entrada o la anulación de un retiro, que no lo piden.
-   * Sigue siendo 400 y no gasta un intento, como en el descuento.
-   */
-  private async autorizar(user: AuthUser, code: string | null | undefined): Promise<boolean> {
-    const tenant = await this.prisma.tenant.findUnique({
-      where: { id: user.tenantId },
-      select: { discountCodeHash: true },
-    });
-    if (tenant?.discountCodeHash == null) {
-      return false;
-    }
-    if (code == null) {
-      throw new UnprocessableEntityException({ message: "pos.cash_movement_code_required" });
-    }
-    if (!isDiscountCode(code)) {
-      // Con su `errors`, como lo respondía el DTO: el 400 conserva su forma.
-      throw new BadRequestException({
-        message: "pos.discount_code_invalid",
-        errors: [{ key: "code", message: "pos.discount_code_invalid" }],
-      });
-    }
-    await this.authorizationCode.verify(user, tenant.discountCodeHash, code, this.logger);
-    return true;
-  }
-
-  /**
-   * Toma la fila del turno con `FOR UPDATE` y comprueba, YA con ella tomada,
-   * que siga abierto: el cierre pudo ganar entre la lectura y este punto.
-   */
-  private async tomarTurno(
-    tx: Prisma.TransactionClient,
-    user: AuthUser,
-    sessionId: string,
-    siCerrado: string,
-  ): Promise<void> {
-    const filas = await tx.$queryRaw<{ status: string }[]>`
-      SELECT status FROM cashbox_sessions
-       WHERE id = ${sessionId}::uuid AND tenant_id = ${user.tenantId}::uuid
-       FOR UPDATE`;
-    if (filas[0]?.status !== "open") {
-      throw new ConflictException({ message: siCerrado });
-    }
-  }
-
-  /**
-   * Que lo que sale no deje el esperado debajo de cero. El esperado sale del
-   * MISMO arqueo que el cierre (`CashboxService.arqueo`), dentro de esta
-   * transacción y con el turno tomado: no hay una segunda fórmula.
-   */
-  private async assertAlcanza(
-    tx: Prisma.TransactionClient,
-    user: AuthUser,
-    sesion: TurnoDelArqueo,
-    sale: Prisma.Decimal,
-  ): Promise<void> {
-    const esperado = new Prisma.Decimal(
-      (await this.cashbox.arqueo(tx, user.tenantId, sesion)).expectedCash,
-    );
-    if (esperado.minus(sale).greaterThanOrEqualTo(0)) {
-      return;
-    }
-    const tenant = await tx.tenant.findUnique({
-      where: { id: user.tenantId },
-      select: { currency: true },
-    });
-    // Un esperado que ya era negativo (un gasto mal cargado) se dice como $0:
-    // es lo que de verdad se puede sacar del cajón.
-    const hay = Prisma.Decimal.max(esperado, 0).toNumber();
-    throw new UnprocessableEntityException({
-      message: "pos.cash_out_exceeds_drawer",
-      args: { available: formatMoney(hay, tenant?.currency as Currency | undefined, user.locale) },
     });
   }
 
