@@ -479,6 +479,35 @@ describe("JoinTablesService: unir mesas (F9-RESTO-36)", () => {
       ]);
     });
 
+    /**
+     * F9-RESTO-43 — la cuenta que se suma deja su propia línea de «cancelada»
+     * en la bitácora, con el molde de cancelar: antes y después, el motivo y
+     * la cuenta a la que se sumó. La principal deja su `restaurant.order.merge`.
+     */
+    it("la sumada deja su restaurant.order.cancel con el motivo y la principal su restaurant.order.merge", async () => {
+      const principal = await abrir(salon, salon.mesas[0], 2);
+      const otra = await abrir(salon, salon.mesas[1], 2);
+
+      await unir(salon, principal.id, salon.mesas[1]);
+
+      expect(await bitacora(salon, "restaurant.order.cancel")).toEqual([
+        {
+          resourceId: otra.id,
+          userId: salon.duena.userId,
+          before: { folio: otra.folio, status: "open" },
+          after: {
+            status: "canceled",
+            reason: `Se unió a la cuenta ${principal.folio}`,
+            quotesCanceled: [],
+            mergedInto: { orderId: principal.id, folio: principal.folio },
+          },
+        },
+      ]);
+      expect((await bitacora(salon, "restaurant.order.merge")).map((l) => l.resourceId)).toEqual([
+        principal.id,
+      ]);
+    });
+
     it("las mesas que estaban unidas a la fusionada pasan a la principal", async () => {
       const principal = await abrir(salon, salon.mesas[0], 2);
       const otra = await abrir(salon, salon.mesas[1], 2);

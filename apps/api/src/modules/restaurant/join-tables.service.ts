@@ -321,6 +321,26 @@ export class JoinTablesService {
         cancelReason: motivo,
       },
     });
+    // F9-RESTO-43: la sumada deja su propia línea de «cancelada», con el
+    // molde de cancelar (`OrdersService.cancel`), para que su historia no
+    // dependa de buscarla en la línea de la principal. Ninguna cotización se
+    // cancela aquí: con una cuenta a pagar viva no se fusiona (409 arriba).
+    await this.auditService.record(tx, {
+      tenantId: user.tenantId,
+      userId: user.userId,
+      action: "restaurant.order.cancel",
+      resourceType: "restaurant_order",
+      resourceId: fusionada.id,
+      before: { folio: fusionada.folio, status: "open" },
+      after: {
+        status: "canceled",
+        reason: motivo,
+        quotesCanceled: [],
+        mergedInto: { orderId: principal.id, folio: principal.folio },
+      },
+      ip: meta.ip,
+      userAgent: meta.userAgent,
+    });
     await this.auditService.record(tx, {
       tenantId: user.tenantId,
       userId: user.userId,
