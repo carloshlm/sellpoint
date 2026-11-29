@@ -193,6 +193,11 @@ export class ChecksService {
               })),
             },
             ...(config.dineInChannelId !== null && { channelId: config.dineInChannelId }),
+            // F9-RESTO-38: la cuenta a pagar se cobra TAL CUAL. Lo que falte o
+            // sobre se corrige aquí, en la cuenta de la mesa, donde queda
+            // anotado a qué persona va; la caja obedece la marca sin saber que
+            // la cotización es del restaurante (F9-RESTO-39 la hace cumplir).
+            chargeAsIs: true,
             createdBy: user.userId,
             sourceModule: SOURCE_MODULE,
             sourceRef: c.checkId,

@@ -222,6 +222,30 @@ describe("ChecksService: pedir la cuenta (F9-RESTO-14)", () => {
     expect((await cotizacionesDe(salon)).map((q) => q.channelId)).toEqual([null, null, null]);
   });
 
+  /**
+   * F9-RESTO-38 — la cuenta a pagar se cobra TAL CUAL: lo que falte o sobre se
+   * corrige en la cuenta de la mesa, donde queda anotado a qué persona va. La
+   * caja obedece la marca sin saber que la cotización es del restaurante.
+   */
+  it("cada cuenta a pagar sale con la marca «se cobra tal cual» en su cotización", async () => {
+    const salon = await negocioConSalon(prisma);
+    const menu = await menuDe(salon);
+    const cuenta = await abrir(salon, salon.mesas[0], 2);
+    await pedir(salon, cuenta.id, {
+      lines: [
+        { productId: menu.tacos.productId, quantity: 1, seat: 1 },
+        { productId: menu.agua.productId, quantity: 2, seat: 2 },
+      ],
+    });
+
+    await dividir(salon, cuenta.id, { mode: "by_seat" });
+
+    expect((await cotizacionesDe(salon)).map((q) => [q.folio, q.chargeAsIs])).toEqual([
+      ["COT-000001", true],
+      ["COT-000002", true],
+    ]);
+  });
+
   it("by_seat con algo compartido y sin a quién cobrárselo → 422 restaurant.unassigned_lines y ninguna cotización", async () => {
     const salon = await negocioConSalon(prisma);
     const menu = await menuDe(salon);

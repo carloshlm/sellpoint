@@ -377,6 +377,38 @@ describe("Consultorio Médico — órdenes y caja (F9-CLINIC-20)", () => {
     await get(viewerToken, "/medical-clinic/dashboard/top").expect(403);
   });
 
+  /**
+   * F9-RESTO-38 — la receta NO se cobra tal cual: en una farmacia con
+   * consultorio se suman medicinas a la consulta en el mismo ticket. La marca
+   * es solo de quien la pone (el restaurante), y la caja cobra la receta con
+   * un renglón de más como siempre. Corre con el turno que abrió el primer caso.
+   */
+  it("la receta no lleva la marca «se cobra tal cual»: la caja le suma un renglón y cobra", async () => {
+    const receta = await post(negocio.token, `/medical-clinic/records/${recordId}/orders`, {
+      kind: "prescription",
+      lines: [{ productId: productoId, quantity: 1 }],
+    }).expect(201);
+    const orden = receta.body as Orden;
+
+    const paraVender = await get(negocio.token, `/pos/quotes/folio/${orden.folio}/for-sale`).expect(
+      200,
+    );
+    const carga = paraVender.body as {
+      chargeAsIs: boolean;
+      lines: { item: { quoteLineId?: string } }[];
+    };
+    expect(carga.chargeAsIs).toBe(false);
+
+    await post(negocio.token, "/pos/sales", {
+      paymentMethod: "cash",
+      quoteId: orden.quoteId,
+      lines: [
+        { productId: productoId, quoteLineId: carga.lines[0]?.item.quoteLineId, quantity: 1 },
+        { productId: productoId, quantity: 1 },
+      ],
+    }).expect(201);
+  });
+
   it("un expediente cerrado no emite órdenes; una orden sin líneas ni se intenta", async () => {
     await post(negocio.token, `/medical-clinic/records/${recordId}/orders`, {
       kind: "lab_order",
