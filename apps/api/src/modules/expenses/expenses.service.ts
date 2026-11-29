@@ -39,7 +39,11 @@ import type {
   PayExpenseDto,
   UpdateExpenseDto,
 } from "./dto/expense.dto";
-import type { CreateCashboxEntryDto, CreateCashboxPaymentDto } from "./dto/expense-cashbox.dto";
+import type {
+  CancelCashboxPaymentDto,
+  CreateCashboxEntryDto,
+  CreateCashboxPaymentDto,
+} from "./dto/expense-cashbox.dto";
 
 /** El snapshot de un componente de impuesto: la FORMA EXACTA de `sale_taxes`. */
 export interface ExpenseTaxRate {
@@ -155,6 +159,9 @@ const CAMPOS_DE_DINERO = ["amount", "discount", "taxGroupId"] as const;
  * (`createEntryFromCashbox`): Gastos valida la categoría de entrada y el POS
  * registra el movimiento (`CashMovementsService.createCategorizedEntry`). Una
  * entrada nunca es un gasto.
+ *
+ * F10-CASHREASON-06 — el cajero anula SU pago mientras su turno siga abierto
+ * (`cancelFromCashbox`). El dueño lo sigue anulando desde Gastos (`cancel`).
  */
 @Injectable()
 export class ExpensesService {
@@ -321,6 +328,85 @@ export class ExpensesService {
       { category: categoria, amount: input.amount, note: nota !== "" ? nota : null },
       meta,
     );
+  }
+
+  /**
+   * F10-CASHREASON-06 — EL CAJERO ANULA SU PAGO desde la caja, mientras su
+   * turno siga abierto. Solo un gasto que él registró y ligado a SU turno
+   * abierto; si no, 404 (el de otro cajero no existe para él). Con el turno ya
+   * cerrado, 409 `expenses.session_closed`: el arqueo es un libro cerrado.
+   * Activo, o 409 `expenses.already_canceled`.
+   *
+   * No pide código: anular devuelve el dinero al esperado, como anular un
+   * retiro. El turno se toma con `FOR UPDATE` antes de anular (el `cancel` de
+   * Gastos lo lee sin candado): un cierre simultáneo espera y cuenta el pago
+   * ya anulado, o gana y la anulación rebota con su 409. Dos anulaciones a la
+   * vez se forman detrás del turno, y la segunda encuentra el pago anulado.
+   */
+  async cancelFromCashbox(
+    user: AuthUser,
+    id: string,
+    input: CancelCashboxPaymentDto,
+    meta: RequestMeta,
+  ): Promise<CashboxPayment> {
+    const sesion = await this.cashbox.current(user);
+    return this.prisma.withTenantContext(user.tenantId, async (tx) => {
+      const previo = await tx.expense.findFirst({
+        where: { id, tenantId: user.tenantId, createdBy: user.userId },
+        select: {
+          status: true,
+          total: true,
+          cashboxSessionId: true,
+          cashboxSession: { select: { status: true } },
+        },
+      });
+      if (previo === null || previo.cashboxSessionId === null) {
+        throw new NotFoundException({ message: "expenses.not_found" });
+      }
+      if (previo.cashboxSession?.status !== "open") {
+        throw new ConflictException({ message: "expenses.session_closed" });
+      }
+      if (previo.cashboxSessionId !== sesion?.id) {
+        throw new NotFoundException({ message: "expenses.not_found" });
+      }
+      if (previo.status === "canceled") {
+        throw new ConflictException({ message: "expenses.already_canceled" });
+      }
+      await this.drawer.lockOpenSession(
+        tx,
+        user,
+        previo.cashboxSessionId,
+        "expenses.session_closed",
+      );
+      const tomados = await tx.expense.updateMany({
+        where: { id, tenantId: user.tenantId, status: "active" },
+        data: {
+          status: "canceled",
+          canceledAt: new Date(),
+          canceledBy: user.userId,
+          cancelReason: input.reason,
+        },
+      });
+      if (tomados.count !== 1) {
+        throw new ConflictException({ message: "expenses.already_canceled" });
+      }
+      await this.auditService.record(tx, {
+        tenantId: user.tenantId,
+        userId: user.userId,
+        action: "expenses.cancel",
+        resourceType: "expense",
+        resourceId: id,
+        before: { status: "active", total: previo.total.toString() },
+        after: { status: "canceled", reason: input.reason, source: "cashbox" },
+        ip: meta.ip,
+        userAgent: meta.userAgent,
+      });
+      const fila = await tx.expense.findUniqueOrThrow({
+        where: { id },
+        select: CASHBOX_PAYMENT_SELECT,
+      });
+      return toCashboxPayment(fila, { userId: user.userId, sessionOpen: true });
+    });
   }
 
   async get(user: AuthUser, id: string): Promise<ExpenseSummary> {

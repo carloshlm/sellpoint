@@ -1,6 +1,16 @@
-import { BadRequestException, Body, Controller, Get, Headers, Post, Req } from "@nestjs/common";
+import {
+  BadRequestException,
+  Body,
+  Controller,
+  Get,
+  Headers,
+  HttpCode,
+  Post,
+  Req,
+} from "@nestjs/common";
 import { ApiTags } from "@nestjs/swagger";
 import type { Request } from "express";
+import { UuidParam } from "../../common/http/uuid-param.decorator";
 import { ZodValidationPipe } from "../../common/pipes/zod-validation.pipe";
 import { CurrentUser } from "../auth/decorators/current-user.decorator";
 import { RequirePermissions } from "../auth/decorators/require-permissions.decorator";
@@ -9,8 +19,10 @@ import { RequiresModule } from "../billing/decorators/requires-module.decorator"
 import type { CashMovementRow } from "../pos/cash-movements.service";
 import type { CashboxPayment } from "../pos/cashbox-expenses";
 import {
+  type CancelCashboxPaymentDto,
   type CreateCashboxEntryDto,
   type CreateCashboxPaymentDto,
+  cancelCashboxPaymentSchema,
   cashboxIdempotencyKeySchema,
   createCashboxEntrySchema,
   createCashboxPaymentSchema,
@@ -87,5 +99,22 @@ export class ExpensesCashboxController {
     @Req() request: Request,
   ): Promise<CashMovementRow> {
     return this.expenses.createEntryFromCashbox(user, dto, metaFrom(request));
+  }
+
+  /**
+   * F10-CASHREASON-06 — el cajero anula SU pago, de SU turno abierto, con
+   * motivo y sin código. El dueño lo sigue anulando desde Gastos.
+   */
+  @Post(":id/cancel")
+  @HttpCode(200)
+  @RequirePermissions("pos:sell")
+  cancel(
+    @UuidParam("id") id: string,
+    @Body(new ZodValidationPipe(cancelCashboxPaymentSchema, "expenses.invalid_body"))
+    dto: CancelCashboxPaymentDto,
+    @CurrentUser() user: AuthUser,
+    @Req() request: Request,
+  ): Promise<CashboxPayment> {
+    return this.expenses.cancelFromCashbox(user, id, dto, metaFrom(request));
   }
 }

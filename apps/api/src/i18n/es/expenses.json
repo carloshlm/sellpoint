@@ -29,5 +29,6 @@
   "category_not_for_cashbox": "Esa categoría no se puede pagar desde la caja. El dueño la marca en Gastos › Categorías con «Se puede pagar desde la caja».",
   "cashbox_note_too_long": "La nota del pago puede tener hasta 300 caracteres.",
   "cashbox_idempotency_key_invalid": "Falta la llave del pago o no es válida. Cierra el diálogo y vuelve a abrirlo.",
-  "cashbox_payment_in_progress": "Este pago todavía se está registrando. Espera un momento y revisa la lista del turno antes de intentarlo otra vez."
+  "cashbox_payment_in_progress": "Este pago todavía se está registrando. Espera un momento y revisa la lista del turno antes de intentarlo otra vez.",
+  "cashbox_cancel_reason_too_long": "El motivo de la anulación puede tener hasta 300 caracteres."
 }

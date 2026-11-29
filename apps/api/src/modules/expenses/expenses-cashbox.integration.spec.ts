@@ -547,6 +547,149 @@ describe("Pagar desde la caja (F10-CASHREASON-04)", () => {
     });
   });
 
+  /**
+   * F10-CASHREASON-06 — el cajero anula SU pago mientras su turno siga
+   * abierto: con motivo y sin código, porque anular devuelve el dinero al
+   * esperado. El de otro cajero no lo ve (404); con el turno cerrado, el
+   * arqueo es un libro cerrado (409).
+   */
+  describe("el cajero anula su pago (F10-CASHREASON-06)", () => {
+    const anular = (cajero: AuthUser, id: string, reason = "Me equivoqué de importe") =>
+      service.cancelFromCashbox(cajero, id, { reason }, META);
+
+    it("anular sube el esperado: el pago queda anulado, con quién y por qué, y en la bitácora", async () => {
+      // Con código en el negocio: anular no lo pide.
+      const negocio = await negocioNuevo({ codigo: "4321" });
+      const { cajero } = await cajeroConTurno(negocio, 500);
+      const pago = await pagar(cajero, { categoryId: negocio.hielo, code: "4321" });
+      expect(await esperado(cajero)).toBe("420");
+
+      const anulado = await anular(cajero, pago.id);
+
+      expect(anulado).toEqual({ ...pago, status: "canceled", cancelable: false });
+      expect(await esperado(cajero)).toBe("500");
+      const [fila] = await gastos(negocio.tenantId);
+      expect(fila).toMatchObject({
+        status: "canceled",
+        canceledBy: cajero.userId,
+        cancelReason: "Me equivoqué de importe",
+      });
+      expect(fila?.canceledAt).not.toBeNull();
+      const bitacora = await prisma.withTenantContext(negocio.tenantId, (tx) =>
+        tx.auditLog.findMany({
+          where: { tenantId: negocio.tenantId, resourceId: pago.id, action: "expenses.cancel" },
+        }),
+      );
+      expect(bitacora).toHaveLength(1);
+      expect(bitacora[0]?.after).toMatchObject({
+        status: "canceled",
+        reason: "Me equivoqué de importe",
+        source: "cashbox",
+      });
+    });
+
+    it("el pago de otro cajero → 404 y sigue activo", async () => {
+      const negocio = await negocioNuevo();
+      const { cajero } = await cajeroConTurno(negocio, 500);
+      const { cajero: otro } = await cajeroConTurno(negocio, 500);
+      const pago = await pagar(cajero, { categoryId: negocio.hielo });
+
+      await expect(anular(otro, pago.id)).rejects.toMatchObject({
+        status: 404,
+        response: { message: "expenses.not_found" },
+      });
+      await expect(anular(otro, randomUUID())).rejects.toMatchObject({ status: 404 });
+      const [fila] = await gastos(negocio.tenantId);
+      expect(fila?.status).toBe("active");
+      expect(await esperado(cajero)).toBe("420");
+    });
+
+    it("con el turno cerrado → 409 expenses.session_closed y el pago sigue activo", async () => {
+      const negocio = await negocioNuevo();
+      const { cajero } = await cajeroConTurno(negocio, 500);
+      const pago = await pagar(cajero, { categoryId: negocio.hielo });
+      await cashbox.close(cajero, { declaredCash: 420 });
+
+      await expect(anular(cajero, pago.id)).rejects.toMatchObject({
+        status: 409,
+        response: { message: "expenses.session_closed" },
+      });
+      // Con otro turno abierto, el pago del turno cerrado tampoco se anula.
+      await cashbox.open(cajero, TODO, { warehouseId: negocio.almacenId, openingCash: 0 });
+      await expect(anular(cajero, pago.id)).rejects.toMatchObject({
+        status: 409,
+        response: { message: "expenses.session_closed" },
+      });
+      const [fila] = await gastos(negocio.tenantId);
+      expect(fila?.status).toBe("active");
+    });
+
+    it("anular dos veces → 409 expenses.already_canceled, también si llegan juntas", async () => {
+      const negocio = await negocioNuevo();
+      const { cajero } = await cajeroConTurno(negocio, 500);
+      const pago = await pagar(cajero, { categoryId: negocio.hielo });
+      await anular(cajero, pago.id);
+
+      await expect(anular(cajero, pago.id)).rejects.toMatchObject({
+        status: 409,
+        response: { message: "expenses.already_canceled" },
+      });
+
+      const otro = await pagar(cajero, { categoryId: negocio.hielo, amount: 30 });
+      const resultados = await Promise.allSettled([
+        anular(cajero, otro.id),
+        anular(cajero, otro.id),
+      ]);
+      expect(resultados.filter((r) => r.status === "fulfilled")).toHaveLength(1);
+      const rechazo = resultados.find((r) => r.status === "rejected");
+      expect(rechazo?.status === "rejected" && rechazo.reason).toMatchObject({
+        status: 409,
+        response: { message: "expenses.already_canceled" },
+      });
+      expect(await esperado(cajero)).toBe("500");
+    });
+
+    it("un gasto del turno que no registró él (lo cargó el dueño desde Gastos) → 404", async () => {
+      const negocio = await negocioNuevo();
+      const { cajero, turno } = await cajeroConTurno(negocio, 500);
+      const delDueno = await prisma.withTenantContext(negocio.tenantId, async (tx) => {
+        const dueno = await tx.user.create({
+          data: {
+            tenantId: negocio.tenantId,
+            email: `dueno-${randomUUID()}@example.com`,
+            firstName: "Ana",
+            lastName: "Dueña",
+          },
+        });
+        const gasto = await tx.expense.create({
+          data: {
+            tenantId: negocio.tenantId,
+            folio: "GAS-000099",
+            warehouseId: negocio.almacenId,
+            expenseDate: new Date("2026-11-29"),
+            categoryId: negocio.hielo,
+            description: "Hielo del dueño",
+            amount: new Prisma.Decimal(40),
+            discount: new Prisma.Decimal(0),
+            taxRates: [],
+            taxAmount: new Prisma.Decimal(0),
+            total: new Prisma.Decimal(40),
+            taxMode: "included",
+            paymentStatus: "paid",
+            paymentMethod: "cash",
+            paidAt: new Date(),
+            cashboxSessionId: turno.id,
+            createdBy: dueno.id,
+          },
+        });
+        return gasto.id;
+      });
+
+      await expect(anular(cajero, delDueno)).rejects.toMatchObject({ status: 404 });
+      expect(await esperado(cajero)).toBe("460");
+    });
+  });
+
   /** Toma la fila del folio de gastos del negocio hasta que se llame a `soltar`. */
   async function tomarFolioDeGastos(tenantId: string) {
     let soltar = () => {};

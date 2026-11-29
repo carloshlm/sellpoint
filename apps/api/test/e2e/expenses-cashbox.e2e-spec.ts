@@ -55,6 +55,8 @@ describe("Pagar desde la caja (F10-CASHREASON-04)", () => {
     return (llave === null ? peticion : peticion.set("Idempotency-Key", llave)).send(body);
   };
   const mensaje = (res: { body: unknown }) => (res.body as { message: string }).message;
+  const anularPago = (token: string, id: string, body: Record<string, unknown>) =>
+    http().post(`/expenses/cashbox/${id}/cancel`).set("Authorization", bearer(token)).send(body);
   const registrarEntrada = (token: string, body: Record<string, unknown>) =>
     http().post("/expenses/cashbox/entries").set("Authorization", bearer(token)).send(body);
 
@@ -118,6 +120,7 @@ describe("Pagar desde la caja (F10-CASHREASON-04)", () => {
     await categorias(sinModulo.token).expect(402);
     await pagar(sinModulo.token, { categoryId: randomUUID(), amount: 10 }).expect(402);
     await registrarEntrada(sinModulo.token, { categoryId: randomUUID(), amount: 10 }).expect(402);
+    await anularPago(sinModulo.token, randomUUID(), { reason: "Duplicado" }).expect(402);
   });
 
   it("el Viewer, que no vende, recibe 403 al leer y al pagar", async () => {
@@ -125,6 +128,7 @@ describe("Pagar desde la caja (F10-CASHREASON-04)", () => {
     await categorias(viewer).expect(403);
     await pagar(viewer, { categoryId: hielo, amount: 10 }).expect(403);
     await registrarEntrada(viewer, { categoryId: hielo, amount: 10 }).expect(403);
+    await anularPago(viewer, randomUUID(), { reason: "Duplicado" }).expect(403);
   });
 
   it("el Cajero ve las categorías marcadas y paga con 201: el esperado baja y no hay movimiento", async () => {
@@ -257,5 +261,42 @@ describe("Pagar desde la caja (F10-CASHREASON-04)", () => {
       .set("Authorization", bearer(cajero))
       .send({ type: "in", reason: "other", amount: 10, note: "Cambio", categoryId: abono })
       .expect(400);
+  });
+
+  /**
+   * F10-CASHREASON-06 — el cajero anula su pago: 200 con el pago anulado (la
+   * forma del contrato), el esperado vuelve a subir; sin motivo, 400; dos
+   * veces, 409; el de otro cajero, 404.
+   */
+  it("el Cajero anula su pago con motivo: 200, el esperado sube; sin motivo 400, dos veces 409", async () => {
+    const cajero = await usuarioConRol(app, negocio, "seller", "cashpay-anula");
+    const otro = await usuarioConRol(app, negocio, "seller", "cashpay-anula-otro");
+    for (const token of [cajero, otro]) {
+      await http()
+        .post("/pos/session")
+        .set("Authorization", bearer(token))
+        .send({ warehouseId: principal, openingCash: 500 })
+        .expect(201);
+    }
+    const pago = (await pagar(cajero, { categoryId: hielo, amount: 80, code: "1234" }).expect(201))
+      .body as { id: string };
+
+    const sinMotivo = await anularPago(cajero, pago.id, {}).expect(400);
+    expect(mensaje(sinMotivo)).toContain("al menos 3 caracteres");
+    await anularPago(cajero, pago.id, { reason: "x".repeat(301) }).expect(400);
+    await anularPago(otro, pago.id, { reason: "No es mío" }).expect(404);
+    await anularPago(cajero, "no-es-un-id", { reason: "Duplicado" }).expect(400);
+
+    const anulado = await anularPago(cajero, pago.id, { reason: "Duplicado" }).expect(200);
+
+    expect(Object.keys(anulado.body as object)).toEqual(PAGO);
+    expect(anulado.body).toMatchObject({ id: pago.id, status: "canceled", cancelable: false });
+    const totales = await http()
+      .get("/pos/session/totals")
+      .set("Authorization", bearer(cajero))
+      .expect(200);
+    expect(totales.body).toMatchObject({ expectedCash: "500" });
+    const dosVeces = await anularPago(cajero, pago.id, { reason: "Duplicado" }).expect(409);
+    expect(mensaje(dosVeces)).toBe("Ese gasto ya está anulado.");
   });
 });

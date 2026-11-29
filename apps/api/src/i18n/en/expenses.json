@@ -29,5 +29,6 @@
   "category_not_for_cashbox": "That category can't be paid from the cash register. The owner enables it in Expenses › Categories with “Can be paid from the cash register”.",
   "cashbox_note_too_long": "The payment note can be up to 300 characters long.",
   "cashbox_idempotency_key_invalid": "The payment key is missing or invalid. Close the dialog and open it again.",
-  "cashbox_payment_in_progress": "This payment is still being recorded. Wait a moment and check the shift list before trying again."
+  "cashbox_payment_in_progress": "This payment is still being recorded. Wait a moment and check the shift list before trying again.",
+  "cashbox_cancel_reason_too_long": "The cancellation reason can be up to 300 characters long."
 }

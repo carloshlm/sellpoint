@@ -65,6 +65,26 @@ export const createCashboxEntrySchema = z
 
 export type CreateCashboxEntryDto = z.infer<typeof createCashboxEntrySchema>;
 
+/** El largo del motivo con que el cajero anula su pago. */
+export const CASHBOX_CANCEL_REASON_MAX = 300;
+
+/**
+ * F10-CASHREASON-06 — el cajero anula su pago: con un motivo de 3 a 300
+ * caracteres, recortado. No pide código: anular devuelve el dinero al
+ * esperado.
+ */
+export const cancelCashboxPaymentSchema = z
+  .object({
+    reason: z
+      .string({ message: "expenses.cancel_reason_required" })
+      .trim()
+      .min(3, { message: "expenses.cancel_reason_required" })
+      .max(CASHBOX_CANCEL_REASON_MAX, { message: "expenses.cashbox_cancel_reason_too_long" }),
+  })
+  .strict();
+
+export type CancelCashboxPaymentDto = z.infer<typeof cancelCashboxPaymentSchema>;
+
 /**
  * La cabecera `Idempotency-Key`: un uuid que el diálogo genera al abrirse.
  * Es obligatoria: sin ella, un doble clic gastaría dos folios y restaría dos
