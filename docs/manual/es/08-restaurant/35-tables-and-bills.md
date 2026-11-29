@@ -74,7 +74,8 @@ mesas y agregar personas»). Si se juntaron mesas, arriba se leen todas: **Mesa
 ![La cuenta de la Mesa 3](screen:restaurant-order)
 
 - Lo que se pidió va por persona: **Persona 1**, **Persona 2**… y al final
-  lo que es **Para compartir**, cada grupo con lo que suma. Si tu negocio no
+  lo que es **Para compartir**, cada grupo con lo que suma lo suyo: lo que ya
+  se cobró más lo que falta, sin lo anulado. Si tu negocio no
   lleva la cuenta por persona (**Llevar la cuenta por persona**, en **Mi
   perfil** › **Restaurante**), todo va en una sola lista.
 - Cada renglón dice cuánto se pidió, qué, la nota para la cocina y lo que

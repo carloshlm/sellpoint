@@ -474,6 +474,98 @@ describe("la cuenta de una mesa: pedir (F9-RESTO-23)", () => {
     expect(total).not.toHaveTextContent("Con los precios de hoy");
   });
 
+  /**
+   * QA en sandbox (2026-11-28): en una cuenta cerrada cada persona decía $0.00,
+   * porque el subtotal del grupo solo suma lo que falta cobrar. El subtotal dice
+   * lo que consumió esa persona: lo cobrado (`chargedTotal`) más lo que falta
+   * (`estimatedTotal`), sin lo anulado.
+   */
+  it("en una cuenta cerrada cada persona dice lo suyo, no $0.00", async () => {
+    mocked.getRestaurantOrder.mockResolvedValue(
+      buildOrderDetail({
+        status: "closed",
+        closedAt: "2026-11-28T19:30:00.000Z",
+        seats: [
+          buildSeatGroup(
+            1,
+            [
+              buildOrderLine({
+                id: "l1",
+                state: "charged",
+                checkId: "c1",
+                estimatedTotal: null,
+                chargedTotal: "95.00",
+              }),
+            ],
+            "0.00",
+          ),
+          buildSeatGroup(
+            2,
+            [
+              buildOrderLine({
+                id: "l2",
+                lineNo: 2,
+                seat: 2,
+                state: "charged",
+                checkId: "c1",
+                estimatedTotal: null,
+                chargedTotal: "30.00",
+              }),
+            ],
+            "0.00",
+          ),
+        ],
+        checks: [buildCheck({ id: "c1", status: "charged", total: "125.00" })],
+        estimatedTotal: "0.00",
+        estimatedTaxTotal: "0.00",
+      }),
+    );
+    await renderCuenta();
+
+    const persona1 = screen.getByRole("heading", { name: "Persona 1" }).parentElement;
+    const persona2 = screen.getByRole("heading", { name: "Persona 2" }).parentElement;
+    expect(persona1).toHaveTextContent("$95.00");
+    expect(persona2).toHaveTextContent("$30.00");
+  });
+
+  it("el subtotal de una persona suma lo cobrado y lo que falta, sin lo anulado", async () => {
+    mocked.getRestaurantOrder.mockResolvedValue(
+      buildOrderDetail({
+        seats: [
+          buildSeatGroup(
+            1,
+            [
+              buildOrderLine({
+                id: "l1",
+                state: "charged",
+                checkId: "c1",
+                estimatedTotal: null,
+                chargedTotal: "95.00",
+              }),
+              buildOrderLine({ id: "l2", lineNo: 2, state: "pending", estimatedTotal: "65.00" }),
+              buildOrderLine({
+                id: "l3",
+                lineNo: 3,
+                state: "voided",
+                estimatedTotal: "40.00",
+                voided: {
+                  at: "2026-11-28T18:10:00.000Z",
+                  byName: "Luis Pérez",
+                  reason: "Se equivocó",
+                },
+              }),
+            ],
+            "65.00",
+          ),
+        ],
+      }),
+    );
+    await renderCuenta();
+
+    const persona1 = screen.getByRole("heading", { name: "Persona 1" }).parentElement;
+    expect(persona1).toHaveTextContent("$160.00");
+  });
+
   it("una cuenta abierta regresa al salón, no al historial (F9-RESTO-28)", async () => {
     await renderCuenta();
 

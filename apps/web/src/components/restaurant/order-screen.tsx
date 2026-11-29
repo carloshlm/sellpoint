@@ -260,6 +260,23 @@ function cobradoDe(order: RestaurantOrderDetail): number {
   return centavos / 100;
 }
 
+/**
+ * Lo que consumió una persona (o lo de compartir): lo cobrado de cada renglón
+ * más lo que falta cobrar, sin lo anulado. El `estimatedTotal` del grupo solo
+ * cuenta lo que falta, y en una cuenta cerrada decía $0.00 (QA en sandbox,
+ * 2026-11-28). Se suma en centavos para no arrastrar decimales.
+ */
+function consumidoDe(group: RestaurantSeatGroup): number {
+  const centavos = group.lines
+    .filter((line) => line.state !== "voided")
+    .reduce(
+      (suma, line) =>
+        suma + Math.round(Number(line.estimatedTotal ?? line.chargedTotal ?? 0) * 100),
+      0,
+    );
+  return centavos / 100;
+}
+
 /** Los renglones de una persona, o los de compartir, con lo que suman. */
 function SeatGroup({
   order,
@@ -283,7 +300,7 @@ function SeatGroup({
               : t("restaurant.order.seat", { seat: group.seat })}
           </h2>
           <span className="text-muted-foreground text-sm tabular-nums">
-            <Money value={group.estimatedTotal} />
+            <Money value={consumidoDe(group)} />
           </span>
         </div>
       )}
