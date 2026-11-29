@@ -34,6 +34,10 @@ import { TicketService } from "./ticket.service";
  * caja de Gastos usa las mismas protecciones que un retiro (el código del
  * negocio, el turno con `FOR UPDATE` y no dejar el cajón debajo de cero).
  * Gastos importa al POS; el POS sigue sin importar Gastos.
+ *
+ * `CashMovementsService` también se exporta (F10-CASHREASON-05): la entrada
+ * con motivo del catálogo la valida Gastos y la registra el POS, con
+ * `createCategorizedEntry`.
  */
 @Module({
   // ReportsModule por el PDF del cierre (Carlos, 2026-11-16): sale del mismo
@@ -65,6 +69,7 @@ import { TicketService } from "./ticket.service";
   exports: [
     CashboxService,
     CashDrawerGuardService,
+    CashMovementsService,
     SalesService,
     LookupService,
     QuotesService,

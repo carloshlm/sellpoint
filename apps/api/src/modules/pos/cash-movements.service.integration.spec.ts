@@ -160,6 +160,7 @@ describe("CashMovementsService (F10-CASHMOV-02)", () => {
         "canceledAt",
         "canceledBy",
         "cancelReason",
+        "category",
       ]);
       expect(fila).toMatchObject({
         type: "out",
@@ -172,6 +173,7 @@ describe("CashMovementsService (F10-CASHMOV-02)", () => {
         canceledAt: null,
         canceledBy: null,
         cancelReason: null,
+        category: null,
       });
       expect(new Date(fila.createdAt).toISOString()).toBe(fila.createdAt);
       const guardado = await prisma.withTenantContext(negocio.tenantId, (tx) =>

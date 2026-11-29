@@ -75,8 +75,10 @@ describe("la fila de un movimiento (F10-CASHMOV-06)", () => {
     canceledBy: "u2",
     canceledAt: new Date("2026-11-23T15:05:00.000Z"),
     cancelReason: "Duplicado",
+    categoryId: null,
     creator: ana,
     canceler: beto,
+    category: null,
   };
 
   it("tiene la forma del contrato con el web, en su orden, y el dinero como texto", () => {
@@ -94,6 +96,7 @@ describe("la fila de un movimiento (F10-CASHMOV-06)", () => {
       "canceledAt",
       "canceledBy",
       "cancelReason",
+      "category",
     ]);
     expect(fila).toEqual({
       id: "m1",
@@ -108,7 +111,19 @@ describe("la fila de un movimiento (F10-CASHMOV-06)", () => {
       canceledAt: "2026-11-23T15:05:00.000Z",
       canceledBy: { id: "u2", name: "Beto Caja" },
       cancelReason: "Duplicado",
+      category: null,
     });
+  });
+
+  it("una entrada con motivo del catálogo trae su categoría con id y nombre (F10-CASHREASON-05)", () => {
+    const fila = toCashMovementRow({
+      ...crudo,
+      type: "in",
+      reason: "other",
+      categoryId: "c1",
+      category: { id: "c1", name: "Abono de un cliente" },
+    });
+    expect(fila.category).toEqual({ id: "c1", name: "Abono de un cliente" });
   });
 
   it("uno activo no trae quién ni cuándo se anuló", () => {
@@ -137,6 +152,7 @@ describe("la fila de un movimiento (F10-CASHMOV-06)", () => {
       include: {
         creator: { select: { id: true, firstName: true, lastName: true } },
         canceler: { select: { id: true, firstName: true, lastName: true } },
+        category: { select: { id: true, name: true } },
       },
     });
     expect(findMany.mock.calls[1]?.[0]).toMatchObject({

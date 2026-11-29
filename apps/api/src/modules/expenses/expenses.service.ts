@@ -23,6 +23,7 @@ import {
   assertWarehouseInScope,
 } from "../inventory/warehouse-scope.helpers";
 import { CashDrawerGuardService } from "../pos/cash-drawer-guard.service";
+import { type CashMovementRow, CashMovementsService } from "../pos/cash-movements.service";
 import { CashboxService } from "../pos/cashbox.service";
 import {
   CASHBOX_PAYMENT_SELECT,
@@ -38,7 +39,7 @@ import type {
   PayExpenseDto,
   UpdateExpenseDto,
 } from "./dto/expense.dto";
-import type { CreateCashboxPaymentDto } from "./dto/expense-cashbox.dto";
+import type { CreateCashboxEntryDto, CreateCashboxPaymentDto } from "./dto/expense-cashbox.dto";
 
 /** El snapshot de un componente de impuesto: la FORMA EXACTA de `sale_taxes`. */
 export interface ExpenseTaxRate {
@@ -149,6 +150,11 @@ const CAMPOS_DE_DINERO = ["amount", "discount", "taxGroupId"] as const;
  * PAGAR DESDE LA CAJA (`createFromCashbox`), con las protecciones del retiro
  * que presta el POS (`CashDrawerGuardService`). Gastos importa al POS, nunca
  * al revés (ley 16).
+ *
+ * F10-CASHREASON-05 — y la ENTRADA con motivo del catálogo
+ * (`createEntryFromCashbox`): Gastos valida la categoría de entrada y el POS
+ * registra el movimiento (`CashMovementsService.createCategorizedEntry`). Una
+ * entrada nunca es un gasto.
  */
 @Injectable()
 export class ExpensesService {
@@ -160,6 +166,7 @@ export class ExpensesService {
     private readonly cashbox: CashboxService,
     private readonly drawer: CashDrawerGuardService,
     @Inject(REDIS_CLIENT) private readonly redis: Redis,
+    private readonly cashMovements: CashMovementsService,
   ) {}
 
   async create(
@@ -288,6 +295,32 @@ export class ExpensesService {
         this.logger.warn({ fallo, llave }, "expenses.cashbox_idempotency_store_failed");
       });
     return pago;
+  }
+
+  /**
+   * F10-CASHREASON-05 — una ENTRADA al cajón con motivo del catálogo: «Abono
+   * de un cliente». La categoría tiene que ser del negocio (si no, 404),
+   * activa y de entrada de efectivo (si no, 422
+   * `expenses.category_not_for_cashbox`); ya validada, el POS registra el
+   * movimiento en el turno abierto del cajero (sin turno, 409
+   * `pos.no_session`). No crea un gasto ni toca la utilidad: sube el esperado.
+   */
+  async createEntryFromCashbox(
+    user: AuthUser,
+    input: CreateCashboxEntryDto,
+    meta: RequestMeta,
+  ): Promise<CashMovementRow> {
+    const categoria = await this.prisma.withTenantContext(user.tenantId, (tx) =>
+      this.categoriaDeEntrada(tx, user.tenantId, input.categoryId),
+    );
+    // El DTO ya la recorta; aquí otra vez, como en el pago: una nota de puros
+    // espacios no es nota.
+    const nota = input.note?.trim() ?? "";
+    return this.cashMovements.createCategorizedEntry(
+      user,
+      { category: categoria, amount: input.amount, note: nota !== "" ? nota : null },
+      meta,
+    );
   }
 
   async get(user: AuthUser, id: string): Promise<ExpenseSummary> {
@@ -730,6 +763,29 @@ export class ExpensesService {
       throw new NotFoundException({ message: "expenses.category_not_found" });
     }
     if (categoria.kind !== "expense" || !categoria.isActive || !categoria.cashboxEnabled) {
+      throw new UnprocessableEntityException({ message: "expenses.category_not_for_cashbox" });
+    }
+    return { id: categoria.id, name: categoria.name };
+  }
+
+  /**
+   * La categoría de una entrada desde la caja: del negocio (si no, 404), de
+   * ENTRADA de efectivo y activa (si no, 422). Una de entrada siempre lleva la
+   * marca de la caja (CHECK), así que no hay marca que revisar.
+   */
+  private async categoriaDeEntrada(
+    tx: Prisma.TransactionClient,
+    tenantId: string,
+    categoryId: string,
+  ): Promise<{ id: string; name: string }> {
+    const categoria = await tx.expenseCategory.findFirst({
+      where: { id: categoryId, tenantId },
+      select: { id: true, name: true, isActive: true, kind: true },
+    });
+    if (categoria === null) {
+      throw new NotFoundException({ message: "expenses.category_not_found" });
+    }
+    if (categoria.kind !== "cash_in" || !categoria.isActive) {
       throw new UnprocessableEntityException({ message: "expenses.category_not_for_cashbox" });
     }
     return { id: categoria.id, name: categoria.name };

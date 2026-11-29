@@ -1,6 +1,7 @@
 import { hasValidMoneyScale, MONEY_MAX } from "@sellpoint/shared";
 import { z } from "zod";
 import { idField } from "../../../common/http/id-field";
+import { CASH_MOVEMENT_TEXT_MAX } from "../../pos/dto/cash-movement.dto";
 
 /** El largo de la nota: es la descripción del gasto, que es VARCHAR(300). */
 export const CASHBOX_PAYMENT_NOTE_MAX = 300;
@@ -36,6 +37,33 @@ export const createCashboxPaymentSchema = z
   .strict();
 
 export type CreateCashboxPaymentDto = z.infer<typeof createCashboxPaymentSchema>;
+
+const IMPORTE_DE_ENTRADA_INVALIDO = { message: "pos.cash_movement_amount_invalid" } as const;
+
+/**
+ * F10-CASHREASON-05 — una entrada al cajón con motivo del catálogo: una
+ * categoría de entrada de efectivo, el importe y una nota opcional (con la
+ * categoría, la nota ya no hace falta). Es un movimiento de efectivo del POS,
+ * así que el importe y la nota responden con sus mensajes de siempre. No pide
+ * código: ninguna entrada lo pide.
+ */
+export const createCashboxEntrySchema = z
+  .object({
+    categoryId: idField(),
+    amount: z
+      .number(IMPORTE_DE_ENTRADA_INVALIDO)
+      .positive(IMPORTE_DE_ENTRADA_INVALIDO)
+      .max(MONEY_MAX, IMPORTE_DE_ENTRADA_INVALIDO)
+      .refine(hasValidMoneyScale, IMPORTE_DE_ENTRADA_INVALIDO),
+    note: z
+      .string()
+      .trim()
+      .max(CASH_MOVEMENT_TEXT_MAX, { message: "pos.cash_movement_note_too_long" })
+      .nullish(),
+  })
+  .strict();
+
+export type CreateCashboxEntryDto = z.infer<typeof createCashboxEntrySchema>;
 
 /**
  * La cabecera `Idempotency-Key`: un uuid que el diálogo genera al abrirse.

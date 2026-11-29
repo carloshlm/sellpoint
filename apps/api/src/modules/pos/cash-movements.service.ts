@@ -14,6 +14,7 @@ import { AuthorizationCodeService } from "./authorization-code.service";
 import { CashDrawerGuardService } from "./cash-drawer-guard.service";
 import {
   CASH_MOVEMENT_ROW_INCLUDE,
+  type CashMovementCategory,
   type CashMovementRow,
   movimientosDeSesion,
   toCashMovementRow,
@@ -27,12 +28,33 @@ import type {
 
 // La fila vive en `cash-movements.ts` (F10-CASHMOV-06): la comparte el detalle
 // de «Cierres de turno». Se reexporta para quien ya la importaba de aquí.
-export type { CashMovementPerson, CashMovementRow } from "./cash-movements";
+export type { CashMovementCategory, CashMovementPerson, CashMovementRow } from "./cash-movements";
 
 /** `GET /pos/session/movements`: los del turno abierto propio, del más nuevo al más viejo. */
 export interface CashMovementList {
   movements: CashMovementRow[];
 }
+
+/**
+ * F10-CASHREASON-05 — una entrada con motivo del catálogo, como la manda
+ * Gastos: la categoría YA validada (del negocio, activa y de entrada), el
+ * importe y la nota opcional.
+ */
+export interface CategorizedCashEntry {
+  category: CashMovementCategory;
+  amount: number;
+  note?: string | null;
+}
+
+/** Lo que se registra: un movimiento del DTO del POS o una entrada del catálogo. */
+type MovimientoNuevo = {
+  type: CashMovementTypeCode;
+  reason: CreateCashMovementDto["reason"];
+  amount: number;
+  note?: string | null;
+  code?: string | null;
+  categoryId: string | null;
+};
 
 /** Lo que hace falta saber de un movimiento para decidir si se puede anular. */
 type MovimientoAAnular = {
@@ -108,6 +130,43 @@ export class CashMovementsService {
     dto: CreateCashMovementDto,
     meta: RequestMeta,
   ): Promise<CashMovementRow> {
+    return this.registrar(user, { ...dto, categoryId: null }, meta);
+  }
+
+  /**
+   * F10-CASHREASON-05 — una ENTRADA cuyo motivo es una categoría del catálogo
+   * de Gastos (clase «entrada de efectivo»). La pide `POST
+   * /expenses/cashbox/entries`: Gastos valida la categoría y la manda aquí,
+   * porque el POS no importa Gastos (ley 16) y el movimiento es del POS.
+   *
+   * Sigue siendo un movimiento y nunca un gasto: sube el esperado y no toca
+   * la utilidad (invariante 3). Guarda `reason: "other"` (el nombre lo da la
+   * categoría, y con ella la nota es opcional) y, como toda entrada, no pide
+   * el código del negocio. `POST /pos/session/movements` no acepta categoría.
+   */
+  async createCategorizedEntry(
+    user: AuthUser,
+    entry: CategorizedCashEntry,
+    meta: RequestMeta,
+  ): Promise<CashMovementRow> {
+    return this.registrar(
+      user,
+      {
+        type: "in",
+        reason: "other",
+        amount: entry.amount,
+        note: entry.note,
+        categoryId: entry.category.id,
+      },
+      meta,
+    );
+  }
+
+  private async registrar(
+    user: AuthUser,
+    dto: MovimientoNuevo,
+    meta: RequestMeta,
+  ): Promise<CashMovementRow> {
     const sesion = await this.cashbox.current(user);
     if (sesion === null) {
       throw new ConflictException({ message: "pos.no_session" });
@@ -132,6 +191,7 @@ export class CashMovementsService {
           amount: importe,
           note: dto.note ? dto.note : null,
           authorized,
+          ...(dto.categoryId !== null && { categoryId: dto.categoryId }),
           createdBy: user.userId,
         },
         include: CASH_MOVEMENT_ROW_INCLUDE,
@@ -149,6 +209,7 @@ export class CashMovementsService {
           amount: creado.amount.toString(),
           note: creado.note,
           authorized,
+          ...(dto.categoryId !== null && { categoryId: dto.categoryId }),
         },
         ip: meta.ip,
         userAgent: meta.userAgent,

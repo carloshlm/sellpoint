@@ -94,6 +94,17 @@ describe("createCashMovementSchema (F10-CASHMOV-02)", () => {
       false,
     );
   });
+
+  it("no acepta una categoría: la entrada del catálogo entra por Gastos (F10-CASHREASON-05)", () => {
+    expect(
+      registrar({
+        type: "in",
+        reason: "other",
+        amount: 1,
+        categoryId: "8a3c3c0e-2f7e-4c55-9b1a-6f0f3b2a1c11",
+      }).success,
+    ).toBe(false);
+  });
 });
 
 describe("cancelCashMovementSchema (F10-CASHMOV-02)", () => {

@@ -11,8 +11,10 @@ import { AuditService } from "../audit/audit.service";
 import type { AuthUser } from "../auth/types/auth-user";
 import { AuthorizationCodeService } from "../pos/authorization-code.service";
 import { CashDrawerGuardService } from "../pos/cash-drawer-guard.service";
+import { CashMovementsService } from "../pos/cash-movements.service";
 import { CashboxService } from "../pos/cashbox.service";
-import type { CreateCashboxPaymentDto } from "./dto/expense-cashbox.dto";
+import { listExpensesQuerySchema } from "./dto/expense.dto";
+import type { CreateCashboxEntryDto, CreateCashboxPaymentDto } from "./dto/expense-cashbox.dto";
 import { ExpenseCategoriesService } from "./expense-categories.service";
 import { ExpensesService } from "./expenses.service";
 
@@ -151,12 +153,10 @@ describe("Pagar desde la caja (F10-CASHREASON-04)", () => {
     redis = new Redis(process.env.REDIS_URL as string);
     cashbox = new CashboxService(prisma);
     const audit = new AuditService();
-    const drawer = new CashDrawerGuardService(
-      prisma,
-      cashbox,
-      new AuthorizationCodeService(hasher, redis),
-    );
-    service = new ExpensesService(prisma, audit, cashbox, drawer, redis);
+    const codigo = new AuthorizationCodeService(hasher, redis);
+    const drawer = new CashDrawerGuardService(prisma, cashbox, codigo);
+    const movimientos = new CashMovementsService(prisma, cashbox, codigo, audit);
+    service = new ExpensesService(prisma, audit, cashbox, drawer, redis, movimientos);
     categories = new ExpenseCategoriesService(prisma, audit);
   });
 
@@ -425,6 +425,126 @@ describe("Pagar desde la caja (F10-CASHREASON-04)", () => {
     expect(lista.payments.map((c) => c.name)).toEqual(["Gas", "Hielo", "Agua de garrafón"]);
     expect(lista.entries.map((c) => c.name)).toEqual(["Abono de un cliente"]);
     expect(Object.keys(lista.payments[0] ?? {})).toEqual(["id", "code", "name"]);
+  });
+
+  /**
+   * F10-CASHREASON-05 — la entrada con motivo del catálogo: una categoría de
+   * entrada de efectivo, activa y del negocio. Es un movimiento de efectivo y
+   * nunca un gasto: sube el esperado y no aparece en Gastos.
+   */
+  describe("la entrada con motivo del catálogo (F10-CASHREASON-05)", () => {
+    const registrarEntrada = (
+      cajero: AuthUser,
+      dto: Partial<CreateCashboxEntryDto> & { categoryId: string },
+    ) => service.createEntryFromCashbox(cajero, { amount: 200, ...dto }, META);
+
+    it("la entrada sube el esperado: un movimiento «Otro» con su categoría, sin código", async () => {
+      // Con código en el negocio: una entrada no lo pide.
+      const negocio = await negocioNuevo({ codigo: "4321" });
+      const { cajero, turno } = await cajeroConTurno(negocio, 500);
+
+      const entrada = await registrarEntrada(cajero, { categoryId: negocio.abono });
+
+      expect(entrada).toMatchObject({
+        type: "in",
+        reason: "other",
+        amount: "200",
+        note: null,
+        authorized: false,
+        status: "active",
+        createdBy: { id: cajero.userId },
+        category: { id: negocio.abono, name: "Abono de un cliente" },
+      });
+      expect(await esperado(cajero)).toBe("700");
+      const [fila] = await prisma.withTenantContext(negocio.tenantId, (tx) =>
+        tx.cashMovement.findMany({ where: { tenantId: negocio.tenantId } }),
+      );
+      expect(fila).toMatchObject({
+        id: entrada.id,
+        cashboxSessionId: turno.id,
+        categoryId: negocio.abono,
+        type: "in",
+        reason: "other",
+      });
+      const bitacora = await prisma.withTenantContext(negocio.tenantId, (tx) =>
+        tx.auditLog.findMany({ where: { tenantId: negocio.tenantId, resourceId: entrada.id } }),
+      );
+      expect(bitacora).toHaveLength(1);
+      expect(bitacora[0]).toMatchObject({
+        action: "pos.cash_movement.create",
+        after: expect.objectContaining({ categoryId: negocio.abono, type: "in" }),
+      });
+
+      // Con nota, la nota se guarda tal cual llega, recortada.
+      const conNota = await registrarEntrada(cajero, {
+        categoryId: negocio.abono,
+        amount: 50,
+        note: " Pedido 12 ",
+      });
+      expect(conNota).toMatchObject({ note: "Pedido 12", amount: "50" });
+      expect(await esperado(cajero)).toBe("750");
+    });
+
+    it("no crea un gasto ni aparece en Gastos", async () => {
+      const negocio = await negocioNuevo();
+      const { cajero } = await cajeroConTurno(negocio, 500);
+      const dueno: AuthUser = { ...cajero, permissions: ["expenses:read"] };
+
+      await registrarEntrada(cajero, { categoryId: negocio.abono });
+
+      expect(await gastos(negocio.tenantId)).toHaveLength(0);
+      const lista = await service.list(dueno, TODO, listExpensesQuerySchema.parse({}));
+      expect(lista).toMatchObject({ rows: [], total: 0 });
+    });
+
+    it("una categoría de gasto, o una de entrada inactiva → 422; la de otro negocio → 404; nada se registra", async () => {
+      const negocio = await negocioNuevo();
+      const otro = await negocioNuevo();
+      const { cajero } = await cajeroConTurno(negocio, 500);
+      const apagada = await prisma.withTenantContext(negocio.tenantId, async (tx) => {
+        const categoria = await tx.expenseCategory.create({
+          data: {
+            tenantId: negocio.tenantId,
+            code: "prestamo",
+            name: "Préstamo",
+            kind: "cash_in",
+            cashboxEnabled: true,
+            isActive: false,
+          },
+        });
+        return categoria.id;
+      });
+
+      for (const categoryId of [negocio.hielo, negocio.renta, apagada]) {
+        await expect(registrarEntrada(cajero, { categoryId })).rejects.toMatchObject({
+          status: 422,
+          response: { message: "expenses.category_not_for_cashbox" },
+        });
+      }
+      await expect(registrarEntrada(cajero, { categoryId: otro.abono })).rejects.toMatchObject({
+        status: 404,
+        response: { message: "expenses.category_not_found" },
+      });
+      const movimientos = await prisma.withTenantContext(negocio.tenantId, (tx) =>
+        tx.cashMovement.count({ where: { tenantId: negocio.tenantId } }),
+      );
+      expect(movimientos).toBe(0);
+      expect(await esperado(cajero)).toBe("500");
+    });
+
+    it("sin turno abierto es 409 pos.no_session y no registra nada", async () => {
+      const negocio = await negocioNuevo();
+      const cajero = await cajeroSinTurno(negocio);
+
+      await expect(registrarEntrada(cajero, { categoryId: negocio.abono })).rejects.toMatchObject({
+        status: 409,
+        response: { message: "pos.no_session" },
+      });
+      const movimientos = await prisma.withTenantContext(negocio.tenantId, (tx) =>
+        tx.cashMovement.count({ where: { tenantId: negocio.tenantId } }),
+      );
+      expect(movimientos).toBe(0);
+    });
   });
 
   /** Toma la fila del folio de gastos del negocio hasta que se llame a `soltar`. */

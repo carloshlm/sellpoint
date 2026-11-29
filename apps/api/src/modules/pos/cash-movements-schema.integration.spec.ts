@@ -178,6 +178,60 @@ describe("modelo de datos de las entradas y retiros de efectivo (F10-CASHMOV-01)
     });
   });
 
+  /**
+   * F10-CASHREASON-05 — una entrada puede llevar como motivo una categoría de
+   * entrada de efectivo del catálogo de Gastos. La base fija dónde va y que,
+   * con ella, la nota ya no hace falta.
+   */
+  describe("el motivo del catálogo (F10-CASHREASON-05)", () => {
+    let abono: string;
+
+    beforeAll(async () => {
+      abono = await prisma.withTenantContext(tenantA, async (tx) => {
+        const categoria = await tx.expenseCategory.create({
+          data: {
+            tenantId: tenantA,
+            code: `abono_${stamp}`,
+            name: "Abono de un cliente",
+            kind: "cash_in",
+            cashboxEnabled: true,
+          },
+        });
+        return categoria.id;
+      });
+    });
+
+    it.each([
+      ["out", "other", "Pago del garrafón"],
+      ["out", "safe", null],
+      ["in", "change_fund", null],
+    ] as const)("una categoría en %s con motivo %s rebota", async (type, reason, note) => {
+      await expect(crear({ type, reason, note, categoryId: abono })).rejects.toThrow(
+        /cash_movements_category_only_other_in/,
+      );
+    });
+
+    it("una entrada «Otro» con categoría y sin nota entra", async () => {
+      const creado = await crear({ type: "in", reason: "other", note: null, categoryId: abono });
+      expect(creado).toMatchObject({ type: "in", reason: "other", note: null, categoryId: abono });
+    });
+
+    it("«Otro» sin categoría ni nota sigue rebotando, como antes", async () => {
+      await expect(
+        crear({ type: "in", reason: "other", note: null, categoryId: null }),
+      ).rejects.toThrow(/cash_movements_other_needs_note/);
+    });
+
+    it("una categoría con movimientos no se borra (FK RESTRICT)", async () => {
+      await crear({ type: "in", reason: "other", categoryId: abono });
+      await expect(
+        prisma.withTenantContext(tenantA, (tx) =>
+          tx.expenseCategory.delete({ where: { id: abono } }),
+        ),
+      ).rejects.toMatchObject({ code: "P2003" });
+    });
+  });
+
   describe("la anulación es coherente", () => {
     it.each<[string, (usuario: string) => Partial<Movimiento>]>([
       ["anulado sin ningún sello", () => ({ status: "canceled" })],

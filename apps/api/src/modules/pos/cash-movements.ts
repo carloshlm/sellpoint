@@ -59,6 +59,16 @@ export interface CashMovementPerson {
 }
 
 /**
+ * F10-CASHREASON-05 — el motivo del catálogo de una entrada: la categoría de
+ * entrada de efectivo, con su id y su nombre. El POS la lee como relación de
+ * la tabla; no importa el módulo de Gastos (ley 16).
+ */
+export interface CashMovementCategory {
+  id: string;
+  name: string;
+}
+
+/**
  * F10-CASHMOV-02 — un movimiento de efectivo como lo ve el web. Es el contrato
  * de L5 (`odd/tasks/f10-cashmov.md`), en ese orden: el web de F10-CASHMOV-04 y
  * el de «Cierres de turno» (F10-CASHMOV-07) se construyen contra esta forma.
@@ -78,12 +88,26 @@ export interface CashMovementRow {
   canceledAt: string | null;
   canceledBy: CashMovementPerson | null;
   cancelReason: string | null;
+  /**
+   * F10-CASHREASON-05 — la categoría de una entrada con motivo del catálogo
+   * (`reason: "other"`); en todo lo demás, `null`. Con ella, la pantalla y el
+   * papel dicen su nombre en lugar de «Otro».
+   */
+  category: CashMovementCategory | null;
 }
 
 const PERSONA = { select: { id: true, firstName: true, lastName: true } } as const;
 
-/** Lo que hay que leer de un movimiento para armar su fila: quién lo registró y quién lo anuló. */
-export const CASH_MOVEMENT_ROW_INCLUDE = { creator: PERSONA, canceler: PERSONA } as const;
+/**
+ * Lo que hay que leer de un movimiento para armar su fila: quién lo registró,
+ * quién lo anuló y su categoría (F10-CASHREASON-05). Prisma lee cada relación
+ * de todas las filas en una sola consulta: nunca una por renglón.
+ */
+export const CASH_MOVEMENT_ROW_INCLUDE = {
+  creator: PERSONA,
+  canceler: PERSONA,
+  category: { select: { id: true, name: true } },
+} as const;
 
 export type CashMovementWithPeople = Prisma.CashMovementGetPayload<{
   include: typeof CASH_MOVEMENT_ROW_INCLUDE;
@@ -112,6 +136,7 @@ export function toCashMovementRow(m: CashMovementWithPeople): CashMovementRow {
     canceledAt: m.canceledAt?.toISOString() ?? null,
     canceledBy: m.canceler === null ? null : persona(m.canceler),
     cancelReason: m.cancelReason,
+    category: m.category === null ? null : { id: m.category.id, name: m.category.name },
   };
 }
 

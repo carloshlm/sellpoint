@@ -55,6 +55,25 @@ describe("Pagar desde la caja (F10-CASHREASON-04)", () => {
     return (llave === null ? peticion : peticion.set("Idempotency-Key", llave)).send(body);
   };
   const mensaje = (res: { body: unknown }) => (res.body as { message: string }).message;
+  const registrarEntrada = (token: string, body: Record<string, unknown>) =>
+    http().post("/expenses/cashbox/entries").set("Authorization", bearer(token)).send(body);
+
+  /** La forma de un movimiento de efectivo (`CashMovement`), con su categoría. */
+  const MOVIMIENTO = [
+    "id",
+    "type",
+    "reason",
+    "amount",
+    "note",
+    "authorized",
+    "status",
+    "createdAt",
+    "createdBy",
+    "canceledAt",
+    "canceledBy",
+    "cancelReason",
+    "category",
+  ];
 
   beforeAll(async () => {
     const moduleRef: TestingModule = await Test.createTestingModule({ imports: [AppModule] })
@@ -98,12 +117,14 @@ describe("Pagar desde la caja (F10-CASHREASON-04)", () => {
   it("sin el módulo de Gastos es 402, también al leer las categorías", async () => {
     await categorias(sinModulo.token).expect(402);
     await pagar(sinModulo.token, { categoryId: randomUUID(), amount: 10 }).expect(402);
+    await registrarEntrada(sinModulo.token, { categoryId: randomUUID(), amount: 10 }).expect(402);
   });
 
   it("el Viewer, que no vende, recibe 403 al leer y al pagar", async () => {
     const viewer = await usuarioConRol(app, negocio, "viewer", "cashpay-viewer");
     await categorias(viewer).expect(403);
     await pagar(viewer, { categoryId: hielo, amount: 10 }).expect(403);
+    await registrarEntrada(viewer, { categoryId: hielo, amount: 10 }).expect(403);
   });
 
   it("el Cajero ve las categorías marcadas y paga con 201: el esperado baja y no hay movimiento", async () => {
@@ -174,5 +195,67 @@ describe("Pagar desde la caja (F10-CASHREASON-04)", () => {
     const sinMarca = await pagar(cajero, { categoryId: renta.id, amount: 10 }).expect(422);
     expect(mensaje(sinMarca)).toContain("Se puede pagar desde la caja");
     await pagar(cajero, { categoryId: randomUUID(), amount: 10 }).expect(404);
+  });
+  /**
+   * F10-CASHREASON-05 — la entrada con motivo del catálogo: el Cajero la
+   * registra con una categoría de entrada de efectivo y sin código; responde
+   * el movimiento con su categoría, sube el esperado y la lista del turno la
+   * trae. `POST /pos/session/movements` sigue sin aceptar categoría.
+   */
+  it("el Cajero registra una entrada del catálogo: 201 con su categoría y el esperado sube", async () => {
+    const abono = (
+      (
+        await http()
+          .post("/expenses/categories")
+          .set("Authorization", bearer(negocio.token))
+          .send({ name: "Abono de un cliente", kind: "cash_in" })
+          .expect(201)
+      ).body as { id: string }
+    ).id;
+    // Con código en el negocio: una entrada no lo pide.
+    await http()
+      .patch("/tenants/me")
+      .set("Authorization", bearer(negocio.token))
+      .send({ discountCode: "1234" })
+      .expect(200);
+    const cajero = await usuarioConRol(app, negocio, "seller", "cashpay-entrada");
+    const sinTurno = await registrarEntrada(cajero, { categoryId: abono, amount: 10 }).expect(409);
+    expect(mensaje(sinTurno)).toBe("Abre un turno antes de vender.");
+    await http()
+      .post("/pos/session")
+      .set("Authorization", bearer(cajero))
+      .send({ warehouseId: principal, openingCash: 100 })
+      .expect(201);
+
+    const alta = await registrarEntrada(cajero, { categoryId: abono, amount: 200 }).expect(201);
+
+    expect(Object.keys(alta.body as object)).toEqual(MOVIMIENTO);
+    expect(alta.body).toMatchObject({
+      type: "in",
+      reason: "other",
+      amount: "200",
+      note: null,
+      authorized: false,
+      status: "active",
+      category: { id: abono, name: "Abono de un cliente" },
+    });
+    const totales = await http()
+      .get("/pos/session/totals")
+      .set("Authorization", bearer(cajero))
+      .expect(200);
+    expect(totales.body).toMatchObject({ expectedCash: "300", cashIn: "200" });
+
+    // Una de gasto no es motivo de entrada, y el mensaje sale traducido.
+    const deGasto = await registrarEntrada(cajero, { categoryId: hielo, amount: 10 }).expect(422);
+    expect((deGasto.body as { code: string }).code).toBe("expenses.category_not_for_cashbox");
+    await registrarEntrada(cajero, { categoryId: randomUUID(), amount: 10 }).expect(404);
+    await registrarEntrada(cajero, { categoryId: abono, amount: 0 }).expect(400);
+
+    // El POS no cambia su contrato: no acepta categoría.
+    await http()
+      .post("/pos/session/movements")
+      .set("Authorization", bearer(cajero))
+      .send({ type: "in", reason: "other", amount: 10, note: "Cambio", categoryId: abono })
+      .expect(400);
   });
 });

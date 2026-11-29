@@ -6,10 +6,13 @@ import { CurrentUser } from "../auth/decorators/current-user.decorator";
 import { RequirePermissions } from "../auth/decorators/require-permissions.decorator";
 import type { AuthUser } from "../auth/types/auth-user";
 import { RequiresModule } from "../billing/decorators/requires-module.decorator";
+import type { CashMovementRow } from "../pos/cash-movements.service";
 import type { CashboxPayment } from "../pos/cashbox-expenses";
 import {
+  type CreateCashboxEntryDto,
   type CreateCashboxPaymentDto,
   cashboxIdempotencyKeySchema,
+  createCashboxEntrySchema,
   createCashboxPaymentSchema,
 } from "./dto/expense-cashbox.dto";
 import { type CashboxCategories, ExpenseCategoriesService } from "./expense-categories.service";
@@ -68,5 +71,21 @@ export class ExpensesCashboxController {
       throw new BadRequestException({ message: "expenses.cashbox_idempotency_key_invalid" });
     }
     return this.expenses.createFromCashbox(user, dto, llave.data, metaFrom(request));
+  }
+
+  /**
+   * F10-CASHREASON-05 — una entrada al cajón con motivo del catálogo (una
+   * categoría de entrada de efectivo). Responde el movimiento, con su
+   * categoría. No pide código, como cualquier entrada.
+   */
+  @Post("entries")
+  @RequirePermissions("pos:sell")
+  createEntry(
+    @Body(new ZodValidationPipe(createCashboxEntrySchema, "expenses.invalid_body"))
+    dto: CreateCashboxEntryDto,
+    @CurrentUser() user: AuthUser,
+    @Req() request: Request,
+  ): Promise<CashMovementRow> {
+    return this.expenses.createEntryFromCashbox(user, dto, metaFrom(request));
   }
 }
