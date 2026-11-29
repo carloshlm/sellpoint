@@ -18,6 +18,7 @@ import { useRestaurantOrder, useRestaurantSettings } from "@/lib/restaurant/hook
 import { useAuthStore } from "@/stores/auth.store";
 import { OrderActions } from "./order-actions";
 import { OrderChecks } from "./order-checks";
+import { ChangeGuestsButton } from "./order-guests";
 import { OrderLineItem } from "./order-line";
 import { OrderNoticeProvider, useOrderNotice } from "./order-notice";
 import { OrderRound } from "./order-round";
@@ -39,6 +40,9 @@ import { FLOOR_REFRESH_MS } from "./tables-floor";
  *
  * Se vuelve a pedir cada 10 s, como el salón: otro mesero pudo pedir en la
  * misma cuenta, o la caja cobrar una de sus cuentas a pagar.
+ *
+ * F9-RESTO-35 — junto a las personas, «Cambiar» (`ChangeGuestsButton`): la
+ * cuenta acepta de 1 a 30, aunque la mesa sea para menos.
  *
  * F9-RESTO-28 — una cuenta cerrada o cancelada se abre desde «Cuentas», el
  * historial: se ve en solo lectura y su enlace de regreso va al historial. En
@@ -131,12 +135,20 @@ function OrderView({
             </Badge>
           )}
         </div>
-        <p className="text-muted-foreground text-sm">
-          {t("restaurant.order.meta", {
-            folio: order.folio,
-            guests: t("restaurant.order.guests", { count: order.guests }),
-            time: formatBusinessTime(order.openedAt, i18n.language, timeZone),
-          })}
+        {/* F9-RESTO-35: «Cambiar» va junto a las personas, no al final del renglón. */}
+        <p className="flex flex-wrap items-baseline gap-x-1.5 text-muted-foreground text-sm">
+          <span>{order.folio}</span>
+          <span aria-hidden="true">·</span>
+          <span data-testid="restaurant-order-guests">
+            {t("restaurant.order.guests", { count: order.guests })}
+          </span>
+          {canAttend && <ChangeGuestsButton order={order} tablesLabel={order.table.name} />}
+          <span aria-hidden="true">·</span>
+          <span>
+            {t("restaurant.order.openedAt", {
+              time: formatBusinessTime(order.openedAt, i18n.language, timeZone),
+            })}
+          </span>
         </p>
         {order.status === "canceled" && order.cancelReason && (
           <p className="text-sm">

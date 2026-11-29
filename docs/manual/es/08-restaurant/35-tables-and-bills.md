@@ -64,7 +64,8 @@ cuentas** nada más, ves el salón y las cuentas, pero no abres mesas.
 
 Al abrir una mesa, o al tocar una **Ocupada**, entras a su cuenta. Arriba
 dice el nombre de la mesa, el folio de la cuenta, cuántas personas son y a
-qué hora se abrió.
+qué hora se abrió. Junto a las personas está **Cambiar** (más abajo, «Agregar
+personas»).
 
 ![La cuenta de la Mesa 3](screen:restaurant-order)
 
@@ -90,7 +91,7 @@ misma cuenta, en un momento lo ves.
 Cuando algo sale bien (agregar una ronda, cambiar de mesa, pedir la cuenta), un
 aviso verde lo confirma. Se queda hasta lo siguiente que hagas en la cuenta: si
 eso tiene su propio aviso, lo reemplaza; si no (corregir o anular un renglón,
-rehacer una cuenta, cancelar la cuenta), se quita.
+cambiar las personas, rehacer una cuenta, cancelar la cuenta), se quita.
 
 ### Pedir
 
@@ -144,6 +145,19 @@ cobrar»).
   cancelan. Si ya se cobró una parte, no se puede cancelar: el aviso lo dice.
 
 ![Las mesas libres a las que se puede pasar la cuenta](screen:restaurant-order-move)
+
+### Agregar personas
+
+Si llega alguien más y arriman una silla, o alguien se va antes, cambia cuántas
+personas son en la cuenta: presiona **Cambiar**, junto a las personas, y toca
+cuántas son ahora, del 1 al 8. Si son más, escríbelo en **Personas**, de 1 a
+30, y presiona **Guardar**. Los lugares de la mesa son solo una referencia: una
+mesa para 4 puede llevar una cuenta de 5.
+
+Al subir las personas, en **¿Para quién?** ya aparece la persona nueva para
+pedirle lo suyo. Para quitar a una persona que ya tiene algo pedido, primero
+pasa sus renglones a otra con **Corregir** (o anúlalos): si no, el aviso dice
+cuál persona todavía tiene cosas pedidas y la cuenta se queda como estaba.
 
 ## Pedir la cuenta
 

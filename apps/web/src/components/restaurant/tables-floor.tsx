@@ -1,12 +1,10 @@
-import { RESTAURANT_SEATS_MAX, type RestaurantTable } from "@sellpoint/shared";
+import type { RestaurantTable } from "@sellpoint/shared";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Money } from "@/components/common/money";
-import { NumberField } from "@/components/form/number-field";
 import { WarehouseSelect } from "@/components/inventory/warehouse-select";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
 import type { ApiError } from "@/lib/api";
@@ -19,12 +17,10 @@ import {
   useRestaurantWarehouses,
 } from "@/lib/restaurant/hooks";
 import { cn } from "@/lib/utils";
+import { GuestsForm } from "./guests-form";
 
 /** Cada cuánto se vuelve a pedir el salón: otro mesero pudo abrir o cerrar una mesa. */
 export const FLOOR_REFRESH_MS = 10_000;
-
-/** Cuántos botones de «cuántos son» se ofrecen antes de teclear el número. */
-const QUICK_GUESTS_MAX = 8;
 
 const BADGE_DEL_ESTADO = {
   free: "success",
@@ -248,17 +244,14 @@ function tiempo(
 
 /**
  * Abrir una mesa libre: cuántos son, con botones para los números de la mesa
- * (se toca con una mano) o tecleado, de 1 a 30. Si otro mesero la abrió
- * primero, se entra a la cuenta que ya existe.
+ * (se toca con una mano) o tecleado, de 1 a 30 (`GuestsForm`). Si otro mesero
+ * la abrió primero, se entra a la cuenta que ya existe.
  */
 function OpenTableDialog({ table, onClose }: { table: RestaurantTable; onClose: () => void }) {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const openOrder = useOpenRestaurantOrder();
-  const [guests, setGuests] = useState("");
-  const [guestsError, setGuestsError] = useState<string | undefined>(undefined);
   const [error, setError] = useState<string | null>(null);
-  const rapidos = Array.from({ length: Math.min(table.seats, QUICK_GUESTS_MAX) }, (_, i) => i + 1);
 
   const entrar = (orderId: string) =>
     navigate({ to: "/restaurant/orders/$orderId", params: { orderId } });
@@ -282,69 +275,18 @@ function OpenTableDialog({ table, onClose }: { table: RestaurantTable; onClose: 
     );
   };
 
-  const submit = (event: React.FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    const cuantos = /^\d+$/.test(guests) ? Number(guests) : null;
-    if (cuantos === null || cuantos < 1 || cuantos > RESTAURANT_SEATS_MAX) {
-      setGuestsError(t("restaurant.floor.open.guestsInvalid", { max: RESTAURANT_SEATS_MAX }));
-      return;
-    }
-    abrir(cuantos);
-  };
-
+  const title = t("restaurant.floor.open.title", { name: table.name });
   return (
-    <Dialog open onClose={onClose} title={t("restaurant.floor.open.title", { name: table.name })}>
-      <form
-        onSubmit={submit}
-        noValidate
-        aria-label={t("restaurant.floor.open.title", { name: table.name })}
-        className="flex flex-col gap-4"
-      >
-        <fieldset className="m-0 flex flex-col gap-2 border-0 p-0">
-          <legend className="mb-2 text-sm">{t("restaurant.floor.open.howMany")}</legend>
-          <div className="flex flex-wrap gap-2">
-            {rapidos.map((n) => (
-              <Button
-                key={n}
-                type="button"
-                variant="outline"
-                className="h-11 min-w-11 text-base"
-                disabled={openOrder.isPending}
-                onClick={() => abrir(n)}
-              >
-                {n}
-              </Button>
-            ))}
-          </div>
-        </fieldset>
-        <NumberField
-          label={t("restaurant.floor.open.guests")}
-          hint={t("restaurant.floor.open.guestsHint", { max: RESTAURANT_SEATS_MAX })}
-          value={guests}
-          error={guestsError}
-          disabled={openOrder.isPending}
-          onChange={(valor) => {
-            setGuests(valor);
-            setGuestsError(undefined);
-          }}
-        />
-        {error && (
-          <p
-            role="alert"
-            className="rounded-md bg-destructive/10 px-3 py-2 text-destructive text-sm"
-          >
-            {error}
-          </p>
-        )}
-        <div className="flex gap-2">
-          <Button type="submit" disabled={openOrder.isPending}>
-            {openOrder.isPending ? t("common.form.submitting") : t("restaurant.floor.open.submit")}
-          </Button>
-          <Button type="button" variant="outline" onClick={onClose} disabled={openOrder.isPending}>
-            {t("common.form.cancel")}
-          </Button>
-        </div>
-      </form>
+    <Dialog open onClose={onClose} title={title}>
+      <GuestsForm
+        label={title}
+        quick={table.seats}
+        submitLabel={t("restaurant.floor.open.submit")}
+        pending={openOrder.isPending}
+        error={error}
+        onPick={abrir}
+        onCancel={onClose}
+      />
     </Dialog>
   );
 }

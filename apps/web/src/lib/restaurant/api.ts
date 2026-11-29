@@ -1,5 +1,6 @@
 import type {
   RestaurantOrderDetail,
+  RestaurantOrderGuestsInput,
   RestaurantOrderLineUpdate,
   RestaurantOrderList,
   RestaurantOrderListStatus,
@@ -31,6 +32,7 @@ import { getTicketWidthPreference, type TicketWidth } from "@/lib/ticket-width";
  */
 export type {
   RestaurantOrderDetail,
+  RestaurantOrderGuestsInput,
   RestaurantOrderLineUpdate,
   RestaurantOrderList,
   RestaurantOrderListStatus,
@@ -225,6 +227,20 @@ export async function moveRestaurantOrder(
   input: RestaurantOrderMoveInput,
 ): Promise<RestaurantOrderDetail> {
   const { data } = await api.post<RestaurantOrderDetail>(`/restaurant/orders/${id}/move`, input);
+  return data;
+}
+
+/**
+ * F9-RESTO-35 — cambiar las personas de la cuenta (arriman una silla, o alguien
+ * se fue): de 1 a 30, sin importar los lugares de la mesa. Si un renglón no
+ * anulado va a nombre de una persona que se quitaría, el API responde 422
+ * `restaurant.guests_below_seats`.
+ */
+export async function changeRestaurantOrderGuests(
+  id: string,
+  input: RestaurantOrderGuestsInput,
+): Promise<RestaurantOrderDetail> {
+  const { data } = await api.patch<RestaurantOrderDetail>(`/restaurant/orders/${id}/guests`, input);
   return data;
 }
 

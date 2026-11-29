@@ -129,9 +129,17 @@
     "back": "Back to Tables",
     "backToOrders": "Back to Tabs",
     "loadFailed": "We couldn't load the tab.",
-    "meta": "{{folio}} · {{guests}} · Opened at {{time}}",
+    "openedAt": "Opened at {{time}}",
     "guests_one": "1 guest",
     "guests": "{{count}} guests",
+    "guestsEdit": {
+      "open": "Change the number of guests",
+      "openShort": "Change",
+      "title": "Change the guests at {{name}}",
+      "body_one": "The tab is for 1 guest. The table's seats are only a guide: if someone pulls up a chair, add them here.",
+      "body": "The tab is for {{count}} guests. The table's seats are only a guide: if someone pulls up a chair, add them here.",
+      "failed": "We couldn't change the number of guests on the tab."
+    },
     "status": {
       "open": "Open",
       "closed": "Closed",

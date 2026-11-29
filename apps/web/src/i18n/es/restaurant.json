@@ -129,9 +129,17 @@
     "back": "Volver a Mesas",
     "backToOrders": "Volver a Cuentas",
     "loadFailed": "No pudimos cargar la cuenta.",
-    "meta": "{{folio}} · {{guests}} · Abierta a las {{time}}",
+    "openedAt": "Abierta a las {{time}}",
     "guests_one": "1 persona",
     "guests": "{{count}} personas",
+    "guestsEdit": {
+      "open": "Cambiar las personas",
+      "openShort": "Cambiar",
+      "title": "Cambiar las personas de {{name}}",
+      "body_one": "La cuenta es de 1 persona. Los lugares de la mesa son solo una referencia: si arriman una silla, súmala aquí.",
+      "body": "La cuenta es de {{count}} personas. Los lugares de la mesa son solo una referencia: si arriman una silla, súmala aquí.",
+      "failed": "No pudimos cambiar las personas de la cuenta."
+    },
     "status": {
       "open": "Abierta",
       "closed": "Cerrada",

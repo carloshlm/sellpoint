@@ -13,6 +13,7 @@ import {
   addRestaurantOrderRound,
   bulkCreateRestaurantTables,
   cancelRestaurantOrder,
+  changeRestaurantOrderGuests,
   createRestaurantTable,
   getRestaurantOrder,
   getRestaurantSettings,
@@ -24,6 +25,7 @@ import {
   type OpenRestaurantOrderInput,
   openRestaurantOrder,
   type RestaurantOrderDetail,
+  type RestaurantOrderGuestsInput,
   type RestaurantOrderLineUpdate,
   type RestaurantOrderList,
   type RestaurantOrderMoveInput,
@@ -238,6 +240,13 @@ export function useVoidRestaurantLine(orderId: string) {
 export function useMoveRestaurantOrder(orderId: string) {
   return useAccionDeCuenta<RestaurantOrderMoveInput>(orderId, (input) =>
     moveRestaurantOrder(orderId, input),
+  );
+}
+
+/** F9-RESTO-35 — cambiar las personas de la cuenta. */
+export function useChangeRestaurantGuests(orderId: string) {
+  return useAccionDeCuenta<RestaurantOrderGuestsInput>(orderId, (input) =>
+    changeRestaurantOrderGuests(orderId, input),
   );
 }
 

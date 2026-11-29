@@ -61,6 +61,7 @@ const mesa = (extra: Partial<RestaurantTable> = {}): RestaurantTable => ({
   isActive: true,
   state: "free",
   order: null,
+  joinedTo: null,
   ...extra,
 });
 
