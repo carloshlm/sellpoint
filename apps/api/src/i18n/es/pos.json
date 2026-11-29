@@ -25,6 +25,7 @@
   "product_not_available": "«{sku}» no tiene existencia vendible en esta sucursal.",
   "product_not_sellable": "Ese producto no está disponible para vender.",
   "quantity_positive": "La cantidad tiene que ser mayor que cero.",
+  "quote_charge_as_is": "Esta cotización se cobra tal cual: corrígela en su origen.",
   "quote_needs_lines": "La cotización necesita al menos una línea.",
   "quote_not_found": "No encontramos esa cotización.",
   "quote_not_open": "Esa cotización ya se usó o se canceló.",

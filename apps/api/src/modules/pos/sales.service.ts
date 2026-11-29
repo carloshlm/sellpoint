@@ -29,6 +29,7 @@ import { resolveLotsFefo } from "../inventory/lot-fefo";
 import { StockLedgerService } from "../inventory/stock-ledger.service";
 import { AuthorizationCodeService } from "./authorization-code.service";
 import { CashboxService, type TurnoDelArqueo } from "./cashbox.service";
+import { type ChargeAsIsLine, sameLinesAsQuote } from "./charge-as-is";
 import { dailyTicketCode } from "./daily-code";
 import type { CreateSaleDto, SaleLineDto } from "./dto/create-sale.dto";
 import type { CancelSaleDto, ListSalesQuery } from "./dto/list-sales.dto";
@@ -92,6 +93,16 @@ interface CanalesDelCobro {
   requested: (SaleChannelBrief & { isActive: boolean }) | null;
   quote: SaleChannelBrief | null;
   fallback: SaleChannelBrief | null;
+}
+
+/**
+ * Lo que trae la sentencia que sostiene el turno: los canales y, de la
+ * cotización que se cobra, si se cobra tal cual (F9-RESTO-39). Una venta sin
+ * cotización, o de una sin la marca, no paga ni una consulta más por saberlo.
+ */
+interface TurnoDelCobro {
+  canales: CanalesDelCobro;
+  cotizacionTalCual: boolean;
 }
 
 /**
@@ -258,7 +269,12 @@ export class SalesService {
 
     return this.prisma
       .withTenantContext(user.tenantId, async (tx) => {
-        const canales = await this.sostenerTurnoAbierto(tx, user, sesion.id, dto);
+        const { canales, cotizacionTalCual } = await this.sostenerTurnoAbierto(
+          tx,
+          user,
+          sesion.id,
+          dto,
+        );
         const canal = resolverCanal(dto, canales);
         const precios = await this.resolverPrecios(tx, user, dto.lines, dto.quoteId);
 
@@ -351,6 +367,11 @@ export class SalesService {
           });
           if (cargadas.count !== 1) {
             throw new ConflictException({ message: "pos.quote_not_open" });
+          }
+          // F9-RESTO-39: ya tomada, la cotización tal cual se compara con lo
+          // que se cobra. Una sin la marca no lee nada más.
+          if (cotizacionTalCual) {
+            await this.exigirTalCual(tx, user, dto, dto.quoteId, precios);
           }
         }
 
@@ -839,7 +860,7 @@ export class SalesService {
     user: AuthUser,
     sessionId: string,
     dto: Pick<CreateSaleDto, "channelId" | "quoteId">,
-  ): Promise<CanalesDelCobro> {
+  ): Promise<TurnoDelCobro> {
     const channelId = dto.channelId ?? null;
     const quoteId = dto.quoteId ?? null;
     const filas = await tx.$queryRaw<
@@ -848,6 +869,7 @@ export class SalesService {
         requested: CanalesDelCobro["requested"];
         quote: CanalesDelCobro["quote"];
         fallback: CanalesDelCobro["fallback"];
+        quote_charge_as_is: boolean | null;
       }[]
     >`
       SELECT s.status,
@@ -861,7 +883,10 @@ export class SalesService {
                WHERE q.id = ${quoteId}::uuid AND q.tenant_id = s.tenant_id) AS quote,
              (SELECT json_build_object('id', c.id, 'name', c.name, 'kind', c.kind)
                 FROM sale_channels c
-               WHERE c.tenant_id = s.tenant_id AND c.is_default AND c.is_active) AS fallback
+               WHERE c.tenant_id = s.tenant_id AND c.is_default AND c.is_active) AS fallback,
+             (SELECT q.charge_as_is
+                FROM quotes q
+               WHERE q.id = ${quoteId}::uuid AND q.tenant_id = s.tenant_id) AS quote_charge_as_is
         FROM cashbox_sessions s
        WHERE s.id = ${sessionId}::uuid AND s.tenant_id = ${user.tenantId}::uuid
        FOR SHARE OF s`;
@@ -869,7 +894,76 @@ export class SalesService {
     if (fila?.status !== "open") {
       throw new ConflictException({ message: "pos.no_session" });
     }
-    return { requested: fila.requested, quote: fila.quote, fallback: fila.fallback };
+    return {
+      canales: { requested: fila.requested, quote: fila.quote, fallback: fila.fallback },
+      // Sin cotización (o con una que no es del negocio) la subconsulta no
+      // encuentra nada: NULL, que es «no se cobra tal cual».
+      cotizacionTalCual: fila.quote_charge_as_is === true,
+    };
+  }
+
+  /**
+   * F9-RESTO-39 — la venta de una cotización «tal cual» trae exactamente sus
+   * renglones y ningún descuento.
+   *
+   * La marca la pone el módulo que creó la cotización (el restaurante, en cada
+   * cuenta a pagar) y la caja la obedece sin conocerlo: lo que falte o sobre
+   * se corrige en su origen, donde queda anotado a quién va. Se compara el
+   * mismo número de renglones y, emparejados por tipo + producto o servicio +
+   * presentación (la que resolvió el catálogo), la misma cantidad, en
+   * cualquier orden. El PRECIO no se compara: la caja cobra el de hoy.
+   *
+   * Corre DESPUÉS de tomar la cotización (el `updateMany … status='open'`):
+   * una cancelada o ya cobrada responde su 409 de siempre. Cuesta UNA lectura
+   * (los renglones), y ninguna si trae descuento; la excepción deshace la
+   * venta entera, con la cotización todavía abierta.
+   */
+  private async exigirTalCual(
+    tx: Prisma.TransactionClient,
+    user: AuthUser,
+    dto: CreateSaleDto,
+    quoteId: string,
+    precios: PrecioResuelto[],
+  ): Promise<void> {
+    const rechazo = new UnprocessableEntityException({ message: "pos.quote_charge_as_is" });
+    const conDescuento =
+      dto.discount !== undefined || dto.lines.some((line) => (line.discount ?? 0) > 0);
+    if (conDescuento) {
+      throw rechazo;
+    }
+    const cotizados = await tx.quoteLine.findMany({
+      where: { quoteId, tenantId: user.tenantId },
+      select: {
+        id: true,
+        kind: true,
+        productId: true,
+        serviceId: true,
+        presentationId: true,
+        quantity: true,
+      },
+    });
+    const deLaCotizacion: ChargeAsIsLine[] = cotizados.map((l) => ({
+      kind: l.kind as ChargeAsIsLine["kind"],
+      productId: l.productId,
+      serviceId: l.serviceId,
+      presentationId: l.presentationId,
+      conceptLineId: l.kind === "concept" ? l.id : null,
+      quantity: l.quantity,
+    }));
+    const deLaVenta: ChargeAsIsLine[] = dto.lines.map((line, i) => {
+      const precio = precios[i] as PrecioResuelto;
+      return {
+        kind: precio.kind,
+        productId: line.productId ?? null,
+        serviceId: line.serviceId ?? null,
+        presentationId: precio.presentationId,
+        conceptLineId: precio.kind === "concept" ? (line.quoteLineId ?? null) : null,
+        quantity: new Prisma.Decimal(line.quantity),
+      };
+    });
+    if (!sameLinesAsQuote(deLaCotizacion, deLaVenta)) {
+      throw rechazo;
+    }
   }
 
   /** La fila del turno de la venta, con `FOR UPDATE`: el cierre y los movimientos la esperan. */

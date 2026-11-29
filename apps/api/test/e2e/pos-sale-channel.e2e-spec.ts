@@ -116,6 +116,39 @@ describe("la venta guarda su canal (F10-CHANNEL-04)", () => {
     expect(consultas).toBe(CONSULTAS_DE_UNA_VENTA);
   });
 
+  /**
+   * F9-RESTO-39 — la venta de una cotización de UNA línea, sin la marca «se
+   * cobra tal cual», medida sobre el código ANTERIOR a la regla (commit
+   * 54df72b2, 2026-11-28). La marca viaja en la sentencia que ya toma el
+   * turno, así que sin ella el número no cambia; con ella, la venta lee los
+   * renglones de la cotización para compararlos: UNA sentencia más.
+   */
+  const CONSULTAS_DE_UNA_VENTA_DE_COTIZACION = 39;
+
+  it("la marca «se cobra tal cual» no cuesta nada sin ella y una lectura con ella (F9-RESTO-39)", async () => {
+    const caja = await cajaAbierta("quote-count");
+    await vender(caja).expect(201);
+    const cotizar = async () =>
+      (
+        await http()
+          .post("/pos/quotes")
+          .set("Authorization", bearer(caja.fx.token))
+          .send({ lines: [{ productId: caja.productoId, quantity: 1 }] })
+          .expect(201)
+      ).body as { id: string };
+    const sinMarca = await cotizar();
+    const conMarca = await cotizar();
+    await prisma.withTenantContext(caja.fx.tenantId, (tx) =>
+      tx.quote.update({ where: { id: conMarca.id }, data: { chargeAsIs: true } }),
+    );
+
+    const sin = await contarConsultas(() => vender(caja, { quoteId: sinMarca.id }).expect(201));
+    const con = await contarConsultas(() => vender(caja, { quoteId: conMarca.id }).expect(201));
+
+    expect(sin).toBe(CONSULTAS_DE_UNA_VENTA_DE_COTIZACION);
+    expect(con).toBe(sin + 1);
+  });
+
   describe("el canal de la venta", () => {
     let caja: Caja;
     let uber: string;

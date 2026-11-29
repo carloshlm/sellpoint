@@ -25,6 +25,7 @@
   "product_not_available": "«{sku}» has no sellable stock in this store.",
   "product_not_sellable": "That product is not available for sale.",
   "quantity_positive": "Quantity must be greater than zero.",
+  "quote_charge_as_is": "This quote is charged as is: fix it where it came from.",
   "quote_needs_lines": "The quote needs at least one line.",
   "quote_not_found": "We couldn't find that quote.",
   "quote_not_open": "That quote was already used or canceled.",

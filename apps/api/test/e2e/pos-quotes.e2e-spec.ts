@@ -724,7 +724,7 @@ describe("Cotización (F4-QUOTE)", () => {
    * qué módulo vino. Quien cotiza en caja no la pone: su cotización nace sin
    * ella y el `POST` la rechaza.
    */
-  describe("se cobra tal cual (F9-RESTO-37)", () => {
+  describe("se cobra tal cual (F9-RESTO-37 y 39)", () => {
     const paraVender = (token: string, folio: string) =>
       request(app.getHttpServer())
         .get(`/pos/quotes/folio/${folio}/for-sale`)
@@ -776,6 +776,158 @@ describe("Cotización (F4-QUOTE)", () => {
 
       const cotizaciones = await prisma.withTenantContext(e.tenantId, (tx) => tx.quote.count());
       expect(cotizaciones).toBe(0);
+    });
+
+    /**
+     * F9-RESTO-39 — y la venta la hace cumplir: con `quoteId` de una cotización
+     * tal cual, la venta trae exactamente sus renglones (el mismo número y,
+     * emparejados por tipo + producto o servicio + presentación, la misma
+     * cantidad, en cualquier orden) y ningún descuento. Si no, 422 y no se
+     * guarda nada. El PRECIO no se compara: la caja cobra el de hoy.
+     */
+    describe("la venta trae exactamente sus renglones (F9-RESTO-39)", () => {
+      interface RenglonCotizado {
+        id: string;
+        kind: string;
+        productId: string | null;
+        quantity: string;
+      }
+      interface TalCual {
+        e: Awaited<ReturnType<typeof escenario>>;
+        quoteId: string;
+        /** Los renglones como la caja los manda tal cual: el producto ×2, el flete y el producto ×1. */
+        renglones: Record<string, unknown>[];
+      }
+
+      /** Una cotización de producto ×2, un flete y producto ×1, con la marca y el turno abierto. */
+      async function cotizacionTalCual(marcada = true): Promise<TalCual> {
+        const e = await escenario();
+        const creada = await cotizar(e.token, {
+          lines: [
+            { productId: e.productoId, quantity: 2 },
+            { concept: { description: "Flete", unitPrice: 50 }, quantity: 1 },
+            { productId: e.productoId, quantity: 1 },
+          ],
+        }).expect(201);
+        const cuerpo = creada.body as { id: string; lines: RenglonCotizado[] };
+        if (marcada) {
+          await marcarTalCual(e.tenantId, cuerpo.id);
+        }
+        await abrirTurno(e.token).expect(201);
+        const renglones = cuerpo.lines.map((l) =>
+          l.kind === "concept"
+            ? { quoteLineId: l.id, quantity: Number(l.quantity) }
+            : { productId: l.productId, quoteLineId: l.id, quantity: Number(l.quantity) },
+        );
+        return { e, quoteId: cuerpo.id, renglones };
+      }
+
+      const cobrar = (t: TalCual, extra: Record<string, unknown>) =>
+        request(app.getHttpServer())
+          .post("/pos/sales")
+          .set("Authorization", bearer(t.e.token))
+          .send({ paymentMethod: "cash", quoteId: t.quoteId, ...extra });
+
+      /** Lo que un rechazo no debe dejar: la cotización abierta, ninguna venta, ningún movimiento. */
+      async function nadaGuardado(t: TalCual, movimientosAntes: number) {
+        const quedo = await prisma.withTenantContext(t.e.tenantId, async (tx) => ({
+          cotizacion: (
+            await tx.quote.findUniqueOrThrow({ where: { id: t.quoteId }, select: { status: true } })
+          ).status,
+          ventas: await tx.sale.count(),
+          movimientos: await tx.stockMovement.count(),
+        }));
+        expect(quedo).toEqual({ cotizacion: "open", ventas: 0, movimientos: movimientosAntes });
+      }
+
+      const movimientosDe = (t: TalCual) =>
+        prisma.withTenantContext(t.e.tenantId, (tx) => tx.stockMovement.count());
+
+      /** El 422 de la regla, con su texto. */
+      const esElRechazo = (body: unknown) =>
+        expect(body).toMatchObject({
+          code: "pos.quote_charge_as_is",
+          message: "Esta cotización se cobra tal cual: corrígela en su origen.",
+        });
+
+      it("tal cual, en otro orden, se cobra: 201 y la cotización queda `loaded`", async () => {
+        const t = await cotizacionTalCual();
+        const [doble, flete, sencillo] = t.renglones;
+
+        const venta = await cobrar(t, { lines: [flete, sencillo, doble] }).expect(201);
+
+        expect((venta.body as { quoteId: string }).quoteId).toBe(t.quoteId);
+        const fila = await prisma.withTenantContext(t.e.tenantId, (tx) =>
+          tx.quote.findUniqueOrThrow({ where: { id: t.quoteId }, select: { status: true } }),
+        );
+        expect(fila.status).toBe("loaded");
+      });
+
+      it("un renglón de más → 422 pos.quote_charge_as_is; la cotización sigue abierta y no hay venta ni movimientos", async () => {
+        const t = await cotizacionTalCual();
+        const antes = await movimientosDe(t);
+
+        const res = await cobrar(t, {
+          lines: [...t.renglones, { productId: t.e.productoId, quantity: 1 }],
+        }).expect(422);
+
+        esElRechazo(res.body);
+        await nadaGuardado(t, antes);
+      });
+
+      it("un renglón de menos → 422", async () => {
+        const t = await cotizacionTalCual();
+        const antes = await movimientosDe(t);
+
+        const res = await cobrar(t, { lines: t.renglones.slice(0, 2) }).expect(422);
+
+        esElRechazo(res.body);
+        await nadaGuardado(t, antes);
+      });
+
+      it("otra cantidad en un renglón → 422", async () => {
+        const t = await cotizacionTalCual();
+        const antes = await movimientosDe(t);
+        const [doble, flete, sencillo] = t.renglones;
+
+        const res = await cobrar(t, { lines: [{ ...doble, quantity: 3 }, flete, sencillo] }).expect(
+          422,
+        );
+
+        esElRechazo(res.body);
+        await nadaGuardado(t, antes);
+      });
+
+      it("con descuento, del renglón o del ticket → 422", async () => {
+        const t = await cotizacionTalCual();
+        const antes = await movimientosDe(t);
+        const [doble, flete, sencillo] = t.renglones;
+        await request(app.getHttpServer())
+          .patch("/tenants/me")
+          .set("Authorization", bearer(t.e.token))
+          .send({ discountCode: "1234" })
+          .expect(200);
+
+        const delRenglon = await cobrar(t, {
+          lines: [{ ...doble, discount: 1 }, flete, sencillo],
+        }).expect(422);
+        esElRechazo(delRenglon.body);
+        const delTicket = await cobrar(t, {
+          lines: t.renglones,
+          discount: { amount: 5, code: "1234" },
+        }).expect(422);
+        esElRechazo(delTicket.body);
+        await nadaGuardado(t, antes);
+      });
+
+      it("sin la marca, la caja la cobra con cambios como siempre", async () => {
+        const t = await cotizacionTalCual(false);
+        const [doble, flete] = t.renglones;
+
+        await cobrar(t, {
+          lines: [{ ...doble, quantity: 3 }, flete, { productId: t.e.productoId, quantity: 4 }],
+        }).expect(201);
+      });
     });
   });
 
