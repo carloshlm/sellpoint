@@ -39,6 +39,9 @@ tiene una asignada, le aparece ya elegida.
   cuántas personas son, cuánto tiempo lleva y el **Total estimado**. El
   estimado se calcula con los precios de hoy; lo que se cobra es lo que diga
   el ticket de la caja.
+- Una mesa que se juntó con otra dice **Unida a Mesa 3** (con el nombre de la
+  otra mesa) y el folio de la cuenta que comparten. Tocarla entra a esa cuenta.
+  Las personas, el tiempo y el total se leen en la tarjeta de la otra mesa.
 
 Arriba, un resumen cuenta las mesas de cada estado. La pantalla se actualiza
 sola cada 10 segundos: si otro mesero abre una mesa, en un momento la ves
@@ -64,7 +67,9 @@ cuentas** nada más, ves el salón y las cuentas, pero no abres mesas.
 
 Al abrir una mesa, o al tocar una **Ocupada**, entras a su cuenta. Arriba
 dice el nombre de la mesa, el folio de la cuenta, cuántas personas son y a
-qué hora se abrió.
+qué hora se abrió. Junto a las personas está **Cambiar** (más abajo, «Juntar
+mesas y agregar personas»). Si se juntaron mesas, arriba se leen todas: **Mesa
+3 + Mesa 1**.
 
 ![La cuenta de la Mesa 3](screen:restaurant-order)
 
@@ -87,10 +92,10 @@ se agrega.
 La pantalla se actualiza sola cada 10 segundos: si otro mesero pide en la
 misma cuenta, en un momento lo ves.
 
-Cuando algo sale bien (agregar una ronda, cambiar de mesa, pedir la cuenta), un
-aviso verde lo confirma. Se queda hasta lo siguiente que hagas en la cuenta: si
+Cuando algo sale bien (agregar una ronda, cambiar de mesa, unir o separar una
+mesa, pedir la cuenta), un aviso verde lo confirma. Se queda hasta lo siguiente que hagas en la cuenta: si
 eso tiene su propio aviso, lo reemplaza; si no (corregir o anular un renglón,
-rehacer una cuenta, cancelar la cuenta), se quita.
+cambiar las personas, rehacer una cuenta, cancelar la cuenta), se quita.
 
 ### Pedir
 
@@ -144,6 +149,46 @@ cobrar»).
   cancelan. Si ya se cobró una parte, no se puede cancelar: el aviso lo dice.
 
 ![Las mesas libres a las que se puede pasar la cuenta](screen:restaurant-order-move)
+
+### Juntar mesas y agregar personas
+
+Si el cliente junta dos mesas, une la otra a esta cuenta:
+
+1. Presiona **Unir mesa**.
+2. Toca la mesa que se junta. Aparecen las mesas **Libres** de la sucursal y
+   las ocupadas que todavía no piden la cuenta: en esas se lee **Su cuenta se
+   suma a esta**.
+3. Lee lo que va a pasar y presiona **Unir mesa**. Si tocaste otra, **Elegir
+   otra** te regresa a la lista.
+
+![Las mesas que se pueden juntar con la Mesa 3](screen:restaurant-order-join)
+
+- Una mesa **Libre** queda ocupada por esta cuenta. En el salón se ve
+  **Ocupada**, con **Unida a** y el nombre de esta mesa.
+- Si la mesa estaba **Ocupada**, su cuenta se suma a esta: lo que pidieron
+  pasa aquí y sus personas se suman a las de esta cuenta, numeradas después de
+  las tuyas (si esta cuenta era de 3, su **Persona 1** pasa a ser la **Persona
+  4**). Lo que era **Para compartir** sigue siéndolo. Esa otra cuenta queda
+  cancelada: si la abres desde **Cuentas**, dice a cuál se unió. Entre las dos
+  pueden ser hasta 30 personas.
+
+Debajo de los botones de la cuenta se leen las **Mesas unidas**. **Separar** deja libre esa
+mesa: lo que se pidió se queda en esta cuenta. Cuando la cuenta se cobra completa
+o se cancela, sus mesas unidas quedan libres solas.
+
+Si otro mesero abrió esa mesa, o pidió su cuenta, un instante antes que tú, el
+aviso lo dice y no se une nada.
+
+Si llega alguien más y arriman una silla, o alguien se va antes, cambia cuántas
+personas son en la cuenta: presiona **Cambiar**, junto a las personas, y toca
+cuántas son ahora, del 1 al 8. Si son más, escríbelo en **Personas**, de 1 a
+30, y presiona **Guardar**. Los lugares de la mesa son solo una referencia: una
+mesa para 4 puede llevar una cuenta de 5.
+
+Al subir las personas, en **¿Para quién?** ya aparece la persona nueva para
+pedirle lo suyo. Para quitar a una persona que ya tiene algo pedido, primero
+pasa sus renglones a otra con **Corregir** (o anúlalos): si no, el aviso dice
+cuál persona todavía tiene cosas pedidas y la cuenta se queda como estaba.
 
 ## Pedir la cuenta
 

@@ -29,6 +29,7 @@
     "elapsedMinutes": "{{minutes}} min",
     "elapsedHours": "{{hours}} h {{minutes}} min",
     "estimated": "Estimated total",
+    "joinedTo": "Joined to {{name}}",
     "open": {
       "title": "Open a tab for {{name}}",
       "howMany": "How many guests?",
@@ -129,9 +130,17 @@
     "back": "Back to Tables",
     "backToOrders": "Back to Tabs",
     "loadFailed": "We couldn't load the tab.",
-    "meta": "{{folio}} · {{guests}} · Opened at {{time}}",
+    "openedAt": "Opened at {{time}}",
     "guests_one": "1 guest",
     "guests": "{{count}} guests",
+    "guestsEdit": {
+      "open": "Change the number of guests",
+      "openShort": "Change",
+      "title": "Change the guests at {{name}}",
+      "body_one": "The tab is for 1 guest. The table's seats are only a guide: if someone pulls up a chair, add them here.",
+      "body": "The tab is for {{count}} guests. The table's seats are only a guide: if someone pulls up a chair, add them here.",
+      "failed": "We couldn't change the number of guests on the tab."
+    },
     "status": {
       "open": "Open",
       "closed": "Closed",
@@ -197,6 +206,31 @@
       "seats": "Seats {{count}}",
       "failed": "We couldn't move the tab to another table.",
       "done": "The tab moved to {{name}}."
+    },
+    "join": {
+      "open": "Join a table",
+      "title": "Join a table to this tab",
+      "body": "Choose the table that joins {{name}}. A free table is taken by this tab; if it's occupied, its tab is added to this one.",
+      "none": "There's no other free table at this store, or an occupied one that hasn't asked for the bill yet.",
+      "free_one": "Free · Seats 1",
+      "free": "Free · Seats {{count}}",
+      "mergeHint": "Its tab is added to this one",
+      "confirmFree": "{{name}} is taken by this tab and frees up on its own when the tab is closed or canceled, or when you separate it.",
+      "confirmMerge": "Tab {{folio}} at {{name}} is added to this one, with everything ordered and its guests, and that tab is canceled.",
+      "confirm": "Join table",
+      "back": "Choose another",
+      "failed": "We couldn't join the table.",
+      "done": "{{name}} joined this tab.",
+      "merged": "Tab {{folio}} at {{name}} was added to this one.",
+      "list": "Joined tables",
+      "separate": "Separate",
+      "separateAria": "Separate {{name}}",
+      "separateTitle": "Separate {{name}}",
+      "separateBody": "{{name}} becomes free. Everything ordered stays on this tab.",
+      "separateConfirm": "Separate table",
+      "separateKeep": "Keep joined",
+      "separateFailed": "We couldn't separate the table.",
+      "separated": "{{name}} is free now."
     },
     "cancel": {
       "open": "Cancel tab",

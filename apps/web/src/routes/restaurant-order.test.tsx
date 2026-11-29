@@ -265,6 +265,7 @@ describe("el aviso de éxito dura hasta la siguiente acción", () => {
         isActive: true,
         state: "free",
         order: null,
+        joinedTo: null,
       },
     ]);
     mocked.moveRestaurantOrder.mockResolvedValue(

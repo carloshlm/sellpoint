@@ -106,6 +106,23 @@ export const RESTAURANT: Screen[] = [
     target: (page) => [page.getByRole("dialog")],
   },
   {
+    id: "restaurant-order-join",
+    chapter: "08-restaurant/35-tables-and-bills.md",
+    as: "cashier",
+    path: "/restaurant/tables",
+    viewport: PHONE,
+    // Se abre «Unir mesa» para ver las mesas que se pueden juntar; no se une ninguna.
+    prepare: async (page) => {
+      await mesa3(page);
+      await page.getByRole("button", { name: "Unir mesa" }).click();
+      await page
+        .getByRole("dialog")
+        .getByRole("button", { name: /^Mesa 1\b/ })
+        .waitFor();
+    },
+    target: (page) => [page.getByRole("dialog")],
+  },
+  {
     id: "restaurant-split",
     chapter: "08-restaurant/35-tables-and-bills.md",
     as: "cashier",

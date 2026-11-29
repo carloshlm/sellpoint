@@ -61,6 +61,7 @@ const mesa = (extra: Partial<RestaurantTable> = {}): RestaurantTable => ({
   isActive: true,
   state: "free",
   order: null,
+  joinedTo: null,
   ...extra,
 });
 
@@ -278,6 +279,53 @@ describe("Mesas, el salón (F9-RESTO-22)", () => {
 
     expect(tarjeta("t1").tagName).toBe("DIV");
     expect(tarjeta("t2")).toHaveAttribute("href", "/restaurant/orders/o-2");
+  });
+
+  it("una mesa unida se pinta ocupada con «Unida a Mesa 2» y lleva a la cuenta principal (F9-RESTO-36)", async () => {
+    const u = userEvent.setup();
+    const [libre, principal] = salon();
+    mocked.listRestaurantTables.mockResolvedValue([
+      libre as RestaurantTable,
+      principal as RestaurantTable,
+      mesa({
+        id: "t5",
+        name: "Mesa 5",
+        sortOrder: 50,
+        state: "occupied",
+        // El API manda el resumen de la cuenta principal, la de la Mesa 2.
+        order: (principal as RestaurantTable).order,
+        joinedTo: { orderId: "o-2", folio: "CTA-000002", tableName: "Mesa 2" },
+      }),
+    ]);
+    const router = await renderSalon();
+
+    const unida = tarjeta("t5");
+    expect(within(unida).getByText("Ocupada")).toBeInTheDocument();
+    expect(within(unida).getByText("Unida a Mesa 2")).toBeInTheDocument();
+    expect(within(unida).getByText("CTA-000002")).toBeInTheDocument();
+    // El total y las personas son de la cuenta principal: se leen en la Mesa 2.
+    expect(within(unida).queryByText("$195.00")).toBeNull();
+    expect(unida).toHaveAttribute("href", "/restaurant/orders/o-2");
+
+    await u.click(unida);
+    await waitFor(() => expect(router.state.location.pathname).toBe("/restaurant/orders/o-2"));
+  });
+
+  it("sin «Atender mesas», la mesa unida también lleva a la cuenta principal", async () => {
+    mocked.listRestaurantTables.mockResolvedValue([
+      mesa(),
+      mesa({
+        id: "t5",
+        name: "Mesa 5",
+        state: "billing",
+        order: null,
+        joinedTo: { orderId: "o-2", folio: "CTA-000002", tableName: "Mesa 2" },
+      }),
+    ]);
+    await renderSalon(["restaurant:read", "warehouses:read"]);
+
+    expect(within(tarjeta("t5")).getByText("Por cobrar")).toBeInTheDocument();
+    expect(tarjeta("t5")).toHaveAttribute("href", "/restaurant/orders/o-2");
   });
 
   it("el Cajero, sin `warehouses:read`, elige entre las sucursales de la caja", async () => {

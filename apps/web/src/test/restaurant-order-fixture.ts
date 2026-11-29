@@ -68,6 +68,7 @@ export function buildOrderDetail(
     status: "open",
     warehouseId: "w1",
     table: { id: "t3", name: "Mesa 3" },
+    joinedTables: [],
     guests: 3,
     openedAt: "2026-11-28T18:00:00.000Z",
     openedByName: "Luis Pérez",
