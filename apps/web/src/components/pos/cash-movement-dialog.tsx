@@ -27,14 +27,18 @@ import { useAuthStore } from "@/stores/auth.store";
 
 /**
  * Los motivos de cada tipo, en el orden en que se ofrecen. Son los que acepta
- * la base (CHECK de `cash_movements`): «Fondo para cambio» solo entra; la caja
- * fuerte, el banco y el dueño solo sacan; «Otro» va con los dos y pide nota.
+ * la base (CHECK de `cash_movements`): «Fondo para cambio» solo entra y el
+ * banco solo saca; la caja fuerte y el dueño van con los dos, cada uno con su
+ * nombre (F10-CASHREASON-09: el efectivo que vuelve de la caja fuerte o que
+ * pone el dueño es el espejo de un traslado, no un motivo del negocio); «Otro»
+ * va con los dos y pide nota. La etiqueta es por tipo:
+ * `pos.cashMovement.reasons.<tipo>.<motivo>`.
  *
  * Viven aquí y no en `lib/pos/api.ts` porque son lo que la PANTALLA ofrece, y
  * porque las pruebas de las rutas reemplazan ese módulo entero con su mock.
  */
 const REASONS: Record<CashMovementType, readonly CashMovementReason[]> = {
-  in: ["change_fund", "other"],
+  in: ["change_fund", "safe", "owner", "other"],
   out: ["safe", "bank_deposit", "owner", "other"],
 };
 
@@ -175,10 +179,11 @@ function CashMovementForm({ onClose }: { onClose: () => void }) {
 
   const cambiarTipo = (nuevo: CashMovementType) => {
     setTipo(nuevo);
-    // El motivo fijo que no existe en el otro tipo, o una categoría (que es
-    // de un solo tipo), cambia al primero de su lista; «Otro» existe en los
-    // dos y se queda con su nota.
-    if (elegido.kind !== "reason" || !REASONS[nuevo].includes(elegido.reason)) {
+    // Solo «Otro» se queda, con su nota: significa lo mismo en los dos tipos.
+    // Lo demás cambia al primero de la lista: una categoría es de un solo
+    // tipo, y la caja fuerte o el dueño (F10-CASHREASON-09) existen en los dos
+    // pero dicen lo CONTRARIO («A la caja fuerte» y «De la caja fuerte»).
+    if (elegido.kind !== "reason" || elegido.reason !== "other") {
       setValor(reasonValue(REASONS[nuevo][0] as CashMovementReason));
     }
     setError(null);
@@ -278,7 +283,7 @@ function CashMovementForm({ onClose }: { onClose: () => void }) {
   // sueltos, como siempre.
   const fijos = REASONS[tipo].map((reason) => ({
     value: reasonValue(reason),
-    label: t(`pos.cashMovement.reasons.${reason}`),
+    label: t(`pos.cashMovement.reasons.${tipo}.${reason}`),
   }));
   const conPagos = tipo === "out" && pagos.length > 0;
   const conCatalogo = tipo === "in" && entradas.length > 0;
@@ -502,7 +507,8 @@ function MovementRow({ movimiento }: { movimiento: CashMovement }) {
             </Badge>
             {/* Una entrada del catálogo dice su categoría, no «Otro». */}
             <span className="font-medium">
-              {movimiento.category?.name ?? t(`pos.cashMovement.reasons.${movimiento.reason}`)}
+              {movimiento.category?.name ??
+                t(`pos.cashMovement.reasons.${movimiento.type}.${movimiento.reason}`)}
             </span>
             {anulado && <Badge variant="destructive">{t("pos.cashMovement.canceled")}</Badge>}
           </p>

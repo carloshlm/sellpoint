@@ -157,7 +157,13 @@ describe("el diálogo de entradas y retiros", () => {
       "aria-pressed",
       "true",
     );
-    expect(motivos(dialogo)).toEqual(["Fondo para cambio", "Otro"]);
+    // F10-CASHREASON-09: la caja fuerte y el dueño también entran, con su nombre de entrada.
+    expect(motivos(dialogo)).toEqual([
+      "Fondo para cambio",
+      "De la caja fuerte",
+      "Aportación del dueño",
+      "Otro",
+    ]);
 
     await user.click(within(dialogo).getByRole("button", { name: "Retiro" }));
     expect(motivos(dialogo)).toEqual([
@@ -690,7 +696,12 @@ describe("pagos y entradas del catálogo (F10-CASHREASON-08)", () => {
 
     await user.click(within(dialogo).getByRole("button", { name: "Entrada" }));
     expect(grupos(dialogo)).toEqual([]);
-    expect(motivos(dialogo)).toEqual(["Fondo para cambio", "Otro"]);
+    expect(motivos(dialogo)).toEqual([
+      "Fondo para cambio",
+      "De la caja fuerte",
+      "Aportación del dueño",
+      "Otro",
+    ]);
   });
 
   it("la lista pinta «Pago · Hielo · −$80.00», y «Anular» solo en los pagos propios", async () => {
@@ -761,5 +772,73 @@ describe("pagos y entradas del catálogo (F10-CASHREASON-08)", () => {
     const entrada = within(lista).getByRole("listitem");
     expect(entrada).toHaveTextContent("Abono de un cliente");
     expect(entrada).not.toHaveTextContent("Otro");
+  });
+});
+
+/**
+ * F10-CASHREASON-09 — las entradas ganan el espejo de los traslados: el
+ * efectivo que vuelve de la caja fuerte y el que pone el dueño. Son el mismo
+ * motivo de la base (`safe`, `owner`) con su nombre por tipo: «De la caja
+ * fuerte» en una entrada, «A la caja fuerte» en un retiro.
+ */
+describe("las entradas espejo de los traslados (F10-CASHREASON-09)", () => {
+  it("una entrada de la caja fuerte manda `safe`, sin código, y se lee con su nombre de entrada", async () => {
+    mocked.createCashMovement.mockResolvedValue(
+      movimiento({ type: "in", reason: "safe", amount: "1000" }),
+    );
+    const user = montar(<SessionBar session={TURNO} />);
+    const dialogo = await abrirDialogo(user);
+
+    await user.click(within(dialogo).getByRole("button", { name: "Entrada" }));
+    await user.selectOptions(within(dialogo).getByLabelText("Motivo"), "De la caja fuerte");
+    await user.type(within(dialogo).getByLabelText("Importe"), "1000");
+    await user.click(within(dialogo).getByRole("button", { name: "Registrar entrada" }));
+
+    await waitFor(() => expect(mocked.createCashMovement).toHaveBeenCalledTimes(1));
+    expect(mocked.createCashMovement.mock.calls[0]?.[0]).toStrictEqual({
+      type: "in",
+      reason: "safe",
+      amount: 1000,
+    });
+  });
+
+  it("al cambiar de tipo, la caja fuerte no pasa al otro lado: solo «Otro» se queda, con su nota", async () => {
+    const user = montar(<SessionBar session={TURNO} />, null);
+    const dialogo = await abrirDialogo(user);
+    const motivo = () => within(dialogo).getByLabelText("Motivo") as HTMLSelectElement;
+    const elegido = () => motivo().selectedOptions[0]?.textContent;
+
+    expect(elegido()).toBe("A la caja fuerte");
+    await user.click(within(dialogo).getByRole("button", { name: "Entrada" }));
+    expect(elegido()).toBe("Fondo para cambio");
+
+    await user.selectOptions(motivo(), "Otro");
+    await user.type(within(dialogo).getByLabelText("Nota"), "Cambio del vecino");
+    await user.click(within(dialogo).getByRole("button", { name: "Retiro" }));
+    expect(elegido()).toBe("Otro");
+    expect(within(dialogo).getByLabelText("Nota")).toHaveValue("Cambio del vecino");
+  });
+
+  it("en la lista, el mismo motivo dice «De la caja fuerte» en una entrada y «A la caja fuerte» en un retiro", async () => {
+    mocked.listCashMovements.mockResolvedValue({
+      movements: [
+        movimiento({
+          id: "m3",
+          type: "in",
+          reason: "owner",
+          createdAt: "2026-11-23T19:00:00.000Z",
+        }),
+        movimiento({ id: "m2", type: "in", reason: "safe", createdAt: "2026-11-23T18:00:00.000Z" }),
+        movimiento({ id: "m1", type: "out", reason: "safe" }),
+      ],
+    });
+    const user = montar(<SessionBar session={TURNO} />);
+    const dialogo = await abrirDialogo(user);
+    const lista = await within(dialogo).findByRole("list", { name: "Movimientos del turno" });
+
+    const [aportacion, deLaCaja, aLaCaja] = within(lista).getAllByRole("listitem");
+    expect(aportacion).toHaveTextContent("Aportación del dueño");
+    expect(deLaCaja).toHaveTextContent("De la caja fuerte");
+    expect(aLaCaja).toHaveTextContent("A la caja fuerte");
   });
 });

@@ -1600,7 +1600,7 @@ botón **Efectivo** de la barra del turno —en la venta y en el cierre— abre 
 
 | Pieza | Regla |
 |---|---|
-| **Tipo y motivo** | Entrada: «Fondo para cambio», «Otro». Retiro: «A la caja fuerte», «Depósito al banco», «Retiro del dueño», «Otro». La lista cambia con el tipo; con «Otro» la nota (máx. 300) es obligatoria. |
+| **Tipo y motivo** | Entrada: «Fondo para cambio», «De la caja fuerte», «Aportación del dueño», «Otro» (F10-CASHREASON-09: los espejos de los traslados). Retiro: «A la caja fuerte», «Depósito al banco», «Retiro del dueño», «Otro». La etiqueta es por tipo (`pos.cashMovement.reasons.<tipo>.<motivo>`), también en la lista y en el detalle de «Cierres de turno». La lista cambia con el tipo y solo «Otro» se conserva al cambiarlo; con «Otro» la nota (máx. 300) es obligatoria. |
 | **Código de autorización** | Solo en un retiro y solo si `user.tenant.discountCodeSetAt` existe. Misma etiqueta, ayuda y validación que el descuento del cobro; solo viaja si se pidió. |
 | **Registrar** | `POST /pos/session/movements` con el importe como número. El diálogo no se cierra: el movimiento aparece en la lista. Refresca el arqueo y la lista. El error del API (p. ej. el retiro que deja el esperado debajo de cero) se dice con sus palabras, arriba del formulario. |
 | **Lista y «Anular»** | Del más nuevo al más viejo, con tipo, motivo, importe con signo, nota, hora y quién. Anular pide motivo (mín. 3) y, si el negocio tiene código, el código **solo para una entrada** (bajar el esperado). Uno anulado se ve tachado, con quién lo anuló y por qué, y ya no ofrece «Anular». |

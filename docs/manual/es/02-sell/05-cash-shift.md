@@ -56,7 +56,8 @@ sobrante tuyo. Regístralo en el momento:
    **Entradas y retiros de efectivo**.
 2. Elige el tipo:
    - **Entrada**, si metes efectivo al cajón. Sus motivos son **Fondo para
-     cambio** y **Otro**.
+     cambio**, **De la caja fuerte** (el efectivo que vuelve de la caja fuerte
+     al cajón), **Aportación del dueño** y **Otro**.
    - **Retiro**, si sacas efectivo del cajón. Sus motivos son **A la caja
      fuerte**, **Depósito al banco**, **Retiro del dueño** y **Otro**.
 3. Escribe el **Importe** y elige el **Motivo**.

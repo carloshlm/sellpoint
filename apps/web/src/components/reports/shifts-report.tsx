@@ -515,7 +515,7 @@ function ShiftMovements({
                       categoría, no «Otro». */}
                   <span className={tachado}>
                     {movimiento.category?.name ??
-                      t(`pos.cashMovement.reasons.${movimiento.reason}`)}
+                      t(`pos.cashMovement.reasons.${movimiento.type}.${movimiento.reason}`)}
                   </span>
                 </TableCell>
                 <TableCell className="px-2">
