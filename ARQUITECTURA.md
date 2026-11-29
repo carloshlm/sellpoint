@@ -953,6 +953,12 @@ enciende para cualquier negocio que tenga el módulo (`PATCH …/modules/restaur
 - **El papel de la cuenta** reutiliza el renderer de la caja con `titleKey`/`disclaimerKey`
   opcionales; sin ellos el ticket de una cotización o de una venta queda igual byte a byte.
 
+- **Cobrar tal cual (F9-RESTO-37 a 40, 2026-11-29):** la cotización lleva la marca genérica `quotes.charge_as_is`, que pone el módulo que la crea (el restaurante sí; el consultorio no). La caja la respeta sin conocer al módulo: el carrito no admite agregar, quitar, cambiar cantidades ni descuento (el candado vive en el store, así cubre también el escáner), y la venta no manda canal. El API la hace cumplir en `crearVenta`: los mismos renglones, con su rastro (`quoteLineId`), sin descuento y con el canal heredado, o 422 `pos.quote_charge_as_is`. La marca viaja en la sentencia que ya sostiene el turno: una venta sin cotización sigue en 37 sentencias.
+
+#### 9.1.3 Motivos de la caja con el catálogo de Gastos (F10-CASHREASON, 2026-11-29)
+
+Un solo catálogo: «Categorías» de Gastos con dos clases (`expense_categories.kind`: `expense` y `cash_in`) y la marca `cashbox_enabled`. Un **pago** desde la caja es un gasto real (pagado, en efectivo, ligado al turno, sin impuesto) que el esperado resta una vez y que baja la utilidad; nunca crea un `cash_movement`. Una **entrada** con motivo del catálogo es un `cash_movement` con `category_id` que sube el esperado y no toca la utilidad. Los **traslados** (caja fuerte, banco, dueño) conservan sus motivos fijos. Todo entra por `/expenses/cashbox/*`: Gastos importa al POS (`CashDrawerGuardService` con el código de autorización, el turno con `FOR UPDATE` y «no dejar el cajón bajo cero»; `CashMovementsService.createCategorizedEntry`), nunca al revés, y sin el módulo responde 402. Un pago lleva la cabecera `Idempotency-Key` (Redis, `SET NX` 60 s) contra el doble clic.
+
 #### 9.2 Verticales con documento clínico/profesional
 
 **Patrón común:** cada vertical genera un **documento profesional** con folio que en el POS pre-carga las líneas del carrito.
