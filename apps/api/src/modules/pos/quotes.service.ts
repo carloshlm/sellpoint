@@ -566,6 +566,12 @@ export class QuotesService {
         warehouseId: sesion.warehouseId,
         note: cotizacion.note,
         channel: canal,
+        /**
+         * F9-RESTO-37 — «se cobra tal cual»: la caja no agrega, no quita, no
+         * cambia cantidades ni descuenta. La pone el módulo que la creó; la
+         * caja la obedece sin conocerlo, y la venta la hace cumplir.
+         */
+        chargeAsIs: cotizacion.chargeAsIs,
         /** El total del PAPEL. El de hoy lo arma el carrito con los precios nuevos. */
         quotedTotal: cotizacion.total.toString(),
         quotedTaxTotal: cotizacion.taxTotal.toString(),

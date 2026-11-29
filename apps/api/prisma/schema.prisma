@@ -1862,6 +1862,11 @@ model Quote {
   /// manda otro (F10-CHANNEL-05): así un módulo dice «esta cuenta es de mesa»
   /// sin que la caja lo importe.
   channelId    String?     @map("channel_id") @db.Uuid
+  /// F9-RESTO-37 — «se cobra tal cual»: la venta trae exactamente sus renglones
+  /// y ningún descuento (F9-RESTO-39). La pone el MÓDULO que la crea (el
+  /// restaurante); la caja la obedece sin conocerlo y `POST /pos/quotes` no la
+  /// acepta.
+  chargeAsIs   Boolean     @default(false) @map("charge_as_is")
 
   tenant    Tenant       @relation(fields: [tenantId], references: [id])
   warehouse Warehouse    @relation(fields: [warehouseId], references: [id])

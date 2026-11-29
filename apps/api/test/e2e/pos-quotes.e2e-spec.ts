@@ -717,6 +717,69 @@ describe("Cotización (F4-QUOTE)", () => {
   });
 
   /**
+   * F9-RESTO-37 — la marca «se cobra tal cual».
+   *
+   * Es del núcleo y genérica: la pone el MÓDULO que crea la cotización (el
+   * restaurante, en cada cuenta a pagar) y la caja la obedece sin saber de
+   * qué módulo vino. Quien cotiza en caja no la pone: su cotización nace sin
+   * ella y el `POST` la rechaza.
+   */
+  describe("se cobra tal cual (F9-RESTO-37)", () => {
+    const paraVender = (token: string, folio: string) =>
+      request(app.getHttpServer())
+        .get(`/pos/quotes/folio/${folio}/for-sale`)
+        .set("Authorization", bearer(token));
+    const detalle = (token: string, id: string) =>
+      request(app.getHttpServer()).get(`/pos/quotes/${id}`).set("Authorization", bearer(token));
+    /** Lo que hace un módulo al crear su cotización: ponerle la marca. */
+    const marcarTalCual = (tenantId: string, id: string) =>
+      prisma.withTenantContext(tenantId, (tx) =>
+        tx.quote.update({ where: { id }, data: { chargeAsIs: true } }),
+      );
+
+    it("la del mostrador nace sin la marca: el detalle y la caja dicen `chargeAsIs: false`", async () => {
+      const e = await escenario();
+      const creada = await cotizar(e.token, {
+        lines: [{ productId: e.productoId, quantity: 1 }],
+      }).expect(201);
+      const id = (creada.body as { id: string }).id;
+      await abrirTurno(e.token).expect(201);
+
+      const ver = await detalle(e.token, id).expect(200);
+      expect((ver.body as { chargeAsIs: boolean }).chargeAsIs).toBe(false);
+      const carga = await paraVender(e.token, "COT-000001").expect(200);
+      expect((carga.body as { chargeAsIs: boolean }).chargeAsIs).toBe(false);
+    });
+
+    it("la caja recibe la marca de la cotización que la trae, en `for-sale` y en el detalle", async () => {
+      const e = await escenario();
+      const creada = await cotizar(e.token, {
+        lines: [{ productId: e.productoId, quantity: 1 }],
+      }).expect(201);
+      const id = (creada.body as { id: string }).id;
+      await marcarTalCual(e.tenantId, id);
+      await abrirTurno(e.token).expect(201);
+
+      const carga = await paraVender(e.token, "COT-000001").expect(200);
+      expect(carga.body).toMatchObject({ id, folio: "COT-000001", chargeAsIs: true });
+      const ver = await detalle(e.token, id).expect(200);
+      expect((ver.body as { chargeAsIs: boolean }).chargeAsIs).toBe(true);
+    });
+
+    it("`POST /pos/quotes` no acepta la marca: 400 y ninguna cotización", async () => {
+      const e = await escenario();
+
+      await cotizar(e.token, {
+        lines: [{ productId: e.productoId, quantity: 1 }],
+        chargeAsIs: true,
+      }).expect(400);
+
+      const cotizaciones = await prisma.withTenantContext(e.tenantId, (tx) => tx.quote.count());
+      expect(cotizaciones).toBe(0);
+    });
+  });
+
+  /**
    * F4-TICKET-01 — el papel.
    *
    * El e2e verifica el TRANSPORTE (que baje un `application/pdf` de verdad);
