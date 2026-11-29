@@ -15,7 +15,12 @@ import { Prisma } from "../../generated/prisma/client";
 import type { PrismaService } from "../../infrastructure/prisma/prisma.service";
 import { AuditService } from "../audit/audit.service";
 import type { QuotesService } from "../pos/quotes.service";
-import { moveOrderSchema, openOrderSchema, reasonSchema } from "./dto/orders.dto";
+import {
+  guestsOrderSchema,
+  moveOrderSchema,
+  openOrderSchema,
+  reasonSchema,
+} from "./dto/orders.dto";
 import { OrdersService } from "./orders.service";
 import { TableOccupancyService } from "./table-occupancy.service";
 import { TablesService } from "./tables.service";
@@ -41,7 +46,10 @@ import { TablesService } from "./tables.service";
  *  - la lista de cuentas por estado, con su estimado y por páginas;
  *  - F9-RESTO-13: cambiar la cuenta a otra mesa libre, activa y de la misma
  *    sucursal; cancelarla con su motivo, solo si nada se cobró, cancelando
- *    sus cotizaciones pendientes y dejando la mesa libre.
+ *    sus cotizaciones pendientes y dejando la mesa libre;
+ *  - F9-RESTO-35: cambiar las personas de la cuenta (de 1 a 30, los lugares
+ *    de la mesa son referencia) sin quitar a una persona que tiene algo
+ *    pedido, cobrado incluido; lo anulado y lo compartido no estorban.
  *
  * El 402 sin el módulo y el 403 sin `restaurant:attend` los pone el guard:
  * los prueba `restaurant-module.e2e-spec.ts`.
@@ -627,6 +635,120 @@ describe("OrdersService: abrir y leer la cuenta (F9-RESTO-09)", () => {
         status: 409,
         response: { message: "restaurant.order_not_open" },
       });
+    });
+  });
+
+  describe("cambiar las personas de la cuenta (F9-RESTO-35)", () => {
+    const META = { ip: "127.0.0.1", userAgent: "jest" };
+    const personas = (salon: Salon, orderId: string, guests: number) =>
+      service.guests(salon.duena, TODAS, orderId, guestsOrderSchema.parse({ guests }), META);
+    const bitacora = (salon: Salon) =>
+      prisma.withTenantContext(salon.tenantId, (tx) =>
+        tx.auditLog.findMany({
+          where: { tenantId: salon.tenantId, action: "restaurant.order.guests" },
+          select: { resourceId: true, userId: true, before: true, after: true },
+        }),
+      );
+    const guardadas = async (salon: Salon, orderId: string) =>
+      (
+        await prisma.withTenantContext(salon.tenantId, (tx) =>
+          tx.restaurantOrder.findUniqueOrThrow({
+            where: { id: orderId },
+            select: { guests: true },
+          }),
+        )
+      ).guests;
+
+    it("arriman una silla: de 2 a 3 personas, más que los lugares de la mesa también, y queda en la bitácora", async () => {
+      const salon = await negocioConSalon(prisma);
+      const cuenta = await abrir(salon, salon.mesas[0], 2);
+
+      await expect(personas(salon, cuenta.id, 3)).resolves.toMatchObject({
+        id: cuenta.id,
+        guests: 3,
+      });
+      // La mesa es de 4 lugares: son referencia, la cuenta acepta hasta 30.
+      await expect(personas(salon, cuenta.id, 6)).resolves.toMatchObject({ guests: 6 });
+      expect(await guardadas(salon, cuenta.id)).toBe(6);
+      expect(await bitacora(salon)).toEqual([
+        {
+          resourceId: cuenta.id,
+          userId: salon.duena.userId,
+          before: { folio: cuenta.folio, guests: 2 },
+          after: { folio: cuenta.folio, guests: 3 },
+        },
+        {
+          resourceId: cuenta.id,
+          userId: salon.duena.userId,
+          before: { folio: cuenta.folio, guests: 3 },
+          after: { folio: cuenta.folio, guests: 6 },
+        },
+      ]);
+      // El mismo número no cambia nada ni se registra.
+      await expect(personas(salon, cuenta.id, 6)).resolves.toMatchObject({ guests: 6 });
+      expect(await bitacora(salon)).toHaveLength(2);
+    });
+
+    it("quitar a una persona que tiene cosas pedidas → 422 restaurant.guests_below_seats con la persona, y no cambia", async () => {
+      const salon = await negocioConSalon(prisma);
+      const tacos = await producto(prisma, salon, { name: "Tacos", price: 90, stock: 10 });
+      const cuenta = await abrir(salon, salon.mesas[0], 4);
+      await renglonDirecto(salon, cuenta.id, 1, tacos, 1, 1);
+      await renglonDirecto(salon, cuenta.id, 2, tacos, 1, 3);
+      await renglonDirecto(salon, cuenta.id, 3, tacos, 1, 4);
+
+      await expect(personas(salon, cuenta.id, 2)).rejects.toMatchObject({
+        status: 422,
+        response: { message: "restaurant.guests_below_seats", args: { seat: 3, guests: 2 } },
+      });
+      expect(await guardadas(salon, cuenta.id)).toBe(4);
+      expect(await bitacora(salon)).toEqual([]);
+    });
+
+    it("lo cobrado también cuenta: la persona que ya pagó no se quita; lo anulado no estorba", async () => {
+      const salon = await negocioConSalon(prisma);
+      const tacos = await producto(prisma, salon, { name: "Tacos", price: 90, stock: 10 });
+      const cuenta = await abrir(salon, salon.mesas[0], 3);
+      const cobrado = await renglonDirecto(salon, cuenta.id, 1, tacos, 1, 3);
+      await cuentaAPagar(prisma, salon, cuenta.id, [cobrado.id], "loaded");
+      await expect(personas(salon, cuenta.id, 2)).rejects.toMatchObject({
+        status: 422,
+        response: { message: "restaurant.guests_below_seats", args: { seat: 3 } },
+      });
+
+      const otra = await abrir(salon, salon.mesas[1], 3);
+      const anulado = await renglonDirecto(salon, otra.id, 1, tacos, 1, 3);
+      await prisma.withTenantContext(salon.tenantId, (tx) =>
+        tx.restaurantOrderLine.update({
+          where: { id: anulado.id },
+          data: { voidedAt: new Date(), voidedBy: salon.duena.userId, voidReason: "Se equivocó" },
+        }),
+      );
+      await renglonDirecto(salon, otra.id, 2, tacos, 1, null);
+      await expect(personas(salon, otra.id, 2)).resolves.toMatchObject({ guests: 2 });
+      // Lo compartido no es de nadie: deja bajar hasta 1.
+      await expect(personas(salon, otra.id, 1)).resolves.toMatchObject({ guests: 1 });
+    });
+
+    it("una cuenta cerrada o cancelada → 409 restaurant.order_not_open; de otro negocio → 404", async () => {
+      const salon = await negocioConSalon(prisma);
+      const cuenta = await abrir(salon, salon.mesas[0], 2);
+      await prisma.withTenantContext(salon.tenantId, (tx) =>
+        tx.restaurantOrder.update({
+          where: { id: cuenta.id },
+          data: { status: "closed", closedAt: new Date() },
+        }),
+      );
+      await expect(personas(salon, cuenta.id, 3)).rejects.toMatchObject({
+        status: 409,
+        response: { message: "restaurant.order_not_open" },
+      });
+      const otro = await negocioConSalon(prisma);
+      await expect(personas(otro, cuenta.id, 3)).rejects.toMatchObject({
+        status: 404,
+        response: { message: "restaurant.order_not_found" },
+      });
+      expect(await guardadas(salon, cuenta.id)).toBe(2);
     });
   });
 });

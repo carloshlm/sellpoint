@@ -18,6 +18,7 @@
   "order_not_open": "The tab is already closed or canceled.",
   "round_needs_lines": "Add at least one line.",
   "seat_out_of_range": "Guest {seat} isn't at the table: the tab is for {guests} guests.",
+  "guests_below_seats": "Guest {seat} still has items ordered: move them to another guest before removing them.",
   "not_enough_stock": "There isn't enough «{name}» left: the rest is committed to open tabs.",
   "line_not_found": "That line isn't on this tab.",
   "line_voided": "That line is already voided.",

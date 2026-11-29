@@ -1,5 +1,6 @@
 import {
   RESTAURANT_ORDER_LIST_STATUSES,
+  restaurantOrderGuestsSchema,
   restaurantOrderLineUpdateSchema,
   restaurantOrderMoveSchema,
   restaurantOrderOpenSchema,
@@ -20,6 +21,8 @@ export const orderRoundSchema = restaurantOrderRoundSchema;
 export const updateOrderLineSchema = restaurantOrderLineUpdateSchema;
 export const reasonSchema = restaurantReasonSchema;
 export const moveOrderSchema = restaurantOrderMoveSchema;
+/** F9-RESTO-35 — cambiar las personas de la cuenta (de 1 a 30). */
+export const guestsOrderSchema = restaurantOrderGuestsSchema;
 /** F9-RESTO-14 — pedir la cuenta: una sola, por comensal o armada a mano. */
 export const splitSchema = restaurantSplitSchema;
 
@@ -52,5 +55,6 @@ export type OrderRoundDto = z.infer<typeof orderRoundSchema>;
 export type UpdateOrderLineDto = z.infer<typeof updateOrderLineSchema>;
 export type ReasonDto = z.infer<typeof reasonSchema>;
 export type MoveOrderDto = z.infer<typeof moveOrderSchema>;
+export type GuestsOrderDto = z.infer<typeof guestsOrderSchema>;
 export type SplitDto = z.infer<typeof splitSchema>;
 export type ListOrdersQuery = z.infer<typeof listOrdersQuerySchema>;

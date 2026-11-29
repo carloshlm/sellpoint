@@ -23,7 +23,13 @@ import { EntitlementsService } from "../billing/entitlements.service";
 import { nextFolio } from "../inventory/folio";
 import { assertWarehouseInScope } from "../inventory/warehouse-scope.helpers";
 import { allowNegativeStock } from "../pos/stock-policy";
-import type { ListOrdersQuery, MoveOrderDto, OpenOrderDto, ReasonDto } from "./dto/orders.dto";
+import type {
+  GuestsOrderDto,
+  ListOrdersQuery,
+  MoveOrderDto,
+  OpenOrderDto,
+  ReasonDto,
+} from "./dto/orders.dto";
 import {
   assertAbierta,
   bloquearCuenta,
@@ -57,6 +63,11 @@ type Tx = Prisma.TransactionClient;
  *
  * El folio es de la serie `restaurant_order` (`CTA-` / `TAB-` según el
  * idioma de folios del negocio). Abrir no escribe inventario.
+ *
+ * ── Cambiar las personas (F9-RESTO-35) ──────────────────────────────────
+ *
+ * La cuenta acepta de 1 a 30 personas aunque la mesa tenga menos lugares;
+ * no se quita a una persona que tiene algo pedido.
  *
  * ── Cambiar de mesa y cancelar (F9-RESTO-13) ────────────────────────────
  *
@@ -268,6 +279,70 @@ export class OrdersService {
       }
       throw error;
     }
+  }
+
+  /**
+   * F9-RESTO-35 — cambiar las personas de la cuenta: arriman una silla, o
+   * alguien se va. Los lugares de la mesa son referencia; la cuenta acepta de
+   * 1 a 30 (el esquema del cuerpo).
+   *
+   * No se quita a una persona que tiene algo pedido (ni anulado): ni lo que
+   * espera, ni lo que ya va en una cuenta a pagar, ni lo cobrado, porque la
+   * división por persona y el papel de la cuenta la seguirían nombrando →
+   * 422 `restaurant.guests_below_seats` con la primera persona que estorba.
+   * Lo compartido no es de nadie y no estorba.
+   *
+   * La revisión corre bajo el `FOR UPDATE` de la cuenta: una ronda para la
+   * persona 3 que llega en el mismo instante se forma, y quien va segundo ve
+   * lo del primero (la ronda revisa la persona contra `guests` con el mismo
+   * candado). El mismo número no cambia nada ni deja rastro.
+   */
+  async guests(
+    user: AuthUser,
+    scope: UserScope,
+    id: string,
+    dto: GuestsOrderDto,
+    meta: RequestMeta,
+  ): Promise<RestaurantOrderDetail> {
+    const allowNegative = await allowNegativeStock(this.entitlements, this.prisma, user.tenantId);
+    return this.prisma.withTenantContext(user.tenantId, async (tx) => {
+      const cuenta = await bloquearCuenta(tx, user.tenantId, scope, id);
+      assertAbierta(cuenta);
+      if (dto.guests !== cuenta.guests) {
+        const estorba = await tx.restaurantOrderLine.findFirst({
+          where: {
+            orderId: cuenta.id,
+            tenantId: user.tenantId,
+            voidedAt: null,
+            seat: { gt: dto.guests },
+          },
+          select: { seat: true },
+          orderBy: [{ seat: "asc" }, { lineNo: "asc" }],
+        });
+        if (estorba !== null) {
+          throw new UnprocessableEntityException({
+            message: "restaurant.guests_below_seats",
+            args: { seat: estorba.seat, guests: dto.guests },
+          });
+        }
+        await tx.restaurantOrder.update({
+          where: { id: cuenta.id },
+          data: { guests: dto.guests },
+        });
+        await this.auditService.record(tx, {
+          tenantId: user.tenantId,
+          userId: user.userId,
+          action: "restaurant.order.guests",
+          resourceType: "restaurant_order",
+          resourceId: cuenta.id,
+          before: { folio: cuenta.folio, guests: cuenta.guests },
+          after: { folio: cuenta.folio, guests: dto.guests },
+          ip: meta.ip,
+          userAgent: meta.userAgent,
+        });
+      }
+      return detalleDeCuenta(tx, user.tenantId, cuenta.id, null, { allowNegative });
+    });
   }
 
   /**

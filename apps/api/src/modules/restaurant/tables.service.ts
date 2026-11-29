@@ -304,5 +304,6 @@ export function toRestaurantTable(
     isActive: fila.isActive,
     state: ocupacion?.state ?? "free",
     order: ocupacion?.order ?? null,
+    joinedTo: null,
   };
 }

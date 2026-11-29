@@ -140,6 +140,7 @@ describe("TablesService (F9-RESTO-06)", () => {
       isActive: true,
       state: "free",
       order: null,
+      joinedTo: null,
     });
     expect(segunda.sortOrder).toBe(2);
     expect(await nombres(duena, centro)).toEqual(["Terraza 1", "Terraza 2"]);

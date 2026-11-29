@@ -12,6 +12,8 @@ import type { AuthUser } from "../auth/types/auth-user";
 import { RequiresModule } from "../billing/decorators/requires-module.decorator";
 import { ChecksService } from "./checks.service";
 import {
+  type GuestsOrderDto,
+  guestsOrderSchema,
   type ListOrdersQuery,
   listOrdersQuerySchema,
   type MoveOrderDto,
@@ -31,13 +33,13 @@ import { OrderLinesService } from "./order-lines.service";
 import { OrdersService } from "./orders.service";
 
 /**
- * F9-RESTO-09 a 15 — la cuenta abierta de una mesa y sus cuentas a pagar.
+ * F9-RESTO-09 a 15 y 35 — la cuenta abierta de una mesa y sus cuentas a pagar.
  *
  * `@RequiresModule("restaurant")` a nivel de clase: sin el módulo responde
  * 402 también al leer (ley 5, invariante 8). Leer la cuenta es
- * `restaurant:read`; abrirla, pedir, corregir, cambiar de mesa, cancelar y
- * pedir la cuenta es `restaurant:attend`, que el Cajero tiene (quien cobra es quien atiende,
- * decisión 2 de Carlos). El interruptor apagado lo cuida el servicio al
+ * `restaurant:read`; abrirla, pedir, corregir, cambiar las personas, cambiar
+ * de mesa, cancelar y pedir la cuenta es `restaurant:attend`, que el Cajero
+ * tiene (quien cobra es quien atiende, decisión 2 de Carlos). El interruptor apagado lo cuida el servicio al
  * ABRIR (409 `restaurant.not_enabled`).
  */
 @ApiTags("restaurant")
@@ -119,6 +121,22 @@ export class OrdersController {
     @CurrentUserScope() scope: UserScope,
   ): Promise<RestaurantOrderDetail> {
     return this.lines.void(user, scope, id, lineId, dto);
+  }
+
+  /**
+   * F9-RESTO-35 — cambiar las personas de la cuenta (de 1 a 30): no quita a
+   * una persona que tiene algo pedido (422).
+   */
+  @Patch(":id/guests")
+  @RequirePermissions("restaurant:attend")
+  guests(
+    @UuidParam("id") id: string,
+    @Body(new ZodValidationPipe(guestsOrderSchema, "restaurant.invalid_body")) dto: GuestsOrderDto,
+    @CurrentUser() user: AuthUser,
+    @CurrentUserScope() scope: UserScope,
+    @Req() request: Request,
+  ): Promise<RestaurantOrderDetail> {
+    return this.orders.guests(user, scope, id, dto, metaDe(request));
   }
 
   /** Cambiar la cuenta a otra mesa libre, activa y de la misma sucursal. */

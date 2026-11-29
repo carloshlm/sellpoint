@@ -271,6 +271,7 @@ function toDetail(
     status: fila.status as RestaurantOrderStatus,
     warehouseId: fila.warehouseId,
     table: { id: fila.table.id, name: fila.table.name },
+    joinedTables: [],
     guests: fila.guests,
     openedAt: fila.openedAt.toISOString(),
     openedByName: shortName(fila.opener),

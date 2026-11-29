@@ -257,6 +257,50 @@ export async function esperarDetenidoPor(
   throw new Error(`Nadie quedó detenido por el candado del proceso ${pid}`);
 }
 
+/**
+ * F9-RESTO-35 y 36 — espera a que `cuantos` procesos estén formados detrás del
+ * candado de `pid`, directa o indirectamente: el segundo que pide la misma
+ * fila espera al primero que ya la pidió, no al que la tiene. Así la prueba
+ * sabe en qué orden llegaron, sin pausas a ciegas.
+ */
+export async function esperarEnFila(
+  prisma: PrismaService,
+  pid: number,
+  cuantos: number,
+): Promise<void> {
+  for (let intento = 0; intento < 200; intento++) {
+    const [fila] = await prisma.$queryRaw<{ n: number }[]>`
+      WITH RECURSIVE fila (pid) AS (
+        SELECT a.pid
+          FROM pg_stat_activity a
+         WHERE a.datname = current_database()
+           AND ${pid}::int = ANY (pg_blocking_pids(a.pid))
+        UNION
+        SELECT a.pid
+          FROM pg_stat_activity a
+          JOIN fila f ON f.pid = ANY (pg_blocking_pids(a.pid))
+         WHERE a.datname = current_database()
+      )
+      SELECT count(*)::int AS n FROM fila`;
+    if ((fila?.n ?? 0) >= cuantos) return;
+    await new Promise((resolve) => setTimeout(resolve, 25));
+  }
+  throw new Error(`No se formaron ${cuantos} procesos detrás del candado del proceso ${pid}`);
+}
+
+/** Retiene la fila de una cuenta abierta (`FOR UPDATE`), como la toma el mesero que la edita. */
+export function retenerCuenta(
+  prisma: PrismaService,
+  tenantId: string,
+  orderId: string,
+): Promise<CandadoRetenido> {
+  return retenerCandado(
+    prisma,
+    tenantId,
+    (tx) => tx.$queryRaw`SELECT id FROM restaurant_orders WHERE id = ${orderId}::uuid FOR UPDATE`,
+  );
+}
+
 /** La promesa, o un error con nombre si no termina en `ms`: una prueba trabada no espera 30 s. */
 export function conPlazo<T>(promesa: PromiseLike<T>, ms: number, queEsperaba: string): Promise<T> {
   let reloj: NodeJS.Timeout | undefined;

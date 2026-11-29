@@ -164,6 +164,7 @@ describe("Restaurante: tener el módulo y encenderlo (F9-RESTO)", () => {
         isActive: true,
         state: "free",
         order: null,
+        joinedTo: null,
       });
 
       const serie = await http()
