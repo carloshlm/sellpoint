@@ -128,6 +128,7 @@ export class ShiftPdfService {
         })),
         expenses: gastos.map((gasto) => ({
           folio: gasto.folio,
+          category: gasto.category.name,
           description: gasto.description,
           createdBy: gasto.createdBy.name,
           total: gasto.total,
@@ -142,6 +143,7 @@ export class ShiftPdfService {
           note: movimiento.note,
           status: movimiento.status,
           authorized: movimiento.authorized,
+          category: movimiento.category?.name ?? null,
         })),
         locale,
       },

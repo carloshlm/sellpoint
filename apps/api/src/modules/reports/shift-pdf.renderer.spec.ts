@@ -81,6 +81,7 @@ const base: PdfShiftCloseInput = {
   expenses: [
     {
       folio: "GAS-000007",
+      category: "Agua",
       description: "Garrafón de agua",
       createdBy: "Carlos Cinco",
       total: "50",
@@ -162,6 +163,31 @@ describe("el PDF del cierre de turno", () => {
     expect(todo).toContain("Gastos del cajón");
     expect(todo).toContain("Garrafón de agua");
     expect(texto({ ...base, expenses: [] })).not.toContain("Gastos del cajón");
+  });
+
+  /**
+   * F10-CASHREASON-07 — cada gasto del cajón dice su categoría, en su propia
+   * columna: el pago desde la caja se reconoce por ella («Hielo»).
+   */
+  it("los gastos del cajón llevan la columna «Categoría» con la de cada uno (F10-CASHREASON-07)", () => {
+    const definicion = buildShiftCloseDefinition(
+      {
+        ...base,
+        expenses: [
+          {
+            folio: "GAS-000008",
+            category: "Hielo",
+            description: "Dos bolsas",
+            createdBy: "Luis Caja",
+            total: "80",
+          },
+        ],
+      },
+      t,
+    );
+    const gastos = JSON.stringify(definicion.content).split("Gastos del cajón")[1] ?? "";
+    expect(gastos).toContain('{"text":"Categoría","bold":true}');
+    expect(gastos).toContain('"GAS-000008","Hielo","Dos bolsas","Luis Caja"');
   });
 
   it("un turno abierto lleva marca de agua y no inventa el arqueo", () => {
@@ -291,6 +317,66 @@ describe("el PDF del cierre de turno", () => {
       }
       // Ninguna llave sin traducir.
       expect(todo).not.toMatch(/"[a-z_]+\.[a-zA-Z_.]+:?/);
+    });
+
+    /**
+     * F10-CASHREASON-07 y 09 — un turno sin pagos desde la caja ni entradas
+     * del catálogo imprime EXACTAMENTE lo de antes: la instantánea se tomó
+     * con el papel previo a la columna «Categoría» y a las etiquetas por tipo.
+     */
+    it("un turno sin pagos ni categorías imprime igual que antes, byte a byte", () => {
+      const turnoDeAntes: PdfShiftCloseInput = {
+        ...conMovimientos,
+        shift: {
+          ...conMovimientos.shift,
+          cashExpenses: { total: "0", count: 0 },
+          cashIn: "450",
+        },
+        expenses: [],
+        movements: [
+          ...(conMovimientos.movements ?? []),
+          {
+            createdAt: new Date("2026-10-30T23:30:00.000Z"),
+            type: "in",
+            reason: "other",
+            amount: "50",
+            createdBy: "Luis Caja",
+            note: "Cambio que trajo el dueño",
+            status: "active",
+            authorized: false,
+          },
+        ],
+      };
+      expect(JSON.stringify(buildShiftCloseDefinition(turnoDeAntes, t), null, 1)).toMatchSnapshot();
+    });
+
+    /**
+     * F10-CASHREASON-07 — una entrada con motivo del catálogo dice el nombre de
+     * su categoría en lugar de «Otro».
+     */
+    it("una entrada con categoría dice su nombre en lugar de «Otro» (F10-CASHREASON-07)", () => {
+      const definicion = buildShiftCloseDefinition(
+        {
+          ...conMovimientos,
+          movements: [
+            {
+              createdAt: new Date("2026-10-30T23:40:00.000Z"),
+              type: "in",
+              reason: "other",
+              amount: "200",
+              createdBy: "Luis Caja",
+              note: null,
+              status: "active",
+              authorized: false,
+              category: "Abono de un cliente",
+            },
+          ],
+        },
+        t,
+      );
+      const lista = JSON.stringify(definicion.content).split("Entradas y retiros de efectivo")[1];
+      expect(lista).toContain('"text":"Abono de un cliente"');
+      expect(lista).not.toContain('"text":"Otro"');
     });
 
     it("el anulado va tachado; la entrada nunca dice «Sin código» (no lo pide)", () => {

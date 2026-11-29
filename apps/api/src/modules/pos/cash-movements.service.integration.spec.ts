@@ -210,7 +210,7 @@ describe("CashMovementsService (F10-CASHMOV-02)", () => {
       await expect(
         service.cancel(cajero, fila.id, { reason: "Tarde" }, META),
       ).rejects.toMatchObject({ status: 409, response: { message: "pos.no_session" } });
-      expect(await service.list(cajero)).toEqual({ movements: [] });
+      expect(await service.list(cajero)).toEqual({ movements: [], payments: [] });
     });
 
     it("el movimiento de un turno ya cerrado no se anula, aunque haya otro turno abierto", async () => {

@@ -438,6 +438,8 @@ describe("Gastos (F9-EXP)", () => {
             description: "Garrafón de agua",
             total: "30",
             createdBy: { id: negocio.userId, name: "Ana Pérez" },
+            // F10-CASHREASON-07: con su categoría.
+            category: { id: categoriaId, name: "Internet" },
           },
         ],
       });

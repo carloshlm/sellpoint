@@ -1,0 +1,576 @@
+// Jest Snapshot v1, https://jestjs.io/docs/snapshot-testing
+
+exports[`el PDF del cierre de turno las entradas y los retiros de efectivo (F10-CASHMOV-06) un turno sin pagos ni categorías imprime igual que antes, byte a byte 1`] = `
+"{
+ "pageSize": "LETTER",
+ "pageMargins": [
+  40,
+  40,
+  40,
+  60
+ ],
+ "content": [
+  [
+   {
+    "text": "Abarrotes La Esquina",
+    "bold": true,
+    "fontSize": 13
+   },
+   {
+    "text": "Av. Juárez 10, Centro",
+    "fontSize": 9,
+    "color": "#666666"
+   },
+   {
+    "text": "Tel: 5512345678",
+    "fontSize": 9,
+    "color": "#666666"
+   }
+  ],
+  {
+   "text": "Cierre de turno TUR-000042",
+   "style": "titulo",
+   "margin": [
+    0,
+    10,
+    0,
+    8
+   ]
+  },
+  {
+   "columns": [
+    {
+     "width": "50%",
+     "stack": [
+      {
+       "text": [
+        {
+         "text": "Sucursal: ",
+         "bold": true
+        },
+        "Almacén Central"
+       ],
+       "margin": [
+        0,
+        0,
+        0,
+        2
+       ]
+      },
+      {
+       "text": [
+        {
+         "text": "Abrió: ",
+         "bold": true
+        },
+        "Carlos Cinco · 30/10/26 14:00"
+       ],
+       "margin": [
+        0,
+        0,
+        0,
+        2
+       ]
+      },
+      {
+       "text": [
+        {
+         "text": "Cerró: ",
+         "bold": true
+        },
+        "Carlos Cinco · 30/10/26 21:30"
+       ],
+       "margin": [
+        0,
+        0,
+        0,
+        2
+       ]
+      },
+      {
+       "text": [
+        {
+         "text": "Ventas: ",
+         "bold": true
+        },
+        "3"
+       ],
+       "margin": [
+        0,
+        0,
+        0,
+        2
+       ]
+      }
+     ]
+    },
+    {
+     "width": "50%",
+     "table": {
+      "widths": [
+       "*",
+       "auto"
+      ],
+      "body": [
+       [
+        {
+         "text": "Fondo inicial"
+        },
+        {
+         "text": "1,000.00",
+         "alignment": "right"
+        }
+       ],
+       [
+        {
+         "text": "Efectivo (1)"
+        },
+        {
+         "text": "21.00",
+         "alignment": "right"
+        }
+       ],
+       [
+        {
+         "text": "Tarjeta (1)"
+        },
+        {
+         "text": "992.00",
+         "alignment": "right"
+        }
+       ],
+       [
+        {
+         "text": "Transferencia (0)"
+        },
+        {
+         "text": "0.00",
+         "alignment": "right"
+        }
+       ],
+       [
+        {
+         "text": "Entradas de efectivo"
+        },
+        {
+         "text": "450.00",
+         "alignment": "right"
+        }
+       ],
+       [
+        {
+         "text": "Retiros de efectivo"
+        },
+        {
+         "text": "-2,000.00",
+         "alignment": "right"
+        }
+       ],
+       [
+        {
+         "text": "Gastos en efectivo (0)"
+        },
+        {
+         "text": "0.00",
+         "alignment": "right"
+        }
+       ],
+       [
+        {
+         "text": "Efectivo esperado"
+        },
+        {
+         "text": "971.00",
+         "alignment": "right"
+        }
+       ],
+       [
+        {
+         "text": "Efectivo contado"
+        },
+        {
+         "text": "71.00",
+         "alignment": "right"
+        }
+       ],
+       [
+        {
+         "text": "Diferencia"
+        },
+        {
+         "text": "-900.00",
+         "alignment": "right"
+        }
+       ]
+      ]
+     },
+     "layout": "lightHorizontalLines"
+    }
+   ],
+   "columnGap": 20,
+   "margin": [
+    0,
+    0,
+    0,
+    8
+   ]
+  },
+  {
+   "text": [
+    {
+     "text": "Nota: ",
+     "bold": true
+    },
+    "Faltó un billete"
+   ],
+   "fontSize": 9
+  },
+  {
+   "text": "Ventas del turno",
+   "style": "seccion"
+  },
+  {
+   "table": {
+    "headerRows": 1,
+    "widths": [
+     "auto",
+     "auto",
+     "*",
+     "auto",
+     "auto",
+     "auto"
+    ],
+    "body": [
+     [
+      {
+       "text": "Folio",
+       "bold": true
+      },
+      {
+       "text": "Fecha y hora",
+       "bold": true
+      },
+      {
+       "text": "Vendió",
+       "bold": true
+      },
+      {
+       "text": "Pago",
+       "bold": true
+      },
+      {
+       "text": "Estado",
+       "bold": true
+      },
+      {
+       "text": "Total",
+       "bold": true
+      }
+     ],
+     [
+      {
+       "text": "VTA-000069"
+      },
+      {
+       "text": "30/10/26 15:15"
+      },
+      {
+       "text": "Carlos Cinco"
+      },
+      {
+       "text": "Efectivo"
+      },
+      {
+       "text": "",
+       "color": "#666666"
+      },
+      {
+       "text": "21.00",
+       "alignment": "right"
+      }
+     ],
+     [
+      {
+       "text": "VTA-000070"
+      },
+      {
+       "text": "30/10/26 16:00"
+      },
+      {
+       "text": "Carlos Cinco"
+      },
+      {
+       "text": "Tarjeta"
+      },
+      {
+       "text": "",
+       "color": "#666666"
+      },
+      {
+       "text": "992.00",
+       "alignment": "right"
+      }
+     ],
+     [
+      {
+       "text": "VTA-000071",
+       "decoration": "lineThrough",
+       "color": "#666666"
+      },
+      {
+       "text": "30/10/26 16:10",
+       "decoration": "lineThrough",
+       "color": "#666666"
+      },
+      {
+       "text": "Carlos Cinco",
+       "decoration": "lineThrough",
+       "color": "#666666"
+      },
+      {
+       "text": "Efectivo",
+       "decoration": "lineThrough",
+       "color": "#666666"
+      },
+      {
+       "text": "Cancelada",
+       "color": "#666666"
+      },
+      {
+       "text": "300.00",
+       "alignment": "right",
+       "decoration": "lineThrough",
+       "color": "#666666"
+      }
+     ]
+    ]
+   },
+   "layout": "lightHorizontalLines",
+   "fontSize": 8
+  },
+  {
+   "text": "Entradas y retiros de efectivo",
+   "style": "seccion"
+  },
+  {
+   "table": {
+    "headerRows": 1,
+    "widths": [
+     "auto",
+     "auto",
+     "auto",
+     "*",
+     "auto",
+     "auto",
+     "auto"
+    ],
+    "body": [
+     [
+      {
+       "text": "Fecha y hora",
+       "bold": true
+      },
+      {
+       "text": "Tipo",
+       "bold": true
+      },
+      {
+       "text": "Motivo",
+       "bold": true
+      },
+      {
+       "text": "Nota",
+       "bold": true
+      },
+      {
+       "text": "Registró",
+       "bold": true
+      },
+      {
+       "text": "Estado",
+       "bold": true
+      },
+      {
+       "text": "Monto",
+       "bold": true
+      }
+     ],
+     [
+      {
+       "text": "30/10/26 14:30"
+      },
+      {
+       "text": "Entrada"
+      },
+      {
+       "text": "Fondo para cambio"
+      },
+      {
+       "text": ""
+      },
+      {
+       "text": "Carlos Cinco"
+      },
+      {
+       "text": "",
+       "color": "#666666"
+      },
+      {
+       "text": "400.00",
+       "alignment": "right"
+      }
+     ],
+     [
+      {
+       "text": "30/10/26 17:00"
+      },
+      {
+       "text": "Retiro"
+      },
+      {
+       "text": "A la caja fuerte"
+      },
+      {
+       "text": "Bolsa 17"
+      },
+      {
+       "text": "Luis Caja"
+      },
+      {
+       "text": "",
+       "color": "#666666"
+      },
+      {
+       "text": "-2,000.00",
+       "alignment": "right"
+      }
+     ],
+     [
+      {
+       "text": "30/10/26 17:10",
+       "decoration": "lineThrough",
+       "color": "#666666"
+      },
+      {
+       "text": "Retiro",
+       "decoration": "lineThrough",
+       "color": "#666666"
+      },
+      {
+       "text": "Retiro del dueño",
+       "decoration": "lineThrough",
+       "color": "#666666"
+      },
+      {
+       "text": "",
+       "decoration": "lineThrough",
+       "color": "#666666"
+      },
+      {
+       "text": "Luis Caja",
+       "decoration": "lineThrough",
+       "color": "#666666"
+      },
+      {
+       "text": "Anulado · Sin código",
+       "color": "#666666"
+      },
+      {
+       "text": "-300.00",
+       "alignment": "right",
+       "decoration": "lineThrough",
+       "color": "#666666"
+      }
+     ],
+     [
+      {
+       "text": "30/10/26 17:20"
+      },
+      {
+       "text": "Retiro"
+      },
+      {
+       "text": "Depósito al banco"
+      },
+      {
+       "text": ""
+      },
+      {
+       "text": "Luis Caja"
+      },
+      {
+       "text": "Sin código",
+       "color": "#666666"
+      },
+      {
+       "text": "-150.00",
+       "alignment": "right"
+      }
+     ],
+     [
+      {
+       "text": "30/10/26 17:30"
+      },
+      {
+       "text": "Entrada"
+      },
+      {
+       "text": "Otro"
+      },
+      {
+       "text": "Cambio que trajo el dueño"
+      },
+      {
+       "text": "Luis Caja"
+      },
+      {
+       "text": "",
+       "color": "#666666"
+      },
+      {
+       "text": "50.00",
+       "alignment": "right"
+      }
+     ]
+    ]
+   },
+   "layout": "lightHorizontalLines",
+   "fontSize": 8
+  },
+  {
+   "text": "Moneda: Peso mexicano (MXN)",
+   "style": "gris",
+   "margin": [
+    0,
+    12,
+    0,
+    0
+   ]
+  }
+ ],
+ "styles": {
+  "titulo": {
+   "fontSize": 14,
+   "bold": true
+  },
+  "seccion": {
+   "fontSize": 11,
+   "bold": true,
+   "margin": [
+    0,
+    12,
+    0,
+    4
+   ]
+  },
+  "gris": {
+   "fontSize": 8,
+   "color": "#666666"
+  }
+ },
+ "defaultStyle": {
+  "fontSize": 9
+ },
+ "language": "es-MX"
+}"
+`;

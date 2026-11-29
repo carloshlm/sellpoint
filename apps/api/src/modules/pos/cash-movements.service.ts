@@ -20,6 +20,7 @@ import {
   toCashMovementRow,
 } from "./cash-movements";
 import { CashboxService } from "./cashbox.service";
+import { type CashboxPayment, pagosDelCajon } from "./cashbox-expenses";
 import type {
   CancelCashMovementDto,
   CashMovementTypeCode,
@@ -30,9 +31,14 @@ import type {
 // de «Cierres de turno». Se reexporta para quien ya la importaba de aquí.
 export type { CashMovementCategory, CashMovementPerson, CashMovementRow } from "./cash-movements";
 
-/** `GET /pos/session/movements`: los del turno abierto propio, del más nuevo al más viejo. */
+/**
+ * `GET /pos/session/movements`: los del turno abierto propio, del más nuevo al
+ * más viejo. F10-CASHREASON-07: con los PAGOS desde la caja del mismo turno
+ * (gastos en efectivo, activos y anulados), también del más nuevo al más viejo.
+ */
 export interface CashMovementList {
   movements: CashMovementRow[];
+  payments: CashboxPayment[];
 }
 
 /**
@@ -114,14 +120,23 @@ export class CashMovementsService {
     this.drawer = new CashDrawerGuardService(prisma, cashbox, authorizationCode);
   }
 
-  /** Los movimientos del turno abierto propio. Sin turno, la lista vacía: no es un error. */
+  /**
+   * Los movimientos y los pagos del turno abierto propio. Sin turno, las
+   * listas vacías: no es un error. Los pagos se leen de la tabla de gastos sin
+   * importar Gastos (`pagosDelCajon`); con el turno abierto, los propios se
+   * pueden anular.
+   */
   async list(user: AuthUser): Promise<CashMovementList> {
     const sesion = await this.cashbox.current(user);
     if (sesion === null) {
-      return { movements: [] };
+      return { movements: [], payments: [] };
     }
     return this.prisma.withTenantContext(user.tenantId, async (tx) => ({
       movements: await movimientosDeSesion(tx, user.tenantId, sesion.id, "desc"),
+      payments: await pagosDelCajon(tx, user.tenantId, sesion.id, {
+        userId: user.userId,
+        sessionOpen: true,
+      }),
     }));
   }
 

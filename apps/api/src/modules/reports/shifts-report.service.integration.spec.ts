@@ -406,6 +406,7 @@ describe("ShiftsReportService — las entradas y los retiros (integration)", () 
       canceledAt: null,
       canceledBy: null,
       cancelReason: null,
+      category: null,
     });
     expect(detalle.movements[1]).toMatchObject({ reason: "safe", authorized: true });
     expect(detalle.movements[2]).toMatchObject({

@@ -2,6 +2,7 @@ import {
   efectivoEsperado,
   gastosDelCajon,
   gastosEnEfectivoPorSesion,
+  pagosDelCajon,
   sinGastos,
 } from "./cashbox-expenses";
 
@@ -116,6 +117,7 @@ describe("gastosDelCajon", () => {
         description: "Garrafón de agua",
         total: { toString: () => "50" },
         creator: { id: "u1", firstName: "Ana", lastName: "Pérez" },
+        category: { id: "c1", name: "Agua" },
       },
     ]);
 
@@ -126,6 +128,7 @@ describe("gastosDelCajon", () => {
         description: "Garrafón de agua",
         total: "50",
         createdBy: { id: "u1", name: "Ana Pérez" },
+        category: { id: "c1", name: "Agua" },
       },
     ]);
     expect(findMany.mock.calls[0]?.[0]).toMatchObject({
@@ -138,5 +141,70 @@ describe("gastosDelCajon", () => {
       },
       orderBy: [{ createdAt: "asc" }, { folio: "asc" }],
     });
+  });
+
+  it("lee la categoría de cada gasto en la misma consulta (F10-CASHREASON-07)", async () => {
+    findMany.mockReset();
+    findMany.mockResolvedValue([]);
+
+    await gastosDelCajon(tx, "t1", "s1");
+
+    expect(findMany).toHaveBeenCalledTimes(1);
+    expect(findMany.mock.calls[0]?.[0]).toMatchObject({
+      select: { category: { select: { id: true, name: true } } },
+    });
+  });
+});
+
+/**
+ * F10-CASHREASON-07 — los pagos del cajón de un turno, como la lista del turno
+ * los muestra: activos y anulados, del más nuevo al más viejo, con su
+ * categoría; «Anular» solo en los de quien mira, con el turno abierto.
+ */
+describe("pagosDelCajon (F10-CASHREASON-07)", () => {
+  const findMany = jest.fn();
+  const tx = { expense: { findMany } } as never;
+  const fila = (id: string, status: string, createdBy: string) => ({
+    id,
+    folio: `GAS-${id}`,
+    total: { toString: () => "80" },
+    description: "Hielo",
+    status,
+    createdAt: new Date("2026-11-29T15:00:00.000Z"),
+    createdBy,
+    category: { id: "c1", name: "Hielo" },
+    creator: { id: createdBy, firstName: "Luis", lastName: "Caja" },
+  });
+
+  it("trae los pagos del turno, activos y anulados, del más nuevo al más viejo, en UNA consulta", async () => {
+    findMany.mockResolvedValue([fila("2", "canceled", "u1"), fila("1", "active", "u1")]);
+
+    const pagos = await pagosDelCajon(tx, "t1", "s1", { userId: "u1", sessionOpen: true });
+
+    expect(findMany).toHaveBeenCalledTimes(1);
+    expect(findMany.mock.calls[0]?.[0]).toMatchObject({
+      where: {
+        tenantId: "t1",
+        cashboxSessionId: "s1",
+        paymentStatus: "paid",
+        paymentMethod: "cash",
+      },
+      orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+    });
+    expect(findMany.mock.calls[0]?.[0].where).not.toHaveProperty("status");
+    expect(pagos.map((p) => [p.id, p.status, p.cancelable, p.category])).toEqual([
+      ["2", "canceled", false, { id: "c1", name: "Hielo" }],
+      ["1", "active", true, { id: "c1", name: "Hielo" }],
+    ]);
+  });
+
+  it("solo los de quien mira se pueden anular, y solo con su turno abierto", async () => {
+    findMany.mockResolvedValue([fila("1", "active", "u2")]);
+    const [ajeno] = await pagosDelCajon(tx, "t1", "s1", { userId: "u1", sessionOpen: true });
+    expect(ajeno?.cancelable).toBe(false);
+
+    findMany.mockResolvedValue([fila("1", "active", "u1")]);
+    const [cerrado] = await pagosDelCajon(tx, "t1", "s1", { userId: "u1", sessionOpen: false });
+    expect(cerrado?.cancelable).toBe(false);
   });
 });

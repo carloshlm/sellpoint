@@ -17,6 +17,7 @@ import {
   type TenantFixture,
 } from "./support/billing-scenario";
 import { usuarioConRol } from "./support/medical-clinic-scenario";
+import { textoDelPdf } from "./support/pdf-text";
 import { startTestApp } from "./support/start-test-app";
 
 /**
@@ -46,6 +47,8 @@ describe("Entradas y retiros de efectivo (F10-CASHMOV-02)", () => {
     "canceledAt",
     "canceledBy",
     "cancelReason",
+    // F10-CASHREASON-05: la categoría de una entrada del catálogo; si no, null.
+    "category",
   ];
 
   const abrir = (token: string, openingCash = 500) =>
@@ -104,7 +107,8 @@ describe("Entradas y retiros de efectivo (F10-CASHMOV-02)", () => {
   it("sin turno abierto, la lista viene vacía y registrar da 409", async () => {
     const cajero = await cajeroNuevo("cashmov-sin-turno");
 
-    expect((await listar(cajero).expect(200)).body).toEqual({ movements: [] });
+    // F10-CASHREASON-07: sin turno, tampoco hay pagos.
+    expect((await listar(cajero).expect(200)).body).toEqual({ movements: [], payments: [] });
     const res = await registrar(cajero, { type: "in", reason: "change_fund", amount: 10 }).expect(
       409,
     );
@@ -131,10 +135,11 @@ describe("Entradas y retiros de efectivo (F10-CASHMOV-02)", () => {
       canceledAt: null,
       canceledBy: null,
       cancelReason: null,
+      category: null,
     });
 
     const lista = await listar(cajero).expect(200);
-    expect(lista.body).toEqual({ movements: [fila] });
+    expect(lista.body).toEqual({ movements: [fila], payments: [] });
     expect((await totales(cajero).expect(200)).body).toMatchObject({
       expectedCash: "300",
       cashIn: "0",
@@ -154,6 +159,173 @@ describe("Entradas y retiros de efectivo (F10-CASHMOV-02)", () => {
     expect((await totales(cajero).expect(200)).body).toMatchObject({
       expectedCash: "500",
       cashOut: "0",
+    });
+  });
+
+  /**
+   * F10-CASHREASON-07 — el turno muestra sus pagos y sus entradas con su
+   * categoría: la lista trae los pagos desde la caja (activos y anulados, del
+   * más nuevo al más viejo, «Anular» solo en los propios) y cada movimiento su
+   * categoría; el arqueo, la de cada gasto; el detalle de «Cierres de turno» y
+   * el PDF, lo mismo.
+   */
+  describe("los pagos y las categorías del turno (F10-CASHREASON-07)", () => {
+    const PAGO = [
+      "id",
+      "folio",
+      "amount",
+      "description",
+      "category",
+      "createdAt",
+      "createdBy",
+      "status",
+      "cancelable",
+    ];
+    // Un negocio propio: el compartido ya no tiene lugares para más usuarios.
+    let tienda: TenantFixture;
+    let sucursal: string;
+    beforeAll(async () => {
+      tienda = await registerTenant(app, "cashmov-pagos");
+      sucursal = await almacenInicial(prisma, tienda.tenantId);
+    });
+    const cajeroDeLaTienda = (prefijo: string) => usuarioConRol(app, tienda, "seller", prefijo);
+    const abrirEnLaTienda = (token: string) =>
+      http()
+        .post("/pos/session")
+        .set("Authorization", bearer(token))
+        .send({ warehouseId: sucursal, openingCash: 500 });
+    const crearCategoria = async (body: Record<string, unknown>) =>
+      (
+        (
+          await http()
+            .post("/expenses/categories")
+            .set("Authorization", bearer(tienda.token))
+            .send(body)
+            .expect(201)
+        ).body as { id: string }
+      ).id;
+    const pagar = (token: string, body: Record<string, unknown>) =>
+      http()
+        .post("/expenses/cashbox")
+        .set("Authorization", bearer(token))
+        .set("Idempotency-Key", randomUUID())
+        .send(body);
+
+    it("la lista trae los pagos del turno y la categoría de cada movimiento; el arqueo, la de cada gasto", async () => {
+      const hielo = await crearCategoria({ name: "Hielo 07", cashboxEnabled: true });
+      const abono = await crearCategoria({ name: "Abono 07", kind: "cash_in" });
+      const cajero = await cajeroDeLaTienda("cashmov-pagos");
+      const otro = await cajeroDeLaTienda("cashmov-pagos-otro");
+      await abrirEnLaTienda(cajero).expect(201);
+
+      const fondo = (
+        await registrar(cajero, { type: "in", reason: "change_fund", amount: 100 }).expect(201)
+      ).body as { id: string };
+      const pago = (await pagar(cajero, { categoryId: hielo, amount: 80 }).expect(201)).body as {
+        id: string;
+      };
+      const entrada = (
+        await http()
+          .post("/expenses/cashbox/entries")
+          .set("Authorization", bearer(cajero))
+          .send({ categoryId: abono, amount: 200 })
+          .expect(201)
+      ).body as { id: string };
+      const anulado = (await pagar(cajero, { categoryId: hielo, amount: 30 }).expect(201)).body as {
+        id: string;
+      };
+      await http()
+        .post(`/expenses/cashbox/${anulado.id}/cancel`)
+        .set("Authorization", bearer(cajero))
+        .send({ reason: "Era otro importe" })
+        .expect(200);
+
+      const lista = (await listar(cajero).expect(200)).body as {
+        movements: { id: string; category: unknown }[];
+        payments: Record<string, unknown>[];
+      };
+      expect(Object.keys(lista)).toEqual(["movements", "payments"]);
+      expect(lista.movements.map((m) => [m.id, m.category])).toEqual([
+        [entrada.id, { id: abono, name: "Abono 07" }],
+        [fondo.id, null],
+      ]);
+      expect(lista.payments.map((p) => Object.keys(p))).toEqual([PAGO, PAGO]);
+      expect(lista.payments).toEqual([
+        expect.objectContaining({
+          id: anulado.id,
+          amount: "30",
+          category: { id: hielo, name: "Hielo 07" },
+          status: "canceled",
+          cancelable: false,
+        }),
+        expect.objectContaining({
+          id: pago.id,
+          amount: "80",
+          description: "Hielo 07",
+          category: { id: hielo, name: "Hielo 07" },
+          status: "active",
+          cancelable: true,
+        }),
+      ]);
+
+      const arqueo = (await totales(cajero).expect(200)).body as {
+        expectedCash: string;
+        cashExpenses: { items: { id: string; category: unknown }[] };
+      };
+      expect(arqueo.expectedCash).toBe("720");
+      expect(arqueo.cashExpenses.items.map((g) => [g.id, g.category])).toEqual([
+        [pago.id, { id: hielo, name: "Hielo 07" }],
+      ]);
+
+      // Otro cajero no ve el turno ajeno: su lista viene vacía.
+      expect((await listar(otro).expect(200)).body).toEqual({ movements: [], payments: [] });
+    });
+
+    it("el detalle de «Cierres de turno» trae la categoría de cada movimiento, y el PDF la de cada gasto y entrada", async () => {
+      const hielo = await crearCategoria({ name: "Hielo del PDF", cashboxEnabled: true });
+      const abono = await crearCategoria({ name: "Abono del PDF", kind: "cash_in" });
+      const cajero = await cajeroDeLaTienda("cashmov-detalle");
+      const turno = (await abrirEnLaTienda(cajero).expect(201)).body as { id: string };
+      await pagar(cajero, { categoryId: hielo, amount: 80 }).expect(201);
+      const entrada = (
+        await http()
+          .post("/expenses/cashbox/entries")
+          .set("Authorization", bearer(cajero))
+          .send({ categoryId: abono, amount: 200 })
+          .expect(201)
+      ).body as { id: string };
+      const retiro = (
+        await registrar(cajero, { type: "out", reason: "safe", amount: 50 }).expect(201)
+      ).body as { id: string };
+
+      const detalle = (
+        await http()
+          .get(`/reports/shifts/${turno.id}`)
+          .set("Authorization", bearer(tienda.token))
+          .expect(200)
+      ).body as { movements: { id: string; category: unknown }[] };
+      expect(detalle.movements.map((m) => [m.id, m.category])).toEqual([
+        [entrada.id, { id: abono, name: "Abono del PDF" }],
+        [retiro.id, null],
+      ]);
+
+      const pdf = textoDelPdf(
+        (
+          await http()
+            .get(`/reports/shifts/${turno.id}/pdf`)
+            .set("Authorization", bearer(tienda.token))
+            .buffer(true)
+            .parse((r, cb) => {
+              const chunks: Buffer[] = [];
+              r.on("data", (c: Buffer) => chunks.push(c));
+              r.on("end", () => cb(null, Buffer.concat(chunks)));
+            })
+            .expect(200)
+        ).body as Buffer,
+      );
+      for (const pedazo of ["Categoría", "Hielo del PDF", "Abono del PDF", "A la caja fuerte"]) {
+        expect(pdf).toContain(pedazo);
+      }
     });
   });
 

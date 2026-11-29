@@ -18,6 +18,20 @@ export interface PdfShiftCashMovement {
   status: string;
   /** Si el alta pasó por el código de autorización del negocio. */
   authorized: boolean;
+  /**
+   * F10-CASHREASON-07: el nombre de la categoría de una entrada con motivo del
+   * catálogo. Con ella, el motivo dice ese nombre en lugar de «Otro».
+   */
+  category?: string | null;
+}
+
+/** F10-CASHREASON-07 — un gasto que salió del cajón, con el nombre de su categoría. */
+export interface PdfShiftCashExpense {
+  folio: string;
+  category: string;
+  description: string;
+  createdBy: string;
+  total: string;
 }
 
 export interface PdfShiftCloseInput {
@@ -53,7 +67,7 @@ export interface PdfShiftCloseInput {
     status: string;
     total: string;
   }[];
-  expenses: { folio: string; description: string; createdBy: string; total: string }[];
+  expenses: PdfShiftCashExpense[];
   /** F10-CASHMOV-06: del más viejo al más nuevo, con los anulados. Sin movimientos, no hay lista. */
   movements?: PdfShiftCashMovement[];
   locale: Locale;
@@ -75,6 +89,10 @@ export interface PdfShiftCloseInput {
  * renglones entre lo cobrado y los gastos, solo si hubo; abajo, su lista, con
  * el anulado tachado y el retiro que pasó sin el código marcado: es lo primero
  * que el dueño busca cuando el cajón no le cuadra.
+ *
+ * F10-CASHREASON-07: cada gasto del cajón dice su categoría, en su columna, y
+ * una entrada con motivo del catálogo dice el nombre de su categoría en lugar
+ * de «Otro». Un turno sin gastos ni categorías imprime lo mismo que antes.
  *
  * Importes sin símbolo y «Moneda: …» al pie, como los demás papeles.
  */
@@ -226,14 +244,14 @@ export function buildShiftCloseDefinition(input: PdfShiftCloseInput, t: Translat
             {
               table: {
                 headerRows: 1,
-                widths: ["auto", "*", "auto", "auto"],
+                widths: ["auto", "auto", "*", "auto", "auto"],
                 body: [
-                  [k("folio"), k("concept"), k("createdBy"), k("amount")].map((texto) => ({
-                    text: texto,
-                    bold: true,
-                  })),
+                  [k("folio"), k("category"), k("concept"), k("createdBy"), k("amount")].map(
+                    (texto) => ({ text: texto, bold: true }),
+                  ),
                   ...expenses.map((gasto) => [
                     gasto.folio,
+                    gasto.category,
                     gasto.description,
                     gasto.createdBy,
                     { text: dinero(gasto.total), alignment: "right" },
@@ -273,7 +291,10 @@ export function buildShiftCloseDefinition(input: PdfShiftCloseInput, t: Translat
                     return [
                       { text: cuando(movimiento.createdAt), ...marca },
                       { text: k(`movementType.${movimiento.type}`), ...marca },
-                      { text: k(`movementReason.${movimiento.reason}`), ...marca },
+                      {
+                        text: movimiento.category ?? k(`movementReason.${movimiento.reason}`),
+                        ...marca,
+                      },
                       { text: movimiento.note ?? "", ...marca },
                       { text: movimiento.createdBy, ...marca },
                       { text: marcas.join(" · "), color: GRIS },

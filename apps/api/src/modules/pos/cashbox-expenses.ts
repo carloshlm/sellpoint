@@ -15,6 +15,12 @@ export interface SessionCashExpenseItem {
   /** El total del gasto, como texto decimal. */
   total: string;
   createdBy: { id: string; name: string };
+  /**
+   * F10-CASHREASON-07 — la categoría del gasto, con su id y su nombre: el cierre
+   * y el PDF del turno la muestran. Todo gasto tiene una (la columna es NOT
+   * NULL), así que siempre viene.
+   */
+  category: { id: string; name: string };
 }
 
 /** Los gastos del cajón de UN turno: el total, la cuenta y cada uno. */
@@ -82,6 +88,9 @@ export async function gastosEnEfectivoPorSesion(
  * turno de otro cajero; ese cajero tiene que poder reconocerlo al cerrar, y un
  * total suelto no le dice cuál es ni quién lo puso. El mismo filtro que el
  * total, del más viejo al más nuevo.
+ *
+ * F10-CASHREASON-07: con su categoría, leída como relación de la tabla (el POS
+ * no importa Gastos) y para todas las filas en una sola consulta.
  */
 export async function gastosDelCajon(
   tx: Tx,
@@ -97,6 +106,7 @@ export async function gastosDelCajon(
       description: true,
       total: true,
       creator: { select: { id: true, firstName: true, lastName: true } },
+      category: { select: { id: true, name: true } },
     },
   });
   return filas.map((f) => ({
@@ -105,6 +115,7 @@ export async function gastosDelCajon(
     description: f.description,
     total: f.total.toString(),
     createdBy: { id: f.creator.id, name: shortName(f.creator) },
+    category: { id: f.category.id, name: f.category.name },
   }));
 }
 
@@ -171,6 +182,30 @@ export function toCashboxPayment(
     status,
     cancelable: status === "active" && row.createdBy === viewer.userId && viewer.sessionOpen,
   };
+}
+
+/**
+ * F10-CASHREASON-07 — los PAGOS del cajón de UN turno, como la lista del turno
+ * los muestra: todo gasto en efectivo pagado de ese turno, activo o anulado
+ * (el anulado se ve tachado), del más nuevo al más viejo, en UNA consulta con
+ * su categoría y quién lo registró. `viewer` decide `cancelable`: solo los de
+ * quien mira, mientras su turno siga abierto.
+ *
+ * Lee la TABLA con un `Pick` del TransactionClient, como `gastosDelCajon`: el
+ * POS no importa Gastos (ley 16).
+ */
+export async function pagosDelCajon(
+  tx: Tx,
+  tenantId: string,
+  sessionId: string,
+  viewer: { userId: string; sessionOpen: boolean },
+): Promise<CashboxPayment[]> {
+  const filas = await tx.expense.findMany({
+    where: { tenantId, cashboxSessionId: sessionId, paymentStatus: "paid", paymentMethod: "cash" },
+    orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+    select: CASHBOX_PAYMENT_SELECT,
+  });
+  return filas.map((fila) => toCashboxPayment(fila, viewer));
 }
 
 /** Sin gastos: lo que devuelve un turno del que no salió nada. */
