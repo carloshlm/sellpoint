@@ -159,6 +159,28 @@ describe("el encabezado de una cuenta con mesas unidas (F9-RESTO-36)", () => {
     expect(within(unidas).getByRole("button", { name: "Separar Mesa 7" })).toBeInTheDocument();
   });
 
+  // F9-RESTO-42: el API las manda en el orden del salón; la pantalla no las
+  // reordena. Por texto, «Mesa 10» saldría antes que «Mesa 2».
+  it("nombra las mesas unidas en el orden en que llegan: «Mesa 1 + Mesa 2 + Mesa 10»", async () => {
+    mocked.getRestaurantOrder.mockResolvedValue(
+      buildOrderDetail({
+        table: { id: "t1", name: "Mesa 1" },
+        joinedTables: [
+          { id: "t2", name: "Mesa 2" },
+          { id: "t10", name: "Mesa 10" },
+        ],
+      }),
+    );
+    await renderCuenta();
+
+    expect(titulo()).toBe("Mesa 1 + Mesa 2 + Mesa 10");
+    const unidas = within(screen.getByRole("list", { name: "Mesas unidas" }));
+    expect(unidas.getAllByRole("listitem").map((li) => li.textContent)).toEqual([
+      expect.stringContaining("Mesa 2"),
+      expect.stringContaining("Mesa 10"),
+    ]);
+  });
+
   it("sin mesas unidas, el encabezado es el de la mesa y no hay lista", async () => {
     mocked.getRestaurantOrder.mockResolvedValue(buildOrderDetail());
     await renderCuenta();
