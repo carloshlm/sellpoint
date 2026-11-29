@@ -5,10 +5,10 @@ plan: Desde Basic
 ---
 
 A veces algo se paga con el dinero de la caja: unos rollos de papel para la
-impresora de tickets, por ejemplo. Ese dinero sale de tu cajón, así que al
-cerrar tu turno tiene que restarse de lo que debes tener. SellPointy lo resta
-cuando el gasto se registra como pagado **desde tu turno**; así, ese dinero no
-aparece como un faltante tuyo.
+impresora de tickets o la bolsa de hielo, por ejemplo. Ese dinero sale de tu
+cajón, así que al cerrar tu turno tiene que restarse de lo que debes tener.
+SellPointy lo resta cuando el gasto se registra como pagado **desde tu turno**;
+así, ese dinero no aparece como un faltante tuyo.
 
 ## ¿Gasto o retiro?
 
@@ -25,13 +25,46 @@ Los dos sacan dinero de tu cajón, pero no son lo mismo:
 Al cerrar tu turno, los dos se restan del efectivo esperado, cada uno en su
 renglón: **Gastos en efectivo** y **Retiros de efectivo**.
 
-## Quién lo registra
+## Pagar desde tu caja
 
-**Tú no registras gastos**: el rol de fábrica **Cajero** no tiene ese permiso.
-Lo registra la dueña o el encargado (quien tenga el permiso
-**Registrar gastos**; de fábrica, los roles **Administrador** y **Encargado**),
-y tiene que ser **mientras tu turno sigue abierto**. Avísale en el momento y
-dale el comprobante.
+Quien administra el negocio decide qué puedes pagar tú: en **Gastos ›
+Categorías** marca **Se puede pagar desde la caja** en esas categorías, por
+ejemplo **Hielo** o **Garrafón** (capítulo 27). Con eso, el pago lo registras
+tú, sin salir de la venta:
+
+1. En la barra de arriba de la pantalla de venta, presiona **Efectivo**.
+2. Elige **Retiro**.
+3. En **Motivo**, abajo de **Traslados**, elige en **Pagos** lo que pagaste, por
+   ejemplo **Hielo**. Debajo dice: «Un pago queda registrado como gasto.».
+4. Escribe el **Importe** que salió del cajón y, si quieres, una **Nota
+   (opcional)**, por ejemplo «Dos bolsas de 5 kg». Sin nota, el gasto se describe
+   con el nombre de la categoría.
+5. Si tu negocio tiene código de autorización, escribe el **Código de
+   autorización**, igual que en un retiro (capítulo 14).
+6. Presiona **Registrar pago**.
+
+El pago queda registrado como un gasto pagado en efectivo desde tu turno, con su
+folio (`GAS-000001`): aparece en **Movimientos del turno** como «Pago · Hielo ·
+−$80.00» y en los gastos del negocio. El importe es lo que salió del cajón, sin
+impuesto aparte. Como un retiro, un pago no puede sacar más efectivo del que
+debe haber en tu cajón.
+
+¿Te equivocaste? Mientras tu turno siga abierto, presiona **Anular** junto al
+pago, escribe **Por qué se anula** y presiona **Anular el pago**. No pide
+código: el efectivo vuelve a esperarse en tu cajón. Solo anulas los pagos que
+registraste tú; los demás los anula quien administra el negocio, desde
+**Gastos**.
+
+Si no ves **Pagos** en el motivo, tu negocio todavía no marcó ninguna categoría:
+pide a quien lo administra que registre el gasto, como dice la sección
+siguiente.
+
+## Cuando lo registra la dueña o el encargado
+
+Lo que no está en **Pagos** lo registra la dueña o el encargado (quien tenga el
+permiso **Registrar gastos**; de fábrica, los roles **Administrador** y
+**Encargado**), y tiene que ser **mientras tu turno sigue abierto**. Avísale en
+el momento y dale el comprobante.
 
 En **Gastos** › **Registrar gasto**, esa persona:
 
@@ -56,8 +89,8 @@ turno.
 
 Al cerrar tu turno (capítulo 5), el gasto aparece en **Gastos en efectivo**,
 con signo de menos, y ya está restado del **Efectivo esperado**. Debajo viene
-cada gasto con su folio, su descripción, quién lo registró y su monto, para que
-reconozcas cada salida de tu cajón:
+cada gasto con su folio, su categoría, su descripción, quién lo registró y su
+monto, para que reconozcas cada salida de tu cajón:
 
 ![El gasto del cajón en el cierre de turno de Luis](screen:drawer-expense-close)
 
@@ -72,4 +105,5 @@ $840.50. Cuenta solo el dinero: el comprobante del gasto no se suma.
   tu turno siga abierto, se puede anular y registrar de nuevo eligiendo tu
   turno. Si ya cerraste, explica la diferencia en la **Nota** del cierre.
 - **El gasto se anuló.** Un gasto anulado mientras tu turno está abierto deja
-  de restarse: ese dinero vuelve a esperarse en tu cajón.
+  de restarse: ese dinero vuelve a esperarse en tu cajón. Un pago que anulaste
+  desde **Efectivo** sigue en la lista, tachado y marcado **Anulado**.

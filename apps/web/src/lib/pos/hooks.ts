@@ -4,6 +4,7 @@ import { useCartStore } from "@/stores/cart.store";
 import {
   type CashboxSession,
   type CashMovement,
+  type CashMovementsList,
   type CreateCashMovementInput,
   type CreateQuoteInput,
   type CreateSaleInput,
@@ -83,9 +84,12 @@ export function useSessionTotals(enabled: boolean) {
  */
 const POS_CASH_MOVEMENTS_KEY = [...POS_SESSION_KEY, "movements"] as const;
 
-/** Solo la pide el diálogo de «Efectivo» al abrirse: vender no paga esta consulta. */
+/**
+ * Solo la pide el diálogo de «Efectivo» al abrirse: vender no paga esta
+ * consulta. Desde F10-CASHREASON-07 trae también los pagos desde la caja.
+ */
 export function useCashMovements() {
-  return useQuery<{ movements: CashMovement[] }, ApiError>({
+  return useQuery<CashMovementsList, ApiError>({
     queryKey: POS_CASH_MOVEMENTS_KEY,
     queryFn: listCashMovements,
   });
@@ -94,9 +98,10 @@ export function useCashMovements() {
 /**
  * Registrar o anular un movimiento cambia el esperado: se vuelven a pedir el
  * arqueo (la barra y el cierre) y la lista. Nada más: el turno y la búsqueda
- * del carrito no cambiaron.
+ * del carrito no cambiaron. Exportada para los pagos y las entradas que entran
+ * por Gastos (F10-CASHREASON-08): mueven el mismo cajón.
  */
-function refrescarCaja(queryClient: ReturnType<typeof useQueryClient>) {
+export function refreshCashDrawer(queryClient: ReturnType<typeof useQueryClient>) {
   return Promise.all([
     queryClient.invalidateQueries({ queryKey: POS_SESSION_TOTALS_KEY }),
     queryClient.invalidateQueries({ queryKey: POS_CASH_MOVEMENTS_KEY }),
@@ -107,7 +112,7 @@ export function useCreateCashMovement() {
   const queryClient = useQueryClient();
   return useMutation<CashMovement, ApiError, CreateCashMovementInput>({
     mutationFn: (input) => createCashMovement(input),
-    onSuccess: () => refrescarCaja(queryClient),
+    onSuccess: () => refreshCashDrawer(queryClient),
   });
 }
 
@@ -115,7 +120,7 @@ export function useCancelCashMovement() {
   const queryClient = useQueryClient();
   return useMutation<CashMovement, ApiError, { id: string; reason: string; code?: string }>({
     mutationFn: ({ id, ...input }) => cancelCashMovement(id, input),
-    onSuccess: () => refrescarCaja(queryClient),
+    onSuccess: () => refreshCashDrawer(queryClient),
   });
 }
 

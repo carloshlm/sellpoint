@@ -119,10 +119,13 @@ cual**, como las cuentas del restaurante (capítulo 35): la venta lleva
 exactamente sus renglones, sin descuento. Las que haces en **Nueva
 cotización** nunca son de estas.
 
-- **Entra completa y a un carrito vacío.** Si el carrito ya tiene otra venta, o
-  un renglón ya no se vende en tu sucursal, **Cargar la cotización COT-000009**
-  lo dice, por ejemplo **COT-000009 se cobra tal cual: se carga completa y en
-  un carrito vacío.**, y **Cargar al carrito** no se puede presionar.
+- **Entra completa y a un carrito vacío.** Si el carrito ya tiene otra venta,
+  **Cargar la cotización COT-000009** lo dice, por ejemplo **COT-000009 se
+  cobra tal cual: se carga completa y en un carrito vacío.**, y **Cargar al
+  carrito** no se puede presionar. Si el carrito está vacío pero un renglón ya
+  no se vende en tu sucursal, dice **COT-000009 se cobra tal cual y no se puede
+  cargar completa: corrígela en su origen.**: tampoco se carga, y se corrige
+  donde se emitió.
 - **En el carrito no se toca.** No se agrega, no se quita ni se cambia nada, y
   el cobro no ofrece descuento (capítulo 6, «Una cotización que se cobra tal
   cual»). Si algo falta o sobra, se corrige donde se emitió.

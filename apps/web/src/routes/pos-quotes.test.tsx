@@ -1476,10 +1476,41 @@ describe("la cotización que se cobra tal cual (F9-RESTO-40)", () => {
 
     const panel = within(await screen.findByTestId("quote-load-panel"));
     expect(panel.getByRole("button", { name: "Cargar al carrito" })).toBeDisabled();
+    // El carrito YA está vacío: pedir «un carrito vacío» confundía. La causa
+    // es el renglón, y se corrige donde se emitió la cotización.
+    expect(panel.getByTestId("charge-as-is-blocked")).toHaveTextContent(
+      "COT-000009 se cobra tal cual y no se puede cargar completa: corrígela en su origen.",
+    );
+    expect(useCartStore.getState().lines).toHaveLength(0);
+  });
+
+  it("con el carrito ocupado y un renglón que no se vende, el aviso sigue pidiendo el carrito vacío", async () => {
+    carritoPrevio();
+    useCartStore.getState().add({ ...AGUA, id: "prod-otro", sku: "OTRO", name: "Otro" });
+    const quote = talCual();
+    quote.lines.push({
+      lineNo: 2,
+      productId: "prod-viejo",
+      serviceId: null,
+      presentationId: null,
+      description: "Refresco de temporada",
+      quantity: "1",
+      quotedUnitPrice: "20",
+      unitPrice: null,
+      unavailable: true,
+      shortfall: null,
+      item: null,
+    });
+    mocked.getQuoteForSale.mockResolvedValue(quote);
+
+    await renderRuta(DIRECTO, ["pos:sell"]);
+
+    const panel = within(await screen.findByTestId("quote-load-panel"));
+    expect(panel.getByRole("button", { name: "Cargar al carrito" })).toBeDisabled();
     expect(panel.getByTestId("charge-as-is-blocked")).toHaveTextContent(
       "COT-000009 se cobra tal cual: se carga completa y en un carrito vacío.",
     );
-    expect(useCartStore.getState().lines).toHaveLength(0);
+    expect(useCartStore.getState().lines).toHaveLength(1);
   });
 });
 

@@ -84,6 +84,51 @@ describe("el cierre detalla los gastos del cajón", () => {
     expect(screen.getByTestId("total-cash-expenses")).toHaveTextContent("−$450.00");
   });
 
+  /**
+   * F10-CASHREASON-07 — cada gasto dice su categoría cuando el API la manda.
+   * Un pago desde la caja sin nota se describe con el nombre de su categoría:
+   * «GAS-000080 · Hielo», sin repetirlo.
+   */
+  it("cada gasto dice su categoría, sin repetirla cuando es su descripción", () => {
+    arqueo = {
+      totals: [],
+      cashExpenses: {
+        total: "130",
+        count: 2,
+        items: [
+          {
+            id: "e1",
+            folio: "GAS-000080",
+            description: "Hielo",
+            total: "80",
+            createdBy: { id: "u2", name: "Luis Ramírez" },
+            category: { id: "k1", name: "Hielo" },
+          },
+          {
+            id: "e2",
+            folio: "GAS-000081",
+            description: "Garrafón para la cocina",
+            total: "50",
+            createdBy: { id: "u2", name: "Luis Ramírez" },
+            category: { id: "k2", name: "Garrafón" },
+          },
+        ],
+      },
+      openingCash: "0",
+      expectedCash: "0",
+    };
+    renderCierre();
+
+    const [hielo, garrafon] = within(
+      screen.getByRole("list", { name: "Gastos en efectivo" }),
+    ).getAllByRole("listitem") as HTMLElement[];
+    expect(within(hielo as HTMLElement).getByTestId("cash-expense-category")).toHaveTextContent(
+      "Hielo",
+    );
+    expect(hielo).toHaveTextContent(/^GAS-000080 · HieloRegistró Luis Ramírez−\$80\.00$/);
+    expect(garrafon).toHaveTextContent("GAS-000081 · Garrafón · Garrafón para la cocina");
+  });
+
   it("sin gastos no hay renglón ni lista", () => {
     arqueo = {
       totals: [],

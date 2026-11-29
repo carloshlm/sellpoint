@@ -1,12 +1,15 @@
+import type { ModuleKey } from "@sellpoint/shared";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ReactNode } from "react";
 import { I18nextProvider } from "react-i18next";
 import { createI18n } from "@/i18n";
+import * as cashboxApi from "@/lib/expenses/cashbox-api";
 import * as posApi from "@/lib/pos/api";
 import { useAuthStore } from "@/stores/auth.store";
 import { buildAuthUser } from "@/test/auth-fixture";
+import { SUBSCRIPTION_PLUS } from "@/test/subscription-fixture";
 import { buildTenantBlock } from "@/test/tenant-fixture";
 import { CloseSession } from "./close-session";
 import { SessionBar } from "./session-bar";
@@ -28,7 +31,16 @@ vi.mock("@/lib/pos/api", async (original) => ({
   cancelCashMovement: vi.fn(),
 }));
 
+// F10-CASHREASON-08: lo que la caja usa del catálogo de Gastos.
+vi.mock("@/lib/expenses/cashbox-api", () => ({
+  listCashboxCategories: vi.fn(),
+  createCashboxPayment: vi.fn(),
+  createCashboxEntry: vi.fn(),
+  cancelCashboxPayment: vi.fn(),
+}));
+
 const mocked = vi.mocked(posApi);
+const mockedCashbox = vi.mocked(cashboxApi);
 
 const CODIGO_CONFIGURADO = "2026-11-01T15:00:00.000Z";
 
@@ -71,14 +83,24 @@ const movimiento = (extra: Partial<posApi.CashMovement> = {}): posApi.CashMoveme
   ...extra,
 });
 
-/** Monta la pieza con el negocio con o sin código de autorización configurado. */
-function montar(pieza: ReactNode, discountCodeSetAt: string | null = CODIGO_CONFIGURADO) {
-  useAuthStore
-    .getState()
-    .setAuth(
-      "jwt",
-      buildAuthUser({ permissions: ["pos:sell"], tenant: buildTenantBlock({ discountCodeSetAt }) }),
-    );
+/**
+ * Monta la pieza con el negocio con o sin código de autorización configurado
+ * y, desde F10-CASHREASON-08, con o sin el módulo de Gastos (sin él, por
+ * omisión: el diálogo de siempre).
+ */
+function montar(
+  pieza: ReactNode,
+  discountCodeSetAt: string | null = CODIGO_CONFIGURADO,
+  modules: ModuleKey[] = [],
+) {
+  useAuthStore.getState().setAuth(
+    "jwt",
+    buildAuthUser({
+      permissions: ["pos:sell"],
+      tenant: buildTenantBlock({ discountCodeSetAt }),
+      subscription: { ...SUBSCRIPTION_PLUS, modules },
+    }),
+  );
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
     <I18nextProvider i18n={createI18n()}>
@@ -135,7 +157,13 @@ describe("el diálogo de entradas y retiros", () => {
       "aria-pressed",
       "true",
     );
-    expect(motivos(dialogo)).toEqual(["Fondo para cambio", "Otro"]);
+    // F10-CASHREASON-09: la caja fuerte y el dueño también entran, con su nombre de entrada.
+    expect(motivos(dialogo)).toEqual([
+      "Fondo para cambio",
+      "De la caja fuerte",
+      "Aportación del dueño",
+      "Otro",
+    ]);
 
     await user.click(within(dialogo).getByRole("button", { name: "Retiro" }));
     expect(motivos(dialogo)).toEqual([
@@ -486,5 +514,331 @@ describe("la lista de movimientos y anular", () => {
     expect(anulado).toHaveTextContent("Anulado");
     expect(anulado).toHaveTextContent("Anuló Ana Pérez: Se registró dos veces");
     expect(within(anulado).queryByRole("button", { name: "Anular" })).not.toBeInTheDocument();
+  });
+});
+
+/**
+ * F10-CASHREASON-08 — con el módulo de Gastos, el motivo trae el catálogo del
+ * negocio: en un retiro, «Traslados» y «Pagos» (las categorías de gasto que el
+ * dueño marcó); en una entrada, los fijos y «De tu catálogo». Un pago es un
+ * GASTO del cajón, con su llave contra el doble clic; una entrada del catálogo
+ * sigue siendo un movimiento.
+ */
+describe("pagos y entradas del catálogo (F10-CASHREASON-08)", () => {
+  const HIELO: cashboxApi.CashboxCategory = { id: "k1", code: "hielo", name: "Hielo" };
+  const GARRAFON: cashboxApi.CashboxCategory = { id: "k2", code: "garrafon", name: "Garrafón" };
+  const ABONO: cashboxApi.CashboxCategory = {
+    id: "k3",
+    code: "abono",
+    name: "Abono de un cliente",
+  };
+  const CON_GASTOS: ModuleKey[] = ["expenses"];
+  const LLAVE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+
+  const pago = (extra: Partial<cashboxApi.CashboxPayment> = {}): cashboxApi.CashboxPayment => ({
+    id: "p1",
+    folio: "GAS-000080",
+    amount: "80",
+    description: "Hielo",
+    category: { id: "k1", name: "Hielo" },
+    // 18:30 UTC son las 12:30 en la Ciudad de México.
+    createdAt: "2026-11-23T18:30:00.000Z",
+    createdBy: { id: "u1", name: "Luis Ramírez" },
+    status: "active",
+    cancelable: true,
+    ...extra,
+  });
+
+  /** Los grupos del motivo, cada uno con su título y sus opciones. */
+  const grupos = (dialogo: HTMLElement) =>
+    [...within(dialogo).getByLabelText("Motivo").querySelectorAll("optgroup")].map((grupo) => [
+      grupo.label,
+      [...grupo.querySelectorAll("option")].map((opcion) => opcion.textContent),
+    ]);
+
+  beforeEach(() => {
+    mockedCashbox.listCashboxCategories.mockResolvedValue({
+      payments: [HIELO, GARRAFON],
+      entries: [ABONO],
+    });
+  });
+
+  it("sin el módulo de Gastos no pide las categorías y el diálogo es el de hoy", async () => {
+    const user = montar(<SessionBar session={TURNO} />);
+    const dialogo = await abrirDialogo(user);
+    await within(dialogo).findByText("Todavía no hay entradas ni retiros en este turno.");
+
+    expect(mockedCashbox.listCashboxCategories).not.toHaveBeenCalled();
+    expect(grupos(dialogo)).toEqual([]);
+    expect(motivos(dialogo)).toEqual([
+      "A la caja fuerte",
+      "Depósito al banco",
+      "Retiro del dueño",
+      "Otro",
+    ]);
+    expect(within(dialogo).queryByText("Un pago queda registrado como gasto.")).toBeNull();
+  });
+
+  it("con categorías marcadas, el retiro trae «Traslados» y «Pagos», con su ayuda", async () => {
+    const user = montar(<SessionBar session={TURNO} />, CODIGO_CONFIGURADO, CON_GASTOS);
+    const dialogo = await abrirDialogo(user);
+    await within(dialogo).findByRole("option", { name: "Hielo" });
+
+    expect(mockedCashbox.listCashboxCategories).toHaveBeenCalledTimes(1);
+    expect(grupos(dialogo)).toEqual([
+      ["Traslados", ["A la caja fuerte", "Depósito al banco", "Retiro del dueño", "Otro"]],
+      ["Pagos", ["Hielo", "Garrafón"]],
+    ]);
+    expect(within(dialogo).getByText("Un pago queda registrado como gasto.")).toBeInTheDocument();
+  });
+
+  it("un pago manda POST /expenses/cashbox con su llave y el código, y no crea un movimiento", async () => {
+    mockedCashbox.createCashboxPayment.mockResolvedValue(pago());
+    const user = montar(<SessionBar session={TURNO} />, CODIGO_CONFIGURADO, CON_GASTOS);
+    const dialogo = await abrirDialogo(user);
+    await within(dialogo).findByRole("option", { name: "Hielo" });
+
+    await user.selectOptions(within(dialogo).getByLabelText("Motivo"), "Hielo");
+    await user.type(within(dialogo).getByLabelText("Importe"), "80");
+    // Una categoría ya dice de qué se trata: la nota sigue siendo opcional.
+    expect(within(dialogo).getByLabelText("Nota (opcional)")).toBeInTheDocument();
+    await user.type(within(dialogo).getByLabelText("Código de autorización"), "1234");
+    await user.click(within(dialogo).getByRole("button", { name: "Registrar pago" }));
+
+    await waitFor(() => expect(mockedCashbox.createCashboxPayment).toHaveBeenCalledTimes(1));
+    const [cuerpo, llave] = mockedCashbox.createCashboxPayment.mock.calls[0] ?? [];
+    expect(cuerpo).toStrictEqual({ categoryId: "k1", amount: 80, code: "1234" });
+    expect(llave).toMatch(LLAVE);
+    expect(mocked.createCashMovement).not.toHaveBeenCalled();
+    expect(await within(dialogo).findByRole("status")).toHaveTextContent(
+      "Pago registrado: queda en Gastos.",
+    );
+
+    // El siguiente es OTRO pago: con la misma llave el API devolvería el primero.
+    await user.selectOptions(within(dialogo).getByLabelText("Motivo"), "Hielo");
+    await user.type(within(dialogo).getByLabelText("Importe"), "40");
+    await user.type(within(dialogo).getByLabelText("Código de autorización"), "1234");
+    await user.click(within(dialogo).getByRole("button", { name: "Registrar pago" }));
+    await waitFor(() => expect(mockedCashbox.createCashboxPayment).toHaveBeenCalledTimes(2));
+    expect(mockedCashbox.createCashboxPayment.mock.calls[1]?.[1]).toMatch(LLAVE);
+    expect(mockedCashbox.createCashboxPayment.mock.calls[1]?.[1]).not.toBe(llave);
+  });
+
+  it("si el cajón no alcanza, el 422 se ve con las palabras del API", async () => {
+    mockedCashbox.createCashboxPayment.mockRejectedValue({
+      statusCode: 422,
+      error: "Unprocessable Entity",
+      message: "El efectivo del cajón no puede quedar debajo de cero: hay $840.50.",
+    });
+    const user = montar(<SessionBar session={TURNO} />, null, CON_GASTOS);
+    const dialogo = await abrirDialogo(user);
+    await within(dialogo).findByRole("option", { name: "Hielo" });
+
+    await user.selectOptions(within(dialogo).getByLabelText("Motivo"), "Hielo");
+    await user.type(within(dialogo).getByLabelText("Importe"), "10000");
+    await user.click(within(dialogo).getByRole("button", { name: "Registrar pago" }));
+
+    expect(await within(dialogo).findByRole("alert")).toHaveTextContent(
+      "El efectivo del cajón no puede quedar debajo de cero: hay $840.50.",
+    );
+  });
+
+  it("mientras el pago está pendiente, el botón no se puede tocar otra vez", async () => {
+    mockedCashbox.createCashboxPayment.mockReturnValue(new Promise(() => {}));
+    const user = montar(<SessionBar session={TURNO} />, null, CON_GASTOS);
+    const dialogo = await abrirDialogo(user);
+    await within(dialogo).findByRole("option", { name: "Hielo" });
+
+    await user.selectOptions(within(dialogo).getByLabelText("Motivo"), "Hielo");
+    await user.type(within(dialogo).getByLabelText("Importe"), "80");
+    const boton = within(dialogo).getByRole("button", { name: "Registrar pago" });
+    await user.click(boton);
+    await user.click(boton);
+
+    expect(boton).toBeDisabled();
+    expect(mockedCashbox.createCashboxPayment).toHaveBeenCalledTimes(1);
+  });
+
+  it("una entrada del catálogo manda POST /expenses/cashbox/entries, sin código", async () => {
+    mockedCashbox.createCashboxEntry.mockResolvedValue(
+      movimiento({
+        type: "in",
+        reason: "other",
+        amount: "200",
+        category: { id: "k3", name: "Abono de un cliente" },
+      }),
+    );
+    const user = montar(<SessionBar session={TURNO} />, CODIGO_CONFIGURADO, CON_GASTOS);
+    const dialogo = await abrirDialogo(user);
+    await within(dialogo).findByRole("option", { name: "Hielo" });
+
+    await user.click(within(dialogo).getByRole("button", { name: "Entrada" }));
+    expect(grupos(dialogo)).toEqual([["De tu catálogo", ["Abono de un cliente"]]]);
+    await user.selectOptions(within(dialogo).getByLabelText("Motivo"), "Abono de un cliente");
+    await user.type(within(dialogo).getByLabelText("Importe"), "200");
+    expect(within(dialogo).queryByLabelText("Código de autorización")).not.toBeInTheDocument();
+    await user.click(within(dialogo).getByRole("button", { name: "Registrar entrada" }));
+
+    await waitFor(() => expect(mockedCashbox.createCashboxEntry).toHaveBeenCalledTimes(1));
+    expect(mockedCashbox.createCashboxEntry.mock.calls[0]?.[0]).toStrictEqual({
+      categoryId: "k3",
+      amount: 200,
+    });
+    expect(mocked.createCashMovement).not.toHaveBeenCalled();
+    expect(mockedCashbox.createCashboxPayment).not.toHaveBeenCalled();
+  });
+
+  it("sin categorías de entrada no hay grupo «De tu catálogo»", async () => {
+    mockedCashbox.listCashboxCategories.mockResolvedValue({ payments: [HIELO], entries: [] });
+    const user = montar(<SessionBar session={TURNO} />, null, CON_GASTOS);
+    const dialogo = await abrirDialogo(user);
+    await within(dialogo).findByRole("option", { name: "Hielo" });
+
+    await user.click(within(dialogo).getByRole("button", { name: "Entrada" }));
+    expect(grupos(dialogo)).toEqual([]);
+    expect(motivos(dialogo)).toEqual([
+      "Fondo para cambio",
+      "De la caja fuerte",
+      "Aportación del dueño",
+      "Otro",
+    ]);
+  });
+
+  it("la lista pinta «Pago · Hielo · −$80.00», y «Anular» solo en los pagos propios", async () => {
+    mocked.listCashMovements.mockResolvedValue({
+      movements: [movimiento({ id: "m1" })],
+      payments: [
+        pago(),
+        pago({
+          id: "p2",
+          folio: "GAS-000079",
+          amount: "45",
+          description: "Garrafón para la cocina",
+          category: { id: "k2", name: "Garrafón" },
+          createdAt: "2026-11-23T16:00:00.000Z",
+          createdBy: { id: "u2", name: "Ana Pérez" },
+          cancelable: false,
+        }),
+      ],
+    });
+    mockedCashbox.cancelCashboxPayment.mockResolvedValue(
+      pago({ status: "canceled", cancelable: false }),
+    );
+    const user = montar(<SessionBar session={TURNO} />, CODIGO_CONFIGURADO, CON_GASTOS);
+    const dialogo = await abrirDialogo(user);
+    const lista = await within(dialogo).findByRole("list", { name: "Movimientos del turno" });
+
+    // Los pagos y los movimientos, intercalados del más nuevo al más viejo.
+    const [propio, retiro, ajeno] = within(lista).getAllByRole("listitem") as HTMLElement[];
+    expect(propio).toHaveTextContent("Pago");
+    expect(propio).toHaveTextContent("Hielo");
+    expect(propio).toHaveTextContent("−$80.00");
+    expect(propio).toHaveTextContent("12:30");
+    expect(propio).toHaveTextContent("GAS-000080");
+    expect(retiro).toHaveTextContent("A la caja fuerte");
+    expect(ajeno).toHaveTextContent("Garrafón");
+    expect(ajeno).toHaveTextContent("Garrafón para la cocina");
+    expect(ajeno).toHaveTextContent("Registró Ana Pérez");
+    expect(within(ajeno as HTMLElement).queryByRole("button", { name: "Anular" })).toBeNull();
+
+    await user.click(within(propio as HTMLElement).getByRole("button", { name: "Anular" }));
+    const confirmar = within(dialogo).getByRole("alertdialog");
+    // Anular devuelve el dinero al esperado: no pide el código.
+    expect(within(confirmar).queryByLabelText("Código de autorización")).toBeNull();
+    await user.type(within(confirmar).getByLabelText("Por qué se anula"), "Se cobró dos veces");
+    await user.click(within(confirmar).getByRole("button", { name: "Anular el pago" }));
+
+    await waitFor(() =>
+      expect(mockedCashbox.cancelCashboxPayment).toHaveBeenCalledWith("p1", "Se cobró dos veces"),
+    );
+    expect(mocked.cancelCashMovement).not.toHaveBeenCalled();
+  });
+
+  it("una entrada con categoría dice su nombre en lugar de «Otro»", async () => {
+    mocked.listCashMovements.mockResolvedValue({
+      movements: [
+        movimiento({
+          type: "in",
+          reason: "other",
+          amount: "200",
+          category: { id: "k3", name: "Abono de un cliente" },
+        }),
+      ],
+    });
+    const user = montar(<SessionBar session={TURNO} />);
+    const dialogo = await abrirDialogo(user);
+    const lista = await within(dialogo).findByRole("list", { name: "Movimientos del turno" });
+
+    const entrada = within(lista).getByRole("listitem");
+    expect(entrada).toHaveTextContent("Abono de un cliente");
+    expect(entrada).not.toHaveTextContent("Otro");
+  });
+});
+
+/**
+ * F10-CASHREASON-09 — las entradas ganan el espejo de los traslados: el
+ * efectivo que vuelve de la caja fuerte y el que pone el dueño. Son el mismo
+ * motivo de la base (`safe`, `owner`) con su nombre por tipo: «De la caja
+ * fuerte» en una entrada, «A la caja fuerte» en un retiro.
+ */
+describe("las entradas espejo de los traslados (F10-CASHREASON-09)", () => {
+  it("una entrada de la caja fuerte manda `safe`, sin código, y se lee con su nombre de entrada", async () => {
+    mocked.createCashMovement.mockResolvedValue(
+      movimiento({ type: "in", reason: "safe", amount: "1000" }),
+    );
+    const user = montar(<SessionBar session={TURNO} />);
+    const dialogo = await abrirDialogo(user);
+
+    await user.click(within(dialogo).getByRole("button", { name: "Entrada" }));
+    await user.selectOptions(within(dialogo).getByLabelText("Motivo"), "De la caja fuerte");
+    await user.type(within(dialogo).getByLabelText("Importe"), "1000");
+    await user.click(within(dialogo).getByRole("button", { name: "Registrar entrada" }));
+
+    await waitFor(() => expect(mocked.createCashMovement).toHaveBeenCalledTimes(1));
+    expect(mocked.createCashMovement.mock.calls[0]?.[0]).toStrictEqual({
+      type: "in",
+      reason: "safe",
+      amount: 1000,
+    });
+  });
+
+  it("al cambiar de tipo, la caja fuerte no pasa al otro lado: solo «Otro» se queda, con su nota", async () => {
+    const user = montar(<SessionBar session={TURNO} />, null);
+    const dialogo = await abrirDialogo(user);
+    const motivo = () => within(dialogo).getByLabelText("Motivo") as HTMLSelectElement;
+    const elegido = () => motivo().selectedOptions[0]?.textContent;
+
+    expect(elegido()).toBe("A la caja fuerte");
+    await user.click(within(dialogo).getByRole("button", { name: "Entrada" }));
+    expect(elegido()).toBe("Fondo para cambio");
+
+    await user.selectOptions(motivo(), "Otro");
+    await user.type(within(dialogo).getByLabelText("Nota"), "Cambio del vecino");
+    await user.click(within(dialogo).getByRole("button", { name: "Retiro" }));
+    expect(elegido()).toBe("Otro");
+    expect(within(dialogo).getByLabelText("Nota")).toHaveValue("Cambio del vecino");
+  });
+
+  it("en la lista, el mismo motivo dice «De la caja fuerte» en una entrada y «A la caja fuerte» en un retiro", async () => {
+    mocked.listCashMovements.mockResolvedValue({
+      movements: [
+        movimiento({
+          id: "m3",
+          type: "in",
+          reason: "owner",
+          createdAt: "2026-11-23T19:00:00.000Z",
+        }),
+        movimiento({ id: "m2", type: "in", reason: "safe", createdAt: "2026-11-23T18:00:00.000Z" }),
+        movimiento({ id: "m1", type: "out", reason: "safe" }),
+      ],
+    });
+    const user = montar(<SessionBar session={TURNO} />);
+    const dialogo = await abrirDialogo(user);
+    const lista = await within(dialogo).findByRole("list", { name: "Movimientos del turno" });
+
+    const [aportacion, deLaCaja, aLaCaja] = within(lista).getAllByRole("listitem");
+    expect(aportacion).toHaveTextContent("Aportación del dueño");
+    expect(deLaCaja).toHaveTextContent("De la caja fuerte");
+    expect(aLaCaja).toHaveTextContent("A la caja fuerte");
   });
 });

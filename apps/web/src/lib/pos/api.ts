@@ -8,6 +8,7 @@ import type {
 } from "@sellpoint/shared";
 import { api } from "@/lib/api";
 import { descargarBlob, imprimirPdf, nombreDeDescarga } from "@/lib/download";
+import type { CashboxPayment } from "@/lib/expenses/cashbox-api";
 import { getTicketWidthPreference, type TicketWidth } from "@/lib/ticket-width";
 
 export interface CashboxSession {
@@ -98,6 +99,11 @@ export interface SessionCashExpenseItem {
   description: string;
   total: string;
   createdBy: { id: string; name: string };
+  /**
+   * F10-CASHREASON-07 — la categoría del gasto. Opcional: un API anterior no
+   * la manda, y el cierre queda como antes.
+   */
+  category?: { id: string; name: string } | null;
 }
 
 export interface SessionArqueo {
@@ -156,6 +162,22 @@ export interface CashMovement {
   canceledAt: string | null;
   canceledBy: { id: string; name: string } | null;
   cancelReason: string | null;
+  /**
+   * F10-CASHREASON-05 — la categoría de una entrada «del catálogo» (clase
+   * entrada de efectivo de GASTOS › Categorías); su nombre se muestra en lugar
+   * de «Otro». Opcional: un API anterior no la manda.
+   */
+  category?: { id: string; name: string } | null;
+}
+
+/**
+ * Lo que responde `GET /pos/session/movements`. Desde F10-CASHREASON-07 trae
+ * además los pagos desde la caja del turno (gastos, no movimientos), del más
+ * nuevo al más viejo. Opcionales: un API anterior no los manda.
+ */
+export interface CashMovementsList {
+  movements: CashMovement[];
+  payments?: CashboxPayment[];
 }
 
 /**
@@ -174,8 +196,8 @@ export interface CreateCashMovementInput {
  * Los movimientos del turno abierto propio, del más nuevo al más viejo. Sin
  * turno, el API responde una lista vacía.
  */
-export async function listCashMovements(): Promise<{ movements: CashMovement[] }> {
-  const { data } = await api.get<{ movements: CashMovement[] }>("/pos/session/movements");
+export async function listCashMovements(): Promise<CashMovementsList> {
+  const { data } = await api.get<CashMovementsList>("/pos/session/movements");
   return data;
 }
 

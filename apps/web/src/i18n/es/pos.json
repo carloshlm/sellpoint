@@ -120,6 +120,7 @@
     "unavailable": "Ya no se vende desde esta sucursal",
     "cartLocked": "El carrito ya tiene {{folio}}, que se cobra tal cual: cóbrala o suéltala primero.",
     "chargeAsIsWhole": "{{folio}} se cobra tal cual: se carga completa y en un carrito vacío.",
+    "chargeAsIsIncomplete": "{{folio}} se cobra tal cual y no se puede cargar completa: corrígela en su origen.",
     "warehouse": "Sucursal",
     "warehouseEmpty": "No tienes una sucursal donde cotizar. Pídele a un administrador que te dé acceso a una.",
     "warehouseHint": "Los precios y la disponibilidad se calculan desde esta sucursal. Cotizar no necesita un turno abierto."
@@ -201,26 +202,40 @@
     "typeLabel": "Tipo",
     "type": {
       "in": "Entrada",
-      "out": "Retiro"
+      "out": "Retiro",
+      "payment": "Pago"
     },
     "amount": "Importe",
     "amountPositive": "El importe debe ser mayor que cero.",
     "reason": "Motivo",
     "reasons": {
-      "change_fund": "Fondo para cambio",
-      "safe": "A la caja fuerte",
-      "bank_deposit": "Depósito al banco",
-      "owner": "Retiro del dueño",
-      "other": "Otro"
+      "in": {
+        "change_fund": "Fondo para cambio",
+        "safe": "De la caja fuerte",
+        "owner": "Aportación del dueño",
+        "other": "Otro"
+      },
+      "out": {
+        "safe": "A la caja fuerte",
+        "bank_deposit": "Depósito al banco",
+        "owner": "Retiro del dueño",
+        "other": "Otro"
+      }
     },
+    "groupTransfers": "Traslados",
+    "groupPayments": "Pagos",
+    "groupCatalog": "De tu catálogo",
+    "paymentHint": "Un pago queda registrado como gasto.",
     "note": "Nota",
     "noteOptional": "Nota (opcional)",
     "noteRequired": "Con «Otro», escribe de qué se trata.",
     "submitIn": "Registrar entrada",
     "submitOut": "Registrar retiro",
+    "submitPayment": "Registrar pago",
     "failed": "No pudimos registrar el movimiento.",
     "createdIn": "Entrada registrada.",
     "createdOut": "Retiro registrado.",
+    "createdPayment": "Pago registrado: queda en Gastos.",
     "listTitle": "Movimientos del turno",
     "empty": "Todavía no hay entradas ni retiros en este turno.",
     "loadFailed": "No pudimos cargar los movimientos del turno.",
@@ -234,7 +249,11 @@
     "cancelReason": "Por qué se anula",
     "cancelReasonPlaceholder": "Por ejemplo: se registró dos veces",
     "cancelConfirm": "Anular el movimiento",
-    "cancelFailed": "No pudimos anular el movimiento."
+    "cancelFailed": "No pudimos anular el movimiento.",
+    "cancelTitlePayment": "Anular el pago de {{amount}}",
+    "cancelBodyPayment": "No se borra: queda en la lista tachado, el gasto queda anulado en Gastos con tu motivo y su efectivo vuelve a esperarse en tu cajón.",
+    "cancelConfirmPayment": "Anular el pago",
+    "cancelPaymentFailed": "No pudimos anular el pago."
   },
   "channels": {
     "title": "Canales de venta",

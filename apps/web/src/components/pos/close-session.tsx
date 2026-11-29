@@ -153,8 +153,21 @@ export function CloseSession({
               <li key={gasto.id} className="flex justify-between gap-3">
                 <span className="min-w-0 break-words">
                   <span className="font-medium text-foreground">{gasto.folio}</span>
-                  {" · "}
-                  {gasto.description}
+                  {/* F10-CASHREASON-07: la categoría, si el API la manda. Un
+                      pago desde la caja sin nota se describe con el nombre de
+                      su categoría: no se repite. */}
+                  {gasto.category != null && (
+                    <>
+                      {" · "}
+                      <span data-testid="cash-expense-category">{gasto.category.name}</span>
+                    </>
+                  )}
+                  {gasto.description !== gasto.category?.name && (
+                    <>
+                      {" · "}
+                      {gasto.description}
+                    </>
+                  )}
                   <span className="block">
                     {t("pos.session.expenseBy", { name: gasto.createdBy.name })}
                   </span>

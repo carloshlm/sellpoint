@@ -1,26 +1,48 @@
 {
   "categories": {
-    "title": "Expense categories",
-    "intro": "Your business starts with 18 categories. Add your own or deactivate the ones you don't use: a deactivated category is no longer offered when recording expenses, but keeps its history.",
+    "title": "Categories",
+    "intro": "Your business starts with 18 categories. Add your own or deactivate the ones you don't use: a deactivated category is no longer offered when recording expenses, but keeps its history. Check “Can be paid from the drawer” on the ones your cashier can pay with cash from their shift.",
+    "introCashIn": "The reasons your cashier picks when cash goes into their drawer without a sale, such as “Customer payment.” Cash paid in raises the shift's expected cash and doesn't count toward your profit.",
+    "kindLabel": "Category type",
+    "kind": {
+      "expense": "For expenses",
+      "cash_in": "For cash paid in"
+    },
     "add": "New category",
     "createTitle": "New category",
     "editTitle": "Edit category",
     "empty": "There are no categories yet.",
+    "emptyCashIn": "You don't have any cash paid-in categories yet. Add the ones you use: your cashier picks them when recording cash paid in.",
     "columns": {
       "name": "Category",
-      "status": "Status"
+      "status": "Status",
+      "cashbox": "From the drawer"
     },
     "status": {
       "active": "Active",
       "inactive": "Inactive"
     },
+    "cashbox": {
+      "yes": "Yes",
+      "no": "No"
+    },
     "form": {
       "name": "Name",
-      "codeHint": "The code is generated from the name and does not change afterwards."
+      "codeHint": "The code is generated from the name and does not change afterwards.",
+      "cashboxEnabled": "Can be paid from the drawer",
+      "cashboxEnabledHint": "The cashier will be able to pay it with cash from their shift. It is recorded as an expense.",
+      "suggestions": "Suggestions"
+    },
+    "suggested": {
+      "customerPayment": "Customer payment",
+      "supplierRefund": "Supplier refund",
+      "loan": "Loan",
+      "recyclables": "Recyclables sale"
     },
     "delete": {
       "title": "Delete “{{name}}”",
       "body": "The category is deleted and cannot be recovered. If it already has expenses on record it cannot be deleted: deactivate it instead.",
+      "bodyCashIn": "The category is deleted and cannot be recovered. If cash paid in has already been recorded with it, it cannot be deleted: deactivate it instead.",
       "confirm": "Delete category",
       "done": "Category “{{name}}” deleted."
     }
