@@ -327,6 +327,16 @@ describe("Restaurante: personas de la cuenta y unir mesas (F9-RESTO-35 y 36)", (
         .set("Authorization", bearer(r.duena.token))
         .expect(200);
       expect(leida.body).toMatchObject({ status: "closed", joinedTables: [] });
+      // Lo que se cobró de cada renglón suma lo que cobró la cuenta a pagar.
+      const cerrada = leida.body as {
+        seats: { lines: { chargedTotal: string | null }[] }[];
+        checks: { total: string }[];
+      };
+      const cobrados = cerrada.seats.flatMap((s) => s.lines.map((l) => l.chargedTotal));
+      expect(cobrados.every((c) => c !== null)).toBe(true);
+      expect(cobrados.reduce((suma, c) => suma + Number(c), 0).toFixed(2)).toBe(
+        cerrada.checks[0]?.total,
+      );
       // La mesa 2 se abre como cualquier otra: el puntero viejo se limpia.
       await abrirCuenta(app, r.duena.token, m2, 2);
       expect(await puntero(r, m2)).toBeNull();

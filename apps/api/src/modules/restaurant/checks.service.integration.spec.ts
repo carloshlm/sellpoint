@@ -1,5 +1,6 @@
 import {
   entitlementsDePruebas,
+  impuestoPorOmision,
   negocioConSalon,
   type Producto,
   prismaDePruebas,
@@ -409,6 +410,94 @@ describe("ChecksService: pedir la cuenta (F9-RESTO-14)", () => {
       soltar();
       await candado;
     }
+  });
+
+  describe("lo cobrado de cada renglón", () => {
+    const cerrada = (salon: Salon, orderId: string) =>
+      prisma.withTenantContext(salon.tenantId, (tx) =>
+        tx.restaurantOrder.update({
+          where: { id: orderId },
+          data: { status: "closed", closedAt: new Date() },
+        }),
+      );
+
+    it("una cuenta cerrada de dos personas: cada renglón cobrado trae lo que se cobró de él, el de su cotización", async () => {
+      const salon = await negocioConSalon(prisma);
+      const menu = await menuDe(salon);
+      const cuenta = await abrir(salon, salon.mesas[0], 2);
+      await pedir(salon, cuenta.id, {
+        lines: [
+          { productId: menu.tacos.productId, quantity: 2, seat: 1 },
+          { productId: menu.agua.productId, quantity: 1, seat: 2 },
+          { serviceId: menu.descorche, quantity: 1, seat: 2 },
+        ],
+      });
+      const antes = await orders.get(salon.duena, TODAS, cuenta.id);
+      // Mientras no se cobra, no hay nada cobrado.
+      expect(antes.seats.flatMap((s) => s.lines.map((l) => l.chargedTotal))).toEqual([
+        null,
+        null,
+        null,
+      ]);
+
+      const dividida = await dividir(salon, cuenta.id, { mode: "by_seat" });
+      for (const c of dividida.checks) await cobrada(salon, c.quoteId);
+      await cerrada(salon, cuenta.id);
+
+      const despues = await orders.get(salon.duena, TODAS, cuenta.id);
+      expect(despues.status).toBe("closed");
+      expect(
+        despues.seats.map((s) => [
+          s.seat,
+          s.lines.map((l) => [l.description, l.state, l.estimatedTotal, l.chargedTotal]),
+        ]),
+      ).toEqual([
+        [1, [["Tacos — Pieza", "charged", null, "179.00"]]],
+        [
+          2,
+          [
+            ["Agua — Pieza", "charged", null, "35.00"],
+            ["Descorche", "charged", null, "150.00"],
+          ],
+        ],
+      ]);
+      // Es el renglón de la cotización, no un cálculo nuevo.
+      const cotizadas = (await cotizacionesDe(salon)).flatMap((q) => q.lines);
+      for (const l of despues.seats.flatMap((s) => s.lines)) {
+        expect(l.chargedTotal).toBe(
+          cotizadas.find((q) => q.sourceRef === l.id)?.lineTotal.toFixed(2),
+        );
+      }
+    });
+
+    it("con el impuesto aparte (Canadá), lo cobrado lleva el impuesto, como el estimado; lo pendiente o por cobrar no trae nada cobrado", async () => {
+      const salon = await negocioConSalon(prisma, { country: "CA", taxMode: "excluded" });
+      await impuestoPorOmision(prisma, salon, [{ code: "GST", name: "GST", rate: "5" }]);
+      const menu = await menuDe(salon);
+      const cuenta = await abrir(salon, salon.mesas[0], 2);
+      await pedir(salon, cuenta.id, {
+        lines: [
+          { productId: menu.agua.productId, quantity: 2, seat: 1 },
+          { productId: menu.agua.productId, quantity: 1, seat: 2 },
+        ],
+      });
+      const estimados = (await orders.get(salon.duena, TODAS, cuenta.id)).seats.map(
+        (s) => s.lines[0]?.estimatedTotal,
+      );
+      expect(estimados).toEqual(["73.50", "36.75"]);
+
+      const dividida = await dividir(salon, cuenta.id, { mode: "by_seat" });
+      const primera = dividida.checks.find((c) => c.checkNo === 1);
+      await cobrada(salon, primera?.quoteId ?? "");
+
+      const leida = await orders.get(salon.duena, TODAS, cuenta.id);
+      expect(leida.seats.map((s) => [s.seat, s.lines[0]?.state, s.lines[0]?.chargedTotal])).toEqual(
+        [
+          [1, "charged", "73.50"],
+          [2, "billing", null],
+        ],
+      );
+    });
   });
 
   describe("rehacer la división (F9-RESTO-15)", () => {

@@ -336,6 +336,15 @@ export interface RestaurantOrderLine {
   unitPrice: string | null;
   estimatedTotal: string | null;
   /**
+   * Lo que se COBRÓ de este renglón (decimal en texto), tomado del renglón de
+   * la cotización de su cuenta a pagar cobrada, con el impuesto según
+   * `taxMode`, igual que `estimatedTotal` (aparte: con el impuesto; incluido:
+   * ya lo trae). `null` si el renglón no está cobrado. No es
+   * `estimatedTotal`, que es lo que FALTA cobrar con los precios de hoy.
+   * Opcional para los datos de prueba del web; el API siempre lo manda.
+   */
+  chargedTotal?: string | null;
+  /**
    * F9-RESTO-11: con lo que hay hoy en la sucursal y lo comprometido en las
    * cuentas abiertas (en el orden en que se pidió), este renglón ya no
    * alcanzaría. Siempre `false` si el negocio vende sin existencias.

@@ -200,7 +200,20 @@ const SELECT_DETALLE = {
       quoteId: true,
       canceledAt: true,
       createdAt: true,
-      quote: { select: { folio: true, status: true, total: true, sale: { select: { id: true } } } },
+      quote: {
+        select: {
+          folio: true,
+          status: true,
+          total: true,
+          sale: { select: { id: true } },
+          // Lo cobrado de cada renglón: el renglón de la cotización que lo
+          // trajo (`source_ref`), en la misma lectura y no uno por uno.
+          lines: {
+            where: { sourceModule: "restaurant" },
+            select: { sourceRef: true, lineTotal: true },
+          },
+        },
+      },
     },
   },
 } as const satisfies Prisma.RestaurantOrderSelect;
@@ -255,6 +268,7 @@ function toDetail(
   estimado: EstimadoDeCuenta | undefined,
   cortos: ReadonlySet<string>,
 ): RestaurantOrderDetail {
+  const cotizado = cotizadoPorRenglon(fila);
   const renglones: RestaurantOrderLine[] = fila.lines.map((l) => {
     const state = lineState(l);
     const precio = estimado?.lines.get(l.id);
@@ -273,6 +287,8 @@ function toDetail(
       checkId: state === "billing" || state === "charged" ? l.checkId : null,
       unitPrice: precio?.unitPrice.toFixed(2) ?? null,
       estimatedTotal: precio?.lineTotal.toFixed(2) ?? null,
+      chargedTotal:
+        state === "charged" ? (cotizado.get(`${l.checkId}:${l.id}`)?.toFixed(2) ?? null) : null,
       stockShort: state !== "voided" && state !== "charged" && cortos.has(l.id),
       orderedAt: l.createdAt.toISOString(),
       orderedByName: shortName(l.creator),
@@ -320,6 +336,23 @@ function toDetail(
     estimatedTotal: (estimado?.total ?? new Prisma.Decimal(0)).toFixed(2),
     estimatedTaxTotal: (estimado?.taxTotal ?? new Prisma.Decimal(0)).toFixed(2),
   };
+}
+
+/**
+ * Los renglones de las cotizaciones de la cuenta, por `cuenta a pagar:renglón`:
+ * su `line_total`, con el impuesto como lo suma el estimado (aparte: con él;
+ * incluido: ya lo trae). El detalle lo pone como lo COBRADO solo en un
+ * renglón cobrado (su cotización `loaded`). La caja pudo cobrar otra cosa en
+ * la venta; esto es lo que la cuenta mandó a cobrar.
+ */
+function cotizadoPorRenglon(fila: FilaDetalle): Map<string, Prisma.Decimal> {
+  const cotizado = new Map<string, Prisma.Decimal>();
+  for (const c of fila.checks) {
+    for (const q of c.quote.lines) {
+      if (q.sourceRef !== null) cotizado.set(`${c.id}:${q.sourceRef}`, q.lineTotal);
+    }
+  }
+  return cotizado;
 }
 
 /** De la persona 1 en adelante y al final lo de compartir; solo las que tienen renglones. */
