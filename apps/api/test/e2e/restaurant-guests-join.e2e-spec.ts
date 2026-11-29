@@ -446,5 +446,81 @@ describe("Restaurante: personas de la cuenta y unir mesas (F9-RESTO-35 y 36)", (
         );
       }, 60_000);
     }
+
+    /**
+     * F9-RESTO-41 — desactivar (o borrar) la mesa B y unirla a la cuenta A
+     * llegan juntas. Otra transacción retiene la fila de la mesa: desactivar y
+     * borrar la toman ANTES de leer su ocupación, y unir revisa bajo ella que
+     * siga activa, así que el que llega segundo lee lo que dejó el primero. La
+     * mesa nunca queda unida e inactiva. Para borrar, B ya tuvo una cuenta (la
+     * canceló): con historial, borrar la desactiva.
+     */
+    const contraUnir = [
+      { accion: "desactivar", primero: "unir", unir: 200, otra: 409 },
+      { accion: "desactivar", primero: "desactivar", unir: 422, otra: 200 },
+      { accion: "borrar", primero: "unir", unir: 200, otra: 409 },
+      { accion: "borrar", primero: "borrar", unir: 422, otra: 200 },
+    ] as const;
+    for (const caso of contraUnir) {
+      const codigo =
+        caso.primero === "unir" ? "restaurant.table_occupied" : "restaurant.table_inactive";
+      it(`${caso.accion} la mesa B contra unirla a A, con ${caso.primero} primero: el otro recibe ${caso.primero === "unir" ? caso.otra : caso.unir} ${codigo}`, async () => {
+        const r = await restaurante(`resto-join-${caso.accion}-${caso.primero}`);
+        const ta = await crearMesa(app, r.duena.token, r.almacen, "Mesa 1");
+        const tb = await crearMesa(app, r.duena.token, r.almacen, "Mesa 2");
+        if (caso.accion === "borrar") {
+          const vieja = await abrirCuenta(app, r.duena.token, tb, 1);
+          await http()
+            .post(`/restaurant/orders/${vieja}/cancel`)
+            .set("Authorization", bearer(r.duena.token))
+            .send({ reason: "se fueron sin pedir" })
+            .expect(200);
+        }
+        const a = await abrirCuenta(app, r.duena.token, ta, 2);
+
+        const candado = await retenerCandado(
+          prisma,
+          r.duena.tenantId,
+          (tx) => tx.$queryRaw`SELECT id FROM restaurant_tables WHERE id = ${tb}::uuid FOR UPDATE`,
+        );
+        const pedirUnir = () => unir(r.duena.token, a, tb).then((res) => res);
+        const pedirOtra = () =>
+          (caso.accion === "desactivar"
+            ? http()
+                .patch(`/restaurant/tables/${tb}`)
+                .set("Authorization", bearer(r.duena.token))
+                .send({ isActive: false })
+            : http().delete(`/restaurant/tables/${tb}`).set("Authorization", bearer(r.duena.token))
+          ).then((res) => res);
+        const primera = caso.primero === "unir" ? pedirUnir() : pedirOtra();
+        await esperarEnFila(prisma, candado.pid, 1);
+        const segunda = caso.primero === "unir" ? pedirOtra() : pedirUnir();
+        await esperarEnFila(prisma, candado.pid, 2);
+        await candado.soltar();
+        const [p, s2] = await conPlazo(
+          Promise.all([primera, segunda]),
+          15_000,
+          `${caso.accion} y unir`,
+        );
+        const [ru, ro] = caso.primero === "unir" ? [p, s2] : [s2, p];
+
+        expect({ unir: ru.status, otra: ro.status }).toEqual({ unir: caso.unir, otra: caso.otra });
+        expect((caso.primero === "unir" ? ro : ru).body).toMatchObject({ code: codigo });
+        if (caso.accion === "borrar" && caso.primero === "borrar") {
+          expect(ro.body).toMatchObject({ outcome: "deactivated" });
+        }
+        const mesa = await prisma.withTenantContext(r.duena.tenantId, (tx) =>
+          tx.restaurantTable.findUniqueOrThrow({
+            where: { id: tb },
+            select: { isActive: true, joinedToOrderId: true },
+          }),
+        );
+        expect(mesa).toEqual(
+          caso.primero === "unir"
+            ? { isActive: true, joinedToOrderId: a }
+            : { isActive: false, joinedToOrderId: null },
+        );
+      }, 60_000);
+    }
   });
 });

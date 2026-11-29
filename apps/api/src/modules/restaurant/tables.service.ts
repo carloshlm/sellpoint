@@ -26,6 +26,7 @@ import type {
   ListTablesQuery,
   UpdateTableDto,
 } from "./dto/tables.dto";
+import { bloquearMesa } from "./table-lock";
 import { type TableOccupancy, TableOccupancyService } from "./table-occupancy.service";
 
 /** Las columnas que devuelve una mesa: nada de auditoría ni de tenant. */
@@ -187,8 +188,19 @@ export class TablesService {
   ): Promise<RestaurantTable> {
     return this.prisma.withTenantContext(user.tenantId, async (tx) => {
       const antes = await this.buscar(tx, user, scope, id);
+      const desactiva = dto.isActive === false && antes.isActive;
+      // F9-RESTO-41: desactivar toma la mesa ANTES de leer su ocupación, como
+      // abrir y unir. Sin el candado, unirla a una cuenta entre la lectura y
+      // el UPDATE la dejaba unida e inactiva; con él, quien llega segundo lee
+      // lo que dejó el primero (unir revisa bajo el mismo candado que siga
+      // activa). Solo la mesa (la regla de candados: nadie que tenga una mesa
+      // espera por una cuenta); la ocupación se lee después, sin candado.
+      // Renombrar o cambiar los lugares no toma nada.
+      if (desactiva) {
+        await bloquearMesa(tx, user.tenantId, id);
+      }
       const ocupacion = (await this.occupancy.occupancyOf(tx, user.tenantId, [id])).get(id);
-      if (dto.isActive === false && antes.isActive && ocupacion !== undefined) {
+      if (desactiva && ocupacion !== undefined) {
         throw new ConflictException({ message: "restaurant.table_occupied" });
       }
       const despues = await conNombreUnico(() =>
@@ -206,6 +218,8 @@ export class TablesService {
   async remove(user: AuthUser, scope: UserScope, id: string): Promise<RestaurantTableRemoval> {
     return this.prisma.withTenantContext(user.tenantId, async (tx) => {
       await this.buscar(tx, user, scope, id);
+      // F9-RESTO-41: la mesa primero, la ocupación después (ver `update`).
+      await bloquearMesa(tx, user.tenantId, id);
       const ocupacion = await this.occupancy.occupancyOf(tx, user.tenantId, [id]);
       if (ocupacion.has(id)) {
         throw new ConflictException({ message: "restaurant.table_occupied" });
