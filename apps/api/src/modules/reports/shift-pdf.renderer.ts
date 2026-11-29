@@ -94,6 +94,9 @@ export interface PdfShiftCloseInput {
  * una entrada con motivo del catálogo dice el nombre de su categoría en lugar
  * de «Otro». Un turno sin gastos ni categorías imprime lo mismo que antes.
  *
+ * F10-CASHREASON-09: la etiqueta del motivo es por tipo: la caja fuerte y el
+ * dueño dicen lo contrario en una entrada que en un retiro.
+ *
  * Importes sin símbolo y «Moneda: …» al pie, como los demás papeles.
  */
 export function buildShiftCloseDefinition(input: PdfShiftCloseInput, t: Translate) {
@@ -292,7 +295,9 @@ export function buildShiftCloseDefinition(input: PdfShiftCloseInput, t: Translat
                       { text: cuando(movimiento.createdAt), ...marca },
                       { text: k(`movementType.${movimiento.type}`), ...marca },
                       {
-                        text: movimiento.category ?? k(`movementReason.${movimiento.reason}`),
+                        text:
+                          movimiento.category ??
+                          k(`movementReason.${movimiento.type}.${movimiento.reason}`),
                         ...marca,
                       },
                       { text: movimiento.note ?? "", ...marca },

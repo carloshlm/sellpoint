@@ -140,11 +140,18 @@
       "out": "Retiro"
     },
     "movementReason": {
-      "change_fund": "Fondo para cambio",
-      "safe": "A la caja fuerte",
-      "bank_deposit": "Depósito al banco",
-      "owner": "Retiro del dueño",
-      "other": "Otro"
+      "in": {
+        "change_fund": "Fondo para cambio",
+        "safe": "De la caja fuerte",
+        "owner": "Aportación del dueño",
+        "other": "Otro"
+      },
+      "out": {
+        "safe": "A la caja fuerte",
+        "bank_deposit": "Depósito al banco",
+        "owner": "Retiro del dueño",
+        "other": "Otro"
+      }
     },
     "movementCanceled": "Anulado",
     "noCode": "Sin código",

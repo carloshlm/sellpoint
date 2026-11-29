@@ -349,8 +349,17 @@ describe("Entradas y retiros de efectivo (F10-CASHMOV-02)", () => {
     const cajero = await cajeroNuevo("cashmov-dto");
     await abrir(cajero).expect(201);
 
-    const cruzado = await registrar(cajero, { type: "in", reason: "safe", amount: 10 }).expect(400);
+    const cruzado = await registrar(cajero, {
+      type: "in",
+      reason: "bank_deposit",
+      amount: 10,
+    }).expect(400);
     expect(mensaje(cruzado)).toBe("Ese motivo no corresponde al tipo de movimiento.");
+    // F10-CASHREASON-09: la caja fuerte y el dueño ya no son cruzados en una entrada.
+    for (const reason of ["safe", "owner"]) {
+      const espejo = await registrar(cajero, { type: "in", reason, amount: 10 }).expect(201);
+      expect(espejo.body).toMatchObject({ type: "in", reason, category: null });
+    }
     const sinNota = await registrar(cajero, { type: "out", reason: "other", amount: 10 }).expect(
       400,
     );

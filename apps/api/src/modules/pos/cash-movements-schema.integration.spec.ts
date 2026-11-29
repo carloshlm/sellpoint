@@ -12,9 +12,9 @@ type Movimiento = Prisma.CashMovementUncheckedCreateInput;
  *
  * Lo que fija la BASE por su cuenta, aunque el service se equivoque:
  *  - el importe es positivo (el tipo dice la dirección, no el signo);
- *  - el motivo corresponde al tipo: «Fondo para cambio» solo entra; «A la caja
- *    fuerte», «Depósito al banco» y «Retiro del dueño» solo salen; «Otro», los
- *    dos;
+ *  - el motivo corresponde al tipo: «Fondo para cambio» solo entra;
+ *    «Depósito al banco» solo sale; la caja fuerte, el dueño y «Otro», los dos
+ *    (F10-CASHREASON-09: la entrada gana los espejos de los traslados);
  *  - «Otro» exige una nota que no esté en blanco;
  *  - un movimiento anulado tiene quién, cuándo y por qué, y uno activo no
  *    tiene ninguno de los tres;
@@ -122,6 +122,9 @@ describe("modelo de datos de las entradas y retiros de efectivo (F10-CASHMOV-01)
 
     it.each([
       ["in", "change_fund", null],
+      // F10-CASHREASON-09: los espejos de los traslados.
+      ["in", "safe", null],
+      ["in", "owner", null],
       ["in", "other", "Cambio que trajo el dueño"],
       ["out", "safe", null],
       ["out", "bank_deposit", null],
@@ -156,9 +159,7 @@ describe("modelo de datos de las entradas y retiros de efectivo (F10-CASHMOV-01)
 
   describe("el motivo corresponde al tipo", () => {
     it.each([
-      ["in", "safe"],
       ["in", "bank_deposit"],
-      ["in", "owner"],
       ["out", "change_fund"],
     ] as const)("%s con motivo %s rebota", async (type, reason) => {
       await expect(crear({ type, reason })).rejects.toThrow(/cash_movements_reason_matches_type/);

@@ -16,16 +16,18 @@ export const CASH_MOVEMENT_REASONS = [
 export type CashMovementReasonCode = (typeof CASH_MOVEMENT_REASONS)[number];
 
 /**
- * Qué motivo va con qué tipo. «Fondo para cambio» solo entra; «A la caja
- * fuerte», «Depósito al banco» y «Retiro del dueño» solo salen; «Otro», los
- * dos. La base tiene el mismo CHECK (`cash_movements_reason_matches_type`):
- * esto es para responder 400 con un mensaje en vez de un 500.
+ * Qué motivo va con qué tipo. «Fondo para cambio» solo entra; «Depósito al
+ * banco» solo sale; la caja fuerte, el dueño y «Otro», los dos: F10-CASHREASON-09
+ * le dio a la entrada los espejos de los traslados («De la caja fuerte»,
+ * «Aportación del dueño»). La etiqueta es por tipo. La base tiene el mismo
+ * CHECK (`cash_movements_reason_matches_type`): esto es para responder 400 con
+ * un mensaje en vez de un 500.
  */
 export const CASH_MOVEMENT_REASONS_BY_TYPE: Record<
   CashMovementTypeCode,
   readonly CashMovementReasonCode[]
 > = {
-  in: ["change_fund", "other"],
+  in: ["change_fund", "safe", "owner", "other"],
   out: ["safe", "bank_deposit", "owner", "other"],
 };
 

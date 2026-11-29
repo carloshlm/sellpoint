@@ -13,6 +13,9 @@ describe("createCashMovementSchema (F10-CASHMOV-02)", () => {
   it("acepta una entrada y un retiro con cada motivo que les corresponde", () => {
     for (const [type, reason] of [
       ["in", "change_fund"],
+      // F10-CASHREASON-09: los espejos de los traslados.
+      ["in", "safe"],
+      ["in", "owner"],
       ["out", "safe"],
       ["out", "bank_deposit"],
       ["out", "owner"],
@@ -29,9 +32,7 @@ describe("createCashMovementSchema (F10-CASHMOV-02)", () => {
 
   it("un motivo que no corresponde al tipo rebota con su clave", () => {
     for (const [type, reason] of [
-      ["in", "safe"],
       ["in", "bank_deposit"],
-      ["in", "owner"],
       ["out", "change_fund"],
     ]) {
       expect(issues({ type, reason, amount: 100 })).toContain("pos.cash_movement_reason_invalid");

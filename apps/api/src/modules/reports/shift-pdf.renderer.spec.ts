@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { CASH_MOVEMENT_REASONS_BY_TYPE } from "../pos/dto/cash-movement.dto";
 import { buildShiftCloseDefinition, type PdfShiftCloseInput } from "./shift-pdf.renderer";
 
 /**
@@ -378,6 +379,67 @@ describe("el PDF del cierre de turno", () => {
       expect(lista).toContain('"text":"Abono de un cliente"');
       expect(lista).not.toContain('"text":"Otro"');
     });
+
+    /**
+     * F10-CASHREASON-09 — las etiquetas son por tipo: la caja fuerte y el dueño
+     * dicen lo contrario en una entrada («De la caja fuerte», «Aportación del
+     * dueño») que en un retiro, que no cambia.
+     */
+    it("una entrada de la caja fuerte o del dueño dice su espejo; el retiro no cambia (F10-CASHREASON-09)", () => {
+      const definicion = buildShiftCloseDefinition(
+        {
+          ...conMovimientos,
+          movements: [
+            ...(conMovimientos.movements ?? []),
+            {
+              createdAt: new Date("2026-10-30T23:50:00.000Z"),
+              type: "in",
+              reason: "safe",
+              amount: "1000",
+              createdBy: "Luis Caja",
+              note: null,
+              status: "active",
+              authorized: false,
+            },
+            {
+              createdAt: new Date("2026-10-30T23:55:00.000Z"),
+              type: "in",
+              reason: "owner",
+              amount: "500",
+              createdBy: "Luis Caja",
+              note: null,
+              status: "active",
+              authorized: false,
+            },
+          ],
+        },
+        t,
+      );
+      const lista = JSON.stringify(definicion.content).split("Entradas y retiros de efectivo")[1];
+      for (const pedazo of [
+        "De la caja fuerte",
+        "Aportación del dueño",
+        "A la caja fuerte",
+        "Retiro del dueño",
+      ]) {
+        expect(lista).toContain(`"text":"${pedazo}"`);
+      }
+    });
+
+    it.each(["es", "en"])(
+      "%s: cada motivo de cada tipo tiene su etiqueta en el papel (F10-CASHREASON-09)",
+      (locale) => {
+        const pdf = JSON.parse(
+          readFileSync(join(__dirname, `../../i18n/${locale}/pdf.json`), "utf8"),
+        ) as { shiftClose: { movementReason: Record<string, Record<string, unknown>> } };
+        const faltan = Object.entries(CASH_MOVEMENT_REASONS_BY_TYPE).flatMap(([tipo, motivos]) =>
+          motivos.filter(
+            (motivo) => typeof pdf.shiftClose.movementReason[tipo]?.[motivo] !== "string",
+          ),
+        );
+        expect({ locale, faltan }).toEqual({ locale, faltan: [] });
+      },
+    );
 
     it("el anulado va tachado; la entrada nunca dice «Sin código» (no lo pide)", () => {
       const definicion = buildShiftCloseDefinition(conMovimientos, t);
