@@ -120,6 +120,7 @@
     "unavailable": "No longer sold from this store",
     "cartLocked": "The cart already holds {{folio}}, which is charged as is: charge it or release it first.",
     "chargeAsIsWhole": "{{folio}} is charged as is: it loads whole, into an empty cart.",
+    "chargeAsIsIncomplete": "{{folio}} is charged as is and can't be loaded whole: fix it where it came from.",
     "warehouse": "Store",
     "warehouseEmpty": "You have no store to quote from. Ask an administrator to give you access to one.",
     "warehouseHint": "Prices and availability are calculated from this store. Quoting needs no open shift."

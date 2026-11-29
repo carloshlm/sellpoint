@@ -120,6 +120,7 @@
     "unavailable": "Ya no se vende desde esta sucursal",
     "cartLocked": "El carrito ya tiene {{folio}}, que se cobra tal cual: cóbrala o suéltala primero.",
     "chargeAsIsWhole": "{{folio}} se cobra tal cual: se carga completa y en un carrito vacío.",
+    "chargeAsIsIncomplete": "{{folio}} se cobra tal cual y no se puede cargar completa: corrígela en su origen.",
     "warehouse": "Sucursal",
     "warehouseEmpty": "No tienes una sucursal donde cotizar. Pídele a un administrador que te dé acceso a una.",
     "warehouseHint": "Los precios y la disponibilidad se calculan desde esta sucursal. Cotizar no necesita un turno abierto."

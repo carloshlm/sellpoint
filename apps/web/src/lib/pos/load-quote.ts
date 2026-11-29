@@ -25,13 +25,18 @@ export function loadsCompletely(quote: QuoteForSale): boolean {
 }
 
 /** Por qué una cotización no se puede volcar al carrito (F9-RESTO-40). */
-export type QuoteLoadBlock = "cartLocked" | "asIsNeedsWhole";
+export type QuoteLoadBlock = "cartLocked" | "asIsNeedsWhole" | "asIsIncomplete";
 
 /**
  * F9-RESTO-40 — por qué la cotización no se puede volcar ahora, o `null` si
  * sí. Un carrito atado a una cotización tal cual no recibe otra encima
  * (`cartLocked`); y una cotización tal cual solo entra completa y a un carrito
- * vacío (`asIsNeedsWhole`): mezclada o a medias, el cobro la rechazaría.
+ * vacío: mezclada o a medias, el cobro la rechazaría.
+ *
+ * Los dos casos de la tal cual se dicen distinto: con el carrito ocupado
+ * (`asIsNeedsWhole`), pedir «completa y en un carrito vacío» es lo que hay que
+ * hacer; con el carrito YA vacío y un renglón que no se carga
+ * (`asIsIncomplete`), la caja no puede arreglarlo y se corrige en su origen.
  */
 export function quoteLoadBlock(
   quote: QuoteForSale,
@@ -40,11 +45,14 @@ export function quoteLoadBlock(
   if (carrito.chargeAsIs) {
     return "cartLocked";
   }
-  if (
-    quote.chargeAsIs === true &&
-    (carrito.lines.length > 0 || loadableLines(quote).length < quote.lines.length)
-  ) {
+  if (quote.chargeAsIs !== true) {
+    return null;
+  }
+  if (carrito.lines.length > 0) {
     return "asIsNeedsWhole";
+  }
+  if (loadableLines(quote).length < quote.lines.length) {
+    return "asIsIncomplete";
   }
   return null;
 }

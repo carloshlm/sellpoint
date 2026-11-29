@@ -189,7 +189,9 @@ export function QuoteLoadPanel({ folio, onClose, direct = false, onLoaded }: Quo
         >
           {bloqueo === "cartLocked"
             ? t("pos.quote.cartLocked", { folio: folioDelCarrito ?? "" })
-            : t("pos.quote.chargeAsIsWhole", { folio: data.folio })}
+            : bloqueo === "asIsIncomplete"
+              ? t("pos.quote.chargeAsIsIncomplete", { folio: data.folio })
+              : t("pos.quote.chargeAsIsWhole", { folio: data.folio })}
         </p>
       )}
 
