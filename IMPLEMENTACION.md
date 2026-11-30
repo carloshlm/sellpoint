@@ -6572,6 +6572,17 @@ Pago tardío: `periodStart = servicePeriodEnd ?? paidAt` — no se regalan días
 
 **Pospuestos con nombre:** corregir la marca de movimientos ya registrados · un reporte de «otros ingresos» por categoría · un aviso si una categoría propia con nombre de traslado se marca.
 
+#### Bloque 5 — La leyenda de «Motivo» dice qué le pasa a la utilidad, y el sandbox no espera los checks (2026-11-30)
+
+> Carlos (2026-11-30): «me recomiendas poner una leyenda cuando seleccione algun elemento de Retiro o Entrada de Efectivo que diga, este motivo afecta la útilidad o no afecta a la utilidad […] Que me recomiendas para que sea entendible para los que registran esto?». Su ejemplo, «Queda registrado como gasto. No afecta a la utilidad», era falso (un gasto SÍ baja la utilidad); la recomendación, aprobada con sus textos: una línea por motivo que dice qué es y qué le pasa a la utilidad, en palabras de caja (sin «egreso» ni «ingreso», que se quedan en Categorías y el Panel; sin «gasto» para un retiro marcado, que no aparece en Gastos). Afina la decisión 6 del bloque 4: el cajero no ve números de utilidad, pero sí la leyenda. Y: «podemos saltarnos en la subida a Sandbox algun proceso como check, link, test and build? […] cuando ya haya probado podemos hacer esas pruebas cuando se suba a producción».
+
+- [x] **F10-CASHCAT-09** — La leyenda de «Motivo»
+  - **Salida:** `GET /expenses/cashbox/categories` lleva `affectsProfit` en cada motivo (aditivo; en uno de gasto, `false`). El diálogo (`leyendaDelMotivo`): un gasto «Queda registrado como gasto: baja la utilidad.»; un retiro «Solo saca efectivo del cajón: no cambia la utilidad.» o, marcado, «No queda como gasto, pero baja la utilidad.»; una entrada «Solo mete efectivo al cajón: no cambia la utilidad.» o, marcada, «No es una venta, pero sube la utilidad.». La lista fija (sin el módulo de Gastos) no lleva leyenda. Inglés equivalente. Manual: capítulos 5 (tabla de las cinco leyendas), 10 y 27.
+  - **Verificar:** rojo observado en 2 e2e (la forma de la lista de la caja) y 5 pruebas del diálogo; luego 44 e2e, 21 de integración, 76 del diálogo e i18n, `tsc -b`, manual 78.
+
+- [x] **F10-CASHCAT-10** — ⚠️ El despliegue a sandbox no espera los checks
+  - **Salida:** en `.github/workflows/deploy-sandbox.yml`, `build-push` ya no tiene `needs: checks`: los checks corren en paralelo y no frenan el sandbox (~8 min en lugar de ~24); si fallan, la corrida queda en rojo. `deploy.yml` (producción) no cambia: ahí los checks siguen siendo obligatorios. Riesgo: item 5 (CI), con verificador independiente.
+
 ### Módulo F10-PEND — Los siete pendientes de F10-CASHMOV y F10-KPI (hecho el 2026-11-23)
 
 > Carlos (2026-11-23): «corrige los siete y sube a producción sin preguntarme». Son los cuatro avisos del verificador de F10-CASHMOV y los tres pendientes que dejó F10-KPI. Seguimiento en `odd/tasks/f10-pendientes.md` (fuera de git).
