@@ -827,7 +827,7 @@ describe("con el módulo de Gastos, el motivo es el catálogo (F10-CASHREASON-08
     expect(within(dialogo).queryByText("Un pago queda registrado como gasto.")).toBeNull();
   });
 
-  it("en inglés los grupos son «Withdrawal categories», «Your expenses» y «Entry categories»", async () => {
+  it("en inglés los grupos son «Paid-out categories», «Your expenses» y «Paid-in categories», como «Paid in» y «Paid out»", async () => {
     const i18n = createI18n();
     await i18n.changeLanguage("en");
     const user = montar(<SessionBar session={TURNO} />, CODIGO_CONFIGURADO, CON_GASTOS, i18n);
@@ -841,11 +841,11 @@ describe("con el módulo de Gastos, el motivo es el catálogo (F10-CASHREASON-08
         (grupo) => grupo.label,
       );
 
-    expect(gruposEn()).toEqual(["Withdrawal categories", "Your expenses"]);
+    expect(gruposEn()).toEqual(["Paid-out categories", "Your expenses"]);
     expect(within(dialogo).getByText("A payment is recorded as an expense.")).toBeInTheDocument();
 
     await user.click(within(dialogo).getByRole("button", { name: "Paid in" }));
-    expect(gruposEn()).toEqual(["Entry categories"]);
+    expect(gruposEn()).toEqual(["Paid-in categories"]);
   });
 
   it("si el catálogo no llega, lo dice y no ofrece la lista fija", async () => {
