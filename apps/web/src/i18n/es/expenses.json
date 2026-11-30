@@ -2,17 +2,20 @@
   "categories": {
     "title": "Categorías",
     "intro": "Tu negocio nace con 18 categorías. Agrega las tuyas o desactiva las que no uses: una categoría desactivada deja de ofrecerse al registrar gastos, pero conserva su historial. Marca «Se puede pagar desde la caja» en las que tu cajero puede pagar con el efectivo de su turno.",
-    "introCashIn": "Los motivos con que tu cajero registra el efectivo que entra a su cajón sin una venta, por ejemplo «Abono de un cliente». Una entrada sube el efectivo esperado del turno y no cuenta en la utilidad.",
+    "introCashIn": "Los motivos con que tu cajero registra el efectivo que entra a su cajón sin una venta, por ejemplo «Abono de un cliente». Tu cajero solo ve los que tienen «Desde la caja». Una entrada sube el efectivo esperado del turno y no cuenta en la utilidad.",
+    "introCashOut": "Los motivos con que tu cajero saca efectivo de su cajón sin que sea un gasto: lo lleva a la caja fuerte o al banco, o se lo lleva el dueño. Tu cajero solo ve los que tienen «Desde la caja». Un retiro baja el efectivo esperado del turno y no cuenta en la utilidad. Los pagos desde la caja, como la nómina, se marcan en «De gastos».",
     "kindLabel": "Clase de categoría",
     "kind": {
       "expense": "De gastos",
-      "cash_in": "De entradas de efectivo"
+      "cash_in": "De entradas de efectivo",
+      "cash_out": "De retiros de efectivo"
     },
     "add": "Nueva categoría",
     "createTitle": "Nueva categoría",
     "editTitle": "Editar categoría",
     "empty": "Todavía no hay categorías.",
     "emptyCashIn": "Todavía no tienes categorías de entrada. Da de alta las que uses: tu cajero las elige al registrar una entrada de efectivo.",
+    "emptyCashOut": "Todavía no tienes categorías de retiro. Da de alta las que uses: tu cajero las elige al registrar un retiro de efectivo.",
     "columns": {
       "name": "Categoría",
       "status": "Estado",
@@ -31,6 +34,8 @@
       "codeHint": "El código se genera a partir del nombre y no cambia después.",
       "cashboxEnabled": "Se puede pagar desde la caja",
       "cashboxEnabledHint": "El cajero podrá pagarla con efectivo de su turno. Queda registrada como gasto.",
+      "cashboxUsable": "Se puede usar desde la caja",
+      "cashboxUsableHint": "Tu cajero solo ve las que tienen esta marca.",
       "suggestions": "Sugerencias"
     },
     "suggested": {
@@ -43,6 +48,7 @@
       "title": "Eliminar «{{name}}»",
       "body": "La categoría se borra y no se puede recuperar. Si ya tiene gastos registrados no podrá borrarse: en ese caso desactívala.",
       "bodyCashIn": "La categoría se borra y no se puede recuperar. Si ya se registraron entradas de efectivo con ella no podrá borrarse: en ese caso desactívala.",
+      "bodyCashOut": "La categoría se borra y no se puede recuperar. Si ya se registraron retiros de efectivo con ella no podrá borrarse: en ese caso desactívala.",
       "confirm": "Eliminar categoría",
       "done": "Se eliminó la categoría «{{name}}»."
     }

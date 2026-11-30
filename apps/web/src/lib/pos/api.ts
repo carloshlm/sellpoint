@@ -163,9 +163,10 @@ export interface CashMovement {
   canceledBy: { id: string; name: string } | null;
   cancelReason: string | null;
   /**
-   * F10-CASHREASON-05 — la categoría de una entrada «del catálogo» (clase
-   * entrada de efectivo de GASTOS › Categorías); su nombre se muestra en lugar
-   * de «Otro». Opcional: un API anterior no la manda.
+   * F10-CASHREASON-05 y F10-CASHCAT — la categoría de GASTOS › Categorías con
+   * que se registró el movimiento (clase entrada o retiro de efectivo); su
+   * nombre se muestra en lugar de la etiqueta del motivo fijo. Opcional: un API
+   * anterior no la manda.
    */
   category?: { id: string; name: string } | null;
 }

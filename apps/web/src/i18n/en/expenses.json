@@ -2,17 +2,20 @@
   "categories": {
     "title": "Categories",
     "intro": "Your business starts with 18 categories. Add your own or deactivate the ones you don't use: a deactivated category is no longer offered when recording expenses, but keeps its history. Check “Can be paid from the drawer” on the ones your cashier can pay with cash from their shift.",
-    "introCashIn": "The reasons your cashier picks when cash goes into their drawer without a sale, such as “Customer payment.” Cash paid in raises the shift's expected cash and doesn't count toward your profit.",
+    "introCashIn": "The reasons your cashier picks when cash goes into their drawer without a sale, such as “Customer payment.” Your cashier only sees the ones marked “From the drawer.” Cash paid in raises the shift's expected cash and doesn't count toward your profit.",
+    "introCashOut": "The reasons your cashier picks when taking cash out of their drawer without it being an expense: it goes to the safe or the bank, or the owner takes it. Your cashier only sees the ones marked “From the drawer.” Cash paid out lowers the shift's expected cash and doesn't count toward your profit. Payments from the drawer, such as payroll, are marked under “For expenses.”",
     "kindLabel": "Category type",
     "kind": {
       "expense": "For expenses",
-      "cash_in": "For cash paid in"
+      "cash_in": "For cash paid in",
+      "cash_out": "For cash paid out"
     },
     "add": "New category",
     "createTitle": "New category",
     "editTitle": "Edit category",
     "empty": "There are no categories yet.",
     "emptyCashIn": "You don't have any cash paid-in categories yet. Add the ones you use: your cashier picks them when recording cash paid in.",
+    "emptyCashOut": "You don't have any cash paid-out categories yet. Add the ones you use: your cashier picks them when recording cash paid out.",
     "columns": {
       "name": "Category",
       "status": "Status",
@@ -31,6 +34,8 @@
       "codeHint": "The code is generated from the name and does not change afterwards.",
       "cashboxEnabled": "Can be paid from the drawer",
       "cashboxEnabledHint": "The cashier will be able to pay it with cash from their shift. It is recorded as an expense.",
+      "cashboxUsable": "Can be used from the drawer",
+      "cashboxUsableHint": "Your cashier only sees the ones with this checked.",
       "suggestions": "Suggestions"
     },
     "suggested": {
@@ -43,6 +48,7 @@
       "title": "Delete “{{name}}”",
       "body": "The category is deleted and cannot be recovered. If it already has expenses on record it cannot be deleted: deactivate it instead.",
       "bodyCashIn": "The category is deleted and cannot be recovered. If cash paid in has already been recorded with it, it cannot be deleted: deactivate it instead.",
+      "bodyCashOut": "The category is deleted and cannot be recovered. If cash paid out has already been recorded with it, it cannot be deleted: deactivate it instead.",
       "confirm": "Delete category",
       "done": "Category “{{name}}” deleted."
     }

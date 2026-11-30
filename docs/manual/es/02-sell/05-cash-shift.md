@@ -69,28 +69,32 @@ sobrante tuyo. Regístralo en el momento:
    ejemplo la encargada que se lleva el dinero.
 6. Presiona **Registrar retiro** o **Registrar entrada**.
 
-Si tu negocio usa **Gastos** (desde el plan Basic), el **Motivo** también trae
-las categorías que da de alta quien lo administra (capítulo 27):
+Si tu negocio usa **Gastos** (desde el plan Basic), el **Motivo** trae solo las
+categorías que quien lo administra dejó activas y marcadas **Desde la caja** en
+**Gastos › Categorías** (capítulo 27). Tu negocio empieza con los mismos motivos
+de arriba; quien lo administra puede agregar los suyos o quitarte los que no
+uses:
 
-- En un **Retiro**, los motivos de siempre van en **Traslados** y, abajo, en
+- En un **Retiro**, los motivos de retiro van en **Traslados** y, abajo, en
   **Pagos**, las cosas que puedes pagar con el efectivo de tu cajón, por ejemplo
   **Hielo**. Un pago queda registrado como gasto y su botón dice **Registrar
   pago** (capítulo 10).
-- En una **Entrada**, abajo de los motivos de siempre va **De tu catálogo**, por
-  ejemplo **Abono de un cliente**. Con una categoría, la nota es opcional, y la
-  entrada sigue sin pedir código.
+- En una **Entrada**, los motivos de entrada, por ejemplo **Fondo para cambio**
+  o **Abono de un cliente**. La entrada sigue sin pedir código.
+- Con **Otro**, la nota sigue siendo obligatoria; con los demás, es opcional.
 
-Si tu negocio no tiene categorías para la caja, el motivo trae solo los de
-siempre.
+Si el tipo que elegiste no tiene ningún motivo, el diálogo dice «No hay motivos
+disponibles en la caja. Pídele al administrador que los active en Gastos ›
+Categorías.» y no te deja registrar.
 
 ![Luis registra un retiro de $500 a la caja fuerte, con el código de la encargada](screen:cash-movement)
 
 Abajo, en **Movimientos del turno**, ves lo que se registró en tu turno, del más
 nuevo al más viejo: el tipo, el motivo, el importe con su signo, la nota, la
-hora y quién lo registró. Una entrada con una categoría dice el nombre de la
-categoría, y un pago se ve como **Pago**, con su categoría, su importe y su
-folio, por ejemplo «Pago · Hielo · −$80.00». Cuando terminas, presiona
-**Cerrar**.
+hora y quién lo registró. Una entrada o un retiro con una categoría dice el
+nombre de la categoría, y un pago se ve como **Pago**, con su categoría, su
+importe y su folio, por ejemplo «Pago · Hielo · −$80.00». Cuando terminas,
+presiona **Cerrar**.
 
 - **El código.** Es el mismo de los descuentos y comparte su límite: después de
   cinco códigos equivocados, los descuentos y los retiros se te bloquean 15

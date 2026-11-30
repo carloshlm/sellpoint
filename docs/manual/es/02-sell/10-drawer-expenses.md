@@ -34,8 +34,8 @@ tú, sin salir de la venta:
 
 1. En la barra de arriba de la pantalla de venta, presiona **Efectivo**.
 2. Elige **Retiro**.
-3. En **Motivo**, abajo de **Traslados**, elige en **Pagos** lo que pagaste, por
-   ejemplo **Hielo**. Debajo dice: «Un pago queda registrado como gasto.».
+3. En **Motivo**, en el grupo **Pagos**, elige lo que pagaste, por ejemplo
+   **Hielo**. Debajo dice: «Un pago queda registrado como gasto.».
 4. Escribe el **Importe** que salió del cajón y, si quieres, una **Nota
    (opcional)**, por ejemplo «Dos bolsas de 5 kg». Sin nota, el gasto se describe
    con el nombre de la categoría.

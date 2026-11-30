@@ -39,8 +39,32 @@ export const Route = createFileRoute("/expenses/categories")({
   component: ExpenseCategoriesPage,
 });
 
-/** Las dos clases, en el orden de sus pestañas: abre en las de gasto. */
-const KINDS: readonly ExpenseCategoryKind[] = ["expense", "cash_in"];
+/** Las tres clases, en el orden de sus pestañas: abre en las de gasto. */
+const KINDS: readonly ExpenseCategoryKind[] = ["expense", "cash_in", "cash_out"];
+
+/**
+ * Los textos que cambian con la clase: la explicación de la pestaña, la lista
+ * vacía y el aviso de borrar. Lo demás (columnas, estado, acciones) es igual
+ * en las tres.
+ */
+const KIND_COPY: Record<ExpenseCategoryKind, { intro: string; empty: string; deleteBody: string }> =
+  {
+    expense: {
+      intro: "expenses.categories.intro",
+      empty: "expenses.categories.empty",
+      deleteBody: "expenses.categories.delete.body",
+    },
+    cash_in: {
+      intro: "expenses.categories.introCashIn",
+      empty: "expenses.categories.emptyCashIn",
+      deleteBody: "expenses.categories.delete.bodyCashIn",
+    },
+    cash_out: {
+      intro: "expenses.categories.introCashOut",
+      empty: "expenses.categories.emptyCashOut",
+      deleteBody: "expenses.categories.delete.bodyCashOut",
+    },
+  };
 
 /**
  * F9-EXP-03 — las categorías de gasto: las 18 de fábrica más las del negocio,
@@ -48,12 +72,17 @@ const KINDS: readonly ExpenseCategoryKind[] = ["expense", "cash_in"];
  * del selector sin perder el historial; borrar una en uso rebota (409) y el
  * aviso lo dice.
  *
- * F10-CASHREASON-02 — un solo catálogo con dos clases: «De gastos» (abre
- * aquí: es lo que existía) y «De entradas de efectivo», los motivos con que el
- * cajero registra el dinero que entra al cajón sin una venta. Una de gasto
- * gana «Se puede pagar desde la caja»: el dueño decide qué puede pagar el
- * cajero con el efectivo de su turno. Una de entrada no la lleva (siempre es
- * de la caja: es su único uso) y al darla de alta se sugieren nombres.
+ * F10-CASHREASON-02 — un solo catálogo por clases: «De gastos» (abre aquí: es
+ * lo que existía) y «De entradas de efectivo», los motivos con que el cajero
+ * registra el dinero que entra al cajón sin una venta; al dar de alta una de
+ * entrada se sugieren nombres. Una de gasto gana «Se puede pagar desde la
+ * caja»: el dueño decide qué puede pagar el cajero con el efectivo de su turno.
+ *
+ * F10-CASHCAT — una tercera clase, «De retiros de efectivo» (el efectivo que
+ * sale del cajón sin ser un gasto: a la caja fuerte, al banco, el dueño), y
+ * «Desde la caja» en las TRES: con el módulo de Gastos, el cajero solo ve lo
+ * activo y marcado (Carlos, 2026-11-29). Las de entrada y de retiro nacen
+ * marcadas: el negocio arranca con los motivos de siempre a la vista.
  */
 function ExpenseCategoriesPage() {
   return (
@@ -91,7 +120,6 @@ function CategoriesContent() {
   // las de gasto bajo «De entradas de efectivo».
   const cargando = isPending || isPlaceholderData;
   const rows = data?.rows ?? [];
-  const deGasto = kind === "expense";
   const cerrarForm = () => {
     setCreating(false);
     setEditing(null);
@@ -137,9 +165,7 @@ function CategoriesContent() {
           </Button>
         ))}
       </div>
-      <p className="text-muted-foreground text-sm">
-        {t(deGasto ? "expenses.categories.intro" : "expenses.categories.introCashIn")}
-      </p>
+      <p className="text-muted-foreground text-sm">{t(KIND_COPY[kind].intro)}</p>
 
       {error && (
         <p role="alert" className="rounded-md bg-destructive/10 px-3 py-2 text-destructive text-sm">
@@ -177,17 +203,13 @@ function CategoriesContent() {
           {t("common.form.loading")}
         </p>
       ) : rows.length === 0 ? (
-        <p className="text-muted-foreground text-sm">
-          {t(deGasto ? "expenses.categories.empty" : "expenses.categories.emptyCashIn")}
-        </p>
+        <p className="text-muted-foreground text-sm">{t(KIND_COPY[kind].empty)}</p>
       ) : (
         <Table>
           <TableHeader>
             <TableRow>
               <TableHead className="px-2">{t("expenses.categories.columns.name")}</TableHead>
-              {deGasto && (
-                <TableHead className="px-2">{t("expenses.categories.columns.cashbox")}</TableHead>
-              )}
+              <TableHead className="px-2">{t("expenses.categories.columns.cashbox")}</TableHead>
               <TableHead className="px-2">{t("expenses.categories.columns.status")}</TableHead>
               {canManage && <RowActionsHead className="px-2" />}
             </TableRow>
@@ -200,17 +222,15 @@ function CategoriesContent() {
                     captura gastos «rent» no dice nada que «Renta» no diga ya
                     (Carlos, 2026-09-12). */}
                 <TableCell className="px-2 font-medium">{category.name}</TableCell>
-                {deGasto && (
-                  <TableCell className="px-2" data-testid="category-cashbox">
-                    <Badge variant={category.cashboxEnabled ? "success" : "default"}>
-                      {t(
-                        category.cashboxEnabled
-                          ? "expenses.categories.cashbox.yes"
-                          : "expenses.categories.cashbox.no",
-                      )}
-                    </Badge>
-                  </TableCell>
-                )}
+                <TableCell className="px-2" data-testid="category-cashbox">
+                  <Badge variant={category.cashboxEnabled ? "success" : "default"}>
+                    {t(
+                      category.cashboxEnabled
+                        ? "expenses.categories.cashbox.yes"
+                        : "expenses.categories.cashbox.no",
+                    )}
+                  </Badge>
+                </TableCell>
                 <TableCell className="px-2">
                   <Badge variant={category.isActive ? "success" : "default"}>
                     {t(
@@ -260,11 +280,7 @@ function CategoriesContent() {
       {deleting && (
         <ConfirmDialog
           title={t("expenses.categories.delete.title", { name: deleting.name })}
-          body={t(
-            deleting.kind === "cash_in"
-              ? "expenses.categories.delete.bodyCashIn"
-              : "expenses.categories.delete.body",
-          )}
+          body={t(KIND_COPY[deleting.kind].deleteBody)}
           confirmLabel={t("expenses.categories.delete.confirm")}
           cancelLabel={t("common.form.cancel")}
           busy={removeCategory.isPending}
@@ -285,8 +301,10 @@ function CategoriesContent() {
 
 /**
  * Alta y edición en el MISMO formulario: el nombre (el código se deriva al
- * crear) y, en una de gasto, la marca «Se puede pagar desde la caja». La clase
- * es la de la pestaña: se manda al crear y nunca al editar (no cambia).
+ * crear) y la marca «Desde la caja»: en una de gasto, «Se puede pagar desde la
+ * caja», que nace apagada; en una de entrada o de retiro, «Se puede usar desde
+ * la caja», que nace prendida. La clase es la de la pestaña: se manda al crear
+ * y nunca al editar (no cambia).
  */
 function CategoryForm({
   kind,
@@ -306,14 +324,14 @@ function CategoryForm({
   const formRef = useScrollIntoView<HTMLFormElement>({ focusFirstField: true, block: "start" });
   const cashboxId = useId();
   const [name, setName] = useState(category?.name ?? "");
-  const [cashboxEnabled, setCashboxEnabled] = useState(category?.cashboxEnabled ?? false);
+  const deGasto = kind === "expense";
+  const [cashboxEnabled, setCashboxEnabled] = useState(category?.cashboxEnabled ?? !deGasto);
   const createCategory = useCreateExpenseCategory();
   const updateCategory = useUpdateExpenseCategory();
   const busy = createCategory.isPending || updateCategory.isPending;
-  const deGasto = kind === "expense";
   // Solo al dar de alta una de entrada: al editar, el nombre ya está escrito.
   const sugerencias =
-    !deGasto && category === undefined ? untakenCashInSuggestions(t, existing) : [];
+    kind === "cash_in" && category === undefined ? untakenCashInSuggestions(t, existing) : [];
 
   const submit = (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -324,7 +342,7 @@ function CategoryForm({
       // Solo lo que cambió: un PATCH vacío no tiene nada que registrar.
       const cambios = {
         ...(limpio !== category.name && { name: limpio }),
-        ...(deGasto && cashboxEnabled !== category.cashboxEnabled && { cashboxEnabled }),
+        ...(cashboxEnabled !== category.cashboxEnabled && { cashboxEnabled }),
       };
       if (Object.keys(cambios).length === 0) {
         onDone();
@@ -333,8 +351,7 @@ function CategoryForm({
       updateCategory.mutate({ id: category.id, input: cambios }, handlers);
       return;
     }
-    // Una de entrada no manda la marca: el API la deja siempre en la caja.
-    createCategory.mutate({ name: limpio, kind, ...(deGasto && { cashboxEnabled }) }, handlers);
+    createCategory.mutate({ name: limpio, kind, cashboxEnabled }, handlers);
   };
 
   return (
@@ -369,22 +386,30 @@ function CategoryForm({
           required
         />
       </div>
-      {deGasto && (
-        <div className="flex items-start gap-2">
-          <Checkbox
-            id={cashboxId}
-            checked={cashboxEnabled}
-            disabled={busy}
-            onCheckedChange={(checked) => setCashboxEnabled(checked === true)}
-          />
-          <div className="flex flex-col gap-1">
-            <Label htmlFor={cashboxId}>{t("expenses.categories.form.cashboxEnabled")}</Label>
-            <p className="text-muted-foreground text-xs">
-              {t("expenses.categories.form.cashboxEnabledHint")}
-            </p>
-          </div>
+      <div className="flex items-start gap-2">
+        <Checkbox
+          id={cashboxId}
+          checked={cashboxEnabled}
+          disabled={busy}
+          onCheckedChange={(checked) => setCashboxEnabled(checked === true)}
+        />
+        <div className="flex flex-col gap-1">
+          <Label htmlFor={cashboxId}>
+            {t(
+              deGasto
+                ? "expenses.categories.form.cashboxEnabled"
+                : "expenses.categories.form.cashboxUsable",
+            )}
+          </Label>
+          <p className="text-muted-foreground text-xs">
+            {t(
+              deGasto
+                ? "expenses.categories.form.cashboxEnabledHint"
+                : "expenses.categories.form.cashboxUsableHint",
+            )}
+          </p>
         </div>
-      )}
+      </div>
       <div className="flex gap-2">
         <Button type="submit" disabled={busy || name.trim() === ""}>
           {busy ? t("common.form.submitting") : t("common.form.save")}

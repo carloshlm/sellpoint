@@ -3,7 +3,8 @@ import type { CashMovement } from "@/lib/pos/api";
 
 /**
  * F10-CASHREASON-08 — lo que la caja usa del catálogo de Gastos: pagar con el
- * efectivo del turno y registrar una entrada con un motivo del negocio. Todo
+ * efectivo del turno y registrar una entrada con un motivo del negocio; desde
+ * F10-CASHCAT, también un retiro (un traslado) con un motivo del negocio. Todo
  * entra por `/expenses/cashbox/*` (Gastos usa al punto de venta, nunca al
  * revés), con el módulo de Gastos y el permiso de vender: sin el módulo el API
  * responde 402, así que la pantalla ni pregunta.
@@ -14,16 +15,23 @@ export interface CashboxCategory {
   id: string;
   code: string;
   name: string;
+  /**
+   * F10-CASHCAT — el movimiento no se registra sin nota: el «Otro» sembrado,
+   * como el «Otro» de la lista fija. Una de gasto o una propia, nunca.
+   */
+  needsNote: boolean;
 }
 
 /**
- * `payments`: las de gasto activas que el dueño marcó «Se puede pagar desde
- * la caja». `entries`: las de entrada activas. Las dos en el orden del
- * catálogo.
+ * Lo que el cajero ve, todo activo y con «Desde la caja», en el orden del
+ * catálogo («Otro» al final): `payments`, las de gasto (un pago es un gasto);
+ * `entries`, las de entrada; `withdrawals` (F10-CASHCAT), las de retiro (un
+ * traslado, que no es un gasto).
  */
 export interface CashboxCategories {
   payments: CashboxCategory[];
   entries: CashboxCategory[];
+  withdrawals: CashboxCategory[];
 }
 
 /**
@@ -60,6 +68,14 @@ export interface CreateCashboxEntryInput {
   note?: string;
 }
 
+/** Un traslado pide el código del negocio, como cualquier retiro; solo si se pidió. */
+export interface CreateCashboxWithdrawalInput {
+  categoryId: string;
+  amount: number;
+  note?: string;
+  code?: string;
+}
+
 export async function listCashboxCategories(): Promise<CashboxCategories> {
   const { data } = await api.get<CashboxCategories>("/expenses/cashbox/categories");
   return data;
@@ -83,6 +99,18 @@ export async function createCashboxPayment(
 /** La entrada del catálogo: un movimiento de entrada con su categoría. */
 export async function createCashboxEntry(input: CreateCashboxEntryInput): Promise<CashMovement> {
   const { data } = await api.post<CashMovement>("/expenses/cashbox/entries", input);
+  return data;
+}
+
+/**
+ * F10-CASHCAT — el retiro del catálogo: un movimiento de salida con su
+ * categoría, con las mismas protecciones que cualquier retiro (el código, el
+ * efectivo del cajón). No es un gasto.
+ */
+export async function createCashboxWithdrawal(
+  input: CreateCashboxWithdrawalInput,
+): Promise<CashMovement> {
+  const { data } = await api.post<CashMovement>("/expenses/cashbox/withdrawals", input);
   return data;
 }
 

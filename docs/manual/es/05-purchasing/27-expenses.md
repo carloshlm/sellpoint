@@ -100,12 +100,17 @@ anularlo; tú lo anulas aquí, como cualquier gasto.
 
 ## Las categorías
 
-En **Gastos › Categorías** hay dos clases de categorías, cada una en su
-pestaña: **De gastos** (la pantalla abre en esta) y **De entradas de
-efectivo**. En las dos puedes agregar las tuyas con **Nueva categoría**,
-cambiarles el nombre con **Editar**, o **Desactivar** las que no uses: dejan de
-ofrecerse, pero conservan su historial. **Eliminar** solo funciona con una
-categoría que nunca se usó. La clase se elige al crearla y no cambia después.
+En **Gastos › Categorías** hay tres clases de categorías, cada una en su
+pestaña: **De gastos** (la pantalla abre en esta), **De entradas de efectivo** y
+**De retiros de efectivo**. En las tres puedes agregar las tuyas con **Nueva
+categoría**, cambiarles el nombre con **Editar**, o **Desactivar** las que no
+uses: dejan de ofrecerse, pero conservan su historial. **Eliminar** solo
+funciona con una categoría que nunca se usó. La clase se elige al crearla y no
+cambia después.
+
+Las tres tienen la columna **Desde la caja**: dice **Sí** en las que tu cajero
+ve en **Efectivo**, en el punto de venta (capítulos 5 y 10). Tu cajero solo ve
+las que están activas y marcadas.
 
 ### De gastos
 
@@ -116,14 +121,29 @@ Papelería y otras). Son las que se ofrecen al registrar un gasto y en el filtro
 Marca **Se puede pagar desde la caja** en las que tu cajero puede pagar con el
 efectivo de su turno, por ejemplo el hielo o el garrafón: el cajero podrá
 pagarla con efectivo de su turno y queda registrada como gasto (capítulo 10).
-Ninguna nace marcada. La columna **Desde la caja** dice **Sí** en las
-marcadas.
+Ninguna nace marcada.
 
 ### De entradas de efectivo
 
-Son los motivos con que tu cajero registra el efectivo que entra a su cajón
-sin una venta, por ejemplo **Abono de un cliente** o **Devolución de un
-proveedor** (capítulo 5). No empiezas con ninguna: da de alta las que uses. Al
-presionar **Nueva categoría** aparecen **Sugerencias**; presiona una para
-escribir su nombre, o escribe el que quieras. Una entrada sube el efectivo
-esperado del turno, pero no es un gasto ni cuenta en la utilidad.
+Son los motivos con que tu cajero registra el efectivo que entra a su cajón sin
+una venta (capítulo 5). Tu negocio empieza con cuatro, activos y marcados:
+**Fondo para cambio**, **De la caja fuerte**, **Aportación del dueño** y
+**Otro**. Agrega los tuyos, por ejemplo **Abono de un cliente** o **Devolución
+de un proveedor**: al presionar **Nueva categoría** aparecen **Sugerencias**;
+presiona una para escribir su nombre, o escribe el que quieras. Una entrada sube
+el efectivo esperado del turno, pero no es un gasto ni cuenta en la utilidad.
+
+### De retiros de efectivo
+
+Son los motivos con que tu cajero saca efectivo de su cajón sin que sea un
+gasto: lo lleva a la caja fuerte o al banco, o se lo lleva el dueño (capítulo
+5). Tu negocio empieza con cuatro, activos y marcados: **A la caja fuerte**,
+**Depósito al banco**, **Retiro del dueño** y **Otro**. Un retiro baja el
+efectivo esperado del turno, pero no es un gasto ni cuenta en la utilidad. Lo
+que se le paga a alguien con el efectivo del cajón, como la nómina, sí es un
+gasto: se marca en **De gastos**.
+
+En las de entrada y en las de retiro, la casilla se llama **Se puede usar desde
+la caja** y nace marcada al crear una nueva: tu cajero solo ve las que tienen
+esta marca. Quítasela a las que no quieras que use. Con **Otro**, tu cajero
+tiene que escribir una nota.

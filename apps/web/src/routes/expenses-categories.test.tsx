@@ -59,7 +59,10 @@ async function renderCategorias(permissions: string[]) {
   );
 }
 
-/** Las de entrada del negocio demo: el dueño ya dio de alta «Préstamo». */
+/**
+ * Las de entrada del negocio demo: el dueño ya dio de alta «Préstamo» y le
+ * quitó «Desde la caja» al «Fondo para cambio» sembrado.
+ */
 const ENTRADAS = [
   categoria({
     id: "e1",
@@ -68,18 +71,45 @@ const ENTRADAS = [
     kind: "cash_in",
     cashboxEnabled: true,
   }),
+  categoria({
+    id: "e2",
+    code: "cash_in_change_fund",
+    name: "Fondo para cambio",
+    kind: "cash_in",
+    cashboxEnabled: false,
+  }),
+];
+
+/** F10-CASHCAT — las de retiro: dos sembradas, una apagada para la caja. */
+const RETIROS = [
+  categoria({
+    id: "r1",
+    code: "cash_out_safe",
+    name: "A la caja fuerte",
+    kind: "cash_out",
+    cashboxEnabled: true,
+  }),
+  categoria({
+    id: "r2",
+    code: "cash_out_owner",
+    name: "Retiro del dueño",
+    kind: "cash_out",
+    cashboxEnabled: false,
+  }),
 ];
 
 beforeEach(() => {
-  // Como el API: sin `kind`, las de gasto; con `cash_in`, las de entrada.
+  // Como el API: sin `kind`, las de gasto; con `cash_in` o `cash_out`, las de esa clase.
   mocked.listExpenseCategories.mockImplementation(async (params = {}) => {
     const rows =
       params.kind === "cash_in"
         ? ENTRADAS
-        : [
-            categoria(),
-            categoria({ id: "c2", code: "water", name: "Agua", sortOrder: 20, isActive: false }),
-          ];
+        : params.kind === "cash_out"
+          ? RETIROS
+          : [
+              categoria(),
+              categoria({ id: "c2", code: "water", name: "Agua", sortOrder: 20, isActive: false }),
+            ];
     return { rows, total: rows.length, page: 1, pageSize: 100 };
   });
   mocked.createExpenseCategory.mockResolvedValue(
@@ -195,7 +225,7 @@ describe("Categorías de gasto (F9-EXP-03)", () => {
 });
 
 /**
- * F10-CASHREASON-02 — un solo catálogo con dos clases. Las de gasto ganan «Se
+ * F10-CASHREASON-02 — un solo catálogo por clases. Las de gasto ganan «Se
  * puede pagar desde la caja» (el dueño decide qué paga el cajero con el
  * efectivo de su turno) y las de entrada son los motivos con que el cajero
  * registra el efectivo que entra sin una venta, con sugerencias de nombre.
@@ -253,10 +283,11 @@ describe("Categorías: de gastos y de entradas de efectivo (F10-CASHREASON-02)",
     await user.click(screen.getByRole("button", { name: "Guardar" }));
 
     await waitFor(() => expect(mocked.createExpenseCategory).toHaveBeenCalledTimes(1));
-    // Sin la marca: el API deja siempre de la caja a una de entrada.
+    // F10-CASHCAT: la marca viaja, y en una de entrada nace puesta.
     expect(mocked.createExpenseCategory.mock.calls[0]?.[0]).toStrictEqual({
       name: "Abono de un cliente",
       kind: "cash_in",
+      cashboxEnabled: true,
     });
   });
 
@@ -281,24 +312,6 @@ describe("Categorías: de gastos y de entradas de efectivo (F10-CASHREASON-02)",
     await waitFor(() =>
       expect(mocked.updateExpenseCategory).toHaveBeenCalledWith("c1", { cashboxEnabled: true }),
     );
-  });
-
-  it("una de entrada no tiene la casilla ni la columna de la caja", async () => {
-    await renderCategorias(["expenses:read", "expenses:manage"]);
-    const user = userEvent.setup();
-    await abrirEntradas(user);
-
-    expect(screen.queryByRole("columnheader", { name: "Desde la caja" })).not.toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "Nueva categoría" }));
-    expect(
-      screen.queryByRole("checkbox", { name: "Se puede pagar desde la caja" }),
-    ).not.toBeInTheDocument();
-    await user.click(
-      within(screen.getByTestId("expense-category-e1")).getByRole("button", { name: "Editar" }),
-    );
-    expect(
-      screen.queryByRole("checkbox", { name: "Se puede pagar desde la caja" }),
-    ).not.toBeInTheDocument();
   });
 
   it("sin expenses:manage las de entrada se leen pero no se editan", async () => {
@@ -333,5 +346,188 @@ describe("Categorías: de gastos y de entradas de efectivo (F10-CASHREASON-02)",
       "Esta categoría ya tiene entradas de efectivo registradas y no se puede borrar.",
     );
     expect(screen.getByTestId("expense-category-e1")).toBeInTheDocument();
+  });
+});
+
+/**
+ * F10-CASHCAT — Carlos (2026-11-29): «la categoría de "De entradas de
+ * efectivo" también tienes que ponerle esa opción Desde la caja» y «Tienes que
+ * poder configurar que items del catálogo de Entrada y Retiro de efectivo
+ * pueden ver los usuario de caja». Tres pestañas, y «Desde la caja» en las
+ * tres: es lo que decide qué ve el cajero.
+ */
+describe("Categorías: tres clases con «Desde la caja» (F10-CASHCAT)", () => {
+  const TEXTO_ENTRADAS =
+    "Los motivos con que tu cajero registra el efectivo que entra a su cajón sin una venta, por ejemplo «Abono de un cliente». Tu cajero solo ve los que tienen «Desde la caja». Una entrada sube el efectivo esperado del turno y no cuenta en la utilidad.";
+  const TEXTO_RETIROS =
+    "Los motivos con que tu cajero saca efectivo de su cajón sin que sea un gasto: lo lleva a la caja fuerte o al banco, o se lo lleva el dueño. Tu cajero solo ve los que tienen «Desde la caja». Un retiro baja el efectivo esperado del turno y no cuenta en la utilidad. Los pagos desde la caja, como la nómina, se marcan en «De gastos».";
+
+  /** Abre una pestaña y espera una fila suya. */
+  async function abrir(user: ReturnType<typeof userEvent.setup>, pestaña: string, fila: string) {
+    await user.click(await screen.findByRole("tab", { name: pestaña }));
+    return screen.findByTestId(fila);
+  }
+
+  it("hay tres pestañas en orden y la de retiros pide y muestra solo las de retiro, con su texto", async () => {
+    await renderCategorias(["expenses:read", "expenses:manage"]);
+    const user = userEvent.setup();
+    await screen.findByTestId("expense-category-c1");
+
+    expect(screen.getAllByRole("tab").map((tab) => tab.textContent)).toEqual([
+      "De gastos",
+      "De entradas de efectivo",
+      "De retiros de efectivo",
+    ]);
+
+    await abrir(user, "De retiros de efectivo", "expense-category-r1");
+    expect(screen.getByRole("tab", { name: "De retiros de efectivo" })).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
+    expect(mocked.listExpenseCategories).toHaveBeenLastCalledWith(
+      expect.objectContaining({ kind: "cash_out" }),
+    );
+    expect(
+      screen.getAllByTestId(/^expense-category-/).map((f) => f.getAttribute("data-testid")),
+    ).toEqual(["expense-category-r1", "expense-category-r2"]);
+    expect(screen.getByText(TEXTO_RETIROS)).toBeInTheDocument();
+
+    await abrir(user, "De entradas de efectivo", "expense-category-e1");
+    expect(screen.getByText(TEXTO_ENTRADAS)).toBeInTheDocument();
+  });
+
+  it("«Desde la caja» es columna en las tres pestañas, con «Sí» o «No» por fila", async () => {
+    await renderCategorias(["expenses:read", "expenses:manage"]);
+    const user = userEvent.setup();
+    const marca = (fila: string) =>
+      within(screen.getByTestId(fila)).getByTestId("category-cashbox");
+
+    await screen.findByTestId("expense-category-c1");
+    expect(screen.getByRole("columnheader", { name: "Desde la caja" })).toBeInTheDocument();
+    expect(marca("expense-category-c1")).toHaveTextContent("No");
+
+    await abrir(user, "De entradas de efectivo", "expense-category-e1");
+    expect(screen.getByRole("columnheader", { name: "Desde la caja" })).toBeInTheDocument();
+    expect(marca("expense-category-e1")).toHaveTextContent("Sí");
+    expect(marca("expense-category-e2")).toHaveTextContent("No");
+
+    await abrir(user, "De retiros de efectivo", "expense-category-r1");
+    expect(screen.getByRole("columnheader", { name: "Desde la caja" })).toBeInTheDocument();
+    expect(marca("expense-category-r1")).toHaveTextContent("Sí");
+    expect(marca("expense-category-r2")).toHaveTextContent("No");
+  });
+
+  it("al crear una de entrada, «Se puede usar desde la caja» nace marcada, con su ayuda, y desmarcada viaja así", async () => {
+    mocked.createExpenseCategory.mockResolvedValue(
+      categoria({ id: "e3", name: "Préstamo de socio", kind: "cash_in", cashboxEnabled: false }),
+    );
+    await renderCategorias(["expenses:read", "expenses:manage"]);
+    const user = userEvent.setup();
+    await abrir(user, "De entradas de efectivo", "expense-category-e1");
+
+    await user.click(screen.getByRole("button", { name: "Nueva categoría" }));
+    const casilla = screen.getByRole("checkbox", { name: "Se puede usar desde la caja" });
+    expect(casilla).toBeChecked();
+    expect(screen.getByText("Tu cajero solo ve las que tienen esta marca.")).toBeInTheDocument();
+    expect(screen.queryByRole("checkbox", { name: "Se puede pagar desde la caja" })).toBeNull();
+
+    await user.type(screen.getByLabelText("Nombre"), "Préstamo de socio");
+    await user.click(casilla);
+    await user.click(screen.getByRole("button", { name: "Guardar" }));
+
+    await waitFor(() => expect(mocked.createExpenseCategory).toHaveBeenCalledTimes(1));
+    expect(mocked.createExpenseCategory.mock.calls[0]?.[0]).toStrictEqual({
+      name: "Préstamo de socio",
+      kind: "cash_in",
+      cashboxEnabled: false,
+    });
+  });
+
+  it("al crear una de retiro no hay sugerencias, la casilla nace marcada y viaja con su clase", async () => {
+    mocked.createExpenseCategory.mockResolvedValue(
+      categoria({ id: "r3", name: "Bolsa al banco", kind: "cash_out", cashboxEnabled: true }),
+    );
+    await renderCategorias(["expenses:read", "expenses:manage"]);
+    const user = userEvent.setup();
+    await abrir(user, "De retiros de efectivo", "expense-category-r1");
+
+    await user.click(screen.getByRole("button", { name: "Nueva categoría" }));
+    expect(screen.queryByRole("group", { name: "Sugerencias" })).toBeNull();
+    expect(screen.getByRole("checkbox", { name: "Se puede usar desde la caja" })).toBeChecked();
+    expect(screen.getByText("Tu cajero solo ve las que tienen esta marca.")).toBeInTheDocument();
+    await user.type(screen.getByLabelText("Nombre"), "Bolsa al banco");
+    await user.click(screen.getByRole("button", { name: "Guardar" }));
+
+    await waitFor(() => expect(mocked.createExpenseCategory).toHaveBeenCalledTimes(1));
+    expect(mocked.createExpenseCategory.mock.calls[0]?.[0]).toStrictEqual({
+      name: "Bolsa al banco",
+      kind: "cash_out",
+      cashboxEnabled: true,
+    });
+  });
+
+  it("quitar «Desde la caja» a una de entrada manda solo la marca", async () => {
+    await renderCategorias(["expenses:read", "expenses:manage"]);
+    const user = userEvent.setup();
+    const fila = await abrir(user, "De entradas de efectivo", "expense-category-e1");
+
+    await user.click(within(fila).getByRole("button", { name: "Editar" }));
+    const casilla = screen.getByRole("checkbox", { name: "Se puede usar desde la caja" });
+    expect(casilla).toBeChecked();
+    await user.click(casilla);
+    await user.click(screen.getByRole("button", { name: "Guardar" }));
+
+    await waitFor(() =>
+      expect(mocked.updateExpenseCategory).toHaveBeenCalledWith("e1", { cashboxEnabled: false }),
+    );
+  });
+
+  it("poner «Desde la caja» a una de retiro manda solo la marca", async () => {
+    await renderCategorias(["expenses:read", "expenses:manage"]);
+    const user = userEvent.setup();
+    await abrir(user, "De retiros de efectivo", "expense-category-r1");
+
+    await user.click(
+      within(screen.getByTestId("expense-category-r2")).getByRole("button", { name: "Editar" }),
+    );
+    const casilla = screen.getByRole("checkbox", { name: "Se puede usar desde la caja" });
+    expect(casilla).not.toBeChecked();
+    await user.click(casilla);
+    await user.click(screen.getByRole("button", { name: "Guardar" }));
+
+    await waitFor(() =>
+      expect(mocked.updateExpenseCategory).toHaveBeenCalledWith("r2", { cashboxEnabled: true }),
+    );
+  });
+
+  it("borrar una de retiro avisa que una con retiros registrados no se borra", async () => {
+    await renderCategorias(["expenses:read", "expenses:manage"]);
+    const user = userEvent.setup();
+    const fila = await abrir(user, "De retiros de efectivo", "expense-category-r1");
+
+    await user.click(within(fila).getByRole("button", { name: "Eliminar" }));
+    const dialogo = screen.getByRole("alertdialog", { name: /Eliminar «A la caja fuerte»/ });
+    expect(dialogo).toHaveTextContent(
+      "La categoría se borra y no se puede recuperar. Si ya se registraron retiros de efectivo con ella no podrá borrarse: en ese caso desactívala.",
+    );
+    await user.click(within(dialogo).getByRole("button", { name: "Eliminar categoría" }));
+    await waitFor(() => expect(mocked.removeExpenseCategory).toHaveBeenCalledWith("r1"));
+  });
+
+  it("sin categorías de retiro, lo dice con sus palabras", async () => {
+    mocked.listExpenseCategories.mockImplementation(async (params = {}) => {
+      const rows = params.kind === "cash_out" ? [] : [categoria()];
+      return { rows, total: rows.length, page: 1, pageSize: 100 };
+    });
+    await renderCategorias(["expenses:read", "expenses:manage"]);
+    const user = userEvent.setup();
+    await screen.findByTestId("expense-category-c1");
+
+    await user.click(screen.getByRole("tab", { name: "De retiros de efectivo" }));
+    expect(
+      await screen.findByText(
+        "Todavía no tienes categorías de retiro. Da de alta las que uses: tu cajero las elige al registrar un retiro de efectivo.",
+      ),
+    ).toBeInTheDocument();
   });
 });

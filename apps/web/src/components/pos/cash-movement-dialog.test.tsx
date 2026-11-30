@@ -31,11 +31,12 @@ vi.mock("@/lib/pos/api", async (original) => ({
   cancelCashMovement: vi.fn(),
 }));
 
-// F10-CASHREASON-08: lo que la caja usa del catálogo de Gastos.
+// F10-CASHREASON-08 y F10-CASHCAT: lo que la caja usa del catálogo de Gastos.
 vi.mock("@/lib/expenses/cashbox-api", () => ({
   listCashboxCategories: vi.fn(),
   createCashboxPayment: vi.fn(),
   createCashboxEntry: vi.fn(),
+  createCashboxWithdrawal: vi.fn(),
   cancelCashboxPayment: vi.fn(),
 }));
 
@@ -238,6 +239,9 @@ describe("el diálogo de entradas y retiros", () => {
       amount: 500,
       code: "1234",
     });
+    // Sin el módulo de Gastos, el retiro sigue por el camino de siempre (F10-CASHCAT).
+    expect(mockedCashbox.createCashboxWithdrawal).not.toHaveBeenCalled();
+    expect(mockedCashbox.listCashboxCategories).not.toHaveBeenCalled();
   });
 
   it("una entrada no manda código, aunque el negocio lo tenga, y sí su nota", async () => {
@@ -259,6 +263,7 @@ describe("el diálogo de entradas y retiros", () => {
       amount: 250.5,
       note: "Monedas del banco",
     });
+    expect(mockedCashbox.createCashboxEntry).not.toHaveBeenCalled();
   });
 
   it("un importe en cero o mal escrito no se registra", async () => {
@@ -518,22 +523,40 @@ describe("la lista de movimientos y anular", () => {
 });
 
 /**
- * F10-CASHREASON-08 — con el módulo de Gastos, el motivo trae el catálogo del
- * negocio: en un retiro, «Traslados» y «Pagos» (las categorías de gasto que el
- * dueño marcó); en una entrada, los fijos y «De tu catálogo». Un pago es un
- * GASTO del cajón, con su llave contra el doble clic; una entrada del catálogo
- * sigue siendo un movimiento.
+ * F10-CASHREASON-08 y F10-CASHCAT — con el módulo de Gastos, el motivo es SOLO
+ * el catálogo del negocio: lo activo y marcado «Desde la caja» (Carlos,
+ * 2026-11-29: «sólo aparecerán los elementos del catálogo que estén activos en
+ * su opción desde la caja»). En un retiro, «Traslados» (las de retiro) y
+ * «Pagos» (las de gasto marcadas); en una entrada, las de entrada, sin grupo.
+ * Un pago es un GASTO del cajón, con su llave contra el doble clic; un
+ * traslado y una entrada siguen siendo movimientos.
  */
-describe("pagos y entradas del catálogo (F10-CASHREASON-08)", () => {
-  const HIELO: cashboxApi.CashboxCategory = { id: "k1", code: "hielo", name: "Hielo" };
-  const GARRAFON: cashboxApi.CashboxCategory = { id: "k2", code: "garrafon", name: "Garrafón" };
-  const ABONO: cashboxApi.CashboxCategory = {
-    id: "k3",
-    code: "abono",
-    name: "Abono de un cliente",
+describe("con el módulo de Gastos, el motivo es el catálogo (F10-CASHREASON-08, F10-CASHCAT)", () => {
+  const categoria = (id: string, name: string, needsNote = false): cashboxApi.CashboxCategory => ({
+    id,
+    code: id,
+    name,
+    needsNote,
+  });
+  const HIELO = categoria("k1", "Hielo");
+  const GARRAFON = categoria("k2", "Garrafón");
+  const FONDO = categoria("e1", "Fondo para cambio");
+  const ABONO = categoria("k3", "Abono de un cliente");
+  const OTRA_ENTRADA = categoria("e9", "Otro", true);
+  const A_LA_CAJA = categoria("w1", "A la caja fuerte");
+  // Una propia: no está en la lista fija, así que solo puede venir del catálogo.
+  const BOLSA = categoria("w2", "Bolsa al banco");
+  const OTRO_RETIRO = categoria("w9", "Otro", true);
+  const CATALOGO: cashboxApi.CashboxCategories = {
+    payments: [HIELO, GARRAFON],
+    entries: [FONDO, ABONO, OTRA_ENTRADA],
+    // «Depósito al banco» y «Retiro del dueño» no vienen: el dueño los apagó.
+    withdrawals: [A_LA_CAJA, BOLSA, OTRO_RETIRO],
   };
   const CON_GASTOS: ModuleKey[] = ["expenses"];
   const LLAVE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+  const SIN_MOTIVOS =
+    "No hay motivos disponibles en la caja. Pídele al administrador que los active en Gastos › Categorías.";
 
   const pago = (extra: Partial<cashboxApi.CashboxPayment> = {}): cashboxApi.CashboxPayment => ({
     id: "p1",
@@ -556,11 +579,20 @@ describe("pagos y entradas del catálogo (F10-CASHREASON-08)", () => {
       [...grupo.querySelectorAll("option")].map((opcion) => opcion.textContent),
     ]);
 
+  /** El texto de la opción elegida en «Motivo». */
+  const elegido = (dialogo: HTMLElement) =>
+    (within(dialogo).getByLabelText("Motivo") as HTMLSelectElement).selectedOptions[0]?.textContent;
+
+  /** Abre el diálogo con el módulo y espera a que llegue el catálogo. */
+  async function abrirConCatalogo(discountCodeSetAt: string | null = CODIGO_CONFIGURADO) {
+    const user = montar(<SessionBar session={TURNO} />, discountCodeSetAt, CON_GASTOS);
+    const dialogo = await abrirDialogo(user);
+    await waitFor(() => expect(mockedCashbox.listCashboxCategories).toHaveBeenCalledTimes(1));
+    return { user, dialogo };
+  }
+
   beforeEach(() => {
-    mockedCashbox.listCashboxCategories.mockResolvedValue({
-      payments: [HIELO, GARRAFON],
-      entries: [ABONO],
-    });
+    mockedCashbox.listCashboxCategories.mockResolvedValue(CATALOGO);
   });
 
   it("sin el módulo de Gastos no pide las categorías y el diálogo es el de hoy", async () => {
@@ -577,25 +609,229 @@ describe("pagos y entradas del catálogo (F10-CASHREASON-08)", () => {
       "Otro",
     ]);
     expect(within(dialogo).queryByText("Un pago queda registrado como gasto.")).toBeNull();
+    expect(within(dialogo).queryByText(SIN_MOTIVOS)).toBeNull();
   });
 
-  it("con categorías marcadas, el retiro trae «Traslados» y «Pagos», con su ayuda", async () => {
-    const user = montar(<SessionBar session={TURNO} />, CODIGO_CONFIGURADO, CON_GASTOS);
-    const dialogo = await abrirDialogo(user);
-    await within(dialogo).findByRole("option", { name: "Hielo" });
+  it("el retiro trae «Traslados» con las de retiro y «Pagos» con las de gasto, sin la lista fija", async () => {
+    const { dialogo } = await abrirConCatalogo();
+    await within(dialogo).findByRole("option", { name: "Bolsa al banco" });
 
-    expect(mockedCashbox.listCashboxCategories).toHaveBeenCalledTimes(1);
     expect(grupos(dialogo)).toEqual([
-      ["Traslados", ["A la caja fuerte", "Depósito al banco", "Retiro del dueño", "Otro"]],
+      ["Traslados", ["A la caja fuerte", "Bolsa al banco", "Otro"]],
       ["Pagos", ["Hielo", "Garrafón"]],
     ]);
+    // Ninguna opción suelta: lo apagado en el catálogo no aparece.
+    expect(motivos(dialogo)).toEqual([
+      "A la caja fuerte",
+      "Bolsa al banco",
+      "Otro",
+      "Hielo",
+      "Garrafón",
+    ]);
+    expect(elegido(dialogo)).toBe("A la caja fuerte");
     expect(within(dialogo).getByText("Un pago queda registrado como gasto.")).toBeInTheDocument();
+    expect(within(dialogo).queryByText(SIN_MOTIVOS)).toBeNull();
+  });
+
+  it("la entrada trae solo las de entrada, sin la lista fija ni el grupo «De tu catálogo»", async () => {
+    const { user, dialogo } = await abrirConCatalogo();
+    await within(dialogo).findByRole("option", { name: "Bolsa al banco" });
+
+    await user.click(within(dialogo).getByRole("button", { name: "Entrada" }));
+    expect(grupos(dialogo)).toEqual([]);
+    expect(motivos(dialogo)).toEqual(["Fondo para cambio", "Abono de un cliente", "Otro"]);
+    expect(elegido(dialogo)).toBe("Fondo para cambio");
+    expect(within(dialogo).queryByText("Un pago queda registrado como gasto.")).toBeNull();
+  });
+
+  it("al cambiar de tipo, el motivo pasa al primero del otro: cada categoría es de un solo tipo", async () => {
+    const { user, dialogo } = await abrirConCatalogo();
+    await within(dialogo).findByRole("option", { name: "Bolsa al banco" });
+
+    await user.selectOptions(within(dialogo).getByLabelText("Motivo"), "Bolsa al banco");
+    await user.click(within(dialogo).getByRole("button", { name: "Entrada" }));
+    expect(elegido(dialogo)).toBe("Fondo para cambio");
+    await user.click(within(dialogo).getByRole("button", { name: "Retiro" }));
+    expect(elegido(dialogo)).toBe("A la caja fuerte");
+  });
+
+  it("un traslado manda POST /expenses/cashbox/withdrawals con el código, y no es un movimiento fijo ni un pago", async () => {
+    mockedCashbox.createCashboxWithdrawal.mockResolvedValue(
+      movimiento({ reason: "other", category: { id: "w2", name: "Bolsa al banco" } }),
+    );
+    const { user, dialogo } = await abrirConCatalogo();
+    await within(dialogo).findByRole("option", { name: "Bolsa al banco" });
+
+    await user.selectOptions(within(dialogo).getByLabelText("Motivo"), "Bolsa al banco");
+    await user.type(within(dialogo).getByLabelText("Importe"), "500");
+    // Una categoría sin `needsNote` deja la nota opcional.
+    expect(within(dialogo).getByLabelText("Nota (opcional)")).toBeInTheDocument();
+    await user.type(within(dialogo).getByLabelText("Código de autorización"), "1234");
+    await user.click(within(dialogo).getByRole("button", { name: "Registrar retiro" }));
+
+    await waitFor(() => expect(mockedCashbox.createCashboxWithdrawal).toHaveBeenCalledTimes(1));
+    expect(mockedCashbox.createCashboxWithdrawal.mock.calls[0]?.[0]).toStrictEqual({
+      categoryId: "w2",
+      amount: 500,
+      code: "1234",
+    });
+    expect(mocked.createCashMovement).not.toHaveBeenCalled();
+    expect(mockedCashbox.createCashboxPayment).not.toHaveBeenCalled();
+    expect(await within(dialogo).findByRole("status")).toHaveTextContent("Retiro registrado.");
+  });
+
+  it("un traslado que pide nota («Otro») no se registra sin ella, y la nota viaja", async () => {
+    mockedCashbox.createCashboxWithdrawal.mockResolvedValue(
+      movimiento({ reason: "other", note: "Pago de la tanda" }),
+    );
+    const { user, dialogo } = await abrirConCatalogo(null);
+    await within(dialogo).findByRole("option", { name: "Bolsa al banco" });
+    const registrar = () => within(dialogo).getByRole("button", { name: "Registrar retiro" });
+
+    await user.type(within(dialogo).getByLabelText("Importe"), "100");
+    expect(within(dialogo).getByLabelText("Nota (opcional)")).toBeInTheDocument();
+    expect(registrar()).toBeEnabled();
+
+    await user.selectOptions(within(dialogo).getByLabelText("Motivo"), "Otro");
+    expect(within(dialogo).getByText("Con «Otro», escribe de qué se trata.")).toBeInTheDocument();
+    expect(registrar()).toBeDisabled();
+    await user.type(within(dialogo).getByLabelText("Nota"), "  Pago de la tanda ");
+    expect(registrar()).toBeEnabled();
+    await user.click(registrar());
+
+    await waitFor(() => expect(mockedCashbox.createCashboxWithdrawal).toHaveBeenCalledTimes(1));
+    // Sin código configurado, el código no viaja.
+    expect(mockedCashbox.createCashboxWithdrawal.mock.calls[0]?.[0]).toStrictEqual({
+      categoryId: "w9",
+      amount: 100,
+      note: "Pago de la tanda",
+    });
+  });
+
+  it("una entrada que pide nota la exige con el nombre que le dio el dueño", async () => {
+    mockedCashbox.listCashboxCategories.mockResolvedValue({
+      ...CATALOGO,
+      entries: [FONDO, categoria("e9", "Varios", true)],
+    });
+    mockedCashbox.createCashboxEntry.mockResolvedValue(movimiento({ type: "in", reason: "other" }));
+    const { user, dialogo } = await abrirConCatalogo();
+    await within(dialogo).findByRole("option", { name: "Bolsa al banco" });
+
+    await user.click(within(dialogo).getByRole("button", { name: "Entrada" }));
+    await user.selectOptions(within(dialogo).getByLabelText("Motivo"), "Varios");
+    await user.type(within(dialogo).getByLabelText("Importe"), "50");
+    expect(within(dialogo).getByText("Con «Varios», escribe de qué se trata.")).toBeInTheDocument();
+    expect(within(dialogo).getByRole("button", { name: "Registrar entrada" })).toBeDisabled();
+
+    await user.type(within(dialogo).getByLabelText("Nota"), "Cambio del vecino");
+    await user.click(within(dialogo).getByRole("button", { name: "Registrar entrada" }));
+
+    await waitFor(() => expect(mockedCashbox.createCashboxEntry).toHaveBeenCalledTimes(1));
+    expect(mockedCashbox.createCashboxEntry.mock.calls[0]?.[0]).toStrictEqual({
+      categoryId: "e9",
+      amount: 50,
+      note: "Cambio del vecino",
+    });
+  });
+
+  it("una entrada del catálogo manda POST /expenses/cashbox/entries, sin código", async () => {
+    mockedCashbox.createCashboxEntry.mockResolvedValue(
+      movimiento({
+        type: "in",
+        reason: "other",
+        amount: "200",
+        category: { id: "k3", name: "Abono de un cliente" },
+      }),
+    );
+    const { user, dialogo } = await abrirConCatalogo();
+    await within(dialogo).findByRole("option", { name: "Bolsa al banco" });
+
+    await user.click(within(dialogo).getByRole("button", { name: "Entrada" }));
+    await user.selectOptions(within(dialogo).getByLabelText("Motivo"), "Abono de un cliente");
+    await user.type(within(dialogo).getByLabelText("Importe"), "200");
+    expect(within(dialogo).queryByLabelText("Código de autorización")).not.toBeInTheDocument();
+    await user.click(within(dialogo).getByRole("button", { name: "Registrar entrada" }));
+
+    await waitFor(() => expect(mockedCashbox.createCashboxEntry).toHaveBeenCalledTimes(1));
+    expect(mockedCashbox.createCashboxEntry.mock.calls[0]?.[0]).toStrictEqual({
+      categoryId: "k3",
+      amount: 200,
+    });
+    expect(mocked.createCashMovement).not.toHaveBeenCalled();
+    expect(mockedCashbox.createCashboxPayment).not.toHaveBeenCalled();
+    expect(mockedCashbox.createCashboxWithdrawal).not.toHaveBeenCalled();
+    expect(await within(dialogo).findByRole("status")).toHaveTextContent("Entrada registrada.");
+  });
+
+  it("sin motivos marcados en el tipo elegido, lo avisa y no deja registrar", async () => {
+    mockedCashbox.listCashboxCategories.mockResolvedValue({
+      payments: [],
+      entries: [ABONO],
+      withdrawals: [],
+    });
+    const { user, dialogo } = await abrirConCatalogo();
+
+    expect(await within(dialogo).findByText(SIN_MOTIVOS)).toBeInTheDocument();
+    expect(within(within(dialogo).getByLabelText("Motivo")).queryAllByRole("option")).toEqual([]);
+    await user.type(within(dialogo).getByLabelText("Importe"), "100");
+    await user.type(within(dialogo).getByLabelText("Código de autorización"), "1234");
+    expect(within(dialogo).getByRole("button", { name: "Registrar retiro" })).toBeDisabled();
+
+    // La entrada sí tiene: el aviso se va.
+    await user.click(within(dialogo).getByRole("button", { name: "Entrada" }));
+    expect(within(dialogo).queryByText(SIN_MOTIVOS)).toBeNull();
+    expect(motivos(dialogo)).toEqual(["Abono de un cliente"]);
+    expect(within(dialogo).getByRole("button", { name: "Registrar entrada" })).toBeEnabled();
+    expect(mocked.createCashMovement).not.toHaveBeenCalled();
+  });
+
+  it("un grupo vacío no se pinta: sin traslados, el retiro solo trae «Pagos»", async () => {
+    mockedCashbox.listCashboxCategories.mockResolvedValue({
+      payments: [HIELO],
+      entries: [],
+      withdrawals: [],
+    });
+    const { dialogo } = await abrirConCatalogo();
+    await within(dialogo).findByRole("option", { name: "Hielo" });
+
+    expect(grupos(dialogo)).toEqual([["Pagos", ["Hielo"]]]);
+    expect(within(dialogo).getByRole("button", { name: "Registrar pago" })).toBeInTheDocument();
+    expect(within(dialogo).queryByText(SIN_MOTIVOS)).toBeNull();
+  });
+
+  it("un grupo vacío no se pinta: sin pagos, el retiro solo trae «Traslados» y no la ayuda del pago", async () => {
+    mockedCashbox.listCashboxCategories.mockResolvedValue({
+      payments: [],
+      entries: [],
+      withdrawals: [A_LA_CAJA],
+    });
+    const { dialogo } = await abrirConCatalogo();
+    await within(dialogo).findByRole("option", { name: "A la caja fuerte" });
+
+    expect(grupos(dialogo)).toEqual([["Traslados", ["A la caja fuerte"]]]);
+    expect(within(dialogo).queryByText("Un pago queda registrado como gasto.")).toBeNull();
+  });
+
+  it("si el catálogo no llega, lo dice y no ofrece la lista fija", async () => {
+    mockedCashbox.listCashboxCategories.mockRejectedValue({
+      statusCode: 500,
+      error: "Internal Server Error",
+      message: "",
+    });
+    const { user, dialogo } = await abrirConCatalogo(null);
+
+    expect(
+      await within(dialogo).findByText("No pudimos cargar los motivos de la caja."),
+    ).toBeInTheDocument();
+    expect(within(within(dialogo).getByLabelText("Motivo")).queryAllByRole("option")).toEqual([]);
+    await user.type(within(dialogo).getByLabelText("Importe"), "100");
+    expect(within(dialogo).getByRole("button", { name: "Registrar retiro" })).toBeDisabled();
+    expect(within(dialogo).queryByText(SIN_MOTIVOS)).toBeNull();
   });
 
   it("un pago manda POST /expenses/cashbox con su llave y el código, y no crea un movimiento", async () => {
     mockedCashbox.createCashboxPayment.mockResolvedValue(pago());
-    const user = montar(<SessionBar session={TURNO} />, CODIGO_CONFIGURADO, CON_GASTOS);
-    const dialogo = await abrirDialogo(user);
+    const { user, dialogo } = await abrirConCatalogo();
     await within(dialogo).findByRole("option", { name: "Hielo" });
 
     await user.selectOptions(within(dialogo).getByLabelText("Motivo"), "Hielo");
@@ -610,6 +846,7 @@ describe("pagos y entradas del catálogo (F10-CASHREASON-08)", () => {
     expect(cuerpo).toStrictEqual({ categoryId: "k1", amount: 80, code: "1234" });
     expect(llave).toMatch(LLAVE);
     expect(mocked.createCashMovement).not.toHaveBeenCalled();
+    expect(mockedCashbox.createCashboxWithdrawal).not.toHaveBeenCalled();
     expect(await within(dialogo).findByRole("status")).toHaveTextContent(
       "Pago registrado: queda en Gastos.",
     );
@@ -630,8 +867,7 @@ describe("pagos y entradas del catálogo (F10-CASHREASON-08)", () => {
       error: "Unprocessable Entity",
       message: "El efectivo del cajón no puede quedar debajo de cero: hay $840.50.",
     });
-    const user = montar(<SessionBar session={TURNO} />, null, CON_GASTOS);
-    const dialogo = await abrirDialogo(user);
+    const { user, dialogo } = await abrirConCatalogo(null);
     await within(dialogo).findByRole("option", { name: "Hielo" });
 
     await user.selectOptions(within(dialogo).getByLabelText("Motivo"), "Hielo");
@@ -645,8 +881,7 @@ describe("pagos y entradas del catálogo (F10-CASHREASON-08)", () => {
 
   it("mientras el pago está pendiente, el botón no se puede tocar otra vez", async () => {
     mockedCashbox.createCashboxPayment.mockReturnValue(new Promise(() => {}));
-    const user = montar(<SessionBar session={TURNO} />, null, CON_GASTOS);
-    const dialogo = await abrirDialogo(user);
+    const { user, dialogo } = await abrirConCatalogo(null);
     await within(dialogo).findByRole("option", { name: "Hielo" });
 
     await user.selectOptions(within(dialogo).getByLabelText("Motivo"), "Hielo");
@@ -657,51 +892,6 @@ describe("pagos y entradas del catálogo (F10-CASHREASON-08)", () => {
 
     expect(boton).toBeDisabled();
     expect(mockedCashbox.createCashboxPayment).toHaveBeenCalledTimes(1);
-  });
-
-  it("una entrada del catálogo manda POST /expenses/cashbox/entries, sin código", async () => {
-    mockedCashbox.createCashboxEntry.mockResolvedValue(
-      movimiento({
-        type: "in",
-        reason: "other",
-        amount: "200",
-        category: { id: "k3", name: "Abono de un cliente" },
-      }),
-    );
-    const user = montar(<SessionBar session={TURNO} />, CODIGO_CONFIGURADO, CON_GASTOS);
-    const dialogo = await abrirDialogo(user);
-    await within(dialogo).findByRole("option", { name: "Hielo" });
-
-    await user.click(within(dialogo).getByRole("button", { name: "Entrada" }));
-    expect(grupos(dialogo)).toEqual([["De tu catálogo", ["Abono de un cliente"]]]);
-    await user.selectOptions(within(dialogo).getByLabelText("Motivo"), "Abono de un cliente");
-    await user.type(within(dialogo).getByLabelText("Importe"), "200");
-    expect(within(dialogo).queryByLabelText("Código de autorización")).not.toBeInTheDocument();
-    await user.click(within(dialogo).getByRole("button", { name: "Registrar entrada" }));
-
-    await waitFor(() => expect(mockedCashbox.createCashboxEntry).toHaveBeenCalledTimes(1));
-    expect(mockedCashbox.createCashboxEntry.mock.calls[0]?.[0]).toStrictEqual({
-      categoryId: "k3",
-      amount: 200,
-    });
-    expect(mocked.createCashMovement).not.toHaveBeenCalled();
-    expect(mockedCashbox.createCashboxPayment).not.toHaveBeenCalled();
-  });
-
-  it("sin categorías de entrada no hay grupo «De tu catálogo»", async () => {
-    mockedCashbox.listCashboxCategories.mockResolvedValue({ payments: [HIELO], entries: [] });
-    const user = montar(<SessionBar session={TURNO} />, null, CON_GASTOS);
-    const dialogo = await abrirDialogo(user);
-    await within(dialogo).findByRole("option", { name: "Hielo" });
-
-    await user.click(within(dialogo).getByRole("button", { name: "Entrada" }));
-    expect(grupos(dialogo)).toEqual([]);
-    expect(motivos(dialogo)).toEqual([
-      "Fondo para cambio",
-      "De la caja fuerte",
-      "Aportación del dueño",
-      "Otro",
-    ]);
   });
 
   it("la lista pinta «Pago · Hielo · −$80.00», y «Anular» solo en los pagos propios", async () => {
@@ -724,8 +914,7 @@ describe("pagos y entradas del catálogo (F10-CASHREASON-08)", () => {
     mockedCashbox.cancelCashboxPayment.mockResolvedValue(
       pago({ status: "canceled", cancelable: false }),
     );
-    const user = montar(<SessionBar session={TURNO} />, CODIGO_CONFIGURADO, CON_GASTOS);
-    const dialogo = await abrirDialogo(user);
+    const { user, dialogo } = await abrirConCatalogo();
     const lista = await within(dialogo).findByRole("list", { name: "Movimientos del turno" });
 
     // Los pagos y los movimientos, intercalados del más nuevo al más viejo.
@@ -772,6 +961,22 @@ describe("pagos y entradas del catálogo (F10-CASHREASON-08)", () => {
     const entrada = within(lista).getByRole("listitem");
     expect(entrada).toHaveTextContent("Abono de un cliente");
     expect(entrada).not.toHaveTextContent("Otro");
+  });
+
+  it("un retiro con categoría dice su nombre, no el del motivo fijo que guarda", async () => {
+    mocked.listCashMovements.mockResolvedValue({
+      movements: [
+        movimiento({ reason: "bank_deposit", category: { id: "w2", name: "Bolsa al banco" } }),
+      ],
+    });
+    const user = montar(<SessionBar session={TURNO} />);
+    const dialogo = await abrirDialogo(user);
+    const lista = await within(dialogo).findByRole("list", { name: "Movimientos del turno" });
+
+    const retiro = within(lista).getByRole("listitem");
+    expect(retiro).toHaveTextContent("Retiro");
+    expect(retiro).toHaveTextContent("Bolsa al banco");
+    expect(retiro).not.toHaveTextContent("Depósito al banco");
   });
 });
 

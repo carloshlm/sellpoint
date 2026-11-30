@@ -11,12 +11,17 @@ import { Dialog } from "@/components/ui/dialog";
 import { RowAction } from "@/components/ui/row-action";
 import { SuccessNotice } from "@/components/ui/success-notice";
 import { usePlan } from "@/lib/billing/use-plan";
-import type { CashboxCategory, CashboxPayment } from "@/lib/expenses/cashbox-api";
+import type {
+  CashboxCategories,
+  CashboxCategory,
+  CashboxPayment,
+} from "@/lib/expenses/cashbox-api";
 import {
   useCancelCashboxPayment,
   useCashboxCategories,
   useCreateCashboxEntry,
   useCreateCashboxPayment,
+  useCreateCashboxWithdrawal,
 } from "@/lib/expenses/cashbox-hooks";
 import { formatBusinessTime } from "@/lib/inventory/format-date";
 import { moneyInputError } from "@/lib/money";
@@ -36,6 +41,11 @@ import { useAuthStore } from "@/stores/auth.store";
  *
  * Viven aquí y no en `lib/pos/api.ts` porque son lo que la PANTALLA ofrece, y
  * porque las pruebas de las rutas reemplazan ese módulo entero con su mock.
+ *
+ * F10-CASHCAT — es la lista de la caja SIN el módulo de Gastos. Con él, estos
+ * mismos motivos viven en el catálogo (sembrados en todo negocio, con el mismo
+ * nombre) y el dueño decide cuáles ve el cajero. La etiqueta de aquí sigue
+ * nombrando un movimiento sin categoría en la lista del turno.
  */
 const REASONS: Record<CashMovementType, readonly CashMovementReason[]> = {
   in: ["change_fund", "safe", "owner", "other"],
@@ -54,46 +64,48 @@ const CANCEL_REASON_MIN = 3;
 const useCodigoConfigurado = () => useAuthStore((s) => s.user?.tenant.discountCodeSetAt != null);
 
 /**
- * F10-CASHREASON-08 — lo que se elige en «Motivo»: un motivo fijo (un
- * traslado, o una entrada de la lista de siempre), un PAGO (una categoría de
- * gasto que el dueño marcó «Se puede pagar desde la caja») o una entrada «de
- * tu catálogo» (una categoría de entrada). En el `<select>` viajan como
- * `reason:safe`, `payment:<id>` y `entry:<id>`.
+ * F10-CASHREASON-08 y F10-CASHCAT — lo que se elige en «Motivo». Sin el módulo
+ * de Gastos, un motivo fijo de `REASONS`. Con él, solo el catálogo del negocio
+ * (lo activo y marcado «Desde la caja»): un TRASLADO (una categoría de retiro),
+ * un PAGO (una de gasto) o una ENTRADA (una de entrada). En el `<select>`
+ * viajan como `reason:safe`, `withdrawal:<id>`, `payment:<id>` y `entry:<id>`.
  */
 type Choice =
   | { kind: "reason"; reason: CashMovementReason }
+  | { kind: "withdrawal"; category: CashboxCategory }
   | { kind: "payment"; category: CashboxCategory }
   | { kind: "entry"; category: CashboxCategory };
 
-const reasonValue = (reason: CashMovementReason) => `reason:${reason}`;
-const paymentValue = (category: CashboxCategory) => `payment:${category.id}`;
-const entryValue = (category: CashboxCategory) => `entry:${category.id}`;
+const choiceValue = (choice: Choice) =>
+  choice.kind === "reason" ? `reason:${choice.reason}` : `${choice.kind}:${choice.category.id}`;
 
 /**
- * Lo que dice el `<select>`, contra las listas de HOY. Una categoría que ya no
- * está (el dueño la desmarcó y la lista se refrescó), o un valor del otro
- * tipo, cae al primer motivo fijo del tipo: nunca se manda algo que no se ve.
+ * Las opciones del tipo, en el orden en que se ven. `null` es la caja sin el
+ * módulo de Gastos: la lista fija de siempre. Con el catálogo, un retiro
+ * ofrece primero los traslados y luego los pagos; una entrada, las de entrada.
+ * Un API anterior a F10-CASHCAT no manda `withdrawals`: no hay traslados.
  */
-function choiceOf(
-  value: string,
-  tipo: CashMovementType,
-  payments: readonly CashboxCategory[],
-  entries: readonly CashboxCategory[],
-): Choice {
-  const [clase, id] = value.split(":") as [string, string | undefined];
-  if (clase === "payment" && tipo === "out") {
-    const category = payments.find((c) => c.id === id);
-    if (category) return { kind: "payment", category };
+function choicesOf(tipo: CashMovementType, catalogo: CashboxCategories | null): Choice[] {
+  if (catalogo === null) {
+    return REASONS[tipo].map((reason) => ({ kind: "reason", reason }));
   }
-  if (clase === "entry" && tipo === "in") {
-    const category = entries.find((c) => c.id === id);
-    if (category) return { kind: "entry", category };
+  if (tipo === "in") {
+    return catalogo.entries.map((category) => ({ kind: "entry", category }));
   }
-  const reason = id as CashMovementReason;
-  if (clase === "reason" && REASONS[tipo].includes(reason)) {
-    return { kind: "reason", reason };
-  }
-  return { kind: "reason", reason: REASONS[tipo][0] as CashMovementReason };
+  return [
+    ...(catalogo.withdrawals ?? []).map((category) => ({ kind: "withdrawal" as const, category })),
+    ...catalogo.payments.map((category) => ({ kind: "payment" as const, category })),
+  ];
+}
+
+/**
+ * Lo que dice el `<select>`, contra las opciones de HOY. Una categoría que ya
+ * no está (el dueño la desmarcó y la lista se refrescó), o un valor del otro
+ * tipo, cae a la primera opción: nunca se manda algo que no se ve. Sin
+ * opciones, no hay nada que elegir.
+ */
+function choiceOf(value: string, opciones: readonly Choice[]): Choice | null {
+  return opciones.find((opcion) => choiceValue(opcion) === value) ?? opciones[0] ?? null;
 }
 
 /**
@@ -111,13 +123,15 @@ function choiceOf(
  * solo evita mandar lo que ya sabe que va a rebotar y dice con sus palabras
  * lo que el API rechaza.
  *
- * F10-CASHREASON-08 — con el módulo de Gastos, el motivo trae el catálogo del
- * negocio. En un retiro, «Traslados» (los fijos: el dinero cambia de lugar y
- * sigue siendo del negocio) y «Pagos» (las categorías de gasto marcadas): un
- * pago SÍ es un gasto, pagado del cajón, y pide el código igual que un
- * retiro. En una entrada, los fijos y «De tu catálogo» (las categorías de
- * entrada): sigue siendo un movimiento, que no toca la utilidad. Sin el
- * módulo, o sin categorías, no hay grupos y el diálogo es el de siempre.
+ * F10-CASHREASON-08 y F10-CASHCAT — con el módulo de Gastos, el motivo es SOLO
+ * el catálogo del negocio: lo activo y marcado «Desde la caja» en GASTOS ›
+ * Categorías (Carlos, 2026-11-29). En un retiro, «Traslados» (las de retiro:
+ * el dinero cambia de lugar y sigue siendo del negocio) y «Pagos» (las de
+ * gasto): un pago SÍ es un gasto, pagado del cajón, y pide el código igual que
+ * un retiro. En una entrada, las de entrada, sin grupo. Un traslado y una
+ * entrada siguen siendo movimientos, que no tocan la utilidad. Si el tipo no
+ * tiene ninguno, el diálogo lo dice y no deja registrar. Sin el módulo, el
+ * diálogo es el de siempre, con la lista fija.
  *
  * Se monta solo cuando está abierto: los movimientos se piden al abrir, no
  * en cada carga de la pantalla de venta.
@@ -142,18 +156,18 @@ function CashMovementForm({ onClose }: { onClose: () => void }) {
   const registrar = useCreateCashMovement();
   const pagar = useCreateCashboxPayment();
   const entrar = useCreateCashboxEntry();
+  const trasladar = useCreateCashboxWithdrawal();
 
   // Sin el módulo de Gastos no se pregunta: el API respondería 402 y el
   // diálogo tiene que quedar como antes (molde: `alerts-block.tsx`).
   const conGastos = usePlan().hasModule("expenses");
-  const { data: catalogo } = useCashboxCategories(conGastos);
-  const pagos = conGastos ? (catalogo?.payments ?? []) : [];
-  const entradas = conGastos ? (catalogo?.entries ?? []) : [];
+  const { data: catalogo, isError: catalogoFallo } = useCashboxCategories(conGastos);
 
   // El retiro va de entrada: es lo que el cajero viene a registrar casi
-  // siempre (el efectivo que se lleva a la caja fuerte).
+  // siempre (el efectivo que se lleva a la caja fuerte). El motivo arranca en
+  // el primero de la lista: «A la caja fuerte».
   const [tipo, setTipo] = useState<CashMovementType>("out");
-  const [valor, setValor] = useState(reasonValue("safe"));
+  const [valor, setValor] = useState("");
   const [importe, setImporte] = useState("");
   const [nota, setNota] = useState("");
   const [codigo, setCodigo] = useState("");
@@ -175,16 +189,22 @@ function CashMovementForm({ onClose }: { onClose: () => void }) {
     setError(null);
   }
 
-  const elegido = choiceOf(valor, tipo, pagos, entradas);
+  // Con el módulo, mientras el catálogo no llega (o si no llegó) no hay
+  // opciones: la lista fija ya no es lo que el cajero puede usar.
+  const opciones = conGastos ? (catalogo ? choicesOf(tipo, catalogo) : []) : choicesOf(tipo, null);
+  const elegido = choiceOf(valor, opciones);
+  const sinMotivos = conGastos && catalogo !== undefined && opciones.length === 0;
+  const sinCatalogo = conGastos && catalogo === undefined && catalogoFallo;
 
   const cambiarTipo = (nuevo: CashMovementType) => {
     setTipo(nuevo);
-    // Solo «Otro» se queda, con su nota: significa lo mismo en los dos tipos.
-    // Lo demás cambia al primero de la lista: una categoría es de un solo
-    // tipo, y la caja fuerte o el dueño (F10-CASHREASON-09) existen en los dos
-    // pero dicen lo CONTRARIO («A la caja fuerte» y «De la caja fuerte»).
-    if (elegido.kind !== "reason" || elegido.reason !== "other") {
-      setValor(reasonValue(REASONS[nuevo][0] as CashMovementReason));
+    // Solo el «Otro» fijo se queda, con su nota: significa lo mismo en los dos
+    // tipos. Lo demás cambia al primero de la lista: una categoría es de un
+    // solo tipo, y la caja fuerte o el dueño (F10-CASHREASON-09) existen en
+    // los dos pero dicen lo CONTRARIO («A la caja fuerte» y «De la caja
+    // fuerte»).
+    if (elegido?.kind !== "reason" || elegido.reason !== "other") {
+      setValor("");
     }
     setError(null);
   };
@@ -202,9 +222,20 @@ function CashMovementForm({ onClose }: { onClose: () => void }) {
         : undefined;
 
   const notaLimpia = nota.trim();
-  // Una categoría ya dice de qué se trata: solo «Otro» exige la nota.
-  const conOtro = elegido.kind === "reason" && elegido.reason === "other";
-  const faltaNota = conOtro && notaLimpia === "";
+  // Una categoría ya dice de qué se trata: solo «Otro» exige la nota, el fijo
+  // o el del catálogo (`needsNote`, aunque el dueño le haya cambiado el nombre).
+  const pideNota =
+    elegido === null
+      ? false
+      : elegido.kind === "reason"
+        ? elegido.reason === "other"
+        : elegido.category.needsNote;
+  const faltaNota = pideNota && notaLimpia === "";
+  const ayudaNota = !pideNota
+    ? undefined
+    : elegido?.kind === "reason"
+      ? t("pos.cashMovement.noteRequired")
+      : t("pos.cashMovement.noteRequiredFor", { name: elegido?.category.name ?? "" });
 
   // El código: solo en lo que saca dinero (un retiro o un pago) y solo si el
   // negocio lo tiene. Es el mismo del descuento, con su misma etiqueta, ayuda
@@ -214,17 +245,20 @@ function CashMovementForm({ onClose }: { onClose: () => void }) {
   const errorCodigo =
     pideCodigo && importeValido && !codigoValido ? t("pos.discount.codeInvalid") : undefined;
 
-  const enviando = registrar.isPending || pagar.isPending || entrar.isPending;
-  const bloquea = !importeValido || faltaNota || !codigoValido || enviando;
+  const enviando =
+    registrar.isPending || pagar.isPending || entrar.isPending || trasladar.isPending;
+  const bloquea = elegido === null || !importeValido || faltaNota || !codigoValido || enviando;
 
   const enviar = (event: FormEvent) => {
     event.preventDefault();
-    if (bloquea || monto === null) {
+    if (bloquea || monto === null || elegido === null) {
       return;
     }
     setError(null);
     setRegistrado(null);
     const conNota = notaLimpia !== "" && { note: notaLimpia };
+    // Lo que no se pidió no viaja: una entrada nunca manda código.
+    const conCodigo = pideCodigo && { code: codigo };
     const listo = (que: "in" | "out" | "payment") => () => {
       setImporte("");
       setNota("");
@@ -234,85 +268,68 @@ function CashMovementForm({ onClose }: { onClose: () => void }) {
     const fallo = (e: { statusCode: number; message: string }) =>
       setError(e.message || t("pos.cashMovement.failed"));
 
-    if (elegido.kind === "payment") {
-      pagar.mutate(
-        {
-          input: {
-            categoryId: elegido.category.id,
-            amount: monto,
-            ...conNota,
-            ...(pideCodigo && { code: codigo }),
+    switch (elegido.kind) {
+      case "payment":
+        pagar.mutate(
+          {
+            input: { categoryId: elegido.category.id, amount: monto, ...conNota, ...conCodigo },
+            idempotencyKey: llave,
           },
-          idempotencyKey: llave,
-        },
-        {
-          onSuccess: () => {
-            setLlave(crypto.randomUUID());
-            listo("payment")();
+          {
+            onSuccess: () => {
+              setLlave(crypto.randomUUID());
+              listo("payment")();
+            },
+            onError: (e) => {
+              if (e.statusCode !== 0) setLlave(crypto.randomUUID());
+              fallo(e);
+            },
           },
-          onError: (e) => {
-            if (e.statusCode !== 0) setLlave(crypto.randomUUID());
-            fallo(e);
-          },
-        },
-      );
-      return;
+        );
+        return;
+      case "withdrawal":
+        trasladar.mutate(
+          { categoryId: elegido.category.id, amount: monto, ...conNota, ...conCodigo },
+          { onSuccess: listo("out"), onError: fallo },
+        );
+        return;
+      case "entry":
+        entrar.mutate(
+          { categoryId: elegido.category.id, amount: monto, ...conNota },
+          { onSuccess: listo("in"), onError: fallo },
+        );
+        return;
+      case "reason":
+        registrar.mutate(
+          { type: tipo, reason: elegido.reason, amount: monto, ...conNota, ...conCodigo },
+          { onSuccess: listo(tipo), onError: fallo },
+        );
+        return;
     }
-    if (elegido.kind === "entry") {
-      // Una entrada nunca manda código, venga o no del catálogo.
-      entrar.mutate(
-        { categoryId: elegido.category.id, amount: monto, ...conNota },
-        { onSuccess: listo("in"), onError: fallo },
-      );
-      return;
-    }
-    registrar.mutate(
-      {
-        type: tipo,
-        reason: elegido.reason,
-        amount: monto,
-        ...conNota,
-        // Lo que no se pidió no viaja: una entrada nunca manda código.
-        ...(pideCodigo && { code: codigo }),
-      },
-      { onSuccess: listo(tipo), onError: fallo },
-    );
   };
 
-  // Los motivos fijos del tipo. Con categorías, van en su grupo; sin ellas,
-  // sueltos, como siempre.
-  const fijos = REASONS[tipo].map((reason) => ({
-    value: reasonValue(reason),
-    label: t(`pos.cashMovement.reasons.${tipo}.${reason}`),
-  }));
-  const conPagos = tipo === "out" && pagos.length > 0;
-  const conCatalogo = tipo === "in" && entradas.length > 0;
-  const grupos = conPagos
+  // Con el catálogo, un retiro agrupa: «Traslados» y «Pagos», y un grupo vacío
+  // no se pinta. Lo demás va suelto: la lista fija, o las de entrada.
+  const opcion = (choice: Choice) => ({
+    value: choiceValue(choice),
+    label:
+      choice.kind === "reason"
+        ? t(`pos.cashMovement.reasons.${tipo}.${choice.reason}`)
+        : choice.category.name,
+  });
+  const agrupa = conGastos && tipo === "out";
+  const traslados = opciones.filter((choice) => choice.kind === "withdrawal").map(opcion);
+  const pagos = opciones.filter((choice) => choice.kind === "payment").map(opcion);
+  const grupos = agrupa
     ? [
-        { label: t("pos.cashMovement.groupTransfers"), options: fijos },
-        {
-          label: t("pos.cashMovement.groupPayments"),
-          options: pagos.map((c) => ({ value: paymentValue(c), label: c.name })),
-        },
-      ]
-    : conCatalogo
-      ? [
-          {
-            label: t("pos.cashMovement.groupCatalog"),
-            options: entradas.map((c) => ({ value: entryValue(c), label: c.name })),
-          },
-        ]
-      : [];
-  const sueltos = conPagos ? [] : fijos;
-  const valorElegido =
-    elegido.kind === "reason"
-      ? reasonValue(elegido.reason)
-      : elegido.kind === "payment"
-        ? paymentValue(elegido.category)
-        : entryValue(elegido.category);
+        { label: t("pos.cashMovement.groupTransfers"), options: traslados },
+        { label: t("pos.cashMovement.groupPayments"), options: pagos },
+      ].filter((grupo) => grupo.options.length > 0)
+    : [];
+  const sueltos = agrupa ? [] : opciones.map(opcion);
 
   const textoBoton =
-    elegido.kind === "payment"
+    elegido?.kind === "payment"
       ? "pos.cashMovement.submitPayment"
       : tipo === "in"
         ? "pos.cashMovement.submitIn"
@@ -366,20 +383,35 @@ function CashMovementForm({ onClose }: { onClose: () => void }) {
         />
         <SelectField
           label={t("pos.cashMovement.reason")}
-          value={valorElegido}
+          value={elegido === null ? "" : choiceValue(elegido)}
           onChange={(event) => setValor(event.target.value)}
           options={sueltos}
           groups={grupos}
-          hint={conPagos ? t("pos.cashMovement.paymentHint") : undefined}
+          disabled={opciones.length === 0}
+          hint={pagos.length > 0 ? t("pos.cashMovement.paymentHint") : undefined}
         />
       </div>
 
+      {sinMotivos && (
+        <p
+          data-testid="cash-movement-no-reasons"
+          className="rounded-md bg-warning-soft px-3 py-2 text-sm"
+        >
+          {t("pos.cashMovement.noReasons")}
+        </p>
+      )}
+      {sinCatalogo && (
+        <p className="rounded-md bg-destructive/10 px-3 py-2 text-destructive text-sm">
+          {t("pos.cashMovement.reasonsLoadFailed")}
+        </p>
+      )}
+
       <TextField
-        label={t(conOtro ? "pos.cashMovement.note" : "pos.cashMovement.noteOptional")}
+        label={t(pideNota ? "pos.cashMovement.note" : "pos.cashMovement.noteOptional")}
         value={nota}
         onChange={(event) => setNota(event.target.value)}
         maxLength={NOTE_MAX}
-        hint={conOtro ? t("pos.cashMovement.noteRequired") : undefined}
+        hint={ayudaNota}
       />
 
       {pideCodigo && (
@@ -505,7 +537,8 @@ function MovementRow({ movimiento }: { movimiento: CashMovement }) {
             <Badge variant={entrada ? "success" : "default"}>
               {t(`pos.cashMovement.type.${movimiento.type}`)}
             </Badge>
-            {/* Una entrada del catálogo dice su categoría, no «Otro». */}
+            {/* Un movimiento del catálogo dice su categoría, no el motivo fijo
+                que guarda (F10-CASHCAT: entradas y retiros). */}
             <span className="font-medium">
               {movimiento.category?.name ??
                 t(`pos.cashMovement.reasons.${movimiento.type}.${movimiento.reason}`)}

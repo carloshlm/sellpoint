@@ -8,9 +8,11 @@ import {
   type CashboxPayment,
   type CreateCashboxEntryInput,
   type CreateCashboxPaymentInput,
+  type CreateCashboxWithdrawalInput,
   cancelCashboxPayment,
   createCashboxEntry,
   createCashboxPayment,
+  createCashboxWithdrawal,
   listCashboxCategories,
 } from "./cashbox-api";
 import { EXPENSES_QUERY_KEY, EXPENSES_SUMMARY_KEY } from "./hooks";
@@ -54,15 +56,27 @@ export function useCreateCashboxPayment() {
   });
 }
 
+/** Un movimiento del catálogo no toca Gastos: solo el cajón y el reporte de cierres. */
+function refrescarMovimiento(queryClient: ReturnType<typeof useQueryClient>) {
+  void queryClient.invalidateQueries({ queryKey: SHIFTS_REPORT_KEY });
+  return refreshCashDrawer(queryClient);
+}
+
 /** Una entrada es un movimiento: no toca Gastos, solo el cajón y el reporte de cierres. */
 export function useCreateCashboxEntry() {
   const queryClient = useQueryClient();
   return useMutation<CashMovement, ApiError, CreateCashboxEntryInput>({
     mutationFn: (input) => createCashboxEntry(input),
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: SHIFTS_REPORT_KEY });
-      return refreshCashDrawer(queryClient);
-    },
+    onSuccess: () => refrescarMovimiento(queryClient),
+  });
+}
+
+/** F10-CASHCAT — un traslado del catálogo también es un movimiento, no un gasto. */
+export function useCreateCashboxWithdrawal() {
+  const queryClient = useQueryClient();
+  return useMutation<CashMovement, ApiError, CreateCashboxWithdrawalInput>({
+    mutationFn: (input) => createCashboxWithdrawal(input),
+    onSuccess: () => refrescarMovimiento(queryClient),
   });
 }
 
