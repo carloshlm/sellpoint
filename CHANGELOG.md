@@ -2,6 +2,11 @@
 
 Lo que cambió en cada versión de SellPointy, escrito desde los commits (`feat` → Novedades, `fix` → Correcciones, `perf` → Rendimiento). Se corta con `pnpm release` (F6-RELEASE-03). La historia anterior a 1.0.0 vive en los tags de fase (`v0.2.0-fase1` … `v0.6.0-fase5`) y en IMPLEMENTACION.md.
 
+## [1.5.1](https://github.com/carloshlm/sellpoint/compare/v1.5.0...v1.5.1) (2026-11-30)
+
+### Novedades
+
+* **pos:** debajo de «Motivo», una línea dice qué es y qué le pasa a la utilidad ([66e3cfd](https://github.com/carloshlm/sellpoint/commit/66e3cfdb734b9ef525f659cdeb3ea4a4432b5df6))
 ## [1.5.0](https://github.com/carloshlm/sellpoint/compare/v1.4.0...v1.5.0) (2026-11-30)
 
 ### Novedades
