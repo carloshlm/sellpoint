@@ -222,8 +222,9 @@
         "other": "Otro"
       }
     },
-    "groupTransfers": "Traslados",
-    "groupPayments": "Pagos",
+    "groupWithdrawals": "Categorías de retiro",
+    "groupExpenses": "Tus gastos",
+    "groupEntries": "Categorías de entrada",
     "paymentHint": "Un pago queda registrado como gasto.",
     "noReasons": "No hay motivos disponibles en la caja. Pídele al administrador que los active en Gastos › Categorías.",
     "reasonsLoadFailed": "No pudimos cargar los motivos de la caja.",

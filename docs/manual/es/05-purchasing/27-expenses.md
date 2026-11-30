@@ -110,7 +110,8 @@ cambia después.
 
 Las tres tienen la columna **Desde la caja**: dice **Sí** en las que tu cajero
 ve en **Efectivo**, en el punto de venta (capítulos 5 y 10). Tu cajero solo ve
-las que están activas y marcadas.
+las que están activas y marcadas, y solo si su rol puede verlas: lo dice la
+columna **Quién lo ve** (más abajo, en «Quién lo ve en la caja»).
 
 ### De gastos
 
@@ -147,3 +148,29 @@ En las de entrada y en las de retiro, la casilla se llama **Se puede usar desde
 la caja** y nace marcada al crear una nueva: tu cajero solo ve las que tienen
 esta marca. Quítasela a las que no quieras que use. Con **Otro**, tu cajero
 tiene que escribir una nota.
+
+### Quién lo ve en la caja
+
+Con la casilla de **Desde la caja** marcada, en las tres clases, el formulario
+trae **Quién lo ve en la caja**:
+
+- **Todos los roles**, como nace: la ve cualquiera que use la caja.
+- **Solo estos roles**: aparece una casilla por cada rol de tu negocio
+  (capítulo 33) y debajo dice «Solo los usuarios con alguno de estos roles lo
+  ven en la caja.». Marca los que la ven; por ejemplo, **Retiro del dueño** solo
+  para **Administrador**, y **Fondo para cambio** para **Administrador** y
+  **Cajero**. Si no marcas ninguno, dice «Elige al menos un rol.» y no te deja
+  guardar.
+
+Basta con que la persona tenga uno de los roles marcados. La regla vale para
+todos, también para el Administrador: si su rol no está marcado, tampoco la ve
+en la caja. El rol solo decide lo que se ve en **Efectivo**: no cambia los
+permisos de nadie, y al registrar un gasto aquí se ofrecen las categorías de
+siempre.
+
+La columna **Quién lo ve** lo resume: **Todos los roles**, los roles separados
+por coma, o **—** si la categoría no tiene **Desde la caja**. Si borras el único
+rol de una categoría que lo tenía, dice **Ningún rol**: nadie la ve en la caja
+hasta que le elijas otro rol o la pases a **Todos los roles**. Si le quitas
+**Desde la caja**, el grupo se esconde y los roles que tenía se conservan para
+cuando la vuelvas a marcar.

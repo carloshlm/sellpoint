@@ -29,12 +29,12 @@ renglón: **Gastos en efectivo** y **Retiros de efectivo**.
 
 Quien administra el negocio decide qué puedes pagar tú: en **Gastos ›
 Categorías** marca **Se puede pagar desde la caja** en esas categorías, por
-ejemplo **Hielo** o **Garrafón** (capítulo 27). Con eso, el pago lo registras
-tú, sin salir de la venta:
+ejemplo **Hielo** o **Garrafón**, y puede dejar alguna solo para ciertos roles
+(capítulo 27). Con eso, el pago lo registras tú, sin salir de la venta:
 
 1. En la barra de arriba de la pantalla de venta, presiona **Efectivo**.
 2. Elige **Retiro**.
-3. En **Motivo**, en el grupo **Pagos**, elige lo que pagaste, por ejemplo
+3. En **Motivo**, en el grupo **Tus gastos**, elige lo que pagaste, por ejemplo
    **Hielo**. Debajo dice: «Un pago queda registrado como gasto.».
 4. Escribe el **Importe** que salió del cajón y, si quieres, una **Nota
    (opcional)**, por ejemplo «Dos bolsas de 5 kg». Sin nota, el gasto se describe
@@ -55,14 +55,14 @@ código: el efectivo vuelve a esperarse en tu cajón. Solo anulas los pagos que
 registraste tú; los demás los anula quien administra el negocio, desde
 **Gastos**.
 
-Si no ves **Pagos** en el motivo, tu negocio todavía no marcó ninguna categoría:
-pide a quien lo administra que registre el gasto, como dice la sección
-siguiente.
+Si no ves **Tus gastos** en el motivo, tu negocio todavía no marcó ninguna
+categoría, o ninguna para tu rol: pide a quien lo administra que registre el
+gasto, como dice la sección siguiente.
 
 ## Cuando lo registra la dueña o el encargado
 
-Lo que no está en **Pagos** lo registra la dueña o el encargado (quien tenga el
-permiso **Registrar gastos**; de fábrica, los roles **Administrador** y
+Lo que no está en **Tus gastos** lo registra la dueña o el encargado (quien
+tenga el permiso **Registrar gastos**; de fábrica, los roles **Administrador** y
 **Encargado**), y tiene que ser **mientras tu turno sigue abierto**. Avísale en
 el momento y dale el comprobante.
 

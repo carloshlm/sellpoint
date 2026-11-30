@@ -19,7 +19,8 @@
     "columns": {
       "name": "Category",
       "status": "Status",
-      "cashbox": "From the drawer"
+      "cashbox": "From the drawer",
+      "whoSees": "Who sees it"
     },
     "status": {
       "active": "Active",
@@ -28,6 +29,15 @@
     "cashbox": {
       "yes": "Yes",
       "no": "No"
+    },
+    "whoSees": {
+      "title": "Who sees it at the drawer",
+      "all": "All roles",
+      "some": "Only these roles",
+      "none": "No roles",
+      "hint": "Only users with at least one of these roles see it at the drawer.",
+      "required": "Choose at least one role.",
+      "loadFailed": "We couldn't load the roles."
     },
     "form": {
       "name": "Name",

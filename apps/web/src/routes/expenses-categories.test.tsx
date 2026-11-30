@@ -19,6 +19,7 @@ import { SUBSCRIPTION_PLUS } from "@/test/subscription-fixture";
  */
 vi.mock("@/lib/expenses/categories-api", () => ({
   listExpenseCategories: vi.fn(),
+  listExpenseCategoryRoles: vi.fn(),
   createExpenseCategory: vi.fn(),
   updateExpenseCategory: vi.fn(),
   removeExpenseCategory: vi.fn(),
@@ -38,12 +39,21 @@ const categoria = (
   sortOrder: 0,
   kind: "expense",
   cashboxEnabled: false,
+  cashboxAllRoles: true,
+  cashboxRoles: [],
   createdAt: "2026-09-10T18:00:00.000Z",
   updatedAt: "2026-09-10T18:00:00.000Z",
   ...over,
 });
 
-async function renderCategorias(permissions: string[]) {
+/** F10-CASHCAT bloque 2 — los roles del negocio, por nombre, como los manda el API. */
+const ROLES: categoriesApi.CashboxRole[] = [
+  { id: "rol-admin", name: "Administrador" },
+  { id: "rol-cajero", name: "Cajero" },
+  { id: "rol-encargado", name: "Encargado" },
+];
+
+async function renderCategorias(permissions: string[], i18n = createI18n()) {
   useAuthStore.getState().setAuth("jwt-demo", demoUser(permissions));
   const router = createRouter({
     routeTree,
@@ -51,7 +61,7 @@ async function renderCategorias(permissions: string[]) {
   });
   await router.load();
   render(
-    <I18nextProvider i18n={createI18n()}>
+    <I18nextProvider i18n={i18n}>
       <QueryClientProvider client={createQueryClient()}>
         <RouterProvider router={router} />
       </QueryClientProvider>
@@ -117,6 +127,7 @@ beforeEach(() => {
   );
   mocked.updateExpenseCategory.mockResolvedValue(categoria({ isActive: false }));
   mocked.removeExpenseCategory.mockResolvedValue(undefined);
+  mocked.listExpenseCategoryRoles.mockResolvedValue(ROLES);
 });
 
 afterEach(() => {
@@ -528,6 +539,306 @@ describe("Categorías: tres clases con «Desde la caja» (F10-CASHCAT)", () => {
       await screen.findByText(
         "Todavía no tienes categorías de retiro. Da de alta las que uses: tu cajero las elige al registrar un retiro de efectivo.",
       ),
+    ).toBeInTheDocument();
+  });
+});
+
+/**
+ * F10-CASHCAT bloque 2 — Carlos (2026-11-30): «Que el Retiro o Entrada de
+ * Efectivo sea dinámico por rol (En cada motivo eliges qué roles lo ven, por
+ * ejemplo «Retiro del dueño» solo para Administrador y «Fondo para cambio»
+ * para Administrador y Cajero)». Con «Desde la caja», el formulario dice quién
+ * lo ve en la caja; la tabla lo muestra en «Quién lo ve».
+ */
+describe("Categorías: quién ve cada motivo en la caja (F10-CASHCAT bloque 2)", () => {
+  const AYUDA_ROLES = "Solo los usuarios con alguno de estos roles lo ven en la caja.";
+  const SIN_ROLES = "Elige al menos un rol.";
+
+  /** Las de retiro de esta prueba, en lugar de las de siempre. */
+  function conRetiros(rows: categoriesApi.ExpenseCategory[]) {
+    const deSiempre = mocked.listExpenseCategories.getMockImplementation();
+    mocked.listExpenseCategories.mockImplementation(async (params = {}) => {
+      if (params.kind === "cash_out") return { rows, total: rows.length, page: 1, pageSize: 100 };
+      if (deSiempre === undefined) throw new Error("el beforeEach no definió las de siempre");
+      return deSiempre(params);
+    });
+  }
+
+  /** «Retiro del dueño» solo para Administrador (el ejemplo de Carlos). */
+  const DEL_DUEÑO = categoria({
+    id: "r2",
+    code: "cash_out_owner",
+    name: "Retiro del dueño",
+    kind: "cash_out",
+    cashboxEnabled: true,
+    cashboxAllRoles: false,
+    cashboxRoles: [{ id: "rol-admin", name: "Administrador" }],
+  });
+
+  /** Abre una pestaña y espera una fila suya. */
+  async function abrir(user: ReturnType<typeof userEvent.setup>, pestaña: string, fila: string) {
+    await user.click(await screen.findByRole("tab", { name: pestaña }));
+    return screen.findByTestId(fila);
+  }
+
+  /** Abre la edición de una fila. */
+  async function editar(user: ReturnType<typeof userEvent.setup>, fila: string) {
+    await user.click(within(screen.getByTestId(fila)).getByRole("button", { name: "Editar" }));
+  }
+
+  it("«Quién lo ve» es columna en las tres pestañas: todos, los nombres, «Ningún rol» o «—»", async () => {
+    conRetiros([
+      categoria({ id: "r1", name: "A la caja fuerte", kind: "cash_out", cashboxEnabled: true }),
+      DEL_DUEÑO,
+      categoria({
+        id: "r3",
+        name: "Depósito al banco",
+        kind: "cash_out",
+        cashboxEnabled: true,
+        cashboxAllRoles: false,
+        cashboxRoles: [
+          { id: "rol-admin", name: "Administrador" },
+          { id: "rol-encargado", name: "Encargado" },
+        ],
+      }),
+      // Restringida y sin roles: le borraron su único rol.
+      categoria({
+        id: "r4",
+        name: "Bolsa vieja",
+        kind: "cash_out",
+        cashboxEnabled: true,
+        cashboxAllRoles: false,
+        cashboxRoles: [],
+      }),
+      // Sin «Desde la caja», lo elegido no importa: no se ve en la caja.
+      categoria({
+        id: "r5",
+        name: "Préstamo al socio",
+        kind: "cash_out",
+        cashboxEnabled: false,
+        cashboxAllRoles: false,
+        cashboxRoles: [{ id: "rol-admin", name: "Administrador" }],
+      }),
+    ]);
+    await renderCategorias(["expenses:read", "expenses:manage"]);
+    const user = userEvent.setup();
+    const quien = (fila: string) =>
+      within(screen.getByTestId(fila)).getByTestId("category-cashbox-roles");
+
+    await screen.findByTestId("expense-category-c1");
+    expect(screen.getByRole("columnheader", { name: "Quién lo ve" })).toBeInTheDocument();
+    expect(quien("expense-category-c1")).toHaveTextContent(/^—$/);
+
+    await abrir(user, "De entradas de efectivo", "expense-category-e1");
+    expect(screen.getByRole("columnheader", { name: "Quién lo ve" })).toBeInTheDocument();
+    expect(quien("expense-category-e1")).toHaveTextContent(/^Todos los roles$/);
+
+    await abrir(user, "De retiros de efectivo", "expense-category-r1");
+    expect(screen.getByRole("columnheader", { name: "Quién lo ve" })).toBeInTheDocument();
+    expect(quien("expense-category-r1")).toHaveTextContent(/^Todos los roles$/);
+    expect(quien("expense-category-r2")).toHaveTextContent(/^Administrador$/);
+    expect(quien("expense-category-r3")).toHaveTextContent(/^Administrador, Encargado$/);
+    expect(quien("expense-category-r4")).toHaveTextContent(/^Ningún rol$/);
+    expect(quien("expense-category-r5")).toHaveTextContent(/^—$/);
+  });
+
+  it("el grupo «Quién lo ve en la caja» sale con «Desde la caja» marcada, en las tres pestañas, con «Todos los roles» por omisión", async () => {
+    await renderCategorias(["expenses:read", "expenses:manage"]);
+    const user = userEvent.setup();
+    const grupo = () => screen.queryByRole("group", { name: "Quién lo ve en la caja" });
+    await screen.findByTestId("expense-category-c1");
+
+    // De gastos: nace sin «Desde la caja», así que sin el grupo.
+    await user.click(screen.getByRole("button", { name: "Nueva categoría" }));
+    expect(grupo()).toBeNull();
+    await user.click(screen.getByRole("checkbox", { name: "Se puede pagar desde la caja" }));
+    expect(grupo()).toBeInTheDocument();
+    expect(screen.getByRole("radio", { name: "Todos los roles" })).toBeChecked();
+    expect(screen.getByRole("radio", { name: "Solo estos roles" })).not.toBeChecked();
+    expect(screen.queryByRole("checkbox", { name: "Administrador" })).toBeNull();
+    expect(screen.queryByText(AYUDA_ROLES)).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Cancelar" }));
+
+    // De entradas: nace marcada; al desmarcarla, el grupo se va.
+    await abrir(user, "De entradas de efectivo", "expense-category-e1");
+    await user.click(screen.getByRole("button", { name: "Nueva categoría" }));
+    expect(grupo()).toBeInTheDocument();
+    expect(screen.getByRole("radio", { name: "Todos los roles" })).toBeChecked();
+    await user.click(screen.getByRole("checkbox", { name: "Se puede usar desde la caja" }));
+    expect(grupo()).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Cancelar" }));
+
+    // De retiros: también.
+    await abrir(user, "De retiros de efectivo", "expense-category-r1");
+    await user.click(screen.getByRole("button", { name: "Nueva categoría" }));
+    expect(grupo()).toBeInTheDocument();
+    expect(screen.getByRole("radio", { name: "Todos los roles" })).toBeChecked();
+  });
+
+  it("crear con «Solo estos roles» manda cashboxAllRoles: false con los roles elegidos", async () => {
+    mocked.createExpenseCategory.mockResolvedValue(
+      categoria({ id: "r9", name: "Retiro del socio", kind: "cash_out", cashboxEnabled: true }),
+    );
+    await renderCategorias(["expenses:read", "expenses:manage"]);
+    const user = userEvent.setup();
+    await abrir(user, "De retiros de efectivo", "expense-category-r1");
+
+    await user.click(screen.getByRole("button", { name: "Nueva categoría" }));
+    await user.type(screen.getByLabelText("Nombre"), "Retiro del socio");
+    await user.click(screen.getByRole("radio", { name: "Solo estos roles" }));
+    // Una casilla por rol del negocio, en el orden del API, con su ayuda.
+    const grupo = screen.getByRole("group", { name: "Quién lo ve en la caja" });
+    await within(grupo).findByRole("checkbox", { name: "Administrador" });
+    expect(within(grupo).getAllByRole("checkbox")).toHaveLength(3);
+    for (const rol of ["Administrador", "Cajero", "Encargado"]) {
+      expect(within(grupo).getByRole("checkbox", { name: rol })).not.toBeChecked();
+    }
+    expect(within(grupo).getByText(AYUDA_ROLES)).toBeInTheDocument();
+    expect(mocked.listExpenseCategoryRoles).toHaveBeenCalled();
+
+    await user.click(within(grupo).getByRole("checkbox", { name: "Administrador" }));
+    await user.click(within(grupo).getByRole("checkbox", { name: "Encargado" }));
+    await user.click(screen.getByRole("button", { name: "Guardar" }));
+
+    await waitFor(() => expect(mocked.createExpenseCategory).toHaveBeenCalledTimes(1));
+    expect(mocked.createExpenseCategory.mock.calls[0]?.[0]).toStrictEqual({
+      name: "Retiro del socio",
+      kind: "cash_out",
+      cashboxEnabled: true,
+      cashboxAllRoles: false,
+      cashboxRoleIds: ["rol-admin", "rol-encargado"],
+    });
+  });
+
+  it("«Solo estos roles» sin ninguno no deja guardar y lo dice; con uno, manda la lista", async () => {
+    await renderCategorias(["expenses:read", "expenses:manage"]);
+    const user = userEvent.setup();
+    await abrir(user, "De retiros de efectivo", "expense-category-r1");
+
+    await editar(user, "expense-category-r1");
+    expect(screen.getByRole("radio", { name: "Todos los roles" })).toBeChecked();
+    await user.click(screen.getByRole("radio", { name: "Solo estos roles" }));
+    await screen.findByRole("checkbox", { name: "Cajero" });
+
+    expect(screen.getByText(SIN_ROLES)).toBeInTheDocument();
+    const guardar = screen.getByRole("button", { name: "Guardar" });
+    expect(guardar).toBeDisabled();
+    await user.click(guardar);
+    expect(mocked.updateExpenseCategory).not.toHaveBeenCalled();
+
+    await user.click(screen.getByRole("checkbox", { name: "Cajero" }));
+    expect(screen.queryByText(SIN_ROLES)).toBeNull();
+    expect(guardar).toBeEnabled();
+    await user.click(guardar);
+
+    await waitFor(() => expect(mocked.updateExpenseCategory).toHaveBeenCalledTimes(1));
+    expect(mocked.updateExpenseCategory.mock.calls[0]).toStrictEqual([
+      "r1",
+      { cashboxAllRoles: false, cashboxRoleIds: ["rol-cajero"] },
+    ]);
+  });
+
+  it("una restringida abre con sus roles marcados, y volver a «Todos los roles» manda cashboxAllRoles: true sin roles", async () => {
+    conRetiros([DEL_DUEÑO]);
+    await renderCategorias(["expenses:read", "expenses:manage"]);
+    const user = userEvent.setup();
+    await abrir(user, "De retiros de efectivo", "expense-category-r2");
+
+    await editar(user, "expense-category-r2");
+    expect(screen.getByRole("radio", { name: "Solo estos roles" })).toBeChecked();
+    expect(await screen.findByRole("checkbox", { name: "Administrador" })).toBeChecked();
+    expect(screen.getByRole("checkbox", { name: "Cajero" })).not.toBeChecked();
+    expect(screen.getByRole("checkbox", { name: "Encargado" })).not.toBeChecked();
+
+    await user.click(screen.getByRole("radio", { name: "Todos los roles" }));
+    expect(screen.queryByRole("checkbox", { name: "Administrador" })).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Guardar" }));
+
+    await waitFor(() => expect(mocked.updateExpenseCategory).toHaveBeenCalledTimes(1));
+    expect(mocked.updateExpenseCategory.mock.calls[0]).toStrictEqual([
+      "r2",
+      { cashboxAllRoles: true },
+    ]);
+  });
+
+  it("en una restringida, cambiar solo el nombre manda solo el nombre: los roles no viajan", async () => {
+    conRetiros([DEL_DUEÑO]);
+    await renderCategorias(["expenses:read", "expenses:manage"]);
+    const user = userEvent.setup();
+    await abrir(user, "De retiros de efectivo", "expense-category-r2");
+
+    await editar(user, "expense-category-r2");
+    const nombre = screen.getByLabelText("Nombre");
+    await user.clear(nombre);
+    await user.type(nombre, "Retiro de la dueña");
+    await user.click(screen.getByRole("button", { name: "Guardar" }));
+
+    await waitFor(() => expect(mocked.updateExpenseCategory).toHaveBeenCalledTimes(1));
+    expect(mocked.updateExpenseCategory.mock.calls[0]).toStrictEqual([
+      "r2",
+      { name: "Retiro de la dueña" },
+    ]);
+  });
+
+  it("al quitar «Desde la caja», el grupo se esconde y lo elegido se conserva en el servidor", async () => {
+    conRetiros([DEL_DUEÑO]);
+    await renderCategorias(["expenses:read", "expenses:manage"]);
+    const user = userEvent.setup();
+    await abrir(user, "De retiros de efectivo", "expense-category-r2");
+
+    await editar(user, "expense-category-r2");
+    await user.click(screen.getByRole("radio", { name: "Todos los roles" }));
+    await user.click(screen.getByRole("checkbox", { name: "Se puede usar desde la caja" }));
+    expect(screen.queryByRole("group", { name: "Quién lo ve en la caja" })).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Guardar" }));
+
+    await waitFor(() => expect(mocked.updateExpenseCategory).toHaveBeenCalledTimes(1));
+    // Solo la marca: los roles del servidor quedan tal cual.
+    expect(mocked.updateExpenseCategory.mock.calls[0]).toStrictEqual([
+      "r2",
+      { cashboxEnabled: false },
+    ]);
+  });
+
+  it("si los roles no llegan, lo dice y no deja guardar «Solo estos roles»", async () => {
+    // Un 4xx: el cliente no lo reintenta, así que el aviso sale sin esperar
+    // el segundo intento que sí tendría un 500 (un segundo después).
+    mocked.listExpenseCategoryRoles.mockRejectedValue({
+      statusCode: 403,
+      error: "Forbidden",
+      message: "No tienes permiso para esta acción.",
+    });
+    await renderCategorias(["expenses:read", "expenses:manage"]);
+    const user = userEvent.setup();
+    await abrir(user, "De retiros de efectivo", "expense-category-r1");
+
+    await editar(user, "expense-category-r1");
+    await user.click(screen.getByRole("radio", { name: "Solo estos roles" }));
+
+    expect(await screen.findByText("No pudimos cargar los roles.")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Guardar" })).toBeDisabled();
+  });
+
+  it("en inglés, la columna y el grupo tienen su texto", async () => {
+    const i18n = createI18n();
+    await i18n.changeLanguage("en");
+    conRetiros([DEL_DUEÑO]);
+    await renderCategorias(["expenses:read", "expenses:manage"], i18n);
+    const user = userEvent.setup();
+    await abrir(user, "For cash paid out", "expense-category-r2");
+
+    expect(screen.getByRole("columnheader", { name: "Who sees it" })).toBeInTheDocument();
+    expect(
+      within(screen.getByTestId("expense-category-r2")).getByTestId("category-cashbox-roles"),
+    ).toHaveTextContent(/^Administrador$/);
+    await user.click(
+      within(screen.getByTestId("expense-category-r2")).getByRole("button", { name: "Edit" }),
+    );
+    expect(screen.getByRole("group", { name: "Who sees it at the drawer" })).toBeInTheDocument();
+    expect(screen.getByRole("radio", { name: "All roles" })).not.toBeChecked();
+    expect(screen.getByRole("radio", { name: "Only these roles" })).toBeChecked();
+    expect(
+      screen.getByText("Only users with at least one of these roles see it at the drawer."),
     ).toBeInTheDocument();
   });
 });

@@ -1,10 +1,12 @@
 import { createFileRoute } from "@tanstack/react-router";
+import type { TFunction } from "i18next";
 import { useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { OnboardingGate } from "@/components/auth/onboarding-gate";
 import { PermissionGate } from "@/components/auth/permission-gate";
 import { ProtectedRoute } from "@/components/auth/protected-route";
 import { ConfirmDialog } from "@/components/common/confirm-dialog";
+import { CashboxRolesFieldset } from "@/components/expenses/cashbox-roles-fieldset";
 import { TextField } from "@/components/form/text-field";
 import { AppLayout } from "@/components/layout/app-layout";
 import { Badge } from "@/components/ui/badge";
@@ -83,6 +85,10 @@ const KIND_COPY: Record<ExpenseCategoryKind, { intro: string; empty: string; del
  * «Desde la caja» en las TRES: con el módulo de Gastos, el cajero solo ve lo
  * activo y marcado (Carlos, 2026-11-29). Las de entrada y de retiro nacen
  * marcadas: el negocio arranca con los motivos de siempre a la vista.
+ *
+ * F10-CASHCAT bloque 2 — y en las tres, quién lo ve en la caja: todos los
+ * roles (lo de siempre) o solo los elegidos (Carlos, 2026-11-30: «Retiro del
+ * dueño» solo para Administrador). La columna «Quién lo ve» lo resume.
  */
 function ExpenseCategoriesPage() {
   return (
@@ -210,6 +216,7 @@ function CategoriesContent() {
             <TableRow>
               <TableHead className="px-2">{t("expenses.categories.columns.name")}</TableHead>
               <TableHead className="px-2">{t("expenses.categories.columns.cashbox")}</TableHead>
+              <TableHead className="px-2">{t("expenses.categories.columns.whoSees")}</TableHead>
               <TableHead className="px-2">{t("expenses.categories.columns.status")}</TableHead>
               {canManage && <RowActionsHead className="px-2" />}
             </TableRow>
@@ -230,6 +237,9 @@ function CategoriesContent() {
                         : "expenses.categories.cashbox.no",
                     )}
                   </Badge>
+                </TableCell>
+                <TableCell className="px-2" data-testid="category-cashbox-roles">
+                  {whoSeesLabel(category, t)}
                 </TableCell>
                 <TableCell className="px-2">
                   <Badge variant={category.isActive ? "success" : "default"}>
@@ -300,11 +310,34 @@ function CategoriesContent() {
 }
 
 /**
+ * «Quién lo ve» en la caja: «—» si no tiene «Desde la caja» (nadie la ve
+ * ahí), «Todos los roles», los nombres separados por coma o «Ningún rol» (una
+ * restringida a la que le borraron su único rol: nadie la ve, nunca todos).
+ */
+function whoSeesLabel(category: ExpenseCategory, t: TFunction): string {
+  if (!category.cashboxEnabled) return "—";
+  if (category.cashboxAllRoles !== false) return t("expenses.categories.whoSees.all");
+  const roles = category.cashboxRoles ?? [];
+  return roles.length === 0
+    ? t("expenses.categories.whoSees.none")
+    : roles.map((role) => role.name).join(", ");
+}
+
+/** ¿Las dos listas tienen los mismos roles, sin importar el orden? */
+const sameRoles = (a: readonly string[], b: readonly string[]) =>
+  a.length === b.length && a.every((id) => b.includes(id));
+
+/**
  * Alta y edición en el MISMO formulario: el nombre (el código se deriva al
  * crear) y la marca «Desde la caja»: en una de gasto, «Se puede pagar desde la
  * caja», que nace apagada; en una de entrada o de retiro, «Se puede usar desde
  * la caja», que nace prendida. La clase es la de la pestaña: se manda al crear
  * y nunca al editar (no cambia).
+ *
+ * F10-CASHCAT bloque 2 — con «Desde la caja» marcada, «Quién lo ve en la
+ * caja». Solo viaja si cambió, y solo con la marca puesta: al quitarla, el
+ * grupo se esconde y lo elegido queda tal cual en el servidor. «Solo estos
+ * roles» sin ninguno no se guarda (el API lo rechazaría).
  */
 function CategoryForm({
   kind,
@@ -326,6 +359,11 @@ function CategoryForm({
   const [name, setName] = useState(category?.name ?? "");
   const deGasto = kind === "expense";
   const [cashboxEnabled, setCashboxEnabled] = useState(category?.cashboxEnabled ?? !deGasto);
+  const allRolesInicial = category?.cashboxAllRoles !== false;
+  const roleIdsIniciales = category?.cashboxRoles?.map((role) => role.id) ?? [];
+  const [allRoles, setAllRoles] = useState(allRolesInicial);
+  const [roleIds, setRoleIds] = useState<string[]>(roleIdsIniciales);
+  const faltaRol = cashboxEnabled && !allRoles && roleIds.length === 0;
   const createCategory = useCreateExpenseCategory();
   const updateCategory = useUpdateExpenseCategory();
   const busy = createCategory.isPending || updateCategory.isPending;
@@ -336,13 +374,20 @@ function CategoryForm({
   const submit = (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const limpio = name.trim();
-    if (limpio === "") return;
+    if (limpio === "" || faltaRol) return;
     const handlers = { onSuccess: onDone, onError: (e: ApiError) => onError(e.message) };
+    // «Todos los roles» borra la lista en el servidor; «Solo estos roles» la reemplaza.
+    const quienLoVe = allRoles
+      ? { cashboxAllRoles: true }
+      : { cashboxAllRoles: false, cashboxRoleIds: roleIds };
     if (category) {
+      const rolesCambiaron =
+        allRoles !== allRolesInicial || (!allRoles && !sameRoles(roleIds, roleIdsIniciales));
       // Solo lo que cambió: un PATCH vacío no tiene nada que registrar.
       const cambios = {
         ...(limpio !== category.name && { name: limpio }),
         ...(cashboxEnabled !== category.cashboxEnabled && { cashboxEnabled }),
+        ...(cashboxEnabled && rolesCambiaron && quienLoVe),
       };
       if (Object.keys(cambios).length === 0) {
         onDone();
@@ -351,7 +396,11 @@ function CategoryForm({
       updateCategory.mutate({ id: category.id, input: cambios }, handlers);
       return;
     }
-    createCategory.mutate({ name: limpio, kind, cashboxEnabled }, handlers);
+    // «Todos los roles» es lo que el API pone si no se dice nada.
+    createCategory.mutate(
+      { name: limpio, kind, cashboxEnabled, ...(cashboxEnabled && !allRoles && quienLoVe) },
+      handlers,
+    );
   };
 
   return (
@@ -410,8 +459,17 @@ function CategoryForm({
           </p>
         </div>
       </div>
+      {cashboxEnabled && (
+        <CashboxRolesFieldset
+          allRoles={allRoles}
+          onAllRolesChange={setAllRoles}
+          selected={roleIds}
+          onSelectedChange={setRoleIds}
+          disabled={busy}
+        />
+      )}
       <div className="flex gap-2">
-        <Button type="submit" disabled={busy || name.trim() === ""}>
+        <Button type="submit" disabled={busy || name.trim() === "" || faltaRol}>
           {busy ? t("common.form.submitting") : t("common.form.save")}
         </Button>
         <Button type="button" variant="outline" onClick={onDone} disabled={busy}>

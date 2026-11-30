@@ -222,8 +222,9 @@
         "other": "Other"
       }
     },
-    "groupTransfers": "Transfers",
-    "groupPayments": "Payments",
+    "groupWithdrawals": "Withdrawal categories",
+    "groupExpenses": "Your expenses",
+    "groupEntries": "Entry categories",
     "paymentHint": "A payment is recorded as an expense.",
     "noReasons": "There are no reasons available at the drawer. Ask your administrator to turn them on in Expenses › Categories.",
     "reasonsLoadFailed": "We couldn't load the drawer's reasons.",

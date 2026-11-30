@@ -87,12 +87,14 @@ const movimiento = (extra: Partial<posApi.CashMovement> = {}): posApi.CashMoveme
 /**
  * Monta la pieza con el negocio con o sin código de autorización configurado
  * y, desde F10-CASHREASON-08, con o sin el módulo de Gastos (sin él, por
- * omisión: el diálogo de siempre).
+ * omisión: el diálogo de siempre). F10-CASHCAT bloque 2: `i18n` permite
+ * montarla en inglés.
  */
 function montar(
   pieza: ReactNode,
   discountCodeSetAt: string | null = CODIGO_CONFIGURADO,
   modules: ModuleKey[] = [],
+  i18n = createI18n(),
 ) {
   useAuthStore.getState().setAuth(
     "jwt",
@@ -104,7 +106,7 @@ function montar(
   );
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
-    <I18nextProvider i18n={createI18n()}>
+    <I18nextProvider i18n={i18n}>
       <QueryClientProvider client={queryClient}>{pieza}</QueryClientProvider>
     </I18nextProvider>,
   );
@@ -526,8 +528,9 @@ describe("la lista de movimientos y anular", () => {
  * F10-CASHREASON-08 y F10-CASHCAT — con el módulo de Gastos, el motivo es SOLO
  * el catálogo del negocio: lo activo y marcado «Desde la caja» (Carlos,
  * 2026-11-29: «sólo aparecerán los elementos del catálogo que estén activos en
- * su opción desde la caja»). En un retiro, «Traslados» (las de retiro) y
- * «Pagos» (las de gasto marcadas); en una entrada, las de entrada, sin grupo.
+ * su opción desde la caja»). En un retiro, «Categorías de retiro» (las de
+ * retiro) y «Tus gastos» (las de gasto marcadas); en una entrada, «Categorías
+ * de entrada» (Carlos, 2026-11-30: «para que se vea uniforme el diseño»).
  * Un pago es un GASTO del cajón, con su llave contra el doble clic; un
  * traslado y una entrada siguen siendo movimientos.
  */
@@ -610,15 +613,25 @@ describe("con el módulo de Gastos, el motivo es el catálogo (F10-CASHREASON-08
     ]);
     expect(within(dialogo).queryByText("Un pago queda registrado como gasto.")).toBeNull();
     expect(within(dialogo).queryByText(SIN_MOTIVOS)).toBeNull();
+
+    // F10-CASHCAT bloque 2: la entrada sin el módulo tampoco gana grupo.
+    await user.click(within(dialogo).getByRole("button", { name: "Entrada" }));
+    expect(grupos(dialogo)).toEqual([]);
+    expect(motivos(dialogo)).toEqual([
+      "Fondo para cambio",
+      "De la caja fuerte",
+      "Aportación del dueño",
+      "Otro",
+    ]);
   });
 
-  it("el retiro trae «Traslados» con las de retiro y «Pagos» con las de gasto, sin la lista fija", async () => {
+  it("el retiro trae «Categorías de retiro» con las de retiro y «Tus gastos» con las de gasto, sin la lista fija", async () => {
     const { dialogo } = await abrirConCatalogo();
     await within(dialogo).findByRole("option", { name: "Bolsa al banco" });
 
     expect(grupos(dialogo)).toEqual([
-      ["Traslados", ["A la caja fuerte", "Bolsa al banco", "Otro"]],
-      ["Pagos", ["Hielo", "Garrafón"]],
+      ["Categorías de retiro", ["A la caja fuerte", "Bolsa al banco", "Otro"]],
+      ["Tus gastos", ["Hielo", "Garrafón"]],
     ]);
     // Ninguna opción suelta: lo apagado en el catálogo no aparece.
     expect(motivos(dialogo)).toEqual([
@@ -633,12 +646,14 @@ describe("con el módulo de Gastos, el motivo es el catálogo (F10-CASHREASON-08
     expect(within(dialogo).queryByText(SIN_MOTIVOS)).toBeNull();
   });
 
-  it("la entrada trae solo las de entrada, sin la lista fija ni el grupo «De tu catálogo»", async () => {
+  it("la entrada trae solo las de entrada, dentro de «Categorías de entrada» y sin la lista fija", async () => {
     const { user, dialogo } = await abrirConCatalogo();
     await within(dialogo).findByRole("option", { name: "Bolsa al banco" });
 
     await user.click(within(dialogo).getByRole("button", { name: "Entrada" }));
-    expect(grupos(dialogo)).toEqual([]);
+    expect(grupos(dialogo)).toEqual([
+      ["Categorías de entrada", ["Fondo para cambio", "Abono de un cliente", "Otro"]],
+    ]);
     expect(motivos(dialogo)).toEqual(["Fondo para cambio", "Abono de un cliente", "Otro"]);
     expect(elegido(dialogo)).toBe("Fondo para cambio");
     expect(within(dialogo).queryByText("Un pago queda registrado como gasto.")).toBeNull();
@@ -785,7 +800,7 @@ describe("con el módulo de Gastos, el motivo es el catálogo (F10-CASHREASON-08
     expect(mocked.createCashMovement).not.toHaveBeenCalled();
   });
 
-  it("un grupo vacío no se pinta: sin traslados, el retiro solo trae «Pagos»", async () => {
+  it("un grupo vacío no se pinta: sin categorías de retiro, el retiro solo trae «Tus gastos»", async () => {
     mockedCashbox.listCashboxCategories.mockResolvedValue({
       payments: [HIELO],
       entries: [],
@@ -794,12 +809,12 @@ describe("con el módulo de Gastos, el motivo es el catálogo (F10-CASHREASON-08
     const { dialogo } = await abrirConCatalogo();
     await within(dialogo).findByRole("option", { name: "Hielo" });
 
-    expect(grupos(dialogo)).toEqual([["Pagos", ["Hielo"]]]);
+    expect(grupos(dialogo)).toEqual([["Tus gastos", ["Hielo"]]]);
     expect(within(dialogo).getByRole("button", { name: "Registrar pago" })).toBeInTheDocument();
     expect(within(dialogo).queryByText(SIN_MOTIVOS)).toBeNull();
   });
 
-  it("un grupo vacío no se pinta: sin pagos, el retiro solo trae «Traslados» y no la ayuda del pago", async () => {
+  it("un grupo vacío no se pinta: sin gastos, el retiro solo trae «Categorías de retiro» y no la ayuda del pago", async () => {
     mockedCashbox.listCashboxCategories.mockResolvedValue({
       payments: [],
       entries: [],
@@ -808,8 +823,29 @@ describe("con el módulo de Gastos, el motivo es el catálogo (F10-CASHREASON-08
     const { dialogo } = await abrirConCatalogo();
     await within(dialogo).findByRole("option", { name: "A la caja fuerte" });
 
-    expect(grupos(dialogo)).toEqual([["Traslados", ["A la caja fuerte"]]]);
+    expect(grupos(dialogo)).toEqual([["Categorías de retiro", ["A la caja fuerte"]]]);
     expect(within(dialogo).queryByText("Un pago queda registrado como gasto.")).toBeNull();
+  });
+
+  it("en inglés los grupos son «Withdrawal categories», «Your expenses» y «Entry categories»", async () => {
+    const i18n = createI18n();
+    await i18n.changeLanguage("en");
+    const user = montar(<SessionBar session={TURNO} />, CODIGO_CONFIGURADO, CON_GASTOS, i18n);
+    await user.click(
+      within(screen.getByTestId("session-bar")).getByRole("button", { name: "Cash" }),
+    );
+    const dialogo = await screen.findByRole("dialog", { name: "Cash paid in and out" });
+    await within(dialogo).findByRole("option", { name: "Bolsa al banco" });
+    const gruposEn = () =>
+      [...within(dialogo).getByLabelText("Reason").querySelectorAll("optgroup")].map(
+        (grupo) => grupo.label,
+      );
+
+    expect(gruposEn()).toEqual(["Withdrawal categories", "Your expenses"]);
+    expect(within(dialogo).getByText("A payment is recorded as an expense.")).toBeInTheDocument();
+
+    await user.click(within(dialogo).getByRole("button", { name: "Paid in" }));
+    expect(gruposEn()).toEqual(["Entry categories"]);
   });
 
   it("si el catálogo no llega, lo dice y no ofrece la lista fija", async () => {

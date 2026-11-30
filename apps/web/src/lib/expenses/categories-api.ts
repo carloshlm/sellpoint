@@ -14,6 +14,12 @@ import { api } from "@/lib/api";
  */
 export type ExpenseCategoryKind = "expense" | "cash_in" | "cash_out";
 
+/** F10-CASHCAT bloque 2 — un rol del negocio, por nombre: quién puede ver un motivo en la caja. */
+export interface CashboxRole {
+  id: string;
+  name: string;
+}
+
 /** Espejo del `ExpenseCategorySummary` del API (F9-EXP-03). */
 export interface ExpenseCategory {
   id: string;
@@ -29,6 +35,15 @@ export interface ExpenseCategory {
    * el cajero no la ve.
    */
   cashboxEnabled: boolean;
+  /**
+   * F10-CASHCAT bloque 2 — quién la ve en la caja (si tiene «Desde la caja»):
+   * `true`, todos los roles; `false`, solo los de `cashboxRoles`. Opcionales
+   * porque un API anterior no las manda: sin ellas es «todos los roles», lo
+   * mismo que la base pone por omisión.
+   */
+  cashboxAllRoles?: boolean;
+  /** Los roles que la ven, por nombre; vacía cuando la ven todos. */
+  cashboxRoles?: CashboxRole[];
   createdAt: string;
   updatedAt: string;
 }
@@ -50,6 +65,10 @@ export interface CreateExpenseCategoryInput {
    * entrada o de retiro. La pantalla la manda siempre: la casilla ya dice cuál.
    */
   cashboxEnabled?: boolean;
+  /** Sin ella, el API la deja para todos los roles. */
+  cashboxAllRoles?: boolean;
+  /** Solo con `cashboxAllRoles: false`: los roles que la ven (al menos uno). */
+  cashboxRoleIds?: string[];
 }
 
 /** La clase no viaja: un `PATCH` con `kind` rebota con 400. */
@@ -58,6 +77,10 @@ export interface UpdateExpenseCategoryInput {
   isActive?: boolean;
   sortOrder?: number;
   cashboxEnabled?: boolean;
+  /** `true` borra la lista de roles; `false` exige `cashboxRoleIds` o una lista ya guardada. */
+  cashboxAllRoles?: boolean;
+  /** Reemplaza la lista completa de roles que la ven. */
+  cashboxRoleIds?: string[];
 }
 
 export interface ListExpenseCategoriesParams {
@@ -85,6 +108,16 @@ export async function listExpenseCategories(
       ...(params.pageSize ? { pageSize: params.pageSize } : {}),
     },
   });
+  return data;
+}
+
+/**
+ * F10-CASHCAT bloque 2 — los roles del negocio, por nombre, para elegir quién
+ * ve un motivo en la caja. Con `expenses:manage` basta: quien administra
+ * categorías no necesita `roles:read`.
+ */
+export async function listExpenseCategoryRoles(): Promise<CashboxRole[]> {
+  const { data } = await api.get<CashboxRole[]>("/expenses/categories/roles");
   return data;
 }
 

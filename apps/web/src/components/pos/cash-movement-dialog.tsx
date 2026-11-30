@@ -125,13 +125,15 @@ function choiceOf(value: string, opciones: readonly Choice[]): Choice | null {
  *
  * F10-CASHREASON-08 y F10-CASHCAT — con el módulo de Gastos, el motivo es SOLO
  * el catálogo del negocio: lo activo y marcado «Desde la caja» en GASTOS ›
- * Categorías (Carlos, 2026-11-29). En un retiro, «Traslados» (las de retiro:
- * el dinero cambia de lugar y sigue siendo del negocio) y «Pagos» (las de
- * gasto): un pago SÍ es un gasto, pagado del cajón, y pide el código igual que
- * un retiro. En una entrada, las de entrada, sin grupo. Un traslado y una
- * entrada siguen siendo movimientos, que no tocan la utilidad. Si el tipo no
- * tiene ninguno, el diálogo lo dice y no deja registrar. Sin el módulo, el
- * diálogo es el de siempre, con la lista fija.
+ * Categorías (Carlos, 2026-11-29). En un retiro, «Categorías de retiro» (las
+ * de retiro: el dinero cambia de lugar y sigue siendo del negocio) y «Tus
+ * gastos» (las de gasto): un pago SÍ es un gasto, pagado del cajón, y pide el
+ * código igual que un retiro. En una entrada, «Categorías de entrada» (Carlos,
+ * 2026-11-30: los grupos con esos nombres, «para que se vea uniforme el
+ * diseño»). Un traslado y una entrada siguen siendo movimientos, que no tocan
+ * la utilidad. Si el tipo no tiene ninguno, el diálogo lo dice y no deja
+ * registrar. Sin el módulo, el diálogo es el de siempre, con la lista fija y
+ * sin grupos.
  *
  * Se monta solo cuando está abierto: los movimientos se piden al abrir, no
  * en cada carga de la pantalla de venta.
@@ -308,8 +310,9 @@ function CashMovementForm({ onClose }: { onClose: () => void }) {
     }
   };
 
-  // Con el catálogo, un retiro agrupa: «Traslados» y «Pagos», y un grupo vacío
-  // no se pinta. Lo demás va suelto: la lista fija, o las de entrada.
+  // Con el catálogo, todo va en grupos: un retiro, «Categorías de retiro» y
+  // «Tus gastos»; una entrada, «Categorías de entrada». Un grupo vacío no se
+  // pinta. Sin el módulo, la lista fija va suelta, como siempre.
   const opcion = (choice: Choice) => ({
     value: choiceValue(choice),
     label:
@@ -317,16 +320,19 @@ function CashMovementForm({ onClose }: { onClose: () => void }) {
         ? t(`pos.cashMovement.reasons.${tipo}.${choice.reason}`)
         : choice.category.name,
   });
-  const agrupa = conGastos && tipo === "out";
-  const traslados = opciones.filter((choice) => choice.kind === "withdrawal").map(opcion);
-  const pagos = opciones.filter((choice) => choice.kind === "payment").map(opcion);
-  const grupos = agrupa
-    ? [
-        { label: t("pos.cashMovement.groupTransfers"), options: traslados },
-        { label: t("pos.cashMovement.groupPayments"), options: pagos },
-      ].filter((grupo) => grupo.options.length > 0)
-    : [];
-  const sueltos = agrupa ? [] : opciones.map(opcion);
+  const deClase = (kind: Choice["kind"]) =>
+    opciones.filter((choice) => choice.kind === kind).map(opcion);
+  const pagos = deClase("payment");
+  const grupos = !conGastos
+    ? []
+    : (tipo === "out"
+        ? [
+            { label: t("pos.cashMovement.groupWithdrawals"), options: deClase("withdrawal") },
+            { label: t("pos.cashMovement.groupExpenses"), options: pagos },
+          ]
+        : [{ label: t("pos.cashMovement.groupEntries"), options: deClase("entry") }]
+      ).filter((grupo) => grupo.options.length > 0);
+  const sueltos = conGastos ? [] : opciones.map(opcion);
 
   const textoBoton =
     elegido?.kind === "payment"

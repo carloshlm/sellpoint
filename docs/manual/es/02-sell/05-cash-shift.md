@@ -71,16 +71,18 @@ sobrante tuyo. Regístralo en el momento:
 
 Si tu negocio usa **Gastos** (desde el plan Basic), el **Motivo** trae solo las
 categorías que quien lo administra dejó activas y marcadas **Desde la caja** en
-**Gastos › Categorías** (capítulo 27). Tu negocio empieza con los mismos motivos
-de arriba; quien lo administra puede agregar los suyos o quitarte los que no
-uses:
+**Gastos › Categorías**, y de esas, solo las que tu rol puede ver (capítulo 27).
+Tu negocio empieza con los mismos motivos de arriba; quien lo administra puede
+agregar los suyos, quitarte los que no uses o dejar alguno solo para ciertos
+roles, por ejemplo **Retiro del dueño** solo para el Administrador:
 
-- En un **Retiro**, los motivos de retiro van en **Traslados** y, abajo, en
-  **Pagos**, las cosas que puedes pagar con el efectivo de tu cajón, por ejemplo
-  **Hielo**. Un pago queda registrado como gasto y su botón dice **Registrar
-  pago** (capítulo 10).
-- En una **Entrada**, los motivos de entrada, por ejemplo **Fondo para cambio**
-  o **Abono de un cliente**. La entrada sigue sin pedir código.
+- En un **Retiro**, los motivos de retiro van en **Categorías de retiro** y,
+  abajo, en **Tus gastos**, las cosas que puedes pagar con el efectivo de tu
+  cajón, por ejemplo **Hielo**. Un pago queda registrado como gasto y su botón
+  dice **Registrar pago** (capítulo 10).
+- En una **Entrada**, los motivos de entrada van en **Categorías de entrada**,
+  por ejemplo **Fondo para cambio** o **Abono de un cliente**. La entrada sigue
+  sin pedir código.
 - Con **Otro**, la nota sigue siendo obligatoria; con los demás, es opcional.
 
 Si el tipo que elegiste no tiene ningún motivo, el diálogo dice «No hay motivos
@@ -107,7 +109,7 @@ presiona **Cerrar**.
 - **Un retiro no es un gasto.** El dinero que llevas a la caja fuerte o al banco
   sigue siendo del negocio: no aparece en los gastos ni baja la utilidad. Si con
   dinero del cajón se le paga algo a alguien, eso sí es un gasto: regístralo
-  como pago, en **Pagos** (capítulo 10).
+  como pago, en **Tus gastos** (capítulo 10).
 - **Una entrada no es una venta.** Sube el efectivo esperado, pero no aparece en
   los gastos ni en la utilidad, aunque venga de una categoría.
 

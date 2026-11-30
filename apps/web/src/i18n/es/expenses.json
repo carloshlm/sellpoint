@@ -19,7 +19,8 @@
     "columns": {
       "name": "Categoría",
       "status": "Estado",
-      "cashbox": "Desde la caja"
+      "cashbox": "Desde la caja",
+      "whoSees": "Quién lo ve"
     },
     "status": {
       "active": "Activa",
@@ -28,6 +29,15 @@
     "cashbox": {
       "yes": "Sí",
       "no": "No"
+    },
+    "whoSees": {
+      "title": "Quién lo ve en la caja",
+      "all": "Todos los roles",
+      "some": "Solo estos roles",
+      "none": "Ningún rol",
+      "hint": "Solo los usuarios con alguno de estos roles lo ven en la caja.",
+      "required": "Elige al menos un rol.",
+      "loadFailed": "No pudimos cargar los roles."
     },
     "form": {
       "name": "Nombre",
