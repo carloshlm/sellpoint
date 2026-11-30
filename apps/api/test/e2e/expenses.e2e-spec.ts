@@ -806,7 +806,8 @@ describe("Gastos (F9-EXP)", () => {
       ).rows;
       expect(filas.length).toBeGreaterThan(0);
       for (const fila of filas) {
-        expect(Object.keys(fila).slice(-4)).toEqual([
+        // F10-CASHCAT-03: detrás van `affectsProfit` y `canAffectProfit`.
+        expect(Object.keys(fila).slice(-6, -2)).toEqual([
           "kind",
           "cashboxEnabled",
           "cashboxAllRoles",
@@ -1033,6 +1034,193 @@ describe("Gastos (F9-EXP)", () => {
           amount: 50,
         })
         .expect(201);
+    });
+  });
+
+  /**
+   * F10-CASHCAT-03 — «Afecta la utilidad» en el contrato de las categorías.
+   * Cada fila dice si cuenta en la utilidad neta (`affectsProfit`) y si se
+   * puede marcar (`canAffectProfit`: solo las de entrada o de retiro propias y
+   * «Otro»). Una de gasto marcada es 422 (los gastos siempre cuentan); un
+   * traslado sembrado marcado también (nunca cuenta); `false` se acepta en
+   * todas. La bitácora guarda el antes y el después. El cajero no ve la marca.
+   */
+  describe("«Afecta la utilidad» en las categorías (F10-CASHCAT-03)", () => {
+    type Fila = {
+      id: string;
+      code: string;
+      name: string;
+      kind: string;
+      affectsProfit: boolean;
+      canAffectProfit: boolean;
+    };
+    const crear = (body: Record<string, unknown>) =>
+      api(negocio.token).post("/expenses/categories", body);
+    const editar = (id: string, body: Record<string, unknown>) =>
+      api(negocio.token).patch(`/expenses/categories/${id}`, body);
+    const leer = async (id: string) =>
+      (await api(negocio.token).get(`/expenses/categories/${id}`).expect(200)).body as Fila;
+    const deClase = async (kind: string) =>
+      (
+        (await api(negocio.token).get(`/expenses/categories?kind=${kind}&pageSize=100`).expect(200))
+          .body as { rows: Fila[] }
+      ).rows;
+    const sembrada = async (code: string) => {
+      const fila = [...(await deClase("cash_in")), ...(await deClase("cash_out"))].find(
+        (f) => f.code === code,
+      );
+      if (fila === undefined) throw new Error(`falta la sembrada ${code}`);
+      return fila;
+    };
+    const codigo = (res: { body: unknown }) => (res.body as { code: string }).code;
+    const mensaje = (res: { body: unknown }) => (res.body as { message: string }).message;
+    const bitacora = (action: string, resourceId: string) =>
+      prisma.withTenantContext(negocio.tenantId, (tx) =>
+        tx.auditLog.findFirstOrThrow({
+          where: { action, resourceId },
+          orderBy: { createdAt: "desc" },
+          select: { before: true, after: true },
+        }),
+      );
+    const guardada = (id: string) =>
+      prisma.withTenantContext(negocio.tenantId, (tx) =>
+        tx.expenseCategory.findUniqueOrThrow({ where: { id }, select: { affectsProfit: true } }),
+      );
+    const TRASLADOS = [
+      "cash_in_change_fund",
+      "cash_in_safe",
+      "cash_in_owner",
+      "cash_out_safe",
+      "cash_out_bank_deposit",
+      "cash_out_owner",
+    ];
+
+    it("cada fila trae affectsProfit y canAffectProfit al final; todo nace sin marcar", async () => {
+      for (const kind of ["expense", "cash_in", "cash_out"]) {
+        const filas = await deClase(kind);
+        expect(filas.length).toBeGreaterThan(0);
+        for (const fila of filas) {
+          expect(Object.keys(fila).slice(-2)).toEqual(["affectsProfit", "canAffectProfit"]);
+          expect(fila.affectsProfit).toBe(false);
+        }
+      }
+      // Ninguna de gasto se puede marcar: siempre cuenta.
+      expect((await deClase("expense")).every((f) => !f.canAffectProfit)).toBe(true);
+      // De los ocho sembrados, solo los dos «Otro»; los seis traslados, no.
+      for (const code of TRASLADOS) {
+        expect(await sembrada(code)).toMatchObject({
+          affectsProfit: false,
+          canAffectProfit: false,
+        });
+      }
+      for (const code of ["cash_in_other", "cash_out_other"]) {
+        expect(await sembrada(code)).toMatchObject({ affectsProfit: false, canAffectProfit: true });
+      }
+    });
+
+    it("el alta: una de entrada o de retiro se crea marcada y queda en la bitácora; sin decirlo, sin marcar", async () => {
+      for (const [name, kind] of [
+        ["Renta del local cobrada", "cash_in"],
+        ["Préstamo a un empleado", "cash_out"],
+      ] as const) {
+        const creada = (await crear({ name, kind, affectsProfit: true }).expect(201)).body as Fila;
+        expect(creada).toMatchObject({ kind, affectsProfit: true, canAffectProfit: true });
+        expect(await leer(creada.id)).toMatchObject({ affectsProfit: true, canAffectProfit: true });
+        expect(await guardada(creada.id)).toEqual({ affectsProfit: true });
+        const { after } = await bitacora("expenses.category.create", creada.id);
+        expect(after).toMatchObject({ kind, affectsProfit: true });
+      }
+      const sinDecir = (await crear({ name: "Propina recibida", kind: "cash_in" }).expect(201))
+        .body as Fila;
+      expect(sinDecir).toMatchObject({ affectsProfit: false, canAffectProfit: true });
+      const { after } = await bitacora("expenses.category.create", sinDecir.id);
+      expect(after).toMatchObject({ affectsProfit: false });
+    });
+
+    it("el alta de una de gasto marcada es 422 y no crea nada; sin marcar entra", async () => {
+      const res = await crear({ name: "Luz del local marcada", affectsProfit: true }).expect(422);
+      expect(codigo(res)).toBe("expenses.affects_profit_expense_kind");
+      expect(mensaje(res)).toBe(
+        "Los gastos siempre cuentan en tu utilidad: «Afecta la utilidad» solo se marca en una categoría de entrada o de retiro.",
+      );
+      const lista = (
+        (await api(negocio.token).get("/expenses/categories?query=marcada").expect(200)).body as {
+          rows: Fila[];
+        }
+      ).rows;
+      expect(lista).toEqual([]);
+      const sinMarcar = (await crear({ name: "Luz del local", affectsProfit: false }).expect(201))
+        .body as Fila;
+      expect(sinMarcar).toMatchObject({
+        kind: "expense",
+        affectsProfit: false,
+        canAffectProfit: false,
+      });
+      // Con un tipo que no es booleano, el cuerpo es inválido.
+      await crear({ name: "Otra luz", kind: "cash_in", affectsProfit: "sí" }).expect(400);
+    });
+
+    it("la edición marca y desmarca una propia, con el antes y el después en la bitácora", async () => {
+      const id = (
+        (await crear({ name: "Venta de cartón", kind: "cash_in" }).expect(201)).body as Fila
+      ).id;
+      const marcada = await editar(id, { affectsProfit: true }).expect(200);
+      expect(marcada.body).toMatchObject({ affectsProfit: true, canAffectProfit: true });
+      expect(await guardada(id)).toEqual({ affectsProfit: true });
+      let registro = await bitacora("expenses.category.update", id);
+      expect(registro.before).toMatchObject({ affectsProfit: false });
+      expect(registro.after).toMatchObject({ affectsProfit: true });
+
+      const desmarcada = await editar(id, { affectsProfit: false }).expect(200);
+      expect(desmarcada.body).toMatchObject({ affectsProfit: false });
+      expect(await guardada(id)).toEqual({ affectsProfit: false });
+      registro = await bitacora("expenses.category.update", id);
+      expect(registro.before).toMatchObject({ affectsProfit: true });
+      expect(registro.after).toMatchObject({ affectsProfit: false });
+
+      // Un cambio que no la toca no la menciona en el después.
+      await editar(id, { name: "Venta de cartón usado" }).expect(200);
+      registro = await bitacora("expenses.category.update", id);
+      expect(registro.before).toMatchObject({ affectsProfit: false });
+      expect(registro.after).not.toHaveProperty("affectsProfit");
+    });
+
+    it("la edición: marcar un traslado sembrado o una de gasto es 422 y no cambia nada; false se acepta", async () => {
+      for (const code of TRASLADOS) {
+        const traslado = await sembrada(code);
+        const res = await editar(traslado.id, { affectsProfit: true }).expect(422);
+        expect(codigo(res)).toBe("expenses.affects_profit_transfer");
+        expect(mensaje(res)).toBe(
+          "Un traslado nunca cuenta en la utilidad: solo mueve dinero de tu negocio. Márcala en «Otro» o en una categoría propia.",
+        );
+        expect(await guardada(traslado.id)).toEqual({ affectsProfit: false });
+        await editar(traslado.id, { affectsProfit: false }).expect(200);
+      }
+      const gasto = (await deClase("expense"))[0] as Fila;
+      const res = await editar(gasto.id, { affectsProfit: true, name: "Renta nueva" }).expect(422);
+      expect(codigo(res)).toBe("expenses.affects_profit_expense_kind");
+      expect(await leer(gasto.id)).toMatchObject({ name: gasto.name, affectsProfit: false });
+      await editar(gasto.id, { affectsProfit: false }).expect(200);
+      // «Otro» sembrado sí se marca (y se deja como estaba).
+      const otro = await sembrada("cash_out_other");
+      await editar(otro.id, { affectsProfit: true }).expect(200);
+      expect(await guardada(otro.id)).toEqual({ affectsProfit: true });
+      await editar(otro.id, { affectsProfit: false }).expect(200);
+    });
+
+    it("el cajero no ve la marca: la lista de la caja sigue con id, code, name y needsNote", async () => {
+      const marcada = (
+        await crear({ name: "Abono marcado", kind: "cash_in", affectsProfit: true }).expect(201)
+      ).body as Fila;
+      const lista = (await api(negocio.token).get("/expenses/cashbox/categories").expect(200))
+        .body as Record<"payments" | "entries" | "withdrawals", Record<string, unknown>[]>;
+      const deLaCaja = lista.entries.find((c) => c.id === marcada.id);
+      expect(deLaCaja).toBeDefined();
+      for (const grupo of [lista.payments, lista.entries, lista.withdrawals]) {
+        for (const categoria of grupo) {
+          expect(Object.keys(categoria)).toEqual(["id", "code", "name", "needsNote"]);
+        }
+      }
     });
   });
 });

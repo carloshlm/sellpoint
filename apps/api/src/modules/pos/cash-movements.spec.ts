@@ -76,6 +76,8 @@ describe("la fila de un movimiento (F10-CASHMOV-06)", () => {
     canceledAt: new Date("2026-11-23T15:05:00.000Z"),
     cancelReason: "Duplicado",
     categoryId: null,
+    // F10-CASHCAT-03: la base la trae, pero la fila de la caja no la expone.
+    affectsProfit: false,
     creator: ana,
     canceler: beto,
     category: null,

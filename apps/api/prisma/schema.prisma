@@ -1638,6 +1638,14 @@ model CashMovement {
   /// (F10-CASHCAT-01) de retiro de efectivo, con cualquier motivo; con ella,
   /// la nota de un `other` deja de ser obligatoria en la base.
   categoryId       String?            @map("category_id") @db.Uuid
+  /// F10-CASHCAT-03 — la COPIA de «Afecta la utilidad» de la categoría al
+  /// registrar (como `unit_cost` en la venta): cambiar la marca después no
+  /// reescribe meses pasados. Activo y marcado, una entrada suma a la utilidad
+  /// neta y un retiro resta. La lista fija pone false. CHECK
+  /// `cash_movements_affects_profit_needs_category` y el índice parcial
+  /// `(tenant_id, created_at) WHERE affects_profit AND status = 'active'` en
+  /// la migración.
+  affectsProfit    Boolean            @default(false) @map("affects_profit")
 
   tenant         Tenant           @relation(fields: [tenantId], references: [id])
   cashboxSession CashboxSession   @relation(fields: [cashboxSessionId], references: [id], onDelete: Restrict)
@@ -2373,6 +2381,12 @@ model ExpenseCategory {
   /// antes; toda fila existente nace así). `false` = solo los roles de
   /// `cashboxRoles`; si se borró su único rol, nadie (nunca se abre a todos).
   cashboxAllRoles Boolean             @default(true) @map("cashbox_all_roles")
+  /// F10-CASHCAT-03 — «Afecta la utilidad»: el movimiento de una entrada o un
+  /// retiro con esta categoría cuenta en la utilidad neta (se copia al
+  /// registrarlo). CHECK `expense_categories_affects_profit_check`: solo
+  /// `cash_in`/`cash_out` propias o «Otro»; una de gasto (siempre cuenta) o un
+  /// traslado sembrado (nunca cuenta) no la llevan.
+  affectsProfit   Boolean             @default(false) @map("affects_profit")
 
   tenant        Tenant                @relation(fields: [tenantId], references: [id])
   creator       User?                 @relation("ExpenseCategoryCreatedBy", fields: [createdBy], references: [id], onDelete: SetNull)

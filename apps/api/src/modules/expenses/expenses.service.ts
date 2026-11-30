@@ -130,6 +130,12 @@ type CategoriaDeTraslado = {
   reason: CashMovementReasonCode;
   /** El «Otro» sembrado (`cash_reason = 'other'`): pide nota, como el «Otro» fijo. */
   needsNote: boolean;
+  /**
+   * F10-CASHCAT-03 — «Afecta la utilidad» de la categoría AL REGISTRAR: el
+   * movimiento guarda esta copia, así que desmarcarla después no reescribe la
+   * utilidad de lo que ya se registró.
+   */
+  affectsProfit: boolean;
 };
 
 /**
@@ -194,6 +200,9 @@ const CAMPOS_DE_DINERO = ["amount", "discount", "taxGroupId"] as const;
  * (`createWithdrawalFromCashbox`), igual: Gastos valida la categoría de retiro
  * y el POS lo registra (`createCategorizedWithdrawal`). Un traslado nunca es
  * un gasto.
+ *
+ * F10-CASHCAT-03 — los dos le pasan al POS la marca «Afecta la utilidad» de la
+ * categoría, que el movimiento guarda como copia.
  *
  * F10-CASHREASON-06 — el cajero anula SU pago mientras su turno siga abierto
  * (`cancelFromCashbox`). El dueño lo sigue anulando desde Gastos (`cancel`).
@@ -347,8 +356,9 @@ export class ExpensesService {
    * 422 `expenses.category_not_for_cashbox`); el «Otro» sembrado pide
    * nota (F10-CASHCAT-01). Ya validada, el POS registra el movimiento en el
    * turno abierto del cajero (sin turno, 409 `pos.no_session`) con el motivo
-   * fijo de la categoría. No crea un gasto ni toca la utilidad: sube el
-   * esperado.
+   * fijo de la categoría. No crea un gasto y sube el esperado. No toca la
+   * utilidad, salvo con «Afecta la utilidad» (F10-CASHCAT-03): entonces
+   * suma como otro ingreso, con la marca copiada al movimiento.
    */
   async createEntryFromCashbox(
     user: AuthUser,
@@ -365,6 +375,7 @@ export class ExpensesService {
         reason: categoria.reason,
         amount: input.amount,
         note: notaDelTraslado(categoria, input.note),
+        affectsProfit: categoria.affectsProfit,
       },
       meta,
     );
@@ -373,7 +384,9 @@ export class ExpensesService {
   /**
    * F10-CASHCAT-01 — un RETIRO del cajón con motivo del catálogo: «A la caja
    * fuerte», «Depósito al banco». Un traslado: el efectivo sale del cajón y
-   * sigue siendo del negocio, así que nunca es un gasto ni toca la utilidad.
+   * sigue siendo del negocio, así que nunca es un gasto. No toca la utilidad,
+   * salvo con «Afecta la utilidad» en una propia o el «Otro» (F10-CASHCAT-03):
+   * entonces resta como otro egreso, con la marca copiada al movimiento.
    *
    * La categoría, como en la entrada: del negocio (si no, 404), de retiro de
    * efectivo, activa, con «Desde la caja» y para alguno de los roles de quien
@@ -399,6 +412,7 @@ export class ExpensesService {
         amount: input.amount,
         note: notaDelTraslado(categoria, input.note),
         code: input.code,
+        affectsProfit: categoria.affectsProfit,
       },
       meta,
     );
@@ -938,7 +952,8 @@ export class ExpensesService {
    * ve, tampoco lo manda.
    *
    * Devuelve el motivo fijo que guarda el movimiento: el de la categoría
-   * sembrada, u `other` en una propia (F10-CASHCAT-01).
+   * sembrada, u `other` en una propia (F10-CASHCAT-01). Y «Afecta la
+   * utilidad» tal como está AHORA (F10-CASHCAT-03): el movimiento la copia.
    */
   private async categoriaDeTraslado(
     tx: Prisma.TransactionClient,
@@ -948,7 +963,7 @@ export class ExpensesService {
   ): Promise<CategoriaDeTraslado> {
     const categoria = await tx.expenseCategory.findFirst({
       where: { id: categoryId, tenantId: user.tenantId },
-      select: { id: true, name: true, kind: true, cashReason: true },
+      select: { id: true, name: true, kind: true, cashReason: true, affectsProfit: true },
     });
     if (categoria === null) {
       throw new NotFoundException({ message: "expenses.category_not_found" });
@@ -961,6 +976,7 @@ export class ExpensesService {
       name: categoria.name,
       reason: categoria.cashReason ?? "other",
       needsNote: categoria.cashReason === "other",
+      affectsProfit: categoria.affectsProfit,
     };
   }
 

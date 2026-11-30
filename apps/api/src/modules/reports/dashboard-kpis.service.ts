@@ -11,13 +11,26 @@ import type { AuthUser } from "../auth/types/auth-user";
  * la utilidad. Se dice como avance y no como pérdida: a medio mes la neta sale
  * negativa por construcción (la renta entra completa con su fecha y las ventas
  * se acumulan día a día).
+ *
+ * F10-CASHCAT-03 — los otros ingresos y egresos («Afecta la utilidad») también
+ * cuentan, para que la barra no contradiga a la neta: lo que hay que cubrir es
+ * gastos + otros egresos, y lo disponible, utilidad + otros ingresos. Así la
+ * neta es ≥ 0 exactamente cuando lo cubierto llega a 100 %. Sin otros, todo da
+ * lo mismo que antes.
  */
 export interface DashboardBreakEven {
-  /** Los gastos del mes: el MISMO total que resta `netMonth`. */
+  /** Los gastos del mes, SOLO los gastos (sin los otros egresos). */
   expenses: string;
-  /** Utilidad ÷ gastos, con un decimal; null sin utilidad o sin gastos. */
+  /**
+   * (Utilidad + otros ingresos) ÷ (gastos + otros egresos), con un decimal;
+   * null sin utilidad o sin nada que cubrir.
+   */
   coveredPct: number | null;
-  /** Día local desde el que la utilidad acumulada cubre los gastos; null si todavía no. */
+  /**
+   * Día local desde el que la utilidad acumulada cubre los gastos y los otros
+   * egresos (los otros ingresos del mes cuentan desde el día 1); null si
+   * todavía no.
+   */
   coveredOnDay: number | null;
   /**
    * Lo que falta vender (en pesos cobrados) para cubrirlos, al ritmo de lo que
@@ -99,9 +112,21 @@ export interface DashboardKpis {
      * (por `expense_date`, día del negocio) en el alcance. null cuando la
      * bruta es null: sin costos no hay utilidad que netear, aunque haya gastos.
      * El front la pinta solo con el módulo de Gastos.
+     *
+     * F10-CASHCAT-03 — más los otros ingresos y menos los otros egresos del mes
+     * (`otherIncome`, `otherOutflow`).
      */
     netMonth: string | null;
     netDeltaVsPrevMonthPct: number | null;
+    /**
+     * F10-CASHCAT-03 — las entradas de efectivo ACTIVAS del mes con «Afecta la
+     * utilidad» (la copia del movimiento), por el instante en que se
+     * registraron y en el alcance por la sucursal de su turno. Dos decimales;
+     * "0.00" sin ninguna, aunque la neta sea null.
+     */
+    otherIncome: string;
+    /** F10-CASHCAT-03 — los retiros de efectivo con la marca, con la misma regla. */
+    otherOutflow: string;
     /**
      * F10-KPI-05 — utilidad ÷ el precio sin impuesto de las MISMAS líneas con
      * costo, con un decimal; null si la utilidad es null.
@@ -123,6 +148,14 @@ interface LineasConCosto {
   base: Prisma.Decimal | null;
   /** Σ line_total: lo cobrado, impuesto incluido. */
   cobrado: Prisma.Decimal | null;
+}
+
+/** F10-CASHCAT-03 — los movimientos marcados «Afecta la utilidad» de un período. */
+interface OtrosDelPeriodo {
+  /** Σ de las entradas: suman a la neta. */
+  ingresos: Prisma.Decimal;
+  /** Σ de los retiros: restan de la neta. */
+  egresos: Prisma.Decimal;
 }
 
 /** Mínimo de días cerrados para estimar el cierre (decisión de Carlos, 2026-11-23). */
@@ -257,6 +290,16 @@ export class DashboardKpisService {
       localCalendarDate(zona, inicioMesAnterior),
       localCalendarDate(zona, corteMesAnterior),
     );
+    // F10-CASHCAT-03: los otros ingresos y egresos van por INSTANTE, con los
+    // mismos bordes que las ventas (no por día como los gastos).
+    const otros = await this.otrosDelPeriodo(tx, user.tenantId, alcance, inicioMes, ahora);
+    const otrosPasados = await this.otrosDelPeriodo(
+      tx,
+      user.tenantId,
+      alcance,
+      inicioMesAnterior,
+      corteMesAnterior,
+    );
     const conCostoUltimos30 = await this.lineasConCosto(
       tx,
       user.tenantId,
@@ -277,8 +320,9 @@ export class DashboardKpisService {
 
     const utilidad = conCostoMes.utilidad;
     const utilidadPasada = conCostoMesPasado.utilidad;
-    const neta = utilidad === null ? null : utilidad.minus(gastos);
-    const netaPasada = utilidadPasada === null ? null : utilidadPasada.minus(gastosPasados);
+    const neta = utilidad === null ? null : netear(utilidad, gastos, otros);
+    const netaPasada =
+      utilidadPasada === null ? null : netear(utilidadPasada, gastosPasados, otrosPasados);
 
     const goal = tenant?.monthlySalesGoal ?? null;
     const diaDelMes = Number(hoy.slice(8, 10));
@@ -319,11 +363,13 @@ export class DashboardKpisService {
         netMonth: neta?.toString() ?? null,
         netDeltaVsPrevMonthPct:
           neta !== null && netaPasada !== null ? deltaPct(neta, netaPasada) : null,
+        otherIncome: dinero(otros.ingresos),
+        otherOutflow: dinero(otros.egresos),
         marginPct:
           utilidad !== null && conCostoMes.base?.greaterThan(0)
             ? redondear(utilidad.dividedBy(conCostoMes.base).times(100))
             : null,
-        breakEven: puntoDeEquilibrio(utilidad, gastos, utilidadPorDia, conCostoUltimos30),
+        breakEven: puntoDeEquilibrio(utilidad, gastos, otros, utilidadPorDia, conCostoUltimos30),
       },
       attention,
     };
@@ -405,6 +451,40 @@ export class DashboardKpisService {
       _sum: { total: true },
     });
     return agregado._sum.total ?? new Prisma.Decimal(0);
+  }
+
+  /**
+   * F10-CASHCAT-03 — Σ de los movimientos de efectivo ACTIVOS con «Afecta la
+   * utilidad» (la COPIA que guardó el movimiento al registrarse: desmarcar la
+   * categoría después no reescribe meses pasados) entre dos INSTANTES
+   * (`[desde, hasta)`, los mismos de `lineasConCosto`), en el alcance por la
+   * sucursal de su turno. Las entradas suman a `ingresos` y los retiros a
+   * `egresos`; sin ninguno, 0. Una sola consulta por período, con el índice
+   * parcial `cash_movements_affects_profit_idx`.
+   */
+  private async otrosDelPeriodo(
+    tx: Prisma.TransactionClient,
+    tenantId: string,
+    alcance: Alcance,
+    desde: Date,
+    hasta: Date,
+  ): Promise<OtrosDelPeriodo> {
+    const filas = await tx.cashMovement.groupBy({
+      by: ["type"],
+      where: {
+        tenantId,
+        affectsProfit: true,
+        status: "active",
+        createdAt: { gte: desde, lt: hasta },
+        ...(alcance.warehouseId !== undefined && {
+          cashboxSession: { warehouseId: alcance.warehouseId },
+        }),
+      },
+      _sum: { amount: true },
+    });
+    const suma = (type: "in" | "out") =>
+      filas.find((fila) => fila.type === type)?._sum.amount ?? new Prisma.Decimal(0);
+    return { ingresos: suma("in"), egresos: suma("out") };
   }
 
   /**
@@ -496,6 +576,18 @@ export class DashboardKpisService {
   }
 }
 
+/**
+ * La utilidad NETA: la bruta − los gastos (F9-EXP-11) + los otros ingresos −
+ * los otros egresos (F10-CASHCAT-03).
+ */
+function netear(
+  utilidad: Prisma.Decimal,
+  gastos: Prisma.Decimal,
+  otros: OtrosDelPeriodo,
+): Prisma.Decimal {
+  return utilidad.minus(gastos).plus(otros.ingresos).minus(otros.egresos);
+}
+
 /** Dinero con dos decimales; sin nada que sumar, «0.00»: no deber nada es un número. */
 function dinero(valor: Prisma.Decimal | null | undefined): string {
   return (valor ?? new Prisma.Decimal(0)).toFixed(2);
@@ -533,25 +625,33 @@ function cierreEstimado(datos: {
 
 /**
  * F10-KPI-06 — el punto de equilibrio. Sin utilidad (no hay costos) o sin
- * gastos no hay avance que medir: null, nunca 100%.
+ * nada que cubrir no hay avance que medir: null, nunca 100%.
+ *
+ * F10-CASHCAT-03 — lo que hay que cubrir es gastos + otros egresos, y lo
+ * disponible, utilidad + otros ingresos: la misma cuenta que la neta. Los
+ * otros ingresos del mes cuentan desde el día 1, así que bajan el umbral del
+ * día del cruce. `expenses` sigue siendo solo los gastos.
  */
 function puntoDeEquilibrio(
   utilidad: Prisma.Decimal | null,
   gastos: Prisma.Decimal,
+  otros: OtrosDelPeriodo,
   porDia: { dia: number; utilidad: Prisma.Decimal }[],
   ultimos30: LineasConCosto,
 ): DashboardBreakEven {
   const expenses = gastos.toFixed(2);
-  if (utilidad === null || !gastos.greaterThan(0)) {
+  const aCubrir = gastos.plus(otros.egresos);
+  if (utilidad === null || !aCubrir.greaterThan(0)) {
     return { expenses, coveredPct: null, coveredOnDay: null, remainingSales: null };
   }
-  const coveredPct = redondear(utilidad.dividedBy(gastos).times(100));
-  const falta = gastos.minus(utilidad);
+  const disponible = utilidad.plus(otros.ingresos);
+  const coveredPct = redondear(disponible.dividedBy(aCubrir).times(100));
+  const falta = aCubrir.minus(disponible);
   if (!falta.greaterThan(0)) {
     return {
       expenses,
       coveredPct,
-      coveredOnDay: diaDeCobertura(porDia, gastos),
+      coveredOnDay: diaDeCobertura(porDia, aCubrir.minus(otros.ingresos)),
       remainingSales: null,
     };
   }
@@ -567,19 +667,22 @@ function puntoDeEquilibrio(
 }
 
 /**
- * El día desde el que la utilidad acumulada cubre los gastos y ya no los
+ * El día desde el que la utilidad acumulada alcanza el umbral y ya no lo
  * destapa: si una pérdida la regresa por debajo, cuenta el nuevo cruce. Así
  * «Gastos cubiertos desde el día X» es verdad cualquier día después de X.
+ *
+ * F10-CASHCAT-03 — el umbral es gastos + otros egresos − otros ingresos (con
+ * otros en cero, los gastos de siempre).
  */
 function diaDeCobertura(
   porDia: { dia: number; utilidad: Prisma.Decimal }[],
-  gastos: Prisma.Decimal,
+  umbral: Prisma.Decimal,
 ): number | null {
   let acumulada = new Prisma.Decimal(0);
   let desde: number | null = null;
   for (const { dia, utilidad } of porDia) {
     acumulada = acumulada.plus(utilidad);
-    if (acumulada.lessThan(gastos)) {
+    if (acumulada.lessThan(umbral)) {
       desde = null;
     } else if (desde === null) {
       desde = dia;

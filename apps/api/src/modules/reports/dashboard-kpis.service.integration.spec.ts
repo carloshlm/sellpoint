@@ -819,6 +819,335 @@ describe("DashboardKpisService (integration)", () => {
   });
 
   /**
+   * F10-CASHCAT-03 — «Afecta la utilidad»: una entrada de efectivo marcada
+   * suma a la utilidad neta como otro ingreso y un retiro marcado resta como
+   * otro egreso. Cuenta la COPIA del movimiento (`affects_profit`), activo, por
+   * el instante en que se registró (los mismos bordes que las ventas), y en el
+   * alcance por la sucursal de su turno. Sin marca, anulado o de la lista fija
+   * (sin categoría), no cuenta. El punto de equilibrio los cuenta también, para
+   * que la barra no contradiga a la neta.
+   */
+  describe("otros ingresos y egresos en la utilidad neta (F10-CASHCAT-03)", () => {
+    /** Los turnos de la Sucursal, uno por negocio (el usuario del escenario ya tiene el de Central). */
+    const turnosDeSucursal = new Map<string, string>();
+
+    async function turnoDe(esc: Escenario, warehouseId: string): Promise<string> {
+      const { sesionId } = contexto.get(esc.tenantId) as { sesionId: string };
+      if (warehouseId === esc.warehouseId) return sesionId;
+      const guardado = turnosDeSucursal.get(esc.tenantId);
+      if (guardado !== undefined) return guardado;
+      const turno = await prisma.withTenantContext(esc.tenantId, async (tx) => {
+        const cajero = await tx.user.create({
+          data: {
+            tenantId: esc.tenantId,
+            email: `kpi-suc-${randomUUID()}@example.com`,
+            firstName: "Luis",
+            lastName: "Cajero",
+          },
+        });
+        return tx.cashboxSession.create({
+          data: {
+            folio: `TUR-${randomUUID().slice(0, 8)}`,
+            tenantId: esc.tenantId,
+            warehouseId,
+            openedBy: cajero.id,
+          },
+        });
+      });
+      turnosDeSucursal.set(esc.tenantId, turno.id);
+      return turno.id;
+    }
+
+    /**
+     * Un movimiento de efectivo del turno de la sucursal pedida (Central por
+     * omisión). `marcado` es la copia de «Afecta la utilidad»; `sinCategoria`
+     * es la lista fija de la caja; `anulado` lo deja anulado.
+     */
+    async function movimiento(
+      esc: Escenario,
+      datos: {
+        type: "in" | "out";
+        amount: number;
+        creadoEn: string;
+        marcado?: boolean;
+        anulado?: boolean;
+        sinCategoria?: boolean;
+        warehouseId?: string;
+      },
+    ): Promise<void> {
+      const { usuarioId } = contexto.get(esc.tenantId) as { usuarioId: string };
+      const turno = await turnoDe(esc, datos.warehouseId ?? esc.warehouseId);
+      await prisma.withTenantContext(esc.tenantId, async (tx) => {
+        const kind = datos.type === "in" ? "cash_in" : "cash_out";
+        const code = `otros_${kind}`;
+        const categoria =
+          (await tx.expenseCategory.findFirst({ where: { tenantId: esc.tenantId, code } })) ??
+          (await tx.expenseCategory.create({
+            data: {
+              tenantId: esc.tenantId,
+              code,
+              name: kind === "cash_in" ? "Renta cobrada" : "Préstamo",
+              kind,
+              cashboxEnabled: true,
+              affectsProfit: true,
+            },
+          }));
+        await tx.cashMovement.create({
+          data: {
+            tenantId: esc.tenantId,
+            cashboxSessionId: turno,
+            type: datos.type,
+            reason: datos.sinCategoria ? (datos.type === "in" ? "change_fund" : "safe") : "other",
+            amount: datos.amount,
+            ...(datos.sinCategoria ? {} : { categoryId: categoria.id }),
+            affectsProfit: datos.marcado ?? true,
+            createdBy: usuarioId,
+            createdAt: new Date(datos.creadoEn),
+            ...(datos.anulado && {
+              status: "canceled",
+              canceledAt: new Date(datos.creadoEn),
+              canceledBy: usuarioId,
+              cancelReason: "Se capturó mal",
+            }),
+          },
+        });
+      });
+    }
+
+    it("una entrada marcada sube la neta y un retiro marcado la baja; profit dice cuánto de cada uno", async () => {
+      const esc = await escenarioCompleto();
+      await gasto(esc.tenantId, esc.warehouseId, "2026-03-01", 30);
+      await movimiento(esc, { type: "in", amount: 75.5, creadoEn: "2026-03-10T18:00:00Z" });
+      await movimiento(esc, { type: "out", amount: 20.25, creadoEn: "2026-03-12T18:00:00Z" });
+
+      const kpis = await service.kpis({ tenantId: esc.tenantId } as never, todo);
+
+      // La bruta no cambia: los otros solo tocan la neta.
+      expect(kpis.profit.month).toBe("140");
+      // 140 − 30 de gastos + 75.50 − 20.25 = 165.25.
+      expect(kpis.profit.netMonth).toBe("165.25");
+      expect(kpis.profit.otherIncome).toBe("75.50");
+      expect(kpis.profit.otherOutflow).toBe("20.25");
+      // Neta pasada: 40 (febrero corrido, sin gastos ni otros) → (165.25 − 40) / 40.
+      expect(kpis.profit.netDeltaVsPrevMonthPct).toBe(313.1);
+      // El punto de equilibrio sigue diciendo solo los gastos en `expenses`.
+      expect(kpis.profit.breakEven.expenses).toBe("30.00");
+    });
+
+    it("sin marca, anulado o de la lista fija no cuentan: todo da lo mismo que sin ellos", async () => {
+      const esc = await escenarioCompleto();
+      await gasto(esc.tenantId, esc.warehouseId, "2026-03-01", 100);
+      const antes = await service.kpis({ tenantId: esc.tenantId } as never, todo);
+
+      await movimiento(esc, {
+        type: "in",
+        amount: 500,
+        creadoEn: "2026-03-10T18:00:00Z",
+        marcado: false,
+      });
+      await movimiento(esc, {
+        type: "out",
+        amount: 800,
+        creadoEn: "2026-03-10T18:00:00Z",
+        marcado: false,
+      });
+      await movimiento(esc, {
+        type: "in",
+        amount: 600,
+        creadoEn: "2026-03-11T18:00:00Z",
+        anulado: true,
+      });
+      await movimiento(esc, {
+        type: "out",
+        amount: 900,
+        creadoEn: "2026-03-11T18:00:00Z",
+        anulado: true,
+      });
+      await movimiento(esc, {
+        type: "in",
+        amount: 700,
+        creadoEn: "2026-03-12T18:00:00Z",
+        marcado: false,
+        sinCategoria: true,
+      });
+      const despues = await service.kpis({ tenantId: esc.tenantId } as never, todo);
+
+      expect(despues).toEqual(antes);
+      expect(despues.profit).toMatchObject({
+        month: "140",
+        netMonth: "40",
+        otherIncome: "0.00",
+        otherOutflow: "0.00",
+        netDeltaVsPrevMonthPct: 0,
+      });
+      expect(despues.profit.breakEven).toEqual({
+        expenses: "100.00",
+        coveredPct: 140,
+        coveredOnDay: 15,
+        remainingSales: null,
+      });
+    });
+
+    it("el alcance acota: quien mira Central no ve los de la Sucursal, y al revés", async () => {
+      const esc = await escenarioCompleto();
+      await movimiento(esc, { type: "in", amount: 100, creadoEn: "2026-03-05T18:00:00Z" });
+      await movimiento(esc, {
+        type: "out",
+        amount: 1000,
+        creadoEn: "2026-03-05T18:00:00Z",
+        warehouseId: esc.otroAlmacenId,
+      });
+      await movimiento(esc, {
+        type: "in",
+        amount: 300,
+        creadoEn: "2026-03-06T18:00:00Z",
+        warehouseId: esc.otroAlmacenId,
+      });
+
+      const central = await service.kpis(
+        { tenantId: esc.tenantId } as never,
+        { warehouseIds: [esc.warehouseId] } as never,
+      );
+      const sucursal = await service.kpis(
+        { tenantId: esc.tenantId } as never,
+        { warehouseIds: [esc.otroAlmacenId] } as never,
+      );
+      const todas = await service.kpis({ tenantId: esc.tenantId } as never, todo);
+
+      // Central: 140 + 100.
+      expect(central.profit).toMatchObject({
+        netMonth: "240",
+        otherIncome: "100.00",
+        otherOutflow: "0.00",
+      });
+      // La Sucursal no vendió con costo: sin bruta no hay neta, pero sus otros sí se dicen.
+      expect(sucursal.profit).toMatchObject({
+        month: null,
+        netMonth: null,
+        otherIncome: "300.00",
+        otherOutflow: "1000.00",
+      });
+      // Las dos: 140 + 100 + 300 − 1,000.
+      expect(todas.profit).toMatchObject({
+        netMonth: "-460",
+        otherIncome: "400.00",
+        otherOutflow: "1000.00",
+      });
+    });
+
+    it("el mes son instantes, como las ventas: el mes pasado corta en el mismo tiempo corrido", async () => {
+      const esc = await escenarioCompleto();
+      // Febrero dentro del corrido (hasta el 15 a las 12:00 de CDMX = 18:00Z).
+      await movimiento(esc, { type: "in", amount: 60, creadoEn: "2026-02-10T18:00:00Z" });
+      await movimiento(esc, { type: "out", amount: 10, creadoEn: "2026-02-15T17:30:00Z" });
+      // Febrero DESPUÉS del corte: no cuentan en la neta pasada.
+      await movimiento(esc, { type: "out", amount: 1000, creadoEn: "2026-02-15T18:30:00Z" });
+      await movimiento(esc, { type: "out", amount: 500, creadoEn: "2026-02-20T18:00:00Z" });
+      // 23:30 del 28 de febrero en CDMX (05:30Z del 1 de marzo): es de febrero,
+      // después del corte; no cuenta en ningún mes.
+      await movimiento(esc, { type: "in", amount: 7, creadoEn: "2026-03-01T05:30:00Z" });
+      // 00:30 del 1 de marzo en CDMX: es de marzo.
+      await movimiento(esc, { type: "in", amount: 25, creadoEn: "2026-03-01T06:30:00Z" });
+      // Después de «ahora» (12:00 del 15): todavía no pasa.
+      await movimiento(esc, { type: "in", amount: 9, creadoEn: "2026-03-15T18:30:00Z" });
+
+      const kpis = await service.kpis({ tenantId: esc.tenantId } as never, todo);
+
+      // Marzo: 140 + 25.
+      expect(kpis.profit).toMatchObject({
+        netMonth: "165",
+        otherIncome: "25.00",
+        otherOutflow: "0.00",
+      });
+      // Neta pasada: 40 + 60 − 10 = 90 → (165 − 90) / 90 = +83.3 %.
+      expect(kpis.profit.netDeltaVsPrevMonthPct).toBe(83.3);
+    });
+
+    describe("el punto de equilibrio no contradice a la neta", () => {
+      it("un retiro marcado se cubre como un gasto: neta negativa, menos de 100 % y lo que falta vender", async () => {
+        const esc = await escenarioCompleto();
+        await gasto(esc.tenantId, esc.warehouseId, "2026-03-01", 100);
+        await movimiento(esc, { type: "out", amount: 60, creadoEn: "2026-03-02T18:00:00Z" });
+
+        const kpis = await service.kpis({ tenantId: esc.tenantId } as never, todo);
+
+        // 140 − 100 − 60 = −20.
+        expect(kpis.profit.netMonth).toBe("-20");
+        expect(kpis.profit.breakEven).toEqual({
+          // Solo los gastos, como siempre.
+          expenses: "100.00",
+          // 140 ÷ (100 + 60).
+          coveredPct: 87.5,
+          coveredOnDay: null,
+          // Faltan 20 de utilidad; cada peso cobrado en 30 días dejó 540 ÷ 700.
+          remainingSales: "25.93",
+        });
+      });
+
+      it("una entrada marcada ayuda a cubrir: neta positiva, más de 100 % y el día del cruce", async () => {
+        const esc = await escenarioCompleto();
+        await gasto(esc.tenantId, esc.warehouseId, "2026-03-01", 100);
+        await movimiento(esc, { type: "in", amount: 10, creadoEn: "2026-03-02T18:00:00Z" });
+
+        const kpis = await service.kpis({ tenantId: esc.tenantId } as never, todo);
+
+        expect(kpis.profit.netMonth).toBe("50");
+        expect(kpis.profit.breakEven).toEqual({
+          expenses: "100.00",
+          // (140 + 10) ÷ 100.
+          coveredPct: 150,
+          // La utilidad del 15 (140) alcanza los 100 − 10.
+          coveredOnDay: 15,
+          remainingSales: null,
+        });
+      });
+
+      it("neta en cero es exactamente 100 % cubierto", async () => {
+        const esc = await escenarioCompleto();
+        await gasto(esc.tenantId, esc.warehouseId, "2026-03-01", 100);
+        await movimiento(esc, { type: "out", amount: 50, creadoEn: "2026-03-02T18:00:00Z" });
+        await movimiento(esc, { type: "in", amount: 10, creadoEn: "2026-03-03T18:00:00Z" });
+
+        const kpis = await service.kpis({ tenantId: esc.tenantId } as never, todo);
+
+        expect(kpis.profit.netMonth).toBe("0");
+        expect(kpis.profit.breakEven).toEqual({
+          expenses: "100.00",
+          coveredPct: 100,
+          coveredOnDay: 15,
+          remainingSales: null,
+        });
+      });
+
+      it("sin gastos, un retiro marcado ya es algo que cubrir; solo con entradas no hay avance que medir", async () => {
+        const conRetiro = await escenarioCompleto();
+        await movimiento(conRetiro, { type: "out", amount: 70, creadoEn: "2026-03-02T18:00:00Z" });
+        const soloEntrada = await escenarioCompleto();
+        await movimiento(soloEntrada, { type: "in", amount: 50, creadoEn: "2026-03-02T18:00:00Z" });
+
+        const retiro = await service.kpis({ tenantId: conRetiro.tenantId } as never, todo);
+        const entrada = await service.kpis({ tenantId: soloEntrada.tenantId } as never, todo);
+
+        expect(retiro.profit.netMonth).toBe("70");
+        expect(retiro.profit.breakEven).toEqual({
+          expenses: "0.00",
+          // 140 ÷ 70.
+          coveredPct: 200,
+          coveredOnDay: 15,
+          remainingSales: null,
+        });
+        expect(entrada.profit.netMonth).toBe("190");
+        expect(entrada.profit.breakEven).toEqual({
+          expenses: "0.00",
+          coveredPct: null,
+          coveredOnDay: null,
+          remainingSales: null,
+        });
+      });
+    });
+  });
+
+  /**
    * F10-KPI-16 — lo que pide atención: los gastos por pagar con fecha de
    * vencimiento y los turnos que cerraron con faltante desde ayer. Viaja en
    * `kpis` porque los avisos del panel se componen de lo que ya se cargó.

@@ -52,12 +52,17 @@ export interface CashMovementList {
  * (`expense_categories.cash_reason`, «A la caja fuerte» → `safe`) u `other`
  * en una propia. Así el motivo sigue diciendo qué fue aunque el negocio
  * renombre la categoría.
+ *
+ * F10-CASHCAT-03 — y «Afecta la utilidad» de la categoría al registrar: el
+ * movimiento guarda esta COPIA (cuenta desde que se marca; desmarcar después
+ * no reescribe meses pasados).
  */
 export interface CategorizedCashMovement {
   category: CashMovementCategory;
   reason: CashMovementReasonCode;
   amount: number;
   note?: string | null;
+  affectsProfit: boolean;
 }
 
 /** F10-CASHCAT-01 — un retiro con motivo del catálogo: además, el código del negocio. */
@@ -73,6 +78,8 @@ type MovimientoNuevo = {
   note?: string | null;
   code?: string | null;
   categoryId: string | null;
+  /** F10-CASHCAT-03 — la copia de «Afecta la utilidad»; la lista fija, siempre false. */
+  affectsProfit: boolean;
 };
 
 /** Lo que hace falta saber de un movimiento para decidir si se puede anular. */
@@ -87,8 +94,11 @@ type MovimientoAAnular = {
 /**
  * F10-CASHMOV-02 — las ENTRADAS y los RETIROS de efectivo del turno: el fondo
  * que se trae para dar cambio, el efectivo que se lleva a la caja fuerte o al
- * banco, lo que se lleva el dueño. No es un gasto: no toca la utilidad, solo
- * el efectivo esperado del turno (lo cuenta `efectivoEsperado`, F10-CASHMOV-03).
+ * banco, lo que se lleva el dueño. No es un gasto: toca el efectivo esperado
+ * del turno (lo cuenta `efectivoEsperado`, F10-CASHMOV-03) y no toca la
+ * utilidad, salvo con «Afecta la utilidad» (F10-CASHCAT-03): un movimiento con
+ * una categoría marcada guarda la copia y el Panel lo suma (entrada) o lo
+ * resta (retiro) de la utilidad neta. La lista fija nunca cuenta.
  *
  * ── Las reglas ──────────────────────────────────────────────────────────
  *
@@ -158,7 +168,9 @@ export class CashMovementsService {
     dto: CreateCashMovementDto,
     meta: RequestMeta,
   ): Promise<CashMovementRow> {
-    return this.registrar(user, { ...dto, categoryId: null }, meta);
+    // F10-CASHCAT-03: la lista fija no tiene categoría, así que nunca cuenta
+    // en la utilidad.
+    return this.registrar(user, { ...dto, categoryId: null, affectsProfit: false }, meta);
   }
 
   /**
@@ -168,7 +180,8 @@ export class CashMovementsService {
    * porque el POS no importa Gastos (ley 16) y el movimiento es del POS.
    *
    * Sigue siendo un movimiento y nunca un gasto: sube el esperado y no toca
-   * la utilidad (invariante 3). El nombre lo da la categoría y el motivo, la
+   * la utilidad (invariante 3), salvo con «Afecta la utilidad» de la categoría
+   * (F10-CASHCAT-03), que llega copiada. El nombre lo da la categoría y el motivo, la
    * que manda Gastos (F10-CASHCAT-01). Como toda entrada, no pide el código
    * del negocio. `POST /pos/session/movements` no acepta categoría.
    */
@@ -185,6 +198,7 @@ export class CashMovementsService {
         amount: entry.amount,
         note: entry.note,
         categoryId: entry.category.id,
+        affectsProfit: entry.affectsProfit,
       },
       meta,
     );
@@ -197,7 +211,8 @@ export class CashMovementsService {
    * `createCategorizedEntry`: el mismo `registrar` que el retiro de `POST
    * /pos/session/movements`, así que las protecciones son las mismas y en el
    * mismo orden (turno abierto, código del negocio, «no debajo de cero»).
-   * Nunca es un gasto: baja el esperado y no toca la utilidad.
+   * Nunca es un gasto: baja el esperado y no toca la utilidad, salvo con
+   * «Afecta la utilidad» de la categoría (F10-CASHCAT-03), que llega copiada.
    */
   async createCategorizedWithdrawal(
     user: AuthUser,
@@ -213,6 +228,7 @@ export class CashMovementsService {
         note: withdrawal.note,
         code: withdrawal.code,
         categoryId: withdrawal.category.id,
+        affectsProfit: withdrawal.affectsProfit,
       },
       meta,
     );
@@ -248,6 +264,7 @@ export class CashMovementsService {
           note: dto.note ? dto.note : null,
           authorized,
           ...(dto.categoryId !== null && { categoryId: dto.categoryId }),
+          affectsProfit: dto.affectsProfit,
           createdBy: user.userId,
         },
         include: CASH_MOVEMENT_ROW_INCLUDE,
@@ -266,6 +283,7 @@ export class CashMovementsService {
           note: creado.note,
           authorized,
           ...(dto.categoryId !== null && { categoryId: dto.categoryId }),
+          affectsProfit: dto.affectsProfit,
         },
         ip: meta.ip,
         userAgent: meta.userAgent,

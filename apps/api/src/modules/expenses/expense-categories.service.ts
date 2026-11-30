@@ -45,6 +45,18 @@ export interface ExpenseCategorySummary {
    * (entonces no la ve nadie).
    */
   cashboxRoles: CategoryRole[];
+  /**
+   * F10-CASHCAT-03 — «Afecta la utilidad»: el movimiento de una entrada o un
+   * retiro con esta categoría suma o resta en la utilidad neta del Panel. Este
+   * campo y el siguiente van al final: un web anterior los ignora.
+   */
+  affectsProfit: boolean;
+  /**
+   * F10-CASHCAT-03 — si se puede marcar: solo una de entrada o de retiro
+   * propia o el «Otro» sembrado. Una de gasto (siempre cuenta) y un traslado
+   * sembrado (nunca cuenta) no. El web lo usa para deshabilitar la casilla.
+   */
+  canAffectProfit: boolean;
 }
 
 /** F10-CASHCAT-02 — un rol del negocio, lo justo para elegirlo y mostrarlo. */
@@ -87,6 +99,8 @@ type CategoryRow = {
   cashboxEnabled: boolean;
   cashboxAllRoles: boolean;
   cashboxRoles: { role: CategoryRole }[];
+  cashReason: string | null;
+  affectsProfit: boolean;
 };
 
 /**
@@ -126,6 +140,12 @@ const TODOS_LOS_ROLES: RolesDeCaja = { all: true, roleIds: [] };
  * F10-CASHCAT-02 — y en cada una, QUÉ ROLES la ven en la caja: todos
  * (`cashbox_all_roles`, lo de antes) o los de `expense_category_roles`. El
  * rol solo decide la caja: los listados de Gastos no cambian.
+ *
+ * F10-CASHCAT-03 — «Afecta la utilidad» (`affects_profit`) en las de entrada
+ * y de retiro: nace apagada y se marca al crear o al editar. Con `true`, una
+ * de gasto es 422 `expenses.affects_profit_expense_kind` y un traslado
+ * sembrado, 422 `expenses.affects_profit_transfer` (los dos CHECK de la base
+ * dicen lo mismo). El movimiento copia la marca al registrarse.
  */
 @Injectable()
 export class ExpenseCategoriesService {
@@ -250,6 +270,12 @@ export class ExpenseCategoriesService {
     // es la caja. Mandada, se respeta en las tres.
     const marcadaPorOmision = kind !== "expense";
     const cashboxEnabled = input.cashboxEnabled ?? marcadaPorOmision;
+    // F10-CASHCAT-03: una nueva nunca es un traslado sembrado (`cash_reason`
+    // solo lo pone la siembra), así que aquí solo rebota la de gasto.
+    const affectsProfit = input.affectsProfit ?? false;
+    if (affectsProfit) {
+      validarAfectaUtilidad({ kind, cashReason: null });
+    }
     return this.prisma.withTenantContext(user.tenantId, async (tx) => {
       // F10-CASHCAT-02: sin decir nada, la ven todos los roles, como siempre.
       const roles = await this.rolesResultantes(tx, user.tenantId, TODOS_LOS_ROLES, input);
@@ -262,6 +288,7 @@ export class ExpenseCategoriesService {
             name: input.name,
             kind,
             cashboxEnabled,
+            affectsProfit,
             cashboxAllRoles: roles.all,
             ...(roles.roleIds.length > 0
               ? {
@@ -296,6 +323,7 @@ export class ExpenseCategoriesService {
           cashboxEnabled: creado.cashboxEnabled,
           cashboxAllRoles: roles.all,
           cashboxRoleIds: roles.roleIds,
+          affectsProfit: creado.affectsProfit,
         },
         ip: meta.ip,
         userAgent: meta.userAgent,
@@ -318,6 +346,9 @@ export class ExpenseCategoriesService {
       if (antes === null) {
         throw new NotFoundException({ message: "expenses.category_not_found" });
       }
+      if (input.affectsProfit === true) {
+        validarAfectaUtilidad(antes);
+      }
       // F10-CASHCAT-02: las reglas de roles solo corren si el PATCH los toca.
       // Un cambio de nombre a una restringida cuyo único rol se borró no debe
       // rebotar por un grupo que no estaba editando.
@@ -336,6 +367,7 @@ export class ExpenseCategoriesService {
         ...(input.isActive !== undefined ? { isActive: input.isActive } : {}),
         ...(input.cashboxEnabled !== undefined ? { cashboxEnabled: input.cashboxEnabled } : {}),
         ...(input.cashboxAllRoles !== undefined ? { cashboxAllRoles: input.cashboxAllRoles } : {}),
+        ...(input.affectsProfit !== undefined ? { affectsProfit: input.affectsProfit } : {}),
         updater: { connect: { id: user.userId } },
       };
       // La lista se reemplaza COMPLETA, y solo si cambió (así no se renueva el
@@ -369,6 +401,7 @@ export class ExpenseCategoriesService {
           cashboxEnabled: antes.cashboxEnabled,
           cashboxAllRoles: rolesAntes.all,
           cashboxRoleIds: rolesAntes.roleIds,
+          affectsProfit: antes.affectsProfit,
         },
         after: {
           ...cambios,
@@ -470,6 +503,29 @@ function isForeignKeyViolation(error: unknown): boolean {
   return error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2003";
 }
 
+/**
+ * F10-CASHCAT-03 — si una categoría puede llevar «Afecta la utilidad»: una de
+ * entrada o de retiro propia (`cash_reason` NULL) o el «Otro» sembrado. Lo
+ * mismo que dice el CHECK `expense_categories_affects_profit_check`.
+ */
+function puedeAfectarUtilidad(fila: { kind: string; cashReason: string | null }): boolean {
+  return (
+    (fila.kind === "cash_in" || fila.kind === "cash_out") &&
+    (fila.cashReason === null || fila.cashReason === "other")
+  );
+}
+
+/** F10-CASHCAT-03 — el 422 de marcar lo que no se puede marcar, con el porqué. */
+function validarAfectaUtilidad(fila: { kind: string; cashReason: string | null }): void {
+  if (puedeAfectarUtilidad(fila)) return;
+  throw new UnprocessableEntityException({
+    message:
+      fila.kind === "expense"
+        ? "expenses.affects_profit_expense_kind"
+        : "expenses.affects_profit_transfer",
+  });
+}
+
 export function toSummary(row: CategoryRow): ExpenseCategorySummary {
   return {
     id: row.id,
@@ -486,5 +542,7 @@ export function toSummary(row: CategoryRow): ExpenseCategorySummary {
     cashboxRoles: row.cashboxAllRoles
       ? []
       : row.cashboxRoles.map(({ role }) => ({ id: role.id, name: role.name })),
+    affectsProfit: row.affectsProfit,
+    canAffectProfit: puedeAfectarUtilidad(row),
   };
 }

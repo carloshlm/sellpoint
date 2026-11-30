@@ -14,7 +14,11 @@ import { CashDrawerGuardService } from "../pos/cash-drawer-guard.service";
 import { CashMovementsService } from "../pos/cash-movements.service";
 import { CashboxService } from "../pos/cashbox.service";
 import { listExpensesQuerySchema } from "./dto/expense.dto";
-import type { CreateCashboxEntryDto, CreateCashboxPaymentDto } from "./dto/expense-cashbox.dto";
+import type {
+  CreateCashboxEntryDto,
+  CreateCashboxPaymentDto,
+  CreateCashboxWithdrawalDto,
+} from "./dto/expense-cashbox.dto";
 import { ExpenseCategoriesService } from "./expense-categories.service";
 import { ExpensesService } from "./expenses.service";
 
@@ -39,6 +43,7 @@ describe("Pagar desde la caja (F10-CASHREASON-04)", () => {
   let cashbox: CashboxService;
   let service: ExpensesService;
   let categories: ExpenseCategoriesService;
+  let movimientos: CashMovementsService;
   const hasher = new Argon2Hasher();
   const TODO = { warehouseIds: "all" as const };
   const META = { ip: "127.0.0.1", userAgent: "jest" };
@@ -155,7 +160,7 @@ describe("Pagar desde la caja (F10-CASHREASON-04)", () => {
     const audit = new AuditService();
     const codigo = new AuthorizationCodeService(hasher, redis);
     const drawer = new CashDrawerGuardService(prisma, cashbox, codigo);
-    const movimientos = new CashMovementsService(prisma, cashbox, codigo, audit);
+    movimientos = new CashMovementsService(prisma, cashbox, codigo, audit);
     service = new ExpensesService(prisma, audit, cashbox, drawer, redis, movimientos);
     categories = new ExpenseCategoriesService(prisma, audit);
   });
@@ -561,6 +566,143 @@ describe("Pagar desde la caja (F10-CASHREASON-04)", () => {
         tx.cashMovement.count({ where: { tenantId: negocio.tenantId } }),
       );
       expect(movimientos).toBe(0);
+    });
+  });
+
+  /**
+   * F10-CASHCAT-03 — «Afecta la utilidad» viaja de la categoría al movimiento
+   * al registrarlo: el movimiento guarda una COPIA, así que desmarcar la
+   * categoría después no cambia lo que ya se registró (cuenta desde que se
+   * marca). La lista fija de la caja (sin categoría) siempre guarda false. El
+   * cajero no ve la marca: la fila del movimiento no la trae.
+   */
+  describe("«Afecta la utilidad» en el movimiento (F10-CASHCAT-03)", () => {
+    const registrarEntrada = (
+      cajero: AuthUser,
+      dto: Partial<CreateCashboxEntryDto> & { categoryId: string },
+    ) => service.createEntryFromCashbox(cajero, { amount: 200, ...dto }, META);
+    const registrarRetiro = (
+      cajero: AuthUser,
+      dto: Partial<CreateCashboxWithdrawalDto> & { categoryId: string },
+    ) => service.createWithdrawalFromCashbox(cajero, { amount: 80, ...dto }, META);
+    /** Lo guardado de cada movimiento, directo en la tabla: la fila de la caja no lo muestra. */
+    const guardados = (tenantId: string, ids: string[]) =>
+      prisma.withTenantContext(tenantId, async (tx) =>
+        (
+          await tx.cashMovement.findMany({
+            where: { tenantId, id: { in: ids } },
+            select: { id: true, affectsProfit: true },
+          })
+        )
+          .sort((a, b) => ids.indexOf(a.id) - ids.indexOf(b.id))
+          .map((f) => f.affectsProfit),
+      );
+    const bitacoraDe = (tenantId: string, id: string) =>
+      prisma.withTenantContext(tenantId, (tx) =>
+        tx.auditLog.findFirstOrThrow({
+          where: { tenantId, resourceId: id, action: "pos.cash_movement.create" },
+          select: { after: true },
+        }),
+      );
+    /** Una propia de entrada y una de retiro, de la caja y marcadas. */
+    const marcadas = (tenantId: string) =>
+      prisma.withTenantContext(tenantId, async (tx) => {
+        const crear = async (name: string, kind: "cash_in" | "cash_out") =>
+          (
+            await tx.expenseCategory.create({
+              data: {
+                tenantId,
+                code: `u_${randomUUID().slice(0, 8)}`,
+                name,
+                kind,
+                cashboxEnabled: true,
+                affectsProfit: true,
+              },
+            })
+          ).id;
+        return {
+          entrada: await crear("Renta cobrada", "cash_in"),
+          retiro: await crear("Préstamo a un empleado", "cash_out"),
+        };
+      });
+
+    it("una entrada y un retiro con categoría marcada guardan true; desmarcarla después no los cambia", async () => {
+      const negocio = await negocioNuevo();
+      const { cajero } = await cajeroConTurno(negocio, 500);
+      const categoria = await marcadas(negocio.tenantId);
+
+      const entrada = await registrarEntrada(cajero, { categoryId: categoria.entrada });
+      const retiro = await registrarRetiro(cajero, { categoryId: categoria.retiro });
+
+      expect(await guardados(negocio.tenantId, [entrada.id, retiro.id])).toEqual([true, true]);
+      // El cajero no ve la marca: la fila de la caja no la trae.
+      expect(entrada).not.toHaveProperty("affectsProfit");
+      expect(retiro).not.toHaveProperty("affectsProfit");
+      expect((await bitacoraDe(negocio.tenantId, entrada.id)).after).toMatchObject({
+        type: "in",
+        categoryId: categoria.entrada,
+        affectsProfit: true,
+      });
+      expect((await bitacoraDe(negocio.tenantId, retiro.id)).after).toMatchObject({
+        type: "out",
+        categoryId: categoria.retiro,
+        affectsProfit: true,
+      });
+      // Lo demás del movimiento, como siempre: el esperado sube 200 y baja 80.
+      expect(await esperado(cajero)).toBe("620");
+
+      // El dueño desmarca las dos categorías: lo ya registrado conserva true…
+      for (const id of [categoria.entrada, categoria.retiro]) {
+        await categories.update(cajero, id, { affectsProfit: false }, META);
+      }
+      expect(await guardados(negocio.tenantId, [entrada.id, retiro.id])).toEqual([true, true]);
+      // …y lo que se registre desde ahora ya no cuenta.
+      const despues = await registrarEntrada(cajero, { categoryId: categoria.entrada });
+      const retiroDespues = await registrarRetiro(cajero, { categoryId: categoria.retiro });
+      expect(await guardados(negocio.tenantId, [despues.id, retiroDespues.id])).toEqual([
+        false,
+        false,
+      ]);
+      expect((await bitacoraDe(negocio.tenantId, despues.id)).after).toMatchObject({
+        affectsProfit: false,
+      });
+    });
+
+    it("con una categoría sin marcar, el movimiento guarda false", async () => {
+      const negocio = await negocioNuevo();
+      const { cajero } = await cajeroConTurno(negocio, 500);
+
+      const entrada = await registrarEntrada(cajero, { categoryId: negocio.abono });
+
+      expect(await guardados(negocio.tenantId, [entrada.id])).toEqual([false]);
+      expect((await bitacoraDe(negocio.tenantId, entrada.id)).after).toMatchObject({
+        affectsProfit: false,
+      });
+    });
+
+    it("la lista fija de la caja (sin categoría) siempre guarda false, en una entrada y en un retiro", async () => {
+      const negocio = await negocioNuevo();
+      const { cajero } = await cajeroConTurno(negocio, 500);
+
+      const entrada = await movimientos.create(
+        cajero,
+        { type: "in", reason: "change_fund", amount: 100 },
+        META,
+      );
+      const retiro = await movimientos.create(
+        cajero,
+        { type: "out", reason: "safe", amount: 50 },
+        META,
+      );
+
+      expect(await guardados(negocio.tenantId, [entrada.id, retiro.id])).toEqual([false, false]);
+      expect(entrada).not.toHaveProperty("affectsProfit");
+      expect((await bitacoraDe(negocio.tenantId, retiro.id)).after).toMatchObject({
+        type: "out",
+        reason: "safe",
+        affectsProfit: false,
+      });
+      expect(await esperado(cajero)).toBe("550");
     });
   });
 

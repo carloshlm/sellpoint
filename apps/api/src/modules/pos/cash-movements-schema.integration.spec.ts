@@ -260,6 +260,66 @@ describe("modelo de datos de las entradas y retiros de efectivo (F10-CASHMOV-01)
     });
   });
 
+  /**
+   * F10-CASHCAT-03 — `affects_profit` es la COPIA de «Afecta la utilidad» de
+   * la categoría al registrar el movimiento: nace en false, solo un movimiento
+   * con categoría la lleva, y la utilidad neta del Panel lee los activos y
+   * marcados por fecha con un índice parcial.
+   */
+  describe("«Afecta la utilidad» en el movimiento (F10-CASHCAT-03)", () => {
+    let propia: string;
+
+    beforeAll(async () => {
+      propia = await prisma.withTenantContext(tenantA, async (tx) => {
+        const categoria = await tx.expenseCategory.create({
+          data: {
+            tenantId: tenantA,
+            code: `renta_cobrada_${stamp}`,
+            name: "Renta cobrada",
+            kind: "cash_in",
+            cashboxEnabled: true,
+            affectsProfit: true,
+          },
+        });
+        return categoria.id;
+      });
+    });
+
+    it("la marca es NOT NULL con false por omisión: un movimiento mínimo nace sin contar", async () => {
+      const [columna] = await prisma.$queryRaw<{ nullable: string; omision: string }[]>`
+        SELECT is_nullable AS nullable, column_default AS omision
+          FROM information_schema.columns
+         WHERE table_name = 'cash_movements' AND column_name = 'affects_profit'`;
+      expect(columna).toEqual({ nullable: "NO", omision: "false" });
+      await expect(crear()).resolves.toMatchObject({ affectsProfit: false, categoryId: null });
+    });
+
+    it("marcado sin categoría rebota en el CHECK", async () => {
+      await expect(crear({ affectsProfit: true, categoryId: null })).rejects.toThrow(
+        /cash_movements_affects_profit_needs_category/,
+      );
+    });
+
+    it("marcado con categoría entra, en una entrada y en un retiro", async () => {
+      await expect(
+        crear({ type: "in", reason: "other", categoryId: propia, affectsProfit: true }),
+      ).resolves.toMatchObject({ type: "in", categoryId: propia, affectsProfit: true });
+      await expect(
+        crear({ type: "out", reason: "other", categoryId: propia, affectsProfit: true }),
+      ).resolves.toMatchObject({ type: "out", categoryId: propia, affectsProfit: true });
+    });
+
+    it("hay un índice parcial por (tenant_id, created_at) de los activos marcados", async () => {
+      const indices = await prisma.$queryRaw<{ indexdef: string }[]>`
+        SELECT indexdef FROM pg_indexes
+         WHERE schemaname = 'public' AND tablename = 'cash_movements'
+           AND indexname = 'cash_movements_affects_profit_idx'`;
+      expect(indices).toHaveLength(1);
+      expect(indices[0]?.indexdef).toContain("(tenant_id, created_at)");
+      expect(indices[0]?.indexdef).toMatch(/WHERE \(affects_profit AND \(status = 'active'/);
+    });
+  });
+
   describe("la anulación es coherente", () => {
     it.each<[string, (usuario: string) => Partial<Movimiento>]>([
       ["anulado sin ningún sello", () => ({ status: "canceled" })],

@@ -4,6 +4,7 @@ import { Test, TestingModule } from "@nestjs/testing";
 import request from "supertest";
 import type { App } from "supertest/types";
 import { AppModule } from "../../src/app.module";
+import { PrismaService } from "../../src/infrastructure/prisma/prisma.service";
 import { TokenService } from "../../src/modules/auth/services/token.service";
 import { MAILER } from "../../src/modules/mail/mailer.port";
 import { NoopMailer } from "../../src/modules/mail/noop.mailer";
@@ -84,11 +85,14 @@ describe("GET /reports/dashboard/kpis (F5-DASH-03)", () => {
       },
       // F9-EXP-11: la neta viaja junto a la bruta; sin bruta, las dos son null.
       // F10-KPI-05/06: sin utilidad no hay margen; sin gastos, no hay avance.
+      // F10-CASHCAT-03: sin entradas ni retiros marcados, los otros en "0.00".
       profit: {
         month: null,
         deltaVsPrevMonthPct: null,
         netMonth: null,
         netDeltaVsPrevMonthPct: null,
+        otherIncome: "0.00",
+        otherOutflow: "0.00",
         marginPct: null,
         breakEven: { expenses: "0.00", coveredPct: null, coveredOnDay: null, remainingSales: null },
       },
@@ -242,6 +246,58 @@ describe("GET /reports/dashboard/kpis (F5-DASH-03)", () => {
         .set("Authorization", `Bearer ${sinReportes}`)
         .expect(403);
     }
+  });
+
+  /**
+   * F10-CASHCAT-03 — de punta a punta por HTTP: el dueño marca «Afecta la
+   * utilidad» en una categoría de entrada y en una de retiro, el turno las
+   * registra desde la caja, y el Panel las dice como otros ingresos y egresos.
+   * La lista fija de la caja no cuenta. (La matemática de la neta y del punto
+   * de equilibrio vive en el spec de integración.)
+   */
+  it("una entrada y un retiro marcados viajan al Panel como otros ingresos y egresos", async () => {
+    const { token, tenantId } = await ownerToken();
+    const http = (metodo: "get" | "post", url: string) =>
+      request(app.getHttpServer())[metodo](url).set("Authorization", `Bearer ${token}`);
+    const almacen = await app
+      .get(PrismaService)
+      .withTenantContext(tenantId, (tx) => tx.warehouse.findFirstOrThrow({ select: { id: true } }));
+    const categoria = async (name: string, kind: "cash_in" | "cash_out") =>
+      (
+        (
+          await http("post", "/expenses/categories")
+            .send({ name, kind, affectsProfit: true })
+            .expect(201)
+        ).body as { id: string }
+      ).id;
+    const entrada = await categoria("Renta cobrada", "cash_in");
+    const retiro = await categoria("Préstamo a un empleado", "cash_out");
+    await http("post", "/pos/session")
+      .send({ warehouseId: almacen.id, openingCash: 500 })
+      .expect(201);
+
+    await http("post", "/expenses/cashbox/entries")
+      .send({ categoryId: entrada, amount: 200 })
+      .expect(201);
+    await http("post", "/expenses/cashbox/withdrawals")
+      .send({ categoryId: retiro, amount: 80 })
+      .expect(201);
+    // La lista fija (sin categoría) nunca cuenta.
+    await http("post", "/pos/session/movements")
+      .send({ type: "in", reason: "change_fund", amount: 1000 })
+      .expect(201);
+
+    const kpis = (await http("get", "/reports/dashboard/kpis").expect(200)).body as {
+      profit: Record<string, unknown>;
+    };
+    expect(kpis.profit).toMatchObject({
+      // Sin ventas con costo no hay neta, pero los otros se dicen.
+      month: null,
+      netMonth: null,
+      otherIncome: "200.00",
+      otherOutflow: "80.00",
+      breakEven: { expenses: "0.00", coveredPct: null, coveredOnDay: null, remainingSales: null },
+    });
   });
 
   it("un vendedor sin reports:read -> 403: los números del negocio no son del mostrador", async () => {

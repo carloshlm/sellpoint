@@ -569,6 +569,98 @@ describe("modelo de datos de Gastos (F9-EXP-02/04)", () => {
     });
   });
 
+  /**
+   * F10-CASHCAT-03 — «Afecta la utilidad» (`affects_profit`): una categoría de
+   * entrada o de retiro puede contar en la utilidad neta. Nace apagada. Una de
+   * gasto no la lleva (los gastos SIEMPRE cuentan) y un traslado sembrado
+   * tampoco (mover dinero del negocio nunca es ingreso ni egreso); «Otro»
+   * sembrado y las propias, sí. El CHECK se compara por su NOMBRE.
+   */
+  describe("«Afecta la utilidad» en la categoría (F10-CASHCAT-03)", () => {
+    const categoria = (data: Record<string, unknown>) =>
+      prisma.withTenantContext(tenantA, (tx) =>
+        tx.expenseCategory.create({
+          data: { tenantId: tenantA, code: `u_${randomUUID().slice(0, 8)}`, name: "X", ...data },
+        }),
+      );
+
+    it("la marca es NOT NULL con false por omisión: lo existente y lo nuevo nacen sin contar", async () => {
+      const [columna] = await prisma.$queryRaw<{ nullable: string; omision: string }[]>`
+        SELECT is_nullable AS nullable, column_default AS omision
+          FROM information_schema.columns
+         WHERE table_name = 'expense_categories' AND column_name = 'affects_profit'`;
+      expect(columna).toEqual({ nullable: "NO", omision: "false" });
+      const existente = await prisma.withTenantContext(tenantA, (tx) =>
+        tx.expenseCategory.findUniqueOrThrow({ where: { id: categoriaA } }),
+      );
+      expect(existente.affectsProfit).toBe(false);
+      for (const kind of ["expense", "cash_in", "cash_out"]) {
+        await expect(categoria({ kind })).resolves.toMatchObject({ kind, affectsProfit: false });
+      }
+    });
+
+    it("una de gasto marcada rebota en el CHECK: los gastos siempre cuentan", async () => {
+      await expect(categoria({ kind: "expense", affectsProfit: true })).rejects.toThrow(
+        /expense_categories_affects_profit_check/,
+      );
+    });
+
+    it.each([
+      ["cash_in", "change_fund"],
+      ["cash_in", "safe"],
+      ["cash_in", "owner"],
+      ["cash_out", "safe"],
+      ["cash_out", "bank_deposit"],
+      ["cash_out", "owner"],
+    ] as const)(
+      "un traslado sembrado (%s, %s) marcado rebota en el CHECK",
+      async (kind, cashReason) => {
+        await expect(categoria({ kind, cashReason, affectsProfit: true })).rejects.toThrow(
+          /expense_categories_affects_profit_check/,
+        );
+      },
+    );
+
+    it.each([
+      ["cash_in", null],
+      ["cash_in", "other"],
+      ["cash_out", null],
+      ["cash_out", "other"],
+    ] as const)(
+      "una de clase %s con motivo fijo %s (propia u «Otro») se marca",
+      async (kind, cashReason) => {
+        await expect(categoria({ kind, cashReason, affectsProfit: true })).resolves.toMatchObject({
+          kind,
+          cashReason,
+          affectsProfit: true,
+        });
+      },
+    );
+
+    it("un traslado sembrado sin marcar no se puede marcar después (UPDATE)", async () => {
+      const traslado = await categoria({ kind: "cash_out", cashReason: "safe" });
+      await expect(
+        prisma.withTenantContext(tenantA, (tx) =>
+          tx.expenseCategory.update({ where: { id: traslado.id }, data: { affectsProfit: true } }),
+        ),
+      ).rejects.toThrow(/expense_categories_affects_profit_check/);
+      const despues = await prisma.withTenantContext(tenantA, (tx) =>
+        tx.expenseCategory.findUniqueOrThrow({ where: { id: traslado.id } }),
+      );
+      expect(despues.affectsProfit).toBe(false);
+    });
+
+    it("una propia de retiro se marca y se desmarca", async () => {
+      const propia = await categoria({ kind: "cash_out" });
+      const cambiar = (affectsProfit: boolean) =>
+        prisma.withTenantContext(tenantA, (tx) =>
+          tx.expenseCategory.update({ where: { id: propia.id }, data: { affectsProfit } }),
+        );
+      await expect(cambiar(true)).resolves.toMatchObject({ affectsProfit: true });
+      await expect(cambiar(false)).resolves.toMatchObject({ affectsProfit: false });
+    });
+  });
+
   describe("CHECKs de expenses", () => {
     it("un gasto mínimo nace activo, pendiente y sin método de pago", async () => {
       const creado = await crear();

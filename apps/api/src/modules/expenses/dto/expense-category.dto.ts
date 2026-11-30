@@ -18,6 +18,10 @@ import { z } from "zod";
  * dependen del estado RESULTANTE (al menos un rol, ninguno con «todos», roles
  * del negocio) las aplica el service, porque en una edición dependen de lo
  * que ya está guardado.
+ *
+ * F10-CASHCAT-03 — «Afecta la utilidad» (`affectsProfit`) va en los dos. Aquí
+ * solo la forma; con `true`, el service rechaza una de gasto (siempre cuenta)
+ * y un traslado sembrado (nunca cuenta). `false` siempre se acepta.
  */
 const codigo = z
   .string()
@@ -57,6 +61,8 @@ export const createExpenseCategorySchema = z
     /** Sin ella, `true`: la ven en la caja todos los roles, como siempre. */
     cashboxAllRoles: z.boolean().optional(),
     cashboxRoleIds: rolesDeCaja.optional(),
+    /** Sin ella, `false`: no cuenta en la utilidad neta. */
+    affectsProfit: z.boolean().optional(),
   })
   .strict();
 
@@ -68,6 +74,7 @@ export const updateExpenseCategorySchema = z
     cashboxEnabled: z.boolean().optional(),
     cashboxAllRoles: z.boolean().optional(),
     cashboxRoleIds: rolesDeCaja.optional(),
+    affectsProfit: z.boolean().optional(),
   })
   .strict()
   .refine((value) => Object.keys(value).length > 0, { message: "expenses.empty_update" });

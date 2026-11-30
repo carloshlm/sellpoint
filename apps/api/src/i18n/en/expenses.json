@@ -28,6 +28,8 @@
   "category_not_for_cashbox": "That category isn't available at the drawer. The owner chooses in Expenses › Categories which ones are used “From the drawer” and which roles see them.",
   "category_roles_required": "Pick at least one role that sees this category at the drawer, or leave it for all roles.",
   "category_role_invalid": "One of the selected roles no longer exists in your business. Reload the page and pick again.",
+  "affects_profit_expense_kind": "Expenses always count toward your profit: “Affects profit” can only be checked on a cash entry or withdrawal category.",
+  "affects_profit_transfer": "A transfer never counts toward profit: it only moves your business's money. Check it on “Other” or on a category of your own.",
   "cashbox_note_too_long": "The expense note can be up to 300 characters long.",
   "cashbox_idempotency_key_invalid": "The expense key is missing or invalid. Close the dialog and open it again.",
   "cashbox_payment_in_progress": "This expense is still being recorded. Wait a moment and check the shift list before trying again.",
