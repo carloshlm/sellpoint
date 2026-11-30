@@ -963,6 +963,8 @@ Un solo catálogo: «Categorías» de Gastos con dos clases (`expense_categories
 
 **Quién ve cada motivo (F10-CASHCAT bloque 2, 2026-11-30):** `expense_categories.cashbox_all_roles` (true por omisión) y la tabla `expense_category_roles`. Con la marca apagada, un usuario ve el motivo solo si tiene al menos uno de sus roles (`user_roles`, N:M); borrar el único rol lo deja sin nadie, nunca abierto a todos. Una sola regla (`expenses/cashbox-visibility.ts`, un EXISTS en la misma consulta) filtra la lista de la caja y valida el pago, la entrada y el retiro. El rol solo decide la caja: no cambia permisos ni los listados de Gastos.
 
+**Afecta la utilidad (F10-CASHCAT bloque 4, 2026-11-30):** `expense_categories.affects_profit` en las de entrada y de retiro (nunca en una de gasto ni en un traslado sembrado, por CHECK) y su COPIA en `cash_movements.affects_profit` al registrar. La utilidad neta del Panel (`dashboard-kpis.service.ts`, el único lugar que la calcula) es utilidad − gastos + otros ingresos − otros egresos, con los movimientos marcados y activos por su instante, por sucursal a través del turno; el punto de equilibrio cubre gastos + egresos con utilidad + ingresos. El cajero no ve la marca.
+
 #### 9.2 Verticales con documento clínico/profesional
 
 **Patrón común:** cada vertical genera un **documento profesional** con folio que en el POS pre-carga las líneas del carrito.
