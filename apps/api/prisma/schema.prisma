@@ -176,6 +176,8 @@ model Tenant {
   suppliers             Supplier[]
   supplierContacts      SupplierContact[]
   expenseCategories     ExpenseCategory[]
+  /// F10-CASHCAT-02 — los roles que ven en la caja cada motivo restringido.
+  expenseCategoryRoles  ExpenseCategoryRole[]
   /// F10-CHANNEL-02 — el catálogo de canales de venta del negocio.
   saleChannels          SaleChannel[]
   /// F9-RESTO-05 — las mesas de sus sucursales y la configuración del módulo.
@@ -1437,9 +1439,11 @@ model Role {
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
 
-  tenant      Tenant           @relation(fields: [tenantId], references: [id])
-  users       UserRole[]
-  permissions RolePermission[]
+  tenant            Tenant                @relation(fields: [tenantId], references: [id])
+  users             UserRole[]
+  permissions       RolePermission[]
+  /// F10-CASHCAT-02 — los motivos de la caja restringidos a este rol.
+  cashboxCategories ExpenseCategoryRole[]
 
   @@unique([tenantId, name])
   @@index([tenantId])
@@ -2341,40 +2345,66 @@ model SupplierContact {
 /// la esconde del selector sin borrarla. Borrar una en uso rebota por la FK.
 /// CHECKs: btrim(name) <> ''; code en snake_case.
 model ExpenseCategory {
-  id             String              @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  tenantId       String              @map("tenant_id") @db.Uuid
-  code           String              @db.VarChar(48)
-  name           String              @db.VarChar(120)
-  isActive       Boolean             @default(true) @map("is_active")
-  sortOrder      Int                 @default(0) @map("sort_order")
-  createdBy      String?             @map("created_by") @db.Uuid
-  updatedBy      String?             @map("updated_by") @db.Uuid
-  createdAt      DateTime            @default(dbgenerated("transaction_timestamp()")) @map("created_at") @db.Timestamptz(6)
-  updatedAt      DateTime            @updatedAt @map("updated_at") @db.Timestamptz(6)
+  id              String              @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId        String              @map("tenant_id") @db.Uuid
+  code            String              @db.VarChar(48)
+  name            String              @db.VarChar(120)
+  isActive        Boolean             @default(true) @map("is_active")
+  sortOrder       Int                 @default(0) @map("sort_order")
+  createdBy       String?             @map("created_by") @db.Uuid
+  updatedBy       String?             @map("updated_by") @db.Uuid
+  createdAt       DateTime            @default(dbgenerated("transaction_timestamp()")) @map("created_at") @db.Timestamptz(6)
+  updatedAt       DateTime            @updatedAt @map("updated_at") @db.Timestamptz(6)
   /// F10-CASHREASON-01 y F10-CASHCAT-01 — la clase: `expense` (de gasto),
   /// `cash_in` (de entrada de efectivo) o `cash_out` (de retiro de efectivo),
   /// de `EXPENSE_CATEGORY_KINDS` (shared), con su CHECK en la migración. Se
   /// elige al crear y no cambia.
-  kind           String              @default("expense") @db.VarChar(16)
+  kind            String              @default("expense") @db.VarChar(16)
   /// F10-CASHREASON-01 y F10-CASHCAT-01 — «Desde la caja»: el dueño decide, en
   /// las tres clases, qué categorías ve el cajero.
-  cashboxEnabled Boolean             @default(false) @map("cashbox_enabled")
+  cashboxEnabled  Boolean             @default(false) @map("cashbox_enabled")
   /// F10-CASHCAT-01 — el motivo fijo que guarda el movimiento hecho con una
   /// categoría SEMBRADA de entrada o de retiro (`CASH_CATEGORY_SEED`). Solo lo
   /// ponen la siembra y el backfill; ningún DTO lo acepta. Una propia no lo
   /// lleva y su movimiento guarda `other`. CHECK
   /// `expense_categories_cash_reason_check`: el motivo va con su clase.
-  cashReason     CashMovementReason? @map("cash_reason")
+  cashReason      CashMovementReason? @map("cash_reason")
+  /// F10-CASHCAT-02 — quién la ve en la caja: `true` = todos los roles (lo de
+  /// antes; toda fila existente nace así). `false` = solo los roles de
+  /// `cashboxRoles`; si se borró su único rol, nadie (nunca se abre a todos).
+  cashboxAllRoles Boolean             @default(true) @map("cashbox_all_roles")
 
-  tenant        Tenant         @relation(fields: [tenantId], references: [id])
-  creator       User?          @relation("ExpenseCategoryCreatedBy", fields: [createdBy], references: [id], onDelete: SetNull)
-  updater       User?          @relation("ExpenseCategoryUpdatedBy", fields: [updatedBy], references: [id], onDelete: SetNull)
+  tenant        Tenant                @relation(fields: [tenantId], references: [id])
+  creator       User?                 @relation("ExpenseCategoryCreatedBy", fields: [createdBy], references: [id], onDelete: SetNull)
+  updater       User?                 @relation("ExpenseCategoryUpdatedBy", fields: [updatedBy], references: [id], onDelete: SetNull)
   expenses      Expense[]
   cashMovements CashMovement[]
+  cashboxRoles  ExpenseCategoryRole[]
 
   @@unique([tenantId, code])
   @@index([tenantId, sortOrder, name])
   @@map("expense_categories")
+}
+
+/// F10-CASHCAT-02 — los roles que ven en la caja una categoría con
+/// `cashboxAllRoles = false`. Un usuario la ve si ALGUNO de sus roles está
+/// aquí. CASCADE desde la categoría y desde el rol: borrar el único rol deja
+/// el motivo sin nadie que lo vea. RLS canónica por `tenant_id` en la migración
+/// `20261130100000_f10_cashcat_category_roles`.
+model ExpenseCategoryRole {
+  tenantId   String   @map("tenant_id") @db.Uuid
+  categoryId String   @map("category_id") @db.Uuid
+  roleId     String   @map("role_id") @db.Uuid
+  createdAt  DateTime @default(dbgenerated("transaction_timestamp()")) @map("created_at") @db.Timestamptz(6)
+
+  tenant   Tenant          @relation(fields: [tenantId], references: [id])
+  category ExpenseCategory @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+  role     Role            @relation(fields: [roleId], references: [id], onDelete: Cascade)
+
+  @@id([categoryId, roleId])
+  @@index([tenantId])
+  @@index([roleId])
+  @@map("expense_category_roles")
 }
 
 /// F10-CHANNEL-02 — un canal de venta del negocio: «Para llevar», «Uber Eats».

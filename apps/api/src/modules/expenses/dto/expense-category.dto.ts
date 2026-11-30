@@ -11,6 +11,13 @@ import { z } from "zod";
  * La marca «Desde la caja» (`cashboxEnabled`) va en los dos, en las tres
  * clases (F10-CASHCAT-01). El motivo fijo de una sembrada (`cash_reason`) no
  * va en ninguno: solo lo ponen la siembra y el backfill.
+ *
+ * F10-CASHCAT-02 — quién la ve en la caja: `cashboxAllRoles` (sin ella al
+ * crear, `true`: todos los roles) y `cashboxRoleIds`, los roles cuando no son
+ * todos. Aquí solo la forma (uuid, sin repetidos, máximo 50); las reglas que
+ * dependen del estado RESULTANTE (al menos un rol, ninguno con «todos», roles
+ * del negocio) las aplica el service, porque en una edición dependen de lo
+ * que ya está guardado.
  */
 const codigo = z
   .string()
@@ -19,6 +26,11 @@ const codigo = z
   .max(48)
   .regex(/^[a-z0-9]+(_[a-z0-9]+)*$/, "expenses.invalid_category_code");
 const nombre = z.string().trim().min(1).max(120);
+/** Los roles que ven la categoría en la caja: el conjunto COMPLETO (reemplaza). */
+const rolesDeCaja = z
+  .array(z.uuid())
+  .max(50)
+  .refine((ids) => new Set(ids).size === ids.length, { message: "expenses.invalid_body" });
 
 /** «Servicios Profesionales» → `servicios_profesionales`: sin acentos, snake_case, tope 48. */
 export function categoryCodeFromName(name: string): string {
@@ -42,6 +54,9 @@ export const createExpenseCategorySchema = z
     kind: z.enum(EXPENSE_CATEGORY_KINDS).optional(),
     /** Sin ella, sin marcar una de gasto y marcada una de entrada o de retiro (el service). */
     cashboxEnabled: z.boolean().optional(),
+    /** Sin ella, `true`: la ven en la caja todos los roles, como siempre. */
+    cashboxAllRoles: z.boolean().optional(),
+    cashboxRoleIds: rolesDeCaja.optional(),
   })
   .strict();
 
@@ -51,6 +66,8 @@ export const updateExpenseCategorySchema = z
     sortOrder: z.number().int().min(0).max(100_000).optional(),
     isActive: z.boolean().optional(),
     cashboxEnabled: z.boolean().optional(),
+    cashboxAllRoles: z.boolean().optional(),
+    cashboxRoleIds: rolesDeCaja.optional(),
   })
   .strict()
   .refine((value) => Object.keys(value).length > 0, { message: "expenses.empty_update" });

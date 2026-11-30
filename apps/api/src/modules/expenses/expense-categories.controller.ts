@@ -42,6 +42,18 @@ export class ExpenseCategoriesController {
     return this.categories.list(user, query);
   }
 
+  /**
+   * F10-CASHCAT-02 — los roles del negocio, por nombre, para elegir quién ve
+   * cada categoría en la caja. ANTES de `:id`: si no, «roles» caería ahí como
+   * un id inválido. Con `expenses:manage`, no `roles:read`: lo necesita quien
+   * administra las categorías.
+   */
+  @Get("roles")
+  @RequirePermissions("expenses:manage")
+  roles(@CurrentUser() user: AuthUser) {
+    return this.categories.roles(user);
+  }
+
   @Get(":id")
   @RequirePermissions("expenses:read")
   get(@UuidParam("id") id: string, @CurrentUser() user: AuthUser) {

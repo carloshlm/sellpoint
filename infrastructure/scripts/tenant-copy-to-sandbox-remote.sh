@@ -13,7 +13,8 @@
 # ids de `plans` difieren entre las dos bases), los módulos pactados, sucursales,
 # roles y sus permisos (mapeados por código), usuarios con su contraseña de
 # producción y sus roles, impuestos, ajustes del ticket, catálogos personalizados,
-# proveedores, categorías de gastos, productos con presentaciones y recetas,
+# proveedores, categorías de gastos (con los roles que ven cada una en la caja),
+# productos con presentaciones y recetas,
 # servicios, y los ajustes y catálogos de los módulos.
 #
 # Qué NO copia: ventas, cotizaciones, compras, movimientos, existencias, lotes,
@@ -77,6 +78,10 @@ TABLES=(
   "suppliers|tenant_id = $T"
   "supplier_contacts|tenant_id = $T"
   "expense_categories|tenant_id = $T"
+  # F10-CASHCAT-02: sus dos llaves foráneas (la categoría y el rol) se corrigen
+  # con el mapa de ids, como cualquier otra, si el sandbox ya tenía la categoría
+  # o el rol con otro id.
+  "expense_category_roles|tenant_id = $T"
   "products|tenant_id = $T"
   "product_presentations|tenant_id = $T"
   "product_compositions|tenant_id = $T"

@@ -404,6 +404,171 @@ describe("modelo de datos de Gastos (F9-EXP-02/04)", () => {
     });
   });
 
+  /**
+   * F10-CASHCAT-02 — quién ve cada motivo en la caja, por rol. La marca
+   * `cashbox_all_roles` nace en `true` (lo de antes: nada cambia para lo
+   * existente) y `expense_category_roles` guarda los roles de un motivo
+   * restringido, con su RLS por negocio y CASCADE desde la categoría y el rol.
+   */
+  describe("los roles de un motivo de la caja (F10-CASHCAT-02)", () => {
+    let rolA: string;
+    let rolB: string;
+
+    const categoriaDe = (tenantId: string, data: Record<string, unknown> = {}) =>
+      prisma.withTenantContext(tenantId, (tx) =>
+        tx.expenseCategory.create({
+          data: {
+            tenantId,
+            code: `r_${randomUUID().slice(0, 8)}`,
+            name: "Retiro del dueño",
+            kind: "cash_out",
+            cashboxEnabled: true,
+            ...data,
+          },
+        }),
+      );
+    const rolesDe = (tenantId: string, categoryId: string) =>
+      prisma.withTenantContext(tenantId, (tx) =>
+        tx.expenseCategoryRole.findMany({ where: { categoryId }, select: { roleId: true } }),
+      );
+
+    beforeAll(async () => {
+      rolA = (
+        await prisma.withTenantContext(tenantA, (tx) =>
+          tx.role.create({ data: { tenantId: tenantA, name: `Cajero ${stamp}` } }),
+        )
+      ).id;
+      rolB = (
+        await prisma.withTenantContext(tenantB, (tx) =>
+          tx.role.create({ data: { tenantId: tenantB, name: `Cajero ${stamp}` } }),
+        )
+      ).id;
+    });
+
+    it("la marca es NOT NULL con true por omisión: lo existente y lo nuevo lo ven todos", async () => {
+      const [columna] = await prisma.$queryRaw<{ nullable: string; omision: string }[]>`
+        SELECT is_nullable AS nullable, column_default AS omision
+          FROM information_schema.columns
+         WHERE table_name = 'expense_categories' AND column_name = 'cashbox_all_roles'`;
+      expect(columna).toEqual({ nullable: "NO", omision: "true" });
+      const existente = await prisma.withTenantContext(tenantA, (tx) =>
+        tx.expenseCategory.findUniqueOrThrow({ where: { id: categoriaA } }),
+      );
+      expect(existente.cashboxAllRoles).toBe(true);
+      await expect(categoriaDe(tenantA)).resolves.toMatchObject({ cashboxAllRoles: true });
+    });
+
+    it("la tabla de roles lleva RLS ENABLE y FORCE: sin contexto cero filas, y A no ve las de B", async () => {
+      const deA = await categoriaDe(tenantA, { cashboxAllRoles: false });
+      const deB = await categoriaDe(tenantB, { cashboxAllRoles: false });
+      await prisma.withTenantContext(tenantA, (tx) =>
+        tx.expenseCategoryRole.create({
+          data: { tenantId: tenantA, categoryId: deA.id, roleId: rolA },
+        }),
+      );
+      await prisma.withTenantContext(tenantB, (tx) =>
+        tx.expenseCategoryRole.create({
+          data: { tenantId: tenantB, categoryId: deB.id, roleId: rolB },
+        }),
+      );
+
+      const [rls] = await prisma.$queryRaw<{ rls: boolean; forced: boolean }[]>`
+        SELECT relrowsecurity AS rls, relforcerowsecurity AS forced
+          FROM pg_class WHERE relname = 'expense_category_roles'`;
+      expect(rls).toEqual({ rls: true, forced: true });
+      await expect(asAppRole((tx) => tx.expenseCategoryRole.findMany())).resolves.toEqual([]);
+      const vistasDesdeA = await asAppRole(async (tx) => {
+        await tx.$executeRaw`SELECT set_config('app.tenant_id', ${tenantA}::text, true)`;
+        return tx.expenseCategoryRole.findMany({
+          where: { categoryId: { in: [deA.id, deB.id] } },
+        });
+      });
+      expect(vistasDesdeA.map((f) => [f.tenantId, f.roleId])).toEqual([[tenantA, rolA]]);
+      // El WITH CHECK: desde A no se escribe una fila de B.
+      await expect(
+        asAppRole(async (tx) => {
+          await tx.$executeRaw`SELECT set_config('app.tenant_id', ${tenantA}::text, true)`;
+          return tx.expenseCategoryRole.create({
+            data: { tenantId: tenantB, categoryId: deB.id, roleId: rolA },
+          });
+        }),
+      ).rejects.toThrow(/row-level security/);
+    });
+
+    it("el par (categoría, rol) es la llave: el mismo rol dos veces rebota con P2002", async () => {
+      const categoria = await categoriaDe(tenantA, { cashboxAllRoles: false });
+      const fila = { tenantId: tenantA, categoryId: categoria.id, roleId: rolA };
+      await prisma.withTenantContext(tenantA, (tx) =>
+        tx.expenseCategoryRole.create({ data: fila }),
+      );
+      await expect(
+        prisma.withTenantContext(tenantA, (tx) => tx.expenseCategoryRole.create({ data: fila })),
+      ).rejects.toMatchObject({ code: "P2002" });
+    });
+
+    it("borrar la categoría se lleva su lista (CASCADE)", async () => {
+      const categoria = await categoriaDe(tenantA, { cashboxAllRoles: false });
+      await prisma.withTenantContext(tenantA, (tx) =>
+        tx.expenseCategoryRole.create({
+          data: { tenantId: tenantA, categoryId: categoria.id, roleId: rolA },
+        }),
+      );
+      await prisma.withTenantContext(tenantA, (tx) =>
+        tx.expenseCategory.delete({ where: { id: categoria.id } }),
+      );
+      await expect(rolesDe(tenantA, categoria.id)).resolves.toEqual([]);
+    });
+
+    it("borrar el único rol lo saca de la lista y el motivo queda restringido, sin nadie (CASCADE)", async () => {
+      const rolEfimero = await prisma.withTenantContext(tenantA, (tx) =>
+        tx.role.create({ data: { tenantId: tenantA, name: `Temporal ${stamp}` } }),
+      );
+      const categoria = await categoriaDe(tenantA, { cashboxAllRoles: false });
+      await prisma.withTenantContext(tenantA, (tx) =>
+        tx.expenseCategoryRole.create({
+          data: { tenantId: tenantA, categoryId: categoria.id, roleId: rolEfimero.id },
+        }),
+      );
+      await prisma.withTenantContext(tenantA, (tx) =>
+        tx.role.delete({ where: { id: rolEfimero.id } }),
+      );
+      await expect(rolesDe(tenantA, categoria.id)).resolves.toEqual([]);
+      const despues = await prisma.withTenantContext(tenantA, (tx) =>
+        tx.expenseCategory.findUniqueOrThrow({ where: { id: categoria.id } }),
+      );
+      expect(despues.cashboxAllRoles).toBe(false);
+    });
+
+    it("purge_tenant borra un negocio que restringe motivos por rol, y los demás siguen", async () => {
+      const seVa = (await prisma.tenant.create({ data: { name: `Exp roles ${stamp}` } })).id;
+      const categoria = await categoriaDe(seVa, { cashboxAllRoles: false });
+      await prisma.withTenantContext(seVa, async (tx) => {
+        const rol = await tx.role.create({ data: { tenantId: seVa, name: "Cajero" } });
+        await tx.expenseCategoryRole.create({
+          data: { tenantId: seVa, categoryId: categoria.id, roleId: rol.id },
+        });
+      });
+      const deA = await categoriaDe(tenantA, { cashboxAllRoles: false });
+      await prisma.withTenantContext(tenantA, (tx) =>
+        tx.expenseCategoryRole.create({
+          data: { tenantId: tenantA, categoryId: deA.id, roleId: rolA },
+        }),
+      );
+      await prisma.tenant.update({
+        where: { id: seVa },
+        data: { suspendedAt: new Date(), suspendedReason: "fin del spec" },
+      });
+
+      await prisma.$queryRaw`SELECT purge_tenant(${seVa}::uuid)`;
+
+      const [quedan] = await prisma.$queryRaw<{ filas: bigint }[]>`
+        SELECT count(*) AS filas FROM expense_category_roles WHERE tenant_id = ${seVa}::uuid`;
+      expect(quedan?.filas).toBe(0n);
+      expect(await prisma.tenant.findUnique({ where: { id: seVa } })).toBeNull();
+      await expect(rolesDe(tenantA, deA.id)).resolves.toEqual([{ roleId: rolA }]);
+    });
+  });
+
   describe("CHECKs de expenses", () => {
     it("un gasto mínimo nace activo, pendiente y sin método de pago", async () => {
       const creado = await crear();

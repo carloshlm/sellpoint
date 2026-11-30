@@ -34,6 +34,7 @@ import {
 import type { CashMovementReasonCode } from "../pos/dto/cash-movement.dto";
 import { contextoFiscal, grupoDe } from "../pos/tax-resolver";
 import { armarTotales, type GrupoResuelto } from "../pos/totals";
+import { isVisibleAtCashbox } from "./cashbox-visibility";
 import type {
   CancelExpenseDto,
   CreateExpenseDto,
@@ -341,8 +342,9 @@ export class ExpensesService {
   /**
    * F10-CASHREASON-05 — una ENTRADA al cajón con motivo del catálogo: «Fondo
    * para cambio», «Abono de un cliente». La categoría tiene que ser del
-   * negocio (si no, 404), de entrada de efectivo, activa y con «Desde la caja»
-   * (si no, 422 `expenses.category_not_for_cashbox`); el «Otro» sembrado pide
+   * negocio (si no, 404), de entrada de efectivo, activa, con «Desde la caja»
+   * y para alguno de los roles de quien la registra (F10-CASHCAT-02) (si no,
+   * 422 `expenses.category_not_for_cashbox`); el «Otro» sembrado pide
    * nota (F10-CASHCAT-01). Ya validada, el POS registra el movimiento en el
    * turno abierto del cajero (sin turno, 409 `pos.no_session`) con el motivo
    * fijo de la categoría. No crea un gasto ni toca la utilidad: sube el
@@ -354,7 +356,7 @@ export class ExpensesService {
     meta: RequestMeta,
   ): Promise<CashMovementRow> {
     const categoria = await this.prisma.withTenantContext(user.tenantId, (tx) =>
-      this.categoriaDeTraslado(tx, user.tenantId, input.categoryId, "cash_in"),
+      this.categoriaDeTraslado(tx, user, input.categoryId, "cash_in"),
     );
     return this.cashMovements.createCategorizedEntry(
       user,
@@ -374,8 +376,8 @@ export class ExpensesService {
    * sigue siendo del negocio, así que nunca es un gasto ni toca la utilidad.
    *
    * La categoría, como en la entrada: del negocio (si no, 404), de retiro de
-   * efectivo, activa y con «Desde la caja» (si no, 422), y el «Otro» sembrado
-   * pide nota. Lo demás lo protege el POS con el MISMO `registrar` del retiro
+   * efectivo, activa, con «Desde la caja» y para alguno de los roles de quien
+   * retira (si no, 422), y el «Otro» sembrado pide nota. Lo demás lo protege el POS con el MISMO `registrar` del retiro
    * de `POST /pos/session/movements`, en su orden: el turno abierto (409
    * `pos.no_session`), el código del negocio (422
    * `pos.cash_movement_code_required` o el error del código) y «no debajo de
@@ -387,7 +389,7 @@ export class ExpensesService {
     meta: RequestMeta,
   ): Promise<CashMovementRow> {
     const categoria = await this.prisma.withTenantContext(user.tenantId, (tx) =>
-      this.categoriaDeTraslado(tx, user.tenantId, input.categoryId, "cash_out"),
+      this.categoriaDeTraslado(tx, user, input.categoryId, "cash_out"),
     );
     return this.cashMovements.createCategorizedWithdrawal(
       user,
@@ -800,7 +802,7 @@ export class ExpensesService {
 
     return this.prisma.withTenantContext(user.tenantId, async (tx) => {
       await this.drawer.lockOpenSession(tx, user, sesion.id, "pos.no_session");
-      const categoria = await this.categoriaDeCaja(tx, user.tenantId, input.categoryId);
+      const categoria = await this.categoriaDeCaja(tx, user, input.categoryId);
       // `null` = sin impuesto: el total es el efectivo que salió del cajón. Con
       // el impuesto por omisión, un negocio que lo cobra aparte guardaría
       // $92.80 por un pago de $80 (decisión 6).
@@ -904,23 +906,24 @@ export class ExpensesService {
   }
 
   /**
-   * La categoría de un pago desde la caja: del negocio (si no, 404), de GASTO,
-   * activa y con «Se puede pagar desde la caja» (si no, 422). Es lo que el
-   * dueño decidió que el cajero puede pagar.
+   * La categoría de un pago desde la caja: del negocio (si no, 404), de GASTO
+   * y que QUIEN PAGA vería en su lista: activa, con «Desde la caja» y para
+   * alguno de sus roles (F10-CASHCAT-02, `isVisibleAtCashbox`); si no, 422.
+   * Es lo que el dueño decidió que ese cajero puede pagar.
    */
   private async categoriaDeCaja(
     tx: Prisma.TransactionClient,
-    tenantId: string,
+    user: AuthUser,
     categoryId: string,
   ): Promise<{ id: string; name: string }> {
     const categoria = await tx.expenseCategory.findFirst({
-      where: { id: categoryId, tenantId },
-      select: { id: true, name: true, isActive: true, kind: true, cashboxEnabled: true },
+      where: { id: categoryId, tenantId: user.tenantId },
+      select: { id: true, name: true, kind: true },
     });
     if (categoria === null) {
       throw new NotFoundException({ message: "expenses.category_not_found" });
     }
-    if (categoria.kind !== "expense" || !categoria.isActive || !categoria.cashboxEnabled) {
+    if (categoria.kind !== "expense" || !(await isVisibleAtCashbox(tx, user, categoria.id))) {
       throw new UnprocessableEntityException({ message: "expenses.category_not_for_cashbox" });
     }
     return { id: categoria.id, name: categoria.name };
@@ -928,34 +931,29 @@ export class ExpensesService {
 
   /**
    * La categoría de un traslado desde la caja (una entrada o un retiro): del
-   * negocio (si no, 404), de la CLASE del movimiento, activa y con «Desde la
-   * caja» (si no, 422). Es lo mismo que ofrece `GET
-   * /expenses/cashbox/categories`: lo que el cajero no ve, tampoco lo manda.
+   * negocio (si no, 404), de la CLASE del movimiento y que QUIEN REGISTRA
+   * vería en su lista: activa, con «Desde la caja» y para alguno de sus roles
+   * (F10-CASHCAT-02); si no, 422. Es la MISMA regla que ofrece `GET
+   * /expenses/cashbox/categories` (`isVisibleAtCashbox`): lo que el cajero no
+   * ve, tampoco lo manda.
    *
    * Devuelve el motivo fijo que guarda el movimiento: el de la categoría
    * sembrada, u `other` en una propia (F10-CASHCAT-01).
    */
   private async categoriaDeTraslado(
     tx: Prisma.TransactionClient,
-    tenantId: string,
+    user: AuthUser,
     categoryId: string,
     kind: "cash_in" | "cash_out",
   ): Promise<CategoriaDeTraslado> {
     const categoria = await tx.expenseCategory.findFirst({
-      where: { id: categoryId, tenantId },
-      select: {
-        id: true,
-        name: true,
-        isActive: true,
-        kind: true,
-        cashboxEnabled: true,
-        cashReason: true,
-      },
+      where: { id: categoryId, tenantId: user.tenantId },
+      select: { id: true, name: true, kind: true, cashReason: true },
     });
     if (categoria === null) {
       throw new NotFoundException({ message: "expenses.category_not_found" });
     }
-    if (categoria.kind !== kind || !categoria.isActive || !categoria.cashboxEnabled) {
+    if (categoria.kind !== kind || !(await isVisibleAtCashbox(tx, user, categoria.id))) {
       throw new UnprocessableEntityException({ message: "expenses.category_not_for_cashbox" });
     }
     return {

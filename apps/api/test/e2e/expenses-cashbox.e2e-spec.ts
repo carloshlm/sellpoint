@@ -10,10 +10,12 @@ import { MAILER } from "../../src/modules/mail/mailer.port";
 import { NoopMailer } from "../../src/modules/mail/noop.mailer";
 import {
   almacenInicial,
+  BILLING_TEST_PASSWORD,
   bearer,
   registerTenant,
   type TenantFixture,
 } from "./support/billing-scenario";
+import { extractTokenFromLink } from "./support/extract-token-from-link";
 import { usuarioConRol } from "./support/medical-clinic-scenario";
 import { startTestApp } from "./support/start-test-app";
 
@@ -637,5 +639,246 @@ describe("Pagar desde la caja (F10-CASHREASON-04)", () => {
     const entrada = await registrar({ type: "in", reason: "change_fund", amount: 20 }).expect(201);
     expect(entrada.body).toMatchObject({ type: "in", reason: "change_fund", category: null });
     expect(await totalesDelTurno(cajero)).toMatchObject({ expectedCash: "310" });
+  });
+
+  /**
+   * F10-CASHCAT-02 — quién ve cada motivo en la caja, por rol, con el ejemplo
+   * de Carlos: «Retiro del dueño» solo para el Administrador y «Fondo para
+   * cambio» para el Administrador y el Cajero. Un negocio propio, para no
+   * mover los motivos que miran los casos de arriba. La misma regla al listar
+   * y al registrar, y el Administrador también obedece la lista.
+   */
+  describe("los motivos por rol (F10-CASHCAT-02)", () => {
+    type RolDeFabrica = "admin" | "manager" | "seller" | "viewer";
+    let porRol: TenantFixture;
+    let almacen: string;
+    let rol: Record<RolDeFabrica, string>;
+    let cajero: string;
+    let retiroDelDueno: string;
+    let fondoParaCambio: string;
+    let propinas: string;
+
+    const editar = (id: string, body: Record<string, unknown>) =>
+      http()
+        .patch(`/expenses/categories/${id}`)
+        .set("Authorization", bearer(porRol.token))
+        .send(body);
+    const crearCategoria = async (body: Record<string, unknown>) =>
+      (
+        (
+          await http()
+            .post("/expenses/categories")
+            .set("Authorization", bearer(porRol.token))
+            .send(body)
+            .expect(201)
+        ).body as { id: string }
+      ).id;
+    const codigos = (lista: DeCaja[]) => lista.map((c) => c.code);
+    const codigoDe = (res: { body: unknown }) => (res.body as { code: string }).code;
+
+    /** Un usuario con VARIOS roles (`usuarioConRol` da uno solo), ya con sesión. */
+    const usuarioConRoles = async (roleIds: string[], prefix: string) => {
+      const email = `${prefix}-${randomUUID()}@example.com`;
+      await http()
+        .post("/users")
+        .set("Authorization", bearer(porRol.token))
+        .send({ email, firstName: "Dana", lastName: "Doble", roleIds })
+        .expect(201);
+      const enviado = app
+        .get<NoopMailer>(MAILER)
+        .sent.filter((m) => m.to === email)
+        .at(-1);
+      await http()
+        .post("/auth/reset-password")
+        .send({ token: extractTokenFromLink(enviado?.vars.link), password: BILLING_TEST_PASSWORD })
+        .expect(204);
+      const login = await http()
+        .post("/auth/login")
+        .send({ email, password: BILLING_TEST_PASSWORD })
+        .expect(200);
+      return (login.body as { accessToken: string }).accessToken;
+    };
+
+    beforeAll(async () => {
+      porRol = await registerTenant(app, "cashrole");
+      almacen = await almacenInicial(prisma, porRol.tenantId);
+      const roles = (
+        await http().get("/roles").set("Authorization", bearer(porRol.token)).expect(200)
+      ).body as { id: string; systemKey: RolDeFabrica | null }[];
+      rol = Object.fromEntries(
+        roles.filter((r) => r.systemKey !== null).map((r) => [r.systemKey, r.id]),
+      ) as Record<RolDeFabrica, string>;
+
+      retiroDelDueno = await sembrada(porRol.tenantId, "cash_out_owner");
+      fondoParaCambio = await sembrada(porRol.tenantId, "cash_in_change_fund");
+      await editar(retiroDelDueno, { cashboxAllRoles: false, cashboxRoleIds: [rol.admin] }).expect(
+        200,
+      );
+      await editar(fondoParaCambio, {
+        cashboxAllRoles: false,
+        cashboxRoleIds: [rol.admin, rol.seller],
+      }).expect(200);
+      propinas = await crearCategoria({
+        name: "Propinas",
+        cashboxEnabled: true,
+        cashboxAllRoles: false,
+        cashboxRoleIds: [rol.admin],
+      });
+
+      cajero = await usuarioConRol(app, porRol, "seller", "cashrole-cajero");
+      await abrirTurno(cajero, 500, almacen);
+      await abrirTurno(porRol.token, 500, almacen);
+    });
+
+    it("el Cajero no ve un motivo solo del Administrador, y si lo manda es 422 sin registrar nada", async () => {
+      const lista = await listas(cajero);
+      expect(codigos(lista.withdrawals)).toEqual([
+        "cash_out_safe",
+        "cash_out_bank_deposit",
+        "cash_out_other",
+      ]);
+      // «Fondo para cambio» es del Administrador Y del Cajero: lo ve.
+      expect(codigos(lista.entries)).toEqual([
+        "cash_in_change_fund",
+        "cash_in_safe",
+        "cash_in_owner",
+        "cash_in_other",
+      ]);
+      expect(lista.payments).toEqual([]);
+
+      const retiro = await retirar(cajero, { categoryId: retiroDelDueno, amount: 10 }).expect(422);
+      expect(codigoDe(retiro)).toBe("expenses.category_not_for_cashbox");
+      expect(mensaje(retiro)).toBe(
+        "Esa categoría no está disponible en la caja. El dueño elige en Gastos › Categorías cuáles se usan «Desde la caja» y qué roles las ven.",
+      );
+      const pago = await pagar(cajero, { categoryId: propinas, amount: 10 }).expect(422);
+      expect(codigoDe(pago)).toBe("expenses.category_not_for_cashbox");
+      // El de otra clase sigue siendo 422 y el que no existe, 404: el orden no cambia.
+      await registrarEntrada(cajero, { categoryId: retiroDelDueno, amount: 10 }).expect(422);
+      await retirar(cajero, { categoryId: randomUUID(), amount: 10 }).expect(404);
+
+      expect(await totalesDelTurno(cajero)).toMatchObject({ expectedCash: "500", cashOut: "0" });
+      const gastos = await prisma.withTenantContext(porRol.tenantId, (tx) =>
+        tx.expense.count({ where: { categoryId: propinas } }),
+      );
+      expect(gastos).toBe(0);
+    });
+
+    it("el Administrador sí lo ve y lo usa; el Cajero usa el que comparte con él", async () => {
+      const lista = await listas(porRol.token);
+      expect(codigos(lista.withdrawals)).toEqual([
+        "cash_out_safe",
+        "cash_out_bank_deposit",
+        "cash_out_owner",
+        "cash_out_other",
+      ]);
+      expect(lista.payments.map((c) => c.name)).toEqual(["Propinas"]);
+
+      const retiro = await retirar(porRol.token, {
+        categoryId: retiroDelDueno,
+        amount: 50,
+      }).expect(201);
+      expect(retiro.body).toMatchObject({
+        type: "out",
+        reason: "owner",
+        amount: "50",
+        category: { id: retiroDelDueno, name: "Retiro del dueño" },
+      });
+      const pago = await pagar(porRol.token, { categoryId: propinas, amount: 20 }).expect(201);
+      expect(pago.body).toMatchObject({ amount: "20", category: { id: propinas } });
+      expect(await totalesDelTurno(porRol.token)).toMatchObject({ expectedCash: "430" });
+
+      const entrada = await registrarEntrada(cajero, {
+        categoryId: fondoParaCambio,
+        amount: 30,
+      }).expect(201);
+      expect(entrada.body).toMatchObject({
+        type: "in",
+        reason: "change_fund",
+        category: { id: fondoParaCambio, name: "Fondo para cambio" },
+      });
+    });
+
+    it("con dos roles lo ve si alguno coincide; con uno que no está en la lista, no", async () => {
+      const encargadoYCajero = await usuarioConRoles([rol.manager, rol.seller], "cashrole-doble");
+      const soloEncargado = await usuarioConRol(app, porRol, "manager", "cashrole-encargado");
+
+      expect(codigos((await listas(encargadoYCajero)).entries)).toContain("cash_in_change_fund");
+      expect(codigos((await listas(soloEncargado)).entries)).not.toContain("cash_in_change_fund");
+      // Ninguno de los dos es Administrador: «Retiro del dueño» no está para ellos.
+      expect(codigos((await listas(encargadoYCajero)).withdrawals)).not.toContain("cash_out_owner");
+
+      await abrirTurno(encargadoYCajero, 100, almacen);
+      await registrarEntrada(encargadoYCajero, {
+        categoryId: fondoParaCambio,
+        amount: 15,
+      }).expect(201);
+      await abrirTurno(soloEncargado, 100, almacen);
+      const rebote = await registrarEntrada(soloEncargado, {
+        categoryId: fondoParaCambio,
+        amount: 15,
+      }).expect(422);
+      expect(codigoDe(rebote)).toBe("expenses.category_not_for_cashbox");
+    });
+
+    it("«todos los roles» lo ve cualquiera: lo sembrado y lo nuevo sin decir nada", async () => {
+      const hieloParaTodos = await crearCategoria({ name: "Hielo", cashboxEnabled: true });
+      const soloEncargado = await usuarioConRol(app, porRol, "manager", "cashrole-todos");
+      for (const token of [cajero, porRol.token, soloEncargado]) {
+        const lista = await listas(token);
+        expect(codigos(lista.withdrawals)).toEqual(
+          expect.arrayContaining(["cash_out_safe", "cash_out_bank_deposit", "cash_out_other"]),
+        );
+        expect(codigos(lista.entries)).toEqual(
+          expect.arrayContaining(["cash_in_safe", "cash_in_owner", "cash_in_other"]),
+        );
+        expect(lista.payments.map((c) => c.id)).toContain(hieloParaTodos);
+      }
+    });
+
+    it("borrar el único rol de un motivo lo deja sin nadie que lo vea, ni el Administrador", async () => {
+      const supervisor = (
+        (
+          await http()
+            .post("/roles")
+            .set("Authorization", bearer(porRol.token))
+            .send({ name: "Supervisor", permissionCodes: ["pos:sell"] })
+            .expect(201)
+        ).body as { id: string }
+      ).id;
+      const delSupervisor = await crearCategoria({
+        name: "Retiro del supervisor",
+        kind: "cash_out",
+        cashboxAllRoles: false,
+        cashboxRoleIds: [supervisor],
+      });
+      await http()
+        .delete(`/roles/${supervisor}`)
+        .set("Authorization", bearer(porRol.token))
+        .expect(204);
+
+      const categoria = await http()
+        .get(`/expenses/categories/${delSupervisor}`)
+        .set("Authorization", bearer(porRol.token))
+        .expect(200);
+      expect(categoria.body).toMatchObject({ cashboxAllRoles: false, cashboxRoles: [] });
+      for (const token of [cajero, porRol.token]) {
+        expect((await listas(token)).withdrawals.map((c) => c.id)).not.toContain(delSupervisor);
+      }
+      const rebote = await retirar(porRol.token, {
+        categoryId: delSupervisor,
+        amount: 5,
+      }).expect(422);
+      expect(codigoDe(rebote)).toBe("expenses.category_not_for_cashbox");
+
+      // Renombrarla no rebota por un grupo de roles que el PATCH no toca, y
+      // sigue sin nadie que la vea.
+      const renombrada = await editar(delSupervisor, { name: "Retiro del jefe" }).expect(200);
+      expect(renombrada.body).toMatchObject({
+        name: "Retiro del jefe",
+        cashboxAllRoles: false,
+        cashboxRoles: [],
+      });
+    });
   });
 });

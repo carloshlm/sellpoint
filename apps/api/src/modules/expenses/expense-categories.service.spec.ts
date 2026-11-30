@@ -26,6 +26,9 @@ const fila = (extra: Record<string, unknown> = {}) => ({
   sortOrder: 0,
   kind: "expense",
   cashboxEnabled: false,
+  // F10-CASHCAT-02: la forma que la base siempre devuelve (la ven todos los roles).
+  cashboxAllRoles: true,
+  cashboxRoles: [],
   createdBy: "u-1",
   updatedBy: "u-1",
   createdAt: new Date("2026-09-10T18:00:00.000Z"),

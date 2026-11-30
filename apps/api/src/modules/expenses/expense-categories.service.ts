@@ -1,10 +1,17 @@
-import { ConflictException, Injectable, NotFoundException } from "@nestjs/common";
+import {
+  BadRequestException,
+  ConflictException,
+  Injectable,
+  NotFoundException,
+  UnprocessableEntityException,
+} from "@nestjs/common";
 import type { ExpenseCategoryKind } from "@sellpoint/shared";
 import { Prisma } from "../../generated/prisma/client";
 import { PrismaService } from "../../infrastructure/prisma/prisma.service";
 import { AuditService } from "../audit/audit.service";
 import type { RequestMeta } from "../auth/auth.service";
 import type { AuthUser } from "../auth/types/auth-user";
+import { cashboxVisibleWhere } from "./cashbox-visibility";
 import {
   type CreateExpenseCategoryDto,
   categoryCodeFromName,
@@ -27,6 +34,23 @@ export interface ExpenseCategorySummary {
   kind: ExpenseCategoryKind;
   /** F10-CASHREASON-01: «Desde la caja». F10-CASHCAT-01: en las tres clases se pone y se quita. */
   cashboxEnabled: boolean;
+  /**
+   * F10-CASHCAT-02 — `true`: la ven en la caja todos los roles (lo de antes).
+   * Este campo y el siguiente van al final: un web anterior los ignora.
+   */
+  cashboxAllRoles: boolean;
+  /**
+   * F10-CASHCAT-02 — los roles que la ven en la caja cuando no son todos, por
+   * nombre. Vacía con `cashboxAllRoles`; vacía SIN él si se borró su único rol
+   * (entonces no la ve nadie).
+   */
+  cashboxRoles: CategoryRole[];
+}
+
+/** F10-CASHCAT-02 — un rol del negocio, lo justo para elegirlo y mostrarlo. */
+export interface CategoryRole {
+  id: string;
+  name: string;
 }
 
 /** F10-CASHREASON-04 — una categoría como la ve la caja: lo justo para elegirla. */
@@ -61,7 +85,26 @@ type CategoryRow = {
   updatedAt: Date;
   kind: string;
   cashboxEnabled: boolean;
+  cashboxAllRoles: boolean;
+  cashboxRoles: { role: CategoryRole }[];
 };
+
+/**
+ * F10-CASHCAT-02 — los roles de cada fila, por nombre. Prisma los trae en UNA
+ * consulta para toda la página (un `IN` con los ids), no una por fila.
+ */
+const CON_ROLES = {
+  cashboxRoles: {
+    select: { role: { select: { id: true, name: true } } },
+    orderBy: [{ role: { name: "asc" } }, { roleId: "asc" }],
+  },
+} satisfies Prisma.ExpenseCategoryInclude;
+
+/** F10-CASHCAT-02 — quién la ve en la caja, como se guarda: la marca y los ids. */
+type RolesDeCaja = { all: boolean; roleIds: string[] };
+
+/** Lo de antes: la ven todos los roles. Con esto nace una categoría que no dice nada. */
+const TODOS_LOS_ROLES: RolesDeCaja = { all: true, roleIds: [] };
 
 /**
  * F9-EXP-03 — las categorías de gasto (molde: `StudyCatalogService`). Todo
@@ -79,6 +122,10 @@ type CategoryRow = {
  * se elige al crear y no cambia. «Desde la caja» decide, en las tres, lo que
  * ve el cajero: una de gasto nace sin la marca y una de entrada o de retiro,
  * con ella (su uso es la caja), y en las tres se pone y se quita.
+ *
+ * F10-CASHCAT-02 — y en cada una, QUÉ ROLES la ven en la caja: todos
+ * (`cashbox_all_roles`, lo de antes) o los de `expense_category_roles`. El
+ * rol solo decide la caja: los listados de Gastos no cambian.
  */
 @Injectable()
 export class ExpenseCategoriesService {
@@ -111,6 +158,7 @@ export class ExpenseCategoriesService {
         tx.expenseCategory.count({ where }),
         tx.expenseCategory.findMany({
           where,
+          include: CON_ROLES,
           // Alfabético por nombre (Carlos, 2026-09-12): con 18 sembradas más
           // las propias, el orden de siembra ya no ayuda a encontrar nada.
           orderBy: [{ name: "asc" }, { id: "asc" }],
@@ -130,11 +178,15 @@ export class ExpenseCategoriesService {
    *
    * F10-CASHCAT-01 — en cada lista, el «Otro» sembrado va al FINAL, como en la
    * lista fija: es lo que queda cuando ningún otro motivo sirve.
+   *
+   * F10-CASHCAT-02 — y solo lo que ve QUIEN LLAMA por sus roles: la misma
+   * regla (`cashboxVisibleWhere`) con la que el pago, la entrada y el retiro
+   * aceptan una categoría.
    */
   async forCashbox(user: AuthUser): Promise<CashboxCategories> {
     return this.prisma.withTenantContext(user.tenantId, async (tx) => {
       const filas = await tx.expenseCategory.findMany({
-        where: { tenantId: user.tenantId, isActive: true, cashboxEnabled: true },
+        where: cashboxVisibleWhere(user),
         orderBy: [{ sortOrder: "asc" }, { name: "asc" }, { id: "asc" }],
         select: { id: true, code: true, name: true, kind: true, cashReason: true },
       });
@@ -158,9 +210,28 @@ export class ExpenseCategoriesService {
     });
   }
 
+  /**
+   * F10-CASHCAT-02 — `GET /expenses/categories/roles`: los roles del negocio,
+   * por nombre, para elegir quién ve cada categoría en la caja. Vive aquí (con
+   * `expenses:manage`) para que quien administra categorías los elija sin
+   * necesitar `roles:read`.
+   */
+  async roles(user: AuthUser): Promise<CategoryRole[]> {
+    return this.prisma.withTenantContext(user.tenantId, (tx) =>
+      tx.role.findMany({
+        where: { tenantId: user.tenantId },
+        orderBy: [{ name: "asc" }, { id: "asc" }],
+        select: { id: true, name: true },
+      }),
+    );
+  }
+
   async get(user: AuthUser, id: string): Promise<ExpenseCategorySummary> {
     return this.prisma.withTenantContext(user.tenantId, async (tx) => {
-      const fila = await tx.expenseCategory.findFirst({ where: { id, tenantId: user.tenantId } });
+      const fila = await tx.expenseCategory.findFirst({
+        where: { id, tenantId: user.tenantId },
+        include: CON_ROLES,
+      });
       if (fila === null) {
         throw new NotFoundException({ message: "expenses.category_not_found" });
       }
@@ -180,6 +251,8 @@ export class ExpenseCategoriesService {
     const marcadaPorOmision = kind !== "expense";
     const cashboxEnabled = input.cashboxEnabled ?? marcadaPorOmision;
     return this.prisma.withTenantContext(user.tenantId, async (tx) => {
+      // F10-CASHCAT-02: sin decir nada, la ven todos los roles, como siempre.
+      const roles = await this.rolesResultantes(tx, user.tenantId, TODOS_LOS_ROLES, input);
       let creado: CategoryRow;
       try {
         creado = await tx.expenseCategory.create({
@@ -189,11 +262,20 @@ export class ExpenseCategoriesService {
             name: input.name,
             kind,
             cashboxEnabled,
+            cashboxAllRoles: roles.all,
+            ...(roles.roleIds.length > 0
+              ? {
+                  cashboxRoles: {
+                    create: roles.roleIds.map((roleId) => ({ tenantId: user.tenantId, roleId })),
+                  },
+                }
+              : {}),
             // Sin orden explícito, al final de la lista: después de las 18.
             sortOrder: input.sortOrder ?? (await this.siguienteOrden(tx, user.tenantId)),
             createdBy: user.userId,
             updatedBy: user.userId,
           },
+          include: CON_ROLES,
         });
       } catch (error) {
         if (isUniqueViolation(error)) {
@@ -212,6 +294,8 @@ export class ExpenseCategoriesService {
           name: creado.name,
           kind: creado.kind,
           cashboxEnabled: creado.cashboxEnabled,
+          cashboxAllRoles: roles.all,
+          cashboxRoleIds: roles.roleIds,
         },
         ip: meta.ip,
         userAgent: meta.userAgent,
@@ -227,18 +311,50 @@ export class ExpenseCategoriesService {
     meta: RequestMeta,
   ): Promise<ExpenseCategorySummary> {
     return this.prisma.withTenantContext(user.tenantId, async (tx) => {
-      const antes = await tx.expenseCategory.findFirst({ where: { id, tenantId: user.tenantId } });
+      const antes = await tx.expenseCategory.findFirst({
+        where: { id, tenantId: user.tenantId },
+        include: { cashboxRoles: { select: { roleId: true } } },
+      });
       if (antes === null) {
         throw new NotFoundException({ message: "expenses.category_not_found" });
       }
+      // F10-CASHCAT-02: las reglas de roles solo corren si el PATCH los toca.
+      // Un cambio de nombre a una restringida cuyo único rol se borró no debe
+      // rebotar por un grupo que no estaba editando.
+      const rolesAntes: RolesDeCaja = {
+        all: antes.cashboxAllRoles,
+        roleIds: antes.cashboxRoles.map((r) => r.roleId).sort(),
+      };
+      const tocaRoles = input.cashboxAllRoles !== undefined || input.cashboxRoleIds !== undefined;
+      const rolesDespues = tocaRoles
+        ? await this.rolesResultantes(tx, user.tenantId, rolesAntes, input)
+        : rolesAntes;
+      const cambianRoles = rolesDespues.roleIds.join() !== rolesAntes.roleIds.join();
       const data: Prisma.ExpenseCategoryUpdateInput = {
         ...(input.name !== undefined ? { name: input.name } : {}),
         ...(input.sortOrder !== undefined ? { sortOrder: input.sortOrder } : {}),
         ...(input.isActive !== undefined ? { isActive: input.isActive } : {}),
         ...(input.cashboxEnabled !== undefined ? { cashboxEnabled: input.cashboxEnabled } : {}),
+        ...(input.cashboxAllRoles !== undefined ? { cashboxAllRoles: input.cashboxAllRoles } : {}),
         updater: { connect: { id: user.userId } },
       };
-      const despues = await tx.expenseCategory.update({ where: { id }, data });
+      // La lista se reemplaza COMPLETA, y solo si cambió (así no se renueva el
+      // `created_at` de los roles que se quedan).
+      const despues = await tx.expenseCategory.update({
+        where: { id },
+        data: cambianRoles
+          ? {
+              ...data,
+              cashboxRoles: {
+                deleteMany: {},
+                createMany: {
+                  data: rolesDespues.roleIds.map((roleId) => ({ tenantId: user.tenantId, roleId })),
+                },
+              },
+            }
+          : data,
+        include: CON_ROLES,
+      });
       const { updater: _updater, ...cambios } = data;
       await this.auditService.record(tx, {
         tenantId: user.tenantId,
@@ -251,8 +367,15 @@ export class ExpenseCategoriesService {
           isActive: antes.isActive,
           sortOrder: antes.sortOrder,
           cashboxEnabled: antes.cashboxEnabled,
+          cashboxAllRoles: rolesAntes.all,
+          cashboxRoleIds: rolesAntes.roleIds,
         },
-        after: cambios as Prisma.InputJsonValue,
+        after: {
+          ...cambios,
+          ...(tocaRoles
+            ? { cashboxAllRoles: rolesDespues.all, cashboxRoleIds: rolesDespues.roleIds }
+            : {}),
+        } as Prisma.InputJsonValue,
         ip: meta.ip,
         userAgent: meta.userAgent,
       });
@@ -289,6 +412,46 @@ export class ExpenseCategoriesService {
     });
   }
 
+  /**
+   * F10-CASHCAT-02 — quién verá la categoría en la caja después del alta o la
+   * edición, con las reglas sobre el estado RESULTANTE (`actual` es lo
+   * guardado; en un alta, «todos»):
+   *  - con «todos» (dicho o el que ya estaba), la lista queda vacía; mandar
+   *    roles con «todos» es 400: no se ignoran en silencio;
+   *  - restringida, al menos un rol (422 `expenses.category_roles_required`);
+   *  - una lista mandada REEMPLAZA la de antes, y cada rol tiene que ser del
+   *    negocio (422 `expenses.category_role_invalid`; la RLS de `roles`
+   *    esconde los ajenos, así que cuentan como inexistentes).
+   * Los ids salen ordenados: la bitácora y la comparación no dependen del
+   * orden en que llegaron.
+   */
+  private async rolesResultantes(
+    tx: Prisma.TransactionClient,
+    tenantId: string,
+    actual: RolesDeCaja,
+    input: { cashboxAllRoles?: boolean; cashboxRoleIds?: string[] },
+  ): Promise<RolesDeCaja> {
+    const all = input.cashboxAllRoles ?? actual.all;
+    const mandados = input.cashboxRoleIds;
+    if (all) {
+      if (mandados !== undefined && mandados.length > 0) {
+        throw new BadRequestException({ message: "expenses.invalid_body" });
+      }
+      return TODOS_LOS_ROLES;
+    }
+    const roleIds = [...(mandados ?? actual.roleIds)].sort();
+    if (roleIds.length === 0) {
+      throw new UnprocessableEntityException({ message: "expenses.category_roles_required" });
+    }
+    if (mandados !== undefined) {
+      const delNegocio = await tx.role.count({ where: { tenantId, id: { in: roleIds } } });
+      if (delNegocio !== roleIds.length) {
+        throw new UnprocessableEntityException({ message: "expenses.category_role_invalid" });
+      }
+    }
+    return { all: false, roleIds };
+  }
+
   /** El siguiente hueco de la lista: el mayor `sort_order` + 10. */
   private async siguienteOrden(tx: Prisma.TransactionClient, tenantId: string): Promise<number> {
     const ultimo = await tx.expenseCategory.aggregate({
@@ -318,5 +481,10 @@ export function toSummary(row: CategoryRow): ExpenseCategorySummary {
     updatedAt: row.updatedAt.toISOString(),
     kind: row.kind as ExpenseCategoryKind,
     cashboxEnabled: row.cashboxEnabled,
+    cashboxAllRoles: row.cashboxAllRoles,
+    // Con «todos» la lista va vacía aunque quedara algo guardado.
+    cashboxRoles: row.cashboxAllRoles
+      ? []
+      : row.cashboxRoles.map(({ role }) => ({ id: role.id, name: role.name })),
   };
 }

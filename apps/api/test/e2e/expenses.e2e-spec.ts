@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import type { INestApplication } from "@nestjs/common";
 import { Test, type TestingModule } from "@nestjs/testing";
 import request from "supertest";
@@ -738,6 +739,300 @@ describe("Gastos (F9-EXP)", () => {
       expect((gasto.body as { message: string }).message).toBe(
         "Esa categoría es de entradas o de retiros de efectivo, no de gastos. Elige una categoría de gasto.",
       );
+    });
+  });
+
+  /**
+   * F10-CASHCAT-02 — quién ve cada motivo en la caja: el contrato de las
+   * categorías. Cada fila dice si la ven todos los roles (`cashboxAllRoles`) o
+   * cuáles (`cashboxRoles`, por nombre); `GET /expenses/categories/roles` da
+   * los roles del negocio para elegir; el alta y la edición validan el estado
+   * RESULTANTE y la bitácora guarda el antes y el después.
+   */
+  describe("los roles de cada categoría en la caja (F10-CASHCAT-02)", () => {
+    type Rol = { id: string; name: string };
+    type Fila = {
+      id: string;
+      name: string;
+      cashboxAllRoles: boolean;
+      cashboxRoles: Rol[];
+    };
+    let rol: Record<"admin" | "manager" | "seller" | "viewer", string>;
+    let rolAjeno: string;
+
+    const crear = (body: Record<string, unknown>) =>
+      api(negocio.token).post("/expenses/categories", body);
+    const editar = (id: string, body: Record<string, unknown>) =>
+      api(negocio.token).patch(`/expenses/categories/${id}`, body);
+    const leer = async (id: string) =>
+      (await api(negocio.token).get(`/expenses/categories/${id}`).expect(200)).body as Fila;
+    const codigo = (res: { body: unknown }) => (res.body as { code: string }).code;
+    const mensaje = (res: { body: unknown }) => (res.body as { message: string }).message;
+    /** Las filas de roles guardadas, directo en la tabla: lo que la respuesta no muestra. */
+    const guardados = async (categoryId: string) =>
+      (
+        await prisma.withTenantContext(negocio.tenantId, (tx) =>
+          tx.expenseCategoryRole.findMany({ where: { categoryId }, select: { roleId: true } }),
+        )
+      )
+        .map((f) => f.roleId)
+        .sort();
+    const bitacora = (action: string, resourceId: string) =>
+      prisma.withTenantContext(negocio.tenantId, (tx) =>
+        tx.auditLog.findFirstOrThrow({
+          where: { action, resourceId },
+          orderBy: { createdAt: "desc" },
+          select: { before: true, after: true },
+        }),
+      );
+
+    beforeAll(async () => {
+      const roles = (await api(negocio.token).get("/roles").expect(200)).body as {
+        id: string;
+        systemKey: string | null;
+      }[];
+      rol = Object.fromEntries(
+        roles.filter((r) => r.systemKey !== null).map((r) => [r.systemKey, r.id]),
+      ) as typeof rol;
+      const ajenos = (await api(sinModulo.token).get("/roles").expect(200)).body as Rol[];
+      rolAjeno = (ajenos[0] as Rol).id;
+    });
+
+    it("cada fila trae cashboxAllRoles y cashboxRoles al final; lo existente lo ven todos los roles", async () => {
+      const filas = (
+        (await api(negocio.token).get("/expenses/categories?kind=cash_out").expect(200)).body as {
+          rows: Fila[];
+        }
+      ).rows;
+      expect(filas.length).toBeGreaterThan(0);
+      for (const fila of filas) {
+        expect(Object.keys(fila).slice(-4)).toEqual([
+          "kind",
+          "cashboxEnabled",
+          "cashboxAllRoles",
+          "cashboxRoles",
+        ]);
+        expect(fila).toMatchObject({ cashboxAllRoles: true, cashboxRoles: [] });
+      }
+      // Una nueva sin decir nada, también: lo de siempre.
+      const nueva = (await crear({ name: "Hielo para la caja" }).expect(201)).body as Fila;
+      expect(nueva).toMatchObject({ cashboxAllRoles: true, cashboxRoles: [] });
+      expect(await leer(nueva.id)).toMatchObject({ cashboxAllRoles: true, cashboxRoles: [] });
+    });
+
+    it("GET /expenses/categories/roles da los roles del negocio por nombre; sin expenses:manage, 403", async () => {
+      const res = await api(negocio.token).get("/expenses/categories/roles").expect(200);
+      const roles = res.body as Rol[];
+      expect(roles.map((r) => Object.keys(r))).toEqual(roles.map(() => ["id", "name"]));
+      // Por nombre, y los MISMOS que `GET /roles` (otros casos de este archivo
+      // agregan roles propios al negocio: no se fija la lista exacta).
+      const nombres = roles.map((r) => r.name);
+      expect(nombres).toEqual([...nombres].sort());
+      expect(nombres).toEqual(
+        expect.arrayContaining(["Administrador", "Cajero", "Consulta", "Encargado"]),
+      );
+      const deRoles = (await api(negocio.token).get("/roles").expect(200)).body as Rol[];
+      expect(roles.map((r) => r.id).sort()).toEqual(deRoles.map((r) => r.id).sort());
+      expect(roles.find((r) => r.name === "Cajero")?.id).toBe(rol.seller);
+      expect(roles.some((r) => r.id === rolAjeno)).toBe(false);
+      // Viewer lee categorías pero no las administra.
+      await api(viewerToken).get("/expenses/categories/roles").expect(403);
+      await api(sinModulo.token).get("/expenses/categories/roles").expect(402);
+    });
+
+    it("el alta restringida guarda sus roles, los devuelve por nombre y queda en la bitácora", async () => {
+      const alta = await crear({
+        name: "Retiro del socio",
+        kind: "cash_out",
+        cashboxAllRoles: false,
+        cashboxRoleIds: [rol.seller, rol.admin],
+      }).expect(201);
+      const creada = alta.body as Fila;
+      expect(creada).toMatchObject({
+        cashboxAllRoles: false,
+        cashboxRoles: [
+          { id: rol.admin, name: "Administrador" },
+          { id: rol.seller, name: "Cajero" },
+        ],
+      });
+      expect(await leer(creada.id)).toMatchObject({
+        cashboxAllRoles: false,
+        cashboxRoles: [
+          { id: rol.admin, name: "Administrador" },
+          { id: rol.seller, name: "Cajero" },
+        ],
+      });
+      expect(await guardados(creada.id)).toEqual([rol.admin, rol.seller].sort());
+      const { after } = await bitacora("expenses.category.create", creada.id);
+      expect(after).toMatchObject({
+        cashboxAllRoles: false,
+        cashboxRoleIds: [rol.admin, rol.seller].sort(),
+      });
+    });
+
+    it("el alta valida el estado resultante: 422 sin roles, 400 con roles para todos, 422 con un rol ajeno", async () => {
+      const sinRoles = await crear({
+        name: "Sin roles",
+        kind: "cash_out",
+        cashboxAllRoles: false,
+      }).expect(422);
+      expect(codigo(sinRoles)).toBe("expenses.category_roles_required");
+      expect(mensaje(sinRoles)).toBe(
+        "Elige al menos un rol que vea esta categoría en la caja, o déjala para todos los roles.",
+      );
+      await crear({
+        name: "Sin roles",
+        kind: "cash_out",
+        cashboxAllRoles: false,
+        cashboxRoleIds: [],
+      }).expect(422);
+      // Roles con «todos» (dicho u omitido): 400, no se ignoran en silencio.
+      await crear({ name: "Sin roles", kind: "cash_out", cashboxRoleIds: [rol.admin] }).expect(400);
+      await crear({
+        name: "Sin roles",
+        kind: "cash_out",
+        cashboxAllRoles: true,
+        cashboxRoleIds: [rol.admin],
+      }).expect(400);
+      const ajeno = await crear({
+        name: "Sin roles",
+        kind: "cash_out",
+        cashboxAllRoles: false,
+        cashboxRoleIds: [rolAjeno],
+      }).expect(422);
+      expect(codigo(ajeno)).toBe("expenses.category_role_invalid");
+      expect(mensaje(ajeno)).toBe(
+        "Uno de los roles elegidos ya no existe en tu negocio. Recarga la página y vuelve a elegir.",
+      );
+      // Repetidos, no uuid o más de 50: el cuerpo es inválido.
+      for (const cashboxRoleIds of [
+        [rol.admin, rol.admin],
+        ["no-es-uuid"],
+        Array.from({ length: 51 }, () => randomUUID()),
+      ]) {
+        await crear({
+          name: "Sin roles",
+          kind: "cash_out",
+          cashboxAllRoles: false,
+          cashboxRoleIds,
+        }).expect(400);
+      }
+      // Ningún rechazo dejó la categoría a medias.
+      const lista = (
+        (
+          await api(negocio.token)
+            .get("/expenses/categories?kind=cash_out&query=Sin%20roles")
+            .expect(200)
+        ).body as { rows: Fila[] }
+      ).rows;
+      expect(lista).toEqual([]);
+    });
+
+    it("la edición: restringe, reemplaza la lista, «todos» la borra y lo que rebota no cambia nada", async () => {
+      const id = (
+        (await crear({ name: "Fondo del socio", kind: "cash_in" }).expect(201)).body as Fila
+      ).id;
+
+      // Restringir sin roles: 422, y sigue para todos.
+      const sinRoles = await editar(id, { cashboxAllRoles: false }).expect(422);
+      expect(codigo(sinRoles)).toBe("expenses.category_roles_required");
+      expect(await leer(id)).toMatchObject({ cashboxAllRoles: true, cashboxRoles: [] });
+      // Roles sin restringir (la marca resultante sigue en «todos»): 400.
+      await editar(id, { cashboxRoleIds: [rol.admin] }).expect(400);
+      await editar(id, { cashboxAllRoles: true, cashboxRoleIds: [rol.admin] }).expect(400);
+      expect(await guardados(id)).toEqual([]);
+
+      const restringida = await editar(id, {
+        cashboxAllRoles: false,
+        cashboxRoleIds: [rol.seller, rol.admin],
+      }).expect(200);
+      expect(restringida.body).toMatchObject({
+        cashboxAllRoles: false,
+        cashboxRoles: [
+          { id: rol.admin, name: "Administrador" },
+          { id: rol.seller, name: "Cajero" },
+        ],
+      });
+      let registro = await bitacora("expenses.category.update", id);
+      expect(registro.before).toMatchObject({ cashboxAllRoles: true, cashboxRoleIds: [] });
+      expect(registro.after).toMatchObject({
+        cashboxAllRoles: false,
+        cashboxRoleIds: [rol.admin, rol.seller].sort(),
+      });
+
+      // `cashboxRoleIds` solo, ya restringida: reemplaza la lista completa.
+      const reemplazo = await editar(id, { cashboxRoleIds: [rol.manager] }).expect(200);
+      expect(reemplazo.body).toMatchObject({
+        cashboxAllRoles: false,
+        cashboxRoles: [{ id: rol.manager, name: "Encargado" }],
+      });
+      expect(await guardados(id)).toEqual([rol.manager]);
+      registro = await bitacora("expenses.category.update", id);
+      expect(registro.before).toMatchObject({
+        cashboxAllRoles: false,
+        cashboxRoleIds: [rol.admin, rol.seller].sort(),
+      });
+      expect(registro.after).toMatchObject({
+        cashboxAllRoles: false,
+        cashboxRoleIds: [rol.manager],
+      });
+
+      // Vaciar la lista o mandar un rol ajeno rebota y deja todo como estaba.
+      const vacia = await editar(id, { cashboxRoleIds: [] }).expect(422);
+      expect(codigo(vacia)).toBe("expenses.category_roles_required");
+      const ajeno = await editar(id, { cashboxRoleIds: [rolAjeno] }).expect(422);
+      expect(codigo(ajeno)).toBe("expenses.category_role_invalid");
+      await editar(id, { name: "Otro nombre", cashboxRoleIds: [rol.admin, rol.admin] }).expect(400);
+      expect(await guardados(id)).toEqual([rol.manager]);
+      expect(await leer(id)).toMatchObject({ name: "Fondo del socio", cashboxAllRoles: false });
+
+      // Cambiar otra cosa no toca los roles.
+      const renombrada = await editar(id, { name: "Fondo de la socia" }).expect(200);
+      expect(renombrada.body).toMatchObject({
+        name: "Fondo de la socia",
+        cashboxAllRoles: false,
+        cashboxRoles: [{ id: rol.manager, name: "Encargado" }],
+      });
+
+      // «Todos los roles» borra la lista.
+      const todos = await editar(id, { cashboxAllRoles: true }).expect(200);
+      expect(todos.body).toMatchObject({ cashboxAllRoles: true, cashboxRoles: [] });
+      expect(await guardados(id)).toEqual([]);
+      registro = await bitacora("expenses.category.update", id);
+      expect(registro.before).toMatchObject({
+        cashboxAllRoles: false,
+        cashboxRoleIds: [rol.manager],
+      });
+      expect(registro.after).toMatchObject({ cashboxAllRoles: true, cashboxRoleIds: [] });
+    });
+
+    it("el rol no cambia los listados de Gastos: una restringida sigue en su lista y en un gasto", async () => {
+      const restringida = (
+        await crear({
+          name: "Propinas del turno",
+          cashboxEnabled: true,
+          cashboxAllRoles: false,
+          cashboxRoleIds: [rol.admin],
+        }).expect(201)
+      ).body as Fila;
+      const lista = (
+        (await api(viewerToken).get("/expenses/categories?query=Propinas").expect(200)).body as {
+          rows: Fila[];
+        }
+      ).rows;
+      expect(lista.map((f) => f.id)).toEqual([restringida.id]);
+      const almacen = await prisma.withTenantContext(negocio.tenantId, (tx) =>
+        tx.warehouse.findFirstOrThrow({ select: { id: true } }),
+      );
+      await api(negocio.token)
+        .post("/expenses", {
+          expenseDate: "2026-09-10",
+          warehouseId: almacen.id,
+          categoryId: restringida.id,
+          description: "Propinas de septiembre",
+          amount: 50,
+        })
+        .expect(201);
     });
   });
 });
