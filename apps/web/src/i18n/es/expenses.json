@@ -2,8 +2,8 @@
   "categories": {
     "title": "Categorías",
     "intro": "Tu negocio nace con 18 categorías. Agrega las tuyas o desactiva las que no uses: una categoría desactivada deja de ofrecerse al registrar gastos, pero conserva su historial. Marca «Se puede pagar desde la caja» en las que tu cajero puede pagar con el efectivo de su turno.",
-    "introCashIn": "Los motivos con que tu cajero registra el efectivo que entra a su cajón sin una venta, por ejemplo «Abono de un cliente». Tu cajero solo ve los que tienen «Desde la caja». Una entrada sube el efectivo esperado del turno y no cuenta en la utilidad.",
-    "introCashOut": "Los motivos con que tu cajero saca efectivo de su cajón sin que sea un gasto: lo lleva a la caja fuerte o al banco, o se lo lleva el dueño. Tu cajero solo ve los que tienen «Desde la caja». Un retiro baja el efectivo esperado del turno y no cuenta en la utilidad. Los pagos desde la caja, como la nómina, se marcan en «De gastos».",
+    "introCashIn": "Los motivos con que tu cajero registra el efectivo que entra a su cajón sin una venta, por ejemplo «Abono de un cliente». Tu cajero solo ve los que tienen «Desde la caja». Una entrada sube el efectivo esperado del turno y no cuenta en la utilidad, salvo con los que tienen «Afecta la utilidad».",
+    "introCashOut": "Los motivos con que tu cajero saca efectivo de su cajón sin que sea un gasto: lo lleva a la caja fuerte o al banco, o se lo lleva el dueño. Tu cajero solo ve los que tienen «Desde la caja». Un retiro baja el efectivo esperado del turno y no cuenta en la utilidad, salvo con los que tienen «Afecta la utilidad». Los pagos desde la caja, como la nómina, se marcan en «De gastos».",
     "kindLabel": "Clase de categoría",
     "kind": {
       "expense": "De gastos",
@@ -20,13 +20,18 @@
       "name": "Categoría",
       "status": "Estado",
       "cashbox": "Desde la caja",
-      "whoSees": "Quién lo ve"
+      "whoSees": "Quién lo ve",
+      "affectsProfit": "Afecta la utilidad"
     },
     "status": {
       "active": "Activa",
       "inactive": "Inactiva"
     },
     "cashbox": {
+      "yes": "Sí",
+      "no": "No"
+    },
+    "affectsProfit": {
       "yes": "Sí",
       "no": "No"
     },
@@ -46,6 +51,10 @@
       "cashboxEnabledHint": "El cajero podrá pagarla con efectivo de su turno. Queda registrada como gasto.",
       "cashboxUsable": "Se puede usar desde la caja",
       "cashboxUsableHint": "Tu cajero solo ve las que tienen esta marca.",
+      "affectsProfit": "Afecta la utilidad",
+      "affectsProfitHintCashIn": "Cuenta como otro ingreso: suma a tu utilidad neta. No la marques si es el abono de una venta: esa venta ya cuenta.",
+      "affectsProfitHintCashOut": "Cuenta como otro egreso: resta de tu utilidad neta. Si es un gasto, créalo en «De gastos».",
+      "affectsProfitTransfer": "Un traslado nunca cuenta en la utilidad.",
       "suggestions": "Sugerencias"
     },
     "suggested": {

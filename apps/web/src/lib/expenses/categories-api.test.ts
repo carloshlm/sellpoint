@@ -52,4 +52,40 @@ describe("el cliente de categorías y sus roles de la caja", () => {
     await updateExpenseCategory("c9", { cashboxAllRoles: true });
     expect(api.patch).toHaveBeenCalledWith("/expenses/categories/c9", { cashboxAllRoles: true });
   });
+
+  /**
+   * F10-CASHCAT bloque 4 — «Afecta la utilidad»: el alta y la edición mandan
+   * la marca tal como la armó la pantalla, y la fila la trae de vuelta junto
+   * con `canAffectProfit` (si se puede marcar).
+   */
+  it("el alta y la edición mandan affectsProfit, y la fila trae affectsProfit y canAffectProfit", async () => {
+    const fila = {
+      id: "c9",
+      name: "Venta de reciclables",
+      kind: "cash_in",
+      affectsProfit: true,
+      canAffectProfit: true,
+    };
+    vi.mocked(api.post).mockResolvedValue({ data: fila });
+    vi.mocked(api.patch).mockResolvedValue({ data: { ...fila, affectsProfit: false } });
+
+    const creada = await createExpenseCategory({
+      name: "Venta de reciclables",
+      kind: "cash_in",
+      cashboxEnabled: true,
+      affectsProfit: true,
+    });
+    expect(api.post).toHaveBeenCalledWith("/expenses/categories", {
+      name: "Venta de reciclables",
+      kind: "cash_in",
+      cashboxEnabled: true,
+      affectsProfit: true,
+    });
+    expect(creada.affectsProfit).toBe(true);
+    expect(creada.canAffectProfit).toBe(true);
+
+    const editada = await updateExpenseCategory("c9", { affectsProfit: false });
+    expect(api.patch).toHaveBeenCalledWith("/expenses/categories/c9", { affectsProfit: false });
+    expect(editada.affectsProfit).toBe(false);
+  });
 });

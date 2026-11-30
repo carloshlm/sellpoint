@@ -1,6 +1,6 @@
 import { QueryClientProvider } from "@tanstack/react-query";
 import { createMemoryHistory, createRouter, RouterProvider } from "@tanstack/react-router";
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import { I18nextProvider } from "react-i18next";
 import { buildAuthUser } from "@/test/auth-fixture";
 import { SUBSCRIPTION_PLUS } from "@/test/subscription-fixture";
@@ -62,15 +62,19 @@ const demoUser = (permissions: string[], modules: string[] = []): AuthUser =>
     subscription: { ...SUBSCRIPTION_PLUS, modules: modules as never },
   });
 
-async function renderDashboard(permissions: string[] = ["reports:read"], modules: string[] = []) {
+async function renderDashboard(
+  permissions: string[] = ["reports:read"],
+  modules: string[] = [],
+  i18n = createI18n(),
+) {
   useAuthStore.getState().setAuth("jwt-demo", demoUser(permissions, modules));
   const router = createRouter({
     routeTree,
     history: createMemoryHistory({ initialEntries: ["/dashboard"] }),
   });
   await router.load();
-  render(
-    <I18nextProvider i18n={createI18n()}>
+  return render(
+    <I18nextProvider i18n={i18n}>
       <QueryClientProvider client={createQueryClient()}>
         <RouterProvider router={router} />
       </QueryClientProvider>
@@ -304,6 +308,153 @@ describe("La fila de KPIs (F5-DASH-10)", () => {
       await screen.findByText("Utilidad del mes");
       expect(screen.queryByText(/gastos cubiertos/i)).not.toBeInTheDocument();
       expect(screen.queryByText(/Te falta vender/)).not.toBeInTheDocument();
+    });
+  });
+
+  /**
+   * F10-CASHCAT bloque 4 — la utilidad neta suma las entradas y resta los
+   * retiros cuya categoría tiene «Afecta la utilidad», y la tarjeta lo dice
+   * en un renglón: con las dos partes, con una sola, o nada si no hay.
+   */
+  describe("otros ingresos y egresos (F10-CASHCAT bloque 4)", () => {
+    /** La tarjeta «Utilidad neta del mes»: el contenedor de su etiqueta. */
+    const tarjetaNeta = async (etiqueta = "Utilidad neta del mes") =>
+      (await screen.findByText(etiqueta)).parentElement as HTMLElement;
+
+    const conOtros = (otherIncome?: string, otherOutflow?: string): DashboardKpis => ({
+      ...KPIS,
+      profit: {
+        ...KPIS.profit,
+        ...(otherIncome === undefined ? {} : { otherIncome }),
+        ...(otherOutflow === undefined ? {} : { otherOutflow }),
+      },
+    });
+
+    it("con los dos, dice cuánto suman los otros ingresos y cuánto restan los otros egresos", async () => {
+      mocked.mockResolvedValue(conOtros("1500", "320.5"));
+
+      await renderDashboard(["reports:read"], ["expenses"]);
+
+      const tarjeta = await tarjetaNeta();
+      expect(within(tarjeta).getByText("$180,000.00")).toBeInTheDocument();
+      expect(
+        within(tarjeta).getByText(
+          "Incluye +$1,500.00 de otros ingresos y −$320.50 de otros egresos",
+        ),
+      ).toBeInTheDocument();
+      // Solo en la neta: la utilidad del mes no los incluye.
+      expect(screen.getAllByText(/^Incluye/)).toHaveLength(1);
+    });
+
+    it("solo con otros ingresos, dice solo esa parte", async () => {
+      mocked.mockResolvedValue(conOtros("1500.00", "0.00"));
+
+      await renderDashboard(["reports:read"], ["expenses"]);
+
+      const tarjeta = await tarjetaNeta();
+      expect(within(tarjeta).getByText("Incluye +$1,500.00 de otros ingresos")).toBeInTheDocument();
+      expect(screen.queryByText(/otros egresos/)).not.toBeInTheDocument();
+    });
+
+    it("solo con otros egresos, dice solo esa parte", async () => {
+      mocked.mockResolvedValue(conOtros("0.00", "320.50"));
+
+      await renderDashboard(["reports:read"], ["expenses"]);
+
+      const tarjeta = await tarjetaNeta();
+      expect(within(tarjeta).getByText("Incluye −$320.50 de otros egresos")).toBeInTheDocument();
+      expect(screen.queryByText(/otros ingresos/)).not.toBeInTheDocument();
+    });
+
+    it("con los dos en 0.00, o sin ellos (un API anterior), la tarjeta queda como hoy", async () => {
+      mocked.mockResolvedValue(conOtros("0.00", "0.00"));
+      const { unmount } = await renderDashboard(["reports:read"], ["expenses"]);
+      await tarjetaNeta();
+      expect(screen.queryByText(/^Incluye/)).not.toBeInTheDocument();
+      unmount();
+
+      // KPIS es la forma de un API anterior: sin otherIncome ni otherOutflow.
+      mocked.mockResolvedValue(KPIS);
+      await renderDashboard(["reports:read"], ["expenses"]);
+      const tarjeta = await tarjetaNeta();
+      expect(within(tarjeta).getByText("$180,000.00")).toBeInTheDocument();
+      expect(screen.queryByText(/^Incluye/)).not.toBeInTheDocument();
+    });
+
+    it("con la barra de gastos, el renglón y lo que falta vender caben los dos", async () => {
+      mocked.mockResolvedValue({
+        ...KPIS,
+        profit: {
+          ...KPIS.profit,
+          netMonth: "-2957.81",
+          otherIncome: "1500.00",
+          otherOutflow: "320.50",
+          breakEven: {
+            expenses: "9740.00",
+            coveredPct: 69.6,
+            coveredOnDay: null,
+            remainingSales: "4361.14",
+          },
+        },
+      });
+
+      await renderDashboard(["reports:read"], ["expenses"]);
+
+      const tarjeta = await tarjetaNeta();
+      const renglones = [
+        "Incluye +$1,500.00 de otros ingresos y −$320.50 de otros egresos",
+        "Te falta vender $4,361.14",
+      ];
+      for (const renglon of renglones) {
+        expect(within(tarjeta).getByText(renglon)).toBeInTheDocument();
+      }
+      expect(within(tarjeta).getByText("69.6% de tus gastos cubiertos")).toBeInTheDocument();
+    });
+
+    it("sin datos de costo, la neta sigue diciendo «Aún sin datos de costo», sin el renglón", async () => {
+      mocked.mockResolvedValue({
+        ...KPIS,
+        profit: {
+          month: null,
+          deltaVsPrevMonthPct: null,
+          netMonth: null,
+          netDeltaVsPrevMonthPct: null,
+          otherIncome: "1500.00",
+          otherOutflow: "320.50",
+        },
+      });
+
+      await renderDashboard(["reports:read"], ["expenses"]);
+
+      const tarjeta = await tarjetaNeta();
+      expect(within(tarjeta).getByText("Aún sin datos de costo")).toBeInTheDocument();
+      expect(screen.queryByText(/^Incluye/)).not.toBeInTheDocument();
+    });
+
+    it("sin el módulo de Gastos no hay tarjeta neta ni renglón", async () => {
+      mocked.mockResolvedValue(conOtros("1500.00", "320.50"));
+
+      await renderDashboard(["reports:read"]);
+
+      await screen.findByText("Utilidad del mes");
+      expect(screen.queryByText(/^Incluye/)).not.toBeInTheDocument();
+    });
+
+    it("en inglés, las tres variantes", async () => {
+      const casos: [string, string, string][] = [
+        ["1500", "320.5", "Includes +$1,500.00 of other income and −$320.50 of other outflows"],
+        ["1500", "0.00", "Includes +$1,500.00 of other income"],
+        ["0.00", "320.5", "Includes −$320.50 of other outflows"],
+      ];
+      for (const [ingresos, egresos, texto] of casos) {
+        mocked.mockResolvedValue(conOtros(ingresos, egresos));
+        const i18n = createI18n();
+        await i18n.changeLanguage("en");
+        const { unmount } = await renderDashboard(["reports:read"], ["expenses"], i18n);
+        const tarjeta = await tarjetaNeta("This month's net profit");
+        expect(within(tarjeta).getByText(texto)).toBeInTheDocument();
+        unmount();
+      }
     });
   });
 

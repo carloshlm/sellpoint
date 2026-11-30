@@ -20,7 +20,9 @@ Los dos sacan dinero de tu cajón, pero no son lo mismo:
 - **Es un retiro** cuando el dinero **solo cambia de lugar** y sigue siendo del
   negocio: lo llevas a la caja fuerte o al banco, o se lo lleva el dueño. Lo
   registras tú, con **Efectivo** en la barra del punto de venta (capítulo 5). No
-  es un gasto: no baja la utilidad.
+  es un gasto: no baja la utilidad. La única excepción es un retiro con una
+  categoría que el dueño marcó con **Afecta la utilidad**, y las que solo mueven
+  el dinero, como **A la caja fuerte**, no se pueden marcar (capítulo 27).
 
 Al cerrar tu turno, los dos se restan del efectivo esperado, cada uno en su
 renglón: **Gastos en efectivo** y **Retiros de efectivo**.

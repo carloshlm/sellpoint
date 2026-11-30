@@ -39,6 +39,15 @@ export interface DashboardKpis {
     marginPct?: number | null;
     /** F10-KPI-06 — el punto de equilibrio; se pinta solo con Gastos, como la neta. */
     breakEven?: DashboardBreakEven;
+    /**
+     * F10-CASHCAT bloque 4 — las entradas de efectivo del mes con «Afecta la
+     * utilidad»: ya van sumadas en `netMonth`. "0.00" si no hay. Opcional,
+     * como `otherOutflow`: durante un deploy, este web puede hablar con un API
+     * que todavía no las manda.
+     */
+    otherIncome?: string;
+    /** Los retiros de efectivo del mes con «Afecta la utilidad», en positivo: ya van restados en `netMonth`. */
+    otherOutflow?: string;
   };
   /**
    * F10-KPI-16 — lo que pide atención, para los avisos del panel. Opcional:

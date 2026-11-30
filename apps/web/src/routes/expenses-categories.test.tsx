@@ -368,10 +368,11 @@ describe("Categorías: de gastos y de entradas de efectivo (F10-CASHREASON-02)",
  * tres: es lo que decide qué ve el cajero.
  */
 describe("Categorías: tres clases con «Desde la caja» (F10-CASHCAT)", () => {
+  // F10-CASHCAT bloque 4: «no cuenta en la utilidad» gana su excepción.
   const TEXTO_ENTRADAS =
-    "Los motivos con que tu cajero registra el efectivo que entra a su cajón sin una venta, por ejemplo «Abono de un cliente». Tu cajero solo ve los que tienen «Desde la caja». Una entrada sube el efectivo esperado del turno y no cuenta en la utilidad.";
+    "Los motivos con que tu cajero registra el efectivo que entra a su cajón sin una venta, por ejemplo «Abono de un cliente». Tu cajero solo ve los que tienen «Desde la caja». Una entrada sube el efectivo esperado del turno y no cuenta en la utilidad, salvo con los que tienen «Afecta la utilidad».";
   const TEXTO_RETIROS =
-    "Los motivos con que tu cajero saca efectivo de su cajón sin que sea un gasto: lo lleva a la caja fuerte o al banco, o se lo lleva el dueño. Tu cajero solo ve los que tienen «Desde la caja». Un retiro baja el efectivo esperado del turno y no cuenta en la utilidad. Los pagos desde la caja, como la nómina, se marcan en «De gastos».";
+    "Los motivos con que tu cajero saca efectivo de su cajón sin que sea un gasto: lo lleva a la caja fuerte o al banco, o se lo lleva el dueño. Tu cajero solo ve los que tienen «Desde la caja». Un retiro baja el efectivo esperado del turno y no cuenta en la utilidad, salvo con los que tienen «Afecta la utilidad». Los pagos desde la caja, como la nómina, se marcan en «De gastos».";
 
   /** Abre una pestaña y espera una fila suya. */
   async function abrir(user: ReturnType<typeof userEvent.setup>, pestaña: string, fila: string) {
@@ -840,5 +841,331 @@ describe("Categorías: quién ve cada motivo en la caja (F10-CASHCAT bloque 2)",
     expect(
       screen.getByText("Only users with at least one of these roles see it at the drawer."),
     ).toBeInTheDocument();
+  });
+});
+
+/**
+ * F10-CASHCAT bloque 4 — Carlos (2026-11-30): «otra cosa, en las categorías o
+ * donde tu recomiendes puedes definir si esa Entrada o Retiro afectan la
+ * utilidad. Los gastos si afectan la utilidad.». Una casilla «Afecta la
+ * utilidad» en las de entrada y de retiro, apagada al crear e independiente de
+ * «Desde la caja»; un traslado sembrado no se puede marcar. Las de gasto no la
+ * llevan: siempre cuentan, y la columna lo dice con «Sí».
+ */
+describe("Categorías: «Afecta la utilidad» (F10-CASHCAT bloque 4)", () => {
+  const AYUDA_ENTRADA =
+    "Cuenta como otro ingreso: suma a tu utilidad neta. No la marques si es el abono de una venta: esa venta ya cuenta.";
+  const AYUDA_RETIRO =
+    "Cuenta como otro egreso: resta de tu utilidad neta. Si es un gasto, créalo en «De gastos».";
+  const AYUDA_TRASLADO = "Un traslado nunca cuenta en la utilidad.";
+
+  /** De entrada: una propia marcada, un traslado sembrado y una de un API anterior (sin los campos). */
+  const ENTRADAS_UTILIDAD = [
+    categoria({
+      id: "e5",
+      code: "venta_de_reciclables",
+      name: "Venta de reciclables",
+      kind: "cash_in",
+      cashboxEnabled: true,
+      affectsProfit: true,
+      canAffectProfit: true,
+    }),
+    categoria({
+      id: "e2",
+      code: "cash_in_change_fund",
+      name: "Fondo para cambio",
+      kind: "cash_in",
+      cashboxEnabled: true,
+      affectsProfit: false,
+      canAffectProfit: false,
+    }),
+    categoria({ id: "e6", code: "prestamo", name: "Préstamo", kind: "cash_in" }),
+  ];
+
+  /** De retiro: un traslado sembrado, «Otro» sembrado (sí se puede marcar) y una propia marcada. */
+  const RETIROS_UTILIDAD = [
+    categoria({
+      id: "r1",
+      code: "cash_out_safe",
+      name: "A la caja fuerte",
+      kind: "cash_out",
+      cashboxEnabled: true,
+      affectsProfit: false,
+      canAffectProfit: false,
+    }),
+    categoria({
+      id: "r7",
+      code: "cash_out_other",
+      name: "Otro",
+      kind: "cash_out",
+      cashboxEnabled: true,
+      affectsProfit: false,
+      canAffectProfit: true,
+    }),
+    categoria({
+      id: "r6",
+      code: "reembolso_a_un_cliente",
+      name: "Reembolso a un cliente",
+      kind: "cash_out",
+      cashboxEnabled: false,
+      affectsProfit: true,
+      canAffectProfit: true,
+    }),
+  ];
+
+  beforeEach(() => {
+    const deSiempre = mocked.listExpenseCategories.getMockImplementation();
+    mocked.listExpenseCategories.mockImplementation(async (params = {}) => {
+      const rows =
+        params.kind === "cash_in"
+          ? ENTRADAS_UTILIDAD
+          : params.kind === "cash_out"
+            ? RETIROS_UTILIDAD
+            : undefined;
+      if (rows !== undefined) return { rows, total: rows.length, page: 1, pageSize: 100 };
+      if (deSiempre === undefined) throw new Error("el beforeEach no definió las de siempre");
+      return deSiempre(params);
+    });
+  });
+
+  /** Abre una pestaña y espera una fila suya. */
+  async function abrir(user: ReturnType<typeof userEvent.setup>, pestaña: string, fila: string) {
+    await user.click(await screen.findByRole("tab", { name: pestaña }));
+    return screen.findByTestId(fila);
+  }
+
+  /** Abre la edición de una fila. */
+  async function editar(user: ReturnType<typeof userEvent.setup>, fila: string) {
+    await user.click(within(screen.getByTestId(fila)).getByRole("button", { name: "Editar" }));
+  }
+
+  const casilla = () => screen.getByRole("checkbox", { name: "Afecta la utilidad" });
+  const marca = (fila: string) =>
+    within(screen.getByTestId(fila)).getByTestId("category-affects-profit");
+
+  it("«Afecta la utilidad» es columna en las tres pestañas: «Sí» fijo en «De gastos», «Sí» o «No» en las demás", async () => {
+    await renderCategorias(["expenses:read", "expenses:manage"]);
+    const user = userEvent.setup();
+
+    // De gastos: siempre cuentan, aunque la fila no traiga la marca.
+    await screen.findByTestId("expense-category-c1");
+    expect(screen.getByRole("columnheader", { name: "Afecta la utilidad" })).toBeInTheDocument();
+    expect(marca("expense-category-c1")).toHaveTextContent(/^Sí$/);
+    expect(marca("expense-category-c2")).toHaveTextContent(/^Sí$/);
+
+    await abrir(user, "De entradas de efectivo", "expense-category-e5");
+    expect(screen.getByRole("columnheader", { name: "Afecta la utilidad" })).toBeInTheDocument();
+    expect(marca("expense-category-e5")).toHaveTextContent(/^Sí$/);
+    expect(marca("expense-category-e2")).toHaveTextContent(/^No$/);
+    // Un API anterior no la manda: falta = «No».
+    expect(marca("expense-category-e6")).toHaveTextContent(/^No$/);
+
+    await abrir(user, "De retiros de efectivo", "expense-category-r1");
+    expect(screen.getByRole("columnheader", { name: "Afecta la utilidad" })).toBeInTheDocument();
+    expect(marca("expense-category-r1")).toHaveTextContent(/^No$/);
+    expect(marca("expense-category-r7")).toHaveTextContent(/^No$/);
+    // Independiente de «Desde la caja»: r6 no la tiene y sí cuenta.
+    expect(marca("expense-category-r6")).toHaveTextContent(/^Sí$/);
+  });
+
+  it("una de gasto no tiene la casilla, ni al crear ni al editar, y su edición no la manda", async () => {
+    await renderCategorias(["expenses:read", "expenses:manage"]);
+    const user = userEvent.setup();
+    await screen.findByTestId("expense-category-c1");
+
+    await user.click(screen.getByRole("button", { name: "Nueva categoría" }));
+    expect(screen.queryByRole("checkbox", { name: "Afecta la utilidad" })).toBeNull();
+    expect(screen.queryByText(AYUDA_ENTRADA)).toBeNull();
+    expect(screen.queryByText(AYUDA_RETIRO)).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Cancelar" }));
+
+    await editar(user, "expense-category-c1");
+    expect(screen.queryByRole("checkbox", { name: "Afecta la utilidad" })).toBeNull();
+    await user.click(screen.getByRole("checkbox", { name: "Se puede pagar desde la caja" }));
+    await user.click(screen.getByRole("button", { name: "Guardar" }));
+
+    await waitFor(() => expect(mocked.updateExpenseCategory).toHaveBeenCalledTimes(1));
+    expect(mocked.updateExpenseCategory.mock.calls[0]).toStrictEqual([
+      "c1",
+      { cashboxEnabled: true },
+    ]);
+  });
+
+  it("al crear una de entrada nace apagada, con su ayuda; marcada, viaja affectsProfit: true", async () => {
+    await renderCategorias(["expenses:read", "expenses:manage"]);
+    const user = userEvent.setup();
+    await abrir(user, "De entradas de efectivo", "expense-category-e5");
+
+    await user.click(screen.getByRole("button", { name: "Nueva categoría" }));
+    expect(casilla()).not.toBeChecked();
+    expect(casilla()).toBeEnabled();
+    expect(casilla()).toHaveAccessibleDescription(AYUDA_ENTRADA);
+    expect(screen.queryByText(AYUDA_RETIRO)).toBeNull();
+    expect(screen.queryByText(AYUDA_TRASLADO)).toBeNull();
+
+    await user.type(screen.getByLabelText("Nombre"), "Venta de cartón");
+    await user.click(casilla());
+    expect(casilla()).toBeChecked();
+    await user.click(screen.getByRole("button", { name: "Guardar" }));
+
+    await waitFor(() => expect(mocked.createExpenseCategory).toHaveBeenCalledTimes(1));
+    expect(mocked.createExpenseCategory.mock.calls[0]?.[0]).toStrictEqual({
+      name: "Venta de cartón",
+      kind: "cash_in",
+      cashboxEnabled: true,
+      affectsProfit: true,
+    });
+  });
+
+  it("al crear una de retiro, la casilla no depende de «Desde la caja»: viajan las dos como quedaron", async () => {
+    await renderCategorias(["expenses:read", "expenses:manage"]);
+    const user = userEvent.setup();
+    await abrir(user, "De retiros de efectivo", "expense-category-r1");
+
+    await user.click(screen.getByRole("button", { name: "Nueva categoría" }));
+    expect(casilla()).not.toBeChecked();
+    expect(casilla()).toHaveAccessibleDescription(AYUDA_RETIRO);
+    expect(screen.queryByText(AYUDA_ENTRADA)).toBeNull();
+
+    await user.type(screen.getByLabelText("Nombre"), "Reembolso a un huésped");
+    // Quitar «Desde la caja» no esconde ni apaga «Afecta la utilidad».
+    await user.click(screen.getByRole("checkbox", { name: "Se puede usar desde la caja" }));
+    expect(casilla()).toBeEnabled();
+    await user.click(casilla());
+    // Y marcarla no toca «Desde la caja».
+    expect(screen.getByRole("checkbox", { name: "Se puede usar desde la caja" })).not.toBeChecked();
+    await user.click(screen.getByRole("button", { name: "Guardar" }));
+
+    await waitFor(() => expect(mocked.createExpenseCategory).toHaveBeenCalledTimes(1));
+    expect(mocked.createExpenseCategory.mock.calls[0]?.[0]).toStrictEqual({
+      name: "Reembolso a un huésped",
+      kind: "cash_out",
+      cashboxEnabled: false,
+      affectsProfit: true,
+    });
+  });
+
+  it("un traslado sembrado la trae deshabilitada con «Un traslado nunca cuenta en la utilidad.», y guardar no la manda", async () => {
+    await renderCategorias(["expenses:read", "expenses:manage"]);
+    const user = userEvent.setup();
+
+    await abrir(user, "De entradas de efectivo", "expense-category-e2");
+    await editar(user, "expense-category-e2");
+    expect(casilla()).toBeDisabled();
+    expect(casilla()).not.toBeChecked();
+    expect(casilla()).toHaveAccessibleDescription(AYUDA_TRASLADO);
+    expect(screen.queryByText(AYUDA_ENTRADA)).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Cancelar" }));
+
+    await abrir(user, "De retiros de efectivo", "expense-category-r1");
+    await editar(user, "expense-category-r1");
+    expect(casilla()).toBeDisabled();
+    expect(casilla()).toHaveAccessibleDescription(AYUDA_TRASLADO);
+    expect(screen.queryByText(AYUDA_RETIRO)).toBeNull();
+    await user.click(casilla());
+    expect(casilla()).not.toBeChecked();
+
+    const nombre = screen.getByLabelText("Nombre");
+    await user.clear(nombre);
+    await user.type(nombre, "A la caja fuerte del local");
+    await user.click(screen.getByRole("button", { name: "Guardar" }));
+
+    await waitFor(() => expect(mocked.updateExpenseCategory).toHaveBeenCalledTimes(1));
+    expect(mocked.updateExpenseCategory.mock.calls[0]).toStrictEqual([
+      "r1",
+      { name: "A la caja fuerte del local" },
+    ]);
+  });
+
+  it("una propia marcada abre marcada; quitarla manda solo affectsProfit: false", async () => {
+    await renderCategorias(["expenses:read", "expenses:manage"]);
+    const user = userEvent.setup();
+    await abrir(user, "De entradas de efectivo", "expense-category-e5");
+
+    await editar(user, "expense-category-e5");
+    expect(casilla()).toBeChecked();
+    expect(casilla()).toBeEnabled();
+    await user.click(casilla());
+    await user.click(screen.getByRole("button", { name: "Guardar" }));
+
+    await waitFor(() => expect(mocked.updateExpenseCategory).toHaveBeenCalledTimes(1));
+    expect(mocked.updateExpenseCategory.mock.calls[0]).toStrictEqual([
+      "e5",
+      { affectsProfit: false },
+    ]);
+  });
+
+  it("«Otro» sembrado sí se marca: manda solo affectsProfit: true", async () => {
+    await renderCategorias(["expenses:read", "expenses:manage"]);
+    const user = userEvent.setup();
+    await abrir(user, "De retiros de efectivo", "expense-category-r7");
+
+    await editar(user, "expense-category-r7");
+    expect(casilla()).not.toBeChecked();
+    expect(casilla()).toBeEnabled();
+    expect(casilla()).toHaveAccessibleDescription(AYUDA_RETIRO);
+    await user.click(casilla());
+    await user.click(screen.getByRole("button", { name: "Guardar" }));
+
+    await waitFor(() => expect(mocked.updateExpenseCategory).toHaveBeenCalledTimes(1));
+    expect(mocked.updateExpenseCategory.mock.calls[0]).toStrictEqual([
+      "r7",
+      { affectsProfit: true },
+    ]);
+  });
+
+  it("en una marcada, cambiar solo el nombre o «Desde la caja» no manda la marca", async () => {
+    await renderCategorias(["expenses:read", "expenses:manage"]);
+    const user = userEvent.setup();
+    await abrir(user, "De retiros de efectivo", "expense-category-r6");
+
+    await editar(user, "expense-category-r6");
+    const nombre = screen.getByLabelText("Nombre");
+    await user.clear(nombre);
+    await user.type(nombre, "Reembolso a un huésped");
+    await user.click(screen.getByRole("checkbox", { name: "Se puede usar desde la caja" }));
+    await user.click(screen.getByRole("button", { name: "Guardar" }));
+
+    await waitFor(() => expect(mocked.updateExpenseCategory).toHaveBeenCalledTimes(1));
+    expect(mocked.updateExpenseCategory.mock.calls[0]).toStrictEqual([
+      "r6",
+      { name: "Reembolso a un huésped", cashboxEnabled: true },
+    ]);
+  });
+
+  it("en inglés, la columna, la casilla y sus tres ayudas tienen su texto", async () => {
+    const i18n = createI18n();
+    await i18n.changeLanguage("en");
+    await renderCategorias(["expenses:read", "expenses:manage"], i18n);
+    const user = userEvent.setup();
+    const affects = () => screen.getByRole("checkbox", { name: "Affects profit" });
+
+    await screen.findByTestId("expense-category-c1");
+    expect(screen.getByRole("columnheader", { name: "Affects profit" })).toBeInTheDocument();
+    expect(marca("expense-category-c1")).toHaveTextContent(/^Yes$/);
+
+    await abrir(user, "For cash paid in", "expense-category-e5");
+    await user.click(screen.getByRole("button", { name: "New category" }));
+    expect(affects()).toHaveAccessibleDescription(
+      "Counts as other income: it adds to your net profit. Don't check it for a payment on a sale: that sale already counts.",
+    );
+    await user.click(screen.getByRole("button", { name: "Cancel" }));
+
+    await abrir(user, "For cash paid out", "expense-category-r7");
+    expect(marca("expense-category-r6")).toHaveTextContent(/^Yes$/);
+    expect(marca("expense-category-r7")).toHaveTextContent(/^No$/);
+    await user.click(
+      within(screen.getByTestId("expense-category-r7")).getByRole("button", { name: "Edit" }),
+    );
+    expect(affects()).toHaveAccessibleDescription(
+      "Counts as another outflow: it subtracts from your net profit. If it's an expense, create it under “For expenses.”",
+    );
+    await user.click(screen.getByRole("button", { name: "Cancel" }));
+
+    await user.click(
+      within(screen.getByTestId("expense-category-r1")).getByRole("button", { name: "Edit" }),
+    );
+    expect(affects()).toBeDisabled();
+    expect(affects()).toHaveAccessibleDescription("A transfer never counts toward profit.");
   });
 });

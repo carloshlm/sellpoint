@@ -59,6 +59,23 @@ function KpiRow() {
       ? equilibrio
       : null;
 
+  // F10-CASHCAT bloque 4 — lo que la neta ya suma o resta por las entradas y
+  // los retiros con «Afecta la utilidad». Un renglón, en el lugar de `detail`:
+  // con la barra de gastos son dos, justo el tope del mosaico.
+  const otherIncome = nonZero(data.profit.otherIncome);
+  const otherOutflow = nonZero(data.profit.otherOutflow);
+  const otrosRenglon =
+    otherIncome !== null && otherOutflow !== null
+      ? t("dashboard.kpi.otherIncomeAndOutflow", {
+          income: dinero(otherIncome),
+          outflow: dinero(otherOutflow),
+        })
+      : otherIncome !== null
+        ? t("dashboard.kpi.otherIncome", { income: dinero(otherIncome) })
+        : otherOutflow !== null
+          ? t("dashboard.kpi.otherOutflow", { outflow: dinero(otherOutflow) })
+          : undefined;
+
   return (
     <div className={`grid gap-3 sm:grid-cols-2 ${conGastos ? "xl:grid-cols-5" : "xl:grid-cols-4"}`}>
       <KpiCard
@@ -90,7 +107,7 @@ function KpiRow() {
           label={t("dashboard.kpi.netProfitMonth")}
           value={data.profit.netMonth === null ? null : dinero(data.profit.netMonth)}
           deltaPct={data.profit.netDeltaVsPrevMonthPct}
-          detail={data.profit.netMonth === null ? t("dashboard.kpi.profitPending") : undefined}
+          detail={data.profit.netMonth === null ? t("dashboard.kpi.profitPending") : otrosRenglon}
           progress={
             cubierto === null
               ? undefined
@@ -121,6 +138,14 @@ function KpiRow() {
       />
     </div>
   );
+}
+
+/**
+ * El monto si es mayor que cero; null si es "0.00" o no vino (un API anterior
+ * que no lo manda): ese renglón calla.
+ */
+function nonZero(value: string | undefined): string | null {
+  return value !== undefined && Number(value) > 0 ? value : null;
 }
 
 export { KpiRow };

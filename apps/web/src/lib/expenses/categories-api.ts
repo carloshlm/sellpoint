@@ -44,6 +44,19 @@ export interface ExpenseCategory {
   cashboxAllRoles?: boolean;
   /** Los roles que la ven, por nombre; vacía cuando la ven todos. */
   cashboxRoles?: CashboxRole[];
+  /**
+   * F10-CASHCAT bloque 4 — «Afecta la utilidad»: una entrada con esta marca
+   * suma a la utilidad neta y un retiro la resta. Solo en las de entrada y de
+   * retiro; una de gasto siempre cuenta y nunca la lleva. Cuenta desde que se
+   * marca: el movimiento guarda la copia al registrarse.
+   */
+  affectsProfit?: boolean;
+  /**
+   * Si se puede marcar: `false` en las de gasto y en los traslados sembrados
+   * (mover dinero del negocio nunca es ingreso ni egreso). Opcionales las dos
+   * porque un API anterior no las manda: sin ellas, `false`.
+   */
+  canAffectProfit?: boolean;
   createdAt: string;
   updatedAt: string;
 }
@@ -69,6 +82,11 @@ export interface CreateExpenseCategoryInput {
   cashboxAllRoles?: boolean;
   /** Solo con `cashboxAllRoles: false`: los roles que la ven (al menos uno). */
   cashboxRoleIds?: string[];
+  /**
+   * F10-CASHCAT bloque 4 — solo en una de entrada o de retiro; sin ella, el
+   * API la deja apagada. En una de gasto, `true` rebota con 422.
+   */
+  affectsProfit?: boolean;
 }
 
 /** La clase no viaja: un `PATCH` con `kind` rebota con 400. */
@@ -81,6 +99,8 @@ export interface UpdateExpenseCategoryInput {
   cashboxAllRoles?: boolean;
   /** Reemplaza la lista completa de roles que la ven. */
   cashboxRoleIds?: string[];
+  /** F10-CASHCAT bloque 4 — `true` rebota con 422 en una de gasto o en un traslado sembrado. */
+  affectsProfit?: boolean;
 }
 
 export interface ListExpenseCategoriesParams {

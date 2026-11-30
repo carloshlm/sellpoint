@@ -111,7 +111,9 @@ cambia después.
 Las tres tienen la columna **Desde la caja**: dice **Sí** en las que tu cajero
 ve en **Efectivo**, en el punto de venta (capítulos 5 y 10). Tu cajero solo ve
 las que están activas y marcadas, y solo si su rol puede verlas: lo dice la
-columna **Quién lo ve** (más abajo, en «Quién lo ve en la caja»).
+columna **Quién lo ve** (más abajo, en «Quién lo ve en la caja»). Y la columna
+**Afecta la utilidad** dice cuáles cuentan en tu utilidad neta (más abajo, en
+«Afecta la utilidad»).
 
 ### De gastos
 
@@ -132,7 +134,8 @@ una venta (capítulo 5). Tu negocio empieza con cuatro, activos y marcados:
 **Otro**. Agrega los tuyos, por ejemplo **Abono de un cliente** o **Devolución
 de un proveedor**: al presionar **Nueva categoría** aparecen **Sugerencias**;
 presiona una para escribir su nombre, o escribe el que quieras. Una entrada sube
-el efectivo esperado del turno, pero no es un gasto ni cuenta en la utilidad.
+el efectivo esperado del turno, pero no es un gasto ni cuenta en la utilidad,
+salvo con una categoría marcada con **Afecta la utilidad** (más abajo).
 
 ### De retiros de efectivo
 
@@ -140,7 +143,8 @@ Son los motivos con que tu cajero saca efectivo de su cajón sin que sea un
 gasto: lo lleva a la caja fuerte o al banco, o se lo lleva el dueño (capítulo
 5). Tu negocio empieza con cuatro, activos y marcados: **A la caja fuerte**,
 **Depósito al banco**, **Retiro del dueño** y **Otro**. Un retiro baja el
-efectivo esperado del turno, pero no es un gasto ni cuenta en la utilidad. Lo
+efectivo esperado del turno, pero no es un gasto ni cuenta en la utilidad,
+salvo con una categoría marcada con **Afecta la utilidad** (más abajo). Lo
 que se le paga a alguien con el efectivo del cajón, como la nómina, sí es un
 gasto: se marca en **De gastos**.
 
@@ -174,3 +178,38 @@ rol de una categoría que lo tenía, dice **Ningún rol**: nadie la ve en la caj
 hasta que le elijas otro rol o la pases a **Todos los roles**. Si le quitas
 **Desde la caja**, el grupo se esconde y los roles que tenía se conservan para
 cuando la vuelvas a marcar.
+
+### Afecta la utilidad
+
+Los gastos siempre bajan tu utilidad neta. Una entrada o un retiro de efectivo,
+no, salvo que su categoría tenga **Afecta la utilidad**. Esa casilla está en el
+formulario de las de entrada y de las de retiro, debajo de **Se puede usar desde
+la caja**;
+nace sin marcar y no depende de ella: puedes tener una sin la otra.
+
+- En una de **entrada**, debajo dice «Cuenta como otro ingreso: suma a tu
+  utilidad neta. No la marques si es el abono de una venta: esa venta ya
+  cuenta.». Por ejemplo, **Venta de reciclables**: es dinero que te queda y no
+  viene de una venta.
+- En una de **retiro**, debajo dice «Cuenta como otro egreso: resta de tu
+  utilidad neta. Si es un gasto, créalo en «De gastos».».
+
+No marques **Abono de un cliente** cuando el cliente te paga una venta que ya
+registraste: esa venta ya contó en tu utilidad el día que se hizo, y el abono
+la contaría dos veces.
+
+Los traslados con que nace tu negocio no se pueden marcar: **Fondo para cambio**,
+**De la caja fuerte**, **Aportación del dueño**, **A la caja fuerte**,
+**Depósito al banco** y **Retiro del dueño**. Ahí la casilla sale deshabilitada y dice «Un traslado
+nunca cuenta en la utilidad.»: mover dinero del negocio de un lugar a otro no es
+ganancia ni pérdida. **Otro** sí se puede marcar, igual que las que agregues;
+si agregaste una propia que también es un traslado, no la marques.
+
+Cuenta desde que la marcas: cada entrada o retiro guarda la marca que tenía su
+categoría al registrarse, así que marcarla o quitarla después no cambia lo que
+ya se registró. Una entrada o un retiro anulado nunca cuenta. Tu cajero no ve
+esta marca: en **Efectivo** sus motivos se ven igual.
+
+La columna **Afecta la utilidad** dice **Sí** o **No** en cada categoría; en
+**De gastos** siempre dice **Sí**, porque los gastos siempre cuentan. Cuánto
+sumaron y restaron en el mes lo dice el panel (capítulo 30).

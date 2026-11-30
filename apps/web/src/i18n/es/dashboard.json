@@ -17,7 +17,10 @@
     "goalReached": "Meta alcanzada",
     "expensesCovered": "{{pct}}% de tus gastos cubiertos",
     "remainingSales": "Te falta vender {{value}}",
-    "coveredSince": "Gastos cubiertos desde el día {{day}}"
+    "coveredSince": "Gastos cubiertos desde el día {{day}}",
+    "otherIncomeAndOutflow": "Incluye +{{income}} de otros ingresos y −{{outflow}} de otros egresos",
+    "otherIncome": "Incluye +{{income}} de otros ingresos",
+    "otherOutflow": "Incluye −{{outflow}} de otros egresos"
   },
   "charts": {
     "monthVsPrev": "Ventas: mes actual vs anterior",

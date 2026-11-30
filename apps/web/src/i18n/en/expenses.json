@@ -2,8 +2,8 @@
   "categories": {
     "title": "Categories",
     "intro": "Your business starts with 18 categories. Add your own or deactivate the ones you don't use: a deactivated category is no longer offered when recording expenses, but keeps its history. Check “Can be paid from the drawer” on the ones your cashier can pay with cash from their shift.",
-    "introCashIn": "The reasons your cashier picks when cash goes into their drawer without a sale, such as “Customer payment.” Your cashier only sees the ones marked “From the drawer.” Cash paid in raises the shift's expected cash and doesn't count toward your profit.",
-    "introCashOut": "The reasons your cashier picks when taking cash out of their drawer without it being an expense: it goes to the safe or the bank, or the owner takes it. Your cashier only sees the ones marked “From the drawer.” Cash paid out lowers the shift's expected cash and doesn't count toward your profit. Payments from the drawer, such as payroll, are marked under “For expenses.”",
+    "introCashIn": "The reasons your cashier picks when cash goes into their drawer without a sale, such as “Customer payment.” Your cashier only sees the ones marked “From the drawer.” Cash paid in raises the shift's expected cash and doesn't count toward your profit, except with the ones marked “Affects profit.”",
+    "introCashOut": "The reasons your cashier picks when taking cash out of their drawer without it being an expense: it goes to the safe or the bank, or the owner takes it. Your cashier only sees the ones marked “From the drawer.” Cash paid out lowers the shift's expected cash and doesn't count toward your profit, except with the ones marked “Affects profit.” Payments from the drawer, such as payroll, are marked under “For expenses.”",
     "kindLabel": "Category type",
     "kind": {
       "expense": "For expenses",
@@ -20,13 +20,18 @@
       "name": "Category",
       "status": "Status",
       "cashbox": "From the drawer",
-      "whoSees": "Who sees it"
+      "whoSees": "Who sees it",
+      "affectsProfit": "Affects profit"
     },
     "status": {
       "active": "Active",
       "inactive": "Inactive"
     },
     "cashbox": {
+      "yes": "Yes",
+      "no": "No"
+    },
+    "affectsProfit": {
       "yes": "Yes",
       "no": "No"
     },
@@ -46,6 +51,10 @@
       "cashboxEnabledHint": "The cashier will be able to pay it with cash from their shift. It is recorded as an expense.",
       "cashboxUsable": "Can be used from the drawer",
       "cashboxUsableHint": "Your cashier only sees the ones with this checked.",
+      "affectsProfit": "Affects profit",
+      "affectsProfitHintCashIn": "Counts as other income: it adds to your net profit. Don't check it for a payment on a sale: that sale already counts.",
+      "affectsProfitHintCashOut": "Counts as another outflow: it subtracts from your net profit. If it's an expense, create it under “For expenses.”",
+      "affectsProfitTransfer": "A transfer never counts toward profit.",
       "suggestions": "Suggestions"
     },
     "suggested": {

@@ -110,9 +110,13 @@ presiona **Cerrar**.
 - **Un retiro no es un gasto.** El dinero que llevas a la caja fuerte o al banco
   sigue siendo del negocio: no aparece en los gastos ni baja la utilidad. Si con
   dinero del cajón se le paga algo a alguien, eso sí es un gasto: regístralo
-  como gasto, en **Tus gastos** (capítulo 10).
+  como gasto, en **Tus gastos** (capítulo 10). La excepción es un retiro con una
+  categoría que el dueño marcó con **Afecta la utilidad**: ese sí resta de la
+  utilidad (capítulo 27).
 - **Una entrada no es una venta.** Sube el efectivo esperado, pero no aparece en
-  los gastos ni en la utilidad, aunque venga de una categoría.
+  los gastos ni en la utilidad, aunque venga de una categoría. La excepción es
+  una entrada con una categoría que el dueño marcó con **Afecta la utilidad**:
+  esa sí suma a la utilidad (capítulo 27).
 
 ### Anular una entrada o un retiro
 

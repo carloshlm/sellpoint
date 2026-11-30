@@ -17,7 +17,10 @@
     "goalReached": "Goal reached",
     "expensesCovered": "{{pct}}% of your expenses covered",
     "remainingSales": "Sell {{value}} more to cover them",
-    "coveredSince": "Expenses covered since day {{day}}"
+    "coveredSince": "Expenses covered since day {{day}}",
+    "otherIncomeAndOutflow": "Includes +{{income}} of other income and −{{outflow}} of other outflows",
+    "otherIncome": "Includes +{{income}} of other income",
+    "otherOutflow": "Includes −{{outflow}} of other outflows"
   },
   "charts": {
     "monthVsPrev": "Sales: this month vs last",

@@ -24,7 +24,7 @@ algunas sucursales, el panel suma solo esas.
 | **Ventas de hoy** | Lo cobrado hoy en ventas que no se cancelaron, con impuestos incluidos: lo que entró a la caja. |
 | **Ventas del mes** | Lo mismo, desde el día 1 del mes. La barra y el **% de la meta** comparan contra tu meta mensual de ventas (capítulo 12); sin meta, no aparecen. Abajo, el **Cierre estimado** y, si tienes meta, cuánto te falta vender al día (más abajo, «A dónde vas en el mes»). |
 | **Utilidad del mes** | Lo que te dejaron las ventas del mes: el precio sin impuestos menos el costo de lo vendido. Abajo, tu **margen** (por ejemplo, «17.2% de margen»): de lo que vendiste sin impuestos, qué parte te quedó. |
-| **Utilidad neta del mes** | La utilidad del mes menos los gastos registrados con fecha de este mes (capítulo 27). Con gastos registrados, una barra dice cuánto de ellos ya cubrió tu utilidad. Solo aparece si tu plan incluye Gastos. |
+| **Utilidad neta del mes** | La utilidad del mes menos los gastos registrados con fecha de este mes (capítulo 27), más las entradas y menos los retiros de efectivo marcados con **Afecta la utilidad**. Con gastos registrados o retiros marcados, una barra dice cuánto de ellos ya cubrió tu utilidad. Solo aparece si tu plan incluye Gastos. |
 | **Tickets de hoy** | Cuántas ventas llevas hoy y, abajo, el ticket **promedio**. |
 
 ### De dónde sale la utilidad
@@ -55,11 +55,25 @@ Debajo de **Ventas del mes**:
   días que quedan del mes, contando hoy. Cuando la alcanzas, dice **Meta
   alcanzada**. Sin meta, este renglón no aparece.
 
-### Qué gastos resta la utilidad neta
+### Qué resta y qué suma la utilidad neta
 
-Todos los gastos del mes que no estén anulados, **pagados o todavía por
+Resta todos los gastos del mes que no estén anulados, **pagados o todavía por
 pagar**: cuenta la fecha del gasto, no la del pago. En el negocio de ejemplo, la
 renta ya pagada y el recibo de luz pendiente restan los dos.
+
+Además, suma las entradas y resta los retiros de efectivo cuya categoría tiene
+**Afecta la utilidad** (capítulo 27), por ejemplo una **Venta de reciclables**:
+
+- Cuentan por el día en que se registró la entrada o el retiro.
+- Una entrada o un retiro anulado no cuenta.
+- Cuentan desde que marcas la categoría: lo que se registró antes no cambia, y
+  quitarle la marca después tampoco cambia lo que ya se registró.
+
+Cuando hay alguno y la tarjeta tiene número (con «Aún sin datos de costo» no
+aparece), debajo un renglón dice cuánto incluye, por ejemplo
+«Incluye +$1,500.00 de otros ingresos y −$320.50 de otros egresos». Si solo hay
+de un tipo, dice solo esa parte («Incluye +$1,500.00 de otros ingresos» o
+«Incluye −$320.50 de otros egresos»); si no hay ninguno, el renglón no aparece.
 
 A mitad de mes es normal que la utilidad neta salga **negativa**: la renta y los
 demás gastos entran completos con su fecha, mientras que las ventas se suman día
@@ -74,7 +88,9 @@ de estos renglones:
 - **Gastos cubiertos desde el día 19**: tu utilidad ya alcanzó tus gastos, y
   desde ese día del mes están cubiertos. La barra se pinta de verde.
 
-Si no registraste gastos este mes, la barra no aparece.
+Para la barra y estos renglones, los otros egresos cuentan como gastos por
+cubrir, y los otros ingresos, como parte de lo que ya los cubre. Si no
+registraste gastos ni otros egresos este mes, la barra no aparece.
 
 ### Las flechas de comparación
 

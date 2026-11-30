@@ -89,6 +89,10 @@ const KIND_COPY: Record<ExpenseCategoryKind, { intro: string; empty: string; del
  * F10-CASHCAT bloque 2 — y en las tres, quién lo ve en la caja: todos los
  * roles (lo de siempre) o solo los elegidos (Carlos, 2026-11-30: «Retiro del
  * dueño» solo para Administrador). La columna «Quién lo ve» lo resume.
+ *
+ * F10-CASHCAT bloque 4 — «Afecta la utilidad» (Carlos, 2026-11-30): una de
+ * entrada o de retiro con esa marca suma o resta en la utilidad neta del
+ * Panel; una de gasto siempre cuenta, así que su columna dice «Sí» fijo.
  */
 function ExpenseCategoriesPage() {
   return (
@@ -217,6 +221,9 @@ function CategoriesContent() {
               <TableHead className="px-2">{t("expenses.categories.columns.name")}</TableHead>
               <TableHead className="px-2">{t("expenses.categories.columns.cashbox")}</TableHead>
               <TableHead className="px-2">{t("expenses.categories.columns.whoSees")}</TableHead>
+              <TableHead className="px-2">
+                {t("expenses.categories.columns.affectsProfit")}
+              </TableHead>
               <TableHead className="px-2">{t("expenses.categories.columns.status")}</TableHead>
               {canManage && <RowActionsHead className="px-2" />}
             </TableRow>
@@ -240,6 +247,15 @@ function CategoriesContent() {
                 </TableCell>
                 <TableCell className="px-2" data-testid="category-cashbox-roles">
                   {whoSeesLabel(category, t)}
+                </TableCell>
+                <TableCell className="px-2" data-testid="category-affects-profit">
+                  <Badge variant={countsTowardProfit(category) ? "success" : "default"}>
+                    {t(
+                      countsTowardProfit(category)
+                        ? "expenses.categories.affectsProfit.yes"
+                        : "expenses.categories.affectsProfit.no",
+                    )}
+                  </Badge>
                 </TableCell>
                 <TableCell className="px-2">
                   <Badge variant={category.isActive ? "success" : "default"}>
@@ -323,6 +339,14 @@ function whoSeesLabel(category: ExpenseCategory, t: TFunction): string {
     : roles.map((role) => role.name).join(", ");
 }
 
+/**
+ * ¿Cuenta en la utilidad neta? Una de gasto, siempre; una de entrada o de
+ * retiro, solo con «Afecta la utilidad» (sin la marca, como un API anterior
+ * que no la manda, no cuenta).
+ */
+const countsTowardProfit = (category: ExpenseCategory) =>
+  category.kind === "expense" || category.affectsProfit === true;
+
 /** ¿Las dos listas tienen los mismos roles, sin importar el orden? */
 const sameRoles = (a: readonly string[], b: readonly string[]) =>
   a.length === b.length && a.every((id) => b.includes(id));
@@ -338,6 +362,12 @@ const sameRoles = (a: readonly string[], b: readonly string[]) =>
  * caja». Solo viaja si cambió, y solo con la marca puesta: al quitarla, el
  * grupo se esconde y lo elegido queda tal cual en el servidor. «Solo estos
  * roles» sin ninguno no se guarda (el API lo rechazaría).
+ *
+ * F10-CASHCAT bloque 4 — en una de entrada o de retiro, «Afecta la utilidad»,
+ * independiente de «Desde la caja» y apagada al crear. Un traslado sembrado
+ * (`canAffectProfit: false`) la trae deshabilitada: mover dinero del negocio
+ * nunca es ingreso ni egreso. Al crear viaja solo marcada (apagada es lo que
+ * el API pone); al editar, solo si cambió. Una de gasto nunca la manda.
  */
 function CategoryForm({
   kind,
@@ -364,6 +394,13 @@ function CategoryForm({
   const [allRoles, setAllRoles] = useState(allRolesInicial);
   const [roleIds, setRoleIds] = useState<string[]>(roleIdsIniciales);
   const faltaRol = cashboxEnabled && !allRoles && roleIds.length === 0;
+  const affectsProfitId = useId();
+  const affectsProfitHintId = useId();
+  const initialAffectsProfit = category?.affectsProfit === true;
+  const [affectsProfit, setAffectsProfit] = useState(initialAffectsProfit);
+  // Una nueva de entrada o de retiro siempre se puede marcar; una guardada,
+  // según el API (un API anterior no lo dice: no se marca).
+  const canAffectProfit = !deGasto && (category === undefined || category.canAffectProfit === true);
   const createCategory = useCreateExpenseCategory();
   const updateCategory = useUpdateExpenseCategory();
   const busy = createCategory.isPending || updateCategory.isPending;
@@ -388,6 +425,7 @@ function CategoryForm({
         ...(limpio !== category.name && { name: limpio }),
         ...(cashboxEnabled !== category.cashboxEnabled && { cashboxEnabled }),
         ...(cashboxEnabled && rolesCambiaron && quienLoVe),
+        ...(canAffectProfit && affectsProfit !== initialAffectsProfit && { affectsProfit }),
       };
       if (Object.keys(cambios).length === 0) {
         onDone();
@@ -397,8 +435,15 @@ function CategoryForm({
       return;
     }
     // «Todos los roles» es lo que el API pone si no se dice nada.
+    // Y apagada es lo que pone sin `affectsProfit`: solo viaja marcada.
     createCategory.mutate(
-      { name: limpio, kind, cashboxEnabled, ...(cashboxEnabled && !allRoles && quienLoVe) },
+      {
+        name: limpio,
+        kind,
+        cashboxEnabled,
+        ...(cashboxEnabled && !allRoles && quienLoVe),
+        ...(canAffectProfit && affectsProfit && { affectsProfit: true }),
+      },
       handlers,
     );
   };
@@ -467,6 +512,29 @@ function CategoryForm({
           onSelectedChange={setRoleIds}
           disabled={busy}
         />
+      )}
+      {!deGasto && (
+        <div className="flex items-start gap-2">
+          <Checkbox
+            id={affectsProfitId}
+            checked={affectsProfit}
+            disabled={busy || !canAffectProfit}
+            aria-describedby={affectsProfitHintId}
+            onCheckedChange={(checked) => setAffectsProfit(checked === true)}
+          />
+          <div className="flex flex-col gap-1">
+            <Label htmlFor={affectsProfitId}>{t("expenses.categories.form.affectsProfit")}</Label>
+            <p id={affectsProfitHintId} className="text-muted-foreground text-xs">
+              {t(
+                !canAffectProfit
+                  ? "expenses.categories.form.affectsProfitTransfer"
+                  : kind === "cash_in"
+                    ? "expenses.categories.form.affectsProfitHintCashIn"
+                    : "expenses.categories.form.affectsProfitHintCashOut",
+              )}
+            </p>
+          </div>
+        </div>
       )}
       <div className="flex gap-2">
         <Button type="submit" disabled={busy || name.trim() === "" || faltaRol}>
