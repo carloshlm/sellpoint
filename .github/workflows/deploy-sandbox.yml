@@ -1,12 +1,20 @@
 # Deploy SOLO al sandbox: push a una rama `sandbox/**` (2026-11-28, versión
 # 1.1.0 con el módulo de restaurantes). Carlos pidió probar en sandbox ANTES
 # de producción, y `deploy.yml` despliega los dos en el mismo pipeline desde
-# `main`. Este workflow valida, construye y despliega al sandbox, y se detiene
-# ahí: no tiene job de producción ni de release.
+# `main`. Este workflow construye y despliega al sandbox (y valida en
+# paralelo), y se detiene ahí: no tiene job de producción ni de release.
 #
-# checks → build-push (3 imágenes a GHCR, solo con el tag del sha: `latest`
-# lo sigue poniendo únicamente `deploy.yml`) → deploy-sandbox (ssh, migrate,
-# up -d, smoke con rollback).
+# build-push (3 imágenes a GHCR, solo con el tag del sha: `latest` lo sigue
+# poniendo únicamente `deploy.yml`) → deploy-sandbox (ssh, migrate, up -d,
+# smoke con rollback). `checks` corre EN PARALELO y no los detiene.
+#
+# Por qué en paralelo (Carlos, 2026-11-30): «podemos saltarnos en la subida a
+# Sandbox algun proceso como check, link, test and build? es que se tarda mucho
+# y quiero probar rápido y cuando ya haya probado podemos hacer esas pruebas
+# cuando se suba a producción». Los checks tardan ~16 min y el despliegue ~8:
+# así el sandbox queda listo en ~8 min y, si un check falla, se ve igual en la
+# corrida. Producción NO cambia: en `deploy.yml` los checks siguen siendo
+# obligatorios antes de construir y desplegar.
 #
 # ⚠️ Lo que hay que saber:
 #   - El sandbox queda con las migraciones de la rama. Si alguien pushea a
@@ -26,20 +34,20 @@ on:
       - "apps/site/**"
   workflow_dispatch:
 
-# Un deploy de sandbox a la vez desde estas ramas. Grupo propio a propósito:
-# compartir `deploy-production` haría que una corrida en espera de esta rama
-# cancelara una de producción en espera.
-concurrency:
-  group: deploy-sandbox-branch
-  cancel-in-progress: false
-
+# Un deploy de sandbox a la vez desde estas ramas: la concurrencia va en el
+# job `deploy-sandbox` (el único que escribe en el servidor), no en todo el
+# workflow. Puesta en el workflow, el candado duraría hasta que terminen los
+# checks en paralelo (~16 min) y un segundo push esperaría por ellos aunque su
+# despliegue ya pudiera correr. Grupo propio a propósito: compartir
+# `deploy-production` haría que uno en espera de esta rama cancelara uno de
+# producción en espera.
 jobs:
   checks:
     uses: ./.github/workflows/checks.yml
 
   build-push:
     name: build y push imagenes a GHCR
-    needs: checks
+    # Sin `needs: checks`: el sandbox no espera a las pruebas (ver arriba).
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -122,6 +130,9 @@ jobs:
     name: deploy sandbox via ssh + smoke test
     needs: build-push
     runs-on: ubuntu-latest
+    concurrency:
+      group: deploy-sandbox-branch
+      cancel-in-progress: false
     steps:
       - name: checkout
         uses: actions/checkout@v4
