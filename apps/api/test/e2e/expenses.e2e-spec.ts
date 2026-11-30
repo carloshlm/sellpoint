@@ -1208,19 +1208,30 @@ describe("Gastos (F9-EXP)", () => {
       await editar(otro.id, { affectsProfit: false }).expect(200);
     });
 
-    it("el cajero no ve la marca: la lista de la caja sigue con id, code, name y needsNote", async () => {
+    it("la lista de la caja lleva la marca de cada motivo, para la leyenda de «Motivo» (F10-CASHCAT-09)", async () => {
       const marcada = (
         await crear({ name: "Abono marcado", kind: "cash_in", affectsProfit: true }).expect(201)
       ).body as Fila;
       const lista = (await api(negocio.token).get("/expenses/cashbox/categories").expect(200))
         .body as Record<"payments" | "entries" | "withdrawals", Record<string, unknown>[]>;
       const deLaCaja = lista.entries.find((c) => c.id === marcada.id);
-      expect(deLaCaja).toBeDefined();
+      expect(deLaCaja?.affectsProfit).toBe(true);
       for (const grupo of [lista.payments, lista.entries, lista.withdrawals]) {
         for (const categoria of grupo) {
-          expect(Object.keys(categoria)).toEqual(["id", "code", "name", "needsNote"]);
+          expect(Object.keys(categoria)).toEqual([
+            "id",
+            "code",
+            "name",
+            "needsNote",
+            "affectsProfit",
+          ]);
         }
       }
+      // Los sembrados nacen sin la marca, y un gasto la trae en false: la leyenda la decide su clase.
+      expect(lista.entries.find((c) => c.code === "cash_in_change_fund")?.affectsProfit).toBe(
+        false,
+      );
+      expect(lista.payments.every((c) => c.affectsProfit === false)).toBe(true);
     });
   });
 });

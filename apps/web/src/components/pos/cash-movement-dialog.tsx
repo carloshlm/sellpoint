@@ -76,6 +76,28 @@ type Choice =
   | { kind: "payment"; category: CashboxCategory }
   | { kind: "entry"; category: CashboxCategory };
 
+/**
+ * F10-CASHCAT-09 — la línea debajo de «Motivo»: qué es lo elegido y qué le
+ * pasa a la utilidad, en palabras de caja (Carlos, 2026-11-30: «Que me
+ * recomiendas para que sea entendible para los que registran esto?»). Un gasto
+ * la baja; un traslado no la cambia, salvo que su categoría tenga «Afecta la
+ * utilidad». La lista fija (sin el módulo de Gastos) no lleva leyenda: sin el
+ * módulo no hay utilidad neta que explicar.
+ */
+function leyendaDelMotivo(elegido: Choice | null, t: (key: string) => string): string | undefined {
+  if (elegido === null || elegido.kind === "reason") {
+    return undefined;
+  }
+  if (elegido.kind === "payment") {
+    return t("pos.cashMovement.paymentHint");
+  }
+  const cuenta = elegido.category.affectsProfit === true;
+  if (elegido.kind === "withdrawal") {
+    return t(cuenta ? "pos.cashMovement.withdrawalProfitHint" : "pos.cashMovement.withdrawalHint");
+  }
+  return t(cuenta ? "pos.cashMovement.entryProfitHint" : "pos.cashMovement.entryHint");
+}
+
 const choiceValue = (choice: Choice) =>
   choice.kind === "reason" ? `reason:${choice.reason}` : `${choice.kind}:${choice.category.id}`;
 
@@ -394,7 +416,7 @@ function CashMovementForm({ onClose }: { onClose: () => void }) {
           options={sueltos}
           groups={grupos}
           disabled={opciones.length === 0}
-          hint={elegido?.kind === "payment" ? t("pos.cashMovement.paymentHint") : undefined}
+          hint={leyendaDelMotivo(elegido, t)}
         />
       </div>
 

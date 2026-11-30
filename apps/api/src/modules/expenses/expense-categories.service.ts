@@ -75,6 +75,13 @@ export interface CashboxCategory {
    * (`cash_reason = 'other'`), como el «Otro» de la lista fija. Una propia no.
    */
   needsNote: boolean;
+  /**
+   * F10-CASHCAT-09 — la marca «Afecta la utilidad» de la categoría, para la
+   * leyenda debajo de «Motivo» («No es una venta, pero sube la utilidad.»).
+   * En una de gasto siempre es `false`: un gasto baja la utilidad por ser
+   * gasto, y la leyenda lo dice por su clase.
+   */
+  affectsProfit: boolean;
 }
 
 /** `GET /expenses/cashbox/categories`: con qué se paga, con qué entra y con qué sale el efectivo. */
@@ -208,18 +215,26 @@ export class ExpenseCategoriesService {
       const filas = await tx.expenseCategory.findMany({
         where: cashboxVisibleWhere(user),
         orderBy: [{ sortOrder: "asc" }, { name: "asc" }, { id: "asc" }],
-        select: { id: true, code: true, name: true, kind: true, cashReason: true },
+        select: {
+          id: true,
+          code: true,
+          name: true,
+          kind: true,
+          cashReason: true,
+          affectsProfit: true,
+        },
       });
       const deClase = (kind: ExpenseCategoryKind): CashboxCategory[] => {
         const deEsta = filas.filter((f) => f.kind === kind);
         return [
           ...deEsta.filter((f) => f.cashReason !== "other"),
           ...deEsta.filter((f) => f.cashReason === "other"),
-        ].map(({ id, code, name, cashReason }) => ({
+        ].map(({ id, code, name, cashReason, affectsProfit }) => ({
           id,
           code,
           name,
           needsNote: cashReason === "other",
+          affectsProfit,
         }));
       };
       return {

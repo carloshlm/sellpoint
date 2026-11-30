@@ -207,8 +207,10 @@ si agregaste una propia que también es un traslado, no la marques.
 
 Cuenta desde que la marcas: cada entrada o retiro guarda la marca que tenía su
 categoría al registrarse, así que marcarla o quitarla después no cambia lo que
-ya se registró. Una entrada o un retiro anulado nunca cuenta. Tu cajero no ve
-esta marca: en **Efectivo** sus motivos se ven igual.
+ya se registró. Una entrada o un retiro anulado nunca cuenta. En **Efectivo**,
+tu cajero no ve ningún número de utilidad, pero al elegir el motivo una línea le
+dice si cuenta: «No es una venta, pero sube la utilidad.» en una entrada marcada
+y «No queda como gasto, pero baja la utilidad.» en un retiro marcado (capítulo 5).
 
 La columna **Afecta la utilidad** dice **Sí** o **No** en cada categoría; en
 **De gastos** siempre dice **Sí**, porque los gastos siempre cuentan. Cuánto

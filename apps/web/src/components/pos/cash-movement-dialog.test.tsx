@@ -535,11 +535,17 @@ describe("la lista de movimientos y anular", () => {
  * traslado y una entrada siguen siendo movimientos.
  */
 describe("con el módulo de Gastos, el motivo es el catálogo (F10-CASHREASON-08, F10-CASHCAT)", () => {
-  const categoria = (id: string, name: string, needsNote = false): cashboxApi.CashboxCategory => ({
+  const categoria = (
+    id: string,
+    name: string,
+    needsNote = false,
+    affectsProfit = false,
+  ): cashboxApi.CashboxCategory => ({
     id,
     code: id,
     name,
     needsNote,
+    affectsProfit,
   });
   const HIELO = categoria("k1", "Hielo");
   const GARRAFON = categoria("k2", "Garrafón");
@@ -611,7 +617,8 @@ describe("con el módulo de Gastos, el motivo es el catálogo (F10-CASHREASON-08
       "Retiro del dueño",
       "Otro",
     ]);
-    expect(within(dialogo).queryByText("Queda registrado como gasto.")).toBeNull();
+    // Sin el módulo no hay utilidad neta que explicar: la lista fija no lleva leyenda.
+    expect(within(dialogo).queryByText(/utilidad/)).toBeNull();
     expect(within(dialogo).queryByText(SIN_MOTIVOS)).toBeNull();
 
     // F10-CASHCAT bloque 2: la entrada sin el módulo tampoco gana grupo.
@@ -645,19 +652,63 @@ describe("con el módulo de Gastos, el motivo es el catálogo (F10-CASHREASON-08
     expect(within(dialogo).queryByText(SIN_MOTIVOS)).toBeNull();
   });
 
-  it("la ayuda «Queda registrado como gasto.» sale solo con un gasto elegido, no con un traslado", async () => {
+  it("la leyenda de «Motivo» dice qué es y qué le pasa a la utilidad: un gasto la baja, un traslado no la cambia", async () => {
     const { user, dialogo } = await abrirConCatalogo();
     await within(dialogo).findByRole("option", { name: "Hielo" });
 
     // «A la caja fuerte» mueve el efectivo de lugar: no es un gasto.
     expect(elegido(dialogo)).toBe("A la caja fuerte");
-    expect(within(dialogo).queryByText("Queda registrado como gasto.")).toBeNull();
+    expect(
+      within(dialogo).getByText("Solo saca efectivo del cajón: no cambia la utilidad."),
+    ).toBeInTheDocument();
+    expect(
+      within(dialogo).queryByText("Queda registrado como gasto: baja la utilidad."),
+    ).toBeNull();
 
     await user.selectOptions(within(dialogo).getByLabelText("Motivo"), "Hielo");
-    expect(within(dialogo).getByText("Queda registrado como gasto.")).toBeInTheDocument();
+    expect(
+      within(dialogo).getByText("Queda registrado como gasto: baja la utilidad."),
+    ).toBeInTheDocument();
+    expect(
+      within(dialogo).queryByText("Solo saca efectivo del cajón: no cambia la utilidad."),
+    ).toBeNull();
 
     await user.selectOptions(within(dialogo).getByLabelText("Motivo"), "Otro");
-    expect(within(dialogo).queryByText("Queda registrado como gasto.")).toBeNull();
+    expect(
+      within(dialogo).getByText("Solo saca efectivo del cajón: no cambia la utilidad."),
+    ).toBeInTheDocument();
+    expect(
+      within(dialogo).queryByText("Queda registrado como gasto: baja la utilidad."),
+    ).toBeNull();
+  });
+
+  it("con «Afecta la utilidad», la leyenda dice que la baja o la sube, aunque no sea un gasto ni una venta (F10-CASHCAT-09)", async () => {
+    const prestamo = categoria("w5", "Préstamo a un empleado", false, true);
+    const reciclables = categoria("e5", "Venta de reciclables", false, true);
+    mockedCashbox.listCashboxCategories.mockResolvedValue({
+      payments: [HIELO],
+      entries: [FONDO, reciclables],
+      withdrawals: [A_LA_CAJA, prestamo],
+    });
+    const { user, dialogo } = await abrirConCatalogo();
+    await within(dialogo).findByRole("option", { name: "Préstamo a un empleado" });
+
+    await user.selectOptions(within(dialogo).getByLabelText("Motivo"), "Préstamo a un empleado");
+    expect(
+      within(dialogo).getByText("No queda como gasto, pero baja la utilidad."),
+    ).toBeInTheDocument();
+
+    await user.click(within(dialogo).getByRole("button", { name: "Entrada" }));
+    expect(
+      within(dialogo).getByText("Solo mete efectivo al cajón: no cambia la utilidad."),
+    ).toBeInTheDocument();
+    await user.selectOptions(within(dialogo).getByLabelText("Motivo"), "Venta de reciclables");
+    expect(
+      within(dialogo).getByText("No es una venta, pero sube la utilidad."),
+    ).toBeInTheDocument();
+    expect(
+      within(dialogo).queryByText("Solo mete efectivo al cajón: no cambia la utilidad."),
+    ).toBeNull();
   });
 
   it("la entrada trae solo las de entrada, dentro de «Categorías de entrada» y sin la lista fija", async () => {
@@ -670,7 +721,12 @@ describe("con el módulo de Gastos, el motivo es el catálogo (F10-CASHREASON-08
     ]);
     expect(motivos(dialogo)).toEqual(["Fondo para cambio", "Abono de un cliente", "Otro"]);
     expect(elegido(dialogo)).toBe("Fondo para cambio");
-    expect(within(dialogo).queryByText("Queda registrado como gasto.")).toBeNull();
+    expect(
+      within(dialogo).getByText("Solo mete efectivo al cajón: no cambia la utilidad."),
+    ).toBeInTheDocument();
+    expect(
+      within(dialogo).queryByText("Queda registrado como gasto: baja la utilidad."),
+    ).toBeNull();
   });
 
   it("al cambiar de tipo, el motivo pasa al primero del otro: cada categoría es de un solo tipo", async () => {
@@ -838,7 +894,12 @@ describe("con el módulo de Gastos, el motivo es el catálogo (F10-CASHREASON-08
     await within(dialogo).findByRole("option", { name: "A la caja fuerte" });
 
     expect(grupos(dialogo)).toEqual([["Categorías de retiro", ["A la caja fuerte"]]]);
-    expect(within(dialogo).queryByText("Queda registrado como gasto.")).toBeNull();
+    expect(
+      within(dialogo).getByText("Solo saca efectivo del cajón: no cambia la utilidad."),
+    ).toBeInTheDocument();
+    expect(
+      within(dialogo).queryByText("Queda registrado como gasto: baja la utilidad."),
+    ).toBeNull();
   });
 
   it("en inglés los grupos son «Paid-out categories», «Your expenses» y «Paid-in categories», como «Paid in» y «Paid out»", async () => {
@@ -856,9 +917,18 @@ describe("con el módulo de Gastos, el motivo es el catálogo (F10-CASHREASON-08
       );
 
     expect(gruposEn()).toEqual(["Paid-out categories", "Your expenses"]);
-    expect(within(dialogo).queryByText("It's recorded as an expense.")).toBeNull();
+    expect(
+      within(dialogo).queryByText("It's recorded as an expense: it lowers your profit."),
+    ).toBeNull();
+    expect(
+      within(dialogo).getByText(
+        "It only takes cash out of the drawer: your profit doesn't change.",
+      ),
+    ).toBeInTheDocument();
     await user.selectOptions(within(dialogo).getByLabelText("Reason"), "Hielo");
-    expect(within(dialogo).getByText("It's recorded as an expense.")).toBeInTheDocument();
+    expect(
+      within(dialogo).getByText("It's recorded as an expense: it lowers your profit."),
+    ).toBeInTheDocument();
     expect(within(dialogo).getByRole("button", { name: "Record expense" })).toBeInTheDocument();
 
     await user.click(within(dialogo).getByRole("button", { name: "Paid in" }));

@@ -74,7 +74,13 @@ describe("Pagar desde la caja (F10-CASHREASON-04)", () => {
       .body as Record<string, unknown>;
 
   /** Una categoría de la caja, como la manda `GET /expenses/cashbox/categories`. */
-  type DeCaja = { id: string; code: string; name: string; needsNote: boolean };
+  type DeCaja = {
+    id: string;
+    code: string;
+    name: string;
+    needsNote: boolean;
+    affectsProfit: boolean;
+  };
   type ListasDeCaja = { payments: DeCaja[]; entries: DeCaja[]; withdrawals: DeCaja[] };
   const listas = async (token: string) =>
     (await categorias(token).expect(200)).body as ListasDeCaja;
@@ -170,7 +176,13 @@ describe("Pagar desde la caja (F10-CASHREASON-04)", () => {
     const lista = await listas(cajero);
     expect(Object.keys(lista)).toEqual(["payments", "entries", "withdrawals"]);
     expect(lista.payments.map((c) => c.name)).toEqual(["Hielo"]);
-    expect(Object.keys(lista.payments[0] ?? {})).toEqual(["id", "code", "name", "needsNote"]);
+    expect(Object.keys(lista.payments[0] ?? {})).toEqual([
+      "id",
+      "code",
+      "name",
+      "needsNote",
+      "affectsProfit",
+    ]);
     expect(lista.payments[0]?.needsNote).toBe(false);
     // F10-CASHCAT-01: el negocio nace con los ocho motivos fijos, en su orden
     // y con «Otro» al final; solo «Otro» pide nota.

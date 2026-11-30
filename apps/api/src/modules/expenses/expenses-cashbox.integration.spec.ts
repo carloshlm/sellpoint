@@ -446,7 +446,13 @@ describe("Pagar desde la caja (F10-CASHREASON-04)", () => {
     expect(lista.withdrawals.map((c) => [c.name, c.needsNote])).toEqual([
       ["Pago de la tanda", false],
     ]);
-    expect(Object.keys(lista.payments[0] ?? {})).toEqual(["id", "code", "name", "needsNote"]);
+    expect(Object.keys(lista.payments[0] ?? {})).toEqual([
+      "id",
+      "code",
+      "name",
+      "needsNote",
+      "affectsProfit",
+    ]);
   });
 
   /**

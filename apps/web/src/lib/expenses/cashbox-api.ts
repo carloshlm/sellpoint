@@ -20,6 +20,11 @@ export interface CashboxCategory {
    * como el «Otro» de la lista fija. Una de gasto o una propia, nunca.
    */
   needsNote: boolean;
+  /**
+   * F10-CASHCAT-09 — la marca «Afecta la utilidad», para la leyenda debajo de
+   * «Motivo». Opcional: un API anterior no la manda, y entonces vale `false`.
+   */
+  affectsProfit?: boolean;
 }
 
 /**

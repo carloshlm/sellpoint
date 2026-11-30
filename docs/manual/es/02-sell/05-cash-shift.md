@@ -78,12 +78,23 @@ roles, por ejemplo **Retiro del dueño** solo para el Administrador:
 
 - En un **Retiro**, los motivos de retiro van en **Categorías de retiro** y,
   abajo, en **Tus gastos**, las cosas que puedes pagar con el efectivo de tu
-  cajón, por ejemplo **Hielo**. Al elegir uno, debajo dice «Queda registrado
-  como gasto.» y el botón dice **Registrar gasto** (capítulo 10).
+  cajón, por ejemplo **Hielo**. Al elegir uno, el botón dice **Registrar
+  gasto** (capítulo 10).
 - En una **Entrada**, los motivos de entrada van en **Categorías de entrada**,
   por ejemplo **Fondo para cambio** o **Abono de un cliente**. La entrada sigue
   sin pedir código.
 - Con **Otro**, la nota sigue siendo obligatoria; con los demás, es opcional.
+
+Debajo de **Motivo**, una línea te dice qué es lo que elegiste y qué le pasa a la
+utilidad del negocio:
+
+| Si eliges… | Debajo dice |
+|---|---|
+| Un gasto de **Tus gastos** | «Queda registrado como gasto: baja la utilidad.» |
+| Un motivo de **Categorías de retiro** | «Solo saca efectivo del cajón: no cambia la utilidad.» |
+| Un motivo de retiro con **Afecta la utilidad** (capítulo 27) | «No queda como gasto, pero baja la utilidad.» |
+| Un motivo de **Categorías de entrada** | «Solo mete efectivo al cajón: no cambia la utilidad.» |
+| Un motivo de entrada con **Afecta la utilidad** | «No es una venta, pero sube la utilidad.» |
 
 Si el tipo que elegiste no tiene ningún motivo, el diálogo dice «No hay motivos
 disponibles en la caja. Pídele al administrador que los active en Gastos ›

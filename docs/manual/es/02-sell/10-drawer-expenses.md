@@ -37,9 +37,9 @@ ejemplo **Hielo** o **Garrafón**, y puede dejar alguna solo para ciertos roles
 1. En la barra de arriba de la pantalla de venta, presiona **Efectivo**.
 2. Elige **Retiro**.
 3. En **Motivo**, en el grupo **Tus gastos**, elige lo que pagaste, por ejemplo
-   **Hielo**. Debajo dice: «Queda registrado como gasto.». Con un motivo de
-   **Categorías de retiro**, como **A la caja fuerte**, esa línea no sale: un
-   retiro no es un gasto.
+   **Hielo**. Debajo dice: «Queda registrado como gasto: baja la utilidad.». Con
+   un motivo de **Categorías de retiro**, como **A la caja fuerte**, dice «Solo
+   saca efectivo del cajón: no cambia la utilidad.»: un retiro no es un gasto.
 4. Escribe el **Importe** que salió del cajón y, si quieres, una **Nota
    (opcional)**, por ejemplo «Dos bolsas de 5 kg». Sin nota, el gasto se describe
    con el nombre de la categoría.
