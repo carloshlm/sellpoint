@@ -224,7 +224,7 @@ describe("Pagar desde la caja (F10-CASHREASON-04)", () => {
       .expect(201);
 
     const sinLlave = await pagar(cajero, { categoryId: hielo, amount: 10 }, null).expect(400);
-    expect(mensaje(sinLlave)).toContain("llave del pago");
+    expect(mensaje(sinLlave)).toContain("llave del gasto");
     await pagar(cajero, { categoryId: hielo, amount: 10 }, "no-es-un-uuid").expect(400);
 
     const noAlcanza = await pagar(cajero, { categoryId: hielo, amount: 80 }).expect(422);

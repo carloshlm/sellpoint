@@ -30,28 +30,30 @@ renglón: **Gastos en efectivo** y **Retiros de efectivo**.
 Quien administra el negocio decide qué puedes pagar tú: en **Gastos ›
 Categorías** marca **Se puede pagar desde la caja** en esas categorías, por
 ejemplo **Hielo** o **Garrafón**, y puede dejar alguna solo para ciertos roles
-(capítulo 27). Con eso, el pago lo registras tú, sin salir de la venta:
+(capítulo 27). Con eso, el gasto lo registras tú, sin salir de la venta:
 
 1. En la barra de arriba de la pantalla de venta, presiona **Efectivo**.
 2. Elige **Retiro**.
 3. En **Motivo**, en el grupo **Tus gastos**, elige lo que pagaste, por ejemplo
-   **Hielo**. Debajo dice: «Un pago queda registrado como gasto.».
+   **Hielo**. Debajo dice: «Queda registrado como gasto.». Con un motivo de
+   **Categorías de retiro**, como **A la caja fuerte**, esa línea no sale: un
+   retiro no es un gasto.
 4. Escribe el **Importe** que salió del cajón y, si quieres, una **Nota
    (opcional)**, por ejemplo «Dos bolsas de 5 kg». Sin nota, el gasto se describe
    con el nombre de la categoría.
 5. Si tu negocio tiene código de autorización, escribe el **Código de
    autorización**, igual que en un retiro (capítulo 14).
-6. Presiona **Registrar pago**.
+6. Presiona **Registrar gasto**.
 
-El pago queda registrado como un gasto pagado en efectivo desde tu turno, con su
-folio (`GAS-000001`): aparece en **Movimientos del turno** como «Pago · Hielo ·
+El gasto queda registrado como pagado en efectivo desde tu turno, con su folio
+(`GAS-000001`): aparece en **Movimientos del turno** como «Gasto · Hielo ·
 −$80.00» y en los gastos del negocio. El importe es lo que salió del cajón, sin
-impuesto aparte. Como un retiro, un pago no puede sacar más efectivo del que
+impuesto aparte. Como un retiro, un gasto no puede sacar más efectivo del que
 debe haber en tu cajón.
 
 ¿Te equivocaste? Mientras tu turno siga abierto, presiona **Anular** junto al
-pago, escribe **Por qué se anula** y presiona **Anular el pago**. No pide
-código: el efectivo vuelve a esperarse en tu cajón. Solo anulas los pagos que
+gasto, escribe **Por qué se anula** y presiona **Anular el gasto**. No pide
+código: el efectivo vuelve a esperarse en tu cajón. Solo anulas los gastos que
 registraste tú; los demás los anula quien administra el negocio, desde
 **Gastos**.
 
@@ -105,5 +107,5 @@ $840.50. Cuenta solo el dinero: el comprobante del gasto no se suma.
   tu turno siga abierto, se puede anular y registrar de nuevo eligiendo tu
   turno. Si ya cerraste, explica la diferencia en la **Nota** del cierre.
 - **El gasto se anuló.** Un gasto anulado mientras tu turno está abierto deja
-  de restarse: ese dinero vuelve a esperarse en tu cajón. Un pago que anulaste
+  de restarse: ese dinero vuelve a esperarse en tu cajón. Un gasto que anulaste
   desde **Efectivo** sigue en la lista, tachado y marcado **Anulado**.

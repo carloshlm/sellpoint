@@ -28,8 +28,8 @@
   "category_not_for_cashbox": "Esa categoría no está disponible en la caja. El dueño elige en Gastos › Categorías cuáles se usan «Desde la caja» y qué roles las ven.",
   "category_roles_required": "Elige al menos un rol que vea esta categoría en la caja, o déjala para todos los roles.",
   "category_role_invalid": "Uno de los roles elegidos ya no existe en tu negocio. Recarga la página y vuelve a elegir.",
-  "cashbox_note_too_long": "La nota del pago puede tener hasta 300 caracteres.",
-  "cashbox_idempotency_key_invalid": "Falta la llave del pago o no es válida. Cierra el diálogo y vuelve a abrirlo.",
-  "cashbox_payment_in_progress": "Este pago todavía se está registrando. Espera un momento y revisa la lista del turno antes de intentarlo otra vez.",
+  "cashbox_note_too_long": "La nota del gasto puede tener hasta 300 caracteres.",
+  "cashbox_idempotency_key_invalid": "Falta la llave del gasto o no es válida. Cierra el diálogo y vuelve a abrirlo.",
+  "cashbox_payment_in_progress": "Este gasto todavía se está registrando. Espera un momento y revisa la lista del turno antes de intentarlo otra vez.",
   "cashbox_cancel_reason_too_long": "El motivo de la anulación puede tener hasta 300 caracteres."
 }

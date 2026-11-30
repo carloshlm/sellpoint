@@ -203,7 +203,7 @@
     "type": {
       "in": "Paid in",
       "out": "Paid out",
-      "payment": "Payment"
+      "payment": "Expense"
     },
     "amount": "Amount",
     "amountPositive": "The amount must be greater than zero.",
@@ -225,7 +225,7 @@
     "groupWithdrawals": "Paid-out categories",
     "groupExpenses": "Your expenses",
     "groupEntries": "Paid-in categories",
-    "paymentHint": "A payment is recorded as an expense.",
+    "paymentHint": "It's recorded as an expense.",
     "noReasons": "There are no reasons available at the drawer. Ask your administrator to turn them on in Expenses › Categories.",
     "reasonsLoadFailed": "We couldn't load the drawer's reasons.",
     "note": "Note",
@@ -234,11 +234,11 @@
     "noteRequiredFor": "With “{{name}},” say what it's for.",
     "submitIn": "Record paid in",
     "submitOut": "Record paid out",
-    "submitPayment": "Record payment",
+    "submitPayment": "Record expense",
     "failed": "We couldn't record the movement.",
     "createdIn": "Paid in recorded.",
     "createdOut": "Paid out recorded.",
-    "createdPayment": "Payment recorded: it's in Expenses.",
+    "createdPayment": "Expense recorded: it's in Expenses.",
     "listTitle": "This shift's movements",
     "empty": "No cash has been paid in or out this shift yet.",
     "loadFailed": "We couldn't load this shift's movements.",
@@ -253,10 +253,10 @@
     "cancelReasonPlaceholder": "For example: it was recorded twice",
     "cancelConfirm": "Cancel the movement",
     "cancelFailed": "We couldn't cancel the movement.",
-    "cancelTitlePayment": "Cancel the {{amount}} payment",
+    "cancelTitlePayment": "Cancel the {{amount}} expense",
     "cancelBodyPayment": "Nothing is deleted: it stays in the list crossed out, the expense is canceled in Expenses with your reason, and its cash is expected back in your drawer.",
-    "cancelConfirmPayment": "Cancel the payment",
-    "cancelPaymentFailed": "We couldn't cancel the payment."
+    "cancelConfirmPayment": "Cancel the expense",
+    "cancelPaymentFailed": "We couldn't cancel the expense."
   },
   "channels": {
     "title": "Sales channels",

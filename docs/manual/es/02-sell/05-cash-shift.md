@@ -78,8 +78,8 @@ roles, por ejemplo **Retiro del dueño** solo para el Administrador:
 
 - En un **Retiro**, los motivos de retiro van en **Categorías de retiro** y,
   abajo, en **Tus gastos**, las cosas que puedes pagar con el efectivo de tu
-  cajón, por ejemplo **Hielo**. Un pago queda registrado como gasto y su botón
-  dice **Registrar pago** (capítulo 10).
+  cajón, por ejemplo **Hielo**. Al elegir uno, debajo dice «Queda registrado
+  como gasto.» y el botón dice **Registrar gasto** (capítulo 10).
 - En una **Entrada**, los motivos de entrada van en **Categorías de entrada**,
   por ejemplo **Fondo para cambio** o **Abono de un cliente**. La entrada sigue
   sin pedir código.
@@ -94,8 +94,9 @@ Categorías.» y no te deja registrar.
 Abajo, en **Movimientos del turno**, ves lo que se registró en tu turno, del más
 nuevo al más viejo: el tipo, el motivo, el importe con su signo, la nota, la
 hora y quién lo registró. Una entrada o un retiro con una categoría dice el
-nombre de la categoría, y un pago se ve como **Pago**, con su categoría, su
-importe y su folio, por ejemplo «Pago · Hielo · −$80.00». Cuando terminas,
+nombre de la categoría, y un gasto se ve como **Gasto**, con su categoría, su
+importe y su folio, por ejemplo «Gasto · Hielo · −$80.00». Así, en la lista solo
+hay tres etiquetas: **Entrada**, **Retiro** y **Gasto**. Cuando terminas,
 presiona **Cerrar**.
 
 - **El código.** Es el mismo de los descuentos y comparte su límite: después de
@@ -109,7 +110,7 @@ presiona **Cerrar**.
 - **Un retiro no es un gasto.** El dinero que llevas a la caja fuerte o al banco
   sigue siendo del negocio: no aparece en los gastos ni baja la utilidad. Si con
   dinero del cajón se le paga algo a alguien, eso sí es un gasto: regístralo
-  como pago, en **Tus gastos** (capítulo 10).
+  como gasto, en **Tus gastos** (capítulo 10).
 - **Una entrada no es una venta.** Sube el efectivo esperado, pero no aparece en
   los gastos ni en la utilidad, aunque venga de una categoría.
 
@@ -122,9 +123,9 @@ anula** y presiona **Anular el movimiento**.
   **Código de autorización**, si tu negocio lo tiene, y tampoco puede dejar el
   esperado por debajo de cero.
 - Anular un **retiro** nunca pide el código.
-- Un **pago** se anula igual, con **Anular el pago**, y tampoco pide el código:
+- Un **gasto** se anula igual, con **Anular el gasto**, y tampoco pide el código:
   el gasto queda anulado y su efectivo vuelve a esperarse en tu cajón. Solo
-  puedes anular los pagos que registraste tú.
+  puedes anular los gastos que registraste tú.
 
 Un movimiento anulado no se borra: queda en la lista tachado, marcado
 **Anulado**, con quién lo anuló y por qué, y deja de contar en el efectivo

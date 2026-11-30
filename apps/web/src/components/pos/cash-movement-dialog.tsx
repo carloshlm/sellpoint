@@ -394,7 +394,7 @@ function CashMovementForm({ onClose }: { onClose: () => void }) {
           options={sueltos}
           groups={grupos}
           disabled={opciones.length === 0}
-          hint={pagos.length > 0 ? t("pos.cashMovement.paymentHint") : undefined}
+          hint={elegido?.kind === "payment" ? t("pos.cashMovement.paymentHint") : undefined}
         />
       </div>
 

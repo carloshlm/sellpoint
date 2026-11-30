@@ -203,7 +203,7 @@
     "type": {
       "in": "Entrada",
       "out": "Retiro",
-      "payment": "Pago"
+      "payment": "Gasto"
     },
     "amount": "Importe",
     "amountPositive": "El importe debe ser mayor que cero.",
@@ -225,7 +225,7 @@
     "groupWithdrawals": "Categorías de retiro",
     "groupExpenses": "Tus gastos",
     "groupEntries": "Categorías de entrada",
-    "paymentHint": "Un pago queda registrado como gasto.",
+    "paymentHint": "Queda registrado como gasto.",
     "noReasons": "No hay motivos disponibles en la caja. Pídele al administrador que los active en Gastos › Categorías.",
     "reasonsLoadFailed": "No pudimos cargar los motivos de la caja.",
     "note": "Nota",
@@ -234,11 +234,11 @@
     "noteRequiredFor": "Con «{{name}}», escribe de qué se trata.",
     "submitIn": "Registrar entrada",
     "submitOut": "Registrar retiro",
-    "submitPayment": "Registrar pago",
+    "submitPayment": "Registrar gasto",
     "failed": "No pudimos registrar el movimiento.",
     "createdIn": "Entrada registrada.",
     "createdOut": "Retiro registrado.",
-    "createdPayment": "Pago registrado: queda en Gastos.",
+    "createdPayment": "Gasto registrado: queda en Gastos.",
     "listTitle": "Movimientos del turno",
     "empty": "Todavía no hay entradas ni retiros en este turno.",
     "loadFailed": "No pudimos cargar los movimientos del turno.",
@@ -253,10 +253,10 @@
     "cancelReasonPlaceholder": "Por ejemplo: se registró dos veces",
     "cancelConfirm": "Anular el movimiento",
     "cancelFailed": "No pudimos anular el movimiento.",
-    "cancelTitlePayment": "Anular el pago de {{amount}}",
+    "cancelTitlePayment": "Anular el gasto de {{amount}}",
     "cancelBodyPayment": "No se borra: queda en la lista tachado, el gasto queda anulado en Gastos con tu motivo y su efectivo vuelve a esperarse en tu cajón.",
-    "cancelConfirmPayment": "Anular el pago",
-    "cancelPaymentFailed": "No pudimos anular el pago."
+    "cancelConfirmPayment": "Anular el gasto",
+    "cancelPaymentFailed": "No pudimos anular el gasto."
   },
   "channels": {
     "title": "Canales de venta",

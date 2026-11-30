@@ -87,7 +87,7 @@ caja o banco**: la cuenta se anota al marcarlo como pagado.
 los totales, pero no se borra. Un gasto que salió del cajón de un turno que ya se
 cerró no se puede anular: registra un gasto de ajuste.
 
-## Los pagos desde la caja
+## Los gastos desde la caja
 
 Lo que tu cajero paga con el efectivo de su turno, en las categorías marcadas
 **Se puede pagar desde la caja** (la sección siguiente), llega aquí solo: es un

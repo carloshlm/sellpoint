@@ -611,7 +611,7 @@ describe("con el módulo de Gastos, el motivo es el catálogo (F10-CASHREASON-08
       "Retiro del dueño",
       "Otro",
     ]);
-    expect(within(dialogo).queryByText("Un pago queda registrado como gasto.")).toBeNull();
+    expect(within(dialogo).queryByText("Queda registrado como gasto.")).toBeNull();
     expect(within(dialogo).queryByText(SIN_MOTIVOS)).toBeNull();
 
     // F10-CASHCAT bloque 2: la entrada sin el módulo tampoco gana grupo.
@@ -642,8 +642,22 @@ describe("con el módulo de Gastos, el motivo es el catálogo (F10-CASHREASON-08
       "Garrafón",
     ]);
     expect(elegido(dialogo)).toBe("A la caja fuerte");
-    expect(within(dialogo).getByText("Un pago queda registrado como gasto.")).toBeInTheDocument();
     expect(within(dialogo).queryByText(SIN_MOTIVOS)).toBeNull();
+  });
+
+  it("la ayuda «Queda registrado como gasto.» sale solo con un gasto elegido, no con un traslado", async () => {
+    const { user, dialogo } = await abrirConCatalogo();
+    await within(dialogo).findByRole("option", { name: "Hielo" });
+
+    // «A la caja fuerte» mueve el efectivo de lugar: no es un gasto.
+    expect(elegido(dialogo)).toBe("A la caja fuerte");
+    expect(within(dialogo).queryByText("Queda registrado como gasto.")).toBeNull();
+
+    await user.selectOptions(within(dialogo).getByLabelText("Motivo"), "Hielo");
+    expect(within(dialogo).getByText("Queda registrado como gasto.")).toBeInTheDocument();
+
+    await user.selectOptions(within(dialogo).getByLabelText("Motivo"), "Otro");
+    expect(within(dialogo).queryByText("Queda registrado como gasto.")).toBeNull();
   });
 
   it("la entrada trae solo las de entrada, dentro de «Categorías de entrada» y sin la lista fija", async () => {
@@ -656,7 +670,7 @@ describe("con el módulo de Gastos, el motivo es el catálogo (F10-CASHREASON-08
     ]);
     expect(motivos(dialogo)).toEqual(["Fondo para cambio", "Abono de un cliente", "Otro"]);
     expect(elegido(dialogo)).toBe("Fondo para cambio");
-    expect(within(dialogo).queryByText("Un pago queda registrado como gasto.")).toBeNull();
+    expect(within(dialogo).queryByText("Queda registrado como gasto.")).toBeNull();
   });
 
   it("al cambiar de tipo, el motivo pasa al primero del otro: cada categoría es de un solo tipo", async () => {
@@ -810,11 +824,11 @@ describe("con el módulo de Gastos, el motivo es el catálogo (F10-CASHREASON-08
     await within(dialogo).findByRole("option", { name: "Hielo" });
 
     expect(grupos(dialogo)).toEqual([["Tus gastos", ["Hielo"]]]);
-    expect(within(dialogo).getByRole("button", { name: "Registrar pago" })).toBeInTheDocument();
+    expect(within(dialogo).getByRole("button", { name: "Registrar gasto" })).toBeInTheDocument();
     expect(within(dialogo).queryByText(SIN_MOTIVOS)).toBeNull();
   });
 
-  it("un grupo vacío no se pinta: sin gastos, el retiro solo trae «Categorías de retiro» y no la ayuda del pago", async () => {
+  it("un grupo vacío no se pinta: sin gastos, el retiro solo trae «Categorías de retiro» y no la ayuda del gasto", async () => {
     mockedCashbox.listCashboxCategories.mockResolvedValue({
       payments: [],
       entries: [],
@@ -824,7 +838,7 @@ describe("con el módulo de Gastos, el motivo es el catálogo (F10-CASHREASON-08
     await within(dialogo).findByRole("option", { name: "A la caja fuerte" });
 
     expect(grupos(dialogo)).toEqual([["Categorías de retiro", ["A la caja fuerte"]]]);
-    expect(within(dialogo).queryByText("Un pago queda registrado como gasto.")).toBeNull();
+    expect(within(dialogo).queryByText("Queda registrado como gasto.")).toBeNull();
   });
 
   it("en inglés los grupos son «Paid-out categories», «Your expenses» y «Paid-in categories», como «Paid in» y «Paid out»", async () => {
@@ -842,7 +856,10 @@ describe("con el módulo de Gastos, el motivo es el catálogo (F10-CASHREASON-08
       );
 
     expect(gruposEn()).toEqual(["Paid-out categories", "Your expenses"]);
-    expect(within(dialogo).getByText("A payment is recorded as an expense.")).toBeInTheDocument();
+    expect(within(dialogo).queryByText("It's recorded as an expense.")).toBeNull();
+    await user.selectOptions(within(dialogo).getByLabelText("Reason"), "Hielo");
+    expect(within(dialogo).getByText("It's recorded as an expense.")).toBeInTheDocument();
+    expect(within(dialogo).getByRole("button", { name: "Record expense" })).toBeInTheDocument();
 
     await user.click(within(dialogo).getByRole("button", { name: "Paid in" }));
     expect(gruposEn()).toEqual(["Paid-in categories"]);
@@ -865,7 +882,7 @@ describe("con el módulo de Gastos, el motivo es el catálogo (F10-CASHREASON-08
     expect(within(dialogo).queryByText(SIN_MOTIVOS)).toBeNull();
   });
 
-  it("un pago manda POST /expenses/cashbox con su llave y el código, y no crea un movimiento", async () => {
+  it("un gasto manda POST /expenses/cashbox con su llave y el código, y no crea un movimiento", async () => {
     mockedCashbox.createCashboxPayment.mockResolvedValue(pago());
     const { user, dialogo } = await abrirConCatalogo();
     await within(dialogo).findByRole("option", { name: "Hielo" });
@@ -875,7 +892,7 @@ describe("con el módulo de Gastos, el motivo es el catálogo (F10-CASHREASON-08
     // Una categoría ya dice de qué se trata: la nota sigue siendo opcional.
     expect(within(dialogo).getByLabelText("Nota (opcional)")).toBeInTheDocument();
     await user.type(within(dialogo).getByLabelText("Código de autorización"), "1234");
-    await user.click(within(dialogo).getByRole("button", { name: "Registrar pago" }));
+    await user.click(within(dialogo).getByRole("button", { name: "Registrar gasto" }));
 
     await waitFor(() => expect(mockedCashbox.createCashboxPayment).toHaveBeenCalledTimes(1));
     const [cuerpo, llave] = mockedCashbox.createCashboxPayment.mock.calls[0] ?? [];
@@ -884,14 +901,14 @@ describe("con el módulo de Gastos, el motivo es el catálogo (F10-CASHREASON-08
     expect(mocked.createCashMovement).not.toHaveBeenCalled();
     expect(mockedCashbox.createCashboxWithdrawal).not.toHaveBeenCalled();
     expect(await within(dialogo).findByRole("status")).toHaveTextContent(
-      "Pago registrado: queda en Gastos.",
+      "Gasto registrado: queda en Gastos.",
     );
 
     // El siguiente es OTRO pago: con la misma llave el API devolvería el primero.
     await user.selectOptions(within(dialogo).getByLabelText("Motivo"), "Hielo");
     await user.type(within(dialogo).getByLabelText("Importe"), "40");
     await user.type(within(dialogo).getByLabelText("Código de autorización"), "1234");
-    await user.click(within(dialogo).getByRole("button", { name: "Registrar pago" }));
+    await user.click(within(dialogo).getByRole("button", { name: "Registrar gasto" }));
     await waitFor(() => expect(mockedCashbox.createCashboxPayment).toHaveBeenCalledTimes(2));
     expect(mockedCashbox.createCashboxPayment.mock.calls[1]?.[1]).toMatch(LLAVE);
     expect(mockedCashbox.createCashboxPayment.mock.calls[1]?.[1]).not.toBe(llave);
@@ -908,21 +925,21 @@ describe("con el módulo de Gastos, el motivo es el catálogo (F10-CASHREASON-08
 
     await user.selectOptions(within(dialogo).getByLabelText("Motivo"), "Hielo");
     await user.type(within(dialogo).getByLabelText("Importe"), "10000");
-    await user.click(within(dialogo).getByRole("button", { name: "Registrar pago" }));
+    await user.click(within(dialogo).getByRole("button", { name: "Registrar gasto" }));
 
     expect(await within(dialogo).findByRole("alert")).toHaveTextContent(
       "El efectivo del cajón no puede quedar debajo de cero: hay $840.50.",
     );
   });
 
-  it("mientras el pago está pendiente, el botón no se puede tocar otra vez", async () => {
+  it("mientras el gasto está pendiente, el botón no se puede tocar otra vez", async () => {
     mockedCashbox.createCashboxPayment.mockReturnValue(new Promise(() => {}));
     const { user, dialogo } = await abrirConCatalogo(null);
     await within(dialogo).findByRole("option", { name: "Hielo" });
 
     await user.selectOptions(within(dialogo).getByLabelText("Motivo"), "Hielo");
     await user.type(within(dialogo).getByLabelText("Importe"), "80");
-    const boton = within(dialogo).getByRole("button", { name: "Registrar pago" });
+    const boton = within(dialogo).getByRole("button", { name: "Registrar gasto" });
     await user.click(boton);
     await user.click(boton);
 
@@ -930,7 +947,7 @@ describe("con el módulo de Gastos, el motivo es el catálogo (F10-CASHREASON-08
     expect(mockedCashbox.createCashboxPayment).toHaveBeenCalledTimes(1);
   });
 
-  it("la lista pinta «Pago · Hielo · −$80.00», y «Anular» solo en los pagos propios", async () => {
+  it("la lista pinta «Gasto · Hielo · −$80.00» (nunca «Pago»), y «Anular» solo en los gastos propios", async () => {
     mocked.listCashMovements.mockResolvedValue({
       movements: [movimiento({ id: "m1" })],
       payments: [
@@ -955,7 +972,8 @@ describe("con el módulo de Gastos, el motivo es el catálogo (F10-CASHREASON-08
 
     // Los pagos y los movimientos, intercalados del más nuevo al más viejo.
     const [propio, retiro, ajeno] = within(lista).getAllByRole("listitem") as HTMLElement[];
-    expect(propio).toHaveTextContent("Pago");
+    expect(propio).toHaveTextContent("Gasto");
+    expect(propio).not.toHaveTextContent("Pago");
     expect(propio).toHaveTextContent("Hielo");
     expect(propio).toHaveTextContent("−$80.00");
     expect(propio).toHaveTextContent("12:30");
@@ -970,8 +988,11 @@ describe("con el módulo de Gastos, el motivo es el catálogo (F10-CASHREASON-08
     const confirmar = within(dialogo).getByRole("alertdialog");
     // Anular devuelve el dinero al esperado: no pide el código.
     expect(within(confirmar).queryByLabelText("Código de autorización")).toBeNull();
+    expect(within(dialogo).getByRole("alertdialog", { name: "Anular el gasto de $80.00" })).toBe(
+      confirmar,
+    );
     await user.type(within(confirmar).getByLabelText("Por qué se anula"), "Se cobró dos veces");
-    await user.click(within(confirmar).getByRole("button", { name: "Anular el pago" }));
+    await user.click(within(confirmar).getByRole("button", { name: "Anular el gasto" }));
 
     await waitFor(() =>
       expect(mockedCashbox.cancelCashboxPayment).toHaveBeenCalledWith("p1", "Se cobró dos veces"),

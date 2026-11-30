@@ -28,8 +28,8 @@
   "category_not_for_cashbox": "That category isn't available at the drawer. The owner chooses in Expenses › Categories which ones are used “From the drawer” and which roles see them.",
   "category_roles_required": "Pick at least one role that sees this category at the drawer, or leave it for all roles.",
   "category_role_invalid": "One of the selected roles no longer exists in your business. Reload the page and pick again.",
-  "cashbox_note_too_long": "The payment note can be up to 300 characters long.",
-  "cashbox_idempotency_key_invalid": "The payment key is missing or invalid. Close the dialog and open it again.",
-  "cashbox_payment_in_progress": "This payment is still being recorded. Wait a moment and check the shift list before trying again.",
+  "cashbox_note_too_long": "The expense note can be up to 300 characters long.",
+  "cashbox_idempotency_key_invalid": "The expense key is missing or invalid. Close the dialog and open it again.",
+  "cashbox_payment_in_progress": "This expense is still being recorded. Wait a moment and check the shift list before trying again.",
   "cashbox_cancel_reason_too_long": "The cancellation reason can be up to 300 characters long."
 }
