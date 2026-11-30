@@ -2,6 +2,12 @@
 
 Lo que cambió en cada versión de SellPointy, escrito desde los commits (`feat` → Novedades, `fix` → Correcciones, `perf` → Rendimiento). Se corta con `pnpm release` (F6-RELEASE-03). La historia anterior a 1.0.0 vive en los tags de fase (`v0.2.0-fase1` … `v0.6.0-fase5`) y en IMPLEMENTACION.md.
 
+## [1.5.0](https://github.com/carloshlm/sellpoint/compare/v1.4.0...v1.5.0) (2026-11-30)
+
+### Novedades
+
+* **expenses:** una entrada o un retiro de efectivo pueden contar en la utilidad neta ([bc241ab](https://github.com/carloshlm/sellpoint/commit/bc241ab2ed3d992bb54050790af8f1cea931d5f1))
+* **web:** la casilla «Afecta la utilidad» en Categorías y sus otros ingresos en el Panel ([1c71a4f](https://github.com/carloshlm/sellpoint/commit/1c71a4f9b258a75891a38b72408a2c78a30c4960))
 ## [1.4.0](https://github.com/carloshlm/sellpoint/compare/v1.3.0...v1.4.0) (2026-11-30)
 
 ### Novedades
