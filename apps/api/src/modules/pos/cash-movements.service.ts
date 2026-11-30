@@ -23,6 +23,7 @@ import { CashboxService } from "./cashbox.service";
 import { type CashboxPayment, pagosDelCajon } from "./cashbox-expenses";
 import type {
   CancelCashMovementDto,
+  CashMovementReasonCode,
   CashMovementTypeCode,
   CreateCashMovementDto,
 } from "./dto/cash-movement.dto";
@@ -42,14 +43,26 @@ export interface CashMovementList {
 }
 
 /**
- * F10-CASHREASON-05 — una entrada con motivo del catálogo, como la manda
- * Gastos: la categoría YA validada (del negocio, activa y de entrada), el
- * importe y la nota opcional.
+ * F10-CASHREASON-05 — un movimiento con motivo del catálogo, como lo manda
+ * Gastos: la categoría YA validada (del negocio, activa, con «Desde la caja»
+ * y de la clase del movimiento), el importe y la nota (Gastos ya exigió la del
+ * «Otro» sembrado).
+ *
+ * F10-CASHCAT-01 — y el motivo fijo que guarda: el de la categoría sembrada
+ * (`expense_categories.cash_reason`, «A la caja fuerte» → `safe`) u `other`
+ * en una propia. Así el motivo sigue diciendo qué fue aunque el negocio
+ * renombre la categoría.
  */
-export interface CategorizedCashEntry {
+export interface CategorizedCashMovement {
   category: CashMovementCategory;
+  reason: CashMovementReasonCode;
   amount: number;
   note?: string | null;
+}
+
+/** F10-CASHCAT-01 — un retiro con motivo del catálogo: además, el código del negocio. */
+export interface CategorizedCashWithdrawal extends CategorizedCashMovement {
+  code?: string | null;
 }
 
 /** Lo que se registra: un movimiento del DTO del POS o una entrada del catálogo. */
@@ -155,23 +168,51 @@ export class CashMovementsService {
    * porque el POS no importa Gastos (ley 16) y el movimiento es del POS.
    *
    * Sigue siendo un movimiento y nunca un gasto: sube el esperado y no toca
-   * la utilidad (invariante 3). Guarda `reason: "other"` (el nombre lo da la
-   * categoría, y con ella la nota es opcional) y, como toda entrada, no pide
-   * el código del negocio. `POST /pos/session/movements` no acepta categoría.
+   * la utilidad (invariante 3). El nombre lo da la categoría y el motivo, la
+   * que manda Gastos (F10-CASHCAT-01). Como toda entrada, no pide el código
+   * del negocio. `POST /pos/session/movements` no acepta categoría.
    */
   async createCategorizedEntry(
     user: AuthUser,
-    entry: CategorizedCashEntry,
+    entry: CategorizedCashMovement,
     meta: RequestMeta,
   ): Promise<CashMovementRow> {
     return this.registrar(
       user,
       {
         type: "in",
-        reason: "other",
+        reason: entry.reason,
         amount: entry.amount,
         note: entry.note,
         categoryId: entry.category.id,
+      },
+      meta,
+    );
+  }
+
+  /**
+   * F10-CASHCAT-01 — un RETIRO cuyo motivo es una categoría del catálogo de
+   * Gastos (clase «retiro de efectivo»): un traslado, como «A la caja fuerte».
+   * Lo pide `POST /expenses/cashbox/withdrawals`, hermano de
+   * `createCategorizedEntry`: el mismo `registrar` que el retiro de `POST
+   * /pos/session/movements`, así que las protecciones son las mismas y en el
+   * mismo orden (turno abierto, código del negocio, «no debajo de cero»).
+   * Nunca es un gasto: baja el esperado y no toca la utilidad.
+   */
+  async createCategorizedWithdrawal(
+    user: AuthUser,
+    withdrawal: CategorizedCashWithdrawal,
+    meta: RequestMeta,
+  ): Promise<CashMovementRow> {
+    return this.registrar(
+      user,
+      {
+        type: "out",
+        reason: withdrawal.reason,
+        amount: withdrawal.amount,
+        note: withdrawal.note,
+        code: withdrawal.code,
+        categoryId: withdrawal.category.id,
       },
       meta,
     );

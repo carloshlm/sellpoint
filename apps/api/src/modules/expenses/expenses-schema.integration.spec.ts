@@ -1,4 +1,6 @@
 import { randomUUID } from "node:crypto";
+import * as fs from "node:fs";
+import * as path from "node:path";
 import { ConfigService } from "@nestjs/config";
 import type { Env } from "../../config/env.schema";
 import { Prisma } from "../../generated/prisma/client";
@@ -136,11 +138,15 @@ describe("modelo de datos de Gastos (F9-EXP-02/04)", () => {
   });
 
   /**
-   * F10-CASHREASON-01 — la clase (`kind`) y la marca «Se puede pagar desde la
-   * caja» (`cashbox_enabled`). Lo que ya existía queda de gasto y sin marcar,
-   * sin backfill; una de entrada siempre es de la caja, porque es su único uso.
+   * F10-CASHREASON-01 — la clase (`kind`) y la marca «Desde la caja»
+   * (`cashbox_enabled`). Lo que ya existía queda de gasto y sin marcar.
+   *
+   * F10-CASHCAT-01 — la tercera clase, `cash_out` (de retiro de efectivo); la
+   * marca se pone y se quita en las tres (se borró
+   * `expense_categories_cash_in_cashbox_check`), y el motivo fijo que guarda
+   * el movimiento (`cash_reason`) solo va con la clase que lo admite.
    */
-  describe("la clase y la marca de la categoría (F10-CASHREASON-01)", () => {
+  describe("la clase y la marca de la categoría (F10-CASHREASON-01, F10-CASHCAT-01)", () => {
     const categoria = (data: Record<string, unknown>) =>
       prisma.withTenantContext(tenantA, (tx) =>
         tx.expenseCategory.create({
@@ -159,30 +165,69 @@ describe("modelo de datos de Gastos (F9-EXP-02/04)", () => {
       });
     });
 
-    it("una clase fuera de la lista rebota en el CHECK", async () => {
+    it("una clase fuera de la lista rebota en el CHECK; las tres de la lista entran", async () => {
       await expect(categoria({ kind: "income" })).rejects.toThrow(/expense_categories_kind_check/);
       await expect(categoria({ kind: "cash_in", cashboxEnabled: true })).resolves.toMatchObject({
         kind: "cash_in",
       });
+      await expect(categoria({ kind: "cash_out", cashboxEnabled: true })).resolves.toMatchObject({
+        kind: "cash_out",
+      });
     });
 
-    it("una de entrada sin la marca de la caja rebota, al crearla y al desmarcarla", async () => {
-      await expect(categoria({ kind: "cash_in" })).rejects.toThrow(
-        /expense_categories_cash_in_cashbox_check/,
-      );
-      const entrada = await categoria({ kind: "cash_in", cashboxEnabled: true });
-      await expect(
-        prisma.withTenantContext(tenantA, (tx) =>
-          tx.expenseCategory.update({ where: { id: entrada.id }, data: { cashboxEnabled: false } }),
-        ),
-      ).rejects.toThrow(/expense_categories_cash_in_cashbox_check/);
-      // Una de gasto sí se marca y se desmarca.
-      const gasto = await categoria({ cashboxEnabled: true });
-      await expect(
-        prisma.withTenantContext(tenantA, (tx) =>
-          tx.expenseCategory.update({ where: { id: gasto.id }, data: { cashboxEnabled: false } }),
-        ),
-      ).resolves.toMatchObject({ cashboxEnabled: false });
+    it.each(["expense", "cash_in", "cash_out"])(
+      "una de clase %s nace sin la marca de la caja si no se dice, y se marca y se desmarca",
+      async (kind) => {
+        const creada = await categoria({ kind });
+        expect(creada).toMatchObject({ kind, cashboxEnabled: false });
+        const cambiar = (cashboxEnabled: boolean) =>
+          prisma.withTenantContext(tenantA, (tx) =>
+            tx.expenseCategory.update({ where: { id: creada.id }, data: { cashboxEnabled } }),
+          );
+        await expect(cambiar(true)).resolves.toMatchObject({ cashboxEnabled: true });
+        await expect(cambiar(false)).resolves.toMatchObject({ cashboxEnabled: false });
+      },
+    );
+
+    it("el CHECK de «una de entrada siempre es de la caja» ya no existe", async () => {
+      const filas = await prisma.$queryRaw<{ conname: string }[]>`
+        SELECT conname FROM pg_constraint
+         WHERE conrelid = 'expense_categories'::regclass
+           AND conname = 'expense_categories_cash_in_cashbox_check'`;
+      expect(filas).toEqual([]);
+    });
+
+    it.each([
+      ["cash_in", "change_fund"],
+      ["cash_in", "safe"],
+      ["cash_in", "owner"],
+      ["cash_in", "other"],
+      ["cash_out", "safe"],
+      ["cash_out", "bank_deposit"],
+      ["cash_out", "owner"],
+      ["cash_out", "other"],
+    ] as const)("una de clase %s con motivo fijo %s entra", async (kind, cashReason) => {
+      await expect(categoria({ kind, cashReason })).resolves.toMatchObject({ kind, cashReason });
+    });
+
+    it.each([
+      ["cash_in", "bank_deposit"],
+      ["cash_out", "change_fund"],
+      ["expense", "other"],
+      ["expense", "safe"],
+    ] as const)(
+      "una de clase %s con motivo fijo %s rebota en el CHECK",
+      async (kind, cashReason) => {
+        await expect(categoria({ kind, cashReason })).rejects.toThrow(
+          /expense_categories_cash_reason_check/,
+        );
+      },
+    );
+
+    it("sin motivo fijo, cualquier clase entra: una propia no lo lleva", async () => {
+      for (const kind of ["expense", "cash_in", "cash_out"]) {
+        await expect(categoria({ kind })).resolves.toMatchObject({ kind, cashReason: null });
+      }
     });
 
     it("la RLS no cambia: sigue ENABLE y FORCE, y A no ve las de entrada de B", async () => {
@@ -206,6 +251,156 @@ describe("modelo de datos de Gastos (F9-EXP-02/04)", () => {
         SELECT relrowsecurity AS rls, relforcerowsecurity AS forced
           FROM pg_class WHERE relname = 'expense_categories'`;
       expect(rls).toEqual({ rls: true, forced: true });
+    });
+  });
+
+  /**
+   * F10-CASHCAT-01 — el backfill de la migración `f10_cashcat_cash_out_and_seed`
+   * se corre OTRA VEZ, acotado a dos negocios nuevos, para fijar lo que hace con
+   * los datos que encuentra: siembra los ocho en el idioma del dueño (el primer
+   * usuario), activos, con «Desde la caja», con su motivo fijo y sin autor; no
+   * duplica un código que el negocio ya usa ni un nombre que ya tiene en la
+   * MISMA clase (sin importar mayúsculas ni espacios); no toca lo que existe; y
+   * correrlo dos veces no cambia nada.
+   */
+  describe("el backfill de los motivos de efectivo (F10-CASHCAT-01)", () => {
+    const MIGRACION = path.join(
+      __dirname,
+      "..",
+      "..",
+      "..",
+      "prisma",
+      "migrations",
+      "20261129140000_f10_cashcat_cash_out_and_seed",
+      "migration.sql",
+    );
+
+    /**
+     * El INSERT del backfill tal cual, acotado a UN negocio y corrido en su
+     * contexto: la conexión de la app tiene RLS (la migración corre con el
+     * usuario administrador, que no la tiene). Devuelve las filas insertadas.
+     */
+    async function correrBackfill(tenantId: string): Promise<number> {
+      const sql = fs.readFileSync(MIGRACION, "utf8");
+      const insert = sql.slice(sql.indexOf('INSERT INTO "expense_categories"'));
+      expect(insert.split("WHERE NOT EXISTS (")).toHaveLength(2);
+      const acotado = insert.replace(
+        "WHERE NOT EXISTS (",
+        `WHERE t.id = '${tenantId}'::uuid AND NOT EXISTS (`,
+      );
+      return prisma.withTenantContext(tenantId, (tx) => tx.$executeRawUnsafe(acotado));
+    }
+
+    const deEfectivo = (tenantId: string) =>
+      prisma.withTenantContext(tenantId, (tx) =>
+        tx.expenseCategory.findMany({
+          where: { tenantId, kind: { in: ["cash_in", "cash_out"] } },
+          orderBy: [{ kind: "asc" }, { sortOrder: "asc" }, { code: "asc" }],
+        }),
+      );
+
+    let enEspanol: string;
+    let enIngles: string;
+    let fondoPropio: string;
+
+    beforeAll(async () => {
+      const negocio = async (nombre: string, locales: ("es" | "en")[]) => {
+        const tenantId = (await prisma.tenant.create({ data: { name: `${nombre} ${stamp}` } })).id;
+        await prisma.withTenantContext(tenantId, async (tx) => {
+          for (const [i, locale] of locales.entries()) {
+            await tx.user.create({
+              data: {
+                tenantId,
+                email: `cashcat-${stamp}-${randomUUID().slice(0, 8)}@example.com`,
+                firstName: "Ana",
+                lastName: "Pérez",
+                locale,
+                createdAt: new Date(Date.UTC(2026, 0, 1 + i)),
+              },
+            });
+          }
+        });
+        return tenantId;
+      };
+      enEspanol = await negocio("CashCat ES", ["es", "en"]);
+      enIngles = await negocio("CashCat EN", ["en", "es"]);
+      await prisma.withTenantContext(enEspanol, async (tx) => {
+        // Una entrada propia con el nombre de un motivo sembrado: no se duplica.
+        fondoPropio = (
+          await tx.expenseCategory.create({
+            data: {
+              tenantId: enEspanol,
+              code: "fondo_inicial",
+              name: "  fondo para CAMBIO ",
+              kind: "cash_in",
+              cashboxEnabled: true,
+            },
+          })
+        ).id;
+        // Un «Otro» de GASTO no le quita el suyo a las clases de efectivo.
+        await tx.expenseCategory.create({
+          data: { tenantId: enEspanol, code: "otro", name: "Otro" },
+        });
+        // Un código sembrado que el negocio ya usa: se salta, y lo suyo no se toca.
+        await tx.expenseCategory.create({
+          data: { tenantId: enEspanol, code: "cash_out_owner", name: "Lo del dueño" },
+        });
+      });
+      expect(await correrBackfill(enEspanol)).toBe(6);
+      expect(await correrBackfill(enIngles)).toBe(8);
+    });
+
+    it("en español: siembra lo que falta, activo, de la caja, con su motivo y sin autor", async () => {
+      const filas = await deEfectivo(enEspanol);
+      const sembradas = filas.filter((f) => f.code.startsWith("cash_"));
+      expect(sembradas.map((f) => [f.code, f.kind, f.cashReason, f.name, f.sortOrder])).toEqual([
+        ["cash_in_safe", "cash_in", "safe", "De la caja fuerte", 10],
+        ["cash_in_owner", "cash_in", "owner", "Aportación del dueño", 20],
+        ["cash_in_other", "cash_in", "other", "Otro", 30],
+        ["cash_out_safe", "cash_out", "safe", "A la caja fuerte", 0],
+        ["cash_out_bank_deposit", "cash_out", "bank_deposit", "Depósito al banco", 10],
+        ["cash_out_other", "cash_out", "other", "Otro", 30],
+      ]);
+      for (const fila of sembradas) {
+        expect(fila).toMatchObject({ isActive: true, cashboxEnabled: true, createdBy: null });
+      }
+    });
+
+    it("no toca lo que ya existía: ni la entrada propia ni el código que el negocio ya usaba", async () => {
+      const propias = await prisma.withTenantContext(enEspanol, (tx) =>
+        tx.expenseCategory.findMany({
+          where: { tenantId: enEspanol, code: { in: ["fondo_inicial", "cash_out_owner", "otro"] } },
+          orderBy: { code: "asc" },
+        }),
+      );
+      expect(propias.map((f) => [f.code, f.kind, f.name, f.cashReason, f.cashboxEnabled])).toEqual([
+        ["cash_out_owner", "expense", "Lo del dueño", null, false],
+        ["fondo_inicial", "cash_in", "  fondo para CAMBIO ", null, true],
+        ["otro", "expense", "Otro", null, false],
+      ]);
+      expect(propias.find((f) => f.code === "fondo_inicial")?.id).toBe(fondoPropio);
+    });
+
+    it("en inglés si el PRIMER usuario es de inglés, aunque después llegue uno en español", async () => {
+      const filas = await deEfectivo(enIngles);
+      expect(filas.map((f) => [f.code, f.name])).toEqual([
+        ["cash_in_change_fund", "Change for the drawer"],
+        ["cash_in_safe", "From the safe"],
+        ["cash_in_owner", "Owner contribution"],
+        ["cash_in_other", "Other"],
+        ["cash_out_safe", "To the safe"],
+        ["cash_out_bank_deposit", "Bank deposit"],
+        ["cash_out_owner", "Owner withdrawal"],
+        ["cash_out_other", "Other"],
+      ]);
+    });
+
+    it("correrlo otra vez no agrega ni cambia nada", async () => {
+      const antes = [...(await deEfectivo(enEspanol)), ...(await deEfectivo(enIngles))];
+      expect(await correrBackfill(enEspanol)).toBe(0);
+      expect(await correrBackfill(enIngles)).toBe(0);
+      const despues = [...(await deEfectivo(enEspanol)), ...(await deEfectivo(enIngles))];
+      expect(despues).toEqual(antes);
     });
   });
 

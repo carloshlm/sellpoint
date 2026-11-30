@@ -22,10 +22,12 @@ import {
   type CancelCashboxPaymentDto,
   type CreateCashboxEntryDto,
   type CreateCashboxPaymentDto,
+  type CreateCashboxWithdrawalDto,
   cancelCashboxPaymentSchema,
   cashboxIdempotencyKeySchema,
   createCashboxEntrySchema,
   createCashboxPaymentSchema,
+  createCashboxWithdrawalSchema,
 } from "./dto/expense-cashbox.dto";
 import { type CashboxCategories, ExpenseCategoriesService } from "./expense-categories.service";
 import { ExpensesService } from "./expenses.service";
@@ -58,7 +60,10 @@ export class ExpensesCashboxController {
     private readonly categories: ExpenseCategoriesService,
   ) {}
 
-  /** Las categorías del diálogo de efectivo: las de gasto marcadas y las de entrada, activas. */
+  /**
+   * Las categorías del diálogo de efectivo: activas y con «Desde la caja», de
+   * gasto (pagos), de entrada y (F10-CASHCAT-01) de retiro.
+   */
   @Get("categories")
   @RequirePermissions("pos:sell")
   listCategories(@CurrentUser() user: AuthUser): Promise<CashboxCategories> {
@@ -99,6 +104,23 @@ export class ExpensesCashboxController {
     @Req() request: Request,
   ): Promise<CashMovementRow> {
     return this.expenses.createEntryFromCashbox(user, dto, metaFrom(request));
+  }
+
+  /**
+   * F10-CASHCAT-01 — un retiro del cajón con motivo del catálogo (una
+   * categoría de retiro de efectivo): un traslado, nunca un gasto. Responde el
+   * movimiento con su categoría (201). Pide el código del negocio, como
+   * cualquier retiro.
+   */
+  @Post("withdrawals")
+  @RequirePermissions("pos:sell")
+  createWithdrawal(
+    @Body(new ZodValidationPipe(createCashboxWithdrawalSchema, "expenses.invalid_body"))
+    dto: CreateCashboxWithdrawalDto,
+    @CurrentUser() user: AuthUser,
+    @Req() request: Request,
+  ): Promise<CashMovementRow> {
+    return this.expenses.createWithdrawalFromCashbox(user, dto, metaFrom(request));
   }
 
   /**

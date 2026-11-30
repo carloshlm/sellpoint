@@ -8,7 +8,9 @@ import { z } from "zod";
  *
  * F10-CASHREASON-01 — la clase (`kind`) va SOLO al crear: el esquema de la
  * edición es `.strict()` y no la conoce, así que un PATCH con `kind` es 400.
- * La marca «Se puede pagar desde la caja» (`cashboxEnabled`) va en los dos.
+ * La marca «Desde la caja» (`cashboxEnabled`) va en los dos, en las tres
+ * clases (F10-CASHCAT-01). El motivo fijo de una sembrada (`cash_reason`) no
+ * va en ninguno: solo lo ponen la siembra y el backfill.
  */
 const codigo = z
   .string()
@@ -38,7 +40,7 @@ export const createExpenseCategorySchema = z
     sortOrder: z.number().int().min(0).max(100_000).optional(),
     /** Sin ella, de gasto: lo de siempre. */
     kind: z.enum(EXPENSE_CATEGORY_KINDS).optional(),
-    /** Sin ella, sin marcar. Una de entrada queda marcada siempre (el service). */
+    /** Sin ella, sin marcar una de gasto y marcada una de entrada o de retiro (el service). */
     cashboxEnabled: z.boolean().optional(),
   })
   .strict();

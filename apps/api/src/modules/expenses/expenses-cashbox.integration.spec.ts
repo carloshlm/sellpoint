@@ -390,7 +390,7 @@ describe("Pagar desde la caja (F10-CASHREASON-04)", () => {
     expect(await esperado(cajero)).toBe("80");
   });
 
-  it("las categorías de la caja: los pagos son de gasto, activas y marcadas; las entradas, de entrada y activas", async () => {
+  it("las categorías de la caja: de cada clase, solo las activas y con «Desde la caja» (F10-CASHCAT-01)", async () => {
     const negocio = await negocioNuevo();
     await prisma.withTenantContext(negocio.tenantId, async (tx) => {
       await tx.expenseCategory.create({
@@ -415,6 +415,20 @@ describe("Pagar desde la caja (F10-CASHREASON-04)", () => {
           isActive: false,
         },
       });
+      // F10-CASHCAT-01: una de entrada sin la marca ya no llega a la caja, y
+      // las de retiro van en su propia lista.
+      await tx.expenseCategory.create({
+        data: { tenantId: negocio.tenantId, code: "socio", name: "Socio", kind: "cash_in" },
+      });
+      await tx.expenseCategory.create({
+        data: {
+          tenantId: negocio.tenantId,
+          code: "tanda",
+          name: "Pago de la tanda",
+          kind: "cash_out",
+          cashboxEnabled: true,
+        },
+      });
     });
     const cajero = await cajeroSinTurno(negocio);
 
@@ -424,7 +438,10 @@ describe("Pagar desde la caja (F10-CASHREASON-04)", () => {
     // y «Agua de garrafón» (orden 5) al final aunque por nombre iría primero.
     expect(lista.payments.map((c) => c.name)).toEqual(["Gas", "Hielo", "Agua de garrafón"]);
     expect(lista.entries.map((c) => c.name)).toEqual(["Abono de un cliente"]);
-    expect(Object.keys(lista.payments[0] ?? {})).toEqual(["id", "code", "name"]);
+    expect(lista.withdrawals.map((c) => [c.name, c.needsNote])).toEqual([
+      ["Pago de la tanda", false],
+    ]);
+    expect(Object.keys(lista.payments[0] ?? {})).toEqual(["id", "code", "name", "needsNote"]);
   });
 
   /**

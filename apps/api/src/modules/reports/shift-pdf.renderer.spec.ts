@@ -381,6 +381,37 @@ describe("el PDF del cierre de turno", () => {
     });
 
     /**
+     * F10-CASHCAT-01 — cualquier movimiento con categoría dice su nombre: un
+     * retiro también, con el motivo fijo que sea. Sin categoría, la etiqueta
+     * del motivo, como siempre.
+     */
+    it("un retiro con categoría dice su nombre en lugar de su motivo fijo (F10-CASHCAT-01)", () => {
+      const retiro = {
+        createdAt: new Date("2026-10-30T23:45:00.000Z"),
+        type: "out" as const,
+        amount: "300",
+        createdBy: "Luis Caja",
+        note: null,
+        status: "active",
+        authorized: true,
+      };
+      const definicion = buildShiftCloseDefinition(
+        {
+          ...conMovimientos,
+          movements: [
+            { ...retiro, reason: "bank_deposit", category: "Depósito en Banorte" },
+            { ...retiro, reason: "safe", category: null },
+          ],
+        },
+        t,
+      );
+      const lista = JSON.stringify(definicion.content).split("Entradas y retiros de efectivo")[1];
+      expect(lista).toContain('"text":"Depósito en Banorte"');
+      expect(lista).not.toContain('"text":"Depósito al banco"');
+      expect(lista).toContain('"text":"A la caja fuerte"');
+    });
+
+    /**
      * F10-CASHREASON-09 — las etiquetas son por tipo: la caja fuerte y el dueño
      * dicen lo contrario en una entrada («De la caja fuerte», «Aportación del
      * dueño») que en un retiro, que no cambia.

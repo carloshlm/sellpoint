@@ -511,6 +511,61 @@ describe("Gastos (F9-EXP)", () => {
       expect(filas.find((f) => f.code === "rent")).toMatchObject({ name: "Renta", sortOrder: 0 });
     });
 
+    /**
+     * F10-CASHCAT-01 — el negocio también nace con los ocho motivos fijos de
+     * la caja, como categorías de entrada y de retiro: activos, con «Desde la
+     * caja» y en su idioma. La lista de gasto no los ve.
+     */
+    it("el negocio nace con los 8 motivos de efectivo: 4 de entrada y 4 de retiro, activos y de la caja", async () => {
+      type Fila = {
+        code: string;
+        name: string;
+        kind: string;
+        isActive: boolean;
+        cashboxEnabled: boolean;
+      };
+      const deClase = async (kind: string) =>
+        (
+          (await api(negocio.token).get(`/expenses/categories?kind=${kind}`).expect(200)).body as {
+            rows: Fila[];
+          }
+        ).rows.filter((f) => f.code.startsWith("cash_"));
+      const entradas = await deClase("cash_in");
+      expect(entradas.map((f) => [f.code, f.name])).toEqual([
+        ["cash_in_owner", "Aportación del dueño"],
+        ["cash_in_safe", "De la caja fuerte"],
+        ["cash_in_change_fund", "Fondo para cambio"],
+        ["cash_in_other", "Otro"],
+      ]);
+      const retiros = await deClase("cash_out");
+      expect(retiros.map((f) => [f.code, f.name])).toEqual([
+        ["cash_out_safe", "A la caja fuerte"],
+        ["cash_out_bank_deposit", "Depósito al banco"],
+        ["cash_out_other", "Otro"],
+        ["cash_out_owner", "Retiro del dueño"],
+      ]);
+      for (const fila of [...entradas, ...retiros]) {
+        expect(fila).toMatchObject({ isActive: true, cashboxEnabled: true });
+      }
+      expect(entradas.every((f) => f.kind === "cash_in")).toBe(true);
+      expect(retiros.every((f) => f.kind === "cash_out")).toBe(true);
+      const deGasto = (
+        (await api(negocio.token).get("/expenses/categories").expect(200)).body as { rows: Fila[] }
+      ).rows;
+      expect(deGasto.some((f) => f.code.startsWith("cash_"))).toBe(false);
+    });
+
+    it("un negocio en inglés recibe los motivos de efectivo en inglés", async () => {
+      const enIngles = await registerTenant(app, "exp-cashcat-en", { locale: "en" });
+      const res = await api(enIngles.token).get("/expenses/categories?kind=cash_out").expect(200);
+      expect((res.body as { rows: { name: string }[] }).rows.map((f) => f.name)).toEqual([
+        "Bank deposit",
+        "Other",
+        "Owner withdrawal",
+        "To the safe",
+      ]);
+    });
+
     it("Viewer lee y recibe 403 al crear; el Admin crea con código derivado del nombre", async () => {
       await api(viewerToken).get("/expenses/categories").expect(200);
       await api(viewerToken).post("/expenses/categories", { name: "Mensajería" }).expect(403);
@@ -560,9 +615,10 @@ describe("Gastos (F9-EXP)", () => {
     });
 
     /**
-     * F10-CASHREASON-01 — dos clases en un solo catálogo. Sin `kind`, la lista
-     * y todo lo de Gastos siguen viendo solo las de gasto; la clase se elige al
-     * crear y no cambia; una de entrada siempre lleva la marca de la caja.
+     * F10-CASHREASON-01 — clases en un solo catálogo. Sin `kind`, la lista y
+     * todo lo de Gastos siguen viendo solo las de gasto; la clase se elige al
+     * crear y no cambia. F10-CASHCAT-01: una de entrada nace con «Desde la
+     * caja» y se puede desmarcar.
      */
     it("las de entrada de efectivo viven aparte: se listan con ?kind=cash_in y no sirven para un gasto", async () => {
       type Fila = { id: string; kind: string; cashboxEnabled: boolean };
@@ -580,17 +636,31 @@ describe("Gastos (F9-EXP)", () => {
       const deEntrada = await api(negocio.token)
         .get("/expenses/categories?kind=cash_in")
         .expect(200);
-      expect((deEntrada.body as { rows: Fila[] }).rows.map((f) => f.id)).toEqual([abono.id]);
+      const filasEntrada = (deEntrada.body as { rows: Fila[] }).rows;
+      expect(filasEntrada.some((f) => f.id === abono.id)).toBe(true);
+      expect(filasEntrada.every((f) => f.kind === "cash_in")).toBe(true);
       await api(negocio.token).get("/expenses/categories?kind=income").expect(400);
 
-      // La clase no cambia, y una de entrada no se desmarca.
+      // La clase no cambia; la marca de una de entrada se quita y se pone.
       await api(negocio.token)
         .patch(`/expenses/categories/${abono.id}`, { kind: "expense" })
         .expect(400);
       const desmarcar = await api(negocio.token)
         .patch(`/expenses/categories/${abono.id}`, { cashboxEnabled: false })
-        .expect(422);
-      expect((desmarcar.body as { message: string }).message).toContain("siempre");
+        .expect(200);
+      expect(desmarcar.body).toMatchObject({ kind: "cash_in", cashboxEnabled: false });
+      const remarcar = await api(negocio.token)
+        .patch(`/expenses/categories/${abono.id}`, { cashboxEnabled: true })
+        .expect(200);
+      expect(remarcar.body).toMatchObject({ kind: "cash_in", cashboxEnabled: true });
+      const sinMarca = await api(negocio.token)
+        .post("/expenses/categories", {
+          name: "Préstamo de un socio",
+          kind: "cash_in",
+          cashboxEnabled: false,
+        })
+        .expect(201);
+      expect(sinMarca.body).toMatchObject({ kind: "cash_in", cashboxEnabled: false });
 
       // Una de gasto se marca y se desmarca.
       const hielo = await api(negocio.token)
@@ -611,7 +681,63 @@ describe("Gastos (F9-EXP)", () => {
           amount: 50,
         })
         .expect(422);
-      expect((gasto.body as { message: string }).message).toContain("entradas de efectivo");
+      expect((gasto.body as { message: string }).message).toContain("de efectivo, no de gastos");
+    });
+
+    /**
+     * F10-CASHCAT-01 — la tercera clase: de retiro de efectivo (un traslado,
+     * no un gasto). Nace con «Desde la caja», se desmarca, vive en su propia
+     * lista y un gasto no la puede usar.
+     */
+    it("las de retiro de efectivo: se crean con kind=cash_out, nacen de la caja y no sirven para un gasto", async () => {
+      type Fila = { id: string; kind: string; cashboxEnabled: boolean };
+      const tanda = (
+        await api(negocio.token)
+          .post("/expenses/categories", { name: "Pago de la tanda", kind: "cash_out" })
+          .expect(201)
+      ).body as Fila;
+      expect(tanda).toMatchObject({ kind: "cash_out", cashboxEnabled: true });
+      const sinMarca = await api(negocio.token)
+        .post("/expenses/categories", {
+          name: "Propina del mesero",
+          kind: "cash_out",
+          cashboxEnabled: false,
+        })
+        .expect(201);
+      expect(sinMarca.body).toMatchObject({ kind: "cash_out", cashboxEnabled: false });
+
+      const desmarcada = await api(negocio.token)
+        .patch(`/expenses/categories/${tanda.id}`, { cashboxEnabled: false })
+        .expect(200);
+      expect(desmarcada.body).toMatchObject({ kind: "cash_out", cashboxEnabled: false });
+      await api(negocio.token)
+        .patch(`/expenses/categories/${tanda.id}`, { kind: "cash_in" })
+        .expect(400);
+
+      const deRetiro = (
+        (await api(negocio.token).get("/expenses/categories?kind=cash_out").expect(200)).body as {
+          rows: Fila[];
+        }
+      ).rows;
+      expect(deRetiro.some((f) => f.id === tanda.id)).toBe(true);
+      expect(deRetiro.every((f) => f.kind === "cash_out")).toBe(true);
+      const deGasto = (
+        (await api(negocio.token).get("/expenses/categories").expect(200)).body as { rows: Fila[] }
+      ).rows;
+      expect(deGasto.some((f) => f.id === tanda.id)).toBe(false);
+
+      const gasto = await api(negocio.token)
+        .post("/expenses", {
+          expenseDate: "2026-09-10",
+          categoryId: tanda.id,
+          description: "No es un gasto",
+          amount: 50,
+        })
+        .expect(422);
+      expect((gasto.body as { code: string }).code).toBe("expenses.category_wrong_kind");
+      expect((gasto.body as { message: string }).message).toBe(
+        "Esa categoría es de entradas o de retiros de efectivo, no de gastos. Elige una categoría de gasto.",
+      );
     });
   });
 });

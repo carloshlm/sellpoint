@@ -1,4 +1,4 @@
-import { ConflictException, UnprocessableEntityException } from "@nestjs/common";
+import { ConflictException } from "@nestjs/common";
 import { Prisma } from "../../generated/prisma/client";
 import {
   categoryCodeFromName,
@@ -147,20 +147,23 @@ describe("ExpenseCategoriesService (F9-EXP-03)", () => {
       });
     });
 
-    it("la de entrada nace marcada aunque se mande sin marca o desmarcada", async () => {
-      const sinDecir = await service.create(
-        USER,
-        { name: "Abono de un cliente", kind: "cash_in" },
-        META,
-      );
-      expect(sinDecir).toMatchObject({ kind: "cash_in", cashboxEnabled: true });
-      const desmarcada = await service.create(
-        USER,
-        { name: "Préstamo", kind: "cash_in", cashboxEnabled: false },
-        META,
-      );
-      expect(desmarcada).toMatchObject({ kind: "cash_in", cashboxEnabled: true });
-    });
+    it.each(["cash_in", "cash_out"] as const)(
+      "la de clase %s nace marcada si no se dice, y desmarcada si así se manda (F10-CASHCAT-01)",
+      async (kind) => {
+        const sinDecir = await service.create(USER, { name: "Abono de un cliente", kind }, META);
+        expect(sinDecir).toMatchObject({ kind, cashboxEnabled: true });
+        const desmarcada = await service.create(
+          USER,
+          { name: "Préstamo", kind, cashboxEnabled: false },
+          META,
+        );
+        expect(desmarcada).toMatchObject({ kind, cashboxEnabled: false });
+        expect(tx.expenseCategory.create.mock.calls[1][0].data).toMatchObject({
+          kind,
+          cashboxEnabled: false,
+        });
+      },
+    );
 
     it("la lista filtra por clase, y sin decirla son las de gasto, como siempre", async () => {
       await service.list(USER, { kind: "cash_in", page: 1, pageSize: 50 });
@@ -196,18 +199,25 @@ describe("ExpenseCategoriesService (F9-EXP-03)", () => {
       });
     });
 
-    it("desmarcar una de entrada es 422 y no escribe nada", async () => {
-      tx.expenseCategory.findFirst.mockResolvedValue(
-        fila({ kind: "cash_in", cashboxEnabled: true }),
-      );
-      await expect(
-        service.update(USER, "c-1", { cashboxEnabled: false }, META),
-      ).rejects.toMatchObject({
-        constructor: UnprocessableEntityException,
-        response: { message: "expenses.category_cash_in_always_cashbox" },
-      });
-      expect(tx.expenseCategory.update).not.toHaveBeenCalled();
-      expect(audit.record).not.toHaveBeenCalled();
-    });
+    it.each(["cash_in", "cash_out"] as const)(
+      "una de clase %s se desmarca y queda en la bitácora (F10-CASHCAT-01)",
+      async (kind) => {
+        tx.expenseCategory.findFirst.mockResolvedValue(fila({ kind, cashboxEnabled: true }));
+        tx.expenseCategory.update.mockImplementation(({ data }) =>
+          Promise.resolve(fila({ kind, ...data })),
+        );
+        await expect(
+          service.update(USER, "c-1", { cashboxEnabled: false }, META),
+        ).resolves.toMatchObject({ kind, cashboxEnabled: false });
+        expect(tx.expenseCategory.update.mock.calls[0][0].data).toEqual({
+          cashboxEnabled: false,
+          updater: { connect: { id: "u-1" } },
+        });
+        expect(audit.record.mock.calls[0][1]).toMatchObject({
+          before: { cashboxEnabled: true },
+          after: { cashboxEnabled: false },
+        });
+      },
+    );
   });
 });

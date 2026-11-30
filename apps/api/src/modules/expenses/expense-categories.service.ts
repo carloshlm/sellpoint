@@ -1,9 +1,4 @@
-import {
-  ConflictException,
-  Injectable,
-  NotFoundException,
-  UnprocessableEntityException,
-} from "@nestjs/common";
+import { ConflictException, Injectable, NotFoundException } from "@nestjs/common";
 import type { ExpenseCategoryKind } from "@sellpoint/shared";
 import { Prisma } from "../../generated/prisma/client";
 import { PrismaService } from "../../infrastructure/prisma/prisma.service";
@@ -25,9 +20,12 @@ export interface ExpenseCategorySummary {
   sortOrder: number;
   createdAt: string;
   updatedAt: string;
-  /** F10-CASHREASON-01: de gasto o de entrada de efectivo. Al final: un web anterior la ignora. */
+  /**
+   * F10-CASHREASON-01: de gasto, de entrada o (F10-CASHCAT-01) de retiro de
+   * efectivo. Al final: un web anterior la ignora.
+   */
   kind: ExpenseCategoryKind;
-  /** F10-CASHREASON-01: «Se puede pagar desde la caja». Una de entrada, siempre `true`. */
+  /** F10-CASHREASON-01: «Desde la caja». F10-CASHCAT-01: en las tres clases se pone y se quita. */
   cashboxEnabled: boolean;
 }
 
@@ -36,14 +34,21 @@ export interface CashboxCategory {
   id: string;
   code: string;
   name: string;
+  /**
+   * F10-CASHCAT-01 — si el movimiento pide nota: el «Otro» sembrado
+   * (`cash_reason = 'other'`), como el «Otro» de la lista fija. Una propia no.
+   */
+  needsNote: boolean;
 }
 
-/** `GET /expenses/cashbox/categories`: con qué se paga y con qué se registra una entrada. */
+/** `GET /expenses/cashbox/categories`: con qué se paga, con qué entra y con qué sale el efectivo. */
 export interface CashboxCategories {
-  /** De gasto, activas y con «Se puede pagar desde la caja». */
+  /** De gasto, activas y con «Desde la caja». */
   payments: CashboxCategory[];
-  /** De entrada de efectivo y activas (todas son de la caja). */
+  /** De entrada de efectivo, activas y con «Desde la caja». */
   entries: CashboxCategory[];
+  /** F10-CASHCAT-01 — de retiro de efectivo, activas y con «Desde la caja». */
+  withdrawals: CashboxCategory[];
 }
 
 type CategoryRow = {
@@ -68,10 +73,12 @@ type CategoryRow = {
  * `expenses.category_in_use`: se desactiva, y desactivada desaparece del
  * selector sin perder el historial que la nombra.
  *
- * F10-CASHREASON-01 — dos clases en la misma tabla: de gasto (`expense`) y de
- * entrada de efectivo (`cash_in`). La lista es de UNA clase (de gasto si no
- * se dice), la clase se elige al crear y no cambia, y una de entrada siempre
- * lleva la marca de la caja: es su único uso.
+ * F10-CASHREASON-01 y F10-CASHCAT-01 — tres clases en la misma tabla: de
+ * gasto (`expense`), de entrada (`cash_in`) y de retiro de efectivo
+ * (`cash_out`). La lista es de UNA clase (de gasto si no se dice) y la clase
+ * se elige al crear y no cambia. «Desde la caja» decide, en las tres, lo que
+ * ve el cajero: una de gasto nace sin la marca y una de entrada o de retiro,
+ * con ella (su uso es la caja), y en las tres se pone y se quita.
  */
 @Injectable()
 export class ExpenseCategoriesService {
@@ -117,23 +124,37 @@ export class ExpenseCategoriesService {
 
   /**
    * F10-CASHREASON-04 — lo que ve el cajero en su diálogo de efectivo, en UNA
-   * consulta: las de gasto que el dueño marcó y las de entrada, solo activas,
-   * por `sort_order` y luego nombre (el dueño acomoda las que más se usan).
+   * consulta: solo lo activo y con «Desde la caja» (F10-CASHCAT-01: también en
+   * las de entrada, que antes no miraban la marca), por `sort_order` y luego
+   * nombre (el dueño acomoda las que más se usan).
+   *
+   * F10-CASHCAT-01 — en cada lista, el «Otro» sembrado va al FINAL, como en la
+   * lista fija: es lo que queda cuando ningún otro motivo sirve.
    */
   async forCashbox(user: AuthUser): Promise<CashboxCategories> {
     return this.prisma.withTenantContext(user.tenantId, async (tx) => {
       const filas = await tx.expenseCategory.findMany({
-        where: {
-          tenantId: user.tenantId,
-          isActive: true,
-          OR: [{ kind: "expense", cashboxEnabled: true }, { kind: "cash_in" }],
-        },
+        where: { tenantId: user.tenantId, isActive: true, cashboxEnabled: true },
         orderBy: [{ sortOrder: "asc" }, { name: "asc" }, { id: "asc" }],
-        select: { id: true, code: true, name: true, kind: true },
+        select: { id: true, code: true, name: true, kind: true, cashReason: true },
       });
-      const deClase = (kind: string): CashboxCategory[] =>
-        filas.filter((f) => f.kind === kind).map(({ id, code, name }) => ({ id, code, name }));
-      return { payments: deClase("expense"), entries: deClase("cash_in") };
+      const deClase = (kind: ExpenseCategoryKind): CashboxCategory[] => {
+        const deEsta = filas.filter((f) => f.kind === kind);
+        return [
+          ...deEsta.filter((f) => f.cashReason !== "other"),
+          ...deEsta.filter((f) => f.cashReason === "other"),
+        ].map(({ id, code, name, cashReason }) => ({
+          id,
+          code,
+          name,
+          needsNote: cashReason === "other",
+        }));
+      };
+      return {
+        payments: deClase("expense"),
+        entries: deClase("cash_in"),
+        withdrawals: deClase("cash_out"),
+      };
     });
   }
 
@@ -153,9 +174,11 @@ export class ExpenseCategoriesService {
     meta: RequestMeta,
   ): Promise<ExpenseCategorySummary> {
     const kind = input.kind ?? "expense";
-    // Una de entrada siempre es de la caja (el CHECK de la base lo exige): se
-    // marca aquí aunque llegue sin marca, en vez de rebotar con un 500.
-    const cashboxEnabled = kind === "cash_in" ? true : (input.cashboxEnabled ?? false);
+    // F10-CASHCAT-01: sin decirla, una de gasto nace sin la marca (el dueño
+    // decide qué paga el cajero) y una de entrada o de retiro, con ella: su uso
+    // es la caja. Mandada, se respeta en las tres.
+    const marcadaPorOmision = kind !== "expense";
+    const cashboxEnabled = input.cashboxEnabled ?? marcadaPorOmision;
     return this.prisma.withTenantContext(user.tenantId, async (tx) => {
       let creado: CategoryRow;
       try {
@@ -207,11 +230,6 @@ export class ExpenseCategoriesService {
       const antes = await tx.expenseCategory.findFirst({ where: { id, tenantId: user.tenantId } });
       if (antes === null) {
         throw new NotFoundException({ message: "expenses.category_not_found" });
-      }
-      if (antes.kind === "cash_in" && input.cashboxEnabled === false) {
-        throw new UnprocessableEntityException({
-          message: "expenses.category_cash_in_always_cashbox",
-        });
       }
       const data: Prisma.ExpenseCategoryUpdateInput = {
         ...(input.name !== undefined ? { name: input.name } : {}),

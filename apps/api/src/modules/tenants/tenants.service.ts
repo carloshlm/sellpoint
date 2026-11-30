@@ -1,5 +1,6 @@
 import { Injectable } from "@nestjs/common";
 import {
+  CASH_CATEGORY_SEED,
   dueInstant,
   EXPENSE_CATEGORY_SEED,
   expenseCategorySortOrder,
@@ -99,7 +100,8 @@ export class TenantsService {
       const codesByRole = resolveRolePermissionCodes(allPermissions.map((p) => p.code));
 
       // El idioma del negocio es el del dueño que lo registra: en él nacen los
-      // nombres de los roles, del almacén y de las categorías de gasto.
+      // nombres de los roles, del almacén, de las categorías de gasto y de los
+      // motivos de efectivo.
       const idioma = input.locale ?? "es";
       let ownerRoleId: string | undefined;
 
@@ -197,6 +199,24 @@ export class TenantsService {
           code: categoria.code,
           name: categoria.name[idioma],
           sortOrder: expenseCategorySortOrder(indice),
+          createdBy: owner.id,
+        })),
+      });
+
+      // F10-CASHCAT-01: y los ocho motivos de entrada y de retiro de efectivo
+      // (los de la lista fija de la caja), activos y con «Desde la caja», con
+      // el motivo fijo que guarda su movimiento. Los negocios que ya existían
+      // los recibieron por el backfill de `f10_cashcat_cash_out_and_seed`.
+      await tx.expenseCategory.createMany({
+        data: CASH_CATEGORY_SEED.map((motivo) => ({
+          tenantId: tenant.id,
+          code: motivo.code,
+          kind: motivo.kind,
+          cashReason: motivo.cashReason,
+          name: motivo.name[idioma],
+          sortOrder: motivo.sortOrder,
+          isActive: true,
+          cashboxEnabled: true,
           createdBy: owner.id,
         })),
       });

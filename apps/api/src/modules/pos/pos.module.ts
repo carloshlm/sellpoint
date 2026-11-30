@@ -37,7 +37,8 @@ import { TicketService } from "./ticket.service";
  *
  * `CashMovementsService` también se exporta (F10-CASHREASON-05): la entrada
  * con motivo del catálogo la valida Gastos y la registra el POS, con
- * `createCategorizedEntry`.
+ * `createCategorizedEntry`; el retiro (F10-CASHCAT-01), con su hermano
+ * `createCategorizedWithdrawal`.
  */
 @Module({
   // ReportsModule por el PDF del cierre (Carlos, 2026-11-16): sale del mismo

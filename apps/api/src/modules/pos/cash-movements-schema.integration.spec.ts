@@ -180,11 +180,15 @@ describe("modelo de datos de las entradas y retiros de efectivo (F10-CASHMOV-01)
   });
 
   /**
-   * F10-CASHREASON-05 — una entrada puede llevar como motivo una categoría de
-   * entrada de efectivo del catálogo de Gastos. La base fija dónde va y que,
-   * con ella, la nota ya no hace falta.
+   * F10-CASHREASON-05 — un movimiento puede llevar como motivo una categoría
+   * del catálogo de Gastos; con ella, la nota ya no hace falta.
+   *
+   * F10-CASHCAT-01 — la categoría va en entradas Y retiros, con cualquier
+   * motivo (los ocho fijos ya son categorías sembradas): la migración
+   * `f10_cashcat_cash_out_and_seed` borró `cash_movements_category_only_other_in`.
+   * El motivo sigue correspondiendo al tipo, con o sin categoría.
    */
-  describe("el motivo del catálogo (F10-CASHREASON-05)", () => {
+  describe("el motivo del catálogo (F10-CASHREASON-05, F10-CASHCAT-01)", () => {
     let abono: string;
 
     beforeAll(async () => {
@@ -205,11 +209,34 @@ describe("modelo de datos de las entradas y retiros de efectivo (F10-CASHMOV-01)
     it.each([
       ["out", "other", "Pago del garrafón"],
       ["out", "safe", null],
+      ["out", "bank_deposit", null],
       ["in", "change_fund", null],
-    ] as const)("una categoría en %s con motivo %s rebota", async (type, reason, note) => {
-      await expect(crear({ type, reason, note, categoryId: abono })).rejects.toThrow(
-        /cash_movements_category_only_other_in/,
+      ["in", "owner", null],
+    ] as const)("una categoría en %s con motivo %s entra", async (type, reason, note) => {
+      const creado = await crear({ type, reason, note, categoryId: abono });
+      expect(creado).toMatchObject({ type, reason, note, categoryId: abono });
+    });
+
+    it("un retiro «Otro» con categoría y sin nota entra: la categoría dice el motivo", async () => {
+      const creado = await crear({ type: "out", reason: "other", note: null, categoryId: abono });
+      expect(creado).toMatchObject({ type: "out", reason: "other", note: null, categoryId: abono });
+    });
+
+    it.each([
+      ["in", "bank_deposit"],
+      ["out", "change_fund"],
+    ] as const)("con categoría, %s con motivo %s sigue rebotando", async (type, reason) => {
+      await expect(crear({ type, reason, categoryId: abono })).rejects.toThrow(
+        /cash_movements_reason_matches_type/,
       );
+    });
+
+    it("el CHECK que limitaba la categoría a una entrada «Otro» ya no existe", async () => {
+      const filas = await prisma.$queryRaw<{ conname: string }[]>`
+        SELECT conname FROM pg_constraint
+         WHERE conrelid = 'cash_movements'::regclass
+           AND conname = 'cash_movements_category_only_other_in'`;
+      expect(filas).toEqual([]);
     });
 
     it("una entrada «Otro» con categoría y sin nota entra", async () => {

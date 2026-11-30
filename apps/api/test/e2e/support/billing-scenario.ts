@@ -39,6 +39,8 @@ export const bearer = (token: string): string => `Bearer ${token}`;
 export async function registerTenant(
   app: INestApplication<App>,
   prefix = "billing",
+  /** El idioma del dueño, que es el del negocio: en él nacen roles y categorías. */
+  opciones: { locale?: "es" | "en" } = {},
 ): Promise<TenantFixture> {
   const email = `${prefix}-${randomUUID()}@example.com`;
 
@@ -50,7 +52,7 @@ export async function registerTenant(
       password: BILLING_TEST_PASSWORD,
       firstName: "Ana",
       lastName: "Pérez",
-      locale: "es",
+      locale: opciones.locale ?? "es",
     })
     .expect(201);
 

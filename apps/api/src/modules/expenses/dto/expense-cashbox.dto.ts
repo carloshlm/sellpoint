@@ -42,10 +42,10 @@ const IMPORTE_DE_ENTRADA_INVALIDO = { message: "pos.cash_movement_amount_invalid
 
 /**
  * F10-CASHREASON-05 — una entrada al cajón con motivo del catálogo: una
- * categoría de entrada de efectivo, el importe y una nota opcional (con la
- * categoría, la nota ya no hace falta). Es un movimiento de efectivo del POS,
- * así que el importe y la nota responden con sus mensajes de siempre. No pide
- * código: ninguna entrada lo pide.
+ * categoría de entrada de efectivo, el importe y una nota opcional (la pide el
+ * service solo con el «Otro» sembrado, F10-CASHCAT-01). Es un movimiento de
+ * efectivo del POS, así que el importe y la nota responden con sus mensajes
+ * de siempre. No pide código: ninguna entrada lo pide.
  */
 export const createCashboxEntrySchema = z
   .object({
@@ -64,6 +64,18 @@ export const createCashboxEntrySchema = z
   .strict();
 
 export type CreateCashboxEntryDto = z.infer<typeof createCashboxEntrySchema>;
+
+/**
+ * F10-CASHCAT-01 — un retiro del cajón con motivo del catálogo (un traslado):
+ * lo mismo que la entrada, más `code`, el código de autorización del negocio
+ * con el mismo nombre y las mismas reglas que en `POST /pos/session/movements`
+ * (si hace falta, y su forma, los revisa el service).
+ */
+export const createCashboxWithdrawalSchema = createCashboxEntrySchema
+  .extend({ code: z.string().nullish() })
+  .strict();
+
+export type CreateCashboxWithdrawalDto = z.infer<typeof createCashboxWithdrawalSchema>;
 
 /** El largo del motivo con que el cajero anula su pago. */
 export const CASHBOX_CANCEL_REASON_MAX = 300;

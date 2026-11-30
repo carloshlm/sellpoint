@@ -59,6 +59,30 @@ describe("Pagar desde la caja (F10-CASHREASON-04)", () => {
     http().post(`/expenses/cashbox/${id}/cancel`).set("Authorization", bearer(token)).send(body);
   const registrarEntrada = (token: string, body: Record<string, unknown>) =>
     http().post("/expenses/cashbox/entries").set("Authorization", bearer(token)).send(body);
+  const retirar = (token: string, body: Record<string, unknown>) =>
+    http().post("/expenses/cashbox/withdrawals").set("Authorization", bearer(token)).send(body);
+  const abrirTurno = (token: string, openingCash: number, warehouseId = principal) =>
+    http()
+      .post("/pos/session")
+      .set("Authorization", bearer(token))
+      .send({ warehouseId, openingCash })
+      .expect(201);
+  const totalesDelTurno = async (token: string) =>
+    (await http().get("/pos/session/totals").set("Authorization", bearer(token)).expect(200))
+      .body as Record<string, unknown>;
+
+  /** Una categoría de la caja, como la manda `GET /expenses/cashbox/categories`. */
+  type DeCaja = { id: string; code: string; name: string; needsNote: boolean };
+  type ListasDeCaja = { payments: DeCaja[]; entries: DeCaja[]; withdrawals: DeCaja[] };
+  const listas = async (token: string) =>
+    (await categorias(token).expect(200)).body as ListasDeCaja;
+  /** El id de una categoría sembrada del negocio, por su código. */
+  const sembrada = async (tenantId: string, code: string) =>
+    (
+      await prisma.withTenantContext(tenantId, (tx) =>
+        tx.expenseCategory.findFirstOrThrow({ where: { tenantId, code }, select: { id: true } }),
+      )
+    ).id;
 
   /** La forma de un movimiento de efectivo (`CashMovement`), con su categoría. */
   const MOVIMIENTO = [
@@ -120,6 +144,7 @@ describe("Pagar desde la caja (F10-CASHREASON-04)", () => {
     await categorias(sinModulo.token).expect(402);
     await pagar(sinModulo.token, { categoryId: randomUUID(), amount: 10 }).expect(402);
     await registrarEntrada(sinModulo.token, { categoryId: randomUUID(), amount: 10 }).expect(402);
+    await retirar(sinModulo.token, { categoryId: randomUUID(), amount: 10 }).expect(402);
     await anularPago(sinModulo.token, randomUUID(), { reason: "Duplicado" }).expect(402);
   });
 
@@ -128,6 +153,7 @@ describe("Pagar desde la caja (F10-CASHREASON-04)", () => {
     await categorias(viewer).expect(403);
     await pagar(viewer, { categoryId: hielo, amount: 10 }).expect(403);
     await registrarEntrada(viewer, { categoryId: hielo, amount: 10 }).expect(403);
+    await retirar(viewer, { categoryId: hielo, amount: 10 }).expect(403);
     await anularPago(viewer, randomUUID(), { reason: "Duplicado" }).expect(403);
   });
 
@@ -139,14 +165,25 @@ describe("Pagar desde la caja (F10-CASHREASON-04)", () => {
       .send({ warehouseId: principal, openingCash: 500 })
       .expect(201);
 
-    const lista = (await categorias(cajero).expect(200)).body as {
-      payments: { id: string; name: string }[];
-      entries: unknown[];
-    };
-    expect(Object.keys(lista)).toEqual(["payments", "entries"]);
+    const lista = await listas(cajero);
+    expect(Object.keys(lista)).toEqual(["payments", "entries", "withdrawals"]);
     expect(lista.payments.map((c) => c.name)).toEqual(["Hielo"]);
-    expect(Object.keys(lista.payments[0] ?? {})).toEqual(["id", "code", "name"]);
-    expect(lista.entries).toEqual([]);
+    expect(Object.keys(lista.payments[0] ?? {})).toEqual(["id", "code", "name", "needsNote"]);
+    expect(lista.payments[0]?.needsNote).toBe(false);
+    // F10-CASHCAT-01: el negocio nace con los ocho motivos fijos, en su orden
+    // y con «Otro» al final; solo «Otro» pide nota.
+    expect(lista.entries.map((c) => [c.code, c.name, c.needsNote])).toEqual([
+      ["cash_in_change_fund", "Fondo para cambio", false],
+      ["cash_in_safe", "De la caja fuerte", false],
+      ["cash_in_owner", "Aportación del dueño", false],
+      ["cash_in_other", "Otro", true],
+    ]);
+    expect(lista.withdrawals.map((c) => [c.code, c.name, c.needsNote])).toEqual([
+      ["cash_out_safe", "A la caja fuerte", false],
+      ["cash_out_bank_deposit", "Depósito al banco", false],
+      ["cash_out_owner", "Retiro del dueño", false],
+      ["cash_out_other", "Otro", true],
+    ]);
 
     const llave = randomUUID();
     const alta = await pagar(cajero, { categoryId: hielo, amount: 80 }, llave).expect(201);
@@ -197,7 +234,7 @@ describe("Pagar desde la caja (F10-CASHREASON-04)", () => {
       }),
     );
     const sinMarca = await pagar(cajero, { categoryId: renta.id, amount: 10 }).expect(422);
-    expect(mensaje(sinMarca)).toContain("Se puede pagar desde la caja");
+    expect(mensaje(sinMarca)).toContain("«Desde la caja»");
     await pagar(cajero, { categoryId: randomUUID(), amount: 10 }).expect(404);
   });
   /**
@@ -298,5 +335,307 @@ describe("Pagar desde la caja (F10-CASHREASON-04)", () => {
     expect(totales.body).toMatchObject({ expectedCash: "500" });
     const dosVeces = await anularPago(cajero, pago.id, { reason: "Duplicado" }).expect(409);
     expect(mensaje(dosVeces)).toBe("Ese gasto ya está anulado.");
+  });
+
+  /**
+   * F10-CASHCAT-01 — la caja solo ofrece lo que el dueño dejó activo y con
+   * «Desde la caja», en las tres listas; por `sortOrder` y nombre, con «Otro»
+   * al final. Lo que no ofrece, tampoco lo acepta: 422 y nada se registra.
+   */
+  it("las listas de la caja solo traen lo activo y con «Desde la caja», con «Otro» al final", async () => {
+    const filtros = await registerTenant(app, "cashcat-listas");
+    const admin = (metodo: "post" | "patch", url: string, body: Record<string, unknown>) =>
+      http()[metodo](url).set("Authorization", bearer(filtros.token)).send(body);
+    const crear = async (body: Record<string, unknown>) =>
+      ((await admin("post", "/expenses/categories", body).expect(201)).body as { id: string }).id;
+
+    const abono = await crear({ name: "Abono de un cliente", kind: "cash_in" });
+    const prestamo = await crear({ name: "Préstamo", kind: "cash_in", cashboxEnabled: false });
+    await crear({ name: "Pago de la tanda", kind: "cash_out", sortOrder: 5 });
+    const propina = await crear({
+      name: "Propina del mesero",
+      kind: "cash_out",
+      cashboxEnabled: false,
+    });
+    const deLaCajaFuerte = await sembrada(filtros.tenantId, "cash_in_safe");
+    const alBanco = await sembrada(filtros.tenantId, "cash_out_bank_deposit");
+    await admin("patch", `/expenses/categories/${deLaCajaFuerte}`, { isActive: false }).expect(200);
+    await admin("patch", `/expenses/categories/${alBanco}`, { cashboxEnabled: false }).expect(200);
+
+    const cajero = await usuarioConRol(app, filtros, "seller", "cashcat-listas-cajero");
+    const lista = await listas(cajero);
+
+    expect(lista.payments).toEqual([]);
+    // «Abono de un cliente» quedó con un orden mayor que «Otro» (30) y aun así
+    // «Otro» va al final; «Pago de la tanda» (5) se acomoda por su orden.
+    expect(lista.entries.map((c) => c.name)).toEqual([
+      "Fondo para cambio",
+      "Aportación del dueño",
+      "Abono de un cliente",
+      "Otro",
+    ]);
+    expect(lista.entries.find((c) => c.id === abono)?.needsNote).toBe(false);
+    expect(lista.withdrawals.map((c) => c.name)).toEqual([
+      "A la caja fuerte",
+      "Pago de la tanda",
+      "Retiro del dueño",
+      "Otro",
+    ]);
+
+    await abrirTurno(cajero, 500, await almacenInicial(prisma, filtros.tenantId));
+    for (const categoryId of [prestamo, deLaCajaFuerte]) {
+      const rebote = await registrarEntrada(cajero, { categoryId, amount: 10 }).expect(422);
+      expect((rebote.body as { code: string }).code).toBe("expenses.category_not_for_cashbox");
+    }
+    for (const categoryId of [alBanco, propina]) {
+      const rebote = await retirar(cajero, { categoryId, amount: 10 }).expect(422);
+      expect((rebote.body as { code: string }).code).toBe("expenses.category_not_for_cashbox");
+    }
+    const movimientos = await http()
+      .get("/pos/session/movements")
+      .set("Authorization", bearer(cajero))
+      .expect(200);
+    expect((movimientos.body as { movements: unknown[] }).movements).toEqual([]);
+
+    // La marca se vuelve a poner y el cajero la ve otra vez: la decide el dueño.
+    await admin("patch", `/expenses/categories/${alBanco}`, { cashboxEnabled: true }).expect(200);
+    expect((await listas(cajero)).withdrawals.map((c) => c.name)).toContain("Depósito al banco");
+  });
+
+  /**
+   * F10-CASHCAT-01 — una entrada con un motivo sembrado guarda el motivo fijo
+   * de la categoría; el «Otro» sembrado pide nota con el MISMO error que el
+   * «Otro» de `POST /pos/session/movements`.
+   */
+  it("una entrada con un motivo sembrado guarda su motivo fijo, y «Otro» pide nota como el POS", async () => {
+    const cajero = await usuarioConRol(app, negocio, "seller", "cashcat-entrada");
+    await abrirTurno(cajero, 100);
+    const fondo = await sembrada(negocio.tenantId, "cash_in_change_fund");
+    const otro = await sembrada(negocio.tenantId, "cash_in_other");
+
+    const alta = await registrarEntrada(cajero, { categoryId: fondo, amount: 50 }).expect(201);
+    expect(Object.keys(alta.body as object)).toEqual(MOVIMIENTO);
+    expect(alta.body).toMatchObject({
+      type: "in",
+      reason: "change_fund",
+      amount: "50",
+      note: null,
+      authorized: false,
+      status: "active",
+      category: { id: fondo, name: "Fondo para cambio" },
+    });
+
+    const delPos = await http()
+      .post("/pos/session/movements")
+      .set("Authorization", bearer(cajero))
+      .send({ type: "in", reason: "other", amount: 10 })
+      .expect(400);
+    for (const note of [undefined, "   "]) {
+      const sinNota = await registrarEntrada(cajero, { categoryId: otro, amount: 10, note }).expect(
+        400,
+      );
+      expect(mensaje(sinNota)).toBe("Con el motivo «Otro», escribe una nota.");
+      expect(sinNota.body).toMatchObject({
+        code: (delPos.body as { code: string }).code,
+        message: mensaje(delPos),
+      });
+    }
+    const conNota = await registrarEntrada(cajero, {
+      categoryId: otro,
+      amount: 10,
+      note: "Cambio del vecino",
+    }).expect(201);
+    expect(conNota.body).toMatchObject({
+      type: "in",
+      reason: "other",
+      note: "Cambio del vecino",
+      category: { id: otro, name: "Otro" },
+    });
+
+    // Una de retiro no es motivo de entrada.
+    const deRetiro = await registrarEntrada(cajero, {
+      categoryId: await sembrada(negocio.tenantId, "cash_out_safe"),
+      amount: 10,
+    }).expect(422);
+    expect((deRetiro.body as { code: string }).code).toBe("expenses.category_not_for_cashbox");
+    expect(await totalesDelTurno(cajero)).toMatchObject({ expectedCash: "160", cashIn: "60" });
+  });
+
+  /**
+   * F10-CASHCAT-01 — el RETIRO con motivo del catálogo (un traslado): las
+   * mismas protecciones que un retiro de `POST /pos/session/movements` y en el
+   * mismo orden (turno, código, cajón), la categoría de retiro activa y
+   * marcada, y la nota del «Otro». Es un movimiento y nunca un gasto: baja el
+   * esperado, no toca Gastos, se anula como cualquier movimiento y el detalle
+   * de «Cierres de turno» dice el nombre de su categoría.
+   */
+  it("el Cajero retira con un motivo del catálogo: las protecciones del retiro, 201 y nunca un gasto", async () => {
+    await http()
+      .patch("/tenants/me")
+      .set("Authorization", bearer(negocio.token))
+      .send({ discountCode: "1234" })
+      .expect(200);
+    const cajero = await usuarioConRol(app, negocio, "seller", "cashcat-retiro");
+    const aCajaFuerte = await sembrada(negocio.tenantId, "cash_out_safe");
+    const otro = await sembrada(negocio.tenantId, "cash_out_other");
+
+    const sinTurno = await retirar(cajero, { categoryId: aCajaFuerte, amount: 10 }).expect(409);
+    expect(mensaje(sinTurno)).toBe("Abre un turno antes de vender.");
+    const turno = (await abrirTurno(cajero, 500)).body as { id: string };
+
+    // El código va antes que el cajón: sin código, aunque no alcance, pide el código.
+    const sinCodigo = await retirar(cajero, { categoryId: aCajaFuerte, amount: 900 }).expect(422);
+    expect((sinCodigo.body as { code: string }).code).toBe("pos.cash_movement_code_required");
+    const equivocado = await retirar(cajero, {
+      categoryId: aCajaFuerte,
+      amount: 10,
+      code: "9999",
+    }).expect(403);
+    expect((equivocado.body as { code: string }).code).toBe("pos.discount_code_invalid");
+    const noAlcanza = await retirar(cajero, {
+      categoryId: aCajaFuerte,
+      amount: 900,
+      code: "1234",
+    }).expect(422);
+    expect((noAlcanza.body as { code: string }).code).toBe("pos.cash_out_exceeds_drawer");
+    expect(mensaje(noAlcanza)).toContain("500.00");
+
+    const alta = await retirar(cajero, {
+      categoryId: aCajaFuerte,
+      amount: 200,
+      code: "1234",
+    }).expect(201);
+    expect(Object.keys(alta.body as object)).toEqual(MOVIMIENTO);
+    expect(alta.body).toMatchObject({
+      type: "out",
+      reason: "safe",
+      amount: "200",
+      note: null,
+      authorized: true,
+      status: "active",
+      canceledAt: null,
+      category: { id: aCajaFuerte, name: "A la caja fuerte" },
+    });
+
+    // «Otro» pide nota, como en el POS; con ella, pasa.
+    const sinNota = await retirar(cajero, { categoryId: otro, amount: 50, code: "1234" }).expect(
+      400,
+    );
+    expect(mensaje(sinNota)).toBe("Con el motivo «Otro», escribe una nota.");
+    const conNota = await retirar(cajero, {
+      categoryId: otro,
+      amount: 50,
+      note: "Cambio para la otra caja",
+      code: "1234",
+    }).expect(201);
+    expect(conNota.body).toMatchObject({
+      type: "out",
+      reason: "other",
+      note: "Cambio para la otra caja",
+      category: { id: otro, name: "Otro" },
+    });
+    expect(await totalesDelTurno(cajero)).toMatchObject({ expectedCash: "250", cashOut: "250" });
+
+    // Lo que no es una categoría de retiro de este negocio, o no es un retiro válido.
+    const deEntrada = await retirar(cajero, {
+      categoryId: await sembrada(negocio.tenantId, "cash_in_change_fund"),
+      amount: 10,
+      code: "1234",
+    }).expect(422);
+    expect((deEntrada.body as { code: string }).code).toBe("expenses.category_not_for_cashbox");
+    const deGasto = await retirar(cajero, { categoryId: hielo, amount: 10, code: "1234" }).expect(
+      422,
+    );
+    expect((deGasto.body as { code: string }).code).toBe("expenses.category_not_for_cashbox");
+    await retirar(cajero, { categoryId: randomUUID(), amount: 10, code: "1234" }).expect(404);
+    await retirar(cajero, {
+      categoryId: await sembrada(sinModulo.tenantId, "cash_out_safe"),
+      amount: 10,
+      code: "1234",
+    }).expect(404);
+    await retirar(cajero, { categoryId: aCajaFuerte, amount: 0, code: "1234" }).expect(400);
+    await retirar(cajero, { amount: 10, code: "1234" }).expect(400);
+    await retirar(cajero, {
+      categoryId: aCajaFuerte,
+      amount: 10,
+      code: "1234",
+      type: "out",
+    }).expect(400);
+
+    // Un traslado nunca es un gasto: la lista del turno lo trae como movimiento.
+    const delTurno = (
+      await http().get("/pos/session/movements").set("Authorization", bearer(cajero)).expect(200)
+    ).body as { movements: Record<string, unknown>[]; payments: unknown[] };
+    expect(delTurno.payments).toEqual([]);
+    expect(delTurno.movements.map((m) => m.category)).toEqual([
+      { id: otro, name: "Otro" },
+      { id: aCajaFuerte, name: "A la caja fuerte" },
+    ]);
+    const gastos = await prisma.withTenantContext(negocio.tenantId, (tx) =>
+      tx.expense.count({ where: { tenantId: negocio.tenantId, cashboxSessionId: turno.id } }),
+    );
+    expect(gastos).toBe(0);
+
+    // El detalle de «Cierres de turno» nombra la categoría.
+    const detalle = (
+      await http()
+        .get(`/reports/shifts/${turno.id}`)
+        .set("Authorization", bearer(negocio.token))
+        .expect(200)
+    ).body as { movements: Record<string, unknown>[] };
+    expect(detalle.movements.map((m) => [m.type, m.reason, m.category])).toEqual([
+      ["out", "safe", { id: aCajaFuerte, name: "A la caja fuerte" }],
+      ["out", "other", { id: otro, name: "Otro" }],
+    ]);
+
+    // Se anula como cualquier movimiento, y el esperado vuelve a subir.
+    const anulado = await http()
+      .post(`/pos/session/movements/${(alta.body as { id: string }).id}/cancel`)
+      .set("Authorization", bearer(cajero))
+      .send({ reason: "Se capturó dos veces" })
+      .expect(200);
+    expect(anulado.body).toMatchObject({
+      status: "canceled",
+      cancelReason: "Se capturó dos veces",
+      category: { id: aCajaFuerte, name: "A la caja fuerte" },
+    });
+    expect(await totalesDelTurno(cajero)).toMatchObject({ expectedCash: "450", cashOut: "50" });
+  });
+
+  /**
+   * F10-CASHCAT-01 — `POST /pos/session/movements` (el camino sin el módulo de
+   * Gastos) no cambia: la lista fija de motivos, sin categoría.
+   */
+  it("POST /pos/session/movements sigue igual: motivos fijos y sin categoryId", async () => {
+    const cajero = await usuarioConRol(app, negocio, "seller", "cashcat-pos");
+    await abrirTurno(cajero, 300);
+    const registrar = (body: Record<string, unknown>) =>
+      http().post("/pos/session/movements").set("Authorization", bearer(cajero)).send(body);
+    const aCajaFuerte = await sembrada(negocio.tenantId, "cash_out_safe");
+
+    await registrar({
+      type: "out",
+      reason: "safe",
+      amount: 10,
+      code: "1234",
+      categoryId: aCajaFuerte,
+    }).expect(400);
+    const retiro = await registrar({
+      type: "out",
+      reason: "safe",
+      amount: 10,
+      code: "1234",
+    }).expect(201);
+    expect(Object.keys(retiro.body as object)).toEqual(MOVIMIENTO);
+    expect(retiro.body).toMatchObject({
+      type: "out",
+      reason: "safe",
+      amount: "10",
+      authorized: true,
+      category: null,
+    });
+    const entrada = await registrar({ type: "in", reason: "change_fund", amount: 20 }).expect(201);
+    expect(entrada.body).toMatchObject({ type: "in", reason: "change_fund", category: null });
+    expect(await totalesDelTurno(cajero)).toMatchObject({ expectedCash: "310" });
   });
 });

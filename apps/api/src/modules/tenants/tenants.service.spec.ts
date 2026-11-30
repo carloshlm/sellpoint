@@ -292,6 +292,76 @@ describe("TenantsService.provision (f1-auth design §4)", () => {
     expect(llamada.data[17]).toMatchObject({ code: "other", name: "Other", sortOrder: 170 });
 
     await service.provision(baseInput);
-    expect(tx.expenseCategory.createMany.mock.calls[1][0].data[0].name).toBe("Renta");
+    const enEspanol = tx.expenseCategory.createMany.mock.calls
+      .map((c: [{ data: { code: string; name: string }[] }]) => c[0].data)
+      .filter((data: { code: string }[]) => data.length === 18);
+    expect(enEspanol[1]?.[0]?.name).toBe("Renta");
+  });
+
+  /**
+   * F10-CASHCAT-01 — los ocho motivos de entrada y de retiro de efectivo nacen
+   * con el negocio, activos y con «Desde la caja», en su idioma y en la misma
+   * transacción que las 18 de gasto.
+   */
+  it("siembra los 8 motivos de efectivo en el idioma del negocio, en la misma transacción", async () => {
+    const { service, tx } = buildService();
+    await service.provision({ ...baseInput, locale: "en" });
+    const llamadas = tx.expenseCategory.createMany.mock.calls.map(
+      (c: [{ data: Record<string, unknown>[] }]) => c[0].data,
+    );
+    const deEfectivo = llamadas.find((data: Record<string, unknown>[]) =>
+      data.some((fila) => fila.kind === "cash_in"),
+    );
+    expect(deEfectivo).toHaveLength(8);
+    expect(deEfectivo?.[0]).toEqual({
+      tenantId: "tenant-1",
+      code: "cash_in_change_fund",
+      kind: "cash_in",
+      cashReason: "change_fund",
+      name: "Change for the drawer",
+      sortOrder: 0,
+      isActive: true,
+      cashboxEnabled: true,
+      createdBy: "user-1",
+    });
+    expect(deEfectivo?.map((f: Record<string, unknown>) => f.code)).toEqual([
+      "cash_in_change_fund",
+      "cash_in_safe",
+      "cash_in_owner",
+      "cash_in_other",
+      "cash_out_safe",
+      "cash_out_bank_deposit",
+      "cash_out_owner",
+      "cash_out_other",
+    ]);
+    expect(deEfectivo?.[7]).toMatchObject({
+      kind: "cash_out",
+      cashReason: "other",
+      name: "Other",
+      sortOrder: 30,
+    });
+    // Las 18 de gasto siguen saliendo como siempre, sin clase ni marca.
+    expect(llamadas.find((data: unknown[]) => data.length === 18)?.[0]).toEqual({
+      tenantId: "tenant-1",
+      code: "rent",
+      name: "Rent",
+      sortOrder: 0,
+      createdBy: "user-1",
+    });
+
+    await service.provision(baseInput);
+    const segunda = tx.expenseCategory.createMany.mock.calls
+      .map((c: [{ data: Record<string, unknown>[] }]) => c[0].data)
+      .filter((data: Record<string, unknown>[]) => data.some((fila) => fila.kind === "cash_out"));
+    expect(segunda[1]?.map((f: Record<string, unknown>) => f.name)).toEqual([
+      "Fondo para cambio",
+      "De la caja fuerte",
+      "Aportación del dueño",
+      "Otro",
+      "A la caja fuerte",
+      "Depósito al banco",
+      "Retiro del dueño",
+      "Otro",
+    ]);
   });
 });

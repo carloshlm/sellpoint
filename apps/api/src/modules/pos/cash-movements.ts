@@ -59,9 +59,9 @@ export interface CashMovementPerson {
 }
 
 /**
- * F10-CASHREASON-05 — el motivo del catálogo de una entrada: la categoría de
- * entrada de efectivo, con su id y su nombre. El POS la lee como relación de
- * la tabla; no importa el módulo de Gastos (ley 16).
+ * F10-CASHREASON-05 — el motivo del catálogo de un movimiento: la categoría de
+ * entrada o (F10-CASHCAT-01) de retiro de efectivo, con su id y su nombre. El
+ * POS la lee como relación de la tabla; no importa el módulo de Gastos (ley 16).
  */
 export interface CashMovementCategory {
   id: string;
@@ -89,9 +89,11 @@ export interface CashMovementRow {
   canceledBy: CashMovementPerson | null;
   cancelReason: string | null;
   /**
-   * F10-CASHREASON-05 — la categoría de una entrada con motivo del catálogo
-   * (`reason: "other"`); en todo lo demás, `null`. Con ella, la pantalla y el
-   * papel dicen su nombre en lugar de «Otro».
+   * F10-CASHREASON-05 — la categoría de un movimiento con motivo del catálogo;
+   * sin ella, `null`. F10-CASHCAT-01: en entradas y retiros, con cualquier
+   * motivo (el fijo de la categoría sembrada, u `other` en una propia). Con
+   * ella, la pantalla y el papel dicen su nombre en lugar de la etiqueta del
+   * motivo.
    */
   category: CashMovementCategory | null;
 }

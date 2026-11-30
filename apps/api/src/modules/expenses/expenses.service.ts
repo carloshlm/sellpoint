@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   ConflictException,
   ForbiddenException,
   Inject,
@@ -30,6 +31,7 @@ import {
   type CashboxPayment,
   toCashboxPayment,
 } from "../pos/cashbox-expenses";
+import type { CashMovementReasonCode } from "../pos/dto/cash-movement.dto";
 import { contextoFiscal, grupoDe } from "../pos/tax-resolver";
 import { armarTotales, type GrupoResuelto } from "../pos/totals";
 import type {
@@ -43,6 +45,7 @@ import type {
   CancelCashboxPaymentDto,
   CreateCashboxEntryDto,
   CreateCashboxPaymentDto,
+  CreateCashboxWithdrawalDto,
 } from "./dto/expense-cashbox.dto";
 
 /** El snapshot de un componente de impuesto: la FORMA EXACTA de `sale_taxes`. */
@@ -119,6 +122,32 @@ const ESPERA_DE_LA_PRIMERA_MS = 5_000;
 /** Lo que guarda la llave mientras la primera petición sigue en curso. */
 const EN_CURSO = "pending";
 
+/** La categoría de un traslado ya validada, con el motivo fijo que guarda su movimiento. */
+type CategoriaDeTraslado = {
+  id: string;
+  name: string;
+  reason: CashMovementReasonCode;
+  /** El «Otro» sembrado (`cash_reason = 'other'`): pide nota, como el «Otro» fijo. */
+  needsNote: boolean;
+};
+
+/**
+ * F10-CASHCAT-01 — la nota de un traslado con categoría: recortada (una de
+ * puros espacios no es nota) y obligatoria con el «Otro» sembrado, con el
+ * MISMO error que el «Otro» de `POST /pos/session/movements` (el 400
+ * `pos.cash_movement_note_required` de su DTO, con el campo marcado).
+ */
+function notaDelTraslado(categoria: CategoriaDeTraslado, note?: string | null): string | null {
+  const nota = note?.trim() ?? "";
+  if (nota === "" && categoria.needsNote) {
+    throw new BadRequestException({
+      message: "pos.cash_movement_note_required",
+      errors: [{ key: "note", message: "pos.cash_movement_note_required" }],
+    });
+  }
+  return nota !== "" ? nota : null;
+}
+
 /** La llave de Redis de un pago desde la caja: por negocio, persona y la llave del diálogo. */
 export function cashboxPaymentIdempotencyKey(
   tenantId: string,
@@ -159,6 +188,11 @@ const CAMPOS_DE_DINERO = ["amount", "discount", "taxGroupId"] as const;
  * (`createEntryFromCashbox`): Gastos valida la categoría de entrada y el POS
  * registra el movimiento (`CashMovementsService.createCategorizedEntry`). Una
  * entrada nunca es un gasto.
+ *
+ * F10-CASHCAT-01 — y el RETIRO con motivo del catálogo
+ * (`createWithdrawalFromCashbox`), igual: Gastos valida la categoría de retiro
+ * y el POS lo registra (`createCategorizedWithdrawal`). Un traslado nunca es
+ * un gasto.
  *
  * F10-CASHREASON-06 — el cajero anula SU pago mientras su turno siga abierto
  * (`cancelFromCashbox`). El dueño lo sigue anulando desde Gastos (`cancel`).
@@ -305,12 +339,14 @@ export class ExpensesService {
   }
 
   /**
-   * F10-CASHREASON-05 — una ENTRADA al cajón con motivo del catálogo: «Abono
-   * de un cliente». La categoría tiene que ser del negocio (si no, 404),
-   * activa y de entrada de efectivo (si no, 422
-   * `expenses.category_not_for_cashbox`); ya validada, el POS registra el
-   * movimiento en el turno abierto del cajero (sin turno, 409
-   * `pos.no_session`). No crea un gasto ni toca la utilidad: sube el esperado.
+   * F10-CASHREASON-05 — una ENTRADA al cajón con motivo del catálogo: «Fondo
+   * para cambio», «Abono de un cliente». La categoría tiene que ser del
+   * negocio (si no, 404), de entrada de efectivo, activa y con «Desde la caja»
+   * (si no, 422 `expenses.category_not_for_cashbox`); el «Otro» sembrado pide
+   * nota (F10-CASHCAT-01). Ya validada, el POS registra el movimiento en el
+   * turno abierto del cajero (sin turno, 409 `pos.no_session`) con el motivo
+   * fijo de la categoría. No crea un gasto ni toca la utilidad: sube el
+   * esperado.
    */
   async createEntryFromCashbox(
     user: AuthUser,
@@ -318,14 +354,50 @@ export class ExpensesService {
     meta: RequestMeta,
   ): Promise<CashMovementRow> {
     const categoria = await this.prisma.withTenantContext(user.tenantId, (tx) =>
-      this.categoriaDeEntrada(tx, user.tenantId, input.categoryId),
+      this.categoriaDeTraslado(tx, user.tenantId, input.categoryId, "cash_in"),
     );
-    // El DTO ya la recorta; aquí otra vez, como en el pago: una nota de puros
-    // espacios no es nota.
-    const nota = input.note?.trim() ?? "";
     return this.cashMovements.createCategorizedEntry(
       user,
-      { category: categoria, amount: input.amount, note: nota !== "" ? nota : null },
+      {
+        category: { id: categoria.id, name: categoria.name },
+        reason: categoria.reason,
+        amount: input.amount,
+        note: notaDelTraslado(categoria, input.note),
+      },
+      meta,
+    );
+  }
+
+  /**
+   * F10-CASHCAT-01 — un RETIRO del cajón con motivo del catálogo: «A la caja
+   * fuerte», «Depósito al banco». Un traslado: el efectivo sale del cajón y
+   * sigue siendo del negocio, así que nunca es un gasto ni toca la utilidad.
+   *
+   * La categoría, como en la entrada: del negocio (si no, 404), de retiro de
+   * efectivo, activa y con «Desde la caja» (si no, 422), y el «Otro» sembrado
+   * pide nota. Lo demás lo protege el POS con el MISMO `registrar` del retiro
+   * de `POST /pos/session/movements`, en su orden: el turno abierto (409
+   * `pos.no_session`), el código del negocio (422
+   * `pos.cash_movement_code_required` o el error del código) y «no debajo de
+   * cero» (422 `pos.cash_out_exceeds_drawer`).
+   */
+  async createWithdrawalFromCashbox(
+    user: AuthUser,
+    input: CreateCashboxWithdrawalDto,
+    meta: RequestMeta,
+  ): Promise<CashMovementRow> {
+    const categoria = await this.prisma.withTenantContext(user.tenantId, (tx) =>
+      this.categoriaDeTraslado(tx, user.tenantId, input.categoryId, "cash_out"),
+    );
+    return this.cashMovements.createCategorizedWithdrawal(
+      user,
+      {
+        category: { id: categoria.id, name: categoria.name },
+        reason: categoria.reason,
+        amount: input.amount,
+        note: notaDelTraslado(categoria, input.note),
+        code: input.code,
+      },
       meta,
     );
   }
@@ -855,26 +927,43 @@ export class ExpensesService {
   }
 
   /**
-   * La categoría de una entrada desde la caja: del negocio (si no, 404), de
-   * ENTRADA de efectivo y activa (si no, 422). Una de entrada siempre lleva la
-   * marca de la caja (CHECK), así que no hay marca que revisar.
+   * La categoría de un traslado desde la caja (una entrada o un retiro): del
+   * negocio (si no, 404), de la CLASE del movimiento, activa y con «Desde la
+   * caja» (si no, 422). Es lo mismo que ofrece `GET
+   * /expenses/cashbox/categories`: lo que el cajero no ve, tampoco lo manda.
+   *
+   * Devuelve el motivo fijo que guarda el movimiento: el de la categoría
+   * sembrada, u `other` en una propia (F10-CASHCAT-01).
    */
-  private async categoriaDeEntrada(
+  private async categoriaDeTraslado(
     tx: Prisma.TransactionClient,
     tenantId: string,
     categoryId: string,
-  ): Promise<{ id: string; name: string }> {
+    kind: "cash_in" | "cash_out",
+  ): Promise<CategoriaDeTraslado> {
     const categoria = await tx.expenseCategory.findFirst({
       where: { id: categoryId, tenantId },
-      select: { id: true, name: true, isActive: true, kind: true },
+      select: {
+        id: true,
+        name: true,
+        isActive: true,
+        kind: true,
+        cashboxEnabled: true,
+        cashReason: true,
+      },
     });
     if (categoria === null) {
       throw new NotFoundException({ message: "expenses.category_not_found" });
     }
-    if (categoria.kind !== "cash_in" || !categoria.isActive) {
+    if (categoria.kind !== kind || !categoria.isActive || !categoria.cashboxEnabled) {
       throw new UnprocessableEntityException({ message: "expenses.category_not_for_cashbox" });
     }
-    return { id: categoria.id, name: categoria.name };
+    return {
+      id: categoria.id,
+      name: categoria.name,
+      reason: categoria.cashReason ?? "other",
+      needsNote: categoria.cashReason === "other",
+    };
   }
 
   private async buscar(tx: Prisma.TransactionClient, user: AuthUser, id: string) {

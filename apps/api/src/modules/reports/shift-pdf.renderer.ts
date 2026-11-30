@@ -19,8 +19,9 @@ export interface PdfShiftCashMovement {
   /** Si el alta pasó por el código de autorización del negocio. */
   authorized: boolean;
   /**
-   * F10-CASHREASON-07: el nombre de la categoría de una entrada con motivo del
-   * catálogo. Con ella, el motivo dice ese nombre en lugar de «Otro».
+   * F10-CASHREASON-07: el nombre de la categoría de un movimiento con motivo
+   * del catálogo (F10-CASHCAT-01: entrada o retiro). Con ella, el motivo dice
+   * ese nombre en lugar de la etiqueta del motivo fijo.
    */
   category?: string | null;
 }
