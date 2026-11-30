@@ -2,6 +2,12 @@
 
 Lo que cambió en cada versión de SellPointy, escrito desde los commits (`feat` → Novedades, `fix` → Correcciones, `perf` → Rendimiento). Se corta con `pnpm release` (F6-RELEASE-03). La historia anterior a 1.0.0 vive en los tags de fase (`v0.2.0-fase1` … `v0.6.0-fase5`) y en IMPLEMENTACION.md.
 
+## [1.3.0](https://github.com/carloshlm/sellpoint/compare/v1.2.0...v1.3.0) (2026-11-30)
+
+### Novedades
+
+* **expenses:** los motivos fijos de la caja nacen en el catálogo, con la clase de retiro ([e1333de](https://github.com/carloshlm/sellpoint/commit/e1333de7b8a540d1c79eaebd020ed88bca63aad5))
+* **web:** tres pestañas de Categorías y el diálogo de efectivo solo con catálogo ([e56bdd3](https://github.com/carloshlm/sellpoint/commit/e56bdd32c4e857a8978bff22031f51616440738c))
 ## [1.2.0](https://github.com/carloshlm/sellpoint/compare/v1.1.0...v1.2.0) (2026-11-29)
 
 ### Novedades
