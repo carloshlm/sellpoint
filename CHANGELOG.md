@@ -2,6 +2,17 @@
 
 Lo que cambió en cada versión de SellPointy, escrito desde los commits (`feat` → Novedades, `fix` → Correcciones, `perf` → Rendimiento). Se corta con `pnpm release` (F6-RELEASE-03). La historia anterior a 1.0.0 vive en los tags de fase (`v0.2.0-fase1` … `v0.6.0-fase5`) y en IMPLEMENTACION.md.
 
+## [1.4.0](https://github.com/carloshlm/sellpoint/compare/v1.3.0...v1.4.0) (2026-11-30)
+
+### Novedades
+
+* **expenses:** cada motivo de la caja elige qué roles lo ven ([c3f1897](https://github.com/carloshlm/sellpoint/commit/c3f189782e1f2443b47787c519ed9b71b05acace))
+* **web:** grupos de categorías en el diálogo de efectivo y quién ve cada motivo ([d9ad12c](https://github.com/carloshlm/sellpoint/commit/d9ad12cbba40029557dc112d6f1b5595632389d1))
+
+### Correcciones
+
+* **pos:** el gasto desde la caja se llama «Gasto» y su ayuda solo sale al elegirlo ([5eb2843](https://github.com/carloshlm/sellpoint/commit/5eb28435f16a6371709a7e3508fc4a5da7ee32e8))
+* **web:** en inglés los grupos del diálogo dicen Paid-in y Paid-out, como sus botones ([7ae5290](https://github.com/carloshlm/sellpoint/commit/7ae52908cd76ef55648b71a4dac9d123bd2f832d))
 ## [1.3.0](https://github.com/carloshlm/sellpoint/compare/v1.2.0...v1.3.0) (2026-11-30)
 
 ### Novedades
