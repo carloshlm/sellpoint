@@ -580,6 +580,41 @@ describe("OrdersService: abrir y leer la cuenta (F9-RESTO-09)", () => {
       expect(await estadoDeLaMesa(salon, salon.mesas[0])).toBe("occupied");
     });
 
+    it("una cuenta a pagar cuyo cobro se anuló (cancelada, cotización cargada) no cuenta como cobrada: la mesa se cancela", async () => {
+      const salon = await negocioConSalon(prisma);
+      const tacos = await producto(prisma, salon, { name: "Tacos", price: 90, stock: 10 });
+      const cuenta = await abrir(salon, salon.mesas[0]);
+      const renglon = await renglonDirecto(salon, cuenta.id, 1, tacos, 1, null);
+      // Lo que deja «Anular cobro» (F10-RESTO-CUENTAS): la cuenta vieja
+      // cancelada con su cotización cargada, y una nueva por cobrar con el
+      // mismo número y el renglón.
+      const vieja = await cuentaAPagar(prisma, salon, cuenta.id, [renglon.id], "loaded", 1);
+      await prisma.withTenantContext(salon.tenantId, (tx) =>
+        tx.restaurantCheck.update({
+          where: { id: vieja.checkId },
+          data: { canceledAt: new Date() },
+        }),
+      );
+      const nueva = await cuentaAPagar(prisma, salon, cuenta.id, [renglon.id], "open", 1);
+
+      const cancelada = await cancelar(salon, cuenta.id, { reason: "Se fueron" });
+
+      expect(cancelada).toMatchObject({ status: "canceled", cancelReason: "Se fueron" });
+      const cotizaciones = await prisma.withTenantContext(salon.tenantId, (tx) =>
+        tx.quote.findMany({
+          where: { id: { in: [vieja.quoteId, nueva.quoteId] } },
+          select: { id: true, status: true },
+        }),
+      );
+      expect(new Map(cotizaciones.map((q) => [q.id, q.status]))).toEqual(
+        new Map([
+          [vieja.quoteId, "loaded"],
+          [nueva.quoteId, "canceled"],
+        ]),
+      );
+      expect(await estadoDeLaMesa(salon, salon.mesas[0])).toBe("free");
+    });
+
     it("cancelar deja las cotizaciones pendientes canceladas, la cuenta cancelada con su motivo y la mesa libre", async () => {
       const salon = await negocioConSalon(prisma);
       const tacos = await producto(prisma, salon, { name: "Tacos", price: 90, stock: 10 });

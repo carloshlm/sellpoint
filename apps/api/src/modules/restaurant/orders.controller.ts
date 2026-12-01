@@ -10,6 +10,7 @@ import { CurrentUser } from "../auth/decorators/current-user.decorator";
 import { RequirePermissions } from "../auth/decorators/require-permissions.decorator";
 import type { AuthUser } from "../auth/types/auth-user";
 import { RequiresModule } from "../billing/decorators/requires-module.decorator";
+import { CheckCorrectionsService } from "./check-corrections.service";
 import { ChecksService } from "./checks.service";
 import {
   type GuestsOrderDto,
@@ -44,7 +45,9 @@ import { OrdersService } from "./orders.service";
  * de mesa, unir y separar mesas, cancelar y pedir la cuenta es
  * `restaurant:attend`, que el Cajero tiene (quien cobra es quien atiende,
  * decisión 2 de Carlos). El interruptor apagado lo cuida el servicio al
- * ABRIR (409 `restaurant.not_enabled`).
+ * ABRIR (409 `restaurant.not_enabled`). Anular el cobro de una cuenta
+ * (F10-RESTO-CUENTAS) anula una venta: además pide `pos:cancel`, como el
+ * historial de ventas.
  */
 @ApiTags("restaurant")
 @RequiresModule("restaurant")
@@ -55,6 +58,7 @@ export class OrdersController {
     private readonly lines: OrderLinesService,
     private readonly checks: ChecksService,
     private readonly joins: JoinTablesService,
+    private readonly corrections: CheckCorrectionsService,
   ) {}
 
   @Get()
@@ -232,6 +236,45 @@ export class OrdersController {
     @Req() request: Request,
   ): Promise<RestaurantOrderDetail> {
     return this.checks.undo(user, scope, id, checkId, metaDe(request));
+  }
+
+  /**
+   * F10-RESTO-CUENTAS — cancelar una cuenta por cobrar con su motivo: sus
+   * renglones quedan anulados; si ya no queda nada por cobrar, la mesa se
+   * cierra (si algo se cobró) o se cancela. Cobrada → 409.
+   */
+  @Post(":id/checks/:checkId/cancel")
+  @HttpCode(200)
+  @RequirePermissions("restaurant:attend")
+  cancelCheck(
+    @UuidParam("id") id: string,
+    @UuidParam("checkId") checkId: string,
+    @Body(new ZodValidationPipe(reasonSchema, "restaurant.invalid_body")) dto: ReasonDto,
+    @CurrentUser() user: AuthUser,
+    @CurrentUserScope() scope: UserScope,
+    @Req() request: Request,
+  ): Promise<RestaurantOrderDetail> {
+    return this.corrections.cancel(user, scope, id, checkId, dto, metaDe(request));
+  }
+
+  /**
+   * F10-RESTO-CUENTAS — anular el cobro de una cuenta cobrada (o «Volver a
+   * cobrar» si su venta ya se anuló en el historial): la venta se anula como
+   * en el historial y la cuenta vuelve a «Por cobrar» con un folio nuevo.
+   * Solo con la mesa abierta. `restaurant:attend` Y `pos:cancel`.
+   */
+  @Post(":id/checks/:checkId/void-charge")
+  @HttpCode(200)
+  @RequirePermissions("restaurant:attend", "pos:cancel")
+  voidCharge(
+    @UuidParam("id") id: string,
+    @UuidParam("checkId") checkId: string,
+    @Body(new ZodValidationPipe(reasonSchema, "restaurant.invalid_body")) dto: ReasonDto,
+    @CurrentUser() user: AuthUser,
+    @CurrentUserScope() scope: UserScope,
+    @Req() request: Request,
+  ): Promise<RestaurantOrderDetail> {
+    return this.corrections.voidCharge(user, scope, id, checkId, dto, metaDe(request));
   }
 }
 

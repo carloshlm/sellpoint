@@ -27,11 +27,14 @@
   "void_reason_required": "Explica por qué se anula el renglón.",
   "table_other_warehouse": "La cuenta solo se cambia a una mesa de la misma sucursal.",
   "cancel_reason_required": "Explica por qué se cancela la cuenta.",
-  "order_has_charges": "Ya se cobró parte de la cuenta: no se puede cancelar. Si hace falta, anula la venta en caja.",
+  "order_has_charges": "Ya se cobró parte de la mesa: cancela las cuentas por cobrar una por una.",
   "no_pending_lines": "No hay nada pendiente de cobrar en esta cuenta.",
   "too_many_checks": "La cuenta se divide en {max} cuentas como mucho.",
   "check_not_found": "Esa cuenta por cobrar no está en esta cuenta.",
-  "check_already_charged": "Esa cuenta ya se cobró: no se puede rehacer. Si hace falta, anula la venta en caja.",
+  "check_already_charged": "Esa cuenta ya se cobró: para corregirla usa «Anular cobro».",
+  "check_not_charged": "Esa cuenta no está cobrada: no hay cobro que anular.",
+  "void_needs_open_order": "La mesa ya se cerró: anula la venta {folio} en el historial de ventas.",
+  "void_charge_reason_required": "Explica por qué se anula el cobro.",
   "wrong_warehouse": "Esta cuenta es de la sucursal «{warehouse}»: cóbrala en una caja de esa sucursal.",
   "table_already_joined": "Esa mesa ya es parte de esta cuenta.",
   "table_joined": "La mesa ya está unida a la cuenta {folio}.",
@@ -42,7 +45,9 @@
   "saleAnnotation": {
     "table": "Mesa",
     "check": "Cuenta",
-    "checkOf": "{n} de {m}"
+    "checkOf": "{n} de {m}",
+    "joined": "Unión de:",
+    "charged": "Cobradas:"
   },
   "checkTicket": {
     "title": "*** CUENTA ***",

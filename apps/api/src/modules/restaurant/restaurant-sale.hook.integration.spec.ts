@@ -14,7 +14,8 @@ import type { PrismaService } from "../../infrastructure/prisma/prisma.service";
 import { AuditService } from "../audit/audit.service";
 import { SaleHooksRegistry } from "../pos/sale-hooks";
 import { ChecksService } from "./checks.service";
-import { openOrderSchema, orderRoundSchema, splitSchema } from "./dto/orders.dto";
+import { joinTableSchema, openOrderSchema, orderRoundSchema, splitSchema } from "./dto/orders.dto";
+import { JoinTablesService } from "./join-tables.service";
 import { OrderLinesService } from "./order-lines.service";
 import { OrdersService } from "./orders.service";
 import { RestaurantSaleHook } from "./restaurant-sale.hook";
@@ -31,7 +32,11 @@ import { RestaurantSettingsService } from "./settings.service";
  *  - una venta de otra sucursal → 409 `restaurant.wrong_warehouse` (la
  *    transacción entera se deshace: la cotización vuelve a `open`);
  *  - las anotaciones: la mesa, con énfasis y sin repetir «Mesa», y
- *    «Cuenta 2 de 3» solo cuando hay más de una cuenta.
+ *    «Cuenta 2 de 3» solo cuando hay más de una cuenta;
+ *  - F10-RESTO-CUENTAS: «Unión de: Mesa 7, Patio, Barra 2» con mesas unidas
+ *    (la principal primero, luego el orden del salón) y «Cobradas: 2 de 3»
+ *    con más de una cuenta viva, en ese orden: Mesa → Unión de → Cuenta →
+ *    Cobradas.
  *
  * Que la venta de verdad se deshaga, la reintentada no vuelva a correr y el
  * ticket reimpreso diga la mesa lo fija `restaurant-sale.e2e-spec.ts`.
@@ -61,6 +66,7 @@ describe("RestaurantSaleHook: la venta cierra la cuenta (F9-RESTO-16)", () => {
   let orders: OrdersService;
   let lines: OrderLinesService;
   let checks: ChecksService;
+  let joins: JoinTablesService;
   let hook: RestaurantSaleHook;
 
   const META = { ip: "127.0.0.1", userAgent: "jest" };
@@ -122,6 +128,7 @@ describe("RestaurantSaleHook: la venta cierra la cuenta (F9-RESTO-16)", () => {
       entitlementsDePruebas(),
       audit,
     );
+    joins = new JoinTablesService(prisma, entitlementsDePruebas(), audit, i18n);
     hook = new RestaurantSaleHook(new SaleHooksRegistry(), i18n, audit);
     salon = await negocioConSalon(prisma);
     menu = {
@@ -158,11 +165,17 @@ describe("RestaurantSaleHook: la venta cierra la cuenta (F9-RESTO-16)", () => {
         value: "1 de 2",
         emphasis: false,
       },
+      {
+        sourceModule: "restaurant",
+        labelKey: "restaurant.saleAnnotation.charged",
+        value: "1 de 2",
+        emphasis: false,
+      },
     ]);
     expect(await estadoDe(salon, cuenta.id)).toEqual({ status: "open", closedAt: null });
 
     const deLaSegunda = await cobrar(salon, segunda?.quoteId ?? "");
-    expect(deLaSegunda.map((a) => a.value)).toEqual(["1", "2 de 2"]);
+    expect(deLaSegunda.map((a) => a.value)).toEqual(["1", "2 de 2", "2 de 2"]);
     const cerrada = await estadoDe(salon, cuenta.id);
     expect(cerrada.status).toBe("closed");
     expect(cerrada.closedAt).not.toBeNull();
@@ -220,5 +233,71 @@ describe("RestaurantSaleHook: la venta cierra la cuenta (F9-RESTO-16)", () => {
     const anotaciones = await cobrar(salon, unica?.quoteId ?? "");
 
     expect(anotaciones).toEqual([expect.objectContaining({ value: "Barra", emphasis: true })]);
+  });
+
+  it("con mesas unidas: Mesa → «Unión de» (la principal y luego el orden del salón) → Cuenta → Cobradas de las vivas", async () => {
+    const mesa = (name: string, sortOrder: number) =>
+      prisma.withTenantContext(salon.tenantId, async (tx) => {
+        const creada = await tx.restaurantTable.create({
+          data: {
+            tenantId: salon.tenantId,
+            warehouseId: salon.centro,
+            name,
+            seats: 4,
+            sortOrder,
+            createdBy: salon.duena.userId,
+          },
+          select: { id: true },
+        });
+        return creada.id;
+      });
+    const principal = await mesa("Mesa 7", 9);
+    // Por nombre, «Barra 2» iría antes que «Patio»; el salón manda.
+    const barra = await mesa("Barra 2", 5);
+    const patio = await mesa("Patio", 1);
+    const cuenta = await abrir(salon, principal, 3);
+    for (const tableId of [barra, patio]) {
+      await joins.join(salon.duena, TODAS, cuenta.id, joinTableSchema.parse({ tableId }), META);
+    }
+    await pedir(salon, cuenta.id, {
+      lines: [
+        { productId: menu.tacos.productId, quantity: 1, seat: 1 },
+        { productId: menu.agua.productId, quantity: 1, seat: 2 },
+        { productId: menu.tacos.productId, quantity: 2, seat: 3 },
+      ],
+    });
+    const [primera, segunda, tercera] = (await dividir(salon, cuenta.id, { mode: "by_seat" }))
+      .checks;
+
+    const deLaPrimera = await cobrar(salon, primera?.quoteId ?? "");
+    expect(deLaPrimera).toEqual([
+      expect.objectContaining({ labelKey: "restaurant.saleAnnotation.table", value: "7" }),
+      {
+        sourceModule: "restaurant",
+        labelKey: "restaurant.saleAnnotation.joined",
+        value: "Mesa 7, Patio, Barra 2",
+        emphasis: false,
+      },
+      expect.objectContaining({ labelKey: "restaurant.saleAnnotation.check", value: "1 de 3" }),
+      {
+        sourceModule: "restaurant",
+        labelKey: "restaurant.saleAnnotation.charged",
+        value: "1 de 3",
+        emphasis: false,
+      },
+    ]);
+
+    // Rehacer la segunda la saca de las vivas: la tercera es la «3 de 3» y
+    // van «2 de 2» cobradas.
+    await checks.undo(salon.duena, TODAS, cuenta.id, segunda?.id ?? "", META);
+    const deLaTercera = await cobrar(salon, tercera?.quoteId ?? "");
+    expect(deLaTercera.map((a) => [a.labelKey, a.value])).toEqual([
+      ["restaurant.saleAnnotation.table", "7"],
+      ["restaurant.saleAnnotation.joined", "Mesa 7, Patio, Barra 2"],
+      ["restaurant.saleAnnotation.check", "3 de 3"],
+      ["restaurant.saleAnnotation.charged", "2 de 2"],
+    ]);
+    // Lo de la segunda quedó pendiente: la cuenta sigue abierta.
+    expect(await estadoDe(salon, cuenta.id)).toEqual({ status: "open", closedAt: null });
   });
 });

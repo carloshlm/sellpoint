@@ -278,7 +278,8 @@ export class ChecksService {
    * la venta, así que el mesero espera a que la venta termine y la encuentra
    * cobrada (sin ese orden, los dos se esperarían y uno recibiría un 500).
    * Una ya cancelada no tiene nada que rehacer: responde el detalle sin
-   * cambiar nada.
+   * cambiar nada. F10-RESTO-CUENTAS: eso se revisa ANTES del 409, porque una
+   * cuenta cuyo cobro se anuló queda cancelada con su cotización `loaded`.
    */
   async undo(
     user: AuthUser,
@@ -315,6 +316,9 @@ export class ChecksService {
       if (aPagar === null) {
         throw new NotFoundException({ message: "restaurant.check_not_found" });
       }
+      if (aPagar.canceledAt !== null) {
+        return detalleDeCuenta(tx, user.tenantId, cuenta.id, null, { allowNegative });
+      }
       if (aPagar.quote.status === "loaded") {
         throw new ConflictException({ message: "restaurant.check_already_charged" });
       }
@@ -329,23 +333,21 @@ export class ChecksService {
           throw new ConflictException({ message: "restaurant.check_already_charged" });
         }
       }
-      if (aPagar.canceledAt === null) {
-        await tx.restaurantCheck.update({
-          where: { id: aPagar.id },
-          data: { canceledAt: ahora },
-        });
-        await this.auditService.record(tx, {
-          tenantId: user.tenantId,
-          userId: user.userId,
-          action: "restaurant.check.cancel",
-          resourceType: "restaurant_check",
-          resourceId: aPagar.id,
-          before: { orderFolio: cuenta.folio, checkNo: aPagar.checkNo, folio: aPagar.quote.folio },
-          after: { quoteCanceled: aPagar.quote.status === "open" },
-          ip: meta.ip,
-          userAgent: meta.userAgent,
-        });
-      }
+      await tx.restaurantCheck.update({
+        where: { id: aPagar.id },
+        data: { canceledAt: ahora },
+      });
+      await this.auditService.record(tx, {
+        tenantId: user.tenantId,
+        userId: user.userId,
+        action: "restaurant.check.cancel",
+        resourceType: "restaurant_check",
+        resourceId: aPagar.id,
+        before: { orderFolio: cuenta.folio, checkNo: aPagar.checkNo, folio: aPagar.quote.folio },
+        after: { quoteCanceled: aPagar.quote.status === "open" },
+        ip: meta.ip,
+        userAgent: meta.userAgent,
+      });
       return detalleDeCuenta(tx, user.tenantId, cuenta.id, null, { allowNegative });
     });
   }

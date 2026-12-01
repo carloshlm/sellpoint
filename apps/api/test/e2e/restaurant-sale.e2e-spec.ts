@@ -26,8 +26,9 @@ import { startTestApp } from "./support/start-test-app";
  *    que la caja encuentra por su folio y cobra;
  *  - la primera venta deja la cuenta abierta y la mesa ocupada; la última la
  *    cierra y libera la mesa (el gancho del módulo, dentro de la venta);
- *  - el ticket de la venta dice la mesa y «Cuenta 1 de 2», también al
- *    reimprimirlo (las anotaciones se guardan en la venta);
+ *  - el ticket de la venta dice la mesa, «Cuenta 1 de 2» y «Cobradas: 1 de 2»
+ *    (F10-RESTO-CUENTAS), también al reimprimirlo (las anotaciones se
+ *    guardan en la venta);
  *  - la reintentada con la misma `Idempotency-Key` devuelve la venta guardada
  *    sin volver a correr el gancho;
  *  - cobrar la cuenta de una mesa desde una caja de OTRA sucursal → 409
@@ -210,6 +211,12 @@ describe("Restaurante: la venta cierra la cuenta de la mesa (F9-RESTO-16)", () =
         value: "1 de 2",
         emphasis: false,
       },
+      {
+        sourceModule: "restaurant",
+        labelKey: "restaurant.saleAnnotation.charged",
+        value: "1 de 2",
+        emphasis: false,
+      },
     ]);
     expect((await cuenta(r, dividida.id)).status).toBe("open");
     expect(await estadoDeLaMesa(r)).toBe("billing");
@@ -217,6 +224,15 @@ describe("Restaurante: la venta cierra la cuenta de la mesa (F9-RESTO-16)", () =
     const clave = "resto-sale-ultima";
     const ultima = await cobrar(r, "COT-000002", 201, clave);
     const ultimaId = (ultima.body as { id: string }).id;
+    expect(
+      (ultima.body as { annotations: { labelKey: string; value: string }[] }).annotations.map(
+        (a) => [a.labelKey, a.value],
+      ),
+    ).toEqual([
+      ["restaurant.saleAnnotation.table", "1"],
+      ["restaurant.saleAnnotation.check", "2 de 2"],
+      ["restaurant.saleAnnotation.charged", "2 de 2"],
+    ]);
     const cerrada = await cuenta(r, dividida.id);
     expect(cerrada.status).toBe("closed");
     expect(cerrada.checks.map((c) => c.status)).toEqual(["charged", "charged"]);
@@ -240,6 +256,8 @@ describe("Restaurante: la venta cierra la cuenta de la mesa (F9-RESTO-16)", () =
     expect(papel).toContain("MESA 1");
     expect(papel).toContain("Cuenta");
     expect(papel).toContain("1 de 2");
+    expect(papel).toContain("Cobradas:");
+    expect(papel.indexOf("Cuenta")).toBeLessThan(papel.indexOf("Cobradas:"));
     expect(await ticket(r, (primera.body as { id: string }).id)).toBe(papel);
   });
 

@@ -27,11 +27,14 @@
   "void_reason_required": "Explain why the line is being voided.",
   "table_other_warehouse": "A tab can only move to a table at the same store.",
   "cancel_reason_required": "Explain why the tab is being canceled.",
-  "order_has_charges": "Part of this tab has already been paid: it can't be canceled. If needed, cancel the sale at the register.",
+  "order_has_charges": "Part of the table has already been paid: cancel the unpaid bills one by one.",
   "no_pending_lines": "There's nothing left to bill on this tab.",
   "too_many_checks": "A tab can be split into {max} bills at most.",
   "check_not_found": "That bill isn't on this tab.",
-  "check_already_charged": "That bill has already been paid: it can't be redone. If needed, cancel the sale at the register.",
+  "check_already_charged": "That bill has already been paid: to fix it, use “Void payment”.",
+  "check_not_charged": "That bill hasn't been paid: there's no payment to void.",
+  "void_needs_open_order": "The table is already closed: void sale {folio} in the sales history.",
+  "void_charge_reason_required": "Explain why the payment is being voided.",
   "wrong_warehouse": "This bill belongs to the «{warehouse}» store: charge it at a register there.",
   "table_already_joined": "That table is already part of this tab.",
   "table_joined": "The table is already joined to tab {folio}.",
@@ -42,7 +45,9 @@
   "saleAnnotation": {
     "table": "Table",
     "check": "Bill",
-    "checkOf": "{n} of {m}"
+    "checkOf": "{n} of {m}",
+    "joined": "Joined:",
+    "charged": "Paid:"
   },
   "checkTicket": {
     "title": "*** BILL ***",

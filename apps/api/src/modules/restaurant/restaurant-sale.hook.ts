@@ -3,7 +3,8 @@ import { FOLIO_PREFIX_SETS, type Locale, type SaleAnnotation } from "@sellpoint/
 import { I18nService } from "nestjs-i18n";
 import { AuditService } from "../audit/audit.service";
 import { type SaleHook, type SaleHookContext, SaleHooksRegistry } from "../pos/sale-hooks";
-import { TABLE_LABEL_KEY, tableAnnotationValue } from "./table-label";
+import { cerrarCuentaAbierta, saldoDeCuenta } from "./order-balance";
+import { joinedTablesValue, TABLE_LABEL_KEY, tableAnnotationValue } from "./table-label";
 
 /** Lo que el gancho sabe de la cuenta a pagar que la venta cobró. */
 interface CuentaCobrada {
@@ -13,14 +14,6 @@ interface CuentaCobrada {
   warehouse_id: string;
   warehouse_name: string;
   table_name: string;
-}
-
-/** Cómo quedó la cuenta abierta después de esta venta. */
-interface Saldo {
-  /** El número más alto entre las cuentas a pagar vivas: el «de 3». */
-  of: number;
-  /** Renglones ni anulados ni cobrados: lo que todavía falta pagar. */
-  pending_lines: number;
 }
 
 /**
@@ -47,6 +40,12 @@ interface Saldo {
  *      sin cuenta), la cuenta abierta se cierra y la mesa queda libre;
  *  (c) devuelve la mesa, con énfasis, y «Cuenta 2 de 3» cuando la mesa pagó
  *      en más de una cuenta. Las guarda la venta: el ticket reimpreso las dice.
+ *
+ * F10-RESTO-CUENTAS: en ese orden, Mesa → «Unión de: Mesa 1, Mesa 2» (solo
+ * con mesas unidas: la principal primero y las demás en el orden del salón)
+ * → «Cuenta 2 de 4» → «Cobradas: 2 de 4» (las cuentas vivas cobradas,
+ * contando esta, de las vivas; solo con más de una). Salen de la MISMA
+ * consulta del saldo (`saldoDeCuenta`), sin una lectura más.
  *
  * ── El orden de los candados ────────────────────────────────────────────
  *
@@ -104,39 +103,18 @@ export class RestaurantSaleHook implements SaleHook, OnModuleInit {
     }
 
     // La cotización de ESTA venta ya está `loaded` (la caja la marcó antes de
-    // correr los ganchos): sus renglones ya no cuentan como pendientes.
-    const [saldo] = await ctx.tx.$queryRaw<Saldo[]>`
-      SELECT
-        (SELECT COALESCE(max(c.check_no), 0)::int
-           FROM restaurant_checks c
-           JOIN quotes q ON q.id = c.quote_id
-          WHERE c.order_id = ${cobrada.order_id}::uuid
-            AND c.canceled_at IS NULL
-            AND q.status <> 'canceled') AS of,
-        (SELECT count(*)::int
-           FROM restaurant_order_lines l
-           LEFT JOIN restaurant_checks c ON c.id = l.check_id
-           LEFT JOIN quotes q ON q.id = c.quote_id
-          WHERE l.order_id = ${cobrada.order_id}::uuid
-            AND l.voided_at IS NULL
-            AND q.status IS DISTINCT FROM 'loaded') AS pending_lines`;
-
-    if (saldo !== undefined && saldo.pending_lines === 0) {
-      const cerrada = await ctx.tx.restaurantOrder.updateMany({
-        where: { id: cobrada.order_id, tenantId: ctx.tenantId, status: "open" },
-        data: { status: "closed", closedAt: ctx.sale.createdAt },
+    // correr los ganchos): sus renglones ya no cuentan como pendientes, y
+    // ella ya cuenta entre las cobradas.
+    const saldo = await saldoDeCuenta(ctx.tx, ctx.tenantId, cobrada.order_id);
+    if (saldo.pendingLines === 0) {
+      await cerrarCuentaAbierta(ctx.tx, this.auditService, {
+        tenantId: ctx.tenantId,
+        userId: ctx.userId,
+        orderId: cobrada.order_id,
+        folio: cobrada.order_folio,
+        closedAt: ctx.sale.createdAt,
+        after: { saleFolio: ctx.sale.folio },
       });
-      if (cerrada.count === 1) {
-        await this.auditService.record(ctx.tx, {
-          tenantId: ctx.tenantId,
-          userId: ctx.userId,
-          action: "restaurant.order.close",
-          resourceType: "restaurant_order",
-          resourceId: cobrada.order_id,
-          before: { folio: cobrada.order_folio, status: "open" },
-          after: { status: "closed", saleFolio: ctx.sale.folio },
-        });
-      }
     }
 
     const anotaciones: SaleAnnotation[] = [
@@ -147,19 +125,42 @@ export class RestaurantSaleHook implements SaleHook, OnModuleInit {
         emphasis: true,
       },
     ];
-    const de = saldo?.of ?? 1;
+    const unidas = joinedTablesValue([cobrada.table_name, ...saldo.joinedTables]);
+    if (unidas !== null) {
+      anotaciones.push({
+        sourceModule: this.sourceModule,
+        labelKey: "restaurant.saleAnnotation.joined",
+        value: unidas,
+        emphasis: false,
+      });
+    }
+    const idioma = idiomaDeFolio(cobrada.order_folio);
+    const de = Math.max(saldo.of, 1);
     if (de > 1) {
       anotaciones.push({
         sourceModule: this.sourceModule,
         labelKey: "restaurant.saleAnnotation.check",
-        value: this.i18n.translate("restaurant.saleAnnotation.checkOf", {
-          lang: idiomaDeFolio(cobrada.order_folio),
-          args: { n: cobrada.check_no, m: de },
-        }) as string,
+        value: this.nDeM(idioma, cobrada.check_no, de),
+        emphasis: false,
+      });
+    }
+    if (saldo.liveChecks > 1) {
+      anotaciones.push({
+        sourceModule: this.sourceModule,
+        labelKey: "restaurant.saleAnnotation.charged",
+        value: this.nDeM(idioma, saldo.chargedChecks, saldo.liveChecks),
         emphasis: false,
       });
     }
     return anotaciones;
+  }
+
+  /** «2 de 4» en el idioma de los papeles del negocio. */
+  private nDeM(lang: Locale, n: number, m: number): string {
+    return this.i18n.translate("restaurant.saleAnnotation.checkOf", {
+      lang,
+      args: { n, m },
+    }) as string;
   }
 }
 

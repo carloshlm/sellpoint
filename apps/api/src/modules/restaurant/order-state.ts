@@ -27,12 +27,20 @@ export function lineState(line: CobroDeRenglon): RestaurantLineState {
   return "pending";
 }
 
-/** `open` → pendiente, `loaded` → cobrada, `canceled` (o la cuenta a pagar cancelada) → cancelada. */
+/**
+ * `open` → pendiente, `loaded` → cobrada, `canceled` (o la cuenta a pagar
+ * cancelada) → cancelada.
+ *
+ * F10-RESTO-CUENTAS: la cancelación se mira ANTES que la cotización cargada.
+ * «Anular cobro» deja la cuenta vieja cancelada con su cotización `loaded` (la
+ * de su venta anulada; `sales.quote_id` es UNIQUE y no se reabre): esa cuenta
+ * ya no cobra nada, la que cobra es la que la re-emitió.
+ */
 export function checkStatus(check: {
   canceledAt: Date | null;
   quote: { status: QuoteStatus };
 }): RestaurantCheckStatus {
-  if (check.quote.status === "loaded") return "charged";
   if (check.canceledAt !== null || check.quote.status === "canceled") return "canceled";
+  if (check.quote.status === "loaded") return "charged";
   return "pending";
 }

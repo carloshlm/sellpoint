@@ -210,7 +210,9 @@ const SELECT_DETALLE = {
           folio: true,
           status: true,
           total: true,
-          sale: { select: { id: true } },
+          // F10-RESTO-CUENTAS: su folio y su estado dicen si «Anular cobro»
+          // o «Volver a cobrar», en la misma lectura.
+          sale: { select: { id: true, folio: true, status: true } },
           // Lo cobrado de cada renglón: el renglón de la cotización que lo
           // trajo (`source_ref`), en la misma lectura y no uno por uno.
           lines: {
@@ -317,6 +319,8 @@ function toDetail(
     status: checkStatus(c),
     total: c.quote.total.toFixed(2),
     saleId: c.quote.sale?.id ?? null,
+    saleFolio: c.quote.sale?.folio ?? null,
+    saleStatus: c.quote.sale?.status ?? null,
     createdAt: c.createdAt.toISOString(),
   }));
 

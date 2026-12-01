@@ -30,6 +30,7 @@ import type {
   OpenOrderDto,
   ReasonDto,
 } from "./dto/orders.dto";
+import { cancelarCuentaAbierta } from "./order-balance";
 import {
   assertAbierta,
   bloquearCuenta,
@@ -390,8 +391,11 @@ export class OrdersService {
       await tomarCotizaciones(tx, user.tenantId, conocidas);
       const cuenta = await bloquearCuenta(tx, user.tenantId, scope, id);
       assertAbierta(cuenta);
+      // Solo las vivas: una cuenta a pagar cancelada cuyo cobro se anuló
+      // (F10-RESTO-CUENTAS) conserva su cotización `loaded`, pero ya no cobra
+      // nada; la que la re-emitió es la que cuenta.
       const aPagar = await tx.restaurantCheck.findMany({
-        where: { orderId: cuenta.id, tenantId: user.tenantId },
+        where: { orderId: cuenta.id, tenantId: user.tenantId, canceledAt: null },
         select: { quoteId: true, quote: { select: { status: true } } },
       });
       if (aPagar.some((c) => c.quote.status === "loaded")) {
@@ -417,25 +421,15 @@ export class OrdersService {
         where: { orderId: cuenta.id, tenantId: user.tenantId, canceledAt: null },
         data: { canceledAt: ahora },
       });
-      await tx.restaurantOrder.update({
-        where: { id: cuenta.id },
-        data: {
-          status: "canceled",
-          canceledAt: ahora,
-          canceledBy: user.userId,
-          cancelReason: motivo,
-        },
-      });
-      await this.auditService.record(tx, {
+      await cancelarCuentaAbierta(tx, this.auditService, {
         tenantId: user.tenantId,
         userId: user.userId,
-        action: "restaurant.order.cancel",
-        resourceType: "restaurant_order",
-        resourceId: cuenta.id,
-        before: { folio: cuenta.folio, status: "open" },
-        after: { status: "canceled", reason: motivo, quotesCanceled: pendientes },
-        ip: meta.ip,
-        userAgent: meta.userAgent,
+        orderId: cuenta.id,
+        folio: cuenta.folio,
+        canceledAt: ahora,
+        reason: motivo,
+        quotesCanceled: pendientes,
+        meta,
       });
       return detalleDeCuenta(tx, user.tenantId, cuenta.id, null);
     });

@@ -2,6 +2,7 @@ import { Module } from "@nestjs/common";
 import { AuditModule } from "../audit/audit.module";
 import { BillingModule } from "../billing/billing.module";
 import { PosModule } from "../pos/pos.module";
+import { CheckCorrectionsService } from "./check-corrections.service";
 import { CheckTicketService } from "./check-ticket.service";
 import { ChecksController } from "./checks.controller";
 import { ChecksService } from "./checks.service";
@@ -31,7 +32,8 @@ import { TablesService } from "./tables.service";
  */
 @Module({
   // El POS presta su resolución de renglones (`QuotesService`), sus
-  // cotizaciones, su ticket y el registro de ganchos de la venta.
+  // cotizaciones, su ticket, el registro de ganchos de la venta y la
+  // anulación de una venta (`SalesService.anularParaModulo`).
   // Billing: la regla de vender sin existencias (`allowNegativeStock`) lee el plan.
   imports: [AuditModule, PosModule, BillingModule],
   controllers: [TablesController, RestaurantSettingsController, OrdersController, ChecksController],
@@ -43,6 +45,8 @@ import { TablesService } from "./tables.service";
     OrderLinesService,
     ChecksService,
     CheckTicketService,
+    // F10-RESTO-CUENTAS: cancelar o anular el cobro de una cuenta a pagar.
+    CheckCorrectionsService,
     // F9-RESTO-36: unir y separar mesas.
     JoinTablesService,
     // F9-RESTO-16: se registra en el punto de extensión de la venta (ley 31).

@@ -378,6 +378,17 @@ export interface RestaurantCheck {
   total: string;
   /** La venta que la cobró, si ya se cobró. */
   saleId: string | null;
+  /**
+   * F10-RESTO-CUENTAS — el folio de esa venta (`VTA-…`), para decir cuál se
+   * anula con «Anular cobro»; null si no se ha cobrado.
+   */
+  saleFolio: string | null;
+  /**
+   * F10-RESTO-CUENTAS — el estado de esa venta: `canceled` si ya se anuló en el
+   * historial (entonces el botón dice «Volver a cobrar» y solo re-emite la
+   * cuenta); null si no se ha cobrado.
+   */
+  saleStatus: "completed" | "canceled" | null;
   /** ISO. */
   createdAt: string;
 }

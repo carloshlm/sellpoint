@@ -754,76 +754,9 @@ export class SalesService {
    */
   async cancel(user: AuthUser, id: string, dto: CancelSaleDto) {
     return this.prisma.withTenantContext(user.tenantId, async (tx) => {
-      const venta = await tx.sale.findFirst({
-        where: { id, tenantId: user.tenantId },
-        include: { items: true },
-      });
-      if (venta === null) {
-        throw new NotFoundException({ message: "pos.sale_not_found" });
-      }
-      const turno =
-        venta.paymentMethod === "cash"
-          ? await this.tomarTurnoDeLaVenta(tx, user, venta.cashboxSessionId)
-          : null;
-
-      const tomadas = await tx.sale.updateMany({
-        where: { id, tenantId: user.tenantId, status: "completed" },
-        data: {
-          status: "canceled",
-          canceledBy: user.userId,
-          canceledAt: new Date(),
-          cancelReason: dto.reason,
-        },
-      });
-      if (tomadas.count !== 1) {
+      if ((await this.anularParaModulo(tx, user, id, dto)) === "already_canceled") {
         throw new ConflictException({ message: "pos.sale_already_canceled" });
       }
-      if (turno?.status === "open") {
-        await this.assertCajonAlcanza(tx, user, turno, venta.total);
-      }
-
-      // El reverso sale de los MOVIMIENTOS asentados, no de las líneas de la
-      // venta. Es la diferencia que importa: una línea de compuesto se expandió
-      // en componentes y una con lotes se repartió por FEFO, así que devolver
-      // "lo que decía la línea" dejaría el stock en otro lado del que salió.
-      // Los movimientos son lo que REALMENTE pasó.
-      const movimientos = await tx.stockMovement.findMany({
-        where: { saleId: id, tenantId: user.tenantId },
-        select: {
-          productId: true,
-          presentationId: true,
-          quantity: true,
-          lotId: true,
-          location: true,
-          parentProductId: true,
-          product: { select: { sku: true } },
-        },
-      });
-
-      if (movimientos.length > 0) {
-        await this.ledger.apply(tx, {
-          tenantId: user.tenantId,
-          userId: user.userId,
-          direction: "entry",
-          reasonCode: "sale_return",
-          warehouseId: venta.warehouseId,
-          lines: movimientos.map((m, index) => ({
-            lineIndex: index,
-            productId: m.productId,
-            sku: m.product.sku,
-            presentationId: m.presentationId,
-            quantityBase: m.quantity,
-            quantityInput: m.quantity,
-            unitCost: null,
-            expand: false,
-            ...(m.lotId !== null && { lotId: m.lotId }),
-            ...(m.location !== null && { location: m.location }),
-            ...(m.parentProductId !== null && { parentProductId: m.parentProductId }),
-          })),
-          header: { saleId: id, reference: venta.folio, reasonNote: dto.reason },
-        });
-      }
-
       return tx.sale.findUniqueOrThrow({
         where: { id },
         include: {
@@ -832,6 +765,101 @@ export class SalesService {
         },
       });
     });
+  }
+
+  /**
+   * F10-RESTO-CUENTAS — anular una venta DENTRO de la transacción de quien
+   * llama: lo mismo que `cancel` (de donde sale, y que lo reusa), para que un
+   * módulo anule y corrija lo suyo en un solo paso. Si algo falla después, en
+   * el módulo, la anulación se deshace con todo lo demás: no queda nada a
+   * medias. Es genérico: la caja no sabe quién la llama (ley 16).
+   *
+   * Los candados, en el orden de la caja: el turno (`FOR UPDATE`, solo en
+   * efectivo), la venta (`updateMany … status = 'completed'`) y el
+   * inventario (`ledger.apply`). Quien llama toma lo suyo DESPUÉS.
+   *
+   * Devuelve `already_canceled` (sin escribir nada) si la venta ya estaba
+   * anulada, también si otra petición la anuló mientras esta esperaba el
+   * turno: `cancel` lo convierte en su 409 de siempre, y un módulo decide qué
+   * hacer con eso (el restaurante sigue y solo re-emite la cuenta). Una venta
+   * que no existe es 404; el cajón que no alcanza, 422, como en `cancel`.
+   */
+  async anularParaModulo(
+    tx: Prisma.TransactionClient,
+    user: AuthUser,
+    saleId: string,
+    dto: CancelSaleDto,
+  ): Promise<"canceled" | "already_canceled"> {
+    const venta = await tx.sale.findFirst({
+      where: { id: saleId, tenantId: user.tenantId },
+      include: { items: true },
+    });
+    if (venta === null) {
+      throw new NotFoundException({ message: "pos.sale_not_found" });
+    }
+    const turno =
+      venta.paymentMethod === "cash"
+        ? await this.tomarTurnoDeLaVenta(tx, user, venta.cashboxSessionId)
+        : null;
+
+    const tomadas = await tx.sale.updateMany({
+      where: { id: saleId, tenantId: user.tenantId, status: "completed" },
+      data: {
+        status: "canceled",
+        canceledBy: user.userId,
+        canceledAt: new Date(),
+        cancelReason: dto.reason,
+      },
+    });
+    if (tomadas.count !== 1) {
+      return "already_canceled";
+    }
+    if (turno?.status === "open") {
+      await this.assertCajonAlcanza(tx, user, turno, venta.total);
+    }
+
+    // El reverso sale de los MOVIMIENTOS asentados, no de las líneas de la
+    // venta. Es la diferencia que importa: una línea de compuesto se expandió
+    // en componentes y una con lotes se repartió por FEFO, así que devolver
+    // "lo que decía la línea" dejaría el stock en otro lado del que salió.
+    // Los movimientos son lo que REALMENTE pasó.
+    const movimientos = await tx.stockMovement.findMany({
+      where: { saleId, tenantId: user.tenantId },
+      select: {
+        productId: true,
+        presentationId: true,
+        quantity: true,
+        lotId: true,
+        location: true,
+        parentProductId: true,
+        product: { select: { sku: true } },
+      },
+    });
+
+    if (movimientos.length > 0) {
+      await this.ledger.apply(tx, {
+        tenantId: user.tenantId,
+        userId: user.userId,
+        direction: "entry",
+        reasonCode: "sale_return",
+        warehouseId: venta.warehouseId,
+        lines: movimientos.map((m, index) => ({
+          lineIndex: index,
+          productId: m.productId,
+          sku: m.product.sku,
+          presentationId: m.presentationId,
+          quantityBase: m.quantity,
+          quantityInput: m.quantity,
+          unitCost: null,
+          expand: false,
+          ...(m.lotId !== null && { lotId: m.lotId }),
+          ...(m.location !== null && { location: m.location }),
+          ...(m.parentProductId !== null && { parentProductId: m.parentProductId }),
+        })),
+        header: { saleId, reference: venta.folio, reasonNote: dto.reason },
+      });
+    }
+    return "canceled";
   }
 
   /**

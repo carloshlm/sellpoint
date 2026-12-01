@@ -7,7 +7,7 @@ import type { AuthUser } from "../auth/types/auth-user";
 import type { TicketAnnotation, TicketWidth } from "../pos/ticket.renderer";
 import { TicketService } from "../pos/ticket.service";
 import { enElAlcance } from "./scope";
-import { TABLE_LABEL_KEY, tableAnnotationValue } from "./table-label";
+import { joinedTablesValue, TABLE_LABEL_KEY, tableAnnotationValue } from "./table-label";
 
 /**
  * F9-RESTO-17 — el papel de la cuenta, antes de pagar.
@@ -20,6 +20,11 @@ import { TABLE_LABEL_KEY, tableAnnotationValue } from "./table-label";
  * ticket de venta (`disclaimerKey`), y van la mesa y «Cuenta 2 de 3» como
  * anotaciones del módulo. Los renglones, el impuesto y el total son los de la
  * cotización.
+ *
+ * F10-RESTO-CUENTAS: con mesas unidas, debajo de la mesa va «Unión de: Mesa 1,
+ * Mesa 2» (la principal y luego las unidas en el orden del salón), solo
+ * mientras la cuenta de la mesa sigue ABIERTA: un puntero a una cuenta que ya
+ * se cerró no une nada (F9-RESTO-36), así que con ella cerrada puede mentir.
  *
  * Lo pide quien atiende (`restaurant:attend`): el módulo no necesita
  * `pos:quote`, porque la cotización es interna. La cuenta a pagar de una
@@ -47,7 +52,17 @@ export class CheckTicketService {
           checkNo: true,
           quoteId: true,
           orderId: true,
-          order: { select: { table: { select: { name: true } } } },
+          order: {
+            select: {
+              status: true,
+              table: { select: { name: true } },
+              // El orden del salón, el mismo del detalle (F9-RESTO-42).
+              joinedTables: {
+                select: { name: true },
+                orderBy: [{ sortOrder: "asc" }, { name: "asc" }, { id: "asc" }],
+              },
+            },
+          },
         },
       });
       if (aPagar === null) {
@@ -69,12 +84,22 @@ export class CheckTicketService {
 
     const t = (key: string, args?: Record<string, unknown>) =>
       this.i18n.translate(key, { lang: locale, ...(args !== undefined && { args }) }) as string;
+    const unidas =
+      cuenta.order.status === "open"
+        ? joinedTablesValue([
+            cuenta.order.table.name,
+            ...cuenta.order.joinedTables.map((m) => m.name),
+          ])
+        : null;
     const annotations: TicketAnnotation[] = [
       {
         labelKey: TABLE_LABEL_KEY,
         value: tableAnnotationValue(cuenta.order.table.name, this.i18n),
         emphasis: true,
       },
+      ...(unidas === null
+        ? []
+        : [{ labelKey: "restaurant.saleAnnotation.joined", value: unidas, emphasis: false }]),
       ...(cuenta.de > 1
         ? [
             {

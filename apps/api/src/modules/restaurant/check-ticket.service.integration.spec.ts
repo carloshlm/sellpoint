@@ -19,7 +19,8 @@ import { TicketService } from "../pos/ticket.service";
 import { TicketSettingsService } from "../tenants/ticket-settings.service";
 import { CheckTicketService } from "./check-ticket.service";
 import { ChecksService } from "./checks.service";
-import { openOrderSchema, orderRoundSchema, splitSchema } from "./dto/orders.dto";
+import { joinTableSchema, openOrderSchema, orderRoundSchema, splitSchema } from "./dto/orders.dto";
+import { JoinTablesService } from "./join-tables.service";
 import { OrderLinesService } from "./order-lines.service";
 import { OrdersService } from "./orders.service";
 import { RestaurantSettingsService } from "./settings.service";
@@ -34,6 +35,9 @@ import { RestaurantSettingsService } from "./settings.service";
  *    ticket de venta;
  *  - una sola cuenta no imprime «1 de 1»; con dos, la segunda dice «2 de 2»;
  *  - en inglés dice «*** BILL ***» y «Table»;
+ *  - F10-RESTO-CUENTAS: con mesas unidas, debajo de la mesa dice «Unión de:
+ *    Mesa 5, Mesa 6» (en inglés «Joined:»), solo mientras la cuenta de la
+ *    mesa sigue abierta;
  *  - una cuenta a pagar de una sucursal fuera del alcance no existe (404).
  *
  * Los textos salen de los JSON de i18n del API, los mismos que usa la app.
@@ -77,6 +81,7 @@ describe("CheckTicketService: el papel de la cuenta (F9-RESTO-17)", () => {
   let lines: OrderLinesService;
   let checks: ChecksService;
   let papeles: CheckTicketService;
+  let joins: JoinTablesService;
 
   let salon: Salon;
   let enchiladas: Producto;
@@ -126,6 +131,7 @@ describe("CheckTicketService: el papel de la cuenta (F9-RESTO-17)", () => {
       new TicketService(prisma, new TicketSettingsService(prisma, audit)),
       i18nDeLosJson(),
     );
+    joins = new JoinTablesService(prisma, entitlementsDePruebas(), audit, i18nDeLosJson());
     salon = await negocioConSalon(prisma);
     enchiladas = await producto(prisma, salon, {
       name: "Enchiladas verdes",
@@ -182,6 +188,133 @@ describe("CheckTicketService: el papel de la cuenta (F9-RESTO-17)", () => {
     expect(texto).toContain("2 of 2");
     expect(texto).toContain("The final amount is the one on the sales receipt.");
     expect(texto).not.toContain("CUENTA");
+  });
+
+  it("con mesas unidas dice «Unión de:» debajo de la mesa y antes de la cuenta; en inglés, «Joined:»", async () => {
+    const mesa = (name: string) =>
+      prisma.withTenantContext(salon.tenantId, async (tx) => {
+        const creada = await tx.restaurantTable.create({
+          data: {
+            tenantId: salon.tenantId,
+            warehouseId: salon.centro,
+            name,
+            seats: 4,
+            createdBy: salon.duena.userId,
+          },
+          select: { id: true },
+        });
+        return creada.id;
+      });
+    const principal = await mesa("Mesa 5");
+    const unida = await mesa("Mesa 6");
+    const abierta = await orders.open(
+      salon.duena,
+      TODAS,
+      openOrderSchema.parse({ tableId: principal, guests: 2 }),
+    );
+    await joins.join(
+      salon.duena,
+      TODAS,
+      abierta.id,
+      joinTableSchema.parse({ tableId: unida }),
+      META,
+    );
+    await lines.addRound(
+      salon.duena,
+      TODAS,
+      abierta.id,
+      orderRoundSchema.parse({
+        lines: [
+          { productId: enchiladas.productId, quantity: 1, seat: 1 },
+          { productId: enchiladas.productId, quantity: 1, seat: 2 },
+        ],
+      }),
+    );
+    const [primera] = (
+      await checks.split(
+        salon.duena,
+        TODAS,
+        abierta.id,
+        splitSchema.parse({ mode: "by_seat" }),
+        META,
+      )
+    ).checks;
+
+    const { texto } = await papel(primera?.id ?? "", "80mm");
+
+    expect(texto).toContain("MESA 5");
+    expect(texto).toContain("Unión de:");
+    expect(texto).toContain("Mesa 5, Mesa 6");
+    expect(texto.indexOf("MESA 5")).toBeLessThan(texto.indexOf("Unión de:"));
+    expect(texto.indexOf("Mesa 5, Mesa 6")).toBeLessThan(texto.indexOf("1 de 2"));
+
+    const enIngles = await papel(primera?.id ?? "", "58mm", { ...salon.duena, locale: "en" });
+    expect(enIngles.texto).toContain("Joined:");
+    expect(enIngles.texto).toContain("Mesa 5, Mesa 6");
+  });
+
+  it("con la cuenta de la mesa ya cerrada, el papel ya no dice «Unión de»: los punteros pueden mentir", async () => {
+    const mesa = (name: string) =>
+      prisma.withTenantContext(salon.tenantId, async (tx) => {
+        const creada = await tx.restaurantTable.create({
+          data: {
+            tenantId: salon.tenantId,
+            warehouseId: salon.centro,
+            name,
+            seats: 4,
+            createdBy: salon.duena.userId,
+          },
+          select: { id: true },
+        });
+        return creada.id;
+      });
+    const principal = await mesa("Mesa 7");
+    const unida = await mesa("Mesa 8");
+    const abierta = await orders.open(
+      salon.duena,
+      TODAS,
+      openOrderSchema.parse({ tableId: principal, guests: 1 }),
+    );
+    await joins.join(
+      salon.duena,
+      TODAS,
+      abierta.id,
+      joinTableSchema.parse({ tableId: unida }),
+      META,
+    );
+    await lines.addRound(
+      salon.duena,
+      TODAS,
+      abierta.id,
+      orderRoundSchema.parse({ lines: [{ productId: enchiladas.productId, quantity: 1 }] }),
+    );
+    const [unica] = (
+      await checks.split(
+        salon.duena,
+        TODAS,
+        abierta.id,
+        splitSchema.parse({ mode: "single" }),
+        META,
+      )
+    ).checks;
+    // Lo que hace la venta al cobrar la última: la cotización cargada y la
+    // cuenta de la mesa cerrada. El puntero de la Mesa 8 se queda.
+    await prisma.withTenantContext(salon.tenantId, async (tx) => {
+      await tx.quote.update({
+        where: { id: unica?.quoteId ?? "" },
+        data: { status: "loaded", loadedAt: new Date() },
+      });
+      await tx.restaurantOrder.update({
+        where: { id: abierta.id },
+        data: { status: "closed", closedAt: new Date() },
+      });
+    });
+
+    const { texto } = await papel(unica?.id ?? "", "80mm");
+
+    expect(texto).toContain("MESA 7");
+    expect(texto).not.toContain("Unión de:");
+    expect(texto).not.toContain("Mesa 8");
   });
 
   it("una cuenta a pagar de una sucursal fuera del alcance no existe: 404", async () => {

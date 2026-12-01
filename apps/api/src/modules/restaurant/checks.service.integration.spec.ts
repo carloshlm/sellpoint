@@ -583,6 +583,32 @@ describe("ChecksService: pedir la cuenta (F9-RESTO-14)", () => {
       expect((await cotizacionesDe(salon))[0]?.status).toBe("loaded");
     });
 
+    it("rehacer una cuenta cuyo cobro ya se anuló (cancelada, cotización cargada) no hace nada: ni 409 ni bitácora", async () => {
+      const salon = await negocioConSalon(prisma);
+      const menu = await menuDe(salon);
+      const cuenta = await abrir(salon, salon.mesas[0]);
+      await pedir(salon, cuenta.id, { lines: [{ productId: menu.tacos.productId, quantity: 1 }] });
+      const [check] = (await dividir(salon, cuenta.id, { mode: "single" })).checks;
+      await cobrada(salon, check?.quoteId ?? "");
+      // Lo que deja «Anular cobro» (F10-RESTO-CUENTAS): la cuenta vieja
+      // cancelada y su cotización cargada con la venta anulada.
+      await prisma.withTenantContext(salon.tenantId, (tx) =>
+        tx.restaurantCheck.update({
+          where: { id: check?.id ?? "" },
+          data: { canceledAt: new Date() },
+        }),
+      );
+
+      const detalle = await rehacer(salon, cuenta.id, check?.id ?? "");
+
+      expect(detalle.checks.map((c) => [c.id, c.status])).toEqual([[check?.id, "canceled"]]);
+      expect((await cotizacionesDe(salon))[0]?.status).toBe("loaded");
+      const bitacora = await prisma.withTenantContext(salon.tenantId, (tx) =>
+        tx.auditLog.count({ where: { action: "restaurant.check.cancel", resourceId: check?.id } }),
+      );
+      expect(bitacora).toBe(0);
+    });
+
     it("pedir, dividir, cobrar, pedir más y dividir otra vez no toca la cuenta ya cobrada", async () => {
       const salon = await negocioConSalon(prisma);
       const menu = await menuDe(salon);
