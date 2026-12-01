@@ -53,6 +53,8 @@ export function buildCheck(extra: Partial<RestaurantCheck> = {}): RestaurantChec
     status: "pending",
     total: "144.00",
     saleId: null,
+    saleFolio: null,
+    saleStatus: null,
     createdAt: "2026-11-28T18:40:00.000Z",
     ...extra,
   };

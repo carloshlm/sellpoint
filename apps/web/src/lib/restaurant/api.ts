@@ -304,6 +304,46 @@ export async function undoRestaurantCheck(
 }
 
 /**
+ * F10-RESTO-CUENTAS — cancelar UNA cuenta por cobrar con su motivo: su
+ * cotización se cancela y sus renglones quedan anulados. Si ya no queda nada
+ * por cobrar, la mesa se cierra (o se cancela, si no se cobró nada). Cobrada →
+ * 409 `restaurant.check_already_charged`; sin motivo → 422
+ * `restaurant.cancel_reason_required`.
+ */
+export async function cancelRestaurantCheck(
+  id: string,
+  checkId: string,
+  reason: string,
+): Promise<RestaurantOrderDetail> {
+  const input: RestaurantReasonInput = { reason };
+  const { data } = await api.post<RestaurantOrderDetail>(
+    `/restaurant/orders/${id}/checks/${checkId}/cancel`,
+    input,
+  );
+  return data;
+}
+
+/**
+ * F10-RESTO-CUENTAS — «Anular cobro» (o «Volver a cobrar», si su venta ya se
+ * anuló en el historial): anula la venta de una cuenta cobrada, como el
+ * historial, y la cuenta vuelve a «Por cobrar» con un folio nuevo. Solo con
+ * la mesa abierta (si ya cerró → 409 `restaurant.void_needs_open_order`) y
+ * con `pos:cancel`; el motivo, de 3 a 200 caracteres.
+ */
+export async function voidRestaurantCheckCharge(
+  id: string,
+  checkId: string,
+  reason: string,
+): Promise<RestaurantOrderDetail> {
+  const input: RestaurantReasonInput = { reason };
+  const { data } = await api.post<RestaurantOrderDetail>(
+    `/restaurant/orders/${id}/checks/${checkId}/void-charge`,
+    input,
+  );
+  return data;
+}
+
+/**
  * F9-RESTO-17 — el papel de una cuenta a pagar, antes de cobrarla: dice
  * «Cuenta» (en inglés, «Bill»), la mesa y «Cuenta 2 de 3». Directo al cuadro
  * de impresión, como el ticket de la caja, al ancho de papel de ESTA

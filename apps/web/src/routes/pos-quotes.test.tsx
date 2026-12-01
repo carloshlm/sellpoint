@@ -1215,6 +1215,131 @@ describe("el cobro directo desde un enlace (charge)", () => {
     expect(router.buildLocation(posFolioLink("COT-000009")).href).toBe("/pos?folio=COT-000009");
     expect(router.buildLocation(posFolioLink("COT-000009", {})).href).toBe("/pos?folio=COT-000009");
   });
+
+  /**
+   * F10-RESTO-CUENTAS (S3) — Carlos: «ahí podrías poner el número de mesa que
+   * se está cobrando […] y también el botón para regresar a las cuentas por
+   * cobrar de la mesa (Volver a la mesa 1)». Antes de cobrar, una franja dice
+   * qué se cobra con lo que mandó el enlace (`backLabel` y `backNote`) y ofrece
+   * el regreso. La caja no sabe qué es una mesa: pinta el texto que le llega.
+   */
+  describe("la franja «Cobrando» antes de cobrar (backNote)", () => {
+    const enlaceConNota = (backNote?: string) =>
+      createRouter({ routeTree, history: createMemoryHistory() }).buildLocation(
+        posFolioLink("COT-000123", {
+          charge: true,
+          back: "/restaurant/orders/o-1",
+          backLabel: "Mesa 2",
+          ...(backNote !== undefined && { backNote }),
+        }),
+      ).href;
+
+    beforeEach(() => {
+      mocked.getSession.mockResolvedValue({ session: sesion() });
+      mocked.getQuoteForSale.mockResolvedValue(paraVender({ folio: "COT-000123" }));
+    });
+
+    it("posFolioLink manda backNote en la dirección; sin él, la de siempre", async () => {
+      const router = await renderRuta("/pos", ["pos:sell"]);
+
+      expect(enlaceConNota("Cuenta 2 de 4")).toBe(
+        "/pos?folio=COT-000123&charge=true&back=%2Frestaurant%2Forders%2Fo-1&backLabel=Mesa+2&backNote=Cuenta+2+de+4",
+      );
+      expect(router.buildLocation(posFolioLink("COT-000123", { charge: true })).href).toBe(
+        "/pos?folio=COT-000123&charge=true",
+      );
+    });
+
+    it("con el cobro abierto, dice «Cobrando: Mesa 2 · Cuenta 2 de 4» y ofrece «Volver a Mesa 2»", async () => {
+      await renderRuta(enlaceConNota("Cuenta 2 de 4"), ["pos:sell"]);
+      await screen.findByTestId("checkout-panel");
+
+      const franja = screen.getByTestId("sale-returning");
+      expect(franja).toHaveTextContent(/^Cobrando: Mesa 2 · Cuenta 2 de 4/);
+      expect(within(franja).getByRole("link", { name: "Volver a Mesa 2" })).toHaveAttribute(
+        "href",
+        "/restaurant/orders/o-1",
+      );
+      expect(screen.queryByTestId("sale-done")).not.toBeInTheDocument();
+    });
+
+    it("si la cajera cierra el cobro, la franja sigue mientras la cuenta esté en el carrito", async () => {
+      await renderRuta(enlaceConNota("Cuenta 2 de 4"), ["pos:sell"]);
+      const cobro = within(await screen.findByTestId("checkout-panel"));
+      await userEvent.click(cobro.getByRole("button", { name: "Cancelar" }));
+
+      expect(await screen.findByLabelText("Buscar")).toBeInTheDocument();
+      expect(screen.getByTestId("sale-returning")).toHaveTextContent(
+        /^Cobrando: Mesa 2 · Cuenta 2 de 4/,
+      );
+    });
+
+    it("sin backNote dice solo «Cobrando: Mesa 2»", async () => {
+      await renderRuta(enlaceConNota(), ["pos:sell"]);
+      await screen.findByTestId("checkout-panel");
+
+      const franja = screen.getByTestId("sale-returning");
+      expect(franja).toHaveTextContent(/^Cobrando: Mesa 2Volver a Mesa 2$/);
+      expect(franja).not.toHaveTextContent("·");
+    });
+
+    it("un backNote de más de 80 caracteres se descarta: dice solo «Cobrando: Mesa 2»", async () => {
+      await renderRuta(enlaceConNota("C".repeat(81)), ["pos:sell"]);
+      await screen.findByTestId("checkout-panel");
+
+      expect(screen.getByTestId("sale-returning")).toHaveTextContent(
+        /^Cobrando: Mesa 2Volver a Mesa 2$/,
+      );
+    });
+
+    it("«Volver a Mesa 2» suelta la cuenta del carrito y regresa a la dirección del enlace", async () => {
+      const router = await renderRuta(enlaceConNota("Cuenta 2 de 4"), ["pos:sell"]);
+      await screen.findByTestId("checkout-panel");
+      expect(useCartStore.getState().quoteId).toBe("quote-1");
+
+      await userEvent.click(
+        within(screen.getByTestId("sale-returning")).getByRole("link", { name: "Volver a Mesa 2" }),
+      );
+
+      await waitFor(() => expect(router.state.location.pathname).toBe("/restaurant/orders/o-1"));
+      // El carrito se guarda entre visitas: si no se suelta, la siguiente
+      // cuenta de la mesa encontraría esta adentro y no se cobraría directo.
+      expect(useCartStore.getState().lines).toHaveLength(0);
+      expect(useCartStore.getState().quoteId).toBeNull();
+      expect(mocked.createSale).not.toHaveBeenCalled();
+    });
+
+    it("si se vacía el carrito, la franja se va: ya no se cobra esa cuenta", async () => {
+      await renderRuta(enlaceConNota("Cuenta 2 de 4"), ["pos:sell"]);
+      const cobro = within(await screen.findByTestId("checkout-panel"));
+      await userEvent.click(cobro.getByRole("button", { name: "Cancelar" }));
+      await userEvent.click(screen.getByRole("button", { name: "Vaciar carrito" }));
+      await userEvent.click(
+        within(screen.getByRole("alertdialog")).getByRole("button", { name: "Vaciar" }),
+      );
+
+      await waitFor(() => expect(useCartStore.getState().quoteId).toBeNull());
+      expect(screen.queryByTestId("sale-returning")).not.toBeInTheDocument();
+    });
+
+    it("cobrada la cuenta, la franja «Cobrando» se va y la verde ofrece «Volver a Mesa 2»", async () => {
+      await renderRuta(enlaceConNota("Cuenta 2 de 4"), ["pos:sell"]);
+      const aviso = await cobrarConTarjeta();
+
+      expect(screen.queryByTestId("sale-returning")).not.toBeInTheDocument();
+      expect(within(aviso).getByRole("link", { name: "Volver a Mesa 2" })).toHaveAttribute(
+        "href",
+        "/restaurant/orders/o-1",
+      );
+    });
+
+    it("sin regreso en el enlace no hay franja «Cobrando»", async () => {
+      await renderRuta(DIRECTO, ["pos:sell"]);
+      await screen.findByTestId("checkout-panel");
+
+      expect(screen.queryByTestId("sale-returning")).not.toBeInTheDocument();
+    });
+  });
 });
 
 /**

@@ -15,6 +15,8 @@ const FOLIO_MAX = 64;
 const BACK_MAX = 200;
 /** El nombre del regreso más largo: el de una mesa, que mide hasta 40. */
 const BACK_LABEL_MAX = 40;
+/** Lo que se cobra, además del regreso: «Cuenta 12 de 12 · » más un nombre de 40 cabe. */
+const BACK_NOTE_MAX = 80;
 
 interface PosSearch {
   folio?: string | undefined;
@@ -24,6 +26,8 @@ interface PosSearch {
   back?: string | undefined;
   /** Cómo se nombra ese regreso: «Volver a Mesa 2». */
   backLabel?: string | undefined;
+  /** F10-RESTO-CUENTAS — qué se cobra: «Cobrando: Mesa 2 · Cuenta 2 de 4». */
+  backNote?: string | undefined;
 }
 
 /**
@@ -69,7 +73,7 @@ function shortText(value: unknown, max: number): string | undefined {
  *
  * Cobro directo (2026-11-28) — `charge`, `back` y `backLabel` (los arma
  * `posFolioLink`) pasan por la misma aduana: un sí, una ruta interna y un
- * nombre corto.
+ * nombre corto. `backNote` (F10-RESTO-CUENTAS), un texto de hasta 80.
  *
  * El rechazado se devuelve como `undefined` y no se omite: el router mezcla la
  * búsqueda cruda de la URL con lo validado, y omitirlo dejaba pasar `"  "`.
@@ -80,6 +84,7 @@ function validatePosSearch(search: Record<string, unknown>): PosSearch {
     charge: isYes(search.charge) ? true : undefined,
     back: internalPath(search.back),
     backLabel: shortText(search.backLabel, BACK_LABEL_MAX),
+    backNote: shortText(search.backNote, BACK_NOTE_MAX),
   };
 }
 
@@ -96,13 +101,13 @@ function validatePosSearch(search: Record<string, unknown>): PosSearch {
  * quita de la URL, para que recargar no la vuelva a abrir.
  *
  * Cobro directo (2026-11-28) — con `charge`, la venta carga la cotización sola
- * y abre el cobro; `charge`, `back` y `backLabel` esperan al turno y salen de
- * la URL junto con el folio. El regreso lo recuerda la venta.
+ * y abre el cobro; `charge`, `back`, `backLabel` y `backNote` esperan al turno
+ * y salen de la URL junto con el folio. El regreso lo recuerda la venta.
  */
 function PosContent() {
   const { t } = useTranslation();
   const { data, isPending } = useSession();
-  const { folio, charge, back, backLabel } = Route.useSearch();
+  const { folio, charge, back, backLabel, backNote } = Route.useSearch();
   const navigate = Route.useNavigate();
 
   if (isPending) {
@@ -122,6 +127,7 @@ function PosContent() {
         {...(charge === true && { charge })}
         {...(back !== undefined && { back })}
         {...(backLabel !== undefined && { backLabel })}
+        {...(backNote !== undefined && { backNote })}
         onFolioClosed={() => void navigate({ search: {}, replace: true })}
       />
       <div>

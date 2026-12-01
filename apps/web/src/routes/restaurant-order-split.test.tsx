@@ -36,6 +36,8 @@ vi.mock("@/lib/restaurant/api", () => ({
   cancelRestaurantOrder: vi.fn(),
   splitRestaurantOrder: vi.fn(),
   undoRestaurantCheck: vi.fn(),
+  cancelRestaurantCheck: vi.fn(),
+  voidRestaurantCheckCharge: vi.fn(),
   printRestaurantCheck: vi.fn(),
 }));
 const mocked = vi.mocked(restaurantApi);
@@ -346,10 +348,30 @@ describe("las cuentas por cobrar (F9-RESTO-25)", () => {
     expect(porCobrar.getByRole("button", { name: "Rehacer" })).toBeInTheDocument();
     expect(porCobrar.getByRole("button", { name: "Imprimir cuenta" })).toBeInTheDocument();
     // Cobro directo (2026-11-28): la caja carga la cuenta sola, abre el cobro
-    // y, cobrada, ofrece «Volver a Mesa 3» a esta cuenta.
+    // y, cobrada, ofrece «Volver a Mesa 3» a esta cuenta. F10-RESTO-CUENTAS:
+    // con más de una cuenta viva, también le dice cuál se cobra («backNote»).
     expect(porCobrar.getByRole("link", { name: "Cobrar" })).toHaveAttribute(
       "href",
-      "/pos?folio=COT-000102&charge=true&back=%2Frestaurant%2Forders%2Fo-1&backLabel=Mesa+3",
+      "/pos?folio=COT-000102&charge=true&back=%2Frestaurant%2Forders%2Fo-1&backLabel=Mesa+3&backNote=Cuenta+2+de+2+%C2%B7+Ana",
+    );
+  });
+
+  it("con una sola cuenta viva, «Cobrar» no le dice a la caja qué cuenta es", async () => {
+    mocked.getRestaurantOrder.mockResolvedValue(
+      buildOrderDetail({
+        checks: [
+          buildCheck({ id: "c0", folio: "COT-000099", status: "canceled" }),
+          buildCheck({ id: "c1", checkNo: 2, folio: "COT-000101" }),
+        ],
+      }),
+    );
+    await renderCuenta();
+
+    expect(
+      within(screen.getByTestId("restaurant-check-c1")).getByRole("link", { name: "Cobrar" }),
+    ).toHaveAttribute(
+      "href",
+      "/pos?folio=COT-000101&charge=true&back=%2Frestaurant%2Forders%2Fo-1&backLabel=Mesa+3",
     );
   });
 
@@ -450,12 +472,10 @@ describe("las cuentas por cobrar (F9-RESTO-25)", () => {
       await screen.findByText("Lista para cobrar en caja con el folio COT-000109."),
     ).toBeInTheDocument();
 
-    await u.click(screen.getByRole("button", { name: "Cancelar cuenta" }));
-    const confirmacion = within(
-      screen.getByRole("alertdialog", { name: "Cancelar la cuenta de Mesa 3" }),
-    );
+    await u.click(screen.getByRole("button", { name: "Cancelar la mesa" }));
+    const confirmacion = within(screen.getByRole("alertdialog", { name: "Cancelar Mesa 3" }));
     await u.type(confirmacion.getByLabelText("Motivo"), "Se fueron sin pagar");
-    await u.click(confirmacion.getByRole("button", { name: "Cancelar cuenta" }));
+    await u.click(confirmacion.getByRole("button", { name: "Cancelar la mesa" }));
 
     expect(await screen.findByText("Cancelada")).toBeInTheDocument();
     expect(screen.queryByText(/para cobrar en caja con/)).toBeNull();
@@ -468,8 +488,7 @@ describe("las cuentas por cobrar (F9-RESTO-25)", () => {
       statusCode: 409,
       error: "Conflict",
       code: "restaurant.check_already_charged",
-      message:
-        "Esa cuenta ya se cobró: no se puede rehacer. Si hace falta, anula la venta en caja.",
+      message: "Esa cuenta ya se cobró: para corregirla usa «Anular cobro».",
     };
     mocked.undoRestaurantCheck.mockRejectedValue(cobrada);
     mocked.getRestaurantOrder.mockResolvedValue(dividida());
@@ -480,5 +499,262 @@ describe("las cuentas por cobrar (F9-RESTO-25)", () => {
 
     await waitFor(() => expect(mocked.undoRestaurantCheck).toHaveBeenCalledWith("o-1", "c2"));
     expect(await porCobrar.findByRole("alert")).toHaveTextContent(cobrada.message);
+  });
+});
+
+/**
+ * F10-RESTO-CUENTAS — «Pedir la cuenta» es un formulario: un clic fuera o un
+ * Escape perderían lo armado. Carlos (2026-12-01): «sólo deben poder cerrarse
+ * cuando dan clic a la X de la esquina superior derecha».
+ */
+describe("«Pedir la cuenta» solo se cierra con la X (F10-RESTO-CUENTAS)", () => {
+  it("ni el clic fuera ni Escape lo cierran; la X sí", async () => {
+    const u = userEvent.setup();
+    await renderCuenta();
+    await abrirDivision(u);
+
+    await u.click(screen.getByTestId("dialog-backdrop"));
+    await u.keyboard("{Escape}");
+    const abierto = screen.getByRole("dialog", { name: "Pedir la cuenta" });
+    expect(abierto).toBeInTheDocument();
+
+    await u.click(within(abierto).getByRole("button", { name: "Cerrar" }));
+    expect(screen.queryByRole("dialog", { name: "Pedir la cuenta" })).toBeNull();
+  });
+});
+
+/**
+ * F10-RESTO-CUENTAS (S4) — Carlos: «no sería mejor que pueda cancelar las
+ * cuentas una por una desde esa pantalla de Cuentas por cobrar y que aparezca
+ * la opción de cancelar cuenta si ya ha sido cobrada?». Eligió que la cobrada,
+ * al anular su cobro, vuelva a «Por cobrar». Cada cuenta ofrece lo suyo:
+ * «Cancelar» la por cobrar (quien atiende la mesa), «Anular cobro» la cobrada
+ * y «Volver a cobrar» la que ya se anuló en el historial (esas dos, además, con
+ * «Cancelar ventas»). Todas piden su motivo y solo con la mesa abierta.
+ */
+describe("cuenta por cuenta: cancelar, anular el cobro o volver a cobrar (F10-RESTO-CUENTAS)", () => {
+  const CON_ANULAR = [...ATIENDE, "pos:cancel"];
+
+  /** La cuenta 1 cobrada con la venta VTA-000045 y la 2 por cobrar. */
+  const cobradaY = (saleStatus: "completed" | "canceled" = "completed") =>
+    buildOrderDetail({
+      checks: [
+        buildCheck({
+          id: "c1",
+          checkNo: 1,
+          folio: "COT-000101",
+          status: "charged",
+          saleId: "s1",
+          saleFolio: "VTA-000045",
+          saleStatus,
+          total: "130.00",
+        }),
+        buildCheck({ id: "c2", checkNo: 2, folio: "COT-000102", total: "49.00" }),
+      ],
+    });
+
+  /** Después de anular el cobro de la 1: la vieja cancelada y la nueva por cobrar con otro folio. */
+  const reEmitida = () =>
+    buildOrderDetail({
+      checks: [
+        buildCheck({
+          id: "c1",
+          checkNo: 1,
+          folio: "COT-000101",
+          status: "canceled",
+          saleId: "s1",
+          saleFolio: "VTA-000045",
+          saleStatus: "canceled",
+        }),
+        buildCheck({ id: "c2", checkNo: 2, folio: "COT-000102", total: "49.00" }),
+        buildCheck({ id: "c3", checkNo: 1, folio: "COT-000110", total: "130.00" }),
+      ],
+    });
+
+  const fila = (id: string) => within(screen.getByTestId(`restaurant-check-${id}`));
+
+  it("la por cobrar ofrece «Cancelar»: pide el motivo y manda cancelar ESA cuenta", async () => {
+    const u = userEvent.setup();
+    mocked.getRestaurantOrder.mockResolvedValue(cobradaY());
+    mocked.cancelRestaurantCheck.mockResolvedValue(
+      buildOrderDetail({
+        status: "closed",
+        closedAt: "2026-11-28T19:30:00.000Z",
+        checks: [
+          buildCheck({ id: "c1", status: "charged", saleId: "s1", saleFolio: "VTA-000045" }),
+          buildCheck({ id: "c2", checkNo: 2, folio: "COT-000102", status: "canceled" }),
+        ],
+      }),
+    );
+    await renderCuenta();
+
+    await u.click(fila("c2").getByRole("button", { name: "Cancelar" }));
+    const confirmacion = within(
+      screen.getByRole("alertdialog", { name: "Cancelar la Cuenta 2 de 2" }),
+    );
+    expect(
+      confirmacion.getByText(
+        "La Cuenta 2 (COT-000102) ya no se cobra: sus renglones quedan anulados con tu motivo. Si ya no queda nada por cobrar, la mesa se cierra.",
+      ),
+    ).toBeInTheDocument();
+    const confirmar = confirmacion.getByRole("button", { name: "Cancelar la cuenta" });
+    expect(confirmar).toBeDisabled();
+    await u.type(confirmacion.getByLabelText("Motivo"), "  Se fue sin pagar ");
+    await u.click(confirmar);
+
+    await waitFor(() =>
+      expect(mocked.cancelRestaurantCheck).toHaveBeenCalledWith("o-1", "c2", "Se fue sin pagar"),
+    );
+    expect(mocked.voidRestaurantCheckCharge).not.toHaveBeenCalled();
+    // La respuesta es la cuenta de la mesa: la cancelada ya no se lista y la
+    // mesa se cerró porque ya no quedaba nada por cobrar.
+    await waitFor(() => expect(screen.queryByTestId("restaurant-check-c2")).toBeNull());
+    expect(screen.getByText("Cerrada")).toBeInTheDocument();
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+  });
+
+  it("si el API rechaza la cancelación, su mensaje se ve dentro de la confirmación", async () => {
+    const u = userEvent.setup();
+    const yaCobrada: ApiError = {
+      statusCode: 409,
+      error: "Conflict",
+      code: "restaurant.check_already_charged",
+      message: "Esa cuenta ya se cobró: para corregirla usa «Anular cobro».",
+    };
+    mocked.getRestaurantOrder.mockResolvedValue(cobradaY());
+    mocked.cancelRestaurantCheck.mockRejectedValue(yaCobrada);
+    await renderCuenta();
+
+    await u.click(fila("c2").getByRole("button", { name: "Cancelar" }));
+    const confirmacion = within(screen.getByRole("alertdialog"));
+    await u.type(confirmacion.getByLabelText("Motivo"), "Error");
+    await u.click(confirmacion.getByRole("button", { name: "Cancelar la cuenta" }));
+
+    expect(await confirmacion.findByRole("alert")).toHaveTextContent(yaCobrada.message);
+  });
+
+  it("«Anular cobro» nombra la venta, pide un motivo de 3 letras o más y re-emite la cuenta", async () => {
+    const u = userEvent.setup();
+    mocked.getRestaurantOrder.mockResolvedValue(cobradaY());
+    mocked.voidRestaurantCheckCharge.mockResolvedValue(reEmitida());
+    await renderCuenta(CON_ANULAR);
+
+    expect(fila("c1").queryByRole("button", { name: "Volver a cobrar" })).toBeNull();
+    expect(fila("c1").queryByRole("button", { name: "Cancelar" })).toBeNull();
+    await u.click(fila("c1").getByRole("button", { name: "Anular cobro" }));
+    const confirmacion = within(
+      screen.getByRole("alertdialog", { name: "Anular el cobro de la Cuenta 1 de 2" }),
+    );
+    expect(
+      confirmacion.getByText(
+        "Se anula la venta VTA-000045, como en el historial: el efectivo sale del esperado y el inventario regresa. La cuenta vuelve a Por cobrar con un folio nuevo; imprímela otra vez si hace falta.",
+      ),
+    ).toBeInTheDocument();
+    const confirmar = confirmacion.getByRole("button", { name: "Anular cobro" });
+    await u.type(confirmacion.getByLabelText("Motivo"), "Co");
+    expect(confirmar).toBeDisabled();
+    await u.type(confirmacion.getByLabelText("Motivo"), "bré de más");
+    expect(confirmar).toBeEnabled();
+    await u.click(confirmar);
+
+    await waitFor(() =>
+      expect(mocked.voidRestaurantCheckCharge).toHaveBeenCalledWith("o-1", "c1", "Cobré de más"),
+    );
+    expect(mocked.cancelRestaurantCheck).not.toHaveBeenCalled();
+    // La cuenta vuelve a «Por cobrar» con el folio nuevo; la vieja ya no se lista.
+    const nueva = within(await screen.findByTestId("restaurant-check-c3"));
+    expect(nueva.getByText("COT-000110")).toBeInTheDocument();
+    expect(nueva.getByText("Por cobrar")).toBeInTheDocument();
+    expect(screen.queryByTestId("restaurant-check-c1")).toBeNull();
+  });
+
+  it("si el API rechaza anular el cobro, su mensaje se ve dentro de la confirmación", async () => {
+    const u = userEvent.setup();
+    const cerrada: ApiError = {
+      statusCode: 409,
+      error: "Conflict",
+      code: "restaurant.void_needs_open_order",
+      message: "La mesa ya se cerró: anula la venta VTA-000045 en el historial de ventas.",
+    };
+    mocked.getRestaurantOrder.mockResolvedValue(cobradaY());
+    mocked.voidRestaurantCheckCharge.mockRejectedValue(cerrada);
+    await renderCuenta(CON_ANULAR);
+
+    await u.click(fila("c1").getByRole("button", { name: "Anular cobro" }));
+    const confirmacion = within(screen.getByRole("alertdialog"));
+    await u.type(confirmacion.getByLabelText("Motivo"), "Cobré de más");
+    await u.click(confirmacion.getByRole("button", { name: "Anular cobro" }));
+
+    expect(await confirmacion.findByRole("alert")).toHaveTextContent(cerrada.message);
+  });
+
+  it("con la venta ya anulada en el historial, dice «Volver a cobrar» y solo re-emite la cuenta", async () => {
+    const u = userEvent.setup();
+    mocked.getRestaurantOrder.mockResolvedValue(cobradaY("canceled"));
+    mocked.voidRestaurantCheckCharge.mockResolvedValue(reEmitida());
+    await renderCuenta(CON_ANULAR);
+
+    expect(fila("c1").queryByRole("button", { name: "Anular cobro" })).toBeNull();
+    await u.click(fila("c1").getByRole("button", { name: "Volver a cobrar" }));
+    const confirmacion = within(
+      screen.getByRole("alertdialog", { name: "Volver a cobrar la Cuenta 1 de 2" }),
+    );
+    expect(
+      confirmacion.getByText(
+        "La venta VTA-000045 ya se anuló en el historial. La cuenta vuelve a Por cobrar con un folio nuevo; imprímela otra vez si hace falta.",
+      ),
+    ).toBeInTheDocument();
+    const confirmar = confirmacion.getByRole("button", { name: "Volver a cobrar" });
+    expect(confirmar).toBeDisabled();
+    await u.type(confirmacion.getByLabelText("Motivo"), "Se anuló en caja por error");
+    await u.click(confirmar);
+
+    await waitFor(() =>
+      expect(mocked.voidRestaurantCheckCharge).toHaveBeenCalledWith(
+        "o-1",
+        "c1",
+        "Se anuló en caja por error",
+      ),
+    );
+    expect(await screen.findByTestId("restaurant-check-c3")).toBeInTheDocument();
+  });
+
+  it("sin «Cancelar ventas» la cobrada no ofrece anular ni volver a cobrar; la por cobrar sí ofrece «Cancelar»", async () => {
+    mocked.getRestaurantOrder.mockResolvedValue(cobradaY());
+    await renderCuenta(ATIENDE);
+
+    expect(fila("c1").queryByRole("button", { name: "Anular cobro" })).toBeNull();
+    expect(fila("c1").queryByRole("button", { name: "Volver a cobrar" })).toBeNull();
+    expect(fila("c2").getByRole("button", { name: "Cancelar" })).toBeInTheDocument();
+  });
+
+  it("sin «Atender mesas» no hay botones por cuenta, aunque pueda cancelar ventas", async () => {
+    mocked.getRestaurantOrder.mockResolvedValue(cobradaY());
+    await renderCuenta(["restaurant:read", "pos:sell", "pos:cancel"]);
+
+    expect(fila("c1").queryByRole("button", { name: "Anular cobro" })).toBeNull();
+    expect(fila("c2").queryByRole("button", { name: "Cancelar" })).toBeNull();
+  });
+
+  it("con la mesa cerrada no se anula ni se cancela nada desde aquí", async () => {
+    mocked.getRestaurantOrder.mockResolvedValue(
+      buildOrderDetail({
+        status: "closed",
+        closedAt: "2026-11-28T19:30:00.000Z",
+        checks: [
+          buildCheck({
+            id: "c1",
+            status: "charged",
+            saleId: "s1",
+            saleFolio: "VTA-000045",
+            saleStatus: "completed",
+          }),
+        ],
+      }),
+    );
+    await renderCuenta(CON_ANULAR);
+
+    expect(fila("c1").queryByRole("button", { name: "Anular cobro" })).toBeNull();
+    expect(fila("c1").queryByRole("button", { name: "Volver a cobrar" })).toBeNull();
   });
 });

@@ -1,16 +1,32 @@
-import type { RestaurantCheck, RestaurantOrderDetail } from "@sellpoint/shared";
+import {
+  RESTAURANT_REASON_MAX,
+  type RestaurantCheck,
+  type RestaurantOrderDetail,
+} from "@sellpoint/shared";
 import { Link } from "@tanstack/react-router";
 import { useId, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { ConfirmDialog } from "@/components/common/confirm-dialog";
 import { Money } from "@/components/common/money";
+import { TextAreaField } from "@/components/form/text-area-field";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { apiErrorMessage } from "@/lib/api-error-message";
 import { usePermissions } from "@/lib/auth/permissions";
 import { posFolioLink } from "@/lib/pos/folio-link";
 import { printRestaurantCheck } from "@/lib/restaurant/api";
-import { useUndoRestaurantCheck } from "@/lib/restaurant/hooks";
+import {
+  useCancelRestaurantCheck,
+  useUndoRestaurantCheck,
+  useVoidRestaurantCheckCharge,
+} from "@/lib/restaurant/hooks";
 import { useOrderNotice } from "./order-notice";
+
+/**
+ * El motivo más corto para anular un cobro: el mismo que pide anular una
+ * venta en el historial. Decirlo antes del clic es mejor que chocar con el 422.
+ */
+const VOID_REASON_MIN = 3;
 
 /**
  * F9-RESTO-25 — las cuentas por cobrar de la mesa: cada una es una cotización
@@ -23,14 +39,21 @@ import { useOrderNotice } from "./order-notice";
  * Cobro directo (2026-11-28, Carlos): la cuenta ya se revisó en la mesa, así
  * que «Cobrar» pide a la caja cargarla sola y abrir el cobro, y regresar a
  * esta cuenta con «Volver a Mesa 2». La caja no sabe qué es una mesa: el
- * enlace se lo pide.
+ * enlace se lo pide. F10-RESTO-CUENTAS: con más de una cuenta viva, el enlace
+ * también dice cuál se cobra («Cobrando: Mesa 2 · Cuenta 2 de 4»).
+ *
+ * F10-RESTO-CUENTAS — cuenta por cuenta, con su motivo y solo con la mesa
+ * abierta: la pendiente ofrece «Cancelar» (ya no se cobra y sus renglones
+ * quedan anulados); la cobrada, con `pos:cancel`, «Anular cobro» (anula su
+ * venta como el historial y la cuenta vuelve a «Por cobrar» con un folio
+ * nuevo), o «Volver a cobrar» si esa venta ya se anuló en el historial.
  */
 export function OrderChecks({
   order,
   canAttend,
 }: {
   order: RestaurantOrderDetail;
-  /** Quien mira atiende la mesa: imprime y rehace. */
+  /** Quien mira atiende la mesa: imprime, rehace, cancela y anula cobros. */
   canAttend: boolean;
 }) {
   const { t } = useTranslation();
@@ -55,6 +78,7 @@ export function OrderChecks({
             tableName={order.table.name}
             check={check}
             of={de}
+            tellPos={vivas.length > 1}
             canAttend={canAttend && order.status === "open"}
           />
         ))}
@@ -63,11 +87,15 @@ export function OrderChecks({
   );
 }
 
+/** Lo que se confirma en una cuenta: cancelarla, anular su cobro o re-emitirla. */
+type CheckAction = "cancel" | "voidCharge" | "recharge";
+
 function CheckRow({
   orderId,
   tableName,
   check,
   of,
+  tellPos,
   canAttend,
 }: {
   orderId: string;
@@ -75,6 +103,8 @@ function CheckRow({
   tableName: string;
   check: RestaurantCheck;
   of: number;
+  /** Hay más de una cuenta viva: la caja dice cuál se cobra («Cuenta 2 de 4»). */
+  tellPos: boolean;
   canAttend: boolean;
 }) {
   const { t } = useTranslation();
@@ -82,12 +112,23 @@ function CheckRow({
   const undo = useUndoRestaurantCheck(orderId);
   const { clear } = useOrderNotice();
   const [printFailed, setPrintFailed] = useState(false);
+  const [confirming, setConfirming] = useState<CheckAction | null>(null);
   const pendiente = check.status === "pending";
   const numero =
     of > 1
       ? t("restaurant.order.checks.numbered", { n: check.checkNo, m: of })
       : t("restaurant.order.checks.single");
   const nombre = check.label ? `${numero} · ${check.label}` : numero;
+  // Anular un cobro es anular una venta: pide el permiso de la caja además
+  // de atender la mesa.
+  const puedeAnular = canAttend && check.status === "charged" && has("pos:cancel");
+  const accionCobrada: CheckAction | null = !puedeAnular
+    ? null
+    : check.saleStatus === "completed"
+      ? "voidCharge"
+      : check.saleStatus === "canceled"
+        ? "recharge"
+        : null;
 
   const imprimir = () => {
     setPrintFailed(false);
@@ -124,6 +165,7 @@ function CheckRow({
                   charge: true,
                   back: `/restaurant/orders/${orderId}`,
                   backLabel: tableName,
+                  ...(tellPos && { backNote: nombre }),
                 })}
               >
                 {t("restaurant.order.checks.charge")}
@@ -144,7 +186,49 @@ function CheckRow({
               {t("restaurant.order.checks.undo")}
             </Button>
           )}
+          {canAttend && (
+            <Button
+              type="button"
+              size="sm"
+              variant="ghost"
+              className="text-destructive hover:text-destructive"
+              onClick={() => setConfirming("cancel")}
+            >
+              {t("restaurant.order.checks.cancel")}
+            </Button>
+          )}
         </div>
+      )}
+      {accionCobrada !== null && (
+        <div className="flex flex-wrap gap-2">
+          <Button
+            type="button"
+            size="sm"
+            variant="ghost"
+            className="text-destructive hover:text-destructive"
+            onClick={() => setConfirming(accionCobrada)}
+          >
+            {t(
+              accionCobrada === "voidCharge"
+                ? "restaurant.order.checks.voidCharge"
+                : "restaurant.order.checks.recharge",
+            )}
+          </Button>
+        </div>
+      )}
+      {confirming !== null && (
+        <CheckActionConfirm
+          orderId={orderId}
+          check={check}
+          action={confirming}
+          name={numero}
+          shortName={
+            of > 1
+              ? t("restaurant.order.checks.short", { n: check.checkNo })
+              : t("restaurant.order.checks.single")
+          }
+          onDone={() => setConfirming(null)}
+        />
       )}
       {printFailed && (
         <p role="alert" className="text-destructive text-sm">
@@ -157,5 +241,94 @@ function CheckRow({
         </p>
       )}
     </li>
+  );
+}
+
+/**
+ * La confirmación de una acción sobre una cuenta, con su «Motivo»: cancelar
+ * la por cobrar, o anular el cobro (o re-emitir) la cobrada. El rechazo del
+ * API se ve dentro, donde se pidió.
+ */
+function CheckActionConfirm({
+  orderId,
+  check,
+  action,
+  name,
+  shortName,
+  onDone,
+}: {
+  orderId: string;
+  check: RestaurantCheck;
+  action: CheckAction;
+  /** «Cuenta 2 de 4»: el título. */
+  name: string;
+  /** «Cuenta 2»: el cuerpo de «Cancelar». */
+  shortName: string;
+  onDone: () => void;
+}) {
+  const { t } = useTranslation();
+  const cancel = useCancelRestaurantCheck(orderId);
+  const voidCharge = useVoidRestaurantCheckCharge(orderId);
+  const mutation = action === "cancel" ? cancel : voidCharge;
+  const { clear } = useOrderNotice();
+  const [reason, setReason] = useState("");
+  const minimo = action === "cancel" ? 1 : VOID_REASON_MIN;
+  const saleFolio = check.saleFolio ?? "";
+  const textos = {
+    cancel: {
+      title: t("restaurant.order.checks.cancelTitle", { name }),
+      body: t("restaurant.order.checks.cancelBody", { check: shortName, folio: check.folio }),
+      confirm: t("restaurant.order.checks.cancelConfirm"),
+      keep: t("restaurant.order.checks.cancelKeep"),
+      failed: "restaurant.order.checks.cancelFailed",
+    },
+    voidCharge: {
+      title: t("restaurant.order.checks.voidChargeTitle", { name }),
+      body: t("restaurant.order.checks.voidChargeBody", { folio: saleFolio }),
+      confirm: t("restaurant.order.checks.voidCharge"),
+      keep: t("restaurant.order.checks.voidChargeKeep"),
+      failed: "restaurant.order.checks.voidChargeFailed",
+    },
+    recharge: {
+      title: t("restaurant.order.checks.rechargeTitle", { name }),
+      body: t("restaurant.order.checks.rechargeBody", { folio: saleFolio }),
+      confirm: t("restaurant.order.checks.recharge"),
+      keep: t("common.form.cancel"),
+      failed: "restaurant.order.checks.rechargeFailed",
+    },
+  }[action];
+
+  return (
+    <ConfirmDialog
+      title={textos.title}
+      body={textos.body}
+      confirmLabel={textos.confirm}
+      cancelLabel={textos.keep}
+      busy={mutation.isPending}
+      confirmDisabled={reason.trim().length < minimo}
+      error={mutation.isError ? apiErrorMessage(t, mutation.error, textos.failed) : undefined}
+      onConfirm={() =>
+        mutation.mutate(
+          { checkId: check.id, reason: reason.trim() },
+          {
+            // El aviso «Lista para cobrar…» nombraría un folio que ya no se cobra.
+            onSuccess: () => {
+              clear();
+              onDone();
+            },
+          },
+        )
+      }
+      onCancel={onDone}
+    >
+      <TextAreaField
+        label={t("restaurant.order.reason")}
+        name="reason"
+        rows={2}
+        maxLength={RESTAURANT_REASON_MAX}
+        value={reason}
+        onChange={(event) => setReason(event.target.value)}
+      />
+    </ConfirmDialog>
   );
 }

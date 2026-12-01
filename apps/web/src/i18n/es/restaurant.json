@@ -233,12 +233,13 @@
       "separated": "{{name}} quedó libre."
     },
     "cancel": {
-      "open": "Cancelar cuenta",
-      "title": "Cancelar la cuenta de {{name}}",
+      "open": "Cancelar la mesa",
+      "title": "Cancelar {{name}}",
       "body": "La mesa queda libre y las cuentas por cobrar que esperan la caja se cancelan. Solo se puede si nada se ha cobrado.",
-      "confirm": "Cancelar cuenta",
+      "confirm": "Cancelar la mesa",
       "keep": "No cancelar",
-      "failed": "No pudimos cancelar la cuenta."
+      "failed": "No pudimos cancelar la mesa.",
+      "hasCharges": "Ya se cobró parte de la mesa: cancela las cuentas por cobrar una por una."
     },
     "split": {
       "open": "Pedir la cuenta",
@@ -280,6 +281,22 @@
       "charge": "Cobrar",
       "undo": "Rehacer",
       "undoFailed": "No pudimos rehacer la cuenta.",
+      "short": "Cuenta {{n}}",
+      "cancel": "Cancelar",
+      "cancelTitle": "Cancelar la {{name}}",
+      "cancelBody": "La {{check}} ({{folio}}) ya no se cobra: sus renglones quedan anulados con tu motivo. Si ya no queda nada por cobrar, la mesa se cierra.",
+      "cancelConfirm": "Cancelar la cuenta",
+      "cancelKeep": "No cancelar",
+      "cancelFailed": "No pudimos cancelar la cuenta.",
+      "voidCharge": "Anular cobro",
+      "voidChargeTitle": "Anular el cobro de la {{name}}",
+      "voidChargeBody": "Se anula la venta {{folio}}, como en el historial: el efectivo sale del esperado y el inventario regresa. La cuenta vuelve a Por cobrar con un folio nuevo; imprímela otra vez si hace falta.",
+      "voidChargeKeep": "No anular",
+      "voidChargeFailed": "No pudimos anular el cobro.",
+      "recharge": "Volver a cobrar",
+      "rechargeTitle": "Volver a cobrar la {{name}}",
+      "rechargeBody": "La venta {{folio}} ya se anuló en el historial. La cuenta vuelve a Por cobrar con un folio nuevo; imprímela otra vez si hace falta.",
+      "rechargeFailed": "No pudimos regresar la cuenta a Por cobrar.",
       "ready_one": "Lista para cobrar en caja con el folio {{folios}}.",
       "ready": "Listas para cobrar en caja con los folios {{folios}}."
     }
@@ -316,6 +333,8 @@
   },
   "saleAnnotation": {
     "table": "Mesa",
-    "check": "Cuenta"
+    "check": "Cuenta",
+    "joined": "Unión de:",
+    "charged": "Cobradas:"
   }
 }

@@ -233,12 +233,13 @@
       "separated": "{{name}} is free now."
     },
     "cancel": {
-      "open": "Cancel tab",
-      "title": "Cancel the tab for {{name}}",
+      "open": "Cancel table",
+      "title": "Cancel {{name}}",
       "body": "The table becomes free and any bills waiting at the register are canceled. Only possible if nothing has been paid.",
-      "confirm": "Cancel tab",
-      "keep": "Keep tab",
-      "failed": "We couldn't cancel the tab."
+      "confirm": "Cancel table",
+      "keep": "Don't cancel",
+      "failed": "We couldn't cancel the table.",
+      "hasCharges": "Part of the table has already been paid: cancel the unpaid bills one by one."
     },
     "split": {
       "open": "Ask for the bill",
@@ -280,6 +281,22 @@
       "charge": "Charge",
       "undo": "Redo",
       "undoFailed": "We couldn't redo the bill.",
+      "short": "Bill {{n}}",
+      "cancel": "Cancel",
+      "cancelTitle": "Cancel {{name}}",
+      "cancelBody": "{{check}} ({{folio}}) will no longer be charged: its items are voided with your reason. If nothing is left to charge, the table closes.",
+      "cancelConfirm": "Cancel bill",
+      "cancelKeep": "Keep bill",
+      "cancelFailed": "We couldn't cancel the bill.",
+      "voidCharge": "Void payment",
+      "voidChargeTitle": "Void the payment of {{name}}",
+      "voidChargeBody": "Sale {{folio}} is voided, just like in the sales history: the cash comes out of the expected amount and the inventory goes back. The bill goes back to Awaiting payment with a new folio; print it again if needed.",
+      "voidChargeKeep": "Don't void",
+      "voidChargeFailed": "We couldn't void the payment.",
+      "recharge": "Charge again",
+      "rechargeTitle": "Charge {{name}} again",
+      "rechargeBody": "Sale {{folio}} was already voided in the sales history. The bill goes back to Awaiting payment with a new folio; print it again if needed.",
+      "rechargeFailed": "We couldn't put the bill back to Awaiting payment.",
       "ready_one": "Ready to charge at the register with folio {{folios}}.",
       "ready": "Ready to charge at the register with folios {{folios}}."
     }
@@ -316,6 +333,8 @@
   },
   "saleAnnotation": {
     "table": "Table",
-    "check": "Bill"
+    "check": "Bill",
+    "joined": "Joined:",
+    "charged": "Paid:"
   }
 }

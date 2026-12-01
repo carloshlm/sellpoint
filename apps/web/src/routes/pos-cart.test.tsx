@@ -1020,6 +1020,8 @@ describe("Cobrar (F4-UI-01 / F4-UI-02)", () => {
           .getAllByTestId("sale-annotation")
           .map((a) => a.textContent),
       ).toEqual(["Turno 7", "Turno 8"]);
+      // Sin anotaciones no enfáticas, no hay renglón chico vacío.
+      expect(within(aviso).queryByTestId("sale-annotations-minor")).not.toBeInTheDocument();
     });
 
     /**
@@ -1048,7 +1050,12 @@ describe("Cobrar (F4-UI-01 / F4-UI-02)", () => {
       expect(aviso).not.toHaveTextContent("saleAnnotation");
     });
 
-    it("una anotación NO enfática no sale en la franja: va solo en el papel", async () => {
+    /**
+     * F10-RESTO-CUENTAS (S3) — cambia la regla de F9-RECEP-29, con el visto
+     * bueno de Carlos: lo NO enfático ya no se queda solo en el papel. Sale en
+     * la franja, en chico debajo de lo grande, y nunca en grande.
+     */
+    it("una anotación NO enfática sale en chico en la franja, nunca en grande", async () => {
       mocked.createSale.mockResolvedValue({
         ...venta(),
         annotations: [
@@ -1066,7 +1073,48 @@ describe("Cobrar (F4-UI-01 / F4-UI-02)", () => {
 
       const aviso = await screen.findByTestId("sale-done");
       expect(within(aviso).queryByTestId("sale-annotation")).not.toBeInTheDocument();
-      expect(aviso).not.toHaveTextContent("Turno");
+      const chica = within(aviso).getByTestId("sale-annotations-minor");
+      expect(chica).toHaveTextContent(/^Turno 7$/);
+      expect(chica.className).toContain("text-sm");
+      expect(chica.className).not.toContain("text-2xl");
+    });
+
+    /**
+     * F10-RESTO-CUENTAS (S2, S3) — Carlos: «cuando se cobra e imprime el ticket
+     * que aparezca cuántas cuentas faltan por cobrar de esa mesa (ejemplo
+     * cobrada 2 de 4)». La mesa sigue en grande; abajo, en chico y en el orden
+     * en que el API las manda, la unión, la cuenta y cuántas van cobradas.
+     */
+    it("la cuenta de una mesa: «Mesa 3» en grande y abajo, en chico, la unión, la cuenta y las cobradas", async () => {
+      const restaurante = (labelKey: string, value: string, emphasis = false) => ({
+        sourceModule: "restaurant" as const,
+        labelKey,
+        value,
+        emphasis,
+      });
+      mocked.createSale.mockResolvedValue({
+        ...venta(),
+        annotations: [
+          restaurante("restaurant.saleAnnotation.table", "3", true),
+          restaurante("restaurant.saleAnnotation.joined", "Mesa 3, Mesa 4"),
+          restaurante("restaurant.saleAnnotation.check", "2 de 4"),
+          restaurante("restaurant.saleAnnotation.charged", "2 de 4"),
+        ],
+      });
+      await conCarrito();
+      await userEvent.click(screen.getByRole("button", { name: "Transferencia" }));
+      await userEvent.click(screen.getByRole("button", { name: "Cobrar" }));
+
+      const aviso = await screen.findByTestId("sale-done");
+      expect(
+        within(aviso)
+          .getAllByTestId("sale-annotation")
+          .map((a) => a.textContent),
+      ).toEqual(["Mesa 3"]);
+      expect(within(aviso).getByTestId("sale-annotations-minor")).toHaveTextContent(
+        /^Unión de: Mesa 3, Mesa 4 · Cuenta 2 de 4 · Cobradas: 2 de 4$/,
+      );
+      expect(aviso).not.toHaveTextContent("saleAnnotation");
     });
 
     it("el botón deshabilitado frena el segundo clic mientras el primero está en vuelo", async () => {

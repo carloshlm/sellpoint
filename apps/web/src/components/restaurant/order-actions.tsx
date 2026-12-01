@@ -24,11 +24,16 @@ import { type OrderNotice, useOrderNotice } from "./order-notice";
 
 /**
  * F9-RESTO-24 — lo que se hace con la cuenta entera: «Cambiar de mesa» (a una
- * libre de la misma sucursal) y «Cancelar cuenta» (con su motivo, solo si nada
- * se cobró). Cada rechazo del API se ve donde se pidió, con su mensaje.
+ * libre de la misma sucursal) y «Cancelar la mesa» (con su motivo, solo si
+ * nada se cobró). Cada rechazo del API se ve donde se pidió, con su mensaje.
  *
  * F9-RESTO-36 — «Unir mesa», cuando el cliente junta dos mesas, y la lista de
  * las mesas unidas, cada una con «Separar».
+ *
+ * F10-RESTO-CUENTAS — «Cancelar cuenta» pasó a «Cancelar la mesa», para no
+ * confundirse con «Cancelar» de una cuenta por cobrar. Con alguna cuenta
+ * cobrada ya no se puede: sale deshabilitado y dice por qué (lo que queda se
+ * cancela cuenta por cuenta).
  */
 export function OrderActions({ order }: { order: RestaurantOrderDetail }) {
   const { t } = useTranslation();
@@ -39,6 +44,8 @@ export function OrderActions({ order }: { order: RestaurantOrderDetail }) {
   const { notice, show, clear } = useOrderNotice();
   const aviso = avisoDeMesas(t, notice);
   const joinedId = useId();
+  const hasChargesId = useId();
+  const conCobros = order.checks.some((check) => check.status === "charged");
 
   return (
     <div className="flex flex-col gap-2">
@@ -67,11 +74,18 @@ export function OrderActions({ order }: { order: RestaurantOrderDetail }) {
           type="button"
           variant="outline"
           className="text-destructive hover:text-destructive"
+          disabled={conCobros}
+          aria-describedby={conCobros ? hasChargesId : undefined}
           onClick={() => setCanceling(true)}
         >
           {t("restaurant.order.cancel.open")}
         </Button>
       </div>
+      {conCobros && (
+        <p id={hasChargesId} className="text-muted-foreground text-sm">
+          {t("restaurant.order.cancel.hasCharges")}
+        </p>
+      )}
       {order.joinedTables.length > 0 && (
         <div className="flex flex-wrap items-center gap-2">
           <span id={joinedId} className="text-muted-foreground text-sm">
@@ -110,7 +124,9 @@ export function OrderActions({ order }: { order: RestaurantOrderDetail }) {
           }}
         />
       )}
-      {canceling && <CancelOrderConfirm order={order} onClose={() => setCanceling(false)} />}
+      {canceling && !conCobros && (
+        <CancelOrderConfirm order={order} onClose={() => setCanceling(false)} />
+      )}
       {joining && (
         <JoinTableDialog
           order={order}
@@ -408,7 +424,7 @@ function SeparateTableConfirm({
 }
 
 /**
- * Cancelar la cuenta: el motivo es obligatorio. Al cancelarse, la mesa queda
+ * Cancelar la mesa: el motivo es obligatorio. Al cancelarse, la mesa queda
  * libre y la pantalla muestra la cuenta cancelada, ya sin acciones.
  */
 function CancelOrderConfirm({

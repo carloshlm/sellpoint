@@ -41,6 +41,15 @@ import { useCartStore, useClaimCart } from "@/stores/cart.store";
  * dónde regresar (`back`, `backLabel`): cobrada ESA cotización, el aviso
  * verde ofrece «Volver a Mesa 2». La caja no sabe qué es una mesa: pinta lo
  * que el enlace le pidió.
+ *
+ * ── La franja «Cobrando» (F10-RESTO-CUENTAS) ────────────────────────────
+ *
+ * Antes de cobrar, mientras el carrito lleve ESA cotización, una franja dice
+ * qué se cobra con el texto del enlace («Cobrando: Mesa 1 · Cuenta 2 de 4»)
+ * y ofrece «Volver a Mesa 1». Volver suelta la cotización del carrito: el
+ * carrito se guarda entre visitas y la siguiente cuenta de la mesa no podría
+ * cobrarse directo con esta adentro. Cobrada, la franja verde dice en grande
+ * lo enfático y, en chico debajo, lo demás («Cuenta 2 de 4 · Cobradas: 2 de 4»).
  */
 
 interface SaleScreenProps {
@@ -53,6 +62,8 @@ interface SaleScreenProps {
   back?: string;
   /** Cómo se nombra ese regreso. */
   backLabel?: string;
+  /** Qué se cobra, además del nombre del regreso: «Cuenta 2 de 4». */
+  backNote?: string;
   /** Se avisa al cerrar esa confirmación, para quitar el folio de la dirección. */
   onFolioClosed?: () => void;
 }
@@ -61,6 +72,8 @@ interface SaleScreenProps {
 interface ReturnTarget {
   to: string;
   label: string | null;
+  /** Qué se cobra («Cuenta 2 de 4»): solo lo dice la franja de antes de cobrar. */
+  note: string | null;
 }
 
 export function SaleScreen({
@@ -69,6 +82,7 @@ export function SaleScreen({
   charge,
   back,
   backLabel,
+  backNote,
   onFolioClosed,
 }: SaleScreenProps) {
   const { t } = useTranslation();
@@ -77,6 +91,7 @@ export function SaleScreen({
   useClaimCart(session.id);
   const lines = useCartStore((s) => s.lines);
   const escaneosPendientes = useCartStore((s) => s.pendingScans);
+  const cotizacionDelCarrito = useCartStore((s) => s.quoteId);
   const [cobrando, setCobrando] = useState(false);
   const [ultima, setUltima] = useState<ClosedSale | null>(null);
   /**
@@ -92,6 +107,15 @@ export function SaleScreen({
   // el selector ya está listo cuando se abre el cobro, sin saltos.
   useActiveSaleChannels();
   const enfaticas = ultima?.annotations.filter((a) => a.emphasis) ?? [];
+  const chicas = ultima?.annotations.filter((a) => !a.emphasis) ?? [];
+  /**
+   * El regreso que se está cobrando: solo antes de cobrar y mientras el
+   * carrito lleve esa cotización. Vaciado o con otra cosa, ya no se cobra eso.
+   */
+  const cobrandoRegreso =
+    regreso !== null && ultima === null && cotizacionDelCarrito === regreso.quoteId
+      ? regreso
+      : null;
 
   // Agregar algo al carrito es empezar otra venta: el regreso era de la anterior.
   useEffect(() => {
@@ -111,16 +135,30 @@ export function SaleScreen({
     setRegreso(
       back === undefined
         ? null
-        : { target: { to: back, label: backLabel ?? null }, quoteId: quote.id },
+        : {
+            target: { to: back, label: backLabel ?? null, note: backNote ?? null },
+            quoteId: quote.id,
+          },
     );
     if (how === "direct") {
       abrirCobro();
     }
   };
 
+  /** Volver antes de cobrar: la cotización del enlace sale del carrito. */
+  const soltarRegreso = () => {
+    if (regreso !== null && useCartStore.getState().quoteId === regreso.quoteId) {
+      useCartStore.getState().clear();
+    }
+  };
+
   return (
     <div className="flex flex-col gap-4" data-testid="sale-screen">
       <SessionBar session={session} />
+
+      {cobrandoRegreso !== null && (
+        <ReturningBar target={cobrandoRegreso.target} onLeave={soltarRegreso} />
+      )}
 
       {ultima !== null && (
         <div
@@ -136,20 +174,33 @@ export function SaleScreen({
           </p>
           {/* F9-RECEP-29 — lo que un módulo activo pidió decir EN GRANDE (ley
               31): el turno del paciente, para dictárselo sin esperar el papel.
-              La caja no sabe qué es; traduce la clave que el módulo mandó. Las
-              no enfáticas van solo en el ticket. Juntas en su propia fila: en
-              un teléfono bajan las dos, no una arriba y otra abajo. */}
-          {enfaticas.length > 0 && (
-            <div className="flex flex-wrap gap-x-3">
-              {enfaticas.map((a) => (
-                <p
-                  key={`${a.sourceModule}-${a.labelKey}-${a.value}`}
-                  data-testid="sale-annotation"
-                  className="font-bold text-2xl tabular-nums"
-                >
-                  {`${t(a.labelKey)} ${a.value}`}
+              La caja no sabe qué es; traduce la clave que el módulo mandó.
+              Juntas en su propia columna: en un teléfono bajan las dos, no una
+              arriba y otra abajo. */}
+          {(enfaticas.length > 0 || chicas.length > 0) && (
+            <div className="flex flex-col">
+              {enfaticas.length > 0 && (
+                <div className="flex flex-wrap gap-x-3">
+                  {enfaticas.map((a) => (
+                    <p
+                      key={`${a.sourceModule}-${a.labelKey}-${a.value}`}
+                      data-testid="sale-annotation"
+                      className="font-bold text-2xl tabular-nums"
+                    >
+                      {`${t(a.labelKey)} ${a.value}`}
+                    </p>
+                  ))}
+                </div>
+              )}
+              {/* F10-RESTO-CUENTAS — lo NO enfático también se dice, en chico
+                  debajo de lo grande y en el orden en que llegó: «Cuenta 2 de 4
+                  · Cobradas: 2 de 4». Nunca en grande: lo grande es lo que se
+                  dicta. */}
+              {chicas.length > 0 && (
+                <p data-testid="sale-annotations-minor" className="text-sm tabular-nums">
+                  {chicas.map((a) => `${t(a.labelKey)} ${a.value}`).join(" · ")}
                 </p>
-              ))}
+              )}
             </div>
           )}
           {/* El ticket SALE SOLO acá, con la venta recién cerrada, porque es el
@@ -226,6 +277,31 @@ export function SaleScreen({
           )}
         </div>
       </div>
+    </div>
+  );
+}
+
+/**
+ * F10-RESTO-CUENTAS — la franja de antes de cobrar: «Cobrando: Mesa 1 ·
+ * Cuenta 2 de 4» y «Volver a Mesa 1». Azul de información, no el verde del
+ * cobro: todavía no se cobra nada.
+ */
+function ReturningBar({ target, onLeave }: { target: ReturnTarget; onLeave: () => void }) {
+  const { t } = useTranslation();
+  const que = [target.label, target.note].filter((parte) => parte !== null).join(" · ");
+  return (
+    <div
+      className="flex flex-wrap items-center gap-3 rounded-md bg-primary/10 px-3 py-2"
+      data-testid="sale-returning"
+    >
+      {que !== "" && <p className="font-medium text-sm">{t("pos.sale.charging", { what: que })}</p>}
+      <Button asChild size="sm" variant="outline">
+        <Link to={target.to as LinkProps["to"]} onClick={onLeave}>
+          {target.label === null
+            ? t("pos.sale.back")
+            : t("pos.sale.backTo", { label: target.label })}
+        </Link>
+      </Button>
     </div>
   );
 }

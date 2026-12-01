@@ -7,11 +7,12 @@ import {
 } from "@tanstack/react-query";
 import type { ApiError } from "@/lib/api";
 import { usePermissions } from "@/lib/auth/permissions";
-import { usePosWarehouses } from "@/lib/pos/hooks";
+import { POS_QUOTES_KEY, POS_SALES_KEY, POS_SESSION_KEY, usePosWarehouses } from "@/lib/pos/hooks";
 import { useScopedWarehouses } from "@/lib/warehouses/hooks";
 import {
   addRestaurantOrderRound,
   bulkCreateRestaurantTables,
+  cancelRestaurantCheck,
   cancelRestaurantOrder,
   changeRestaurantOrderGuests,
   createRestaurantTable,
@@ -51,6 +52,7 @@ import {
   updateRestaurantOrderLine,
   updateRestaurantSettings,
   updateRestaurantTable,
+  voidRestaurantCheckCharge,
   voidRestaurantOrderLine,
 } from "./api";
 
@@ -200,11 +202,13 @@ export function useRestaurantOrder(orderId: string, options: { refetchInterval?:
 /**
  * Toda acción sobre la cuenta responde su detalle: se guarda como la cuenta
  * vigente (sin pedirla otra vez) y se invalidan las mesas, porque el salón
- * pinta el estimado, el estado y la mesa de cada cuenta.
+ * pinta el estimado, el estado y la mesa de cada cuenta. `tambien` son otras
+ * consultas que la acción deja viejas (las de la caja, al anular un cobro).
  */
 function useAccionDeCuenta<TInput>(
   orderId: string,
   mutationFn: (input: TInput) => Promise<RestaurantOrderDetail>,
+  tambien: ReadonlyArray<readonly string[]> = [],
 ) {
   const queryClient = useQueryClient();
   return useMutation<RestaurantOrderDetail, ApiError, TInput>({
@@ -212,6 +216,9 @@ function useAccionDeCuenta<TInput>(
     onSuccess: (detail) => {
       queryClient.setQueryData(restaurantOrderKey(orderId), detail);
       void queryClient.invalidateQueries({ queryKey: TABLES_KEY });
+      for (const queryKey of tambien) {
+        void queryClient.invalidateQueries({ queryKey });
+      }
     },
   });
 }
@@ -282,4 +289,36 @@ export function useSplitRestaurantOrder(orderId: string) {
 /** Rehacer una cuenta a pagar pendiente. */
 export function useUndoRestaurantCheck(orderId: string) {
   return useAccionDeCuenta<string>(orderId, (checkId) => undoRestaurantCheck(orderId, checkId));
+}
+
+/** Lo que recibe una acción de una cuenta por cobrar: cuál y por qué. */
+interface CheckReasonInput {
+  checkId: string;
+  reason: string;
+}
+
+/**
+ * F10-RESTO-CUENTAS — cancelar una cuenta por cobrar con su motivo. Su
+ * cotización se cancela: la lista de cotizaciones de la caja queda vieja.
+ */
+export function useCancelRestaurantCheck(orderId: string) {
+  return useAccionDeCuenta<CheckReasonInput>(
+    orderId,
+    ({ checkId, reason }) => cancelRestaurantCheck(orderId, checkId, reason),
+    [POS_QUOTES_KEY],
+  );
+}
+
+/**
+ * F10-RESTO-CUENTAS — anular el cobro de una cuenta (o re-emitirla, si su
+ * venta ya se anuló): vuelve a «Por cobrar» con un folio nuevo. Anular una
+ * venta mueve el efectivo esperado del turno y el historial, como
+ * `useCancelSale`; y la cotización nueva, la lista de cotizaciones.
+ */
+export function useVoidRestaurantCheckCharge(orderId: string) {
+  return useAccionDeCuenta<CheckReasonInput>(
+    orderId,
+    ({ checkId, reason }) => voidRestaurantCheckCharge(orderId, checkId, reason),
+    [POS_SALES_KEY, POS_SESSION_KEY, POS_QUOTES_KEY],
+  );
 }

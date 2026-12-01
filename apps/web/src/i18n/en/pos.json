@@ -145,7 +145,8 @@
   },
   "sale": {
     "back": "Go back",
-    "backTo": "Back to {{label}}"
+    "backTo": "Back to {{label}}",
+    "charging": "Charging: {{what}}"
   },
   "history": {
     "all": "All",

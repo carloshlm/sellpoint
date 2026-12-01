@@ -21,6 +21,7 @@ encendemos para tu negocio.
 |---|---|
 | Ver el salón y las cuentas | Quien tiene el permiso **Ver mesas y cuentas**: el **Administrador**, el **Encargado**, el **Cajero** y el rol **Consulta**. |
 | Abrir la cuenta de una mesa y pedir | Quien tiene **Atender mesas**: el **Administrador**, el **Encargado** y el **Cajero**. En un restaurante, quien cobra es quien atiende. |
+| Anular el cobro de una cuenta, o volver a cobrarla | Quien tiene **Atender mesas** y también **Cancelar ventas**: el **Administrador** y el **Encargado**. El **Cajero** no. |
 | Dar de alta, cambiar y desactivar mesas | Quien tiene **Configurar mesas**: el **Administrador** y el **Encargado**. El **Cajero** no. |
 
 Cada permiso aparece con su nombre en **Sistema** › **Roles** (apéndice B).
@@ -96,7 +97,8 @@ misma cuenta, en un momento lo ves.
 Cuando algo sale bien (agregar una ronda, cambiar de mesa, unir o separar una
 mesa, pedir la cuenta), un aviso verde lo confirma. Se queda hasta lo siguiente que hagas en la cuenta: si
 eso tiene su propio aviso, lo reemplaza; si no (corregir o anular un renglón,
-cambiar las personas, rehacer una cuenta, cancelar la cuenta), se quita.
+cambiar las personas, rehacer, cancelar o anular el cobro de una cuenta,
+cancelar la mesa), se quita.
 
 ### Pedir
 
@@ -139,15 +141,18 @@ Un renglón **Por cobrar** ya va en una cuenta que espera la caja, y uno
 Para corregir uno **Por cobrar**, rehaz su cuenta (más abajo, «Las cuentas por
 cobrar»).
 
-### Cambiar de mesa y cancelar la cuenta
+### Cambiar de mesa y cancelar la mesa
 
 - **Cambiar de mesa** pasa la cuenta, con todo lo pedido, a otra mesa
   **Libre** de la misma sucursal: toca la mesa a la que se cambian. Si otro
   mesero la abrió un instante antes, el aviso lo dice.
-- **Cancelar cuenta** es para una mesa que se va sin consumir o una cuenta
-  abierta por error. Escribe el **Motivo** y presiona **Cancelar cuenta**: la
+- **Cancelar la mesa** es para una mesa que se va sin consumir o una cuenta
+  abierta por error. Escribe el **Motivo** y presiona **Cancelar la mesa**: la
   mesa queda libre, y las cuentas por cobrar que esperaban la caja se
-  cancelan. Si ya se cobró una parte, no se puede cancelar: el aviso lo dice.
+  cancelan. Si ya se cobró una parte, el botón no se puede presionar y debajo
+  dice **Ya se cobró parte de la mesa: cancela las cuentas por cobrar una por
+  una.** Lo que falta se cancela cuenta por cuenta, con **Cancelar** (más
+  abajo, «Las cuentas por cobrar»).
 
 ![Las mesas libres a las que se puede pasar la cuenta](screen:restaurant-order-move)
 
@@ -221,14 +226,22 @@ Arriba de lo pedido aparecen las **Cuentas por cobrar**: cada una con su número
 folio, su total y si está **Por cobrar** o **Cobrada**. En las que están por
 cobrar:
 
-- **Imprimir cuenta** saca el papel de esa cuenta para llevarlo a la mesa.
+- **Imprimir cuenta** saca el papel de esa cuenta para llevarlo a la mesa. Si
+  se juntaron mesas, debajo de la mesa dice cuáles, por ejemplo **Unión de:
+  Mesa 3, Mesa 1** (la de la cuenta primero). Si los nombres no caben en el
+  renglón, dice cuántas faltan, por ejemplo **Terraza norte, Barra, Patio +4**.
 - **Cobrar** te lleva a **Venta** con la cuenta ya en el carrito y el cobro
-  abierto: solo eliges cómo paga y presionas **Cobrar** (capítulo 6). Cobrada
-  la venta, junto al aviso aparece **Volver a Mesa 2** (con el nombre de la
-  mesa) para regresar a esta cuenta. Si el carrito de la caja ya tenía otra
-  venta, o un renglón ya no se vende o no alcanza, la caja te muestra la
-  cotización para revisarla, como si hubieras escaneado el folio (capítulo 9,
-  «Cotizaciones»). Lo ve quien tiene **Vender en caja**.
+  abierto: solo eliges cómo paga y presionas **Cobrar** (capítulo 6). Arriba
+  se lee qué estás cobrando, por ejemplo **Cobrando: Mesa 2 · Cuenta 2 de 4**
+  (el número de cuenta sale si hay más de una), con **Volver a Mesa 2** para
+  regresar sin cobrar: la cuenta sale del carrito y sigue **Por cobrar**.
+  Cobrada la venta, el aviso verde dice la mesa en grande y, debajo, en chico,
+  la cuenta y cuántas van cobradas: **Cuenta 2 de 4 · Cobradas: 2 de 4**; junto
+  al aviso aparece **Volver a Mesa 2** (con el nombre de la mesa) para regresar
+  a esta cuenta. Si el carrito de la caja ya tenía otra venta, o un renglón ya
+  no se vende o no alcanza, la caja te muestra la cotización para revisarla,
+  como si hubieras escaneado el folio (capítulo 9, «Cotizaciones»). Lo ve quien
+  tiene **Vender en caja**.
 - **La cuenta se cobra tal cual.** En la caja no se le agrega ni se le quita
   nada, no se cambian cantidades, no lleva descuento y su canal no se cambia
   (capítulo 6, «Una cotización que se cobra tal cual»). Si algo falta o sobra,
@@ -240,10 +253,38 @@ cobrar:
 - **Rehacer** deshace esa cuenta: su cotización se cancela y sus renglones
   vuelven a estar pendientes, para corregirlos o dividir de otra forma. Una
   cuenta **Cobrada** ya no se rehace.
+- **Cancelar** es para una cuenta que ya no se va a cobrar, por ejemplo la de
+  alguien que se fue sin pagar. Escribe el **Motivo** y presiona **Cancelar la
+  cuenta**: a diferencia de **Rehacer**, sus renglones no vuelven a pendientes,
+  sino que quedan anulados con tu motivo. Si ya no queda nada por cobrar, la
+  mesa se cierra si se cobró alguna otra cuenta, o se cancela si no se cobró
+  ninguna.
+
+El ticket de la venta de una cuenta dice la mesa en grande y, debajo, **Unión
+de: …** si se juntaron mesas, **Cuenta 2 de 4** y **Cobradas: 2 de 4**:
+cuántas cuentas de la mesa van cobradas, contando esta. Si se canceló una de
+en medio, los números pueden no coincidir: **Cuenta 3 de 4** y **Cobradas: 2
+de 3**.
+
+En una cuenta **Cobrada**, mientras la mesa siga abierta, quien atiende la mesa
+y además tiene **Cancelar ventas** ve:
+
+- **Anular cobro**, para corregir una cuenta que se cobró mal. Escribe el
+  **Motivo** (al menos 3 caracteres) y presiona **Anular cobro**: su venta se anula
+  como en el historial de ventas (capítulo 8): el efectivo sale de lo esperado
+  del turno y el inventario regresa. La cuenta vuelve a **Por cobrar** con un
+  folio nuevo y los mismos renglones; el papel que ya imprimiste lleva el folio
+  viejo, así que imprímela otra vez si hace falta.
+- **Volver a cobrar**, en lugar de **Anular cobro**, si esa venta ya se anuló
+  en el historial de ventas. Hace lo mismo sin anular nada más: la cuenta
+  vuelve a **Por cobrar** con un folio nuevo.
 
 Lo que se pide después de pedir la cuenta queda pendiente y entra la siguiente
 vez que la pidas. Cuando la caja cobra la última cuenta y ya no queda nada
 pendiente, la cuenta de la mesa se cierra y la mesa vuelve a estar **Libre**.
+Desde ese momento ya no hay **Anular cobro**: un cobro equivocado se corrige
+anulando la venta en el historial de ventas, y la cuenta ya no regresa a **Por
+cobrar**.
 
 ## El historial de cuentas
 
@@ -264,10 +305,12 @@ y lo **Cobrado**: lo que cobraron las ventas de esa cuenta, como lo dice cada
 ticket. En **Ventas** están los folios de esas ventas.
 
 Si una de esas ventas se canceló después en el historial de ventas (capítulo 8,
-«Historial de ventas»), su folio aparece tachado y con la marca **Anulada**, ya
-no cuenta en lo cobrado, y debajo se lee cuánto se anuló (**Anulado: …**).
-Cancelar la venta no vuelve a abrir la cuenta ni su cotización: si hay que
-cobrar otra vez, se hace con una venta nueva.
+«Historial de ventas»), o con **Anular cobro** desde la mesa, su folio aparece
+tachado y con la marca **Anulada**, ya no cuenta en lo cobrado, y debajo se lee
+cuánto se anuló (**Anulado: …**). Cancelar la venta en el historial de ventas
+no vuelve a abrir la cuenta ni su cotización. Si la mesa sigue abierta, esa
+cuenta ofrece **Volver a cobrar** en sus **Cuentas por cobrar**; si ya se
+cerró, se cobra otra vez con una venta nueva.
 
 La lista trae las cuentas por tandas: al final, **Ver más cuentas** trae las
 siguientes.

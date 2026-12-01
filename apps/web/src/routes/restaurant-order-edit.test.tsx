@@ -278,16 +278,19 @@ describe("cambiar de mesa (F9-RESTO-24)", () => {
   });
 });
 
-describe("cancelar la cuenta (F9-RESTO-24)", () => {
+/**
+ * F10-RESTO-CUENTAS (S4) — «Cancelar cuenta» de toda la mesa pasa a llamarse
+ * «Cancelar la mesa», para no confundirse con «Cancelar» de una cuenta por
+ * cobrar. Con algo cobrado ya no se puede: sale deshabilitado y dice por qué.
+ */
+describe("cancelar la mesa (F9-RESTO-24 / F10-RESTO-CUENTAS)", () => {
   it("pide el motivo y, al cancelar, la cuenta queda cancelada y sin acciones", async () => {
     const u = userEvent.setup();
     await renderCuenta();
 
-    await u.click(screen.getByRole("button", { name: "Cancelar cuenta" }));
-    const dialogo = within(
-      screen.getByRole("alertdialog", { name: "Cancelar la cuenta de Mesa 3" }),
-    );
-    const confirmar = dialogo.getByRole("button", { name: "Cancelar cuenta" });
+    await u.click(screen.getByRole("button", { name: "Cancelar la mesa" }));
+    const dialogo = within(screen.getByRole("alertdialog", { name: "Cancelar Mesa 3" }));
+    const confirmar = dialogo.getByRole("button", { name: "Cancelar la mesa" });
     expect(confirmar).toBeDisabled();
     await u.type(dialogo.getByLabelText("Motivo"), "Se fueron sin pedir");
     await u.click(confirmar);
@@ -307,17 +310,53 @@ describe("cancelar la cuenta (F9-RESTO-24)", () => {
     const u = userEvent.setup();
     const cobrada = conflicto(
       "restaurant.order_has_charges",
-      "Ya se cobró parte de la cuenta: no se puede cancelar. Si hace falta, anula la venta en caja.",
+      "Ya se cobró parte de la mesa: cancela las cuentas por cobrar una por una.",
     );
     mocked.cancelRestaurantOrder.mockRejectedValue(cobrada);
     await renderCuenta();
 
-    await u.click(screen.getByRole("button", { name: "Cancelar cuenta" }));
-    const dialogo = within(screen.getByRole("alertdialog", { name: /^Cancelar la cuenta/ }));
+    await u.click(screen.getByRole("button", { name: "Cancelar la mesa" }));
+    const dialogo = within(screen.getByRole("alertdialog", { name: "Cancelar Mesa 3" }));
     await u.type(dialogo.getByLabelText("Motivo"), "Error");
-    await u.click(dialogo.getByRole("button", { name: "Cancelar cuenta" }));
+    await u.click(dialogo.getByRole("button", { name: "Cancelar la mesa" }));
 
     expect(await dialogo.findByRole("alert")).toHaveTextContent(cobrada.message);
+  });
+
+  it("con alguna cuenta cobrada sale deshabilitado y dice por qué", async () => {
+    mocked.getRestaurantOrder.mockResolvedValue(
+      buildOrderDetail({
+        checks: [
+          buildCheck({ id: "c1", status: "charged", saleId: "s1", saleFolio: "VTA-000045" }),
+          buildCheck({ id: "c2", checkNo: 2, folio: "COT-000102" }),
+        ],
+      }),
+    );
+    await renderCuenta();
+
+    const boton = screen.getByRole("button", { name: "Cancelar la mesa" });
+    expect(boton).toBeDisabled();
+    expect(boton).toHaveAccessibleDescription(
+      "Ya se cobró parte de la mesa: cancela las cuentas por cobrar una por una.",
+    );
+    expect(mocked.cancelRestaurantOrder).not.toHaveBeenCalled();
+  });
+
+  it("una cuenta cobrada y luego cancelada no lo deshabilita: solo cuentan las cobradas vivas", async () => {
+    mocked.getRestaurantOrder.mockResolvedValue(
+      buildOrderDetail({
+        checks: [
+          buildCheck({ id: "c0", status: "canceled", saleId: "s1", saleFolio: "VTA-000045" }),
+          buildCheck({ id: "c1", folio: "COT-000110" }),
+        ],
+      }),
+    );
+    await renderCuenta();
+
+    const boton = screen.getByRole("button", { name: "Cancelar la mesa" });
+    expect(boton).toBeEnabled();
+    expect(boton).not.toHaveAccessibleDescription();
+    expect(screen.queryByText(/Ya se cobró parte de la mesa/)).toBeNull();
   });
 });
 
@@ -367,6 +406,6 @@ describe("lo que ya va a cobrarse no se toca (F9-RESTO-24)", () => {
 
     expect(renglon("l1").queryByRole("button", { name: "Corregir" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Cambiar de mesa" })).toBeNull();
-    expect(screen.queryByRole("button", { name: "Cancelar cuenta" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Cancelar la mesa" })).toBeNull();
   });
 });

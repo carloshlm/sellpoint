@@ -145,7 +145,8 @@
   },
   "sale": {
     "back": "Volver",
-    "backTo": "Volver a {{label}}"
+    "backTo": "Volver a {{label}}",
+    "charging": "Cobrando: {{what}}"
   },
   "history": {
     "all": "Todas",
