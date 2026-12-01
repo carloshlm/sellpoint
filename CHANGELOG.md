@@ -2,6 +2,20 @@
 
 Lo que cambió en cada versión de SellPointy, escrito desde los commits (`feat` → Novedades, `fix` → Correcciones, `perf` → Rendimiento). Se corta con `pnpm release` (F6-RELEASE-03). La historia anterior a 1.0.0 vive en los tags de fase (`v0.2.0-fase1` … `v0.6.0-fase5`) y en IMPLEMENTACION.md.
 
+## [1.7.0](https://github.com/carloshlm/sellpoint/compare/v1.6.0...v1.7.0) (2026-12-01)
+
+### Novedades
+
+* **pos:** el cobro registra la propina y el cierre la muestra (F10-TIPS-REG) ([afef1c5](https://github.com/carloshlm/sellpoint/commit/afef1c5068e056f9a735762aacc12003a4af90e1))
+* **pos:** la propina se registra aparte de la venta (F10-TIPS-REG) ([d3bbcfe](https://github.com/carloshlm/sellpoint/commit/d3bbcfe0045d651e9c2bfee97cc676b62c42cb2a))
+* **pos:** vuelve la casilla «La propina la da en efectivo» en tarjeta y transferencia ([a2968aa](https://github.com/carloshlm/sellpoint/commit/a2968aa484c18240fe5a645183508876aaa26f46))
+* **restaurant:** el menú Restaurante sube bajo Punto de venta y la mesa se nombra en grande ([8a19fbc](https://github.com/carloshlm/sellpoint/commit/8a19fbc532d3963a326efbea9fd221fba3116c8c))
+* **restaurant:** el rol de fábrica «Mesero» atiende mesas sin cobrar (F10-WAITER) ([af9884f](https://github.com/carloshlm/sellpoint/commit/af9884fc839010abc50dc5e455b6a241038bf298))
+
+### Correcciones
+
+* **deps:** argon2 0.45.2, la 0.45.1 está deprecada por su autor ([837cfe2](https://github.com/carloshlm/sellpoint/commit/837cfe2fd3a98124eb608eab2907cfcd8eced8d0)), references [#562](https://github.com/carloshlm/sellpoint/issues/562)
+* **deps:** fuerza cross-spawn 7.1.2 por CVE-2026-137199 (escaneo trivy) ([98f3070](https://github.com/carloshlm/sellpoint/commit/98f3070d6bbd662357260fda3de66bd6bc84f2f8))
 ## [1.6.0](https://github.com/carloshlm/sellpoint/compare/v1.5.1...v1.6.0) (2026-12-01)
 
 ### Novedades
