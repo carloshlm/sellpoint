@@ -5,6 +5,7 @@ import userEvent from "@testing-library/user-event";
 import { I18nextProvider } from "react-i18next";
 import { createI18n } from "@/i18n";
 import type { ApiError } from "@/lib/api";
+import * as posApi from "@/lib/pos/api";
 import { createQueryClient } from "@/lib/query-client";
 import * as restaurantApi from "@/lib/restaurant/api";
 import { routeTree } from "@/routeTree.gen";
@@ -18,6 +19,13 @@ import {
 } from "@/test/restaurant-order-fixture";
 import { SUBSCRIPTION_PLUS } from "@/test/subscription-fixture";
 import { buildTenantBlock } from "@/test/tenant-fixture";
+
+// F10-RESTO-CUENTAS — «Reimprimir ticket de venta» de una cuenta cobrada usa el
+// botón de la caja; su llamada al API se simula aquí.
+vi.mock("@/lib/pos/api", async (original) => ({
+  ...(await original<typeof import("@/lib/pos/api")>()),
+  printTicket: vi.fn().mockResolvedValue(undefined),
+}));
 
 vi.mock("@/lib/restaurant/api", () => ({
   listRestaurantTables: vi.fn(),
@@ -572,6 +580,51 @@ describe("cuenta por cuenta: cancelar, anular el cobro o volver a cobrar (F10-RE
     });
 
   const fila = (id: string) => within(screen.getByTestId(`restaurant-check-${id}`));
+
+  /**
+   * F10-RESTO-CUENTAS — Carlos (2026-12-01): «Si una cuenta ya fue cobrada también
+   * quiero que muestres el folio de la venta y puedas reimprimir el ticket de
+   * venta pero que no se confunda que es una cotización (Imprimir cuenta)».
+   */
+  it("una cobrada dice su venta y ofrece «Reimprimir ticket de venta», no «Imprimir cuenta»", async () => {
+    const u = userEvent.setup();
+    mocked.getRestaurantOrder.mockResolvedValue(cobradaY());
+    await renderCuenta();
+
+    const cobrada = fila("c1");
+    expect(await cobrada.findByText("Venta VTA-000045")).toBeInTheDocument();
+    expect(cobrada.queryByRole("button", { name: "Imprimir cuenta" })).toBeNull();
+    await u.click(cobrada.getByRole("button", { name: "Reimprimir ticket de venta" }));
+    await waitFor(() =>
+      expect(vi.mocked(posApi.printTicket)).toHaveBeenCalledWith(
+        "sale",
+        "s1",
+        "VTA-000045",
+        undefined,
+      ),
+    );
+    // La por cobrar sigue con su papel de cuenta y sin venta.
+    expect(fila("c2").getByRole("button", { name: "Imprimir cuenta" })).toBeInTheDocument();
+    expect(fila("c2").queryByText(/^Venta /)).toBeNull();
+  });
+
+  it("con su venta anulada en el historial, dice «anulada» y no ofrece reimprimirla", async () => {
+    mocked.getRestaurantOrder.mockResolvedValue(cobradaY("canceled"));
+    await renderCuenta();
+
+    const cobrada = fila("c1");
+    expect(await cobrada.findByText("Venta VTA-000045 · anulada")).toBeInTheDocument();
+    expect(cobrada.queryByRole("button", { name: "Reimprimir ticket de venta" })).toBeNull();
+  });
+
+  it("quien no puede imprimir tickets de venta ve el folio pero no el botón", async () => {
+    mocked.getRestaurantOrder.mockResolvedValue(cobradaY());
+    await renderCuenta(["restaurant:read", "restaurant:attend"]);
+
+    const cobrada = fila("c1");
+    expect(await cobrada.findByText("Venta VTA-000045")).toBeInTheDocument();
+    expect(cobrada.queryByRole("button", { name: "Reimprimir ticket de venta" })).toBeNull();
+  });
 
   it("la por cobrar ofrece «Cancelar»: pide el motivo y manda cancelar ESA cuenta", async () => {
     const u = userEvent.setup();

@@ -270,6 +270,9 @@
     "checks": {
       "title": "Cuentas por cobrar",
       "single": "Cuenta",
+      "saleFolio": "Venta {{folio}}",
+      "saleFolioCanceled": "Venta {{folio}} · anulada",
+      "reprintSale": "Reimprimir ticket de venta",
       "numbered": "Cuenta {{n}} de {{m}}",
       "status": {
         "pending": "Por cobrar",

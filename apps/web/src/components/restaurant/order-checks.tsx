@@ -9,6 +9,7 @@ import { useTranslation } from "react-i18next";
 import { ConfirmDialog } from "@/components/common/confirm-dialog";
 import { Money } from "@/components/common/money";
 import { TextAreaField } from "@/components/form/text-area-field";
+import { PrintTicketButton } from "@/components/pos/print-ticket-button";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { apiErrorMessage } from "@/lib/api-error-message";
@@ -130,6 +131,16 @@ function CheckRow({
         ? "recharge"
         : null;
 
+  // F10-RESTO-CUENTAS — el ticket de la VENTA de una cobrada (no el papel de la
+  // cuenta): lo reimprime quien puede sacar tickets de venta (`pos:view` el de
+  // cualquiera, `pos:sell` los suyos; el API decide el resto).
+  const ventaViva = check.status === "charged" && check.saleStatus === "completed";
+  const puedeReimprimir =
+    ventaViva &&
+    check.saleId !== null &&
+    check.saleFolio !== null &&
+    (has("pos:view") || has("pos:sell"));
+
   const imprimir = () => {
     setPrintFailed(false);
     printRestaurantCheck(check.id, check.folio).catch(() => setPrintFailed(true));
@@ -141,6 +152,18 @@ function CheckRow({
         <span className="flex min-w-0 flex-col">
           <span className="font-medium">{nombre}</span>
           <span className="font-mono text-muted-foreground text-sm">{check.folio}</span>
+          {/* Carlos (2026-12-01): «Si una cuenta ya fue cobrada también quiero que
+              muestres el folio de la venta». */}
+          {check.status === "charged" && check.saleFolio !== null && (
+            <span className="font-mono text-muted-foreground text-sm">
+              {t(
+                check.saleStatus === "canceled"
+                  ? "restaurant.order.checks.saleFolioCanceled"
+                  : "restaurant.order.checks.saleFolio",
+                { folio: check.saleFolio },
+              )}
+            </span>
+          )}
         </span>
         <span className="flex flex-col items-end gap-1">
           <span className="font-semibold tabular-nums">
@@ -199,21 +222,33 @@ function CheckRow({
           )}
         </div>
       )}
-      {accionCobrada !== null && (
+      {(puedeReimprimir || accionCobrada !== null) && (
         <div className="flex flex-wrap gap-2">
-          <Button
-            type="button"
-            size="sm"
-            variant="ghost"
-            className="text-destructive hover:text-destructive"
-            onClick={() => setConfirming(accionCobrada)}
-          >
-            {t(
-              accionCobrada === "voidCharge"
-                ? "restaurant.order.checks.voidCharge"
-                : "restaurant.order.checks.recharge",
-            )}
-          </Button>
+          {/* «Reimprimir ticket de venta» y no «Imprimir cuenta»: este es el
+              papel de la venta, no el de la cotización. */}
+          {puedeReimprimir && check.saleId !== null && check.saleFolio !== null && (
+            <PrintTicketButton
+              kind="sale"
+              id={check.saleId}
+              folio={check.saleFolio}
+              label={t("restaurant.order.checks.reprintSale")}
+            />
+          )}
+          {accionCobrada !== null && (
+            <Button
+              type="button"
+              size="sm"
+              variant="ghost"
+              className="text-destructive hover:text-destructive"
+              onClick={() => setConfirming(accionCobrada)}
+            >
+              {t(
+                accionCobrada === "voidCharge"
+                  ? "restaurant.order.checks.voidCharge"
+                  : "restaurant.order.checks.recharge",
+              )}
+            </Button>
+          )}
         </div>
       )}
       {confirming !== null && (

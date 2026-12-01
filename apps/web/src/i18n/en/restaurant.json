@@ -270,6 +270,9 @@
     "checks": {
       "title": "Bills to pay",
       "single": "Bill",
+      "saleFolio": "Sale {{folio}}",
+      "saleFolioCanceled": "Sale {{folio}} · voided",
+      "reprintSale": "Reprint sale receipt",
       "numbered": "Bill {{n}} of {{m}}",
       "status": {
         "pending": "Awaiting payment",

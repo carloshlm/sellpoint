@@ -235,8 +235,9 @@ cobrar:
   se lee qué estás cobrando, por ejemplo **Cobrando: Mesa 2 · Cuenta 2 de 4**
   (el número de cuenta sale si hay más de una), con **Volver a Mesa 2** para
   regresar sin cobrar: la cuenta sale del carrito y sigue **Por cobrar**.
-  Cobrada la venta, el aviso verde dice la mesa en grande y, debajo, en chico,
-  la cuenta y cuántas van cobradas: **Cuenta 2 de 4 · Cobradas: 2 de 4**; junto
+  Cobrada la venta, el aviso verde dice la mesa en grande y, debajo, en chico y
+  uno por renglón, **Unión de: …** si se juntaron mesas, la cuenta (**Cuenta 2
+  de 4**) y cuántas van cobradas (**Cobradas: 2 de 4**); junto
   al aviso aparece **Volver a Mesa 2** (con el nombre de la mesa) para regresar
   a esta cuenta. Si el carrito de la caja ya tenía otra venta, o un renglón ya
   no se vende o no alcanza, la caja te muestra la cotización para revisarla,
@@ -261,10 +262,17 @@ cobrar:
   ninguna.
 
 El ticket de la venta de una cuenta dice la mesa en grande y, debajo, **Unión
-de: …** si se juntaron mesas, **Cuenta 2 de 4** y **Cobradas: 2 de 4**:
-cuántas cuentas de la mesa van cobradas, contando esta. Si se canceló una de
-en medio, los números pueden no coincidir: **Cuenta 3 de 4** y **Cobradas: 2
+de: …** si se juntaron mesas y **Cuenta 2 de 4**. **Cobradas: 2 de 4** (cuántas
+cuentas de la mesa van cobradas, contando esta) es control interno: se ve en la
+caja al cobrar, pero no sale en el ticket del cliente. Si se canceló una cuenta
+de en medio, los números pueden no coincidir: **Cuenta 3 de 4** y **Cobradas: 2
 de 3**.
+
+Una cuenta **Cobrada** dice además el folio de su venta, por ejemplo **Venta
+VTA-000026** (o **Venta VTA-000026 · anulada** si esa venta se anuló en el
+historial), y quien puede sacar tickets de venta ve **Reimprimir ticket de
+venta**: imprime el ticket que se le dio al cliente, no el papel de la cuenta
+(ese es **Imprimir cuenta**, solo en las que están por cobrar).
 
 En una cuenta **Cobrada**, mientras la mesa siga abierta, quien atiende la mesa
 y además tiene **Cancelar ventas** ve:
