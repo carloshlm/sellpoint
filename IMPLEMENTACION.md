@@ -6597,12 +6597,18 @@ Pago tardío: `periodStart = servicePeriodEnd ?? paidAt` — no se regalan días
 - [x] **F10-RESTO-CUENTAS-02** — «Unión de» y «Cobradas» en el papel
   - **Salida:** `joinedTablesValue` (principal primero y las unidas por el orden del salón; nunca más de 40, con « +N» o «…»); anotaciones sin énfasis `restaurant.saleAnnotation.joined` («Unión de:») y `.charged` («Cobradas:» n de m, solo con más de una cuenta viva) en el ticket de venta (gancho, una sola consulta `saldoDeCuenta`) y «Unión de» en el papel de la cuenta con la mesa abierta.
   - **Verificar:** `table-label.spec.ts` (7), gancho de integración (2), `check-ticket` (1), e2e del ticket.
+  - **Ajuste tras revisar en sandbox (2026-12-01):** Carlos: «quiero que no imprimas la línea que dice Cobradas: 1 de 2 (Eso es control interno)» y «Quiero que a esta parte le des formato, tal vez cada item en una línea». `saleAnnotationSchema` gana `printed` opcional (ausente = se imprime); «Cobradas» va con `printed: false` y `anotacionesDelTicket` la salta: se ve en la caja, no en el papel. La franja verde pinta lo no destacado en una lista, un dato por renglón. Pruebas: esquema (+1), gancho, e2e del ticket (el papel ya no dice «Cobradas») y la franja (renglones).
+
 - [x] **F10-RESTO-CUENTAS-03** — La mesa en la caja
   - **Salida:** parámetro genérico `backNote` (hasta 80); antes de cobrar, la franja «Cobrando: Mesa 1 · Cuenta 2 de 4» con «Volver a Mesa 1» (suelta la cotización del carrito); después, lo no destacado en chico en la franja verde (afina F9-RECEP-29: sigue sin salir en grande). Manual: capítulos 9 y 35.
   - **Verificar:** rojo→verde en `pos-cart.test.tsx` (2) y `pos-quotes.test.tsx` (6).
 - [x] **F10-RESTO-CUENTAS-04** — ⚠️ Cancelar o anular el cobro cuenta por cuenta
   - **Salida:** `POST /restaurant/orders/:id/checks/:checkId/cancel` y `/void-charge` (`CheckCorrectionsService`); `SalesService.anularParaModulo`; re-emisión de la cuenta con cotización nueva; `checkStatus` revisa cancelada antes que cobrada; `OrdersService.cancel` y `undo` ignoran las canceladas; `RestaurantCheck.saleFolio`/`saleStatus`. Web: «Cancelar», «Anular cobro», «Volver a cobrar» y «Cancelar la mesa» deshabilitado con cobros. Mensajes: `check_not_charged`, `void_needs_open_order`, `void_charge_reason_required`; cambian `check_already_charged` y `order_has_charges`.
   - **Verificar:** e2e `restaurant-check-corrections` (8, de punta a punta: cobrar → anular → re-emitida → cobrar tal cual → se cierra → anular con la mesa cerrada 409) y `restaurant-void-charge-concurrency` (5: cobro del mismo turno en los dos órdenes, cierre en carrera, «Rehacer», doble clic), con mutantes cazados (orden de candados invertido → 40P01); pruebas del web (12).
+
+- [x] **F10-RESTO-CUENTAS-05** — Una cuenta cobrada dice su venta y reimprime su ticket
+  - **Salida:** Carlos (2026-12-01): «Si una cuenta ya fue cobrada también quiero que muestres el folio de la venta y puedas reimprimir el ticket de venta pero que no se confunda que es una cotización (Imprimir cuenta)». La fila cobrada dice «Venta VTA-…» («· anulada» si se anuló en el historial) y, con `pos:view` o `pos:sell`, «Reimprimir ticket de venta» (el botón de la caja); «Imprimir cuenta» sigue solo en las por cobrar. Manual: capítulo 35.
+  - **Verificar:** rojo→verde en `restaurant-order-split.test.tsx` (3: la venta y el botón que imprime `sale`, la anulada sin botón, sin permiso sin botón).
 
 **Límite con nombre:** al cobrar la última cuenta la mesa se cierra; después, un error se corrige anulando en el historial y la cuenta no regresa a «Por cobrar».
 
