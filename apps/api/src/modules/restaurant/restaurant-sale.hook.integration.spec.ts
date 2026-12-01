@@ -170,6 +170,7 @@ describe("RestaurantSaleHook: la venta cierra la cuenta (F9-RESTO-16)", () => {
         labelKey: "restaurant.saleAnnotation.charged",
         value: "1 de 2",
         emphasis: false,
+        printed: false,
       },
     ]);
     expect(await estadoDe(salon, cuenta.id)).toEqual({ status: "open", closedAt: null });
@@ -284,6 +285,7 @@ describe("RestaurantSaleHook: la venta cierra la cuenta (F9-RESTO-16)", () => {
         labelKey: "restaurant.saleAnnotation.charged",
         value: "1 de 3",
         emphasis: false,
+        printed: false,
       },
     ]);
 

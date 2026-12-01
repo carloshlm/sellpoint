@@ -150,6 +150,8 @@ export class RestaurantSaleHook implements SaleHook, OnModuleInit {
         labelKey: "restaurant.saleAnnotation.charged",
         value: this.nDeM(idioma, saldo.chargedChecks, saldo.liveChecks),
         emphasis: false,
+        // Control interno (Carlos, 2026-12-01): en la pantalla de la caja, no en el papel.
+        printed: false,
       });
     }
     return anotaciones;

@@ -30,6 +30,20 @@ describe("saleAnnotationSchema", () => {
     expect(saleAnnotationSchema.safeParse({ ...valida, labelKey: "" }).success).toBe(false);
   });
 
+  /**
+   * F10-RESTO-CUENTAS — Carlos (2026-12-01): «quiero que no imprimas la línea que
+   * dice Cobradas: 1 de 2 (Eso es control interno)». `printed: false` es una
+   * anotación que se ve en la pantalla de la caja y no sale en el papel.
+   */
+  it("`printed` es opcional y booleano: false = solo en pantalla", () => {
+    expect(saleAnnotationSchema.parse({ ...valida, printed: false })).toEqual({
+      ...valida,
+      printed: false,
+    });
+    expect(saleAnnotationSchema.safeParse({ ...valida, printed: true }).success).toBe(true);
+    expect(saleAnnotationSchema.safeParse({ ...valida, printed: "no" }).success).toBe(false);
+  });
+
   it("el valor no puede ir vacío ni pasar de 40", () => {
     expect(saleAnnotationSchema.safeParse({ ...valida, value: "" }).success).toBe(false);
     expect(saleAnnotationSchema.safeParse({ ...valida, value: "x".repeat(41) }).success).toBe(

@@ -193,13 +193,16 @@ export function SaleScreen({
                 </div>
               )}
               {/* F10-RESTO-CUENTAS — lo NO enfático también se dice, en chico
-                  debajo de lo grande y en el orden en que llegó: «Cuenta 2 de 4
-                  · Cobradas: 2 de 4». Nunca en grande: lo grande es lo que se
-                  dicta. */}
+                  debajo de lo grande, en el orden en que llegó y cada dato en su
+                  renglón (Carlos, 2026-12-01: «tal vez cada item en una línea»).
+                  Nunca en grande: lo grande es lo que se dicta. Incluye lo que
+                  no se imprime (`printed: false`, control interno). */}
               {chicas.length > 0 && (
-                <p data-testid="sale-annotations-minor" className="text-sm tabular-nums">
-                  {chicas.map((a) => `${t(a.labelKey)} ${a.value}`).join(" · ")}
-                </p>
+                <ul data-testid="sale-annotations-minor" className="text-sm leading-snug">
+                  {chicas.map((a) => (
+                    <li key={`${a.labelKey}-${a.value}`}>{`${t(a.labelKey)} ${a.value}`}</li>
+                  ))}
+                </ul>
               )}
             </div>
           )}

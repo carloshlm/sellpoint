@@ -58,7 +58,11 @@ export function anotacionesDelTicket(json: unknown): TicketAnnotation[] {
   if (!leidas.success) {
     return [];
   }
-  return leidas.data.map(({ labelKey, value, emphasis }) => ({ labelKey, value, emphasis }));
+  // F10-RESTO-CUENTAS — lo marcado `printed: false` es control interno: se ve
+  // en la caja y no sale en el papel.
+  return leidas.data
+    .filter((anotacion) => anotacion.printed !== false)
+    .map(({ labelKey, value, emphasis }) => ({ labelKey, value, emphasis }));
 }
 
 export function descripcionDeFila(

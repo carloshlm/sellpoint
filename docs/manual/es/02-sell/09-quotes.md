@@ -106,8 +106,8 @@ ejemplo **Cobrando: Mesa 2 · Cuenta 2 de 4**, con un botón para regresar sin
 cobrar, **Volver a Mesa 2**: la cotización sale del carrito y sigue esperando
 la caja. Si vacías el carrito, ese aviso se quita. Al cobrar, el botón para
 regresar aparece junto al aviso verde de la venta, y debajo de lo que el aviso
-dice en grande (la mesa) se leen en chico los demás datos del ticket, como
-**Cuenta 2 de 4 · Cobradas: 2 de 4**.
+dice en grande (la mesa) se leen en chico los demás datos, uno por renglón, como
+**Cuenta 2 de 4** y **Cobradas: 2 de 4**.
 
 - **Se cobra el precio de hoy.** La cotización no congela precios: si uno
   cambió, verás el del papel tachado y **precio actualizado** junto al nuevo.

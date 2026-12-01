@@ -216,6 +216,7 @@ describe("Restaurante: la venta cierra la cuenta de la mesa (F9-RESTO-16)", () =
         labelKey: "restaurant.saleAnnotation.charged",
         value: "1 de 2",
         emphasis: false,
+        printed: false,
       },
     ]);
     expect((await cuenta(r, dividida.id)).status).toBe("open");
@@ -256,8 +257,8 @@ describe("Restaurante: la venta cierra la cuenta de la mesa (F9-RESTO-16)", () =
     expect(papel).toContain("MESA 1");
     expect(papel).toContain("Cuenta");
     expect(papel).toContain("1 de 2");
-    expect(papel).toContain("Cobradas:");
-    expect(papel.indexOf("Cuenta")).toBeLessThan(papel.indexOf("Cobradas:"));
+    // «Cobradas» es control interno (Carlos, 2026-12-01): se ve en la caja, no en el papel.
+    expect(papel).not.toContain("Cobradas");
     expect(await ticket(r, (primera.body as { id: string }).id)).toBe(papel);
   });
 

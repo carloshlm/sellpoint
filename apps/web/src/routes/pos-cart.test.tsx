@@ -1111,9 +1111,12 @@ describe("Cobrar (F4-UI-01 / F4-UI-02)", () => {
           .getAllByTestId("sale-annotation")
           .map((a) => a.textContent),
       ).toEqual(["Mesa 3"]);
-      expect(within(aviso).getByTestId("sale-annotations-minor")).toHaveTextContent(
-        /^Unión de: Mesa 3, Mesa 4 · Cuenta 2 de 4 · Cobradas: 2 de 4$/,
-      );
+      // Cada dato en su renglón (Carlos, 2026-12-01: «tal vez cada item en una línea»).
+      expect(
+        within(within(aviso).getByTestId("sale-annotations-minor"))
+          .getAllByRole("listitem")
+          .map((renglon) => renglon.textContent),
+      ).toEqual(["Unión de: Mesa 3, Mesa 4", "Cuenta 2 de 4", "Cobradas: 2 de 4"]);
       expect(aviso).not.toHaveTextContent("saleAnnotation");
     });
 

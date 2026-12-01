@@ -31,6 +31,13 @@ export const saleAnnotationSchema = z
     labelKey: z.string().max(80).regex(CLAVE_I18N),
     value: z.string().min(1).max(40),
     emphasis: z.boolean(),
+    /**
+     * F10-RESTO-CUENTAS — `false` = solo en la pantalla de la caja, nunca en el
+     * papel (Carlos, 2026-12-01: «quiero que no imprimas la línea que dice
+     * Cobradas: 1 de 2 (Eso es control interno)»). Ausente = se imprime, como
+     * todas las anteriores.
+     */
+    printed: z.boolean().optional(),
   })
   .strict();
 
