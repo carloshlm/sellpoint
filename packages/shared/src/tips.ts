@@ -1,11 +1,12 @@
 /**
- * F10-TIPCALC (Carlos, 2026-12-01) — las cuentas de la calculadora de propina.
+ * F10-TIPCALC / F10-TIPS-REG (Carlos, 2026-12-01) — las cuentas de la propina.
  *
- * La propina NO se registra: no es dinero del negocio, se reparte entre quienes
- * atienden. Estas funciones solo existen para decirle al cajero cuánto cambio
- * dar cuando la propina se da en efectivo. Todo va en centavos enteros, como el
- * cambio del cobro: un vuelto con `0.30000000000000004` es dinero que alguien
- * tiene que contar.
+ * La propina se guarda APARTE de la venta (`sales.tip_amount`, `tip_method`):
+ * no es dinero del negocio, se reparte entre quienes atienden, así que no entra
+ * al total, ni a los impuestos, ni a la utilidad, ni al efectivo esperado. Viven
+ * aquí porque las usan la pantalla de cobro y el ticket del API. Todo va en
+ * centavos enteros, como el cambio del cobro: un vuelto con
+ * `0.30000000000000004` es dinero que alguien tiene que contar.
  */
 
 /**

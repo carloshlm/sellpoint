@@ -4,6 +4,9 @@ import {
   type Locale,
   type PaymentMethod,
   parseMoneyInput,
+  tipCentsFor,
+  tipPercentLabel,
+  tipPercentsFor,
 } from "@sellpoint/shared";
 import { type ReactNode, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -12,7 +15,6 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
 import { moneyInputError } from "@/lib/money";
-import { tipCentsFor, tipPercentLabel, tipPercentsFor } from "@/lib/pos/tip";
 
 /**
  * F10-TIPCALC (Carlos, 2026-12-01) — la calculadora de propina del cobro.

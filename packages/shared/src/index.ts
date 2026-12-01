@@ -42,4 +42,5 @@ export * from "./tax-id";
 export * from "./tenant-lifecycle";
 export * from "./terms";
 export * from "./ticket-settings";
+export * from "./tips";
 export * from "./units";
