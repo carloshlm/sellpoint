@@ -2,6 +2,19 @@
 
 Lo que cambió en cada versión de SellPointy, escrito desde los commits (`feat` → Novedades, `fix` → Correcciones, `perf` → Rendimiento). Se corta con `pnpm release` (F6-RELEASE-03). La historia anterior a 1.0.0 vive en los tags de fase (`v0.2.0-fase1` … `v0.6.0-fase5`) y en IMPLEMENTACION.md.
 
+## [1.6.0](https://github.com/carloshlm/sellpoint/compare/v1.5.1...v1.6.0) (2026-12-01)
+
+### Novedades
+
+* **pos:** calculadora de propina en el cobro, solo informativa (F10-TIPCALC) ([5b4a89b](https://github.com/carloshlm/sellpoint/commit/5b4a89b51b520e7ea422fe8812a25beca7ba784f))
+* **pos:** la caja dice qué mesa cobra, y la mesa cancela o anula cuenta por cuenta ([b6a093c](https://github.com/carloshlm/sellpoint/commit/b6a093c980949544beec05fd3a35c606399dade8))
+* **restaurant:** cancelar o anular el cobro cuenta por cuenta, y mesas unidas en el ticket ([89538e0](https://github.com/carloshlm/sellpoint/commit/89538e008683c897b553bfc82c73af4c950d79ea))
+* **restaurant:** una cuenta cobrada dice su venta y reimprime su ticket ([b5780f7](https://github.com/carloshlm/sellpoint/commit/b5780f7d211add92c0d3612030625990c7cc2c32))
+* **web:** los formularios en modal solo se cierran con la X ([4a8ebaa](https://github.com/carloshlm/sellpoint/commit/4a8ebaae8e6770b98e1351889b9cdc34ac9e8bcb))
+
+### Correcciones
+
+* **pos:** «Cobradas» ya no se imprime y la franja verde va un dato por renglón ([58dd4f6](https://github.com/carloshlm/sellpoint/commit/58dd4f620cccfe2838a8d9d098f051a49afd6989))
 ## [1.5.1](https://github.com/carloshlm/sellpoint/compare/v1.5.0...v1.5.1) (2026-11-30)
 
 ### Novedades
