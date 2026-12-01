@@ -19,6 +19,8 @@ Debajo, las opciones se agrupan así:
 
 - **Punto de venta**: **Venta**, **Cotización**, **Historial** y **Cierre de
   turno** (Parte 2).
+- **Restaurante**: **Mesas**, **Cuentas** y **Configurar mesas** (capítulo 35),
+  solo si el negocio usa mesas y cuentas.
 - **Catálogos**: **Sucursales**, **Productos**, **Servicios** y
   **Proveedores** (Parte 3).
 - **Catálogos personalizados**: **Campos** y **Subcatálogos** (capítulo 21).

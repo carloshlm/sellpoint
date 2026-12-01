@@ -210,6 +210,49 @@ function AppLayout({ children }: { children: React.ReactNode }) {
   const canSeeBillingNav = has("tenants:manage");
   const isPlatformAdmin = useAuthStore((state) => state.user?.isPlatformAdmin === true);
 
+  /**
+   * Un grupo de módulo del menú. Se pinta en dos lugares: el restaurante bajo
+   * Punto de venta (F10-TIPS-REG S11) y los demás en su bloque de siempre.
+   */
+  const grupoDeModulo = (grupo: (typeof modulos)[number]) => (
+    <fieldset
+      key={grupo.key}
+      aria-label={grupo.label}
+      className="m-0 flex flex-col gap-1 border-0 p-0"
+    >
+      {expanded && (
+        <span
+          aria-hidden="true"
+          data-slot="nav-section"
+          className="px-3 pt-2 text-xs font-semibold text-sidebar-section uppercase"
+        >
+          {grupo.label}
+        </span>
+      )}
+      {grupo.links.map((link) => {
+        const Icon = link.icon;
+        if (link.locked) {
+          return navLock(link.label, Icon);
+        }
+        return (
+          <Link
+            key={link.to}
+            to={link.to as LinkProps["to"]}
+            // El router solo enciende la coincidencia exacta; el resto
+            // lo decide `enlaceDeModuloActivo`, uno solo a la vez.
+            activeOptions={{ exact: true }}
+            aria-label={link.label}
+            aria-current={link.to === enlaceDeModuloActivo ? "page" : undefined}
+            className={`flex items-center gap-3 rounded-md px-3 py-2 font-medium text-sm hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:outline-2 focus-visible:outline-sidebar-ring [&.active]:bg-sidebar-accent [&.active]:text-sidebar-accent-foreground${link.to === enlaceDeModuloActivo ? " active" : ""}`}
+          >
+            <Icon className="size-4 shrink-0" aria-hidden="true" />
+            {expanded && <span className="truncate">{link.label}</span>}
+          </Link>
+        );
+      })}
+    </fieldset>
+  );
+
   return (
     <div data-slot="app-shell" className="flex min-h-dvh bg-background text-foreground">
       {expanded && (
@@ -387,6 +430,11 @@ function AppLayout({ children }: { children: React.ReactNode }) {
               )}
             </fieldset>
           )}
+          {/* F10-TIPS-REG S11 (Carlos, 2026-12-01): «El menú de restaurante está
+              muy abajo, puedes ponerlo debajo del bloque de punto de Venta y
+              antes de Catálogos». Las mismas condiciones de siempre: módulo,
+              interruptor y permiso de cada enlace. */}
+          {modulos.filter((grupo) => grupo.key === "restaurant").map(grupoDeModulo)}
           {canSeeCatalogNav && (
             <fieldset
               aria-label={t("catalogs.nav.group")}
@@ -561,46 +609,9 @@ function AppLayout({ children }: { children: React.ReactNode }) {
           )}
 
           {/* F9-MOD-08: los módulos avanzados del negocio, por mapa. Sin el
-              módulo el grupo NO existe — ni candado: el modal de planes no los
-              vende. Cada link, además, se gatea por SU permiso. */}
-          {modulos.map((grupo) => (
-            <fieldset
-              key={grupo.key}
-              aria-label={grupo.label}
-              className="m-0 flex flex-col gap-1 border-0 p-0"
-            >
-              {expanded && (
-                <span
-                  aria-hidden="true"
-                  data-slot="nav-section"
-                  className="px-3 pt-2 text-xs font-semibold text-sidebar-section uppercase"
-                >
-                  {grupo.label}
-                </span>
-              )}
-              {grupo.links.map((link) => {
-                const Icon = link.icon;
-                if (link.locked) {
-                  return navLock(link.label, Icon);
-                }
-                return (
-                  <Link
-                    key={link.to}
-                    to={link.to as LinkProps["to"]}
-                    // El router solo enciende la coincidencia exacta; el resto
-                    // lo decide `enlaceDeModuloActivo`, uno solo a la vez.
-                    activeOptions={{ exact: true }}
-                    aria-label={link.label}
-                    aria-current={link.to === enlaceDeModuloActivo ? "page" : undefined}
-                    className={`flex items-center gap-3 rounded-md px-3 py-2 font-medium text-sm hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:outline-2 focus-visible:outline-sidebar-ring [&.active]:bg-sidebar-accent [&.active]:text-sidebar-accent-foreground${link.to === enlaceDeModuloActivo ? " active" : ""}`}
-                  >
-                    <Icon className="size-4 shrink-0" aria-hidden="true" />
-                    {expanded && <span className="truncate">{link.label}</span>}
-                  </Link>
-                );
-              })}
-            </fieldset>
-          ))}
+              módulo el grupo NO existe — ni candado. El restaurante no va aquí:
+              sube bajo Punto de venta (F10-TIPS-REG S11). */}
+          {modulos.filter((grupo) => grupo.key !== "restaurant").map(grupoDeModulo)}
 
           {canSeeSystemNav && (
             <fieldset

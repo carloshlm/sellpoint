@@ -176,7 +176,10 @@ function TableCard({
   const contenido = (
     <>
       <span className="flex items-start justify-between gap-2">
-        <span className="font-semibold">{table.name}</span>
+        {/* F10-TIPS-REG S12 (Carlos, 2026-12-01): el nombre grande, para que el
+            mesero identifique la mesa de un vistazo; un nombre largo se parte
+            en dos renglones en vez de empujar el estado fuera de la tarjeta. */}
+        <span className="min-w-0 break-words font-bold text-xl leading-tight">{table.name}</span>
         <Badge variant={BADGE_DEL_ESTADO[table.state]}>{k(`state.${table.state}`)}</Badge>
       </span>
       {table.joinedTo !== null ? (

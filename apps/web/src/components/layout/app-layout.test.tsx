@@ -10,6 +10,7 @@ import { createQueryClient } from "@/lib/query-client";
 import { routeTree } from "@/routeTree.gen";
 import { type AuthUser, useAuthStore } from "@/stores/auth.store";
 import { buildAuthUser } from "@/test/auth-fixture";
+import { SUBSCRIPTION_PLUS } from "@/test/subscription-fixture";
 import { buildTenantBlock } from "@/test/tenant-fixture";
 
 /**
@@ -151,6 +152,37 @@ describe("el orden de los grupos del menú", () => {
     ).toEqual(["Backoffice", "Punto de venta", "Catálogos"]);
     // Y Movimientos sigue después de Catálogos: solo subió la caja.
     expect(grupos.indexOf("Movimientos")).toBeGreaterThan(grupos.indexOf("Catálogos"));
+  });
+
+  /**
+   * F10-TIPS-REG S11 (Carlos, 2026-12-01): «El menú de restaurante está muy
+   * abajo, puedes ponerlo debajo del bloque de punto de Venta y antes de
+   * Catálogos». Solo sube el restaurante: los demás módulos (Compras aquí)
+   * siguen en su bloque, después de Movimientos.
+   */
+  it("Restaurante va entre Punto de venta y Catálogos; los demás módulos no se mueven", async () => {
+    const sidebar = await renderLayout(
+      buildAuthUser({
+        tenant: buildTenantBlock({ id: "t1", usesRestaurant: true }),
+        permissions: [
+          "pos:sell",
+          "products:read",
+          "inventory:read",
+          "restaurant:read",
+          "purchases:read",
+        ],
+        subscription: { ...SUBSCRIPTION_PLUS, modules: ["restaurant", "purchases"] },
+      }),
+    );
+    const grupos = within(sidebar)
+      .getAllByRole("group")
+      .map((grupo) => grupo.getAttribute("aria-label"));
+    expect(
+      grupos.filter((nombre) =>
+        ["Punto de venta", "Restaurante", "Catálogos"].includes(nombre ?? ""),
+      ),
+    ).toEqual(["Punto de venta", "Restaurante", "Catálogos"]);
+    expect(grupos.indexOf("Compras")).toBeGreaterThan(grupos.indexOf("Movimientos"));
   });
 
   /**
