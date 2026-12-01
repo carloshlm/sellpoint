@@ -1,6 +1,6 @@
 import { ForbiddenException, Injectable, NotFoundException } from "@nestjs/common";
 import type { Currency, TaxMode } from "@sellpoint/shared";
-import { saleAnnotationsSchema, shortName } from "@sellpoint/shared";
+import { saleAnnotationsSchema, shortName, tipPercentLabel } from "@sellpoint/shared";
 import PdfPrinter from "pdfmake";
 import type { TDocumentDefinitions } from "pdfmake/interfaces";
 import { Prisma } from "../../generated/prisma/client";
@@ -232,7 +232,26 @@ export class TicketService {
         // dos líneas. El cambio no se guarda: se deriva, y el CHECK de la base
         // garantiza que no sale negativo.
         received: venta.cashReceived?.toString() ?? null,
-        change: venta.cashReceived?.minus(venta.total).toString() ?? null,
+        // F10-TIPS-REG: con propina EN EFECTIVO sobre una venta en efectivo, el
+        // cambio también descuenta la propina (recibido − total − propina).
+        change:
+          venta.cashReceived
+            ?.minus(venta.total)
+            .minus(venta.paymentMethod === "cash" && venta.tipMethod === "cash" ? tipDe(venta) : 0)
+            .toString() ?? null,
+        // F10-TIPS-REG: la propina, de lo GUARDADO; sin ella el papel no cambia.
+        tip:
+          venta.tipAmount === null || venta.tipMethod === null
+            ? null
+            : {
+                amount: venta.tipAmount.toString(),
+                percent: tipPercentLabel(
+                  venta.tipAmount.times(100).round().toNumber(),
+                  venta.total.times(100).round().toNumber(),
+                ),
+                method: venta.tipMethod,
+                grandTotal: venta.total.plus(venta.tipAmount).toString(),
+              },
         // F9-RECEP-24: lo que un módulo anotó al nacer la venta («Turno: 7»).
         // Se lee de lo GUARDADO: el papel reimpreso dice lo que dijo aquel día.
         annotations: anotacionesDelTicket(venta.annotations),
@@ -514,4 +533,9 @@ async function canalDelTicket(
 ): Promise<TicketInput["channel"]> {
   const canal = await channelBriefOf(tx, tenantId, channelId);
   return canal === null ? null : { name: canal.name, ref: channelRef };
+}
+
+/** La propina guardada de una venta, o 0 si no tuvo. */
+function tipDe(venta: { tipAmount: Prisma.Decimal | null }): Prisma.Decimal {
+  return venta.tipAmount ?? new Prisma.Decimal(0);
 }

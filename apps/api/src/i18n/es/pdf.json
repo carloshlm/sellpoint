@@ -98,6 +98,8 @@
     "taxExcluded": "Los costos acordados NO incluyen el impuesto: se suma aparte."
   },
   "shiftClose": {
+    "tipsTitle": "Propinas del turno",
+    "tipsNote": "No cuentan en el efectivo esperado: se reparten aparte.",
     "title": "Cierre de turno",
     "warehouse": "Sucursal",
     "openedBy": "Abrió",

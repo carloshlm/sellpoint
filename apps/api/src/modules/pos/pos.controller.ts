@@ -162,6 +162,7 @@ export class PosController {
           expectedCash: "0",
           cashIn: "0",
           cashOut: "0",
+          tips: [],
         } satisfies SessionArqueo)
       : this.cashbox.totals(user, sesion);
   }

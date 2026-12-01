@@ -98,6 +98,8 @@
     "taxExcluded": "Agreed costs do NOT include tax: it is added separately."
   },
   "shiftClose": {
+    "tipsTitle": "Tips this shift",
+    "tipsNote": "They are not part of the expected cash: they are handed out separately.",
     "title": "Shift close",
     "warehouse": "Store",
     "openedBy": "Opened by",

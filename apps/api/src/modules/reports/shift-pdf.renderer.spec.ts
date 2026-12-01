@@ -485,4 +485,37 @@ describe("el PDF del cierre de turno", () => {
       expect(anulado).toContain("Anulado");
     });
   });
+
+  /** F10-TIPS-REG — las propinas del turno, aparte del arqueo y solo si hubo. */
+  describe("las propinas del turno (F10-TIPS-REG)", () => {
+    const conPropinas: PdfShiftCloseInput = {
+      ...base,
+      shift: {
+        ...base.shift,
+        tips: [
+          { method: "cash", amount: "35.70", count: 2 },
+          { method: "card", amount: "20", count: 1 },
+        ],
+      },
+    };
+    const texto = (input: PdfShiftCloseInput) =>
+      JSON.stringify(buildShiftCloseDefinition(input, t));
+
+    it("con propinas: el bloque, un renglón por método y la nota de que no cuentan en el esperado", () => {
+      const json = texto(conPropinas);
+
+      expect(json).toContain("Propinas del turno");
+      expect(json).toContain("Efectivo (2)");
+      expect(json).toContain("35.70");
+      expect(json).toContain("Tarjeta (1)");
+      expect(json).toContain("No cuentan en el efectivo esperado: se reparten aparte.");
+    });
+
+    it("sin propinas (ausente o vacío) el papel es el de siempre byte a byte", () => {
+      const de = texto(base);
+
+      expect(texto({ ...base, shift: { ...base.shift, tips: [] } })).toBe(de);
+      expect(de).not.toContain("Propinas del turno");
+    });
+  });
 });

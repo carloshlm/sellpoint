@@ -434,6 +434,8 @@ describe("la venta guarda su canal (F10-CHANNEL-04)", () => {
       "idempotencyKey",
       "paymentMethod",
       "cashReceived",
+      "tipAmount",
+      "tipMethod",
       "subtotal",
       "discount",
       "discountReason",

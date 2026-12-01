@@ -17,7 +17,13 @@ import {
   type SessionCashExpenses,
   sinGastos,
 } from "../pos/cashbox-expenses";
-import { type SessionTotal, totalesEnCero, totalesPorSesion } from "../pos/cashbox-totals";
+import {
+  propinasPorSesion,
+  type SessionTip,
+  type SessionTotal,
+  totalesEnCero,
+  totalesPorSesion,
+} from "../pos/cashbox-totals";
 import type { ShiftsReportQueryDto } from "./dto/shifts-report.dto";
 
 interface Persona {
@@ -72,6 +78,8 @@ export interface ShiftDetail extends ShiftRow {
    * nuevo, con los anulados. La MISMA fila que la caja (`CashMovementRow`).
    */
   movements: CashMovementRow[];
+  /** F10-TIPS-REG: las propinas del turno por método (completadas), aparte de `totals`. */
+  tips: SessionTip[];
 }
 
 /** Una página del listado. */
@@ -253,6 +261,7 @@ export class ShiftsReportService {
         (await movimientosPorSesion(tx, user.tenantId, [id])).get(id) ?? sinMovimientos();
       // Del más viejo al más nuevo: el detalle se lee como pasó el turno.
       const movements = await movimientosDeSesion(tx, user.tenantId, id, "asc");
+      const tips = (await propinasPorSesion(tx, user.tenantId, [id])).get(id) ?? [];
       const sales: ShiftSaleRow[] = fila.sales.map((v) => ({
         id: v.id,
         folio: v.folio,
@@ -262,7 +271,7 @@ export class ShiftsReportService {
         status: v.status,
         total: v.total.toString(),
       }));
-      return { ...this.fila(fila, totales, gastos, sumas), sales, movements };
+      return { ...this.fila(fila, totales, gastos, sumas), sales, movements, tips };
     });
   }
 

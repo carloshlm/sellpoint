@@ -117,6 +117,7 @@ export class ShiftPdfService {
           closingNote: turno.closingNote,
           cashIn: turno.cashIn,
           cashOut: turno.cashOut,
+          tips: turno.tips,
         },
         sales: turno.sales.map((venta) => ({
           folio: venta.folio,

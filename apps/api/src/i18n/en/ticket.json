@@ -1,4 +1,9 @@
 {
+  "tip": "Tip {percent}%",
+  "tipPlain": "Tip",
+  "tipInCash": "(in cash)",
+  "terminalTotal": "Total on the terminal",
+  "transferTotal": "Total transferred",
   "change": "Change",
   "discount": "Discount",
   "countLines": "Lines",

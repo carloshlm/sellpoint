@@ -149,6 +149,14 @@ export interface TicketInput {
   received?: string | null;
   change?: string | null;
   /**
+   * F10-TIPS-REG — la propina de la venta, leída de lo GUARDADO. Solo en la
+   * venta y solo cuando la hubo; ausente o `null`, el papel es el de antes
+   * byte a byte. `percent` es el porcentaje de la cuenta («15», «12.5») o
+   * `null` si no hay cuenta que dividir; `grandTotal` es total + propina, lo
+   * que marca la terminal o la transferencia.
+   */
+  tip?: { amount: string; percent: string | null; method: string; grandTotal: string } | null;
+  /**
    * F9-RECEP-24 — solo en la venta, y solo cuando un módulo anotó algo
    * («Turno: 7»). Ausente o vacío, el papel es el de siempre.
    */
@@ -413,6 +421,7 @@ export function buildTicketDefinition(input: TicketInput, t: Translate) {
               ? []
               : [fila(t("ticket.payment"), t(`ticket.method.${input.paymentMethod}`))]),
             ...(input.received == null ? [] : [fila(t("ticket.received"), dinero(input.received))]),
+            ...(input.tip == null ? [] : lineasDePropina(input, t, dinero)),
             ...(input.change == null ? [] : [fila(t("ticket.change"), dinero(input.change))]),
           ]),
 
@@ -528,6 +537,39 @@ function lineaDeConteo(rows: readonly TicketRow[], t: Translate) {
     ...(services === "0" ? [] : [`${t("ticket.countServices")}: ${services}`]),
   ];
   return { text: partes.join(" · "), fontSize: 7, margin: [0, 0, 0, 2] };
+}
+
+/**
+ * F10-TIPS-REG — las líneas de la propina bajo el cobro. «Propina 15 %» y,
+ * según cómo se dio: en la terminal o la transferencia, el total que marca; en
+ * efectivo sobre una venta con tarjeta o transferencia, la nota «(en efectivo)»
+ * sin importe. En una venta en efectivo la propina en efectivo no necesita
+ * más: el Cambio ya la descuenta.
+ */
+function lineasDePropina(
+  input: TicketInput,
+  t: Translate,
+  dinero: (valor: string | null | undefined) => string,
+): unknown[] {
+  const propina = input.tip;
+  if (propina == null) {
+    return [];
+  }
+  const etiqueta =
+    propina.percent === null
+      ? t("ticket.tipPlain")
+      : t("ticket.tip").replace("{percent}", propina.percent);
+  const lineas: unknown[] = [fila(etiqueta, dinero(propina.amount))];
+  if (input.paymentMethod === "cash") {
+    return lineas;
+  }
+  if (propina.method === "cash") {
+    lineas.push({ text: t("ticket.tipInCash"), alignment: "right", fontSize: 7 });
+  } else {
+    const clave = input.paymentMethod === "card" ? "ticket.terminalTotal" : "ticket.transferTotal";
+    lineas.push(fila(t(clave), dinero(propina.grandTotal)));
+  }
+  return lineas;
 }
 
 function fila(label: string, valor: string) {

@@ -255,7 +255,7 @@ describe("el arqueo cuenta las entradas y los retiros de efectivo (F10-CASHMOV-0
    * lee la respuesta por posición no existe, pero un web viejo durante el
    * deploy sí, y la regla es la misma en todas las respuestas.
    */
-  it("`cashIn` y `cashOut` van al final de los totales y del cierre", async () => {
+  it("lo nuevo va al final de los totales y del cierre: `cashIn`, `cashOut` y luego `tips` (F10-TIPS-REG)", async () => {
     const { cajero, turno, mover } = await turnoAbierto({ ventasCash: ["80.00"] });
     await mover({ type: "out", reason: "owner", amount: "30.00" });
 
@@ -269,6 +269,7 @@ describe("el arqueo cuenta las entradas y los retiros de efectivo (F10-CASHMOV-0
       "expectedCash",
       "cashIn",
       "cashOut",
+      "tips",
     ]);
     expect(Object.keys(cierre)).toEqual([
       "session",
@@ -278,6 +279,7 @@ describe("el arqueo cuenta las entradas y los retiros de efectivo (F10-CASHMOV-0
       "expectedCash",
       "cashIn",
       "cashOut",
+      "tips",
     ]);
   });
 

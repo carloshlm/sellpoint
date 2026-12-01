@@ -59,6 +59,11 @@ export interface PdfShiftCloseInput {
      */
     cashIn?: string;
     cashOut?: string;
+    /**
+     * F10-TIPS-REG: las propinas del turno por método. Sin ellas (o vacío), el
+     * papel es el de siempre byte a byte.
+     */
+    tips?: { method: string; amount: string; count: number }[];
   };
   sales: {
     folio: string;
@@ -236,6 +241,21 @@ export function buildShiftCloseDefinition(input: PdfShiftCloseInput, t: Translat
         columnGap: 20,
         margin: [0, 0, 0, 8],
       },
+      // F10-TIPS-REG: aparte del arqueo, solo si hubo propinas, y con la nota de que
+      // no cuentan en el efectivo esperado (se reparten entre quienes atienden).
+      ...((shift.tips ?? []).length === 0
+        ? []
+        : [
+            { text: k("tipsTitle"), style: "seccion" },
+            ...(shift.tips ?? []).map((propina) => ({
+              columns: [
+                { text: `${k(`method.${propina.method}`)} (${propina.count})`, width: "*" },
+                { text: dinero(propina.amount), alignment: "right", width: "auto" },
+              ],
+              margin: [0, 0, 0, 2],
+            })),
+            { text: k("tipsNote"), style: "gris", margin: [0, 2, 0, 8] },
+          ]),
       ...(shift.closingNote === null || shift.closingNote === ""
         ? []
         : [{ text: [{ text: `${k("note")}: `, bold: true }, shift.closingNote], fontSize: 9 }]),

@@ -344,6 +344,33 @@ export class SalesService {
           throw new UnprocessableEntityException({ message: "pos.cash_received_below_total" });
         }
 
+        // F10-TIPS-REG: la propina va APARTE de la venta (no suma al total, no
+        // lleva impuestos). Se valida con el total que calculó el SERVIDOR y
+        // antes del folio, como toda regla que rechaza. El ajuste del negocio
+        // se lee en esta misma transacción: apagarlo no deja pasar una propina
+        // que ya venía en camino.
+        const propina = dto.tip === undefined ? null : new Prisma.Decimal(dto.tip.amount);
+        if (dto.tip !== undefined && propina !== null) {
+          const negocio = await tx.tenant.findUnique({
+            where: { id: user.tenantId },
+            select: { showsTipCalculator: true },
+          });
+          if (negocio?.showsTipCalculator !== true) {
+            throw new UnprocessableEntityException({ message: "pos.tips_disabled" });
+          }
+          if (propina.greaterThan(totales.total)) {
+            throw new UnprocessableEntityException({ message: "pos.tip_exceeds_total" });
+          }
+          if (
+            recibido !== null &&
+            dto.paymentMethod === "cash" &&
+            dto.tip.method === "cash" &&
+            recibido.lessThan(totales.total.plus(propina))
+          ) {
+            throw new UnprocessableEntityException({ message: "pos.cash_received_below_tip" });
+          }
+        }
+
         // ── F4-QUOTE-02: la cotización se marca CARGADA ────────────────────
         //
         // **Va ANTES del `create`, y eso importa.** `sales.quote_id` es UNIQUE,
@@ -419,6 +446,8 @@ export class SalesService {
             ...(dto.channelRef !== undefined && { channelRef: dto.channelRef }),
             paymentMethod: dto.paymentMethod,
             ...(recibido !== null && { cashReceived: recibido }),
+            ...(dto.tip !== undefined &&
+              propina !== null && { tipAmount: propina, tipMethod: dto.tip.method }),
             subtotal,
             discount: descuento,
             ...(descuentoTicket?.reason != null && { discountReason: descuentoTicket.reason }),

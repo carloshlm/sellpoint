@@ -16,7 +16,13 @@ import {
   type SessionCashExpensesDetail,
   sinGastos,
 } from "./cashbox-expenses";
-import { type SessionTotal, totalesEnCero, totalesPorSesion } from "./cashbox-totals";
+import {
+  propinasPorSesion,
+  type SessionTip,
+  type SessionTotal,
+  totalesEnCero,
+  totalesPorSesion,
+} from "./cashbox-totals";
 import type { CloseSessionDto, OpenSessionDto } from "./dto/open-session.dto";
 
 /**
@@ -56,6 +62,11 @@ export interface SessionArqueo {
   cashIn: string;
   /** F10-CASHMOV-03: Σ de los retiros de efectivo activos del turno («0» sin retiros). */
   cashOut: string;
+  /**
+   * F10-TIPS-REG: las propinas del turno por cómo se dieron, solo de ventas
+   * completadas. Van APARTE: no entran a `totals` ni a `expectedCash`.
+   */
+  tips: SessionTip[];
 }
 
 /**
@@ -181,11 +192,12 @@ export class CashboxService {
     tenantId: string,
     session: TurnoDelArqueo,
   ): Promise<SessionArqueo> {
-    const [porMetodo, gastos, items, movimientos] = await Promise.all([
+    const [porMetodo, gastos, items, movimientos, propinas] = await Promise.all([
       totalesPorSesion(tx, tenantId, [session.id]),
       gastosEnEfectivoPorSesion(tx, tenantId, [session.id]),
       gastosDelCajon(tx, tenantId, session.id),
       movimientosPorSesion(tx, tenantId, [session.id]),
+      propinasPorSesion(tx, tenantId, [session.id]),
     ]);
     const totals = porMetodo.get(session.id) ?? totalesEnCero();
     const cashExpenses = { ...(gastos.get(session.id) ?? sinGastos()), items };
@@ -205,6 +217,7 @@ export class CashboxService {
       }),
       cashIn,
       cashOut,
+      tips: propinas.get(session.id) ?? [],
     };
   }
 

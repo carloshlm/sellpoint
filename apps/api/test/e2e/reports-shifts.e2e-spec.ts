@@ -564,7 +564,14 @@ describe("Reporte de cierres de turno (F5-SHIFT)", () => {
       cashOut: string;
       movements: Record<string, unknown>[];
     };
-    expect(Object.keys(detalle).slice(-4)).toEqual(["cashIn", "cashOut", "sales", "movements"]);
+    // F10-TIPS-REG: `tips` se suma al final, como pide la regla del deploy.
+    expect(Object.keys(detalle).slice(-5)).toEqual([
+      "cashIn",
+      "cashOut",
+      "sales",
+      "movements",
+      "tips",
+    ]);
     expect(detalle).toMatchObject({ cashIn: "100", cashOut: "400" });
     // Del más viejo al más nuevo, con el anulado.
     expect(detalle.movements.map((m) => [m.type, m.reason, m.amount, m.status])).toEqual([

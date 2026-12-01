@@ -391,7 +391,14 @@ describe("ShiftsReportService — las entradas y los retiros (integration)", () 
     const detalle = await service.detail(usuario(), SCOPE, turnos.conMovimientos);
 
     expect(detalle).toMatchObject({ cashIn: "400", cashOut: "2000" });
-    expect(Object.keys(detalle).slice(-4)).toEqual(["cashIn", "cashOut", "sales", "movements"]);
+    // F10-TIPS-REG: `tips` se suma al final, como pide la regla del deploy.
+    expect(Object.keys(detalle).slice(-5)).toEqual([
+      "cashIn",
+      "cashOut",
+      "sales",
+      "movements",
+      "tips",
+    ]);
     expect(detalle.movements.map((m) => m.id)).toEqual(movimientos);
     expect(detalle.movements[0]).toEqual({
       id: movimientos[0],

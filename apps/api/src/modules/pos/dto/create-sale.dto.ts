@@ -56,6 +56,24 @@ const saleLineSchema = z
  */
 const RECIBIDO_INVALIDO = { message: "pos.cash_received_invalid" } as const;
 
+/**
+ * F10-TIPS-REG — la propina de la venta: importe (mayor que cero, mismo tope y
+ * escala de dinero que `cashReceived`) y cómo se dio. Si el método es válido
+ * para ESTA venta lo decide el refine de abajo, que conoce `paymentMethod`.
+ */
+const PROPINA_INVALIDA = { message: "pos.tip_invalid" } as const;
+
+const tipSchema = z
+  .object({
+    amount: z
+      .number(PROPINA_INVALIDA)
+      .gt(0, PROPINA_INVALIDA)
+      .max(MONEY_MAX, PROPINA_INVALIDA)
+      .refine(hasValidMoneyScale, PROPINA_INVALIDA),
+    method: z.enum(PAYMENT_METHODS, { message: "pos.tip_method_invalid" }),
+  })
+  .strict();
+
 export const createSaleSchema = z
   .object({
     paymentMethod: z.enum(PAYMENT_METHODS, { message: "pos.payment_method_invalid" }),
@@ -71,6 +89,12 @@ export const createSaleSchema = z
       .max(MONEY_MAX, RECIBIDO_INVALIDO)
       .refine(hasValidMoneyScale, RECIBIDO_INVALIDO)
       .optional(),
+    /**
+     * F10-TIPS-REG — la propina, APARTE de la venta: no suma al total ni lleva
+     * impuestos. Opcional: sin propina el cliente NO manda el campo. Que el
+     * negocio la registre y que no pase de la cuenta lo decide el servicio.
+     */
+    tip: tipSchema.optional(),
     lines: z.array(saleLineSchema).min(1, { message: "pos.sale_needs_lines" }),
     /** La cotización que se cargó, si el carrito vino de una (F4-QUOTE-02). */
     quoteId: z.string().uuid().optional(),
@@ -109,7 +133,18 @@ export const createSaleSchema = z
   .refine((venta) => venta.cashReceived === undefined || venta.paymentMethod === "cash", {
     message: "pos.cash_received_only_cash",
     path: ["cashReceived"],
-  });
+  })
+  // La propina se da en efectivo o con el mismo método de la venta.
+  .refine(
+    (venta) =>
+      venta.tip === undefined ||
+      venta.tip.method === "cash" ||
+      venta.tip.method === venta.paymentMethod,
+    {
+      message: "pos.tip_method_invalid",
+      path: ["tip", "method"],
+    },
+  );
 
 export type CreateSaleDto = z.infer<typeof createSaleSchema>;
 export type SaleLineDto = z.infer<typeof saleLineSchema>;

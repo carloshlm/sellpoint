@@ -1513,6 +1513,7 @@ describe("Turno de caja (F4-CASHBOX-01)", () => {
           expectedCash: "0",
           cashIn: "0",
           cashOut: "0",
+          tips: [],
         });
       });
 
@@ -1573,7 +1574,7 @@ describe("Turno de caja (F4-CASHBOX-01)", () => {
           cashOut: "400",
         });
         // Lo nuevo va al final de la respuesta, como pide la regla del deploy.
-        expect(Object.keys(res.body as object).slice(-2)).toEqual(["cashIn", "cashOut"]);
+        expect(Object.keys(res.body as object).slice(-3)).toEqual(["cashIn", "cashOut", "tips"]);
       });
 
       it("con SOBRANTE también, y la diferencia sale positiva", async () => {

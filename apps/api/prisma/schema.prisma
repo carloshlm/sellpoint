@@ -1708,6 +1708,13 @@ model Sale {
   /// tarjeta, transferencia y las ventas anteriores a la columna. El CHECK
   /// `sales_cash_received_coherent` (efectivo y `>= total`) vive en la migración.
   cashReceived       Decimal?      @map("cash_received") @db.Decimal(14, 2)
+  /// F10-TIPS-REG — la propina, APARTE de la venta: no suma al total, no lleva
+  /// impuestos y no entra a la utilidad ni al efectivo esperado. NULL sin
+  /// propina. Los CHECK `sales_tip_coherent` y `sales_cash_tip_covered` viven
+  /// en la migración.
+  tipAmount          Decimal?       @map("tip_amount") @db.Decimal(14, 2)
+  /// F10-TIPS-REG — cómo se dio la propina: efectivo o el método de la venta.
+  tipMethod          PaymentMethod? @map("tip_method")
   subtotal           Decimal       @db.Decimal(14, 2)
   discount           Decimal       @default(0) @db.Decimal(14, 2)
   /// F4-DISC: por qué se descontó, en palabras del cajero (opcional).

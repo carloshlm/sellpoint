@@ -1,4 +1,9 @@
 {
+  "tip": "Propina {percent} %",
+  "tipPlain": "Propina",
+  "tipInCash": "(en efectivo)",
+  "terminalTotal": "Total en la terminal",
+  "transferTotal": "Total transferido",
   "change": "Cambio",
   "discount": "Descuento",
   "countLines": "Filas",

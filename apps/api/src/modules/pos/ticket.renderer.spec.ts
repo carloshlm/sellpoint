@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { DEFAULT_TICKET_SETTINGS, TICKET_LOGO_SVG } from "@sellpoint/shared";
 import { buildTicketDefinition, type TicketInput, type TicketRow } from "./ticket.renderer";
 
@@ -245,6 +247,109 @@ describe("buildTicketDefinition (F4-TICKET-01)", () => {
 
       expect(json).toContain("ticket.received");
       expect(json).toContain("$20.00");
+    });
+  });
+
+  /**
+   * F10-TIPS-REG — la propina bajo el cobro. Textos reales de `ticket.json`
+   * (no la llave): lo que se prueba es lo que el cliente lee en su papel.
+   */
+  describe("la propina (F10-TIPS-REG)", () => {
+    const real = (key: string): string => {
+      const [archivo, ...ruta] = key.split(".");
+      const raiz = JSON.parse(
+        readFileSync(join(__dirname, `../../i18n/es/${archivo}.json`), "utf8"),
+      ) as Record<string, unknown>;
+      const valor = ruta.reduce<unknown>(
+        (nodo, parte) => (nodo as Record<string, unknown> | undefined)?.[parte],
+        raiz,
+      );
+      return typeof valor === "string" ? valor : key;
+    };
+    const conPropina = (extra: Partial<TicketInput>): string =>
+      JSON.stringify(buildTicketDefinition({ ...base, ...extra }, real));
+    /** Los textos en el orden en que salen en el papel. */
+    const orden = (json: string, textos: string[]): number[] => textos.map((x) => json.indexOf(x));
+
+    it("efectivo con propina en efectivo: Pago, Recibido, Propina 15 % y Cambio, en ese orden", () => {
+      const json = conPropina({
+        total: "100.00",
+        received: "200.00",
+        change: "85.00",
+        tip: { amount: "15.00", percent: "15", method: "cash", grandTotal: "115.00" },
+      });
+
+      expect(json).toContain("Propina 15 %");
+      expect(json).toContain("$15.00");
+      expect(json).toContain("$85.00");
+      const posiciones = orden(json, ["Pago", "Recibido", "Propina 15 %", "Cambio"]);
+      expect(posiciones.every((p) => p >= 0)).toBe(true);
+      expect([...posiciones].sort((a, b) => a - b)).toEqual(posiciones);
+      expect(json).not.toContain("(en efectivo)");
+      expect(json).not.toContain("Total en la terminal");
+    });
+
+    it("tarjeta con propina en tarjeta: Propina 15 % y «Total en la terminal» con la propina", () => {
+      const json = conPropina({
+        paymentMethod: "card",
+        received: null,
+        change: null,
+        total: "100.00",
+        tip: { amount: "15.00", percent: "15", method: "card", grandTotal: "115.00" },
+      });
+
+      expect(json).toContain("Propina 15 %");
+      expect(json).toContain("Total en la terminal");
+      expect(json).toContain("$115.00");
+      expect(json).not.toContain("(en efectivo)");
+    });
+
+    it("transferencia con propina en transferencia: «Total transferido»", () => {
+      const json = conPropina({
+        paymentMethod: "transfer",
+        received: null,
+        change: null,
+        total: "100.00",
+        tip: { amount: "10.00", percent: "10", method: "transfer", grandTotal: "110.00" },
+      });
+
+      expect(json).toContain("Propina 10 %");
+      expect(json).toContain("Total transferido");
+      expect(json).toContain("$110.00");
+    });
+
+    it("tarjeta con propina en efectivo: «(en efectivo)» y sin total de terminal", () => {
+      const json = conPropina({
+        paymentMethod: "card",
+        received: null,
+        change: null,
+        total: "100.00",
+        tip: { amount: "20.00", percent: "20", method: "cash", grandTotal: "120.00" },
+      });
+
+      expect(json).toContain("Propina 20 %");
+      expect(json).toContain("(en efectivo)");
+      expect(json).not.toContain("Total en la terminal");
+      expect(json).not.toContain("$120.00");
+    });
+
+    it("sin porcentaje que decir (cuenta en cero) imprime «Propina» a secas", () => {
+      const json = conPropina({
+        paymentMethod: "card",
+        received: null,
+        change: null,
+        tip: { amount: "5.00", percent: null, method: "card", grandTotal: "5.00" },
+      });
+
+      expect(json).toContain('"text":"Propina"');
+      expect(json).not.toContain("{percent}");
+    });
+
+    it("sin propina el papel es idéntico: tip ausente o null no agrega ni una línea", () => {
+      const sin = JSON.stringify(buildTicketDefinition(base, real));
+
+      expect(JSON.stringify(buildTicketDefinition({ ...base, tip: null }, real))).toBe(sin);
+      expect(sin).not.toContain("Propina");
     });
   });
 

@@ -58,6 +58,64 @@ export async function totalesPorSesion(
   return resultado;
 }
 
+/** F10-TIPS-REG — las propinas de un turno por cómo se dieron. */
+export interface SessionTip {
+  method: PaymentMethod;
+  amount: string;
+  count: number;
+}
+
+/**
+ * F10-TIPS-REG — las propinas de uno o varios turnos, agrupadas por cómo se
+ * dieron, en UNA consulta y APARTE de `totalesPorSesion`: la propina no es
+ * venta, así que no viaja dentro de `SessionTotal[]` (esa lista alimenta el
+ * efectivo esperado y la utilidad). Solo ventas `completed` —anular una venta
+ * saca su propina— y solo los métodos que tuvieron propinas, en el orden del
+ * catálogo. Un turno sin propinas vuelve con la lista vacía.
+ */
+export async function propinasPorSesion(
+  tx: Tx,
+  tenantId: string,
+  sessionIds: readonly string[],
+): Promise<Map<string, SessionTip[]>> {
+  const resultado = new Map<string, SessionTip[]>();
+  for (const id of sessionIds) {
+    resultado.set(id, []);
+  }
+  if (sessionIds.length === 0) {
+    return resultado;
+  }
+  const filas = await tx.sale.groupBy({
+    by: ["cashboxSessionId", "tipMethod"],
+    where: {
+      tenantId,
+      cashboxSessionId: { in: [...sessionIds] },
+      status: "completed",
+      tipAmount: { not: null },
+    },
+    _sum: { tipAmount: true },
+    _count: { _all: true },
+  });
+  for (const id of sessionIds) {
+    resultado.set(
+      id,
+      PAYMENT_METHODS.flatMap((method) => {
+        const fila = filas.find((f) => f.cashboxSessionId === id && f.tipMethod === method);
+        return fila === undefined
+          ? []
+          : [
+              {
+                method,
+                amount: (fila._sum.tipAmount ?? new Prisma.Decimal(0)).toString(),
+                count: fila._count._all,
+              },
+            ];
+      }),
+    );
+  }
+  return resultado;
+}
+
 /** Los tres métodos en cero: lo que devuelve un turno sin ventas. */
 export function totalesEnCero(): SessionTotal[] {
   return PAYMENT_METHODS.map((method) => ({ method, total: "0", count: 0 }));
