@@ -18,3 +18,9 @@ overrides:
   # cliente, y de esa IP dependen el límite de intentos y la auditoría. La trae
   # express (Nest); trivy la marcó en el deploy del 2026-10-21.
   "proxy-addr@<2.0.8": "2.0.8"
+  # CVE-2026-137199 (crítico): cross-spawn 7.0.6 permite inyectar comandos al
+  # lanzar archivos .bat en Windows. El servidor es Linux, pero trivy lo marca
+  # en la imagen del API (deploy de la 1.6.0, 2026-12-01). La traen argon2 (vía
+  # cross-env) y prisma (vía foreground-child). 7.1.2: el mismo autor y las
+  # mismas dependencias que 7.0.6; la 8.0.0 es otra versión mayor.
+  "cross-spawn@<7.1.0": "7.1.2"
