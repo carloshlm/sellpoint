@@ -106,6 +106,9 @@ export const updateTenantSchema = z
     usesLocations: z.boolean().optional(),
     // F4-POSVIS: «Mostrar existencias en el punto de venta».
     posShowsStock: z.boolean().optional(),
+    // F10-TIPCALC: «Calculadora de propina en el cobro». Un ajuste, no un
+    // derecho: la propina no se registra, así que no lo cobra ningún plan.
+    showsTipCalculator: z.boolean().optional(),
     // F9-PO-02: «Usar órdenes de compra». El web lo ofrece solo con el módulo
     // Compras; el API lo acepta siempre (es un ajuste, no un derecho).
     usesPurchaseOrders: z.boolean().optional(),

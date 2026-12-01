@@ -91,6 +91,10 @@ model Tenant {
   /// F4-POSVIS — ¿el vendedor VE cuánto hay? Apagado, el API no manda la
   /// existencia al punto de venta. No toca la regla del cobro (`sellWithoutStock`).
   posShowsStock      Boolean   @default(true) @map("pos_shows_stock")
+  /// F10-TIPCALC — «Calculadora de propina en el cobro». La propina NO se
+  /// registra: el ajuste solo enciende la calculadora que dice cuánto cambio
+  /// dar cuando se da en efectivo. Apagado de fábrica.
+  showsTipCalculator Boolean   @default(false) @map("shows_tip_calculator")
   /// F9-PO-02 — «Usar órdenes de compra»: pedido al proveedor, recepciones
   /// parciales y la compra sobre lo recibido. Apagado (de fábrica), la compra
   /// es la factura y nada más. El API solo lo exige para CREAR órdenes.

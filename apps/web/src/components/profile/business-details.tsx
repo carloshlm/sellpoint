@@ -110,6 +110,7 @@ function BusinessDetails({ user }: { user: AuthUser }) {
   const [sellWithoutStock, setSellWithoutStock] = useState(user.tenant.sellWithoutStock);
   const [usesLocations, setUsesLocations] = useState(user.tenant.usesLocations);
   const [posShowsStock, setPosShowsStock] = useState(user.tenant.posShowsStock);
+  const [showsTipCalculator, setShowsTipCalculator] = useState(user.tenant.showsTipCalculator);
   const [usesPurchaseOrders, setUsesPurchaseOrders] = useState(user.tenant.usesPurchaseOrders);
   // F9-PO-02: el interruptor solo tiene sentido con el módulo Compras. Sin
   // él no hay «Compras» en el menú y encenderlo sería prometer una pantalla
@@ -485,6 +486,37 @@ function BusinessDetails({ user }: { user: AuthUser }) {
                 updateTenant.mutate(
                   { posShowsStock: next },
                   { onError: () => setPosShowsStock(!next) },
+                );
+              }}
+            />
+          </div>
+
+          {/*
+            F10-TIPCALC (Carlos, 2026-12-01): «el sistema no debería registrar
+            propinas». El ajuste solo enciende la calculadora del cobro, que
+            dice cuánto cambio dar cuando la propina se da en efectivo. Nace
+            apagado: una farmacia nunca ve propinas.
+          */}
+          <div className="flex items-start justify-between gap-4 rounded-md border p-3">
+            <div className="space-y-1">
+              <Label htmlFor="shows-tip-calculator">
+                {t("common.profile.business.showsTipCalculator")}
+              </Label>
+              <p className="text-muted-foreground text-xs">
+                {t("common.profile.business.showsTipCalculatorHint")}
+              </p>
+            </div>
+            <Checkbox
+              id="shows-tip-calculator"
+              aria-label={t("common.profile.business.showsTipCalculator")}
+              checked={showsTipCalculator}
+              disabled={updateTenant.isPending}
+              onCheckedChange={(checked) => {
+                const next = checked === true;
+                setShowsTipCalculator(next);
+                updateTenant.mutate(
+                  { showsTipCalculator: next },
+                  { onError: () => setShowsTipCalculator(!next) },
                 );
               }}
             />

@@ -14,6 +14,7 @@ import { useTranslation } from "react-i18next";
 import { MoneyField } from "@/components/form/money-field";
 import { SelectField } from "@/components/form/select-field";
 import { TextField } from "@/components/form/text-field";
+import { TipCalculator } from "@/components/pos/tip-calculator";
 import { Button } from "@/components/ui/button";
 import type { ApiError } from "@/lib/api";
 import { moneyInputError } from "@/lib/money";
@@ -73,6 +74,9 @@ export function CheckoutPanel({ onDone, onCancel }: CheckoutPanelProps) {
   const { t } = useTranslation();
   const locale = useAuthStore((s) => s.user?.locale ?? "es");
   const currency = (useAuthStore((s) => s.user?.tenant.currency) ?? "MXN") as Currency;
+  // F10-TIPCALC: la calculadora de propina, solo si el negocio la encendió.
+  const conCalculadora = useAuthStore((s) => s.user?.tenant.showsTipCalculator ?? false);
+  const country = useAuthStore((s) => s.user?.tenant.country ?? null);
 
   const lines = useCartStore((s) => s.lines);
   const conteo = conteoDelCarrito(lines);
@@ -448,6 +452,24 @@ export function CheckoutPanel({ onDone, onCancel }: CheckoutPanelProps) {
             </p>
           )}
         </div>
+      )}
+
+      {/* F10-TIPCALC: informativa. Nada de lo que se elige aquí viaja en el
+          cobro. `key={method}`: cambiar el método de pago la vuelve a empezar. */}
+      {conCalculadora && (
+        <TipCalculator
+          key={method}
+          method={method}
+          totalCents={Math.round(total * 100)}
+          receivedCents={
+            errorRecibido === null && parseMoneyInput(recibido) !== null
+              ? Math.round(recibidoNum * 100)
+              : null
+          }
+          country={country}
+          currency={currency}
+          locale={locale}
+        />
       )}
 
       {error !== null && (

@@ -59,6 +59,8 @@ export interface TenantBlock {
   usesLocations: boolean;
   /** F4-POSVIS: si el vendedor ve existencias en el punto de venta. */
   posShowsStock: boolean;
+  /** F10-TIPCALC: la calculadora de propina del cobro (la propina no se registra). */
+  showsTipCalculator: boolean;
   /** F9-PO-02: pedido → recepciones parciales → compra sobre lo recibido. */
   usesPurchaseOrders: boolean;
   /**
@@ -114,6 +116,7 @@ export const TENANT_SELECT = {
   sellWithoutStock: true,
   usesLocations: true,
   posShowsStock: true,
+  showsTipCalculator: true,
   usesPurchaseOrders: true,
   usesRestaurant: true,
   monthlySalesGoal: true,
@@ -149,6 +152,7 @@ export type TenantRow = {
   usesLocations: boolean;
   /** F4-POSVIS: si el vendedor ve existencias en el punto de venta. */
   posShowsStock: boolean;
+  showsTipCalculator: boolean;
   usesPurchaseOrders: boolean;
   usesRestaurant: boolean;
   monthlySalesGoal: { toString(): string } | null;
@@ -200,6 +204,7 @@ export function toTenantBlock(row: TenantRow): TenantBlock {
     sellWithoutStock: row.sellWithoutStock,
     usesLocations: row.usesLocations,
     posShowsStock: row.posShowsStock,
+    showsTipCalculator: row.showsTipCalculator,
     usesPurchaseOrders: row.usesPurchaseOrders,
     usesRestaurant: row.usesRestaurant,
     monthlySalesGoal: row.monthlySalesGoal?.toString() ?? null,

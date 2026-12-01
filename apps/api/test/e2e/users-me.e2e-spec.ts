@@ -126,6 +126,7 @@ describe("/me (e2e)", () => {
         sellWithoutStock: false,
         usesLocations: false,
         posShowsStock: true,
+        showsTipCalculator: false,
         usesPurchaseOrders: false,
         usesRestaurant: false,
         // F4-TAX-16: el modo del impuesto y la región viajan en el bloque del negocio.

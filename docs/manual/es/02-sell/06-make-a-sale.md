@@ -179,6 +179,36 @@ aplicación de reparto:
 
 ![El cobro de un pedido de Rappi, con su número de pedido](screen:sale-checkout-channel)
 
+## La propina en efectivo
+
+Si encendiste **Calculadora de propina en el cobro** en **Mi perfil**
+(capítulo 12), el cobro te ayuda a saber cuánto cambio dar cuando el cliente
+deja propina en efectivo. Es solo una cuenta: la propina no se registra, así
+que la venta se cobra igual que sin propina y el ticket, el corte de caja y la
+utilidad no cambian.
+
+- **Si la cuenta se paga en efectivo**, debajo del cambio aparece **Propina en
+  efectivo · solo para calcular el cambio**, con **Sin propina**, **10 %**,
+  **15 %**, **20 %** y **Otra**. Siempre empieza en **Sin propina**. Elige un
+  porcentaje del total, u **Otra** para escribir el importe en **Importe de la
+  propina**; SellPointy te dice qué porcentaje es. Con lo que escribiste en
+  **Con cuánto paga**, aparece en grande el **Cambio con propina**. Si el
+  dinero alcanza para la cuenta pero no para la propina, dice cuánto falta, y
+  aun así puedes cobrar.
+- **Si la cuenta se paga con tarjeta o transferencia**, la propina se pone en
+  la terminal y aquí no aparece nada. Si el cliente prefiere dar la propina en
+  efectivo, marca **La propina la da en efectivo**: elige la propina igual y,
+  si te da un billete, escríbelo en **Con cuánto paga la propina** para ver el
+  **Cambio de la propina**.
+- Si cambias de **Efectivo** a **Tarjeta**, la propina que elegiste se borra.
+- En Canadá y Estados Unidos los porcentajes son **15 %**, **18 %** y
+  **20 %**.
+
+**Aparta la propina del cajón.** Al cerrar el turno (capítulo 5), la caja
+solo espera el total de cada venta: si la propina se queda en el cajón, sale
+un sobrante. El ticket dice el **Cambio** completo, que es lo que el negocio le
+debía al cliente; de ahí, el cliente dejó la propina.
+
 ## Descuentos
 
 **Aplicar descuento** aparece en el cobro solo si el negocio definió un código

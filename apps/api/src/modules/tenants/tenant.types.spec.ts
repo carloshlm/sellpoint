@@ -28,6 +28,7 @@ function row(overrides: Partial<TenantRow> = {}): TenantRow {
     sellWithoutStock: false,
     usesLocations: false,
     posShowsStock: true,
+    showsTipCalculator: false,
     usesPurchaseOrders: false,
     usesRestaurant: false,
     monthlySalesGoal: null,

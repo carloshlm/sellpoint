@@ -143,6 +143,23 @@
     "channelRef": "Número de pedido",
     "channelRefHint": "El que da la aplicación. Sale en el ticket."
   },
+  "tip": {
+    "title": "Propina en efectivo · solo para calcular el cambio",
+    "group": "Propina",
+    "none": "Sin propina",
+    "percent": "{{percent}} %",
+    "other": "Otra",
+    "otherAmount": "Importe de la propina",
+    "amount": "Propina {{percent}} %",
+    "amountPlain": "Propina",
+    "changeWithTip": "Cambio con propina",
+    "short": "Faltan {{amount}} para la propina",
+    "drawerNote": "Aparta la propina del cajón: el corte cuenta {{amount}} de esta venta.",
+    "paidInCash": "La propina la da en efectivo",
+    "tipReceived": "Con cuánto paga la propina",
+    "tipChange": "Cambio de la propina",
+    "outsideDrawer": "La propina no entra al cajón: entrégala aparte."
+  },
   "sale": {
     "back": "Volver",
     "backTo": "Volver a {{label}}",

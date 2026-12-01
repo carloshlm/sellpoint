@@ -33,7 +33,7 @@ Al terminar, presiona **Guardar cambios**.
 
 ### Cómo trabaja tu negocio
 
-Al final de la tarjeta hay cuatro interruptores que cambian cómo se comporta
+Al final de la tarjeta hay cinco interruptores que cambian cómo se comporta
 SellPointy. Cada uno **se guarda en cuanto lo marcas o lo desmarcas**; no
 necesita **Guardar cambios**.
 
@@ -43,6 +43,7 @@ necesita **Guardar cambios**.
 |---|---|
 | **Vender sin existencias** | Deja cobrar aunque el inventario marque cero. El kardex registra el faltante para que lo corrijas en el siguiente conteo. En el plan Basic, que no lleva control de inventario, la venta nunca se bloquea. |
 | **Mostrar existencias en el punto de venta** | Apagado, el cajero no ve cuánto hay de cada producto al buscarlo ni el aviso de «más de lo que hay» en el carrito. La regla para cobrar sin existencias no cambia. |
+| **Calculadora de propina en el cobro** | Agrega al cobro una calculadora que dice cuánto cambio dar cuando la propina se da en efectivo (capítulo 6). La propina no se registra: el ticket, el corte de caja y la utilidad no cambian. Nace apagado. |
 | **Usar ubicaciones de sucursal** | Agrega el campo «Ubicación» a los productos (por ejemplo, «Pasillo 3») y ordena la hoja del inventario físico por el recorrido de la sucursal. |
 | **Usar órdenes de compra** | Enciende el pedido al proveedor con recepciones parciales (capítulo 29). Apagado, una compra es solo la factura. Aparece desde el plan Pro, que trae Compras, pero solo se puede encender en Plus. |
 

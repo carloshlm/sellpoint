@@ -28,6 +28,7 @@ export const TENANT_DEMO: TenantBlock = {
   sellWithoutStock: false,
   usesLocations: false,
   posShowsStock: true,
+  showsTipCalculator: false,
   usesPurchaseOrders: false,
   usesRestaurant: false,
   folioLanguage: "es",

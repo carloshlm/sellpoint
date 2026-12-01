@@ -1,6 +1,6 @@
 import type { SaleChannel } from "@sellpoint/shared";
 import { QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { I18nextProvider } from "react-i18next";
 import { createI18n } from "@/i18n";
@@ -251,5 +251,190 @@ describe("una cotización cargada trae su canal (F10-CHANNEL-09)", () => {
     await userEvent.click(await screen.findByRole("button", { name: "Cargar al carrito" }));
 
     expect(useCartStore.getState()).toMatchObject({ quoteId: "q-1", channelId: "c-mesa" });
+  });
+});
+
+/**
+ * F10-TIPCALC (Carlos, 2026-12-01): la propina NO se registra. Es una
+ * calculadora para saber cuánto cambio dar, y solo aparece cuando la propina
+ * se da en EFECTIVO: con la cuenta en efectivo sale directo; con tarjeta o
+ * transferencia, solo si se marca «La propina la da en efectivo». Lo que se
+ * manda al API es idéntico con y sin propina.
+ */
+describe("la calculadora de propina (F10-TIPCALC)", () => {
+  const LINEAS_DE_100 = [{ productId: "prod-agua", presentationId: "pres-pieza", quantity: 8 }];
+
+  function conCalculadora(country = "MX") {
+    useAuthStore.getState().setAuth(
+      "jwt",
+      buildAuthUser({
+        permissions: ["pos:sell"],
+        tenant: buildTenantBlock({ id: "t1", country, showsTipCalculator: true }),
+      }),
+    );
+    useCartStore.getState().clear();
+    useCartStore.getState().add(AGUA, { quantity: "8" }); // 8 × 12.50 = 100.00
+    mocked.listSaleChannels.mockResolvedValue([]);
+  }
+
+  const boton = (panel: HTMLElement, name: string) => within(panel).getByRole("button", { name });
+
+  it("sin el ajuste no aparece, ni siquiera la casilla con tarjeta", async () => {
+    mocked.listSaleChannels.mockResolvedValue([]);
+    const panel = await renderCobro();
+
+    expect(within(panel).queryByTestId("tip-calculator")).toBeNull();
+    expect(within(panel).queryByRole("button", { name: "Sin propina" })).toBeNull();
+    await userEvent.click(boton(panel, "Tarjeta"));
+    expect(
+      within(panel).queryByRole("checkbox", { name: "La propina la da en efectivo" }),
+    ).toBeNull();
+  });
+
+  it("en efectivo empieza en «Sin propina» con 10, 15 y 20 %, y sin propina no dice nada más", async () => {
+    conCalculadora();
+    const panel = await renderCobro();
+
+    for (const nombre of ["Sin propina", "10 %", "15 %", "20 %", "Otra"]) {
+      expect(boton(panel, nombre)).toBeInTheDocument();
+    }
+    expect(boton(panel, "Sin propina")).toHaveAttribute("aria-pressed", "true");
+    expect(within(panel).queryByTestId("tip-amount")).toBeNull();
+    expect(within(panel).queryByTestId("tip-note")).toBeNull();
+  });
+
+  it("15 % de $100 recibiendo $200: «Cambio con propina $85.00», el aviso del cajón, y el cobro va igual que sin propina", async () => {
+    conCalculadora();
+    const panel = await renderCobro();
+
+    await userEvent.type(within(panel).getByLabelText("Con cuánto paga"), "200");
+    await userEvent.click(boton(panel, "15 %"));
+
+    expect(within(panel).getByTestId("tip-amount")).toHaveTextContent("Propina 15 %$15.00");
+    expect(within(panel).getByTestId("tip-change")).toHaveTextContent("Cambio con propina$85.00");
+    expect(within(panel).getByTestId("tip-note")).toHaveTextContent(
+      "Aparta la propina del cajón: el corte cuenta $100.00 de esta venta.",
+    );
+    // El cambio de siempre no cambia: es lo que el negocio le debe al cliente.
+    expect(within(panel).getByTestId("checkout-change")).toHaveTextContent("$100.00");
+
+    await userEvent.click(boton(panel, "Cobrar"));
+    await waitFor(() => expect(mocked.createSale).toHaveBeenCalledTimes(1));
+    expect(enviado()).toEqual({ paymentMethod: "cash", cashReceived: 200, lines: LINEAS_DE_100 });
+  });
+
+  it("si lo recibido cubre la cuenta pero no la propina, dice cuánto falta y «Cobrar» sigue habilitado", async () => {
+    conCalculadora();
+    const panel = await renderCobro();
+
+    await userEvent.type(within(panel).getByLabelText("Con cuánto paga"), "110");
+    await userEvent.click(boton(panel, "15 %"));
+
+    expect(within(panel).getByTestId("tip-short")).toHaveTextContent(
+      "Faltan $5.00 para la propina",
+    );
+    expect(within(panel).queryByTestId("tip-change")).toBeNull();
+    expect(boton(panel, "Cobrar")).toBeEnabled();
+  });
+
+  it("«Otra» pide el importe y dice qué porcentaje es", async () => {
+    conCalculadora();
+    const panel = await renderCobro();
+
+    await userEvent.type(within(panel).getByLabelText("Con cuánto paga"), "150");
+    await userEvent.click(boton(panel, "Otra"));
+    expect(boton(panel, "Otra")).toHaveAttribute("aria-pressed", "true");
+    await userEvent.type(within(panel).getByLabelText("Importe de la propina"), "12.50");
+
+    expect(within(panel).getByTestId("tip-amount")).toHaveTextContent("Propina 12.5 %$12.50");
+    expect(within(panel).getByTestId("tip-change")).toHaveTextContent("$37.50");
+  });
+
+  it("en Canadá los porcentajes son 15, 18 y 20 %", async () => {
+    conCalculadora("CA");
+    const panel = await renderCobro();
+
+    expect(boton(panel, "15 %")).toBeInTheDocument();
+    expect(boton(panel, "18 %")).toBeInTheDocument();
+    expect(boton(panel, "20 %")).toBeInTheDocument();
+    expect(within(panel).queryByRole("button", { name: "10 %" })).toBeNull();
+  });
+
+  it("con tarjeta y la casilla sin marcar no hay calculadora: la propina va en la terminal", async () => {
+    conCalculadora();
+    const panel = await renderCobro();
+
+    await userEvent.click(boton(panel, "Tarjeta"));
+
+    const casilla = within(panel).getByRole("checkbox", { name: "La propina la da en efectivo" });
+    expect(casilla).not.toBeChecked();
+    expect(within(panel).queryByRole("button", { name: "Sin propina" })).toBeNull();
+    expect(within(panel).queryByRole("button", { name: "15 %" })).toBeNull();
+  });
+
+  it("con tarjeta y la propina en efectivo: 15 % pagando con $20 da «Cambio de la propina $5.00» y el cobro va sin cashReceived", async () => {
+    conCalculadora();
+    const panel = await renderCobro();
+
+    await userEvent.click(boton(panel, "Tarjeta"));
+    await userEvent.click(
+      within(panel).getByRole("checkbox", { name: "La propina la da en efectivo" }),
+    );
+    await userEvent.click(boton(panel, "15 %"));
+    expect(within(panel).getByTestId("tip-amount")).toHaveTextContent("Propina 15 %$15.00");
+    await userEvent.type(within(panel).getByLabelText("Con cuánto paga la propina"), "20");
+
+    expect(within(panel).getByTestId("tip-change")).toHaveTextContent("Cambio de la propina$5.00");
+    expect(within(panel).getByTestId("tip-note")).toHaveTextContent(
+      "La propina no entra al cajón: entrégala aparte.",
+    );
+
+    await userEvent.click(boton(panel, "Cobrar"));
+    await waitFor(() => expect(mocked.createSale).toHaveBeenCalledTimes(1));
+    expect(enviado()).toEqual({ paymentMethod: "card", lines: LINEAS_DE_100 });
+  });
+
+  it("con la propina en efectivo y lo que paga sin alcanzar, dice cuánto falta", async () => {
+    conCalculadora();
+    const panel = await renderCobro();
+
+    await userEvent.click(boton(panel, "Transferencia"));
+    await userEvent.click(
+      within(panel).getByRole("checkbox", { name: "La propina la da en efectivo" }),
+    );
+    await userEvent.click(boton(panel, "20 %"));
+    await userEvent.type(within(panel).getByLabelText("Con cuánto paga la propina"), "15");
+
+    expect(within(panel).getByTestId("tip-short")).toHaveTextContent(
+      "Faltan $5.00 para la propina",
+    );
+    expect(within(panel).queryByTestId("tip-change")).toBeNull();
+  });
+
+  it("al cambiar de efectivo a tarjeta la propina se borra y la casilla queda sin marcar", async () => {
+    conCalculadora();
+    const panel = await renderCobro();
+
+    await userEvent.click(boton(panel, "15 %"));
+    await userEvent.click(boton(panel, "Tarjeta"));
+
+    const casilla = within(panel).getByRole("checkbox", { name: "La propina la da en efectivo" });
+    expect(casilla).not.toBeChecked();
+    await userEvent.click(casilla);
+    expect(boton(panel, "Sin propina")).toHaveAttribute("aria-pressed", "true");
+    expect(within(panel).queryByTestId("tip-amount")).toBeNull();
+
+    await userEvent.click(boton(panel, "Efectivo"));
+    expect(boton(panel, "Sin propina")).toHaveAttribute("aria-pressed", "true");
+  });
+
+  it("una venta nueva vuelve a «Sin propina»", async () => {
+    conCalculadora();
+    const primera = await renderCobro();
+    await userEvent.click(boton(primera, "15 %"));
+    cleanup();
+
+    const segunda = await renderCobro();
+    expect(boton(segunda, "Sin propina")).toHaveAttribute("aria-pressed", "true");
   });
 });

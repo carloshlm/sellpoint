@@ -52,6 +52,11 @@ export interface TenantBlock {
   /** F4-POSVIS: si el vendedor ve existencias en el punto de venta (por defecto sí). */
   posShowsStock: boolean;
   /**
+   * F10-TIPCALC: la calculadora de propina del cobro. La propina NO se
+   * registra: solo ayuda a calcular el cambio cuando se da en efectivo.
+   */
+  showsTipCalculator: boolean;
+  /**
    * F9-PO-02: «Usar órdenes de compra» — pedido al proveedor, recepciones
    * parciales y la compra sobre lo recibido. Apagado, la compra es la factura.
    */
@@ -101,6 +106,7 @@ export type UpdateTenantInput = Partial<
     | "sellWithoutStock"
     | "usesLocations"
     | "posShowsStock"
+    | "showsTipCalculator"
     | "usesPurchaseOrders"
     | "usesRestaurant"
   >

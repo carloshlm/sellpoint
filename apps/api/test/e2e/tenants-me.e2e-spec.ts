@@ -198,6 +198,49 @@ describe("/tenants/me (e2e, F1-WEB-ONBOARD-01)", () => {
       });
     });
 
+    /**
+     * F10-TIPCALC (Carlos, 2026-12-01): la propina no se registra; este
+     * ajuste solo enciende la calculadora del cobro. Nace apagado.
+     */
+    it("showsTipCalculator: nace apagado, PATCH lo enciende y GET /me lo trae", async () => {
+      const owner = await registerActiveOwner();
+
+      const antes = await request(app.getHttpServer())
+        .get("/tenants/me")
+        .set("Authorization", bearer(owner.accessToken))
+        .expect(200);
+      expect(antes.body).toMatchObject({ showsTipCalculator: false });
+
+      await request(app.getHttpServer())
+        .patch("/tenants/me")
+        .set("Authorization", bearer(owner.accessToken))
+        .send({ showsTipCalculator: true })
+        .expect(200);
+
+      const despues = await request(app.getHttpServer())
+        .get("/tenants/me")
+        .set("Authorization", bearer(owner.accessToken))
+        .expect(200);
+      expect(despues.body).toMatchObject({ showsTipCalculator: true });
+      const me = await request(app.getHttpServer())
+        .get("/me")
+        .set("Authorization", bearer(owner.accessToken))
+        .expect(200);
+      expect((me.body as { tenant: { showsTipCalculator: boolean } }).tenant).toMatchObject({
+        showsTipCalculator: true,
+      });
+    });
+
+    it("showsTipCalculator no acepta otra cosa que un booleano", async () => {
+      const owner = await registerActiveOwner();
+
+      await request(app.getHttpServer())
+        .patch("/tenants/me")
+        .set("Authorization", bearer(owner.accessToken))
+        .send({ showsTipCalculator: "sí" })
+        .expect(400);
+    });
+
     it("país en formato inválido (minúsculas) -> 400 tenants.invalid_country", async () => {
       const owner = await registerActiveOwner();
 

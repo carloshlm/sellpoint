@@ -143,6 +143,23 @@
     "channelRef": "Order number",
     "channelRefHint": "The one the app gives you. It prints on the ticket."
   },
+  "tip": {
+    "title": "Cash tip · only to work out the change",
+    "group": "Tip",
+    "none": "No tip",
+    "percent": "{{percent}}%",
+    "other": "Custom",
+    "otherAmount": "Tip amount",
+    "amount": "Tip {{percent}}%",
+    "amountPlain": "Tip",
+    "changeWithTip": "Change after tip",
+    "short": "{{amount}} short for the tip",
+    "drawerNote": "Keep the tip out of the drawer: the cash count expects {{amount}} from this sale.",
+    "paidInCash": "The tip is paid in cash",
+    "tipReceived": "Cash given for the tip",
+    "tipChange": "Change from the tip",
+    "outsideDrawer": "The tip does not go in the drawer: hand it over separately."
+  },
   "sale": {
     "back": "Go back",
     "backTo": "Back to {{label}}",
