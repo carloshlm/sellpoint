@@ -132,7 +132,13 @@ export function SplitDialog({
     personas.length > 0 ? ["single", "by_seat", "custom"] : ["single", "custom"];
 
   return (
-    <Dialog open onClose={onClose} title={t("restaurant.order.split.title")}>
+    <Dialog
+      open
+      onClose={onClose}
+      title={t("restaurant.order.split.title")}
+      // Un formulario: un clic fuera o un Escape perderían lo armado (F10-RESTO-CUENTAS).
+      closeOnOutside={false}
+    >
       <div className="flex flex-col gap-4">
         <fieldset className="m-0 flex flex-col gap-2 border-0 p-0">
           <legend className="mb-2 text-sm">{t("restaurant.order.split.how")}</legend>

@@ -164,7 +164,13 @@ export function CashMovementDialog({ onClose }: { onClose: () => void }) {
   const { t } = useTranslation();
 
   return (
-    <Dialog open onClose={onClose} title={t("pos.cashMovement.title")}>
+    <Dialog
+      open
+      onClose={onClose}
+      title={t("pos.cashMovement.title")}
+      // Un formulario: un clic fuera o un Escape perderían lo tecleado (F10-RESTO-CUENTAS).
+      closeOnOutside={false}
+    >
       <div className="flex flex-col gap-6">
         <p className="text-muted-foreground text-sm">{t("pos.cashMovement.intro")}</p>
         <CashMovementForm onClose={onClose} />

@@ -28,6 +28,7 @@ export function Dialog({
   title,
   children,
   dismissible = true,
+  closeOnOutside = true,
 }: {
   open: boolean;
   onClose: () => void;
@@ -46,6 +47,17 @@ export function Dialog({
    * contenido decide qué acción cierra la pared.
    */
   dismissible?: boolean;
+  /**
+   * F10-RESTO-CUENTAS — `false` para un formulario mediano o grande: ni el
+   * clic en el fondo ni Escape lo cierran, solo la X y los botones propios del
+   * contenido, y el foco queda atrapado adentro (sin Escape, quien usa teclado
+   * no tendría por dónde volver). Carlos (2026-12-01): «hay modales como este
+   * que no deberían cerrarse al dar click fuera de la ventana modal, sólo deben
+   * poder cerrarse cuando dan clic a la X». Lo llevan «Pedir la cuenta»,
+   * «Entradas y retiros de efectivo» y «Registrar pago» del backoffice. Con
+   * `dismissible={false}` no hace falta: ese modo ya tapa todo.
+   */
+  closeOnOutside?: boolean;
 }) {
   const { t } = useTranslation();
   const titleId = useId();
@@ -61,7 +73,7 @@ export function Dialog({
   onCloseRef.current = onClose;
 
   useEffect(() => {
-    if (!open || !dismissible) {
+    if (!open || !dismissible || !closeOnOutside) {
       return;
     }
     const onKeyDown = (event: KeyboardEvent) => {
@@ -71,10 +83,13 @@ export function Dialog({
     };
     document.addEventListener("keydown", onKeyDown);
     return () => document.removeEventListener("keydown", onKeyDown);
-  }, [open, dismissible]);
+  }, [open, dismissible, closeOnOutside]);
+
+  /** Sin Escape (obligatorio o formulario protegido), el foco se atrapa. */
+  const atraparFoco = !dismissible || !closeOnOutside;
 
   /**
-   * La TRAMPA de foco, solo en el modo obligatorio.
+   * La TRAMPA de foco, en el modo obligatorio y en el formulario protegido.
    *
    * Un diálogo normal no la necesita: si el foco se escapa detrás del overlay
    * siempre queda Escape para volver. Uno obligatorio sí — sin trampa, tres
@@ -85,7 +100,7 @@ export function Dialog({
    * Shift+Tab. Si no hubiera nada enfocable, el panel se queda el foco.
    */
   useEffect(() => {
-    if (!open || dismissible) {
+    if (!open || !atraparFoco) {
       return;
     }
     const onKeyDown = (event: KeyboardEvent) => {
@@ -122,7 +137,7 @@ export function Dialog({
     };
     document.addEventListener("keydown", onKeyDown);
     return () => document.removeEventListener("keydown", onKeyDown);
-  }, [open, dismissible]);
+  }, [open, atraparFoco]);
 
   /**
    * ⚠ El foco entra al panel SOLO al abrir, y por eso este efecto depende
@@ -156,7 +171,7 @@ export function Dialog({
       onClick={(event) => {
         // Solo el click DIRECTO al fondo cierra: un click dentro del panel
         // burbujea hasta acá pero su target no es el backdrop.
-        if (dismissible && event.target === event.currentTarget) {
+        if (dismissible && closeOnOutside && event.target === event.currentTarget) {
           onClose();
         }
       }}

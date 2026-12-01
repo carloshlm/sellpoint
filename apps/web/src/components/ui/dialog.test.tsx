@@ -188,3 +188,59 @@ describe("Dialog obligatorio (dismissible=false)", () => {
     expect(screen.getByRole("button", { name: "Cerrar sesión" })).toHaveFocus();
   });
 });
+
+/**
+ * F10-RESTO-CUENTAS — un formulario mediano o grande no se pierde por un clic
+ * de más. Carlos (2026-12-01): «hay modales como este que no deberían cerrarse
+ * al dar click fuera de la ventana modal, sólo deben poder cerrarse cuando dan
+ * clic a la X de la esquina superior derecha». Con `closeOnOutside={false}`, ni
+ * el fondo ni Escape lo cierran; la X sí, y el foco queda atrapado adentro
+ * (sin Escape, quien usa teclado no tendría por dónde volver).
+ */
+describe("Dialog con formulario (closeOnOutside=false)", () => {
+  function Protegido({ onClose = () => {} }: { onClose?: () => void }) {
+    return (
+      <I18nextProvider i18n={createI18n()}>
+        <button type="button">Detrás</button>
+        <Dialog open onClose={onClose} title="Pedir la cuenta" closeOnOutside={false}>
+          <label htmlFor="nombre">Nombre de la cuenta</label>
+          <input id="nombre" />
+          <button type="button">Pedir</button>
+        </Dialog>
+      </I18nextProvider>
+    );
+  }
+
+  it("el clic en el fondo NO lo cierra", async () => {
+    const onClose = vi.fn();
+    render(<Protegido onClose={onClose} />);
+    await userEvent.click(screen.getByTestId("dialog-backdrop"));
+    expect(onClose).not.toHaveBeenCalled();
+    expect(screen.getByRole("dialog", { name: "Pedir la cuenta" })).toBeInTheDocument();
+  });
+
+  it("Escape NO lo cierra", async () => {
+    const onClose = vi.fn();
+    render(<Protegido onClose={onClose} />);
+    await userEvent.keyboard("{Escape}");
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it("la X sí lo cierra", async () => {
+    const onClose = vi.fn();
+    render(<Protegido onClose={onClose} />);
+    await userEvent.click(screen.getByRole("button", { name: "Cerrar" }));
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it("el foco no se escapa a la página de atrás con Tab", async () => {
+    render(<Protegido />);
+    const user = userEvent.setup();
+    const dialogo = screen.getByRole("dialog");
+    for (let i = 0; i < 6; i++) {
+      await user.tab();
+      expect(dialogo.contains(document.activeElement)).toBe(true);
+    }
+    expect(screen.getByRole("button", { name: "Detrás" })).not.toHaveFocus();
+  });
+});

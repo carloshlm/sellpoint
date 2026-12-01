@@ -1174,3 +1174,25 @@ describe("las entradas espejo de los traslados (F10-CASHREASON-09)", () => {
     expect(aLaCaja).toHaveTextContent("A la caja fuerte");
   });
 });
+
+/**
+ * F10-RESTO-CUENTAS — el diálogo de efectivo es un formulario (importe, motivo,
+ * nota, código): un clic fuera o un Escape no lo cierran, solo la X o su botón
+ * «Cerrar» (Carlos, 2026-12-01).
+ */
+describe("el diálogo de efectivo solo se cierra con la X o «Cerrar» (F10-RESTO-CUENTAS)", () => {
+  it("ni el clic fuera ni Escape lo cierran", async () => {
+    const user = montar(<SessionBar session={TURNO} />);
+    const dialogo = await abrirDialogo(user);
+    await within(dialogo).findByText("Todavía no hay entradas ni retiros en este turno.");
+    await user.type(within(dialogo).getByLabelText("Importe"), "150");
+
+    await user.click(screen.getByTestId("dialog-backdrop"));
+    await user.keyboard("{Escape}");
+
+    const sigue = screen.getByRole("dialog", { name: "Entradas y retiros de efectivo" });
+    // Lo tecleado sigue ahí (con el formato que le da el campo al salir de él):
+    // el diálogo no se cerró ni se volvió a abrir.
+    expect(within(sigue).getByLabelText("Importe")).toHaveValue("150.00");
+  });
+});

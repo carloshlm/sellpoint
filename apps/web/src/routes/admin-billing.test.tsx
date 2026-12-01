@@ -887,3 +887,24 @@ describe("el menú tiene su grupo Backoffice", () => {
     ).toEqual(["Negocios", "Cobros", "Prospectos del sitio", "Números del sitio"]);
   });
 });
+
+/**
+ * F10-RESTO-CUENTAS — «Registrar pago» es un formulario de varios campos: un
+ * clic fuera o un Escape no lo cierran, solo la X (Carlos, 2026-12-01).
+ */
+describe("«Registrar pago» solo se cierra con la X (F10-RESTO-CUENTAS)", () => {
+  it("ni el clic fuera ni Escape lo cierran; la X sí", async () => {
+    await renderAdmin(true);
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", { name: "Registrar pago" }));
+    await screen.findByTestId("expected-charge");
+
+    await user.click(screen.getByTestId("dialog-backdrop"));
+    await user.keyboard("{Escape}");
+    const abierto = screen.getByRole("dialog");
+    expect(abierto).toBeInTheDocument();
+
+    await user.click(within(abierto).getByRole("button", { name: "Cerrar" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  });
+});

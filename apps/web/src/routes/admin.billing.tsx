@@ -353,6 +353,8 @@ function AdminBilling() {
         open={pagando !== null}
         onClose={() => setPagando(null)}
         title={t("common.billing.admin.paymentTitle", { tenant: pagando?.tenantName ?? "" })}
+        // Un formulario de varios campos: solo la X lo cierra (F10-RESTO-CUENTAS).
+        closeOnOutside={false}
       >
         <form
           className="flex flex-col gap-3"
