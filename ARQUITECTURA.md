@@ -952,6 +952,26 @@ enciende para cualquier negocio que tenga el módulo (`PATCH …/modules/restaur
   principal, y la otra queda cancelada con el motivo «Se unió a la cuenta …».
 - **El papel de la cuenta** reutiliza el renderer de la caja con `titleKey`/`disclaimerKey`
   opcionales; sin ellos el ticket de una cotización o de una venta queda igual byte a byte.
+- **Corregir cuenta por cuenta (F10-RESTO-CUENTAS, 2026-12-01, versión 1.6.0):** en «Cuentas
+  por cobrar», una cuenta pendiente se **cancela** (`POST …/checks/:checkId/cancel`: su
+  cotización se cancela y sus renglones quedan anulados con el motivo; si ya no queda nada por
+  cobrar, la mesa se cierra si hubo cobros o se cancela si no). Una cobrada, con la mesa
+  abierta y `pos:cancel`, se **anula** (`POST …/void-charge`, `CheckCorrectionsService`): en
+  UNA transacción, `SalesService.anularParaModulo` (genérico, extraído de `cancel`) anula la
+  venta y la cuenta se **re-emite** — la vieja queda cancelada con su cotización `loaded` y su
+  venta anulada, y una cotización nueva (folio COT nuevo, mismos renglones, `chargeAsIs`) con el
+  mismo `checkNo` toma sus renglones. No se reabre la cotización porque `sales.quote_id` es
+  UNIQUE aunque la venta esté anulada. **Excepción al orden de candados:** la anulación toma
+  turno → venta → inventario → cotización → cuenta (el orden de un cobro); tomar la cotización
+  antes del turno se interbloquea (40P01) con una venta del mismo turno. `saldoDeCuenta`
+  (`order-balance.ts`) es la regla única de «¿se cierra la mesa?» para el gancho y para
+  cancelar. Con la mesa cerrada, una venta se anula en el historial como siempre y su cuenta
+  no regresa a «Por cobrar».
+- **Mesas unidas y avance en el papel (F10-RESTO-CUENTAS):** las anotaciones sin énfasis
+  «Unión de: Mesa 1, Mesa 2» (`joinedTablesValue`, nunca más de 40) y «Cobradas: n de m»
+  (cuentas vivas cobradas de las vivas) salen en el ticket de venta y, «Unión de», en el papel
+  de la cuenta con la mesa abierta. La caja recibe del restaurante un `backNote` genérico por
+  la URL («Cuenta 2 de 4») para la franja «Cobrando: …» antes de cobrar.
 
 - **Cobrar tal cual (F9-RESTO-37 a 40, 2026-11-29):** la cotización lleva la marca genérica `quotes.charge_as_is`, que pone el módulo que la crea (el restaurante sí; el consultorio no). La caja la respeta sin conocer al módulo: el carrito no admite agregar, quitar, cambiar cantidades ni descuento (el candado vive en el store, así cubre también el escáner), y la venta no manda canal. El API la hace cumplir en `crearVenta`: los mismos renglones, con su rastro (`quoteLineId`), sin descuento y con el canal heredado, o 422 `pos.quote_charge_as_is`. La marca viaja en la sentencia que ya sostiene el turno: una venta sin cotización sigue en 37 sentencias.
 

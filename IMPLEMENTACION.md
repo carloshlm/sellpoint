@@ -6583,6 +6583,29 @@ Pago tardío: `periodStart = servicePeriodEnd ?? paidAt` — no se regalan días
 - [x] **F10-CASHCAT-10** — ⚠️ El despliegue a sandbox no espera los checks
   - **Salida:** en `.github/workflows/deploy-sandbox.yml`, `build-push` ya no tiene `needs: checks`: los checks corren en paralelo y no frenan el sandbox (~8 min en lugar de ~24); si fallan, la corrida queda en rojo. `deploy.yml` (producción) no cambia: ahí los checks siguen siendo obligatorios. Riesgo: item 5 (CI), con verificador independiente.
 
+### Módulo F10-RESTO-CUENTAS — Modales protegidos, mesas unidas en el papel, la mesa en la caja y cancelar cuenta por cuenta (hecho el 2026-12-01, versión 1.6.0)
+
+> Carlos (2026-12-01), con capturas: «1.- En la parte de "Pedir la cuenta" abre un modal pero hay modales como este que no deberían cerrarse al dar click fuera de la ventana modal, sólo deben poder cerrarse cuando dan clic a la X de la esquina superior derecha, ouedes identificarme si hay modales donde llenes formularios medianos o grandes y apliques esta misma regla / 2.- En el ticket cuando se unen mesa ahora sólo imprimes el nombre de una mesa y no todas las que están unidas, que me recomiendas? no sería bueno que aparezca en pequeño abajo de "MESA 1" algo como por ejemplo: (Unión de: Mesa 1, Mesa 2) / 3.- Cuando de cobrar alguna cuenta de la mesa me manda al módulo de venta, ahí podrías poner el número de mesa que se está cobrando, también aquí y cuando se cobra e imprime el ticket que aparezca cuantas cuentas faltan por cobrar de esa mesa (ejemplo cobrada 2 de 4) y también el botón para regresar a las cuentas por cobrar de la mesa (Volver a la mesa 1). / 4.- Que pasa si cancelo la cuenta de una mesa? se cancelan por ejemplo 4 tickets de venta? que recomiendas?». Y: «no sería mejor que pueda cancelar las cuentas una por una desde esa pantalla de Cuentas por cobrar y que aparezca la opción de cancelar cuenta si ya ha sido cobrada?»; eligió que la cobrada, al anular su cobro, vuelva a «Por cobrar» (solo con la mesa abierta). Plan aprobado.
+>
+> Respuesta al punto 4 (verificada): cancelar la cuenta de la mesa nunca canceló ventas: con algo cobrado se rechazaba, y sin cobros cancelaba solo las cotizaciones.
+>
+> ⚠️ **Riesgo alto:** item 1 (anular un cobro anula una venta: efectivo esperado e inventario) e item 4 (concurrencia: el orden de candados de la anulación). Verificador independiente antes del push.
+
+- [x] **F10-RESTO-CUENTAS-01** — Modales que solo se cierran con la X
+  - **Salida:** `Dialog` gana `closeOnOutside` (por omisión `true`); en `false` ni el fondo ni Escape lo cierran, la X y los botones propios sí, y el foco queda atrapado. Lo llevan «Pedir la cuenta», «Entradas y retiros de efectivo» y «Registrar pago» del backoffice; los de un campo, elegir mesa y los de lectura siguen igual.
+  - **Verificar:** rojo→verde en `dialog.test.tsx` (3) y una prueba por modal (3).
+- [x] **F10-RESTO-CUENTAS-02** — «Unión de» y «Cobradas» en el papel
+  - **Salida:** `joinedTablesValue` (principal primero y las unidas por el orden del salón; nunca más de 40, con « +N» o «…»); anotaciones sin énfasis `restaurant.saleAnnotation.joined` («Unión de:») y `.charged` («Cobradas:» n de m, solo con más de una cuenta viva) en el ticket de venta (gancho, una sola consulta `saldoDeCuenta`) y «Unión de» en el papel de la cuenta con la mesa abierta.
+  - **Verificar:** `table-label.spec.ts` (7), gancho de integración (2), `check-ticket` (1), e2e del ticket.
+- [x] **F10-RESTO-CUENTAS-03** — La mesa en la caja
+  - **Salida:** parámetro genérico `backNote` (hasta 80); antes de cobrar, la franja «Cobrando: Mesa 1 · Cuenta 2 de 4» con «Volver a Mesa 1» (suelta la cotización del carrito); después, lo no destacado en chico en la franja verde (afina F9-RECEP-29: sigue sin salir en grande). Manual: capítulos 9 y 35.
+  - **Verificar:** rojo→verde en `pos-cart.test.tsx` (2) y `pos-quotes.test.tsx` (6).
+- [x] **F10-RESTO-CUENTAS-04** — ⚠️ Cancelar o anular el cobro cuenta por cuenta
+  - **Salida:** `POST /restaurant/orders/:id/checks/:checkId/cancel` y `/void-charge` (`CheckCorrectionsService`); `SalesService.anularParaModulo`; re-emisión de la cuenta con cotización nueva; `checkStatus` revisa cancelada antes que cobrada; `OrdersService.cancel` y `undo` ignoran las canceladas; `RestaurantCheck.saleFolio`/`saleStatus`. Web: «Cancelar», «Anular cobro», «Volver a cobrar» y «Cancelar la mesa» deshabilitado con cobros. Mensajes: `check_not_charged`, `void_needs_open_order`, `void_charge_reason_required`; cambian `check_already_charged` y `order_has_charges`.
+  - **Verificar:** e2e `restaurant-check-corrections` (8, de punta a punta: cobrar → anular → re-emitida → cobrar tal cual → se cierra → anular con la mesa cerrada 409) y `restaurant-void-charge-concurrency` (5: cobro del mismo turno en los dos órdenes, cierre en carrera, «Rehacer», doble clic), con mutantes cazados (orden de candados invertido → 40P01); pruebas del web (12).
+
+**Límite con nombre:** al cobrar la última cuenta la mesa se cierra; después, un error se corrige anulando en el historial y la cuenta no regresa a «Por cobrar».
+
 ### Módulo F10-PEND — Los siete pendientes de F10-CASHMOV y F10-KPI (hecho el 2026-11-23)
 
 > Carlos (2026-11-23): «corrige los siete y sube a producción sin preguntarme». Son los cuatro avisos del verificador de F10-CASHMOV y los tres pendientes que dejó F10-KPI. Seguimiento en `odd/tasks/f10-pendientes.md` (fuera de git).
