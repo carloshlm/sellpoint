@@ -400,7 +400,7 @@ describe("la propina en el cobro (F10-TIPS-REG)", () => {
     expect(within(panel).queryByRole("button", { name: "10 %" })).toBeNull();
   });
 
-  it("con tarjeta no hay casilla: los botones salen directo y sin propina no pregunta «¿Cómo la da?»", async () => {
+  it("con tarjeta los botones salen directo, y sin propina no hay casilla", async () => {
     conCalculadora();
     const panel = await renderCobro();
 
@@ -409,19 +409,26 @@ describe("la propina en el cobro (F10-TIPS-REG)", () => {
     expect(within(panel).queryByRole("checkbox")).toBeNull();
     expect(boton(panel, "Sin propina")).toHaveAttribute("aria-pressed", "true");
     expect(boton(panel, "15 %")).toBeInTheDocument();
-    expect(within(panel).queryByText("¿Cómo la da?")).toBeNull();
+    expect(
+      within(panel).queryByRole("checkbox", { name: "La propina la da en efectivo" }),
+    ).toBeNull();
   });
 
-  it("con tarjeta y 15 %: «¿Cómo la da?» empieza «Con tarjeta», dice «Total en la terminal $115.00» y el cobro lleva la propina con tarjeta", async () => {
+  // F10-TIPS-REG S10 (Carlos): «me gustaba más el checkbox de propina en efectivo». Sin
+  // marcar, la propina va con el mismo método que la cuenta; sin botones de «¿Cómo la da?».
+  it("con tarjeta y 15 %: la casilla «La propina la da en efectivo» empieza sin marcar, dice «Total en la terminal $115.00» y el cobro lleva la propina con tarjeta", async () => {
     conCalculadora();
     const panel = await renderCobro();
 
     await userEvent.click(boton(panel, "Tarjeta"));
     await userEvent.click(boton(panel, "15 %"));
 
-    expect(within(panel).getByText("¿Cómo la da?")).toBeInTheDocument();
-    expect(boton(panel, "Con tarjeta")).toHaveAttribute("aria-pressed", "true");
-    expect(boton(panel, "En efectivo")).toHaveAttribute("aria-pressed", "false");
+    expect(
+      within(panel).getByRole("checkbox", { name: "La propina la da en efectivo" }),
+    ).not.toBeChecked();
+    expect(within(panel).queryByText("¿Cómo la da?")).toBeNull();
+    expect(within(panel).queryByRole("button", { name: "Con tarjeta" })).toBeNull();
+    expect(within(panel).queryByRole("button", { name: "En efectivo" })).toBeNull();
     expect(within(panel).getByTestId("tip-terminal-total")).toHaveTextContent(
       "Total en la terminal$115.00",
     );
@@ -444,7 +451,9 @@ describe("la propina en el cobro (F10-TIPS-REG)", () => {
     await userEvent.click(boton(panel, "Transferencia"));
     await userEvent.click(boton(panel, "20 %"));
 
-    expect(boton(panel, "Con transferencia")).toHaveAttribute("aria-pressed", "true");
+    expect(
+      within(panel).getByRole("checkbox", { name: "La propina la da en efectivo" }),
+    ).not.toBeChecked();
     expect(within(panel).getByTestId("tip-terminal-total")).toHaveTextContent(
       "Total de la transferencia$120.00",
     );
@@ -464,8 +473,12 @@ describe("la propina en el cobro (F10-TIPS-REG)", () => {
 
     await userEvent.click(boton(panel, "Tarjeta"));
     await userEvent.click(boton(panel, "15 %"));
-    await userEvent.click(boton(panel, "En efectivo"));
-    expect(boton(panel, "En efectivo")).toHaveAttribute("aria-pressed", "true");
+    await userEvent.click(
+      within(panel).getByRole("checkbox", { name: "La propina la da en efectivo" }),
+    );
+    expect(
+      within(panel).getByRole("checkbox", { name: "La propina la da en efectivo" }),
+    ).toBeChecked();
     expect(within(panel).queryByTestId("tip-terminal-total")).toBeNull();
     expect(within(panel).getByTestId("tip-amount")).toHaveTextContent("Propina 15 %$15.00");
     await userEvent.type(within(panel).getByLabelText("Con cuánto paga la propina"), "20");
@@ -490,7 +503,9 @@ describe("la propina en el cobro (F10-TIPS-REG)", () => {
 
     await userEvent.click(boton(panel, "Transferencia"));
     await userEvent.click(boton(panel, "20 %"));
-    await userEvent.click(boton(panel, "En efectivo"));
+    await userEvent.click(
+      within(panel).getByRole("checkbox", { name: "La propina la da en efectivo" }),
+    );
     await userEvent.type(within(panel).getByLabelText("Con cuánto paga la propina"), "15");
 
     expect(within(panel).getByTestId("tip-short")).toHaveTextContent(

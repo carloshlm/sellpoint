@@ -12,6 +12,8 @@ import { type ReactNode, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { MoneyField } from "@/components/form/money-field";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Label } from "@/components/ui/label";
 import { moneyInputError } from "@/lib/money";
 
 /**
@@ -172,18 +174,17 @@ export function TipCalculator({
           <span className="tabular-nums">{dinero(propinaCents)}</span>
         </p>
       )}
+      {/* S10 (Carlos, 2026-12-01): «me gustaba más el checkbox de propina en
+          efectivo». Sin marcar, la propina va con el mismo método que la cuenta. */}
       {propinaCents > 0 && !cuentaEnEfectivo && (
-        <fieldset aria-label={t("pos.tip.howGiven")} className="flex flex-col gap-2">
-          <legend className="mb-1 text-sm">{t("pos.tip.howGiven")}</legend>
-          <div className="flex gap-2">
-            <Opcion activa={!enEfectivo} onClick={() => setEnEfectivo(false)}>
-              {method === "card" ? t("pos.tip.byCard") : t("pos.tip.byTransfer")}
-            </Opcion>
-            <Opcion activa={enEfectivo} onClick={() => setEnEfectivo(true)}>
-              {t("pos.tip.inCash")}
-            </Opcion>
-          </div>
-        </fieldset>
+        <div className="flex items-center gap-2">
+          <Checkbox
+            id="tip-paid-in-cash"
+            checked={enEfectivo}
+            onCheckedChange={(checked) => setEnEfectivo(checked === true)}
+          />
+          <Label htmlFor="tip-paid-in-cash">{t("pos.tip.paidInCash")}</Label>
+        </div>
       )}
       {propinaCents > 0 && !cuentaEnEfectivo && !enEfectivo && (
         <p className="flex justify-between font-semibold text-xl" data-testid="tip-terminal-total">

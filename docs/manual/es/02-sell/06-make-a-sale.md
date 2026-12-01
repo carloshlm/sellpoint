@@ -199,13 +199,13 @@ porcentajes son **15 %**, **18 %** y **20 %**.
   **Faltan … para la propina** y **Cobrar** se deshabilita hasta que lo
   recibido cubra las dos.
 - **Si la cuenta se paga con tarjeta o transferencia**, al elegir una propina
-  aparece **¿Cómo la da?**, con **Con tarjeta** (o **Con transferencia**), que
-  viene elegida, y **En efectivo**. Con el mismo método de la cuenta, el cobro
-  dice **Total en la terminal** (o **Total de la transferencia**): la cuenta más
-  la propina, que es lo que debes cobrar en la terminal. Si el cliente da la
-  propina en efectivo y te paga con un billete, escríbelo en **Con cuánto paga
-  la propina** para ver el **Cambio de la propina**; esa cifra es solo para tu
-  cuenta y no se guarda.
+  aparece la casilla **La propina la da en efectivo**, sin marcar. Sin marcarla,
+  la propina se paga con el mismo método que la cuenta, y el cobro dice **Total
+  en la terminal** (o **Total de la transferencia**): la cuenta más la propina,
+  que es lo que debes cobrar en la terminal. Si el cliente da la propina en
+  efectivo, marca la casilla; si te paga con un billete, escríbelo en **Con
+  cuánto paga la propina** para ver el **Cambio de la propina**. Esa cifra es
+  solo para tu cuenta y no se guarda.
 - Si cambias de método de pago, la propina que elegiste se borra.
 
 **Aparta la propina del cajón.** Cuando la propina es en efectivo, SellPointy te
