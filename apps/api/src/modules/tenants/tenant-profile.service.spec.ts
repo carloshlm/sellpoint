@@ -16,6 +16,10 @@ function buildService(overrides?: {
   updatedRow?: Record<string, unknown>;
   /** F9-RESTO-32: los módulos que el negocio tiene hoy (plan + pactados). */
   modules?: string[];
+  /** F10-TIPS-REG: los roles del negocio que ya se llaman «Mesero»/«Server» o tienen la clave waiter. */
+  existingRoles?: { id: string }[];
+  /** F10-TIPS-REG: el idioma del dueño. */
+  ownerLocale?: "es" | "en";
 }) {
   const tenantRow = overrides?.tenantRow ?? {
     id: "tenant-1",
@@ -38,6 +42,19 @@ function buildService(overrides?: {
       findUniqueOrThrow: jest.fn().mockResolvedValue(tenantRow),
       update: jest.fn().mockResolvedValue(updatedRow),
     },
+    // F10-TIPS-REG (S13): el Mesero al cambiar a un tipo que atiende en mesa.
+    role: {
+      findMany: jest.fn().mockResolvedValue(overrides?.existingRoles ?? []),
+      create: jest.fn().mockResolvedValue({ id: "role-waiter" }),
+    },
+    user: { findFirst: jest.fn().mockResolvedValue({ locale: overrides?.ownerLocale ?? "es" }) },
+    permission: {
+      findMany: jest.fn().mockResolvedValue([
+        { id: "p-read", code: "restaurant:read" },
+        { id: "p-attend", code: "restaurant:attend" },
+      ]),
+    },
+    rolePermission: { createMany: jest.fn().mockResolvedValue({ count: 2 }) },
   };
 
   const prisma = {
@@ -507,6 +524,83 @@ describe("TenantProfileService.update — el tipo de negocio (F10-BIZTYPE-03)", 
       expect.objectContaining({ data: { businessType: null } }),
     );
     expect(result.businessType).toBeNull();
+  });
+});
+
+/**
+ * F10-TIPS-REG (S13) — cambiar el tipo a uno que atiende en mesa crea el rol
+ * «Mesero» en la MISMA transacción que el cambio; si ya lo tiene, no crea
+ * otro; y volver a otro tipo nunca lo borra.
+ */
+describe("TenantProfileService.update — el Mesero al cambiar de tipo (F10-TIPS-REG S13)", () => {
+  const meta = { ip: "1.2.3.4", userAgent: "jest" };
+
+  it("cambiar a cafetería crea el Mesero con sus dos permisos, lo audita y todo va en la misma tx", async () => {
+    const { service, tx, auditService, prisma } = buildService({
+      updatedRow: { id: "tenant-1", name: "Acme", businessType: "cafe" },
+    });
+
+    await service.update(ACTOR, { businessType: "cafe" }, meta);
+
+    expect(prisma.withTenantContext).toHaveBeenCalledTimes(1);
+    expect(tx.role.create).toHaveBeenCalledWith({
+      data: { tenantId: "tenant-1", systemKey: "waiter", name: "Mesero" },
+    });
+    expect(tx.rolePermission.createMany).toHaveBeenCalledWith({
+      data: [
+        { roleId: "role-waiter", permissionId: "p-read" },
+        { roleId: "role-waiter", permissionId: "p-attend" },
+      ],
+    });
+    expect(auditService.record).toHaveBeenCalledWith(
+      tx,
+      expect.objectContaining({
+        action: "role.waiter_provisioned",
+        resourceType: "role",
+        resourceId: "role-waiter",
+        after: { name: "Mesero", systemKey: "waiter" },
+      }),
+    );
+  });
+
+  it("el nombre va en el idioma del dueño", async () => {
+    const { service, tx } = buildService({
+      ownerLocale: "en",
+      updatedRow: { id: "tenant-1", name: "Acme", businessType: "restaurant" },
+    });
+
+    await service.update(ACTOR, { businessType: "restaurant" }, meta);
+
+    expect(tx.role.create).toHaveBeenCalledWith({
+      data: { tenantId: "tenant-1", systemKey: "waiter", name: "Server" },
+    });
+  });
+
+  it("si ya tiene el Mesero (o un rol propio con ese nombre) no crea otro ni audita nada", async () => {
+    const { service, tx, auditService } = buildService({
+      existingRoles: [{ id: "role-propio" }],
+      updatedRow: { id: "tenant-1", name: "Acme", businessType: "cafe" },
+    });
+
+    await service.update(ACTOR, { businessType: "cafe" }, meta);
+
+    expect(tx.role.create).not.toHaveBeenCalled();
+    expect(auditService.record).not.toHaveBeenCalledWith(
+      tx,
+      expect.objectContaining({ action: "role.waiter_provisioned" }),
+    );
+  });
+
+  it("cambiar a farmacia, quitar el tipo o no tocarlo no crea ni borra ningún rol", async () => {
+    for (const dto of [{ businessType: "pharmacy" }, { businessType: null }, { name: "Acme 2" }]) {
+      const { service, tx } = buildService();
+
+      await service.update(ACTOR, dto, meta);
+
+      expect(tx.role.findMany).not.toHaveBeenCalled();
+      expect(tx.role.create).not.toHaveBeenCalled();
+      expect(tx).not.toHaveProperty("role.delete");
+    }
   });
 });
 

@@ -11,6 +11,7 @@ import { PrismaService } from "../../infrastructure/prisma/prisma.service";
 import { AuditService } from "../audit/audit.service";
 import type { TermsAcceptanceStamp } from "../legal/terms.service";
 import {
+  ensureTraitRoles,
   INITIAL_WAREHOUSE_NAME,
   PRODUCTS_CATALOG_KEY,
   PRODUCTS_CATALOG_NAME,
@@ -36,6 +37,13 @@ export interface ProvisionTenantInput {
   lastName: string;
   secondLastName?: string;
   locale?: "es" | "en";
+  /**
+   * F10-TIPS-REG (S13): el tipo del negocio, si el alta ya lo trae. Con el
+   * rasgo «atiende en mesa» nace además el rol «Mesero». Hoy el registro no lo
+   * pide (el tipo se elige en el asistente o en Mi perfil), y ese camino crea
+   * el rol por `TenantProfileService`.
+   */
+  businessType?: string;
   /**
    * F11-SITE-LEGAL-02: lo que el owner aceptó al registrarse, ya resuelto por
    * `TermsService`. `null` = no había nada vigente que aceptar (el estado
@@ -69,6 +77,7 @@ export class TenantsService {
         data: {
           name: input.tenantName ?? PROVISIONAL_TENANT_NAME[input.locale ?? "es"],
           currency: input.currency ?? "MXN",
+          ...(input.businessType !== undefined && { businessType: input.businessType }),
         },
       });
 
@@ -132,6 +141,11 @@ export class TenantsService {
       if (!ownerRoleId) {
         throw new Error("TENANT_ROLES no incluye la clave admin — invariante rota");
       }
+
+      // F10-TIPS-REG (S13): los roles por rasgo (hoy el «Mesero» de los
+      // negocios que atienden en mesa), con la misma función que usa el cambio
+      // de tipo en Mi perfil.
+      await ensureTraitRoles(tx, tenant.id, input.businessType, idioma);
 
       await tx.userRole.create({ data: { userId: owner.id, roleId: ownerRoleId } });
 

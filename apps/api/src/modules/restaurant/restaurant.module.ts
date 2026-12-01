@@ -8,6 +8,7 @@ import { ChecksController } from "./checks.controller";
 import { ChecksService } from "./checks.service";
 import { JoinTablesService } from "./join-tables.service";
 import { OrderLinesService } from "./order-lines.service";
+import { OrderLookupService } from "./order-lookup.service";
 import { OrdersController } from "./orders.controller";
 import { OrdersService } from "./orders.service";
 import { RestaurantSaleHook } from "./restaurant-sale.hook";
@@ -43,6 +44,8 @@ import { TablesService } from "./tables.service";
     RestaurantSettingsService,
     OrdersService,
     OrderLinesService,
+    // F10-TIPS-REG: el buscador de la cuenta, con `restaurant:attend`.
+    OrderLookupService,
     ChecksService,
     CheckTicketService,
     // F10-RESTO-CUENTAS: cancelar o anular el cobro de una cuenta a pagar.

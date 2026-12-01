@@ -10,6 +10,7 @@ import { CurrentUser } from "../auth/decorators/current-user.decorator";
 import { RequirePermissions } from "../auth/decorators/require-permissions.decorator";
 import type { AuthUser } from "../auth/types/auth-user";
 import { RequiresModule } from "../billing/decorators/requires-module.decorator";
+import { type LookupQuery, lookupQuerySchema } from "../pos/dto/lookup.dto";
 import { CheckCorrectionsService } from "./check-corrections.service";
 import { ChecksService } from "./checks.service";
 import {
@@ -34,6 +35,7 @@ import {
 } from "./dto/orders.dto";
 import { JoinTablesService } from "./join-tables.service";
 import { OrderLinesService } from "./order-lines.service";
+import { OrderLookupService } from "./order-lookup.service";
 import { OrdersService } from "./orders.service";
 
 /**
@@ -47,7 +49,8 @@ import { OrdersService } from "./orders.service";
  * decisión 2 de Carlos). El interruptor apagado lo cuida el servicio al
  * ABRIR (409 `restaurant.not_enabled`). Anular el cobro de una cuenta
  * (F10-RESTO-CUENTAS) anula una venta: además pide `pos:cancel`, como el
- * historial de ventas.
+ * historial de ventas. Buscar para pedir (F10-TIPS-REG) también es
+ * `restaurant:attend`: el rol Mesero atiende sin cobrar.
  */
 @ApiTags("restaurant")
 @RequiresModule("restaurant")
@@ -59,6 +62,7 @@ export class OrdersController {
     private readonly checks: ChecksService,
     private readonly joins: JoinTablesService,
     private readonly corrections: CheckCorrectionsService,
+    private readonly orderLookup: OrderLookupService,
   ) {}
 
   @Get()
@@ -90,6 +94,23 @@ export class OrdersController {
     @CurrentUserScope() scope: UserScope,
   ): Promise<RestaurantOrderDetail> {
     return this.orders.get(user, scope, id);
+  }
+
+  /**
+   * F10-TIPS-REG — el buscador de la cuenta: el de la caja, en la sucursal de
+   * la cuenta y con `restaurant:attend` (el Mesero no cobra). Responde
+   * 404 si la cuenta no es del negocio y 409 si ya no está abierta.
+   */
+  @Get(":id/lookup")
+  @RequirePermissions("restaurant:attend")
+  search(
+    @UuidParam("id") id: string,
+    @Query(new ZodValidationPipe(lookupQuerySchema, "restaurant.invalid_query"))
+    query: LookupQuery,
+    @CurrentUser() user: AuthUser,
+    @CurrentUserScope() scope: UserScope,
+  ) {
+    return this.orderLookup.search(user, scope, id, query);
   }
 
   /** Una ronda: todos sus renglones se guardan, o ninguno. */

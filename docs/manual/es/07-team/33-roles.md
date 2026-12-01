@@ -12,7 +12,8 @@ izquierda, en **Sistema** › **Roles**.
 ## Los roles de fábrica
 
 Todo negocio nace con cuatro roles, con su nombre en el idioma que eligió
-quien creó la cuenta (capítulo 1). En español son estos:
+quien creó la cuenta (capítulo 1), y los negocios que atienden en mesa tienen
+además un quinto. En español son estos:
 
 | Rol | Para quién | Qué puede hacer |
 |---|---|---|
@@ -20,9 +21,19 @@ quien creó la cuenta (capítulo 1). En español son estos:
 | **Encargado** | Quien lleva la tienda cuando tú no estás | La operación diaria completa: vender, anular ventas, productos, inventario, compras y gastos. No administra usuarios ni roles, no cambia los datos del negocio, no diseña los campos propios del catálogo, no cancela traspasos ni aprueba un inventario físico. |
 | **Cajero** | Quien cobra en la caja | Vender, cotizar, ver el historial de ventas y reimprimir tickets, y consultar productos y servicios. No ve los reportes ni el dinero del negocio. |
 | **Consulta** | Quien solo revisa | Consultar el catálogo, el inventario, las compras, los gastos, los usuarios, el historial de ventas y los reportes, sin poder cambiar nada. Útil para tu contador. |
+| **Mesero** | Quien atiende las mesas (solo en restaurantes y cafeterías) | Ver el salón y las cuentas, abrir mesas, pedir, corregir lo pedido y pedir la cuenta. No cobra, no abre la caja, no ve el historial de ventas ni los reportes y no cambia las mesas. |
+
+El **Mesero** nace solo en los negocios de tipo **Restaurante** o
+**Cafetería**: cuando tu negocio pasa a uno de esos tipos (en el asistente de
+inicio o después en **Mi perfil**), SellPointy lo crea si todavía no lo tienes.
+Si ya habías creado un rol llamado «Mesero», se respeta el tuyo y no se crea
+otro. Cambiar después el tipo de tu negocio no lo quita, y si lo borras no
+vuelve a aparecer al guardar de nuevo el mismo tipo, ni al cambiar de
+restaurante a cafetería. Para que un mesero pida sin cobrar, dale solo este
+rol (capítulo 35, «Mesas y cuentas»).
 
 Si la cuenta se creó en inglés, se llaman **Admin**, **Manager**, **Cashier**
-y **Viewer**. Son nombres guardados en tu negocio, como los de tus productos:
+y **Viewer** (y **Server**, el del mesero). Son nombres guardados en tu negocio, como los de tus productos:
 cambiar el idioma de tu pantalla no los traduce. En Plus les puedes poner otro
 nombre («Cambiar o eliminar un rol», más abajo).
 

@@ -86,6 +86,8 @@ interface ExpressWithRouter {
  */
 const REQUIRED_QUERY: Record<string, Record<string, string>> = {
   "GET /pos/lookup": { q: "Agua" },
+  // F10-WAITER: el buscador de la cuenta de mesa, el mismo DTO que el de la caja.
+  "GET /restaurant/orders/:id/lookup": { q: "Agua" },
   "GET /inventory/documents": { type: "entry" },
   "GET /inventory/documents/template": { type: "physical_count" },
 };

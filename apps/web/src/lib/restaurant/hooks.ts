@@ -7,6 +7,7 @@ import {
 } from "@tanstack/react-query";
 import type { ApiError } from "@/lib/api";
 import { usePermissions } from "@/lib/auth/permissions";
+import type { LookupResult } from "@/lib/pos/api";
 import { POS_QUOTES_KEY, POS_SALES_KEY, POS_SESSION_KEY, usePosWarehouses } from "@/lib/pos/hooks";
 import { useScopedWarehouses } from "@/lib/warehouses/hooks";
 import {
@@ -23,6 +24,7 @@ import {
   type ListRestaurantTablesParams,
   listRestaurantOrders,
   listRestaurantTables,
+  lookupRestaurantOrder,
   moveRestaurantOrder,
   type OpenRestaurantOrderInput,
   openRestaurantOrder,
@@ -196,6 +198,23 @@ export function useRestaurantOrder(orderId: string, options: { refetchInterval?:
     queryKey: restaurantOrderKey(orderId),
     queryFn: () => getRestaurantOrder(orderId),
     refetchInterval: options.refetchInterval,
+  });
+}
+
+/**
+ * F10-TIPS-REG — el buscador de «Pedir»: el de la cuenta, no el de la caja.
+ * La sucursal sale de la cuenta (el API la lee de ella), así que la clave lleva
+ * la cuenta y el texto. Mismo `staleTime` corto que el de la caja: las
+ * existencias se mueven y una respuesta vieja ya puede ofrecer lo último que
+ * se vendió.
+ */
+export function useRestaurantLookup(orderId: string, q: string, enabled: boolean) {
+  const termino = q.trim();
+  return useQuery<LookupResult, ApiError>({
+    queryKey: [...RESTAURANT_QUERY_KEY, "lookup", orderId, termino],
+    queryFn: () => lookupRestaurantOrder(orderId, termino),
+    enabled: enabled && termino.length > 0,
+    staleTime: 10_000,
   });
 }
 

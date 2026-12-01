@@ -1,3 +1,6 @@
+import { type BusinessTypeTrait, businessTypeHasTrait } from "@sellpoint/shared";
+import type { Prisma } from "../../generated/prisma/client";
+
 // Roles de fábrica que TenantsService.provision() siembra para todo negocio
 // nuevo (f1-auth design §4), en el orden en que nacen.
 //
@@ -16,9 +19,9 @@
 //    fábrica: no cambia nunca, sobrevive a un renombre y es lo ÚNICO por lo
 //    que el código, las migraciones y las pruebas buscan un rol de fábrica.
 //    Un rol personalizado la tiene en NULL. La base la cuida: CHECK con las
-//    cuatro claves e índice único parcial (tenant_id, system_key), así que un
-//    negocio tiene a lo sumo un rol de cada clave. Una clave nueva exige una
-//    migración que amplíe el CHECK.
+//    claves (las cuatro de abajo y `waiter`, de `TRAIT_ROLES`) e índice único
+//    parcial (tenant_id, system_key), así que un negocio tiene a lo sumo un rol
+//    de cada clave. Una clave nueva exige una migración que amplíe el CHECK.
 //  - El NOMBRE es lo que ve el equipo, en el idioma del dueño (el `locale`
 //    del registro, mismo criterio que INITIAL_WAREHOUSE_NAME) y editable: el
 //    negocio lo cambia como cualquier dato, y el front pinta lo que llega del
@@ -50,6 +53,120 @@ export type TenantRoleKey = (typeof TENANT_ROLES)[number]["key"];
 
 /** Las claves de fábrica, en el orden en que nacen. */
 export const TENANT_ROLE_KEYS: readonly TenantRoleKey[] = TENANT_ROLES.map((rol) => rol.key);
+
+/**
+ * F10-TIPS-REG (S13, Carlos, 2026-12-01): los roles de fábrica que NO nacen en
+ * todo negocio, sino en los que tienen un RASGO del tipo de negocio. Hoy uno:
+ * el «Mesero», para los que atienden en mesa (`tableService`: restaurante y
+ * cafetería). Reemplaza la decisión de F9-RESTO («el Cajero atiende mesas; el
+ * Mesero, pospuesto»): el Cajero conserva lo suyo.
+ *
+ * Va APARTE de `TENANT_ROLES` a propósito: esa lista es la de los cuatro roles
+ * de todo negocio, y de ella cuelgan las pruebas que recorren «los roles de
+ * fábrica». Y sus permisos son una lista CERRADA, fuera de las reglas
+ * automáticas de `resolveRolePermissionCodes`: el Mesero atiende sin cobrar,
+ * así que un permiso nuevo del catálogo NO le cae solo, y nunca recibe `pos:*`.
+ *
+ * El rasgo se pregunta con `businessTypeHasTrait`, nunca comparando el código
+ * del tipo (una prueba de shared lo vigila). La clave `waiter` está en el
+ * CHECK de `roles.system_key` (migración `20261202110000_f10_waiter_role`, que
+ * también lo crea en los negocios que ya existían).
+ */
+export const TRAIT_ROLES = [
+  {
+    key: "waiter",
+    name: { es: "Mesero", en: "Server" },
+    trait: "tableService",
+    permissionCodes: ["restaurant:read", "restaurant:attend"],
+  },
+] as const satisfies readonly {
+  key: string;
+  name: Record<"es" | "en", string>;
+  trait: BusinessTypeTrait;
+  permissionCodes: readonly string[];
+}[];
+
+export type TraitRoleKey = (typeof TRAIT_ROLES)[number]["key"];
+
+/** Los roles por rasgo que le tocan a un tipo de negocio (ninguno si no tiene el rasgo). */
+export function traitRolesFor(
+  businessType: string | null | undefined,
+): readonly (typeof TRAIT_ROLES)[number][] {
+  return TRAIT_ROLES.filter((rol) => businessTypeHasTrait(businessType, rol.trait));
+}
+
+/**
+ * Crea, DENTRO de la transacción del que llama, los roles por rasgo que le
+ * tocan al tipo de negocio y todavía no tiene: es la ÚNICA función que los
+ * crea, la usan el alta (`provision()`) y el cambio de tipo en Mi perfil.
+ *
+ *  - Sin el rasgo no consulta ni escribe nada.
+ *  - Un negocio que ya tiene un rol con esa clave (aunque lo haya renombrado)
+ *    o un rol llamado como el de fábrica —«Mesero» o «Server», propio— se
+ *    respeta: no se crea otro. El nombre chocaría con unique(tenant_id, name)
+ *    y sería pisar un rol que armó el negocio.
+ *  - El nombre va en el idioma pedido; sin idioma, en el del dueño (el primer
+ *    usuario, mismo criterio que la migración); sin usuarios, español.
+ *  - Los permisos salen del catálogo global: un code que todavía no exista en
+ *    el entorno se omite (misma degradación que `resolveRolePermissionCodes`).
+ *
+ * Nunca borra nada: cambiar a otro tipo no quita el rol que ya está.
+ */
+export async function ensureTraitRoles(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  businessType: string | null | undefined,
+  locale?: "es" | "en",
+  /**
+   * El tipo ANTES del cambio (Mi perfil o el asistente). Solo nacen los roles
+   * de los rasgos que el negocio acaba de GANAR: un Mesero que el negocio
+   * borró no vuelve con cada guardado del mismo tipo (ni de restaurante a
+   * cafetería). En el alta no hay tipo anterior.
+   */
+  previousType?: string | null,
+): Promise<{ id: string; systemKey: TraitRoleKey; name: string }[]> {
+  const creados: { id: string; systemKey: TraitRoleKey; name: string }[] = [];
+  const ganados = traitRolesFor(businessType).filter(
+    (rol) => !businessTypeHasTrait(previousType, rol.trait),
+  );
+  for (const rol of ganados) {
+    const existentes = await tx.role.findMany({
+      where: {
+        tenantId,
+        OR: [{ systemKey: rol.key }, { name: { in: [rol.name.es, rol.name.en] } }],
+      },
+      select: { id: true },
+    });
+    if (existentes.length > 0) continue;
+
+    const idioma =
+      locale ??
+      (
+        await tx.user.findFirst({
+          where: { tenantId },
+          orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+          select: { locale: true },
+        })
+      )?.locale ??
+      "es";
+    const nombre = rol.name[idioma === "en" ? "en" : "es"];
+
+    const role = await tx.role.create({
+      data: { tenantId, systemKey: rol.key, name: nombre },
+    });
+    const permisos = await tx.permission.findMany({
+      where: { code: { in: [...rol.permissionCodes] } },
+      select: { id: true, code: true },
+    });
+    if (permisos.length > 0) {
+      await tx.rolePermission.createMany({
+        data: permisos.map((p) => ({ roleId: role.id, permissionId: p.id })),
+      });
+    }
+    creados.push({ id: role.id, systemKey: rol.key, name: nombre });
+  }
+  return creados;
+}
 
 /**
  * F2-CAT-01: identidad del Catálogo de Productos, el catálogo del sistema que
@@ -130,8 +247,9 @@ const MANAGER_EXCLUDED_CODES = new Set([
 // F9-RESTO-03 suma `restaurant:read` y `restaurant:attend` (Carlos,
 // 2026-11-27): en un restaurante quien cobra es quien atiende, así que el
 // Cajero abre cuentas, pide y divide. NO `restaurant:manage`: dar de alta o
-// desactivar mesas no es tarea de mostrador. Un rol «Mesero» propio queda
-// pospuesto.
+// desactivar mesas no es tarea de mostrador. El rol «Mesero» (atiende sin
+// cobrar) llegó el 2026-12-01 en F10-TIPS-REG: ver `TRAIT_ROLES`; el Cajero
+// conserva estos dos permisos.
 const POS_SELLER_CODES = new Set([
   "pos:sell",
   "pos:quote",

@@ -4,7 +4,9 @@ who: todos
 ---
 
 Estos son los permisos con los que nacen los cuatro roles de fábrica (capítulo
-33). En la pantalla **Roles** cada permiso aparece con el mismo nombre de la
+33). El quinto, el **Mesero**, solo nace en restaurantes y cafeterías y no
+tiene columna: abajo, junto a los permisos de **Restaurante**, se explica lo
+suyo. En la pantalla **Roles** cada permiso aparece con el mismo nombre de la
 primera columna de estas tablas, agrupado por área del sistema.
 
 Los roles de fábrica nacen con su nombre en el idioma en que se creó la cuenta.
@@ -63,4 +65,7 @@ puede cambiar el nombre y siguen siendo los mismos roles: la columna
 - La lista también muestra permisos de **Recepción** y **Consultorio médico**,
   módulos hechos a la medida para algunos negocios, que este manual no cubre.
   Los de **Restaurante** (**Ver mesas y cuentas**, **Configurar mesas** y
-  **Atender mesas**) los explica el capítulo 35, «Mesas y cuentas».
+  **Atender mesas**) los explica el capítulo 35, «Mesas y cuentas». El rol
+  **Mesero**, que solo existe en los negocios de tipo **Restaurante** o
+  **Cafetería**, tiene exactamente dos: **Ver mesas y cuentas** y **Atender
+  mesas**. Ninguno de la caja ni de los reportes.

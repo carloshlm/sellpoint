@@ -19,10 +19,18 @@ encendemos para tu negocio.
 
 | Tarea | Quién la hace |
 |---|---|
-| Ver el salón y las cuentas | Quien tiene el permiso **Ver mesas y cuentas**: el **Administrador**, el **Encargado**, el **Cajero** y el rol **Consulta**. |
-| Abrir la cuenta de una mesa y pedir | Quien tiene **Atender mesas**: el **Administrador**, el **Encargado** y el **Cajero**. En un restaurante, quien cobra es quien atiende. |
+| Ver el salón y las cuentas | Quien tiene el permiso **Ver mesas y cuentas**: el **Administrador**, el **Encargado**, el **Cajero**, el **Mesero** y el rol **Consulta**. |
+| Abrir la cuenta de una mesa y pedir | Quien tiene **Atender mesas**: el **Administrador**, el **Encargado**, el **Cajero** y el **Mesero**. |
+| Cobrar la cuenta en la caja | Quien tiene **Vender en caja**: el **Administrador**, el **Encargado** y el **Cajero**. El **Mesero** atiende, pero no cobra. |
 | Anular el cobro de una cuenta, o volver a cobrarla | Quien tiene **Atender mesas** y también **Cancelar ventas**: el **Administrador** y el **Encargado**. El **Cajero** no. |
-| Dar de alta, cambiar y desactivar mesas | Quien tiene **Configurar mesas**: el **Administrador** y el **Encargado**. El **Cajero** no. |
+| Dar de alta, cambiar y desactivar mesas | Quien tiene **Configurar mesas**: el **Administrador** y el **Encargado**. El **Cajero** y el **Mesero** no. |
+
+El **Mesero** es un rol de fábrica que solo nace en los negocios de tipo
+**Restaurante** o **Cafetería**: ve el salón y las cuentas, abre mesas, pide y
+pide la cuenta, y nada más. No cobra, no abre la caja y no cambia las mesas
+(capítulo 33). Si tu negocio ya existía y es de alguno de esos dos tipos, el
+rol ya está en **Sistema** › **Roles**; si cambias el tipo de tu negocio en
+**Mi perfil**, aparece solo.
 
 Cada permiso aparece con su nombre en **Sistema** › **Roles** (apéndice B).
 
@@ -121,9 +129,10 @@ La ronda se agrega entera o no se agrega: si algo ya no alcanza, el aviso
 dice qué falta y la ronda se queda como estaba para que la corrijas. Una
 ronda lleva hasta 50 renglones.
 
-Pedir necesita el permiso **Atender mesas**, y buscar en el catálogo usa el
-buscador de la caja, que pide también **Vender en caja**. El **Cajero** tiene
-los dos.
+Pedir necesita el permiso **Atender mesas**, y con él basta para buscar en el
+catálogo: el buscador de la cuenta es el mismo de la caja, pero no pide
+**Vender en caja**, así que el **Mesero** también pide. Buscar solo ofrece lo
+que se puede pedir mientras la cuenta está abierta.
 
 ### Corregir y anular un renglón
 

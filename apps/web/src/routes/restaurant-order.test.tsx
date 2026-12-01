@@ -5,7 +5,6 @@ import userEvent from "@testing-library/user-event";
 import { I18nextProvider } from "react-i18next";
 import { createI18n } from "@/i18n";
 import type { ApiError } from "@/lib/api";
-import * as posApi from "@/lib/pos/api";
 import { createQueryClient } from "@/lib/query-client";
 import * as restaurantApi from "@/lib/restaurant/api";
 import { routeTree } from "@/routeTree.gen";
@@ -41,20 +40,18 @@ vi.mock("@/lib/restaurant/api", () => ({
   splitRestaurantOrder: vi.fn(),
   undoRestaurantCheck: vi.fn(),
   printRestaurantCheck: vi.fn(),
-}));
-vi.mock("@/lib/pos/api", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@/lib/pos/api")>()),
-  lookup: vi.fn(),
+  lookupRestaurantOrder: vi.fn(),
 }));
 const mocked = vi.mocked(restaurantApi);
-const lookup = vi.mocked(posApi.lookup);
+const lookup = vi.mocked(restaurantApi.lookupRestaurantOrder);
 
 /**
  * F9-RESTO-23 — la cuenta de una mesa: ver y pedir.
  *
  * Los renglones van por persona («Persona 1») y al final lo de compartir, con
  * el total ESTIMADO y su leyenda. Pedir usa el buscador de la caja
- * (`useLookup`, en la sucursal de la mesa; solo productos y servicios): una
+ * (el de la CUENTA, `GET /restaurant/orders/:id/lookup`, que pide
+ * `restaurant:attend` y no `pos:sell`; solo productos y servicios): una
  * ronda de varios renglones viaja en UN `POST`, y lo que ya no alcanza llega
  * del API con el nombre del componente que falta. Con «Llevar la cuenta por
  * persona» apagado, no se pregunta a quién va cada cosa.
@@ -104,7 +101,7 @@ async function agregar(u: ReturnType<typeof userEvent.setup>, texto: string, nom
 beforeEach(() => {
   mocked.getRestaurantOrder.mockResolvedValue(buildOrderDetail());
   mocked.addRestaurantOrderRound.mockResolvedValue(buildOrderDetail());
-  lookup.mockImplementation(async (q: string) => ({
+  lookup.mockImplementation(async (_orderId: string, q: string) => ({
     warehouseId: "w1",
     exact: false,
     items: q.startsWith("caf")
@@ -293,8 +290,18 @@ describe("la cuenta de una mesa: pedir (F9-RESTO-23)", () => {
     expect(
       await within(panelPedir()).findByRole("button", { name: /Molletes con queso/ }),
     ).toBeInTheDocument();
-    expect(lookup).toHaveBeenLastCalledWith("moll", "w1");
+    expect(lookup).toHaveBeenLastCalledWith("o-1", "moll");
     expect(within(panelPedir()).queryByText("COT-000009")).toBeNull();
+  });
+
+  it("el Mesero, que no tiene pos:sell, también busca y pide: el buscador es el de la cuenta", async () => {
+    const u = userEvent.setup();
+    await renderCuenta({ permissions: ["restaurant:read", "restaurant:attend"] });
+
+    await agregar(u, "moll", /Molletes con queso/);
+
+    expect(lookup).toHaveBeenLastCalledWith("o-1", "moll");
+    expect(await within(panelPedir()).findByText(/Molletes con queso/)).toBeInTheDocument();
   });
 
   it("una ronda de dos renglones manda UN solo POST, con la persona, la cantidad y la nota de cada uno", async () => {

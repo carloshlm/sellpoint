@@ -20,6 +20,7 @@ import type {
 } from "@sellpoint/shared";
 import { api } from "@/lib/api";
 import { imprimirPdf } from "@/lib/download";
+import type { LookupResult } from "@/lib/pos/api";
 import { getTicketWidthPreference, type TicketWidth } from "@/lib/ticket-width";
 
 /**
@@ -181,6 +182,18 @@ export async function listRestaurantOrders(
 
 export async function getRestaurantOrder(id: string): Promise<RestaurantOrderDetail> {
   const { data } = await api.get<RestaurantOrderDetail>(`/restaurant/orders/${id}`);
+  return data;
+}
+
+/**
+ * F10-TIPS-REG — el buscador de la cuenta: el de la caja (misma respuesta),
+ * contra la sucursal de la cuenta y con `restaurant:attend`, así que el
+ * Mesero, que no cobra, también busca. 409 si la cuenta ya no está abierta.
+ */
+export async function lookupRestaurantOrder(orderId: string, q: string): Promise<LookupResult> {
+  const { data } = await api.get<LookupResult>(`/restaurant/orders/${orderId}/lookup`, {
+    params: { q },
+  });
   return data;
 }
 

@@ -17,8 +17,7 @@ import { Label } from "@/components/ui/label";
 import { SuccessNotice } from "@/components/ui/success-notice";
 import { apiErrorMessage } from "@/lib/api-error-message";
 import type { LookupPresentation, LookupProductItem, LookupServiceItem } from "@/lib/pos/api";
-import { useLookup } from "@/lib/pos/hooks";
-import { useAddRestaurantRound } from "@/lib/restaurant/hooks";
+import { useAddRestaurantRound, useRestaurantLookup } from "@/lib/restaurant/hooks";
 import { useDebouncedValue } from "@/lib/use-debounced-value";
 import { useOrderNotice } from "./order-notice";
 
@@ -81,8 +80,9 @@ function paso(texto: string, delta: number): string {
 /**
  * F9-RESTO-23 — «Pedir»: lo que la mesa pide, en una ronda.
  *
- * Busca con el buscador de la caja (`useLookup`) en la sucursal de la mesa y
- * solo ofrece productos y servicios: un folio de cotización no se pide. Tocar
+ * Busca con el buscador de la cuenta (`useRestaurantLookup`: el de la caja,
+ * en la sucursal de la mesa, pero con `restaurant:attend` para que el Mesero,
+ * que no cobra, también pida) y solo ofrece productos y servicios: un folio de cotización no se pide. Tocar
  * un resultado lo agrega a la ronda con cantidad 1, para la persona elegida
  * en «¿Para quién?»; cada renglón se corrige antes de mandarlo (cantidad,
  * presentación, a quién va y la nota para la cocina). «Agregar a la cuenta»
@@ -111,7 +111,7 @@ export function OrderRound({
 
   const busqueda = useDebouncedValue(texto, ESPERA_BUSQUEDA_MS);
   const termino = texto.trim() === "" ? "" : busqueda;
-  const resultados = useLookup(termino, true, order.warehouseId);
+  const resultados = useRestaurantLookup(order.id, termino, true);
   const pedibles = (resultados.data?.items ?? []).filter(
     (item): item is Pedible => item.type === "product" || item.type === "service",
   );

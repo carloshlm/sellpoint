@@ -1,4 +1,11 @@
-import { resolveRolePermissionCodes, TENANT_ROLE_KEYS, TENANT_ROLES } from "./role-catalog";
+import {
+  ensureTraitRoles,
+  resolveRolePermissionCodes,
+  TENANT_ROLE_KEYS,
+  TENANT_ROLES,
+  TRAIT_ROLES,
+  traitRolesFor,
+} from "./role-catalog";
 
 /**
  * F10-MANFIX-22 — los cuatro roles de fábrica: una CLAVE fija, que es su
@@ -360,5 +367,145 @@ describe("resolveRolePermissionCodes", () => {
       expect(soloCotizar.seller).toEqual(["pos:quote"]);
       expect(soloCotizar.seller).not.toContain("pos:sell");
     });
+  });
+});
+
+/**
+ * F10-TIPS-REG (S13) — el rol de fábrica que nace solo en los negocios con un
+ * rasgo: hoy el «Mesero», para los que atienden en mesa. No está en
+ * `TENANT_ROLES` (esos cuatro nacen en todo negocio); tiene su propia lista y
+ * sus permisos son una lista CERRADA, fuera de las reglas automáticas: un
+ * permiso nuevo del catálogo no le cae.
+ */
+describe("TRAIT_ROLES: el Mesero (F10-TIPS-REG S13)", () => {
+  it("el Mesero es de clave waiter, «Mesero»/«Server», del rasgo tableService, con solo restaurant:read y restaurant:attend", () => {
+    expect(TRAIT_ROLES).toEqual([
+      {
+        key: "waiter",
+        name: { es: "Mesero", en: "Server" },
+        trait: "tableService",
+        permissionCodes: ["restaurant:read", "restaurant:attend"],
+      },
+    ]);
+  });
+
+  it("no nace en todo negocio: los cuatro de siempre quedan idénticos y sin el Mesero", () => {
+    expect(TENANT_ROLE_KEYS).toEqual(["admin", "manager", "seller", "viewer"]);
+    expect(TENANT_ROLES.map((r) => r.key)).not.toContain("waiter");
+  });
+
+  it("el Mesero nunca recibe un permiso de la caja", () => {
+    for (const rol of TRAIT_ROLES) {
+      expect(rol.permissionCodes.filter((c) => c.startsWith("pos:"))).toEqual([]);
+    }
+  });
+
+  it("restaurante y cafetería lo tienen; farmacia, «otro», sin tipo o un código inventado, no", () => {
+    expect(traitRolesFor("restaurant").map((r) => r.key)).toEqual(["waiter"]);
+    expect(traitRolesFor("cafe").map((r) => r.key)).toEqual(["waiter"]);
+    for (const tipo of ["pharmacy", "other", null, undefined, "taqueria"]) {
+      expect(traitRolesFor(tipo)).toEqual([]);
+    }
+  });
+
+  it("los cuatro roles de siempre reparten lo mismo que antes (el Mesero no cambia sus reglas)", () => {
+    const catalog = ["restaurant:read", "restaurant:attend", "restaurant:manage", "pos:sell"];
+    const result = resolveRolePermissionCodes(catalog);
+    expect(Object.keys(result)).toEqual(["admin", "manager", "seller", "viewer"]);
+    expect(result.seller.sort()).toEqual(["pos:sell", "restaurant:attend", "restaurant:read"]);
+  });
+});
+
+describe("ensureTraitRoles (F10-TIPS-REG S13)", () => {
+  function buildTx(opciones?: { existentes?: { id: string }[]; locale?: "es" | "en" | null }) {
+    return {
+      role: {
+        findMany: jest.fn().mockResolvedValue(opciones?.existentes ?? []),
+        create: jest.fn(({ data }: { data: Record<string, unknown> }) =>
+          Promise.resolve({ id: "role-waiter", ...data }),
+        ),
+      },
+      user: {
+        findFirst: jest
+          .fn()
+          .mockResolvedValue(
+            opciones?.locale === null ? null : { locale: opciones?.locale ?? "es" },
+          ),
+      },
+      permission: {
+        findMany: jest.fn().mockResolvedValue([
+          { id: "p-read", code: "restaurant:read" },
+          { id: "p-attend", code: "restaurant:attend" },
+        ]),
+      },
+      rolePermission: { createMany: jest.fn().mockResolvedValue({ count: 2 }) },
+    };
+  }
+
+  it("en un negocio con el rasgo crea el rol con su clave, el nombre en el idioma dado y sus dos permisos", async () => {
+    const tx = buildTx();
+
+    const creados = await ensureTraitRoles(tx as never, "tenant-1", "restaurant", "en");
+
+    expect(tx.role.create).toHaveBeenCalledWith({
+      data: { tenantId: "tenant-1", systemKey: "waiter", name: "Server" },
+    });
+    expect(tx.permission.findMany).toHaveBeenCalledWith({
+      where: { code: { in: ["restaurant:read", "restaurant:attend"] } },
+      select: { id: true, code: true },
+    });
+    expect(tx.rolePermission.createMany).toHaveBeenCalledWith({
+      data: [
+        { roleId: "role-waiter", permissionId: "p-read" },
+        { roleId: "role-waiter", permissionId: "p-attend" },
+      ],
+    });
+    expect(creados).toEqual([{ id: "role-waiter", systemKey: "waiter", name: "Server" }]);
+    expect(tx.user.findFirst).not.toHaveBeenCalled();
+  });
+
+  it("sin idioma dado usa el del dueño (el primer usuario del negocio), y sin usuarios, español", async () => {
+    const deDueno = buildTx({ locale: "en" });
+    await ensureTraitRoles(deDueno as never, "tenant-1", "cafe");
+    expect(deDueno.role.create).toHaveBeenCalledWith({
+      data: { tenantId: "tenant-1", systemKey: "waiter", name: "Server" },
+    });
+    expect(deDueno.user.findFirst).toHaveBeenCalledWith({
+      where: { tenantId: "tenant-1" },
+      orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+      select: { locale: true },
+    });
+
+    const sinUsuarios = buildTx({ locale: null });
+    await ensureTraitRoles(sinUsuarios as never, "tenant-1", "cafe");
+    expect(sinUsuarios.role.create).toHaveBeenCalledWith({
+      data: { tenantId: "tenant-1", systemKey: "waiter", name: "Mesero" },
+    });
+  });
+
+  it("un tipo sin el rasgo no consulta ni escribe nada", async () => {
+    const tx = buildTx();
+
+    expect(await ensureTraitRoles(tx as never, "tenant-1", "pharmacy", "es")).toEqual([]);
+    expect(await ensureTraitRoles(tx as never, "tenant-1", null, "es")).toEqual([]);
+
+    expect(tx.role.findMany).not.toHaveBeenCalled();
+    expect(tx.role.create).not.toHaveBeenCalled();
+  });
+
+  it("si el negocio ya tiene su Mesero (por clave, o un rol llamado «Mesero» o «Server») no crea otro", async () => {
+    const tx = buildTx({ existentes: [{ id: "role-propio" }] });
+
+    expect(await ensureTraitRoles(tx as never, "tenant-1", "restaurant", "es")).toEqual([]);
+
+    expect(tx.role.findMany).toHaveBeenCalledWith({
+      where: {
+        tenantId: "tenant-1",
+        OR: [{ systemKey: "waiter" }, { name: { in: ["Mesero", "Server"] } }],
+      },
+      select: { id: true },
+    });
+    expect(tx.role.create).not.toHaveBeenCalled();
+    expect(tx.rolePermission.createMany).not.toHaveBeenCalled();
   });
 });

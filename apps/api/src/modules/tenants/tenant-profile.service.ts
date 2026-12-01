@@ -17,6 +17,7 @@ import type { AuthUser } from "../auth/types/auth-user";
 import { EntitlementsService } from "../billing/entitlements.service";
 import { PlanRequiredException } from "../billing/plan-required.exception";
 import type { UpdateTenantDto } from "./dto/update-tenant.dto";
+import { ensureTraitRoles } from "./role-catalog";
 import { TaxSettingsService } from "./tax-settings.service";
 import { TENANT_SELECT, type TenantBlock, toTenantBlock } from "./tenant.types";
 
@@ -68,6 +69,17 @@ export class TenantProfileService {
               discountCodeSetAt: new Date(),
             };
     return this.prisma.withTenantContext(actor.tenantId, async (tx) => {
+      // S13: el tipo de antes decide si el negocio GANA el rasgo de venta en
+      // mesa (solo entonces nace el Mesero). Solo se lee si el tipo viene.
+      const tipoAnterior =
+        dto.businessType === undefined
+          ? null
+          : ((
+              await tx.tenant.findUniqueOrThrow({
+                where: { id: actor.tenantId },
+                select: { businessType: true },
+              })
+            ).businessType ?? null);
       const data = {
         ...(await this.conRegistroFiscalValidado(
           tx,
@@ -98,6 +110,31 @@ export class TenantProfileService {
         ip: meta.ip,
         userAgent: meta.userAgent,
       });
+
+      // F10-TIPS-REG (S13): un tipo que atiende en mesa trae el rol «Mesero»,
+      // si el negocio todavía no lo tiene (misma función que el alta). Va en
+      // la MISMA transacción que el cambio. Nunca se borra: cambiar a otro
+      // tipo deja el rol como está, que el negocio puede haber asignado.
+      if (dto.businessType != null) {
+        for (const rol of await ensureTraitRoles(
+          tx,
+          actor.tenantId,
+          dto.businessType,
+          undefined,
+          tipoAnterior,
+        )) {
+          await this.auditService.record(tx, {
+            tenantId: actor.tenantId,
+            userId: actor.userId,
+            action: "role.waiter_provisioned",
+            resourceType: "role",
+            resourceId: rol.id,
+            after: { name: rol.name, systemKey: rol.systemKey },
+            ip: meta.ip,
+            userAgent: meta.userAgent,
+          });
+        }
+      }
 
       return toTenantBlock(updated);
     });

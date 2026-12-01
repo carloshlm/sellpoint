@@ -14,14 +14,25 @@ function buildTx() {
     // F3-HOME-03: provision asigna el almacén inicial al owner.
     update: jest.fn().mockResolvedValue({ id: "user-1" }),
   };
+  const catalogoDePermisos = [
+    { id: "perm-users-read", code: "users:read" },
+    { id: "perm-users-manage", code: "users:manage" },
+    { id: "perm-pos-sell", code: "pos:sell" },
+    { id: "perm-resto-read", code: "restaurant:read" },
+    { id: "perm-resto-attend", code: "restaurant:attend" },
+  ];
   const permission = {
-    findMany: jest.fn().mockResolvedValue([
-      { id: "perm-users-read", code: "users:read" },
-      { id: "perm-users-manage", code: "users:manage" },
-      { id: "perm-pos-sell", code: "pos:sell" },
-    ]),
+    // Respeta el filtro `where.code.in` como lo haría la base.
+    findMany: jest.fn(({ where }: { where?: { code?: { in: string[] } } } = {}) =>
+      Promise.resolve(
+        where?.code
+          ? catalogoDePermisos.filter((p) => where.code?.in.includes(p.code))
+          : catalogoDePermisos,
+      ),
+    ),
   };
   const role = {
+    findMany: jest.fn().mockResolvedValue([]),
     create: jest.fn(({ data }: { data: { name: string; systemKey: string } }) => {
       roleCounter += 1;
       const id = `role-${roleCounter}`;
@@ -172,6 +183,62 @@ describe("TenantsService.provision (f1-auth design §4)", () => {
     ]);
   });
 
+  /**
+   * F10-TIPS-REG (S13): el Mesero nace solo si el tipo del alta atiende en
+   * mesa (rasgo `tableService`), con el nombre en el idioma del dueño.
+   */
+  it("un alta de tipo restaurante crea además el rol Mesero, con la clave waiter y solo sus dos permisos", async () => {
+    const { service, tx } = buildService();
+
+    await service.provision({ ...baseInput, businessType: "restaurant" });
+
+    expect(tx.tenant.create).toHaveBeenCalledWith({
+      data: { name: "Acme", currency: "MXN", businessType: "restaurant" },
+    });
+    const creados = tx.role.create.mock.calls.map((call) => call[0].data);
+    expect(creados.map((r) => [r.systemKey, r.name])).toEqual([
+      ["admin", "Administrador"],
+      ["manager", "Encargado"],
+      ["seller", "Cajero"],
+      ["viewer", "Consulta"],
+      ["waiter", "Mesero"],
+    ]);
+    const mesero = tx.rolePermission.createMany.mock.calls.find((call) =>
+      call[0].data.some((d: { roleId: string }) => d.roleId === tx.roleIdByKey.get("waiter")),
+    );
+    expect(mesero?.[0].data.map((d: { permissionId: string }) => d.permissionId).sort()).toEqual([
+      "perm-resto-attend",
+      "perm-resto-read",
+    ]);
+  });
+
+  it("una cafetería en inglés lo crea como «Server»", async () => {
+    const { service, tx } = buildService();
+
+    await service.provision({ ...baseInput, locale: "en", businessType: "cafe" });
+
+    const creados = tx.role.create.mock.calls.map((call) => call[0].data);
+    expect(creados.at(-1)).toEqual({ tenantId: "tenant-1", systemKey: "waiter", name: "Server" });
+  });
+
+  it("un alta sin tipo, o de farmacia, no crea el Mesero (y el dueño sigue siendo admin)", async () => {
+    for (const businessType of [undefined, "pharmacy"]) {
+      const { service, tx } = buildService();
+
+      await service.provision({ ...baseInput, businessType });
+
+      expect(tx.role.create.mock.calls.map((call) => call[0].data.systemKey)).toEqual([
+        "admin",
+        "manager",
+        "seller",
+        "viewer",
+      ]);
+      expect(tx.userRole.create).toHaveBeenCalledWith({
+        data: { userId: "user-1", roleId: tx.roleIdByKey.get("admin") },
+      });
+    }
+  });
+
   it("el rol de clave admin recibe TODOS los permisos del catálogo existente", async () => {
     const { service, tx } = buildService();
 
@@ -181,7 +248,7 @@ describe("TenantsService.provision (f1-auth design §4)", () => {
     const adminCall = tx.rolePermission.createMany.mock.calls.find((call) =>
       call[0].data.some((d: { roleId: string }) => d.roleId === adminRoleId),
     );
-    expect(adminCall?.[0].data).toHaveLength(3);
+    expect(adminCall?.[0].data).toHaveLength(5);
   });
 
   // F2-CAT-01: el Catálogo de Productos es OBLIGATORIO y del sistema. Nace con
