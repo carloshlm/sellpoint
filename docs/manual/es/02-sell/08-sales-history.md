@@ -19,6 +19,10 @@ qué se cobró.
 | **Canal** | Solo si el negocio usa canales de venta (capítulo 12): por dónde llegó la venta y, si es de una aplicación, su número de pedido, como **Rappi · RP-4821**. Un guion si la venta no tiene canal. |
 | **Estado** | **Cobrada**, en verde, o **Cancelada**, en rojo. |
 
+Si la venta llevó propina (capítulo 6), debajo de su total dice en chico, por
+ejemplo, **+ propina $17.85**. La propina va aparte: no se suma al total de la
+venta.
+
 ## Buscar una venta
 
 Arriba de la tabla tienes estos filtros, que se pueden combinar:

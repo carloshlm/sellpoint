@@ -148,8 +148,8 @@
       "monthlySalesGoalHint": "El número contra el que el panel mide tu avance del mes. Déjala vacía si no quieres perseguir una meta.",
       "posShowsStock": "Mostrar existencias en el punto de venta",
       "posShowsStockHint": "Con esto apagado, el vendedor no ve cuánto hay: ni «N disponibles» al buscar, ni el aviso de «más de lo que hay» en el carrito. La regla para cobrar sin existencias no cambia.",
-      "showsTipCalculator": "Calculadora de propina en el cobro",
-      "showsTipCalculatorHint": "Al cobrar, calcula el cambio cuando la propina se da en efectivo. La propina no se registra: el ticket y el corte no cambian.",
+      "showsTipCalculator": "Propinas en el cobro",
+      "showsTipCalculatorHint": "En el cobro se registra la propina y cómo se dio. Sale en el ticket y en el cierre de turno; no cuenta como venta, no lleva impuestos y no cambia la utilidad ni el efectivo esperado.",
       "usesPurchaseOrdersLocked": "Las órdenes de compra son de un plan superior."
     },
     "discounts": {

@@ -65,6 +65,7 @@ const ARQUEO: posApi.SessionArqueo = {
   cashExpenses: { total: "90", count: 1, items: [] },
   openingCash: "500",
   expectedCash: "840.50",
+  tips: [],
 };
 
 const movimiento = (extra: Partial<posApi.CashMovement> = {}): posApi.CashMovement => ({

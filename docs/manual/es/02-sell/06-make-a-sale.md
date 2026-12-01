@@ -179,35 +179,40 @@ aplicación de reparto:
 
 ![El cobro de un pedido de Rappi, con su número de pedido](screen:sale-checkout-channel)
 
-## La propina en efectivo
+## La propina
 
-Si encendiste **Calculadora de propina en el cobro** en **Mi perfil**
-(capítulo 12), el cobro te ayuda a saber cuánto cambio dar cuando el cliente
-deja propina en efectivo. Es solo una cuenta: la propina no se registra, así
-que la venta se cobra igual que sin propina y el ticket, el corte de caja y la
-utilidad no cambian.
+Si encendiste **Propinas en el cobro** en **Mi perfil** (capítulo 12), el
+cobro registra la propina que deja el cliente y cómo la dio. La propina no es
+una venta: no lleva impuestos y no cambia el total de la cuenta, la utilidad
+ni el efectivo esperado. Sale en el ticket (capítulo 7), en el historial
+(capítulo 8) y en el cierre de turno (capítulo 5).
 
-- **Si la cuenta se paga en efectivo**, debajo del cambio aparece **Propina en
-  efectivo · solo para calcular el cambio**, con **Sin propina**, **10 %**,
-  **15 %**, **20 %** y **Otra**. Siempre empieza en **Sin propina**. Elige un
-  porcentaje del total, u **Otra** para escribir el importe en **Importe de la
-  propina**; SellPointy te dice qué porcentaje es. Con lo que escribiste en
-  **Con cuánto paga**, aparece en grande el **Cambio con propina**. Si el
-  dinero alcanza para la cuenta pero no para la propina, dice cuánto falta, y
-  aun así puedes cobrar.
-- **Si la cuenta se paga con tarjeta o transferencia**, la propina se pone en
-  la terminal y aquí no aparece nada. Si el cliente prefiere dar la propina en
-  efectivo, marca **La propina la da en efectivo**: elige la propina igual y,
-  si te da un billete, escríbelo en **Con cuánto paga la propina** para ver el
-  **Cambio de la propina**.
-- Si cambias de **Efectivo** a **Tarjeta**, la propina que elegiste se borra.
-- En Canadá y Estados Unidos los porcentajes son **15 %**, **18 %** y
-  **20 %**.
+Debajo del cobro aparece **Propina**, con **Sin propina**, **10 %**, **15 %**,
+**20 %** y **Otra**. Siempre empieza en **Sin propina**. Elige un porcentaje del
+total, u **Otra** para escribir el importe en **Importe de la propina**;
+SellPointy te dice qué porcentaje es. En Canadá y Estados Unidos los
+porcentajes son **15 %**, **18 %** y **20 %**.
 
-**Aparta la propina del cajón.** Al cerrar el turno (capítulo 5), la caja
-solo espera el total de cada venta: si la propina se queda en el cajón, sale
-un sobrante. El ticket dice el **Cambio** completo, que es lo que el negocio le
-debía al cliente; de ahí, el cliente dejó la propina.
+- **Si la cuenta se paga en efectivo**, la propina también es en efectivo. Con
+  lo que escribiste en **Con cuánto paga**, aparece en grande el **Cambio con
+  propina**. Si el dinero alcanza para la cuenta pero no para la propina, dice
+  **Faltan … para la propina** y **Cobrar** se deshabilita hasta que lo
+  recibido cubra las dos.
+- **Si la cuenta se paga con tarjeta o transferencia**, al elegir una propina
+  aparece **¿Cómo la da?**, con **Con tarjeta** (o **Con transferencia**), que
+  viene elegida, y **En efectivo**. Con el mismo método de la cuenta, el cobro
+  dice **Total en la terminal** (o **Total de la transferencia**): la cuenta más
+  la propina, que es lo que debes cobrar en la terminal. Si el cliente da la
+  propina en efectivo y te paga con un billete, escríbelo en **Con cuánto paga
+  la propina** para ver el **Cambio de la propina**; esa cifra es solo para tu
+  cuenta y no se guarda.
+- Si cambias de método de pago, la propina que elegiste se borra.
+
+**Aparta la propina del cajón.** Cuando la propina es en efectivo, SellPointy te
+lo recuerda: **La propina no entra al cajón: entrégala aparte.** El efectivo
+esperado de tu turno (capítulo 5) solo cuenta el total de cada venta, así que
+una propina que se queda en el cajón sale como sobrante al cerrar. Con la cuenta
+en efectivo, el **Cambio** del ticket ya descuenta la propina.
 
 ## Descuentos
 

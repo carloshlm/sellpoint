@@ -8,30 +8,41 @@ import {
   tipPercentLabel,
   tipPercentsFor,
 } from "@sellpoint/shared";
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { MoneyField } from "@/components/form/money-field";
 import { Button } from "@/components/ui/button";
-import { Checkbox } from "@/components/ui/checkbox";
-import { Label } from "@/components/ui/label";
 import { moneyInputError } from "@/lib/money";
 
 /**
- * F10-TIPCALC (Carlos, 2026-12-01) — la calculadora de propina del cobro.
+ * F10-TIPS-REG — la propina del cobro. Antes (F10-TIPCALC) era solo una
+ * calculadora de cambio; ahora la propina se registra: el panel la recibe por
+ * `onChange` y viaja en el cobro como `tip: { amount, method }`.
  *
- * «el sistema no debería registrar propinas […] sólo para que sepa cuanto debe
- * dar de cambio pero sólo debería ser informativo». Por eso nada de lo que se
- * elige aquí sale de la pantalla: el cobro que viaja al API, el ticket y el
- * corte son los mismos con y sin propina.
- *
- * Solo aparece cuando la propina se da en EFECTIVO:
- * - la cuenta en efectivo: sale directo, porque de ella depende el cambio;
- * - la cuenta con tarjeta o transferencia: solo si se marca «La propina la da
- *   en efectivo». Sin marcar, la propina va en la terminal y aquí no hay nada.
+ * - Cuenta en efectivo: la propina se da en efectivo (`method: "cash"`) y de
+ *   lo recibido se paga primero la cuenta y luego la propina.
+ * - Tarjeta o transferencia: botones directo; con propina se pregunta «¿Cómo
+ *   la da?» (por omisión con el mismo método de la cuenta, o en efectivo). En
+ *   el mismo método se muestra el total que cobra la terminal.
+ * - «Con cuánto paga la propina» es opcional y NO viaja: solo calcula el cambio.
  *
  * El panel la monta con `key={method}`: cambiar el método de pago borra la
- * propina elegida y desmarca la casilla.
+ * propina elegida.
  */
+
+export interface TipChoice {
+  /** Centavos enteros, siempre > 0. */
+  cents: number;
+  method: PaymentMethod;
+}
+
+/**
+ * Lo que la calculadora le avisa al cobro: la propina elegida, `null` sin
+ * propina, o `"invalid"` mientras el importe de «Otra» está mal escrito (el
+ * cobro se bloquea, como con un descuento mal escrito: la propina tecleada no
+ * se pierde en silencio).
+ */
+export type TipState = TipChoice | null | "invalid";
 
 type Eleccion = { kind: "none" } | { kind: "percent"; percent: number } | { kind: "other" };
 
@@ -44,6 +55,8 @@ interface TipCalculatorProps {
   country: string | null;
   currency: Currency;
   locale: Locale;
+  /** La propina elegida (null sin propina); se avisa en cada cambio. */
+  onChange: (tip: TipState) => void;
 }
 
 /** Centavos de un importe tecleado; null si está vacío o mal escrito. */
@@ -60,9 +73,10 @@ export function TipCalculator({
   country,
   currency,
   locale,
+  onChange,
 }: TipCalculatorProps) {
   const { t } = useTranslation();
-  const [propinaEnEfectivo, setPropinaEnEfectivo] = useState(false);
+  const [enEfectivo, setEnEfectivo] = useState(false);
   const [eleccion, setEleccion] = useState<Eleccion>({ kind: "none" });
   const [otra, setOtra] = useState("");
   const [pagaPropina, setPagaPropina] = useState("");
@@ -77,6 +91,19 @@ export function TipCalculator({
       : eleccion.kind === "other"
         ? (centavos(otra) ?? 0)
         : 0;
+  // Cómo se da: con la cuenta en efectivo, siempre en efectivo; con tarjeta o
+  // transferencia, por omisión con el mismo método.
+  const propinaEnEfectivo = cuentaEnEfectivo || enEfectivo;
+  const metodoPropina: PaymentMethod = propinaEnEfectivo ? "cash" : method;
+  useEffect(() => {
+    onChange(
+      errorOtra !== null
+        ? "invalid"
+        : propinaCents > 0
+          ? { cents: propinaCents, method: metodoPropina }
+          : null,
+    );
+  }, [errorOtra, propinaCents, metodoPropina, onChange]);
   const porcentaje =
     eleccion.kind === "percent"
       ? String(eleccion.percent)
@@ -90,7 +117,10 @@ export function TipCalculator({
   const pagado = cuentaEnEfectivo ? receivedCents : centavos(pagaPropina);
   const contra = cuentaEnEfectivo ? totalCents + propinaCents : propinaCents;
   const restante =
-    propinaCents > 0 && pagado !== null && (!cuentaEnEfectivo || pagado >= totalCents)
+    propinaCents > 0 &&
+    propinaEnEfectivo &&
+    pagado !== null &&
+    (!cuentaEnEfectivo || pagado >= totalCents)
       ? pagado - contra
       : null;
 
@@ -143,6 +173,25 @@ export function TipCalculator({
         </p>
       )}
       {propinaCents > 0 && !cuentaEnEfectivo && (
+        <fieldset aria-label={t("pos.tip.howGiven")} className="flex flex-col gap-2">
+          <legend className="mb-1 text-sm">{t("pos.tip.howGiven")}</legend>
+          <div className="flex gap-2">
+            <Opcion activa={!enEfectivo} onClick={() => setEnEfectivo(false)}>
+              {method === "card" ? t("pos.tip.byCard") : t("pos.tip.byTransfer")}
+            </Opcion>
+            <Opcion activa={enEfectivo} onClick={() => setEnEfectivo(true)}>
+              {t("pos.tip.inCash")}
+            </Opcion>
+          </div>
+        </fieldset>
+      )}
+      {propinaCents > 0 && !cuentaEnEfectivo && !enEfectivo && (
+        <p className="flex justify-between font-semibold text-xl" data-testid="tip-terminal-total">
+          <span>{method === "card" ? t("pos.tip.terminalTotal") : t("pos.tip.transferTotal")}</span>
+          <span className="tabular-nums">{dinero(totalCents + propinaCents)}</span>
+        </p>
+      )}
+      {propinaCents > 0 && propinaEnEfectivo && !cuentaEnEfectivo && (
         <MoneyField
           label={t("pos.tip.tipReceived")}
           value={pagaPropina}
@@ -161,7 +210,7 @@ export function TipCalculator({
           {t("pos.tip.short", { amount: dinero(-restante) })}
         </p>
       )}
-      {propinaCents > 0 && (
+      {propinaCents > 0 && propinaEnEfectivo && (
         // Si la propina se queda en el cajón, el corte marca un sobrante: el
         // esperado solo cuenta la venta.
         <p className="rounded-md bg-muted px-3 py-2 text-sm" data-testid="tip-note">
@@ -173,33 +222,12 @@ export function TipCalculator({
     </>
   );
 
-  if (cuentaEnEfectivo) {
-    return (
-      <fieldset className="flex flex-col gap-2" data-testid="tip-calculator">
-        <legend className="mb-2 font-medium text-sm">{t("pos.tip.title")}</legend>
-        {opciones}
-        {cuentas}
-      </fieldset>
-    );
-  }
-
   return (
-    <div className="flex flex-col gap-2" data-testid="tip-calculator">
-      <div className="flex items-center gap-2">
-        <Checkbox
-          id="tip-paid-in-cash"
-          checked={propinaEnEfectivo}
-          onCheckedChange={(checked) => setPropinaEnEfectivo(checked === true)}
-        />
-        <Label htmlFor="tip-paid-in-cash">{t("pos.tip.paidInCash")}</Label>
-      </div>
-      {propinaEnEfectivo && (
-        <>
-          {opciones}
-          {cuentas}
-        </>
-      )}
-    </div>
+    <fieldset className="flex flex-col gap-2" data-testid="tip-calculator">
+      <legend className="mb-2 font-medium text-sm">{t("pos.tip.title")}</legend>
+      {opciones}
+      {cuentas}
+    </fieldset>
   );
 }
 

@@ -14,7 +14,7 @@ import { useTranslation } from "react-i18next";
 import { MoneyField } from "@/components/form/money-field";
 import { SelectField } from "@/components/form/select-field";
 import { TextField } from "@/components/form/text-field";
-import { TipCalculator } from "@/components/pos/tip-calculator";
+import { TipCalculator, type TipState } from "@/components/pos/tip-calculator";
 import { Button } from "@/components/ui/button";
 import type { ApiError } from "@/lib/api";
 import { moneyInputError } from "@/lib/money";
@@ -92,6 +92,11 @@ export function CheckoutPanel({ onDone, onCancel }: CheckoutPanelProps) {
   const marcarCulpable = useCartStore((s) => s.setErrorSku);
 
   const [method, setMethod] = useState<PaymentMethod>("cash");
+  // F10-TIPS-REG: la propina elegida en la calculadora (null = sin propina).
+  const [propina, setPropina] = useState<TipState>(null);
+  const tipEfectiva = conCalculadora && propina !== "invalid" ? propina : null;
+  // Un importe mal escrito en «Otra» bloquea «Cobrar» hasta corregirlo.
+  const propinaInvalida = conCalculadora && propina === "invalid";
 
   // ── F10-CHANNEL-09: el canal de la venta ──────────────────────────────
   //
@@ -198,6 +203,12 @@ export function CheckoutPanel({ onDone, onCancel }: CheckoutPanelProps) {
   // importe mal tecleado tampoco cubre nada.
   const faltaEfectivo =
     method === "cash" && (errorRecibido !== null || recibidoNum + 0.0001 < total);
+  // Cuenta y propina en efectivo: lo recibido tiene que cubrir las dos (el API
+  // lo rechaza si no). El «Faltan … para la propina» lo dice la calculadora.
+  const faltaPropina =
+    method === "cash" &&
+    tipEfectiva?.method === "cash" &&
+    recibidoNum + 0.0001 < total + tipEfectiva.cents / 100;
 
   const ejecutar = () => {
     setError(null);
@@ -212,6 +223,11 @@ export function CheckoutPanel({ onDone, onCancel }: CheckoutPanelProps) {
           // nada que contar. El cambio no se manda: lo deriva el API.
           ...(method === "cash" &&
             parseMoneyInput(recibido) !== null && { cashReceived: recibidoNum }),
+          // F10-TIPS-REG: la propina solo viaja cuando la hay. Sin propina, el
+          // cobro es idéntico al de antes. «Con cuánto paga la propina» no viaja.
+          ...(tipEfectiva !== null && {
+            tip: { amount: tipEfectiva.cents / 100, method: tipEfectiva.method },
+          }),
           lines: aLineasDeVenta(lines),
           ...(quoteId !== null && { quoteId }),
           // F10-CHANNEL-09: el canal solo viaja si el negocio tiene canales y
@@ -454,8 +470,8 @@ export function CheckoutPanel({ onDone, onCancel }: CheckoutPanelProps) {
         </div>
       )}
 
-      {/* F10-TIPCALC: informativa. Nada de lo que se elige aquí viaja en el
-          cobro. `key={method}`: cambiar el método de pago la vuelve a empezar. */}
+      {/* F10-TIPS-REG: la propina viaja en el cobro. `key={method}`: cambiar el
+          método de pago la vuelve a empezar (la borra). */}
       {conCalculadora && (
         <TipCalculator
           key={method}
@@ -469,6 +485,7 @@ export function CheckoutPanel({ onDone, onCancel }: CheckoutPanelProps) {
           country={country}
           currency={currency}
           locale={locale}
+          onChange={setPropina}
         />
       )}
 
@@ -488,7 +505,14 @@ export function CheckoutPanel({ onDone, onCancel }: CheckoutPanelProps) {
           // única: la que de verdad impide el doble cobro es la clave de
           // idempotencia, porque un botón deshabilitado no sobrevive a un
           // recargar-y-reintentar.
-          disabled={cobrar.isPending || lines.length === 0 || faltaEfectivo || bloqueaDescuento}
+          disabled={
+            cobrar.isPending ||
+            lines.length === 0 ||
+            faltaEfectivo ||
+            faltaPropina ||
+            propinaInvalida ||
+            bloqueaDescuento
+          }
           onClick={ejecutar}
         >
           {cobrar.isPending ? t("common.form.submitting") : t("pos.checkout.charge")}

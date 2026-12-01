@@ -127,32 +127,32 @@ describe("Datos del negocio en Mi perfil (2026-08-25)", () => {
       expect(screen.getByLabelText(/Teléfono móvil/)).toHaveValue("5551234567");
     });
 
-    it("los interruptores van en este orden: vender sin existencias, mostrar existencias, calculadora de propina, ubicaciones", () => {
+    it("los interruptores van en este orden: vender sin existencias, mostrar existencias, propinas en el cobro, ubicaciones", () => {
       renderCard(demoUser(["tenants:manage"]));
       expect(screen.getAllByRole("checkbox").map((c) => c.getAttribute("aria-label"))).toEqual([
         "Vender sin existencias",
         "Mostrar existencias en el punto de venta",
-        "Calculadora de propina en el cobro",
+        "Propinas en el cobro",
         "Usar ubicaciones de sucursal",
       ]);
     });
 
     /**
-     * F10-TIPCALC (Carlos, 2026-12-01): la propina no se registra; el ajuste
-     * solo enciende la calculadora del cobro. Nace apagado, como el de
-     * órdenes de compra: una farmacia nunca ve propinas.
+     * F10-TIPS-REG: la propina se registra en el cobro y sale en el ticket y en
+     * el cierre. Nace apagado, como el de órdenes de compra: una farmacia nunca
+     * ve propinas.
      */
-    it("«Calculadora de propina en el cobro» nace apagada y se enciende al vuelo con showsTipCalculator:true", async () => {
+    it("«Propinas en el cobro» nace apagado y se enciende al vuelo con showsTipCalculator:true", async () => {
       const user = userEvent.setup();
       const actor = demoUser(["tenants:manage"]);
       mockedUpdate.mockResolvedValue({ ...actor.tenant, showsTipCalculator: true });
       renderCard(actor);
 
-      const casilla = screen.getByRole("checkbox", { name: "Calculadora de propina en el cobro" });
+      const casilla = screen.getByRole("checkbox", { name: "Propinas en el cobro" });
       expect(casilla).not.toBeChecked();
       expect(
         screen.getByText(
-          "Al cobrar, calcula el cambio cuando la propina se da en efectivo. La propina no se registra: el ticket y el corte no cambian.",
+          "En el cobro se registra la propina y cómo se dio. Sale en el ticket y en el cierre de turno; no cuenta como venta, no lleva impuestos y no cambia la utilidad ni el efectivo esperado.",
         ),
       ).toBeInTheDocument();
       await user.click(casilla);

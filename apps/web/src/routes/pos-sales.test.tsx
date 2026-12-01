@@ -53,6 +53,8 @@ const venta = (overrides: Partial<posApi.SaleRow> = {}): posApi.SaleRow => ({
   status: "completed",
   paymentMethod: "cash",
   cashReceived: null,
+  tipAmount: null,
+  tipMethod: null,
   subtotal: "100.00",
   discount: "0.00",
   total: "100.00",
@@ -614,5 +616,29 @@ describe("Historial de ventas: el canal (F10-CHANNEL-10)", () => {
         expect.objectContaining({ channelId: "none" }),
       ),
     );
+  });
+});
+
+describe("Historial de ventas: la propina (F10-TIPS-REG)", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mocked.getSession.mockResolvedValue({ session: null });
+    mocked.listSaleChannels.mockResolvedValue([]);
+  });
+
+  it("una venta con propina dice «+ propina $17.85» bajo su total; la que no la tiene, nada", async () => {
+    mocked.listSales.mockResolvedValue(
+      pagina([
+        venta({ tipAmount: "17.85", tipMethod: "card" }),
+        venta({ id: "sale-2", folio: "VTA-000002" }),
+      ]),
+    );
+    await renderRuta("/pos/sales", ["pos:view"]);
+
+    const conPropina = await screen.findByRole("row", { name: /VTA-000001/ });
+    expect(within(conPropina).getByTestId("sale-tip")).toHaveTextContent("+ propina $17.85");
+    const sinPropina = screen.getByRole("row", { name: /VTA-000002/ });
+    expect(within(sinPropina).queryByTestId("sale-tip")).toBeNull();
+    expect(sinPropina).not.toHaveTextContent("propina");
   });
 });

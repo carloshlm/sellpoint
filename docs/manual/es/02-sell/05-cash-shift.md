@@ -172,6 +172,12 @@ no se puede tocar.
 
 Las entradas y los retiros anulados no cuentan.
 
+Si en tu turno se registraron propinas (capítulo 6), la pantalla agrega un
+bloque, **Propinas del turno**, con un renglón por cómo se dieron (**Efectivo**,
+**Tarjeta**, **Transferencia**), cuántas fueron y su importe. Debajo dice: «No
+cuentan en el efectivo esperado: se reparten aparte.». Sin propinas, el bloque
+no aparece. El mismo bloque sale en el PDF del turno.
+
 En la tienda de ejemplo, Luis abrió con $500.00 de fondo, cobró $430.50 en
 efectivo y del cajón salieron $90.00: el efectivo esperado es $840.50. Contó
 $820.50, así que la diferencia es -$20.00. Si a media mañana hubiera llevado

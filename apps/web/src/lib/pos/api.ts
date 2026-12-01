@@ -120,6 +120,8 @@ export interface SessionArqueo {
    */
   cashIn?: string;
   cashOut?: string;
+  /** F10-TIPS-REG — las propinas del turno por cómo se dieron; vacío sin propinas. */
+  tips: { method: PaymentMethod; amount: string; count: number }[];
 }
 
 export async function getSessionTotals(): Promise<SessionArqueo> {
@@ -385,6 +387,9 @@ export interface Sale {
    * transferencia y las ventas anteriores al cambio (2026-09-24).
    */
   cashReceived: string | null;
+  /** F10-TIPS-REG — la propina y cómo se dio; ambos `null` sin propina. */
+  tipAmount: string | null;
+  tipMethod: PaymentMethod | null;
   subtotal: string;
   discount: string;
   total: string;
@@ -413,6 +418,8 @@ export interface CreateSaleInput {
    * rechaza que sea menos que el total y deriva el cambio para el ticket.
    */
   cashReceived?: number;
+  /** F10-TIPS-REG — solo con propina: importe y cómo se da (efectivo o el método de la venta). */
+  tip?: { amount: number; method: PaymentMethod };
   lines: {
     productId?: string;
     serviceId?: string;

@@ -43,6 +43,14 @@ imprime. Arriba queda el aviso verde **Venta VTA-000483 cobrada.** con el botón
    vistazo, y cómo pagó el cliente. Si pagó en efectivo, también con cuánto
    (**Recibido**) y su **Cambio**: en la venta VTA-000482 el total fue $243.50,
    el cliente pagó con $300.00 y se llevó $56.50 de cambio.
+
+   Si la venta tuvo propina (capítulo 6), el bloque de cobro la agrega con su
+   porcentaje, por ejemplo **Propina 15 %**. En efectivo, el **Cambio** ya la
+   descuenta: lo recibido menos la cuenta y la propina. Con tarjeta o
+   transferencia dice **Total en la terminal** o **Total transferido**, que es
+   la cuenta más la propina. Si la cuenta fue con tarjeta o transferencia y la
+   propina en efectivo, solo dice **(en efectivo)**. Sin propina, el ticket no
+   cambia.
 6. El mensaje del pie y un **código de barras** con su número: al escanearlo en
    el historial aparece la venta (capítulo 8).
 
@@ -73,6 +81,6 @@ Si el cliente perdió su ticket o se atascó el papel:
 ![La venta encontrada con el código de su ticket](screen:ticket-reprint)
 
 El ticket reimpreso es el mismo papel de la venta, con lo recibido y el cambio
-si se pagó en efectivo. También se reimprime el de una venta cancelada, por si
+si se pagó en efectivo, y con la propina si la hubo. También se reimprime el de una venta cancelada, por si
 el cliente llega a reclamar con él en la mano. El papel de una cotización se
 reimprime desde **Cotización** (capítulo 9).

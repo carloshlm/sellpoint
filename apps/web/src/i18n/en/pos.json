@@ -27,6 +27,10 @@
     "notePlaceholder": "For example: a 20 bill was missing",
     "saleCount": "{{count}} sales",
     "saleCount_one": "{{count}} sale",
+    "tipCount": "{{count}} tips",
+    "tipCount_one": "{{count}} tip",
+    "tipsTitle": "Tips this shift",
+    "tipsNote": "They are not part of the expected cash: they are handed out separately.",
     "cashExpenses": "Cash expenses",
     "expenseCount": "{{count}} expenses",
     "expenseCount_one": "1 expense",
@@ -144,7 +148,7 @@
     "channelRefHint": "The one the app gives you. It prints on the ticket."
   },
   "tip": {
-    "title": "Cash tip · only to work out the change",
+    "title": "Tip",
     "group": "Tip",
     "none": "No tip",
     "percent": "{{percent}}%",
@@ -155,7 +159,12 @@
     "changeWithTip": "Change after tip",
     "short": "{{amount}} short for the tip",
     "drawerNote": "Keep the tip out of the drawer: the cash count expects {{amount}} from this sale.",
-    "paidInCash": "The tip is paid in cash",
+    "howGiven": "How is it given?",
+    "byCard": "By card",
+    "byTransfer": "By transfer",
+    "inCash": "In cash",
+    "terminalTotal": "Total on the terminal",
+    "transferTotal": "Total of the transfer",
     "tipReceived": "Cash given for the tip",
     "tipChange": "Change from the tip",
     "outsideDrawer": "The tip does not go in the drawer: hand it over separately."
@@ -166,6 +175,7 @@
     "charging": "Charging: {{what}}"
   },
   "history": {
+    "tip": "+ tip {{amount}}",
     "all": "All",
     "barcode": "Barcode",
     "cancel": "Cancel",

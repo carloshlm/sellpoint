@@ -194,6 +194,7 @@ describe("El carrito del POS (F4-CART)", () => {
       cashExpenses: { total: "0", count: 0, items: [] },
       openingCash: "0",
       expectedCash: "0",
+      tips: [],
     });
   });
 
@@ -749,6 +750,7 @@ describe("Cobrar (F4-UI-01 / F4-UI-02)", () => {
       cashExpenses: { total: "0", count: 0, items: [] },
       openingCash: "0",
       expectedCash: "0",
+      tips: [],
     });
   });
 
@@ -760,6 +762,8 @@ describe("Cobrar (F4-UI-01 / F4-UI-02)", () => {
     status: "completed",
     paymentMethod: "cash",
     cashReceived: null,
+    tipAmount: null,
+    tipMethod: null,
     subtotal: "25.00",
     discount: "0.00",
     total: "25.00",
@@ -1409,6 +1413,7 @@ describe("el impuesto en el carrito y en el cobro (F4-TAX-17)", () => {
       cashExpenses: { total: "0", count: 0, items: [] },
       openingCash: "0",
       expectedCash: "0",
+      tips: [],
     });
   });
 
@@ -1483,6 +1488,7 @@ describe("lo que no tiene precio lo dice antes de cobrar (F10-NOPRICE-02)", () =
       cashExpenses: { total: "0", count: 0, items: [] },
       openingCash: "0",
       expectedCash: "0",
+      tips: [],
     });
   });
 

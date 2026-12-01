@@ -69,6 +69,8 @@ export function CloseSession({
   // anterior no los manda, y en cero no se pintan: la pantalla queda como hoy.
   const entradas = importeOpcional(data?.cashIn);
   const retiros = importeOpcional(data?.cashOut);
+  // F10-TIPS-REG: las propinas del turno; sin ellas el bloque no se pinta.
+  const propinas = data?.tips ?? [];
   const fondo = Number(data?.openingCash ?? session.openingCash);
   const esperado = Number(data?.expectedCash ?? 0);
   // Lo contado se valida como cualquier importe (Carlos, 2026-11-19): con
@@ -184,6 +186,31 @@ export function CloseSession({
           </span>
         </div>
       </div>
+
+      {/* F10-TIPS-REG: las propinas no son venta ni cuentan en el efectivo
+          esperado: se reparten aparte. Solo si el turno las tuvo. */}
+      {propinas.length > 0 && (
+        <div
+          className="flex flex-col gap-1 rounded-md border border-input p-3 text-sm"
+          data-testid="session-tips"
+        >
+          <h2 className="font-medium">{t("pos.session.tipsTitle")}</h2>
+          {propinas.map((linea) => (
+            <div key={linea.method} className="flex justify-between">
+              <span>
+                {t(`pos.payment.${linea.method}`)}{" "}
+                <span className="text-muted-foreground text-xs">
+                  ({t("pos.session.tipCount", { count: linea.count })})
+                </span>
+              </span>
+              <span data-testid={`tips-${linea.method}`} className="font-medium">
+                {dinero(Number(linea.amount))}
+              </span>
+            </div>
+          ))}
+          <p className="text-muted-foreground text-xs">{t("pos.session.tipsNote")}</p>
+        </div>
+      )}
 
       {/* Un importe como los demás (Carlos, 2026-09-08): la moneda a la vista
           y dos decimales al salir. La DIFERENCIA no espera al blur —se calcula

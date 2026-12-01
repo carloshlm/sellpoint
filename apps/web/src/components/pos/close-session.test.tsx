@@ -69,6 +69,7 @@ describe("el cierre detalla los gastos del cajón", () => {
       },
       openingCash: "0",
       expectedCash: "50",
+      tips: [],
     };
     renderCierre();
 
@@ -116,6 +117,7 @@ describe("el cierre detalla los gastos del cajón", () => {
       },
       openingCash: "0",
       expectedCash: "0",
+      tips: [],
     };
     renderCierre();
 
@@ -135,6 +137,7 @@ describe("el cierre detalla los gastos del cajón", () => {
       cashExpenses: { total: "0", count: 0, items: [] },
       openingCash: "0",
       expectedCash: "0",
+      tips: [],
     };
     renderCierre();
 
@@ -155,6 +158,7 @@ describe("el cierre dice las entradas y los retiros de efectivo", () => {
     cashExpenses: { total: "90", count: 1, items: [] },
     openingCash: "500",
     expectedCash: "840.50",
+    tips: [],
   };
 
   it("con movimientos, los dos renglones van entre las ventas y los gastos", () => {
@@ -228,6 +232,7 @@ describe("lo contado se valida como cualquier importe", () => {
       cashExpenses: { total: "0", count: 0, items: [] },
       openingCash: "1000",
       expectedCash: "1254",
+      tips: [],
     };
   });
 
@@ -265,5 +270,51 @@ describe("lo contado se valida como cualquier importe", () => {
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
     expect(screen.getByTestId("cash-difference")).toHaveTextContent("-$4.00");
     expect(screen.getByRole("button", { name: "Cerrar turno" })).toBeEnabled();
+  });
+});
+
+/**
+ * F10-TIPS-REG — el cierre dice cuánto se dio de propina en el turno, por
+ * cómo se dio, y que no cuenta en el efectivo esperado.
+ */
+describe("el cierre y las propinas del turno (F10-TIPS-REG)", () => {
+  it("con propinas: «Propinas del turno», un renglón por método con su conteo e importe, y la nota", () => {
+    arqueo = {
+      totals: [{ method: "cash", total: "500", count: 3 }],
+      cashExpenses: { total: "0", count: 0, items: [] },
+      openingCash: "0",
+      expectedCash: "500",
+      tips: [
+        { method: "cash", amount: "35.70", count: 2 },
+        { method: "card", amount: "17.85", count: 1 },
+      ],
+    };
+    renderCierre();
+
+    const bloque = screen.getByTestId("session-tips");
+    expect(within(bloque).getByText("Propinas del turno")).toBeInTheDocument();
+    expect(within(bloque).getByTestId("tips-cash")).toHaveTextContent("$35.70");
+    expect(within(bloque).getByTestId("tips-card")).toHaveTextContent("$17.85");
+    expect(bloque).toHaveTextContent("Efectivo (2 propinas)");
+    expect(bloque).toHaveTextContent("Tarjeta (1 propina)");
+    expect(within(bloque).queryByTestId("tips-transfer")).toBeNull();
+    expect(bloque).toHaveTextContent("No cuentan en el efectivo esperado: se reparten aparte.");
+    // El esperado no se mueve con las propinas.
+    expect(screen.getByTestId("expected-cash")).toHaveTextContent("$500.00");
+  });
+
+  it("sin propinas la pantalla no cambia: no hay bloque ni nota", () => {
+    arqueo = {
+      totals: [{ method: "cash", total: "500", count: 3 }],
+      cashExpenses: { total: "0", count: 0, items: [] },
+      openingCash: "0",
+      expectedCash: "500",
+      tips: [],
+    };
+    renderCierre();
+
+    expect(screen.queryByTestId("session-tips")).toBeNull();
+    expect(screen.queryByText("Propinas del turno")).toBeNull();
+    expect(screen.queryByText(/se reparten aparte/)).toBeNull();
   });
 });

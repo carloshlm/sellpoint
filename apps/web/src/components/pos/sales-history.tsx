@@ -272,6 +272,18 @@ function SaleRowView({
         </td>
         <td className="p-2 text-right tabular-nums">
           {formatMoney(Number(venta.total), currency, locale)}
+          {/* F10-TIPS-REG: la propina va aparte del total, en chico. */}
+          {/* `!= null`: un API anterior no manda el campo (undefined) durante un deploy. */}
+          {venta.tipAmount != null && (
+            <span
+              className="block font-normal text-muted-foreground text-xs"
+              data-testid="sale-tip"
+            >
+              {t("pos.history.tip", {
+                amount: formatMoney(Number(venta.tipAmount), currency, locale),
+              })}
+            </span>
+          )}
         </td>
         <td className="p-2">
           {/* El estado SIEMPRE como badge de token — el mismo semáforo de

@@ -27,6 +27,10 @@
     "notePlaceholder": "Por ejemplo: faltó un billete de 20",
     "saleCount": "{{count}} ventas",
     "saleCount_one": "{{count}} venta",
+    "tipCount": "{{count}} propinas",
+    "tipCount_one": "{{count}} propina",
+    "tipsTitle": "Propinas del turno",
+    "tipsNote": "No cuentan en el efectivo esperado: se reparten aparte.",
     "cashExpenses": "Gastos en efectivo",
     "expenseCount": "{{count}} gastos",
     "expenseCount_one": "1 gasto",
@@ -144,7 +148,7 @@
     "channelRefHint": "El que da la aplicación. Sale en el ticket."
   },
   "tip": {
-    "title": "Propina en efectivo · solo para calcular el cambio",
+    "title": "Propina",
     "group": "Propina",
     "none": "Sin propina",
     "percent": "{{percent}} %",
@@ -155,7 +159,12 @@
     "changeWithTip": "Cambio con propina",
     "short": "Faltan {{amount}} para la propina",
     "drawerNote": "Aparta la propina del cajón: el corte cuenta {{amount}} de esta venta.",
-    "paidInCash": "La propina la da en efectivo",
+    "howGiven": "¿Cómo la da?",
+    "byCard": "Con tarjeta",
+    "byTransfer": "Con transferencia",
+    "inCash": "En efectivo",
+    "terminalTotal": "Total en la terminal",
+    "transferTotal": "Total de la transferencia",
     "tipReceived": "Con cuánto paga la propina",
     "tipChange": "Cambio de la propina",
     "outsideDrawer": "La propina no entra al cajón: entrégala aparte."
@@ -166,6 +175,7 @@
     "charging": "Cobrando: {{what}}"
   },
   "history": {
+    "tip": "+ propina {{amount}}",
     "all": "Todas",
     "barcode": "Código de barras",
     "cancel": "Cancelar",

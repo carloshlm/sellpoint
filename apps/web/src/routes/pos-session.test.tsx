@@ -94,6 +94,7 @@ beforeEach(() => {
     cashExpenses: { total: "0", count: 0, items: [] },
     openingCash: "0",
     expectedCash: "0",
+    tips: [],
   });
 });
 
@@ -324,6 +325,7 @@ describe("/pos/close — el arqueo", () => {
       cashExpenses: { total: "0", count: 0, items: [] },
       openingCash: "0",
       expectedCash: "150.00",
+      tips: [],
     });
 
     await renderRuta("/pos/close");
@@ -345,6 +347,7 @@ describe("/pos/close — el arqueo", () => {
       cashExpenses: { total: "0", count: 0, items: [] },
       openingCash: "0",
       expectedCash: "150.00",
+      tips: [],
     });
 
     const user = await renderRuta("/pos/close");
@@ -414,6 +417,7 @@ describe("/pos/close — el arqueo", () => {
       cashExpenses: { total: "200.00", count: 1, items: [] },
       openingCash: "0",
       expectedCash: "300.00",
+      tips: [],
     });
 
     const user = await renderRuta("/pos/close");
@@ -440,6 +444,7 @@ describe("/pos/close — el arqueo", () => {
       cashExpenses: { total: "0", count: 0, items: [] },
       openingCash: "500",
       expectedCash: "650",
+      tips: [],
     });
 
     const user = await renderRuta("/pos/close");
@@ -465,6 +470,7 @@ describe("/pos/close — el arqueo", () => {
       cashExpenses: { total: "0", count: 0, items: [] },
       openingCash: "500",
       expectedCash: "150",
+      tips: [],
       cashIn: "0",
       cashOut: "500",
     });
@@ -485,6 +491,7 @@ describe("/pos/close — el arqueo", () => {
       cashExpenses: { total: "0", count: 0, items: [] },
       openingCash: "0",
       expectedCash: "150.00",
+      tips: [],
     });
 
     await renderRuta("/pos/close");
@@ -506,6 +513,7 @@ describe("/pos/close — el arqueo", () => {
       cashExpenses: { total: "0", count: 0, items: [] },
       openingCash: "0",
       expectedCash: "150.00",
+      tips: [],
     });
 
     const user = await renderRuta("/pos/close");

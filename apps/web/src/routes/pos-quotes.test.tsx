@@ -380,6 +380,7 @@ describe("Cotización (F4-QUOTE-03 / F4-QUOTE-04)", () => {
       cashExpenses: { total: "0", count: 0, items: [] },
       openingCash: "0",
       expectedCash: "0",
+      tips: [],
     });
     mocked.listQuotes.mockResolvedValue({ rows: [], total: 0, page: 1, pageSize: 20 });
     mockedWarehouses.listWarehouses.mockResolvedValue([
@@ -819,6 +820,7 @@ describe("el folio que llega en la dirección (F9-RESTO-26)", () => {
       cashExpenses: { total: "0", count: 0, items: [] },
       openingCash: "0",
       expectedCash: "0",
+      tips: [],
     });
     mockedWarehouses.listWarehouses.mockResolvedValue([
       { id: "w1", name: "Almacén Centro", isActive: true },
@@ -935,6 +937,8 @@ describe("el cobro directo desde un enlace (charge)", () => {
     status: "completed",
     paymentMethod: "card",
     cashReceived: null,
+    tipAmount: null,
+    tipMethod: null,
     subtotal: "30.00",
     discount: "0.00",
     total: "30.00",
@@ -955,6 +959,7 @@ describe("el cobro directo desde un enlace (charge)", () => {
       cashExpenses: { total: "0", count: 0, items: [] },
       openingCash: "0",
       expectedCash: "0",
+      tips: [],
     });
   });
 
@@ -1387,6 +1392,8 @@ describe("la cotización que se cobra tal cual (F9-RESTO-40)", () => {
     status: "completed",
     paymentMethod: "card",
     cashReceived: null,
+    tipAmount: null,
+    tipMethod: null,
     subtotal: "30.00",
     discount: "0.00",
     total: "30.00",
@@ -1408,6 +1415,7 @@ describe("la cotización que se cobra tal cual (F9-RESTO-40)", () => {
       cashExpenses: { total: "0", count: 0, items: [] },
       openingCash: "0",
       expectedCash: "0",
+      tips: [],
     });
   });
 

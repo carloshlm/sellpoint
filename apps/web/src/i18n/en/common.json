@@ -148,8 +148,8 @@
       "monthlySalesGoalHint": "The number your dashboard measures the month against. Leave it empty if you don't want to chase a goal.",
       "posShowsStock": "Show stock in the point of sale",
       "posShowsStockHint": "With this off, the seller does not see how much there is: no “N available” when searching, no “more than in stock” warning in the cart. The rule for selling without stock does not change.",
-      "showsTipCalculator": "Tip calculator at checkout",
-      "showsTipCalculatorHint": "At checkout, works out the change when the tip is paid in cash. The tip is not recorded: the receipt and the cash count do not change.",
+      "showsTipCalculator": "Tips at checkout",
+      "showsTipCalculatorHint": "At checkout, the tip and how it was given are recorded. It shows on the receipt and in the shift close; it is not a sale, carries no tax, and changes neither profit nor expected cash.",
       "usesPurchaseOrdersLocked": "Purchase orders come with a higher plan."
     },
     "discounts": {
