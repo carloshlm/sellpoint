@@ -34,4 +34,28 @@ describe("Argon2Hasher", () => {
     expect(hash).toContain("t=2");
     expect(hash).toContain("p=1");
   });
+
+  /**
+   * F10-TIPS-REG (2026-12-01): argon2 0.45.1 quedó deprecada por su autor
+   * («generates invalid hashes»): escribía los parámetros como `m,p,t` y el
+   * formato PHC pide `m,t,p` (PR #562). El hash y la sal no cambian, así que
+   * las contraseñas guardadas con la 0.45.1 tienen que seguir entrando.
+   */
+  describe("contraseñas guardadas con argon2 0.45.1", () => {
+    const HASH_DE_LA_0_45_1 =
+      "$argon2id$v=19$m=19456,p=1,t=2$H3kSizqg7woU/Ncclz6WfQ$FzRop4wNn0R61hFDlrEhJZtnp8TPc0Tp08bNUgZ8mQ0";
+
+    it("un hash con el orden viejo m,p,t se sigue verificando", async () => {
+      const hasher = new Argon2Hasher();
+
+      await expect(hasher.verify(HASH_DE_LA_0_45_1, "hash-de-la-0.45.1")).resolves.toBe(true);
+      await expect(hasher.verify(HASH_DE_LA_0_45_1, "otra-password")).resolves.toBe(false);
+    });
+
+    it("un hash nuevo escribe los parámetros en el orden PHC m,t,p", async () => {
+      const hash = await new Argon2Hasher().hash("password-de-prueba-123");
+
+      expect(hash).toContain("$m=19456,t=2,p=1$");
+    });
+  });
 });
