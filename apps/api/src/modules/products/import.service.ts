@@ -53,6 +53,7 @@ import {
   lockCatalogCodes,
   takenInSameColumn,
 } from "./catalog-codes";
+import { sellsFromFirstPrice } from "./first-price";
 import { hasValidMoneyScale, MONEY_MAX } from "./money";
 
 /** 5 MB de contenido REAL (ya decodificado, no en base64). */
@@ -792,13 +793,14 @@ export class ImportService {
           // actualiza esa, no se crea otra (misma regla que el form).
           const base = await tx.productPresentation.findFirst({
             where: { productId: item.existingId, isDefaultSale: true },
-            select: { id: true },
+            select: { id: true, price: true, isDefaultSale: true },
           });
           if (base && (item.price !== null || item.cost !== null || item.barcode !== null)) {
             await tx.productPresentation.update({
               where: { id: base.id },
               data: {
                 ...(item.price !== null ? { price: item.price } : {}),
+                ...sellsFromFirstPrice(base, item.price),
                 ...(item.cost !== null ? { cost: item.cost } : {}),
                 ...(item.barcode !== null ? { barcode: item.barcode } : {}),
               },
@@ -828,6 +830,8 @@ export class ImportService {
             productId: product.id,
             name: basePresentationName(item.baseUnit, options.locale),
             factor: 1,
+            // Sin precio, solo para compras (ver `first-price.ts`).
+            isSellable: item.price !== null,
             isDefaultSale: true,
             allowFractionalInput: derivesFractionalInput(item.baseUnit),
             price: item.price,

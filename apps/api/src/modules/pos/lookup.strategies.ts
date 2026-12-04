@@ -160,6 +160,11 @@ export interface LookupContext {
    * el toggle mentiría: escondería lo que la caja sí cobraría.
    */
   allowNegative: boolean;
+  /**
+   * También lo que no tiene precio. Solo lo pide quien NO va a cobrar lo que
+   * encuentra: el médico de un consultorio que receta sin vender medicamentos.
+   */
+  includeUnpriced?: boolean;
 }
 
 export interface LookupStrategy {
@@ -253,6 +258,20 @@ export const SELECT_PRODUCTO = {
     orderBy: { factor: "asc" },
   },
 } as const;
+
+/** Las presentaciones que esta búsqueda puede ofrecer. */
+function offeredPresentations(ctx: Pick<LookupContext, "includeUnpriced">) {
+  return ctx.includeUnpriced === true
+    ? { isActive: true, OR: [{ isSellable: true }, { isDefaultSale: true, price: null }] }
+    : { isActive: true, isSellable: true };
+}
+
+function selectProduct(ctx: Pick<LookupContext, "includeUnpriced">) {
+  return {
+    ...SELECT_PRODUCTO,
+    presentations: { ...SELECT_PRODUCTO.presentations, where: offeredPresentations(ctx) },
+  };
+}
 
 type ProductoCrudo = {
   id: string;
@@ -374,11 +393,10 @@ const barcodeLookup: LookupStrategy = {
       where: {
         tenantId: ctx.tenantId,
         barcode: { in: barcodeSearchForms(ctx.q) },
-        isActive: true,
-        isSellable: true,
+        ...offeredPresentations(ctx),
         product: { isActive: true },
       },
-      select: { id: true, productId: true, product: { select: SELECT_PRODUCTO } },
+      select: { id: true, productId: true, product: { select: selectProduct(ctx) } },
       take: ctx.limit,
     });
     if (presentaciones.length === 0) {
@@ -418,18 +436,17 @@ const skuLookup: LookupStrategy = {
           // `equals` con `insensitive`: el cajero no teclea mayúsculas.
           sku: { equals: codigo, mode: "insensitive" },
         },
-        select: SELECT_PRODUCTO,
+        select: selectProduct(ctx),
         take: ctx.limit,
       }),
       ctx.tx.productPresentation.findMany({
         where: {
           tenantId: ctx.tenantId,
           code: { equals: codigo, mode: "insensitive" },
-          isActive: true,
-          isSellable: true,
+          ...offeredPresentations(ctx),
           product: { isActive: true },
         },
-        select: { id: true, productId: true, product: { select: SELECT_PRODUCTO } },
+        select: { id: true, productId: true, product: { select: selectProduct(ctx) } },
         take: ctx.limit,
       }),
     ]);
@@ -468,7 +485,7 @@ const textSearchLookup: LookupStrategy = {
           { presentations: { some: { code: { contains: aguja, mode: "insensitive" } } } },
         ],
       },
-      select: SELECT_PRODUCTO,
+      select: selectProduct(ctx),
       orderBy: { name: "asc" },
       take: ctx.limit,
     });

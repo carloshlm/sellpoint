@@ -318,6 +318,37 @@ describe("Consultorio Médico — órdenes y caja (F9-CLINIC-20)", () => {
   });
 
   /**
+   * F10-NOPRICE-03: un producto sin precio nace solo para compras. El consultorio
+   * que receta SIN vender medicamentos los sigue encontrando; el que los vende no,
+   * porque la caja no podría cobrarlos.
+   */
+  it("un medicamento sin precio se receta solo si el consultorio no vende medicamentos", async () => {
+    const creado = await post(negocio.token, "/products", {
+      sku: "AMOX-SIN-PRECIO",
+      name: "Amoxicilina sin precio",
+      baseUnit: "unit",
+    }).expect(201);
+    const id = (creado.body as { id: string }).id;
+    await cargarStock(app, negocio.token, negocio.warehouseId, id, 5);
+    const buscar = async () => {
+      const res = await get(negocio.token, "/medical-clinic/stock-search?q=amoxicilina");
+      expect(res.status).toBe(200);
+      return (res.body as { items: { id: string }[] }).items.map((i) => i.id);
+    };
+
+    expect(await buscar()).toEqual([]);
+
+    await put(negocio.token, "/medical-clinic/settings", { sellsMedications: false }).expect(200);
+    expect(await buscar()).toEqual([id]);
+    const receta = await post(negocio.token, `/medical-clinic/records/${recordId}/orders`, {
+      kind: "prescription",
+      lines: [{ productId: id, quantity: 1, dosage: "1 cada 8 h" }],
+    }).expect(201);
+    expect((receta.body as Orden).folio).toMatch(/^ORM-/);
+    await put(negocio.token, "/medical-clinic/settings", { sellsMedications: true }).expect(200);
+  });
+
+  /**
    * F9-CLINIC-31 — del cobro en caja al top del consultorio.
    *
    * Es la prueba de que la VISTA no inventa nada: lo que el cajero cobró es

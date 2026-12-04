@@ -35,7 +35,7 @@ import type { CreateSaleDto, SaleLineDto } from "./dto/create-sale.dto";
 import type { CancelSaleDto, ListSalesQuery } from "./dto/list-sales.dto";
 import { channelBriefOf, channelsById, toSaleChannelBrief } from "./sale-channels.service";
 import { hooksReadItems, runSaleHooks, SaleHooksRegistry } from "./sale-hooks";
-import { assertHasSalePrice } from "./sale-price";
+import { assertHasSalePrice, notSellable } from "./sale-price";
 import { buildSalesWhere } from "./sales-where";
 import { allowNegativeStock } from "./stock-policy";
 import { contextoFiscal, grupoCongelado, grupoDe, snapshotDeTasas } from "./tax-resolver";
@@ -1267,6 +1267,7 @@ export class SalesService {
       const producto = await tx.product.findFirst({
         where: { id: line.productId, tenantId: user.tenantId, isActive: true },
         select: {
+          id: true,
           sku: true,
           name: true,
           isComposite: true,
@@ -1299,10 +1300,7 @@ export class SalesService {
           : (producto.presentations.find((p) => p.isDefaultSale) ?? producto.presentations[0]);
 
       if (presentacion === undefined) {
-        throw new UnprocessableEntityException({
-          message: "pos.presentation_not_sellable",
-          args: { sku: producto.sku, lineIndex: i },
-        });
+        throw await notSellable(tx, producto, line.presentationId, i);
       }
       assertHasSalePrice(producto, presentacion, i);
 

@@ -18,6 +18,7 @@ import {
   takenInSameColumn,
 } from "./catalog-codes";
 import type { QuickAddDto } from "./dto/quick-add.dto";
+import { sellsFromFirstPrice } from "./first-price";
 import { basePresentationName, claveDeConflicto, derivesFractionalInput } from "./products.service";
 
 /** El molde de `ImportRowError`: la línea, su código para buscarla, y la clave i18n. */
@@ -37,6 +38,14 @@ export interface QuickAddReport {
   updated: number;
   /** Códigos que nadie conocía y que este negocio le regaló al catálogo global. */
   contributed: number;
+}
+
+/** La presentación del negocio que ya lleva un código del envío. */
+interface KnownPresentation {
+  presentationId: string;
+  productId: string;
+  price: Prisma.Decimal | null;
+  isDefaultSale: boolean;
 }
 
 /** La unidad base de todo lo que se da de alta acá: piezas. */
@@ -124,7 +133,7 @@ export class QuickAddService {
             if (yaEsta !== undefined) {
               await tx.productPresentation.update({
                 where: { id: yaEsta.presentationId },
-                data: { price: linea.price },
+                data: { price: linea.price, ...sellsFromFirstPrice(yaEsta, linea.price) },
               });
               updated += 1;
             } else {
@@ -212,16 +221,16 @@ export class QuickAddService {
   private async presentacionesPorCodigo(
     tx: Prisma.TransactionClient,
     lineas: { formas: string[] }[],
-  ): Promise<Map<string, { presentationId: string; productId: string }>> {
+  ): Promise<Map<string, KnownPresentation>> {
     const formas = [...new Set(lineas.flatMap((linea) => linea.formas))];
     const filas = await tx.productPresentation.findMany({
       where: { barcode: { in: formas }, isActive: true, product: { isActive: true } },
-      select: { id: true, barcode: true, productId: true },
+      select: { id: true, barcode: true, productId: true, price: true, isDefaultSale: true },
     });
     return new Map(
       filas
         .filter((fila): fila is typeof fila & { barcode: string } => fila.barcode !== null)
-        .map((fila) => [fila.barcode, { presentationId: fila.id, productId: fila.productId }]),
+        .map(({ id, barcode, ...fila }) => [barcode, { presentationId: id, ...fila }]),
     );
   }
 
@@ -238,7 +247,7 @@ export class QuickAddService {
     tx: Prisma.TransactionClient,
     tenantId: string,
     lineas: { numero: number; code: string; formas: string[] }[],
-    existentes: Map<string, { presentationId: string; productId: string }>,
+    existentes: Map<string, KnownPresentation>,
   ): Promise<QuickAddLineError[]> {
     const nuevas = lineas.filter((linea) => !linea.formas.some((forma) => existentes.has(forma)));
     if (nuevas.length === 0) {

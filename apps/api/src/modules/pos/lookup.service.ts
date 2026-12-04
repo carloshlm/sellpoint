@@ -9,7 +9,7 @@ import {
 } from "../inventory/warehouse-scope.helpers";
 import { CashboxService } from "./cashbox.service";
 import type { LookupQuery } from "./dto/lookup.dto";
-import { LOOKUP_STRATEGIES, type LookupItem } from "./lookup.strategies";
+import { LOOKUP_STRATEGIES, type LookupContext, type LookupItem } from "./lookup.strategies";
 import { allowNegativeStock } from "./stock-policy";
 import { hideStock, type PosLookupItem } from "./stock-visibility";
 
@@ -63,7 +63,12 @@ export class LookupService {
       : resultado;
   }
 
-  async search(user: AuthUser, scope: UserScope, query: LookupQuery): Promise<LookupResult> {
+  async search(
+    user: AuthUser,
+    scope: UserScope,
+    query: LookupQuery,
+    options: Pick<LookupContext, "includeUnpriced"> = {},
+  ): Promise<LookupResult> {
     // ── De qué almacén se pregunta ─────────────────────────────────────────
     //
     // El turno manda cuando existe: es el caso de la venta, y su almacén no se
@@ -105,6 +110,7 @@ export class LookupService {
         q: query.q,
         limit: query.limit,
         allowNegative,
+        ...options,
       };
 
       const items: LookupItem[] = [];

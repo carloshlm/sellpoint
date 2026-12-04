@@ -29,7 +29,7 @@ import {
   SELECT_PRODUCTO,
 } from "./lookup.strategies";
 import { channelBriefOf, findAvailableChannel } from "./sale-channels.service";
-import { assertHasSalePrice } from "./sale-price";
+import { assertHasSalePrice, notSellable } from "./sale-price";
 import { allowNegativeStock } from "./stock-policy";
 import { hideStockFromItem } from "./stock-visibility";
 import { contextoFiscal, grupoDe, snapshotDeTasas, taxRatesJson } from "./tax-resolver";
@@ -741,10 +741,7 @@ export class QuotesService {
           ? producto.presentations.find((p) => p.id === line.presentationId)
           : (producto.presentations.find((p) => p.isDefaultSale) ?? producto.presentations[0]);
       if (presentacion === undefined) {
-        throw new UnprocessableEntityException({
-          message: "pos.presentation_not_sellable",
-          args: { sku: producto.sku, lineIndex: i },
-        });
+        throw await notSellable(tx, producto, line.presentationId, i);
       }
       assertHasSalePrice(producto, presentacion, i);
 

@@ -132,7 +132,8 @@ ronda lleva hasta 50 renglones.
 Pedir necesita el permiso **Atender mesas**, y con él basta para buscar en el
 catálogo: el buscador de la cuenta es el mismo de la caja, pero no pide
 **Vender en caja**, así que el **Mesero** también pide. Buscar solo ofrece lo
-que se puede pedir mientras la cuenta está abierta.
+que se puede pedir mientras la cuenta está abierta. Un producto que guardaste sin
+precio, como un insumo, no sale.
 
 ### Corregir y anular un renglón
 

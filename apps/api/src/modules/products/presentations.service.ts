@@ -14,6 +14,7 @@ import { BarcodeContributionService } from "./barcode-contribution.service";
 import { assertBarcodeChange, contributionOf } from "./barcode-rules";
 import { assertCodeFree, lockCatalogCodes } from "./catalog-codes";
 import type { CreatePresentationDto, UpdatePresentationDto } from "./dto/upsert-presentation.dto";
+import { sellsFromFirstPrice } from "./first-price";
 import { derivesFractionalInput } from "./products.service";
 
 /**
@@ -216,6 +217,7 @@ export class PresentationsService {
             ...(input.name !== undefined ? { name: input.name } : {}),
             ...(input.factor !== undefined ? { factor: input.factor } : {}),
             ...(input.isPurchasable !== undefined ? { isPurchasable: input.isPurchasable } : {}),
+            ...sellsFromFirstPrice(current, input.price),
             ...(input.isSellable !== undefined ? { isSellable: input.isSellable } : {}),
             ...(input.isDefaultSale !== undefined ? { isDefaultSale: input.isDefaultSale } : {}),
             ...(input.allowFractionalInput !== undefined

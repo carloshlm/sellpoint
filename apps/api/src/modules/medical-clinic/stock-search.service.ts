@@ -23,21 +23,24 @@ export class StockSearchService {
 
   async search(user: AuthUser, scope: UserScope, query: StockSearchQuery) {
     const warehouseId = await this.almacenDelMedico(user);
-    const resultado = await this.lookup.search(user, scope, {
-      q: query.q,
-      limit: query.limit,
-      warehouseId,
-    });
+    const ajustes = await this.prisma.withTenantContext(user.tenantId, (tx) =>
+      tx.medicalClinicSettings.findUnique({
+        where: { tenantId: user.tenantId },
+        select: { showsStock: true, sellsMedications: true },
+      }),
+    );
+    const resultado = await this.lookup.search(
+      user,
+      scope,
+      { q: query.q, limit: query.limit, warehouseId },
+      // Sin venta de medicamentos la receta no se cobra: uno sin precio también
+      // se receta. Con venta no sale, porque la caja no podría cobrarlo.
+      { includeUnpriced: ajustes?.sellsMedications === false },
+    );
     const productos = resultado.items.filter((i): i is LookupProductItem => i.type === "product");
     // «Mostrar existencias al recetar» (Carlos, 2026-09-05): apagado, el dato
     // no viaja —misma regla que el punto de venta—. Es la configuración del
     // CONSULTORIO, no la del POS: un negocio puede querer una y no la otra.
-    const ajustes = await this.prisma.withTenantContext(user.tenantId, (tx) =>
-      tx.medicalClinicSettings.findUnique({
-        where: { tenantId: user.tenantId },
-        select: { showsStock: true },
-      }),
-    );
     return {
       warehouseId,
       items: ajustes?.showsStock === false ? hideStock(productos) : productos,

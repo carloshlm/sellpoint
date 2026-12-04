@@ -148,6 +148,129 @@ describe("Sin precio no se vende (F10-NOPRICE)", () => {
 
   const messageOf = (res: request.Response) => (res.body as { message: string }).message;
 
+  /**
+   * Carlos (2026-12-04), al ver la flor de jamaica en el buscador de una mesa:
+   * el producto sin precio nace solo para compras. La presentación base nacía
+   * con «Se vende» marcado aunque no tuviera precio, así que los insumos salían
+   * en la caja y en las mesas. Ponerle su primer precio, por el camino que sea,
+   * lo pone a la venta.
+   */
+  describe("el producto sin precio", () => {
+    async function baseOf(token: string, productId: string) {
+      const res = await request(app.getHttpServer())
+        .get(`/products/${productId}/presentations`)
+        .set("Authorization", bearer(token))
+        .expect(200);
+      const [base] = res.body as {
+        id: string;
+        isSellable: boolean;
+        isPurchasable: boolean;
+        price: string | null;
+      }[];
+      if (base === undefined) throw new Error("El producto nació sin presentación base.");
+      return base;
+    }
+
+    const updateProduct = (token: string, productId: string, body: Record<string, unknown>) =>
+      request(app.getHttpServer())
+        .patch(`/products/${productId}`)
+        .set("Authorization", bearer(token))
+        .send(body)
+        .expect(200);
+
+    const importProducts = (token: string, rows: string[]) =>
+      request(app.getHttpServer())
+        .post("/products/import")
+        .set("Authorization", bearer(token))
+        .send({ content: ["sku,nombre,precio", ...rows].join("\n"), dryRun: false });
+
+    /** Lo que sale al buscar en la caja. */
+    async function foundInRegister(token: string, q: string): Promise<string[]> {
+      const res = await request(app.getHttpServer())
+        .get("/pos/lookup")
+        .query({ q })
+        .set("Authorization", bearer(token))
+        .expect(200);
+      return (res.body as { items: { name: string }[] }).items.map((item) => item.name);
+    }
+
+    it("nace solo para compras; con precio, o con un cero escrito, se vende", async () => {
+      const { token } = await registerAndLogin();
+      const flower = await createProduct(token, { name: "Flor de jamaica" });
+      const steak = await createProduct(token, { price: 180 });
+      const sample = await createProduct(token, { name: "Muestra", price: 0 });
+
+      expect(await baseOf(token, flower.id)).toMatchObject({
+        isSellable: false,
+        isPurchasable: true,
+        price: null,
+      });
+      expect(await baseOf(token, steak.id)).toMatchObject({ isSellable: true });
+      expect(await baseOf(token, sample.id)).toMatchObject({ isSellable: true });
+    });
+
+    it("no sale al buscar en la caja hasta que tiene precio", async () => {
+      const { token, tenantId } = await registerAndLogin();
+      const flower = await createProduct(token, { name: "Flor de jamaica" });
+      await stockUp(token, tenantId, flower.id, 10);
+      await openShift(token);
+
+      expect(await foundInRegister(token, "jamaica")).toEqual([]);
+
+      await updateProduct(token, flower.id, { price: 90 });
+
+      expect(await foundInRegister(token, "jamaica")).toEqual(["Flor de jamaica"]);
+    });
+
+    it("su primer precio en la pestaña «Presentaciones» también lo pone a la venta", async () => {
+      const { token } = await registerAndLogin();
+      const flower = await createProduct(token, { name: "Flor de jamaica" });
+      const base = await baseOf(token, flower.id);
+
+      const res = await updatePresentation(token, flower.id, base.id, { price: 90 }).expect(200);
+
+      expect(res.body).toMatchObject({ isSellable: true, price: "90" });
+    });
+
+    it("su primer precio en la Carga rápida también lo pone a la venta", async () => {
+      const { token } = await registerAndLogin();
+      const soda = await createProduct(token, { name: "Refresco", barcode: "7501055300013" });
+
+      await request(app.getHttpServer())
+        .post("/products/quick")
+        .set("Authorization", bearer(token))
+        .send({ lines: [{ code: "7501055300013", name: "Refresco", price: 20 }] })
+        .expect(200);
+
+      expect(await baseOf(token, soda.id)).toMatchObject({ isSellable: true, price: "20" });
+    });
+
+    it("la planilla sigue la misma regla, al crear y al ponerle precio después", async () => {
+      const { token, tenantId } = await registerAndLogin();
+      const sku = `P-${randomUUID().slice(0, 8).toUpperCase()}`;
+      await importProducts(token, [`${sku},Flor de jamaica,`]).expect(200);
+      const { id } = await prisma.withTenantContext(tenantId, (tx) =>
+        tx.product.findFirstOrThrow({ where: { sku }, select: { id: true } }),
+      );
+      expect(await baseOf(token, id)).toMatchObject({ isSellable: false, price: null });
+
+      await importProducts(token, [`${sku},Flor de jamaica,90`]).expect(200);
+
+      expect(await baseOf(token, id)).toMatchObject({ isSellable: true, price: "90" });
+    });
+
+    it("cambiar el precio de uno al que le quitaron «Se vende» no se lo regresa", async () => {
+      const { token } = await registerAndLogin();
+      const steak = await createProduct(token, { price: 180 });
+      const base = await baseOf(token, steak.id);
+      await updatePresentation(token, steak.id, base.id, { isSellable: false }).expect(200);
+
+      await updateProduct(token, steak.id, { price: 200 });
+
+      expect(await baseOf(token, steak.id)).toMatchObject({ isSellable: false, price: "200" });
+    });
+  });
+
   describe("agregar una presentación", () => {
     it("sin precio, se guarda solo para compras", async () => {
       const { token } = await registerAndLogin();

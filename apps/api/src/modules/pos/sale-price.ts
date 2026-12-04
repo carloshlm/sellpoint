@@ -16,12 +16,48 @@ export function assertHasSalePrice<P extends { name: string; price: Prisma.Decim
   lineIndex: number,
 ): asserts presentation is P & { price: Prisma.Decimal } {
   if (presentation.price === null) {
-    throw new UnprocessableEntityException({
-      message: "pos.presentation_without_price",
-      args: { productName: product.name, presentationName: presentation.name, lineIndex },
-      // El renglón culpable como DATO, como el error de existencias: la caja
-      // lo marca con «El servidor rechazó esta línea».
-      sku: product.sku,
-    });
+    throw withoutPrice(product, presentation.name, lineIndex);
   }
+}
+
+function withoutPrice(
+  product: { name: string; sku: string },
+  presentationName: string,
+  lineIndex: number,
+): UnprocessableEntityException {
+  return new UnprocessableEntityException({
+    message: "pos.presentation_without_price",
+    args: { productName: product.name, presentationName, lineIndex },
+    // El renglón culpable como DATO, como el error de existencias: la caja
+    // lo marca con «El servidor rechazó esta línea».
+    sku: product.sku,
+  });
+}
+
+/**
+ * Por qué un renglón no tiene presentación vendible. Desde que el producto sin
+ * precio nace solo para compras (`products/first-price.ts`), la razón de siempre
+ * es que le falta el precio, y eso es lo que el aviso tiene que decir: «Ponle
+ * precio en Productos para venderlo.».
+ */
+export async function notSellable(
+  tx: Prisma.TransactionClient,
+  product: { id: string; name: string; sku: string },
+  presentationId: string | undefined,
+  lineIndex: number,
+): Promise<UnprocessableEntityException> {
+  const presentation = await tx.productPresentation.findFirst({
+    where: {
+      productId: product.id,
+      isActive: true,
+      ...(presentationId === undefined ? { isDefaultSale: true } : { id: presentationId }),
+    },
+    select: { name: true, price: true },
+  });
+  return presentation !== null && presentation.price === null
+    ? withoutPrice(product, presentation.name, lineIndex)
+    : new UnprocessableEntityException({
+        message: "pos.presentation_not_sellable",
+        args: { sku: product.sku, lineIndex },
+      });
 }

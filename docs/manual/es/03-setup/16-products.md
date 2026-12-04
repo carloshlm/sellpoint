@@ -41,9 +41,10 @@ Para abrir un producto, presiona **Ver** en su renglón.
 5. En **Impuesto, costo y precio**, captura el **Costo** y el **Precio de
    venta**. Las etiquetas te dicen si van con el impuesto incluido o sin él,
    según lo que elegiste en el capítulo 13, «Impuestos». Debajo del precio ves
-   cómo quedará en el ticket. Puedes guardarlo sin precio, pero la caja no lo
-   cobra hasta que se lo pongas: cobrarlo en $0.00 sería regalarlo. Si de
-   verdad lo regalas, escribe 0.
+   cómo quedará en el ticket. Puedes guardarlo sin precio, por ejemplo si es un
+   insumo: queda solo para compras y no sale al buscar en la caja ni al pedir en
+   una mesa. En cuanto le pongas precio, se vende. Si de verdad lo regalas,
+   escribe 0.
 6. Si quieres un aviso cuando se esté acabando, pon un **Stock mínimo**: cuando
    las existencias bajen de ahí, el producto aparece como «bajo mínimo».
 7. Presiona **Guardar**. Si algún dato no sirve, el producto no se guarda: el

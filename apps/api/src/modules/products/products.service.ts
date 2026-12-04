@@ -32,6 +32,7 @@ import type {
   ListProductsQuery,
   UpdateProductDto,
 } from "./dto/upsert-product.dto";
+import { sellsFromFirstPrice } from "./first-price";
 
 // Viven en `base-unit.ts` desde F10-BULK-14; se siguen exportando desde aquí
 // porque compras, órdenes de compra y presentaciones los importan de este archivo.
@@ -242,7 +243,8 @@ export class ProductsService {
             name: basePresentationName(input.baseUnit, user.locale),
             factor: 1,
             isPurchasable: true,
-            isSellable: true,
+            // Sin precio, solo para compras (ver `first-price.ts`).
+            isSellable: input.price !== undefined,
             isDefaultSale: true,
             allowFractionalInput: derivesFractionalInput(input.baseUnit),
             price: input.price ?? null,
@@ -300,7 +302,7 @@ export class ProductsService {
         input.price !== undefined || input.cost !== undefined || input.barcode !== undefined
           ? await tx.productPresentation.findFirst({
               where: { productId: id, isDefaultSale: true },
-              select: { id: true, barcode: true, factor: true },
+              select: { id: true, barcode: true, factor: true, price: true, isDefaultSale: true },
             })
           : null;
       assertBarcodeChange(input.barcode, base?.barcode);
@@ -389,6 +391,7 @@ export class ProductsService {
             where: { id: base.id },
             data: {
               ...(input.price !== undefined ? { price: input.price } : {}),
+              ...sellsFromFirstPrice(base, input.price),
               ...(input.cost !== undefined ? { cost: input.cost } : {}),
               ...(input.barcode !== undefined ? { barcode: input.barcode } : {}),
             },
