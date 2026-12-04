@@ -78,7 +78,7 @@ jobs:
           password: ${{ secrets.GITHUB_TOKEN }}
 
       - name: setup buildx
-        uses: docker/setup-buildx-action@v3
+        uses: docker/setup-buildx-action@v4
 
       # F6-RELEASE-04: la versión vive UNA vez, en el package.json raíz (los de
       # apps/* se quedan en 0.0.0); el build es el sha corto. Viajan como
