@@ -2,6 +2,11 @@
 
 Lo que cambió en cada versión de SellPointy, escrito desde los commits (`feat` → Novedades, `fix` → Correcciones, `perf` → Rendimiento). Se corta con `pnpm release` (F6-RELEASE-03). La historia anterior a 1.0.0 vive en los tags de fase (`v0.2.0-fase1` … `v0.6.0-fase5`) y en IMPLEMENTACION.md.
 
+## [1.8.0](https://github.com/carloshlm/sellpoint/compare/v1.7.0...v1.8.0) (2026-12-04)
+
+### Novedades
+
+* **products:** el producto sin precio nace solo para compras ([76b3f87](https://github.com/carloshlm/sellpoint/commit/76b3f870daf4f4739862864661b4907d081757ef))
 ## [1.7.0](https://github.com/carloshlm/sellpoint/compare/v1.6.0...v1.7.0) (2026-12-01)
 
 ### Novedades
