@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { LEGAL_DOCS, legalPath } from "../src/config/legal";
 import { DEFAULT_ROUTE, getLocale, ROUTES } from "../src/config/markets";
+import { VIDEO_ROUTES, videosPath } from "../src/config/videos";
 import { getMessages } from "../src/i18n";
 import { distPages, readDist, scriptsOf } from "./dist";
 
@@ -12,7 +13,7 @@ const headOf = (html: string) => html.slice(0, html.indexOf("</head>"));
 const escaped = (text: string) => text.replace(/&/g, "&amp;").replace(/"/g, "&quot;");
 
 describe("rutas por mercado e idioma", () => {
-  it("se construyen la raíz, las cinco versiones y sus páginas legales — y nada más", () => {
+  it("se construyen la raíz, las cinco versiones, sus páginas legales y la de videos — y nada más", () => {
     // Una página que aparece sin que nadie la pidiera (un borrador, una ruta de
     // prueba) se publicaría igual que las demás.
     const expected = [
@@ -22,6 +23,8 @@ describe("rutas por mercado e idioma", () => {
       ...ROUTES.flatMap((route) =>
         LEGAL_DOCS.map((doc) => `${legalPath(route, doc).slice(1)}index.html`),
       ),
+      // La de videos, solo donde hay videos (`config/videos.ts`).
+      ...VIDEO_ROUTES.map((route) => `${videosPath(route).slice(1)}index.html`),
     ];
     expect(distPages().sort()).toEqual(expected.sort());
   });

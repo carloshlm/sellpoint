@@ -243,7 +243,10 @@ describe("para quién (PAGE-05)", () => {
   it("«Consultorios» solo existe en México, y es la única píldora que es un enlace", () => {
     for (const route of ROUTES) {
       const section = sectionOf(pageOf(route), "who-for");
-      const links = [...section.matchAll(/<a\b([^>]*)>([\s\S]*?)<\/a>/g)];
+      // Solo las píldoras: el enlace a los videos va debajo y no es una.
+      const links = [...section.matchAll(/<a\b([^>]*)>([\s\S]*?)<\/a>/g)].filter((link) =>
+        /\bclass="pill\b/.test(link[1] as string),
+      );
       if (route === "es-mx") {
         expect(links).toHaveLength(1);
         expect(textOf(links[0]?.[2] ?? "")).toBe(getMessages(route).whoFor.clinics);

@@ -178,6 +178,7 @@ export const en: Messages = {
     ],
     // No se muestra en ningún mercado de habla inglesa (`CLINICS_MARKETS`).
     clinics: "Medical offices",
+    videos: "Watch the videos for your business",
   },
   plans: {
     eyebrow: "Plans",
@@ -359,6 +360,26 @@ export const en: Messages = {
     text: "The address may be mistyped, or the page may have moved.",
     cta: "Go to the home page",
   },
+  videos: {
+    title: "Videos by business type",
+    description:
+      "Pick your type of business and watch how you sell, take payment and track your inventory with SellPointy.",
+    eyebrow: "Videos",
+    heading: "See it at work in a business like yours.",
+    sub: "Pick your business type and see what a day with SellPointy looks like, in just a few minutes.",
+    picker: "What kind of business do you run?",
+    hint: "Pick your business type to see its videos.",
+    featured: "Start here",
+    watch: "Watch on YouTube",
+    newTab: "(opens in a new tab)",
+    trades: {
+      grocery: "Grocery store",
+      restaurant: "Restaurant",
+      pharmacy: "Pharmacy",
+      cafe: "Café",
+    },
+    closing: "Try it free for 14 days, with every feature and no card.",
+  },
   legal: {
     toc: "Contents",
     print: "Print",
@@ -369,6 +390,7 @@ export const en: Messages = {
     terms: "Terms",
     tagline: "Sales. That's the point.",
     navLabel: "Footer",
+    videos: "Videos",
   },
   markets: {
     mx: "Mexico",

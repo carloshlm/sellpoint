@@ -177,6 +177,7 @@ export const fr: Messages = {
     ],
     // No se muestra en Canadá (`CLINICS_MARKETS`).
     clinics: "Cabinets médicaux",
+    videos: "Voir les vidéos de votre commerce",
   },
   plans: {
     eyebrow: "Forfaits",
@@ -367,6 +368,27 @@ export const fr: Messages = {
     text: "L'adresse est peut-être mal saisie, ou la page a été déplacée.",
     cta: "Retour à l'accueil",
   },
+  videos: {
+    title: "Vidéos par type de commerce",
+    description:
+      "Choisissez votre type de commerce et voyez en vidéo comment vendre, encaisser et suivre vos stocks avec SellPointy.",
+    eyebrow: "Vidéos",
+    heading: "Voyez-le à l'œuvre dans un commerce comme le vôtre.",
+    sub: "Choisissez votre type de commerce et découvrez en quelques minutes une journée avec SellPointy.",
+    picker: "Votre type de commerce",
+    hint: "Choisissez votre type de commerce pour voir ses vidéos.",
+    featured: "Commencez ici",
+    watch: "Regarder sur YouTube",
+    newTab: "(s'ouvre dans un nouvel onglet)",
+    trades: {
+      grocery: "Épicerie",
+      restaurant: "Restaurant",
+      pharmacy: "Pharmacie",
+      cafe: "Café",
+    },
+    closing:
+      "Essayez-le gratuitement pendant 14 jours, avec toutes les fonctions et sans carte bancaire.",
+  },
   legal: {
     toc: "Sommaire",
     print: "Imprimer",
@@ -377,6 +399,7 @@ export const fr: Messages = {
     terms: "Conditions générales",
     tagline: "Vos ventes. Un point, c'est tout.",
     navLabel: "Pied de page",
+    videos: "Vidéos",
   },
   markets: {
     mx: "Mexique",

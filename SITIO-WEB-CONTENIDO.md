@@ -246,6 +246,36 @@ no las lleva—; hay barrera.
 - El panel es un **dibujo** (HTML y SVG), no una captura: mismas razones que la
   caja del hero, y además una captura real enseña datos de un negocio real.
 
+### 4.7 Videos por giro — página agregada el 2026-12-05
+
+Carlos: «que elija el tipo de negocio y entonces le aparezca una miniatura que lo
+mande a ver el video en YouTube […] resaltado el video del corto de Diego que es
+el video más importante para convencer clientes». Es una página aparte
+(`/es-mx/videos/`), como las legales; la enlazan el pie y una línea bajo los giros
+de «Para quién». Los textos en inglés y en francés están en
+`apps/site/src/i18n/locales/` (clave `videos`); el título y el resumen de cada
+video, en `apps/site/src/config/videos.ts`, porque un video existe en un solo
+idioma.
+
+- **Rótulo:** Videos · **Titular:** Míralo funcionar en un negocio como el tuyo.
+- **Entradilla:** Elige tu giro y descubre en unos minutos cómo es un día con
+  SellPointy.
+- **Selector:** ¿Qué tipo de negocio tienes? — una píldora por giro que tenga
+  videos. Antes de elegir: «Elige tu giro para ver sus videos.»
+- **El destacado** (uno por giro, el que más convence) va primero, más grande y
+  con la píldora amarilla **«Empieza aquí»**.
+- **Cada video:** «Ver en YouTube · 4:31»; se abre en otra pestaña y lo dice al
+  lector de pantalla.
+- **Cierre:** Pruébalo gratis 14 días, con todas las funciones y sin tarjeta. ·
+  Empieza gratis
+- **Bajo los giros de la portada:** Mira los videos de tu giro →
+
+Los cuatro giros de México, en el orden de «Para quién» —Abarrotes, Restaurante,
+Farmacia, Cafetería—, con dos videos cada uno: el corto de Diego («Un día en la
+tienda / el restaurante / la farmacia / la cafetería de Diego»), destacado, y el
+recorrido («Tu tienda en 3 pasos», «Tu restaurante en 4 pasos», «Tu farmacia en 3
+pasos», «Tu cafetería en 4 pasos»).
+
 ## 5. La sección de planes — `F11-SITE-DEF-05`
 
 **Rótulo:** Planes · **Titular:** Empieza con lo que necesitas. Crece cuando quieras.

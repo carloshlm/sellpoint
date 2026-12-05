@@ -1,0 +1,166 @@
+import { describe, expect, it } from "vitest";
+import { ROUTES, type Route } from "../src/config/markets";
+import {
+  isoDuration,
+  VIDEO_ROUTES,
+  VIDEO_TRADES,
+  VIDEOS,
+  videosByTrade,
+  videosPath,
+} from "../src/config/videos";
+import { getMessages } from "../src/i18n";
+import { readDist } from "./dist";
+
+// F11-SITE-VIDEO — la página de videos por giro, leída del sitio construido.
+
+const pageOf = (route: Route) => readDist(`${videosPath(route).slice(1)}index.html`);
+const homeOf = (route: string) => readDist(`${route}/index.html`);
+const escaped = (text: string) => text.replace(/&/g, "&amp;").replace(/"/g, "&quot;");
+
+/** El panel de un giro: desde su `<section>` hasta su cierre. */
+function panelOf(html: string, trade: string): string {
+  const start = html.indexOf(`data-trade-panel="${trade}"`);
+  expect(start, trade).toBeGreaterThan(-1);
+  return html.slice(start, html.indexOf("</section>", start));
+}
+
+/** Los identificadores de YouTube de un panel, en el orden en que se ven. */
+const youtubeIdsOf = (panel: string) =>
+  [...panel.matchAll(/href="https:\/\/www\.youtube\.com\/watch\?v=([\w-]+)"/g)].map((m) => m[1]);
+
+describe("la configuración de videos", () => {
+  it("cada video se ofrece en al menos una versión, y ningún video se repite", () => {
+    for (const video of VIDEOS) expect(video.routes.length, video.youtubeId).toBeGreaterThan(0);
+    const ids = VIDEOS.map((video) => video.youtubeId);
+    expect(new Set(ids).size).toBe(ids.length);
+  });
+
+  it("cada giro tiene a lo más UN destacado por versión", () => {
+    // Dos destacados se pelearían el lugar grande y ninguno resaltaría.
+    for (const route of ROUTES) {
+      for (const { trade, videos } of videosByTrade(route)) {
+        expect(videos.filter((video) => video.featured).length, `${route}:${trade}`).toBeLessThan(
+          2,
+        );
+      }
+    }
+  });
+
+  it("la duración se escribe como en YouTube y se traduce a ISO 8601", () => {
+    for (const video of VIDEOS) expect(video.duration).toMatch(/^\d{1,2}:[0-5]\d$/);
+    expect(isoDuration("4:31")).toBe("PT4M31S");
+  });
+});
+
+describe("la página de videos", () => {
+  it("existe solo en las versiones que tienen videos — hoy, México en español", () => {
+    expect(VIDEO_ROUTES).toEqual(["es-mx"]);
+  });
+
+  // Los enlaces que dio Carlos el 2026-12-05: en cada giro, el corto de Diego
+  // y después el recorrido. «Resaltado el video del corto de Diego que es el
+  // video más importante para convencer clientes».
+  it.each([
+    ["grocery", "zCrsQjdnK-A", "E_mo0jL5uHc"],
+    ["restaurant", "mWUMcsJbVVc", "lpJ1chTPHhs"],
+    ["pharmacy", "wCSLY--n4hI", "QpuePB0Lsts"],
+    ["cafe", "Gt1_LzjKTr8", "N-NcJo5yU4w"],
+  ])(
+    "%s: el corto de Diego va primero y destacado, y después el recorrido",
+    (trade, story, tour) => {
+      const panel = panelOf(pageOf("es-mx"), trade);
+      expect(youtubeIdsOf(panel)).toEqual([story, tour]);
+      const featured = panel.slice(0, panel.indexOf(tour));
+      expect(featured).toMatch(/class="card featured"/);
+      expect(featured).toContain(getMessages("es-mx").videos.featured);
+      expect(panel.slice(panel.indexOf(tour))).not.toContain(getMessages("es-mx").videos.featured);
+    },
+  );
+
+  it("el selector de México lleva los cuatro giros, en el orden de «Para quién»", () => {
+    const options = [...pageOf("es-mx").matchAll(/<input\b[^>]*type="radio"[^>]*value="([^"]+)"/g)];
+    expect(options.map((m) => m[1])).toEqual(["grocery", "restaurant", "pharmacy", "cafe"]);
+  });
+
+  it.each([...VIDEO_ROUTES])(
+    "/%s/videos/: una píldora y un panel por cada giro con videos",
+    (route) => {
+      const html = pageOf(route);
+      const { videos: copy } = getMessages(route);
+      const groups = videosByTrade(route);
+      const options = [...html.matchAll(/<input\b[^>]*type="radio"[^>]*value="([^"]+)"/g)].map(
+        (m) => m[1],
+      );
+      expect(options).toEqual(groups.map((group) => group.trade));
+      for (const { trade, videos } of groups) {
+        const panel = panelOf(html, trade);
+        expect(panel).toContain(escaped(copy.trades[trade]));
+        expect(youtubeIdsOf(panel)).toEqual(videos.map((video) => video.youtubeId));
+      }
+      // Los giros sin videos no aparecen: una píldora que no lleva a nada es una promesa rota.
+      for (const trade of VIDEO_TRADES.filter((t) => !groups.some((g) => g.trade === t))) {
+        expect(html).not.toContain(`value="${trade}"`);
+      }
+    },
+  );
+
+  it.each([...VIDEO_ROUTES])(
+    "/%s/videos/: las miniaturas viajan desde el sitio, no desde YouTube",
+    (route) => {
+      // La CSP solo deja cargar imágenes propias (`img-src 'self'`).
+      const html = pageOf(route);
+      const sources = [...html.matchAll(/<(?:img|source)\b[^>]*?\b(?:src|srcset)="([^"]+)"/g)].map(
+        (m) => m[1] as string,
+      );
+      expect(sources.length).toBeGreaterThan(0);
+      for (const source of sources) expect(source).toMatch(/^\/_astro\//);
+      expect(html).not.toMatch(/ytimg|img\.youtube|youtube\.com\/embed/);
+    },
+  );
+
+  it.each([...VIDEO_ROUTES])(
+    "/%s/videos/: cada video abre YouTube en otra pestaña, y lo avisa",
+    (route) => {
+      const html = pageOf(route);
+      const links = [
+        ...html.matchAll(
+          /<a\b([^>]*href="https:\/\/www\.youtube\.com[^"]*"[^>]*)>([\s\S]*?)<\/a>/g,
+        ),
+      ];
+      expect(links.length).toBe(VIDEOS.filter((video) => video.routes.includes(route)).length);
+      for (const [, attrs, body] of links) {
+        expect(attrs).toContain('target="_blank"');
+        expect(attrs).toMatch(/rel="[^"]*noopener/);
+        expect(body).toContain(getMessages(route).videos.newTab);
+      }
+    },
+  );
+
+  it.each([...VIDEO_ROUTES])("/%s/videos/: el selector funciona sin JavaScript", (route) => {
+    // Un renglón de CSS por giro, dentro de `@supports`: sin `:has()` se ven todos.
+    const html = pageOf(route);
+    for (const { trade } of videosByTrade(route)) {
+      expect(html).toMatch(
+        new RegExp(
+          `@supports selector\\(:has\\(a\\)\\)\\{[^<]*input\\[value="${trade}"\\]:checked`,
+        ),
+      );
+    }
+  });
+});
+
+describe("los enlaces a la página de videos", () => {
+  it.each([...ROUTES])(
+    "/%s/: el pie y «Para quién» enlazan a videos solo si la versión los tiene",
+    (route) => {
+      const html = homeOf(route);
+      const href = `href="${videosPath(route)}"`;
+      if (VIDEO_ROUTES.includes(route)) {
+        // Uno en el pie y otro debajo de los giros.
+        expect(html.split(href).length - 1).toBe(2);
+      } else {
+        expect(html).not.toContain("/videos/");
+      }
+    },
+  );
+});

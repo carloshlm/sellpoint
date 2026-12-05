@@ -193,6 +193,8 @@ export const es = {
     // Solo se muestra donde `CLINICS_MARKETS` lo diga (hoy, México), y es la
     // única píldora que es un enlace: el módulo es de Premium, a la medida.
     clinics: "Consultorios",
+    // Solo donde haya página de videos (`config/videos.ts`).
+    videos: "Mira los videos de tu giro",
   },
   plans: {
     eyebrow: "Planes",
@@ -393,6 +395,28 @@ export const es = {
     text: "Puede que la dirección esté mal escrita o que la página haya cambiado de lugar.",
     cta: "Ir al inicio",
   },
+  // F11-SITE-VIDEO — la página de videos por giro. El título y el resumen de
+  // cada video viven en `config/videos.ts`: un video existe en un solo idioma.
+  videos: {
+    title: "Videos por giro",
+    description:
+      "Elige tu tipo de negocio y mira en video cómo vendes, cobras y llevas tu inventario con SellPointy.",
+    eyebrow: "Videos",
+    heading: "Míralo funcionar en un negocio como el tuyo.",
+    sub: "Elige tu giro y descubre en unos minutos cómo es un día con SellPointy.",
+    picker: "¿Qué tipo de negocio tienes?",
+    hint: "Elige tu giro para ver sus videos.",
+    featured: "Empieza aquí",
+    watch: "Ver en YouTube",
+    newTab: "(se abre en otra pestaña)",
+    trades: {
+      grocery: "Abarrotes",
+      restaurant: "Restaurante",
+      pharmacy: "Farmacia",
+      cafe: "Cafetería",
+    },
+    closing: "Pruébalo gratis 14 días, con todas las funciones y sin tarjeta.",
+  },
   legal: {
     toc: "Contenido",
     print: "Imprimir",
@@ -403,6 +427,7 @@ export const es = {
     terms: "Términos",
     tagline: "Tus ventas son el punto.",
     navLabel: "Pie de página",
+    videos: "Videos",
   },
   /** Los países, como se dicen en ESTE idioma. Los idiomas no: esos van en el suyo. */
   markets: {

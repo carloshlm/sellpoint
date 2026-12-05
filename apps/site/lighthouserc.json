@@ -5,7 +5,8 @@
       "url": [
         "http://localhost/es-mx/",
         "http://localhost/fr-ca/",
-        "http://localhost/es-mx/terminos/"
+        "http://localhost/es-mx/terminos/",
+        "http://localhost/es-mx/videos/"
       ],
       "numberOfRuns": 3,
       "settings": { "chromeFlags": "--headless=new --no-sandbox" }

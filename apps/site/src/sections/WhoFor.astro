@@ -6,11 +6,15 @@
 // (Carlos, 2026-09-18): el módulo es de Premium, a la medida, y no aparece en
 // ninguna tarjeta de plan. Lleva al formulario con «Algo a la medida» ya
 // elegido. Se ve igual que las demás: solo reacciona al cursor y al foco.
+//
+// Debajo, donde haya videos, un enlace a la página de videos por giro
+// (F11-SITE-VIDEO): quien acaba de verse en la lista quiere verlo funcionar.
 import Container from "../components/Container.astro";
 import SectionHeading from "../components/SectionHeading.astro";
 import { ANCHORS } from "../config/links";
 import { getLocale, type Route } from "../config/markets";
 import { CLINICS_MARKETS, CUSTOM_PLAN_PARAM } from "../config/page";
+import { hasVideos, videosPath } from "../config/videos";
 import { getMessages } from "../i18n";
 
 interface Props {
@@ -41,6 +45,13 @@ const headingId = "who-for-title";
         )
       }
     </ul>
+    {
+      hasVideos(route) && (
+        <p class="videos-link">
+          <a href={videosPath(route)}>{whoFor.videos}</a>
+        </p>
+      )
+    }
   </Container>
 </section>
 
@@ -69,6 +80,15 @@ const headingId = "who-for-title";
   }
   a.pill {
     transition: transform 0.15s ease;
+  }
+  .videos-link {
+    margin-top: 28px;
+    font-weight: 600;
+  }
+  /* La flecha es adorno: con el texto alternativo vacío, el lector no la lee. */
+  .videos-link a::after {
+    content: " →";
+    content: " →" / "";
   }
   a.pill:hover {
     transform: translateY(-2px);

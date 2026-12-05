@@ -15,8 +15,11 @@ interface Props {
   description?: string;
   /** La dirección canónica de ESTA página. Por omisión, la portada de la ruta. */
   path?: string;
-  /** Esta misma página en cada versión (`hreflang`). Por omisión, las portadas. */
-  alternates?: Alternates;
+  /**
+   * Esta misma página en cada versión (`hreflang`). Por omisión, las portadas.
+   * Solo las versiones donde la página EXISTE: la de videos no está en todas.
+   */
+  alternates?: Partial<Alternates>;
   /** A dónde manda Google a quien no encaja en ninguna versión. */
   xDefault?: string;
   /** Solo la 404: una página de error no se indexa. */
@@ -69,20 +72,20 @@ const ogImage = absoluteUrl(`/og/${locale.language}.png`);
     {
       /*
        * F11-SITE-SEO-01. Cada página es canónica de sí misma y declara a sus
-       * cinco parejas, ella incluida: Google solo le hace caso a un `hreflang`
-       * RECÍPROCO (`test/seo.test.ts` lo comprueba recorriendo el sitio).
+       * parejas —las cinco, salvo la de videos—, ella incluida: Google solo le
+       * hace caso a un `hreflang` RECÍPROCO (`test/seo.test.ts` lo comprueba
+       * recorriendo el sitio).
        */
     }
     {!noindex && <link rel="canonical" href={canonical} />}
     {
       !noindex &&
-        ROUTES.map((other) => (
-          <link
-            rel="alternate"
-            hreflang={getLocale(other).htmlLang}
-            href={absoluteUrl(alternates[other])}
-          />
-        ))
+        ROUTES.flatMap((other) => {
+          const href = alternates[other];
+          return href === undefined
+            ? []
+            : [<link rel="alternate" hreflang={getLocale(other).htmlLang} href={absoluteUrl(href)} />];
+        })
     }
     {!noindex && <link rel="alternate" hreflang="x-default" href={absoluteUrl(xDefault)} />}
     <meta property="og:type" content="website" />

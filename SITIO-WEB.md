@@ -47,6 +47,24 @@ vez): lo que importa es lo que llega al navegador, no lo que dice el código.
 | A dónde sugiere ir a cada visitante | `src/geo/suggest-market.ts` y su tabla de casos |
 | Si la raíz manda sola a otra versión, y cuándo NO | `decideAutoRoute` en `src/geo/choice.ts` |
 | El idioma con el que se entra a la aplicación | `appUrl()` en `src/config/links.ts` (`?lang=`) |
+| Los videos de YouTube por giro (`/es-mx/videos/`) | `VIDEOS` en `src/config/videos.ts`; la página, `src/pages/[route]/videos.astro` |
+
+## Agregar un video
+
+1. La miniatura de YouTube (1280×720) en `src/assets/images/videos/`, con nombre en
+   inglés (`cafe-story.png`). Es la MISMA que tiene en YouTube: el sitio no puede
+   pedírsela a YouTube, porque la CSP solo deja cargar imágenes propias.
+2. Una entrada en `VIDEOS` (`src/config/videos.ts`): el identificador (lo que va
+   después de `watch?v=`), el giro, las versiones del sitio donde se ofrece
+   (`routes`), el título, el resumen, la duración y la miniatura. Uno por giro
+   puede ser `featured`: va primero, más grande y con «Empieza aquí».
+3. Nada más. La píldora del giro, su lista, el enlace del pie y el de «Para
+   quién», el `hreflang` y el sitemap salen de ahí. Una versión sin videos no
+   tiene página de videos, y un giro sin videos no tiene píldora.
+
+Un giro NUEVO (que no esté en `VIDEO_TRADES`) pide además su nombre en los tres
+idiomas (`videos.trades` en `src/i18n/locales/`). Ojo con los países: Estados
+Unidos y Canadá no anuncian farmacias (CONTENIDO §7.3 y §7.4).
 
 ## Cambiar un texto
 
@@ -211,6 +229,7 @@ darse cuenta. Si una se pone roja, **no se apaga: se lee el comentario que trae*
 | `components` | un componente trae un texto escrito dentro |
 | `sections` | una imagen pesa más de 250 KB, los números del panel no cuadran, o el panel —que es de todos los planes— habla de existencias |
 | `pages` | aparece una página que nadie pidió, o un guion incrustado en el HTML (la CSP lo bloquearía) |
+| `videos` | el destacado de un giro deja de ir primero, una miniatura se pide a YouTube, un giro sin videos gana píldora, o un video deja de abrir en otra pestaña |
 | `seo` | el `hreflang` deja de ser recíproco, o se declara un precio con los precios apagados |
 | `plans` | el sitio y la aplicación llaman distinto a una línea de plan, o un precio apagado viaja en el HTML |
 | `lead-logic` | lo que arma el formulario deja de pasar el esquema REAL del API |

@@ -1,8 +1,9 @@
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { getLocale, ROUTES } from "../src/config/markets";
+import { getLocale, ROUTES, type Route } from "../src/config/markets";
 import { FAQ_ORDER } from "../src/config/page";
+import { VIDEO_ROUTES } from "../src/config/videos";
 import { getMessages } from "../src/i18n";
 import { DIST, distPages, readDist } from "./dist";
 
@@ -33,10 +34,14 @@ describe("canónica y hreflang (SEO-01)", () => {
     }
   });
 
-  it("cada página lista las cinco versiones más x-default", () => {
-    const expected = [...ROUTES.map((route) => getLocale(route).htmlLang), "x-default"].sort();
+  it("cada página lista las versiones donde existe —las cinco, salvo la de videos— más x-default", () => {
+    // La de videos solo existe donde hay videos: declarar una pareja que no
+    // existe es un hreflang roto, y Google ignora el grupo entero.
+    const langsOf = (routes: readonly Route[]) =>
+      [...routes.map((route) => getLocale(route).htmlLang), "x-default"].sort();
     for (const page of indexable()) {
-      expect([...alternatesOf(page).keys()].sort(), page).toEqual(expected);
+      const routes = page.endsWith("/videos/index.html") ? VIDEO_ROUTES : ROUTES;
+      expect([...alternatesOf(page).keys()].sort(), page).toEqual(langsOf(routes));
     }
   });
 

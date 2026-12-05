@@ -9,6 +9,7 @@ import { legalPath } from "../config/legal";
 import { ANCHORS, BRAND_NAME, CONTACT_EMAIL } from "../config/links";
 import type { Route } from "../config/markets";
 import type { Alternates } from "../config/seo";
+import { hasVideos, videosPath } from "../config/videos";
 import { getMessages } from "../i18n";
 
 interface Props {
@@ -27,6 +28,8 @@ const links = [
   { href: `${anchorBase}#${ANCHORS.benefits}`, label: nav.benefits },
   { href: `${anchorBase}#${ANCHORS.plans}`, label: nav.plans },
   { href: `${anchorBase}#${ANCHORS.faq}`, label: nav.faq },
+  // Solo en las versiones que tienen videos (F11-SITE-VIDEO).
+  ...(hasVideos(route) ? [{ href: videosPath(route), label: footer.videos }] : []),
   { href: legalPath(route, "privacy"), label: footer.privacy },
   { href: legalPath(route, "terms"), label: footer.terms },
 ];

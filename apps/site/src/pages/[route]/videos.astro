@@ -1,0 +1,407 @@
+---
+import { Picture } from "astro:assets";
+// F11-SITE-VIDEO — los videos por giro (Carlos, 2026-12-05): «que elija el
+// tipo de negocio y entonces le aparezca una miniatura que lo mande a ver el
+// video en YouTube».
+//
+// El selector funciona SIN JavaScript: son botones de opción, y cada giro se
+// enseña con `:has()` cuando su opción está marcada. El guion de abajo solo
+// hace compartible la elección (`/es-mx/videos/#restaurant`). Un navegador sin
+// `:has()` ve todos los giros, uno tras otro, cada uno con su título.
+//
+// En cada giro, el video destacado (`featured` en `config/videos.ts`) va
+// primero, más grande y con la píldora amarilla, la misma de «Recomendado».
+import type { GetStaticPaths } from "astro";
+import Button from "../../components/Button.astro";
+import Container from "../../components/Container.astro";
+import Eyebrow from "../../components/Eyebrow.astro";
+import { ANCHORS, APP_REGISTER_URL, appUrl, BRAND_NAME } from "../../config/links";
+import { DEFAULT_ROUTE, ROUTES, type Route } from "../../config/markets";
+import { UNDER_CONSTRUCTION } from "../../config/mode";
+import type { Alternates } from "../../config/seo";
+import {
+  isoDuration,
+  VIDEO_ROUTES,
+  videosByTrade,
+  videosPath,
+  youtubeUrl,
+} from "../../config/videos";
+import { getMessages } from "../../i18n";
+import Base from "../../layouts/Base.astro";
+import SiteFooter from "../../sections/SiteFooter.astro";
+import SiteNav from "../../sections/SiteNav.astro";
+
+export const getStaticPaths = (() =>
+  (UNDER_CONSTRUCTION ? [] : VIDEO_ROUTES).map((route) => ({
+    params: { route },
+  }))) satisfies GetStaticPaths;
+
+const route = Astro.params.route as Route;
+const { videos: copy, closing } = getMessages(route);
+const home = `/${route}/`;
+const groups = videosByTrade(route);
+
+// `hreflang`: solo las versiones donde esta página existe.
+const alternates: Partial<Alternates> = Object.fromEntries(
+  VIDEO_ROUTES.map((other) => [other, videosPath(other)]),
+);
+const xDefault = videosPath(VIDEO_ROUTES.includes(DEFAULT_ROUTE) ? DEFAULT_ROUTE : route);
+// El selector de país: a esta misma página donde existe; donde no, a la portada.
+const switcherPaths = Object.fromEntries(
+  ROUTES.map((other) => [other, VIDEO_ROUTES.includes(other) ? videosPath(other) : `/${other}/`]),
+) as Alternates;
+
+// Un renglón por giro: «si su opción está marcada, se ve su lista». Se arma
+// aquí porque CSS no sabe relacionar dos atributos; los giros salen de la
+// configuración y no hay que tocar estilos al agregar uno.
+const panelRules = groups
+  .map(
+    ({ trade }) =>
+      `.library:has(input[value="${trade}"]:checked) [data-trade-panel="${trade}"]{display:block}`,
+  )
+  .join("");
+const panelCss = `@supports selector(:has(a)){${panelRules}}`;
+---
+
+<Base
+  route={route}
+  title={`${copy.title} — ${BRAND_NAME}`}
+  description={copy.description}
+  path={videosPath(route)}
+  alternates={alternates}
+  xDefault={xDefault}
+>
+  <SiteNav route={route} anchorBase={home} paths={switcherPaths} solid />
+  <main id={ANCHORS.main} class="videos">
+    <Container>
+      <header class="intro">
+        <Eyebrow>{copy.eyebrow}</Eyebrow>
+        <h1>{copy.heading}</h1>
+        <p class="sub">{copy.sub}</p>
+      </header>
+
+      <div class="library">
+        <fieldset class="picker">
+          <legend>{copy.picker}</legend>
+          <div class="pills">
+            {
+              groups.map(({ trade }) => (
+                <label class="pill">
+                  <input class="visually-hidden" type="radio" name="trade" value={trade} />
+                  {copy.trades[trade]}
+                </label>
+              ))
+            }
+          </div>
+        </fieldset>
+        <p class="hint">{copy.hint}</p>
+
+        {
+          groups.map(({ trade, videos }) => (
+            <section
+              id={trade}
+              class="trade-videos"
+              data-trade-panel={trade}
+              aria-labelledby={`${trade}-title`}
+            >
+              <h2 id={`${trade}-title`}>{copy.trades[trade]}</h2>
+              <ul class="cards">
+                {videos.map((video) => (
+                  <li class:list={["card", { featured: video.featured }]}>
+                    <a href={youtubeUrl(video)} target="_blank" rel="noopener" data-video={video.youtubeId}>
+                      <span class="thumb">
+                        <Picture
+                          src={video.thumbnail}
+                          alt=""
+                          formats={["avif", "webp"]}
+                          fallbackFormat="jpeg"
+                          widths={[480, 800, 1280]}
+                          sizes={
+                            video.featured
+                              ? "(max-width: 900px) 100vw, 760px"
+                              : "(max-width: 900px) 100vw, 380px"
+                          }
+                          loading="lazy"
+                          decoding="async"
+                        />
+                      </span>
+                      {video.featured && <span class="badge">{copy.featured}</span>}
+                      <h3>{video.title}</h3>
+                      <p class="summary">{video.summary}</p>
+                      <span class="meta">
+                        <span class="play" aria-hidden="true" />
+                        {copy.watch}
+                        <span aria-hidden="true">·</span>
+                        <time datetime={isoDuration(video.duration)}>{video.duration}</time>
+                        <span class="visually-hidden">{copy.newTab}</span>
+                      </span>
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          ))
+        }
+      </div>
+
+      <div class="closing">
+        <p>{copy.closing}</p>
+        <Button variant="dot" href={appUrl(APP_REGISTER_URL, route)}>{closing.primaryCta}</Button>
+      </div>
+    </Container>
+  </main>
+  <SiteFooter route={route} anchorBase={home} paths={switcherPaths} />
+</Base>
+
+<style is:inline set:html={panelCss} />
+
+<script>
+  // Hace compartible la elección: quien abre `…/videos/#restaurant` llega con
+  // el restaurante ya elegido, y elegir otro giro cambia la dirección sin
+  // saltar de lugar. El selector funciona igual sin esto.
+  const inputs = [...document.querySelectorAll<HTMLInputElement>('input[name="trade"]')];
+
+  const selectFromHash = () => {
+    const trade = decodeURIComponent(window.location.hash.slice(1));
+    const input = inputs.find((candidate) => candidate.value === trade);
+    if (input) input.checked = true;
+  };
+
+  selectFromHash();
+  window.addEventListener("hashchange", selectFromHash);
+  for (const input of inputs) {
+    input.addEventListener("change", () => {
+      if (input.checked) window.history.replaceState(null, "", `#${input.value}`);
+    });
+  }
+</script>
+
+<style>
+  .videos {
+    /* El menú pegado flota encima: aquí no hay hero que le deje su lugar. */
+    padding-top: calc(var(--nav-h) + 48px);
+    padding-bottom: var(--space-section);
+  }
+  .intro {
+    max-width: 44em;
+  }
+  h1 {
+    margin-top: 14px;
+    font-size: var(--text-h2);
+    line-height: var(--leading-h2);
+    letter-spacing: var(--tracking-h2);
+  }
+  .sub {
+    color: var(--muted);
+    margin-top: 18px;
+    font-size: var(--text-lead);
+    max-width: 32em;
+  }
+
+  /* El selector: las mismas píldoras de «Para quién». La elegida se llena de
+     tinta, como una de cada tres en la portada. */
+  .picker {
+    border: 0;
+    padding: 0;
+    margin: 48px 0 0;
+    min-width: 0;
+  }
+  legend {
+    padding: 0;
+    font-weight: 600;
+  }
+  .pills {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-top: 16px;
+  }
+  .pill {
+    display: block;
+    border: 1.5px solid var(--ink);
+    border-radius: var(--radius-pill);
+    padding: 10px 20px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: transform 0.15s ease;
+  }
+  .pill:hover {
+    transform: translateY(-2px);
+  }
+  .pill:has(input:checked) {
+    background: var(--ink);
+    color: var(--ground);
+  }
+  /* La opción en sí está escondida: el foco se pinta en su píldora. */
+  .pill:has(input:focus-visible) {
+    outline: 3px solid var(--dot);
+    outline-offset: 3px;
+    box-shadow: 0 0 0 3px var(--ink);
+  }
+  .hint {
+    margin-top: 24px;
+    color: var(--muted);
+  }
+  .library:has(input:checked) .hint {
+    display: none;
+  }
+
+  /* Sin `:has()` no hay forma de esconder los demás: se ven todos, cada uno
+     con su título. Con `:has()`, el título lo dice ya la píldora elegida y
+     queda solo para el lector de pantalla. */
+  @supports selector(:has(a)) {
+    .trade-videos {
+      display: none;
+    }
+    .trade-videos h2 {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+  }
+  .trade-videos {
+    /* Una sección del sitio trae el aire de la portada; aquí va pegada al selector. */
+    padding-block: 0;
+    margin-top: 40px;
+  }
+  .trade-videos h2 {
+    margin-bottom: 24px;
+    font-size: var(--text-h3-benefit);
+    line-height: var(--leading-h3-benefit);
+    letter-spacing: var(--tracking-h3);
+  }
+
+  /* El destacado ocupa dos columnas y dos filas; los demás, una celda. */
+  .cards {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 32px;
+    align-items: start;
+    margin-top: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .card.featured {
+    grid-column: span 2;
+    grid-row: span 2;
+  }
+  .card a {
+    display: block;
+    color: inherit;
+    text-decoration: none;
+  }
+  .thumb {
+    display: block;
+    overflow: hidden;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-field);
+    aspect-ratio: 16 / 9;
+    transition: transform 0.15s ease;
+  }
+  .featured .thumb {
+    border-radius: var(--radius-frame);
+  }
+  .thumb :global(img) {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+  .card a:hover .thumb {
+    transform: translateY(-2px);
+  }
+  .card a:hover h3 {
+    text-decoration: underline;
+  }
+  .badge {
+    display: inline-block;
+    margin-top: 20px;
+    background: var(--dot);
+    color: var(--on-dot);
+    font-weight: 700;
+    font-size: 0.85rem;
+    padding: 6px 14px;
+    border-radius: var(--radius-pill);
+  }
+  h3 {
+    margin-top: 14px;
+    font-size: 1.2rem;
+    line-height: var(--leading-h3-benefit);
+    letter-spacing: var(--tracking-h3);
+    font-weight: 700;
+  }
+  .featured h3 {
+    font-size: var(--text-h3-benefit);
+  }
+  .summary {
+    margin-top: 8px;
+    color: var(--muted);
+  }
+  .meta {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: 12px;
+    font-weight: 600;
+    font-size: var(--text-small);
+  }
+  time {
+    font-variant-numeric: tabular-nums;
+  }
+  /* El botón de reproducir es el punto, en tinta: el amarillo ya es de la píldora. */
+  .play {
+    position: relative;
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    background: var(--ink);
+    flex: none;
+  }
+  .play::after {
+    content: "";
+    position: absolute;
+    top: 50%;
+    left: 55%;
+    transform: translate(-50%, -50%);
+    border-left: 9px solid var(--ground);
+    border-block: 6px solid transparent;
+  }
+
+  .closing {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px 32px;
+    margin-top: 64px;
+    padding-top: 32px;
+    border-top: 1px solid var(--line);
+  }
+  .closing p {
+    font-size: var(--text-lead);
+    max-width: 34em;
+  }
+
+  @media (max-width: 900px) {
+    .cards {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .card.featured {
+      grid-column: auto;
+      grid-row: auto;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .pill,
+    .thumb {
+      transition: none;
+    }
+    .pill:hover,
+    .card a:hover .thumb {
+      transform: none;
+    }
+  }
+</style>
