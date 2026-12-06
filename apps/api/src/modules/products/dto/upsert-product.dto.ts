@@ -1,5 +1,6 @@
 import { productNameSchema, productSkuSchema } from "@sellpoint/shared";
 import { z } from "zod";
+import { optionalIdFilter } from "../../../common/http/id-field";
 import { refineBarcode } from "../barcode-rules";
 import { moneyAmount } from "../money";
 
@@ -66,6 +67,10 @@ export const updateProductSchema = z
 export const listProductsQuerySchema = z.object({
   query: z.string().trim().optional(),
   composite: z.enum(["true", "false"]).optional(),
+  // F10-VARIANT-11: solo las variantes de un modelo. El modelo de otro
+  // negocio no se encuentra (RLS) y el listado sale vacío, sin 404. Vacío
+  // es «sin filtro»; un texto que no es uuid, 400 `common.invalid_id`.
+  modelId: optionalIdFilter(),
   page: z.coerce.number().int().min(1).default(1),
   pageSize: z.coerce.number().int().min(1).max(100).default(20),
 });

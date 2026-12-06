@@ -15,6 +15,13 @@ En **Buscar** puedes escribir el código, el nombre o el código de barras. Con
 **Solo compuestos** ves solo los que se arman con otros productos (capítulo 17).
 Para abrir un producto, presiona **Ver** en su renglón.
 
+Si tu negocio usa los modelos con tallas y colores (plan Plus, capítulo 36),
+arriba de la lista también tienes **Agregar modelo**, para dar de alta un
+pantalón o unos tenis con todas sus tallas y colores de una vez. La lista suma
+la columna **Modelo**, con el modelo de cada talla y color, y el filtro
+**Modelo**, que deja solo las tallas y colores de un modelo. Mientras no los
+uses, la lista se ve igual que siempre.
+
 ## Dar de alta un producto
 
 1. Presiona **Nuevo producto**.

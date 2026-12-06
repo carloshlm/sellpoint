@@ -9,7 +9,7 @@ import {
   type UnitCode,
   unitName,
 } from "@sellpoint/shared";
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { Lock } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -28,6 +28,7 @@ import { TextField } from "@/components/form/text-field";
 import { KardexTab } from "@/components/inventory/kardex-tab";
 import { StockTab } from "@/components/inventory/stock-tab";
 import { AppLayout } from "@/components/layout/app-layout";
+import { ProductModelFilter } from "@/components/product-models/product-model-filter";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -52,6 +53,8 @@ import { useCatalogFields, useCatalogs } from "@/lib/catalogs/hooks";
 import { fieldErrorsOf } from "@/lib/field-errors";
 import { languageName } from "@/lib/language-name";
 import { moneyInitialValue, moneyInputError } from "@/lib/money";
+import { listedModelOf } from "@/lib/product-models/api";
+import { useModelProducts, useVariantsEnabled } from "@/lib/product-models/hooks";
 import { type BarcodeLookup, lookupBarcode, type ProductDetail } from "@/lib/products/api";
 import {
   useAvailability,
@@ -74,6 +77,12 @@ export interface ProductsSearch {
   open?: string;
   /** La pestaña dentro del detalle. */
   tab?: ProductTab;
+  /**
+   * F10-VARIANT-11: solo las variantes de este modelo. En la URL para que la
+   * ficha del modelo enlace a «sus variantes en Productos». Sin el módulo
+   * encendido se ignora: el listado no cambia.
+   */
+  model?: string;
 }
 
 /**
@@ -99,6 +108,7 @@ export const Route = createFileRoute("/catalog/products")({
   validateSearch: (search: Record<string, unknown>): ProductsSearch => ({
     ...(typeof search.open === "string" && search.open !== "" ? { open: search.open } : {}),
     ...(PRODUCT_TABS.includes(search.tab as ProductTab) ? { tab: search.tab as ProductTab } : {}),
+    ...(typeof search.model === "string" && search.model !== "" ? { model: search.model } : {}),
   }),
   component: ProductsPage,
 });
@@ -132,8 +142,15 @@ function ProductsContent() {
   // El producto abierto sale de la URL, no del estado: ver el docblock de
   // `Route`. `creating` sí es estado — un formulario a medio llenar no es un
   // lugar al que se pueda volver con un enlace.
-  const { open: openId, tab } = Route.useSearch();
+  const { open: openId, tab, model: modelInUrl } = Route.useSearch();
   const navigate = Route.useNavigate();
+  // F10-VARIANT-11 — con el módulo encendido (plan + interruptor), cada
+  // variante dice su modelo y el listado se filtra por modelo. Apagado, nada
+  // de eso existe y el `?model=` de la URL no filtra: el listado de siempre.
+  const variantsOn = useVariantsEnabled();
+  const modelFilter = variantsOn ? modelInUrl : undefined;
+  // Abrir una variante y volver deja el filtro donde estaba.
+  const conModelo = modelFilter ? { model: modelFilter } : {};
   const [creating, setCreating] = useState(false);
   // Desactivar/Reactivar directo desde la fila (Carlos, 2026-08-25): apagar
   // un producto no debería exigir abrir la ficha.
@@ -147,12 +164,20 @@ function ProductsContent() {
   const [deleted, setDeleted] = useState<string | null>(null);
   const [importing, setImporting] = useState(false);
 
-  const { data, isPending } = useProducts({
+  const listParams = {
     query: query.trim() || undefined,
     ...(onlyComposite ? { composite: true } : {}),
     page,
     pageSize: PAGE_SIZE,
-  });
+  };
+  // Las dos consultas existen siempre (un hook no vive detrás de un `if`) y
+  // solo una está encendida: la de siempre, o la del modelo elegido.
+  const allProducts = useProducts(listParams, { enabled: modelFilter === undefined });
+  const modelProducts = useModelProducts(
+    { ...listParams, modelId: modelFilter ?? "" },
+    { enabled: modelFilter !== undefined },
+  );
+  const { data, isPending } = modelFilter === undefined ? allProducts : modelProducts;
 
   const totalPages = Math.max(1, Math.ceil((data?.total ?? 0) / PAGE_SIZE));
 
@@ -162,8 +187,8 @@ function ProductsContent() {
         productId={openId}
         canManage={canManage}
         tab={tab ?? "info"}
-        onTab={(next) => navigate({ search: { open: openId, tab: next } })}
-        onBack={() => navigate({ search: {} })}
+        onTab={(next) => navigate({ search: { ...conModelo, open: openId, tab: next } })}
+        onBack={() => navigate({ search: conModelo })}
         onDeleted={setDeleted}
       />
     );
@@ -187,6 +212,16 @@ function ProductsContent() {
             <Button variant="outline" onClick={() => navigate({ to: "/catalog/products/quick" })}>
               {t("products.quick.open")}
             </Button>
+            {/* F10-VARIANT-09 — un modelo con todas sus tallas y colores de
+                una vez; solo con el módulo encendido. */}
+            {variantsOn && (
+              <Button
+                variant="outline"
+                onClick={() => navigate({ to: "/catalog/product-models/new" })}
+              >
+                {t("products.addModel")}
+              </Button>
+            )}
             <Button onClick={() => setCreating(true)}>{t("products.add")}</Button>
           </div>
         )}
@@ -229,6 +264,15 @@ function ProductsContent() {
           />
           <Label htmlFor="only-composite">{t("products.onlyComposite")}</Label>
         </div>
+        {variantsOn && (
+          <ProductModelFilter
+            value={modelFilter ?? null}
+            onChange={(modelId) => {
+              navigate({ search: modelId === null ? {} : { model: modelId } });
+              setPage(1);
+            }}
+          />
+        )}
       </div>
 
       {/* El rechazo de desactivar, arriba de la tabla: la fila donde se hizo
@@ -260,6 +304,7 @@ function ProductsContent() {
               <TableRow>
                 <TableHead>{t("products.form.sku")}</TableHead>
                 <TableHead>{t("products.form.name")}</TableHead>
+                {variantsOn && <TableHead>{t("products.models.list.column")}</TableHead>}
                 <TableHead>{t("products.form.price")}</TableHead>
                 {/* La columna de armables solo tiene sentido con el filtro de
                     compuestos puesto: para un producto simple no significa nada. */}
@@ -278,7 +323,7 @@ function ProductsContent() {
                     <button
                       type="button"
                       className="cursor-pointer text-left"
-                      onClick={() => navigate({ search: { open: product.id } })}
+                      onClick={() => navigate({ search: { ...conModelo, open: product.id } })}
                     >
                       {product.name}
                     </button>
@@ -297,6 +342,7 @@ function ProductsContent() {
                       </Badge>
                     )}
                   </TableCell>
+                  {variantsOn && <ModelCell product={product} />}
                   <TableCell>
                     <Money value={product.price} />
                   </TableCell>
@@ -309,7 +355,7 @@ function ProductsContent() {
                     <RowAction
                       intent="view"
                       aria-label={t("products.viewOf", { name: product.name })}
-                      onClick={() => navigate({ search: { open: product.id } })}
+                      onClick={() => navigate({ search: { ...conModelo, open: product.id } })}
                     />
                     {canManage && (
                       <RowAction
@@ -373,6 +419,29 @@ function ProductsContent() {
         </>
       )}
     </div>
+  );
+}
+
+/**
+ * F10-VARIANT-11 — el modelo de una variante, enlazado a su ficha (la tabla
+ * de tallas y colores). Un producto sin modelo dice «—».
+ */
+function ModelCell({ product }: { product: Parameters<typeof listedModelOf>[0] }) {
+  const model = listedModelOf(product);
+  return (
+    <TableCell>
+      {model === null ? (
+        <span className="text-muted-foreground">—</span>
+      ) : (
+        <Link
+          to="/catalog/product-models/$modelId"
+          params={{ modelId: model.id }}
+          className="underline-offset-4 hover:underline"
+        >
+          {model.name}
+        </Link>
+      )}
+    </TableCell>
   );
 }
 

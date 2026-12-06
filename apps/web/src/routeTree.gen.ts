@@ -70,6 +70,8 @@ import { Route as AdminSiteLeadsRouteImport } from './routes/admin.site.leads'
 import { Route as AdminSiteMetricsRouteImport } from './routes/admin.site.metrics'
 import { Route as AdminTenantsIndexRouteImport } from './routes/admin.tenants.index'
 import { Route as AdminTenantsTenantIdRouteImport } from './routes/admin.tenants.$tenantId'
+import { Route as CatalogProductModelsModelIdRouteImport } from './routes/catalog.product-models.$modelId'
+import { Route as CatalogProductModelsNewRouteImport } from './routes/catalog.product-models.new'
 import { Route as CatalogProductsQuickRouteImport } from './routes/catalog.products_.quick'
 import { Route as MedicalClinicPatientsNewRouteImport } from './routes/medical-clinic.patients.new'
 import { Route as MedicalClinicRecordsIndexRouteImport } from './routes/medical-clinic.records.index'
@@ -394,6 +396,17 @@ const AdminTenantsTenantIdRoute = AdminTenantsTenantIdRouteImport.update({
   path: '/admin/tenants/$tenantId',
   getParentRoute: () => rootRouteImport,
 } as any)
+const CatalogProductModelsModelIdRoute =
+  CatalogProductModelsModelIdRouteImport.update({
+    id: '/catalog/product-models/$modelId',
+    path: '/catalog/product-models/$modelId',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const CatalogProductModelsNewRoute = CatalogProductModelsNewRouteImport.update({
+  id: '/catalog/product-models/new',
+  path: '/catalog/product-models/new',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const CatalogProductsQuickRoute = CatalogProductsQuickRouteImport.update({
   id: '/catalog/products_/quick',
   path: '/catalog/products/quick',
@@ -551,6 +564,8 @@ export interface FileRoutesByFullPath {
   '/admin/site/leads': typeof AdminSiteLeadsRoute
   '/admin/site/metrics': typeof AdminSiteMetricsRoute
   '/admin/tenants/$tenantId': typeof AdminTenantsTenantIdRoute
+  '/catalog/product-models/$modelId': typeof CatalogProductModelsModelIdRoute
+  '/catalog/product-models/new': typeof CatalogProductModelsNewRoute
   '/catalog/products/quick': typeof CatalogProductsQuickRoute
   '/medical-clinic/patients/new': typeof MedicalClinicPatientsNewRoute
   '/movements/documents/$documentId': typeof MovementsDocumentsDocumentIdRoute
@@ -631,6 +646,8 @@ export interface FileRoutesByTo {
   '/admin/site/leads': typeof AdminSiteLeadsRoute
   '/admin/site/metrics': typeof AdminSiteMetricsRoute
   '/admin/tenants/$tenantId': typeof AdminTenantsTenantIdRoute
+  '/catalog/product-models/$modelId': typeof CatalogProductModelsModelIdRoute
+  '/catalog/product-models/new': typeof CatalogProductModelsNewRoute
   '/catalog/products/quick': typeof CatalogProductsQuickRoute
   '/medical-clinic/patients/new': typeof MedicalClinicPatientsNewRoute
   '/movements/documents/$documentId': typeof MovementsDocumentsDocumentIdRoute
@@ -712,6 +729,8 @@ export interface FileRoutesById {
   '/admin/site/leads': typeof AdminSiteLeadsRoute
   '/admin/site/metrics': typeof AdminSiteMetricsRoute
   '/admin/tenants/$tenantId': typeof AdminTenantsTenantIdRoute
+  '/catalog/product-models/$modelId': typeof CatalogProductModelsModelIdRoute
+  '/catalog/product-models/new': typeof CatalogProductModelsNewRoute
   '/catalog/products_/quick': typeof CatalogProductsQuickRoute
   '/medical-clinic/patients/new': typeof MedicalClinicPatientsNewRoute
   '/movements/documents/$documentId': typeof MovementsDocumentsDocumentIdRoute
@@ -794,6 +813,8 @@ export interface FileRouteTypes {
     | '/admin/site/leads'
     | '/admin/site/metrics'
     | '/admin/tenants/$tenantId'
+    | '/catalog/product-models/$modelId'
+    | '/catalog/product-models/new'
     | '/catalog/products/quick'
     | '/medical-clinic/patients/new'
     | '/movements/documents/$documentId'
@@ -874,6 +895,8 @@ export interface FileRouteTypes {
     | '/admin/site/leads'
     | '/admin/site/metrics'
     | '/admin/tenants/$tenantId'
+    | '/catalog/product-models/$modelId'
+    | '/catalog/product-models/new'
     | '/catalog/products/quick'
     | '/medical-clinic/patients/new'
     | '/movements/documents/$documentId'
@@ -954,6 +977,8 @@ export interface FileRouteTypes {
     | '/admin/site/leads'
     | '/admin/site/metrics'
     | '/admin/tenants/$tenantId'
+    | '/catalog/product-models/$modelId'
+    | '/catalog/product-models/new'
     | '/catalog/products_/quick'
     | '/medical-clinic/patients/new'
     | '/movements/documents/$documentId'
@@ -1035,6 +1060,8 @@ export interface RootRouteChildren {
   AdminSiteLeadsRoute: typeof AdminSiteLeadsRoute
   AdminSiteMetricsRoute: typeof AdminSiteMetricsRoute
   AdminTenantsTenantIdRoute: typeof AdminTenantsTenantIdRoute
+  CatalogProductModelsModelIdRoute: typeof CatalogProductModelsModelIdRoute
+  CatalogProductModelsNewRoute: typeof CatalogProductModelsNewRoute
   CatalogProductsQuickRoute: typeof CatalogProductsQuickRoute
   MedicalClinicPatientsNewRoute: typeof MedicalClinicPatientsNewRoute
   MovementsDocumentsDocumentIdRoute: typeof MovementsDocumentsDocumentIdRoute
@@ -1484,6 +1511,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminTenantsTenantIdRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/catalog/product-models/$modelId': {
+      id: '/catalog/product-models/$modelId'
+      path: '/catalog/product-models/$modelId'
+      fullPath: '/catalog/product-models/$modelId'
+      preLoaderRoute: typeof CatalogProductModelsModelIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/catalog/product-models/new': {
+      id: '/catalog/product-models/new'
+      path: '/catalog/product-models/new'
+      fullPath: '/catalog/product-models/new'
+      preLoaderRoute: typeof CatalogProductModelsNewRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/catalog/products_/quick': {
       id: '/catalog/products_/quick'
       path: '/catalog/products/quick'
@@ -1667,6 +1708,8 @@ const rootRouteChildren: RootRouteChildren = {
   AdminSiteLeadsRoute: AdminSiteLeadsRoute,
   AdminSiteMetricsRoute: AdminSiteMetricsRoute,
   AdminTenantsTenantIdRoute: AdminTenantsTenantIdRoute,
+  CatalogProductModelsModelIdRoute: CatalogProductModelsModelIdRoute,
+  CatalogProductModelsNewRoute: CatalogProductModelsNewRoute,
   CatalogProductsQuickRoute: CatalogProductsQuickRoute,
   MedicalClinicPatientsNewRoute: MedicalClinicPatientsNewRoute,
   MovementsDocumentsDocumentIdRoute: MovementsDocumentsDocumentIdRoute,

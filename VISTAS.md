@@ -2485,6 +2485,78 @@ Hint: «Das de alta un modelo, como un pantalón o unos tenis, con todas sus tal
 de una vez; cada talla y color es un producto con su propia existencia. Puedes cambiarlo
 después en Mi perfil.»
 
+### 20.3 «Agregar modelo» — `/catalog/product-models/new` (`products:manage`)
+
+Con el módulo encendido (el plan incluye `variants` Y `usesVariants`: `useVariantsEnabled()`
+en `lib/product-models/hooks.ts`), el listado de Productos suma el botón «Agregar modelo».
+La pantalla va detrás de `VariantsGate` (como `RestaurantGate`): sin el módulo dice «El plan
+de tu negocio no incluye los modelos con tallas y colores.» y, apagado, «Tu negocio todavía
+no usa modelos con tallas y colores. Quien administra el negocio los enciende en Mi perfil,
+con «Usar modelos con tallas y colores».»; en los dos casos no pide nada al API.
+
+```
+┌ Agregar modelo ────────────────────────────────────────────────────────┐
+│ Un modelo, como unos tenis, un pantalón o un tornillo, con todas sus … │
+│ Nombre del modelo [Tenis Runner      ]  Código del modelo [TENRUN    ] │
+│ Tallas, colores o medidas                                              │
+│ ┌ Nombre del eje 1 [Talla ] ─────┐ ┌ Nombre del eje 2 [Color ] ─────┐ │
+│ │ Valores de «Talla» [      (+)] │ │ Valores de «Color» [      (+)] │ │
+│ │ [26 ×] [27 ×] [28 ×]           │ │ [Negro ×] [Blanco ×]           │ │
+│ └────────────────────────────────┘ │ [Quitar este eje]              │ │
+│                                    └────────────────────────────────┘ │
+│ Lo que comparten las variantes  (impuesto, costo y precio: PricingFieldset)
+│ Vista previa — Se van a crear 6 variantes                              │
+│   Nombre                       Código interno                          │
+│   Tenis Runner · 26 · Negro    TENRUN-26-NEGRO                         │
+│   …                                                                    │
+│ [Guardar] [Cancelar]                                                   │
+└────────────────────────────────────────────────────────────────────────┘
+```
+
+| Pieza | Qué hace | Regla |
+|---|---|---|
+| **Ejes** (`product-model-form.tsx`) | Hasta dos, con nombre libre; nacen como «Talla» y «Color» (la sugerencia) y se cambian («Medida», «Largo») o se quita el segundo («Quitar este eje» / «Agregar un segundo eje»). | Las reglas son las de shared (`productModelSchema`), las mismas del API. |
+| **Valores como etiquetas** (`axis-values-input.tsx`) | Enter agrega lo escrito; pegar «26, 27, 28» agrega los tres; salir del campo también agrega. Cada etiqueta se quita con su ×. | Un valor repetido («Negro» y «negro», mismo SKU) entra marcado en rojo con ««negro» se repite en «Color»: quítalo.» y deshabilita Guardar. Dos ejes con el mismo nombre, igual. |
+| **Lo que comparten** | `PricingFieldset`: impuesto, costo y precio, con las mismas etiquetas que el alta de un producto. | Vacío no viaja; `taxGroupId` null = el del negocio. |
+| **Vista previa** | Cuenta las variantes y muestra el nombre y el SKU de cada una (`variantIdentity`). | Más de 200: «Serían N variantes y un modelo lleva hasta 200. Quita algunos valores de sus ejes.», sin tabla y sin Guardar. |
+| **Guardar** | `POST /product-models`; al terminar abre la ficha del modelo. | Lo que falta (nombre, código, un eje sin valores) se dice al presionar Guardar. El 409 `products.model_variant_sku_taken` se pinta arriba (el texto del API dice qué SKU) y su renglón lleva «Ya existe»; el 409 `products.model_code_taken` va debajo del código. |
+
+### 20.4 La ficha del modelo — `/catalog/product-models/$modelId` (`products:read`)
+
+```
+┌ Tenis Runner ──────────────────── [Ver sus variantes en Productos] [Volver a Productos]
+│ Código del modelo: TENRUN
+├ Existencia ────────────────────────────────────────────────────────────┤
+│ Sucursal [Todas las sucursales ▾]                                       │
+│ Talla \ Color   Negro   Blanco                                          │
+│ 26                  4        4                                          │
+│ 28                  4        0   ← en rojo, enlace a la variante        │
+├ Tallas, colores o medidas ─────────────────────────────────────────────┤
+│ Talla: [26 ×] [27 ×] [28 ×]  Nuevo valor de «Talla» [   ] [Agregar a «Talla»]
+├ Precio y costo en bloque ──────────────────────────────────────────────┤
+│ Costo [    ]  Precio de venta [    ]                                    │
+│ [☐] Nombre                       Código interno    Costo    Precio      │
+│ [☐] Tenis Runner · 26 · Negro    TENRUN-26-NEGRO  $450.00  $899.00      │
+│ Se aplica a las 6 variantes del modelo.   [Guardar]                     │
+└────────────────────────────────────────────────────────────────────────┘
+```
+
+| Pieza | Qué hace | Regla |
+|---|---|---|
+| **Existencia** (`model-stock-table.tsx`, componente `Table`) | `GET /product-models/:id/stock?warehouseId=`: un renglón por valor del eje 1 y una columna por valor del eje 2 (con un eje, una columna «Existencia»). Cada celda enlaza a `/catalog/products?open=<variante>`. | Una celda en 0 va en rojo y se anuncia «SKU: sin existencia». Una combinación sin variante vigente dice «—». «Sucursal» (`WarehouseSelect` con `scoped` y `allowAll`) solo con `warehouses:read`; sin sucursal, la suma del alcance. |
+| **Valores** (`model-values-editor.tsx`) | Agregar (`POST …/values`) crea o reactiva variantes; quitar (`DELETE …/values?axis=&value=`) las archiva, sin confirmación (se revierte agregando el valor). | El 409 `products.model_value_in_stock` se muestra con su texto y la lista «SKU: cantidad». Sin `products:manage`, solo las etiquetas. |
+| **Precio y costo en bloque** (`model-prices-form.tsx`) | `PATCH …/prices` con lo escrito; sin variantes elegidas va a todas, con elegidas solo a esas («Se aplica solo a las 2 variantes elegidas.»). | Sin precio ni costo: «Escribe el precio, el costo o los dos.». Al terminar: «Listo: N variantes con el precio o el costo nuevo.». Solo con `products:manage`. |
+
+### 20.5 El listado de Productos sabe de modelos (`catalog.products.tsx`)
+
+Con el módulo encendido, el listado de §6.1 suma la columna «Modelo» (el nombre del modelo de
+cada variante, enlazado a su ficha; «—» en un producto sin modelo) y el filtro «Modelo»
+(`product-model-filter.tsx`: «Todos los modelos» y los primeros 100 por nombre). El filtro
+vive en la URL (`?model=<id>`): elegirlo pide `GET /products?modelId=` y la ficha del modelo
+enlaza ahí con «Ver sus variantes en Productos». Abrir una variante y volver conserva el
+filtro. Sin el módulo, el listado no cambia: ni columna, ni filtro, ni «Agregar modelo», y un
+`?model=` en la URL no filtra nada.
+
 ## Apéndice — Documentos Relacionados
 
 - [ARQUITECTURA.md](ARQUITECTURA.md) — Stack, multi-tenancy, seguridad, roadmap

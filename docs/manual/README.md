@@ -84,6 +84,7 @@ Cada cambio de pantalla corrige su capítulo **en el mismo commit**. Lo sostiene
 2. ✅ Las capturas automáticas y el PDF, probados con el capítulo 2.
 3. ✅ **Los capítulos** (2026-09-24): las siete partes, los apéndices y «Cómo leer este manual».
    La Parte 8, «Restaurante», llegó con el módulo (F9-RESTO-20, 2026-11-28).
+   La Parte 9, «Modelos con tallas y colores», llegó con el módulo (F10-VARIANT, 2026-12-06).
 4. ✅ **La regla para mantenerlo al día** (2026-09-24): la prueba del CI, `affected` y la skill.
    Ver «Cómo se mantiene al día».
 
@@ -154,6 +155,8 @@ La **Parte 2 se puede imprimir sola** como guía corta del cajero.
 | 34 | Mi plan: pagos, siguiente cobro y qué pasa si vence | `07-team/34-my-plan.md` | dueño | — |
 | | **Parte 8 — Restaurante** | | | En Plus |
 | 35 | Mesas y cuentas | `08-restaurant/35-tables-and-bills.md` | todos | En Plus |
+| | **Parte 9 — Modelos con tallas y colores** | | | En Plus |
+| 36 | Modelos con tallas y colores | `09-variants/36-product-models.md` | dueño | En Plus |
 | | **Apéndices** | | | |
 | A | Qué incluye cada plan | `90-appendix/a-plans.md` | todos | — |
 | B | Qué puede hacer cada rol | `90-appendix/b-roles.md` | todos | — |

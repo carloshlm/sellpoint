@@ -357,6 +357,17 @@ export interface ProductModelSummary {
   archived: boolean;
 }
 
+/**
+ * F10-VARIANT-11 — el modelo de una variante tal como lo trae cada producto de
+ * `GET /products` (`model`, o `null` si el producto no es variante de nada).
+ * Con `?modelId=` el listado deja solo las variantes de ese modelo.
+ */
+export interface ProductModelRef {
+  id: string;
+  code: string;
+  name: string;
+}
+
 /** `GET /product-models`, paginado como el listado de productos. */
 export interface ProductModelPage {
   total: number;

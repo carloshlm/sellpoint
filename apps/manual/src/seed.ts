@@ -969,6 +969,48 @@ export async function seedBusiness(stack: Stack, demo: Demo): Promise<void> {
     `  · la cuenta abierta de la Mesa 3: ${CASHIER.firstName} la atiende, con dos rondas`,
   );
 
+  // F10-VARIANT — los modelos con tallas y colores, para la Parte 9. La tienda
+  // vende calcetas escolares en tres tallas y dos colores: seis variantes, que
+  // son productos sin mínimo (no cuentan como agotadas en el panel). Van al
+  // final para no mover ningún folio: el modelo no gasta numeración y su
+  // entrada toma el folio siguiente. A la Mediana azul marino no le llegó
+  // nada: es la celda en cero de la tabla de existencia.
+  await api("PATCH", "/tenants/me", { usesVariants: true });
+  const calcetas = await api<{ variants: { id: string; sku: string }[] }>(
+    "POST",
+    "/product-models",
+    {
+      code: "CALC",
+      name: "Calcetas escolares",
+      axes: [
+        { name: "Talla", values: ["Chica", "Mediana", "Grande"] },
+        { name: "Color", values: ["Blanco", "Azul marino"] },
+      ],
+      price: 45,
+      cost: 22,
+      location: "Pasillo 3",
+    },
+  );
+  const calceta = (sku: string): string => {
+    const variante = calcetas.variants.find((candidata) => candidata.sku === sku);
+    if (!variante) throw new Error(`El modelo de calcetas no trae la variante ${sku}.`);
+    return variante.id;
+  };
+  const llegadaDeCalcetas = await documento(
+    "entry",
+    centro,
+    { reasonCode: "invoice", reference: "Factura C-0412" },
+    [
+      { productId: calceta("CALC-CHICA-BLANCO"), quantity: 12, unitCost: 22 },
+      { productId: calceta("CALC-CHICA-AZULMARINO"), quantity: 8, unitCost: 22 },
+      { productId: calceta("CALC-MEDIANA-BLANCO"), quantity: 15, unitCost: 22 },
+      { productId: calceta("CALC-GRANDE-BLANCO"), quantity: 6, unitCost: 22 },
+      { productId: calceta("CALC-GRANDE-AZULMARINO"), quantity: 4, unitCost: 22 },
+    ],
+  );
+  shiftDocument(llegadaDeCalcetas, 6, 660);
+  console.log("  · un modelo: calcetas escolares en 3 tallas y 2 colores, con su entrada");
+
   // 8. Cada cosa a su día. Los documentos confirmados y los movimientos
   // tienen candados en la base que impiden modificarlos, y está bien que los
   // tengan: en un negocio real nadie reescribe el pasado. En la base del

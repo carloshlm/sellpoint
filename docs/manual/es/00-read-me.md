@@ -21,6 +21,7 @@ computación: cada tarea va paso a paso, con la pantalla que vas a ver.
 | **6. Cómo va tu negocio** | El panel y los reportes. |
 | **7. Tu equipo y tu cuenta** | Usuarios, roles y tu plan. |
 | **8. Restaurante** | Las mesas y la cuenta de cada mesa, para quien atiende en mesas. |
+| **9. Modelos con tallas y colores** | Dar de alta un modelo con todas sus tallas y colores, su existencia y su precio en bloque. |
 | **Apéndices** | Qué incluye cada plan, qué puede hacer cada rol, el lector y la impresora, y los problemas comunes. |
 
 La **Parte 2 es la guía del cajero**: está escrita para quien cobra, y se
@@ -63,6 +64,8 @@ inventado: Ana Pérez es la dueña y Luis Ramírez, su cajero. Las de crear una
 cuenta son de otro negocio inventado, «Papelería Luna», de Sofía Luna. Ningún
 dato es de un cliente real. La tienda también sirve molletes y café con leche
 en sus mesas y su barra: con ellas se explica la Parte 8.
+También vende calcetas escolares en tres tallas y dos colores: con ellas se
+explica la Parte 9.
 
 La tienda tiene el plan Plus y las pantallas se tomaron con el tema Claro:
 casi todas con la cuenta de Ana, que tiene el rol **Administrador**, y las de

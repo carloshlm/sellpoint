@@ -3,6 +3,7 @@
     "title": "Products"
   },
   "add": "New product",
+  "addModel": "Add model",
   "back": "Back to list",
   "empty": "You haven't registered any products yet.",
   "searchPlaceholder": "Code, name or barcode",
@@ -198,5 +199,100 @@
     "body": "You are about to delete \"{{name}}\" with all its presentations, barcodes and composition. This can not be undone.",
     "confirm": "Delete product",
     "done": "Product \"{{name}}\" deleted."
+  },
+  "model_axis_repeated": "Two axes can't have the same name.",
+  "model_too_many_axes": "A model can have up to two axes, like size and color.",
+  "model_too_many_variants": "A model can have up to 200 variants. Remove some values from its axes.",
+  "model_value_repeated": "That value is repeated on this axis.",
+  "model_variant_sku_invalid": "With those values, a variant's internal code would be too long. Shorten the model code or the values.",
+  "model_variant_sku_repeated": "Two variants would end up with the same internal code. Change one of the values.",
+  "models": {
+    "gate": {
+      "title": "Models with sizes and colors aren't available",
+      "notIncluded": "Your business plan doesn't include models with sizes and colors.",
+      "off": "Your business doesn't use models with sizes and colors yet. Whoever manages the business turns them on in My profile, with “Use models with sizes and colors”."
+    },
+    "list": {
+      "column": "Model",
+      "filter": "Model",
+      "allModels": "All models"
+    },
+    "form": {
+      "title": "Add model",
+      "intro": "A model, like a pair of sneakers, some pants, or a screw, with all its sizes, colors, or measures at once. Each combination is added as a product, with its own internal code and its own stock.",
+      "name": "Model name",
+      "nameHint": "Each variant's name starts with it: “Runner Sneakers · 8 · Black”.",
+      "code": "Model code",
+      "codeHint": "Each variant's internal code starts with it: RUNNER-8-BLACK. Up to 20 characters.",
+      "axes": "Sizes, colors, or measures",
+      "axesHint": "Up to two axes, named the way your store names them: Size, Color, Measure, Length… Write a pair of pants' waist and length as a single size: 32/30.",
+      "axisName": "Axis {{n}} name",
+      "axisSuggestion1": "Size",
+      "axisSuggestion2": "Color",
+      "values": "“{{axis}}” values",
+      "valuesOfAxis": "Axis {{n}} values",
+      "valuesHint": "Type a value and press Enter. You can also paste several separated by commas: 7, 8, 9.",
+      "addValueTo": "Add to “{{axis}}”",
+      "addValueToAxis": "Add to axis {{n}}",
+      "removeValue": "Remove {{value}}",
+      "addAxis": "Add a second axis",
+      "removeAxis": "Remove this axis",
+      "shared": "What the variants share",
+      "sharedHint": "Every variant starts with this tax, this cost, and this price. Later you can change one variant's from its page, or several at once from the model page.",
+      "nameRequired": "Type the model name.",
+      "codeRequired": "Type the model code.",
+      "axisNameRequired": "Give the axis a name.",
+      "valuesRequired": "Add at least one value.",
+      "valueRepeated": "“{{value}}” is repeated in “{{axis}}”: remove it.",
+      "valueTooLong": "“{{value}}” is too long: each value can have up to {{max}} characters."
+    },
+    "preview": {
+      "title": "Preview",
+      "tableLabel": "Variants preview",
+      "count": "{{count}} variants will be created",
+      "count_one": "1 variant will be created",
+      "tooMany": "That would be {{count}} variants, and a model can have up to {{max}}. Remove some values from its axes.",
+      "empty": "Type the name, the code, and at least one value on each axis to see the variants.",
+      "taken": "Already exists"
+    },
+    "detail": {
+      "back": "Back to Products",
+      "code": "Model code: {{code}}",
+      "viewVariants": "See its variants in Products"
+    },
+    "stock": {
+      "title": "Stock",
+      "hint": "Each cell is a variant: tap it to open its page. In red, the ones with no stock.",
+      "tableLabel": "Stock by {{rows}} and {{columns}}",
+      "tableLabelOneAxis": "Stock by {{rows}}",
+      "corner": "{{rows}} \\ {{columns}}",
+      "quantity": "Stock",
+      "cell": "{{sku}}: {{quantity}} in stock",
+      "cellEmpty": "{{sku}}: out of stock",
+      "missing": "Not sold",
+      "empty": "This model has no active variants."
+    },
+    "values": {
+      "title": "Sizes, colors, or measures",
+      "hint": "Adding a value creates its variants; if they existed before, the same ones come back. Removing one archives its variants: they're no longer offered, but they keep their history. A variant with stock can't be removed.",
+      "newValue": "New “{{axis}}” value",
+      "add": "Add to “{{axis}}”",
+      "remove": "Remove {{value}}",
+      "added": "Done: “{{value}}” is now in “{{axis}}”.",
+      "removed": "Done: “{{value}}” is no longer in “{{axis}}”."
+    },
+    "prices": {
+      "title": "Bulk price and cost",
+      "hint": "Type only what you want to change. To change it on some variants, select them in the table.",
+      "scopeAll": "Applies to the model's {{count}} variants.",
+      "scopeAll_one": "Applies to the model's only variant.",
+      "scopeChosen": "Applies only to the {{count}} selected variants.",
+      "scopeChosen_one": "Applies only to the selected variant.",
+      "choose": "Select {{name}}",
+      "chooseAll": "Select all",
+      "nothing": "Type the price, the cost, or both.",
+      "done": "Done: {{count}} variants with the new price or cost.",
+      "done_one": "Done: 1 variant with the new price or cost."
+    }
   }
 }

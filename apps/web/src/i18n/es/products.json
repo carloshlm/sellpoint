@@ -3,6 +3,7 @@
     "title": "Productos"
   },
   "add": "Nuevo producto",
+  "addModel": "Agregar modelo",
   "back": "Volver a la lista",
   "empty": "Todavía no registraste productos.",
   "searchPlaceholder": "Código, nombre o código de barras",
@@ -198,5 +199,100 @@
     "body": "Vas a eliminar «{{name}}» con todas sus presentaciones, códigos de barras y su composición. Esta acción no se puede deshacer.",
     "confirm": "Eliminar producto",
     "done": "Se eliminó el producto «{{name}}»."
+  },
+  "model_axis_repeated": "Dos ejes no pueden llamarse igual.",
+  "model_too_many_axes": "Un modelo lleva hasta dos ejes, como talla y color.",
+  "model_too_many_variants": "Un modelo lleva hasta 200 variantes. Quita algunos valores de sus ejes.",
+  "model_value_repeated": "Ese valor está repetido en el eje.",
+  "model_variant_sku_invalid": "Con esos valores, el código interno de una variante quedaría demasiado largo. Acorta el código del modelo o los valores.",
+  "model_variant_sku_repeated": "Dos variantes quedarían con el mismo código interno. Cambia uno de los valores.",
+  "models": {
+    "gate": {
+      "title": "Los modelos con tallas y colores no están disponibles",
+      "notIncluded": "El plan de tu negocio no incluye los modelos con tallas y colores.",
+      "off": "Tu negocio todavía no usa modelos con tallas y colores. Quien administra el negocio los enciende en Mi perfil, con «Usar modelos con tallas y colores»."
+    },
+    "list": {
+      "column": "Modelo",
+      "filter": "Modelo",
+      "allModels": "Todos los modelos"
+    },
+    "form": {
+      "title": "Agregar modelo",
+      "intro": "Un modelo, como unos tenis, un pantalón o un tornillo, con todas sus tallas, colores o medidas de una vez. Cada combinación se da de alta como un producto, con su propio código interno y su propia existencia.",
+      "name": "Nombre del modelo",
+      "nameHint": "Así empieza el nombre de cada variante: «Tenis Runner · 26 · Negro».",
+      "code": "Código del modelo",
+      "codeHint": "Así empieza el código interno de cada variante: TENRUN-26-NEGRO. Hasta 20 caracteres.",
+      "axes": "Tallas, colores o medidas",
+      "axesHint": "Hasta dos ejes, con el nombre que use tu tienda: Talla, Color, Medida, Largo… La cintura y el largo de un pantalón se escriben como una sola talla: 32/30.",
+      "axisName": "Nombre del eje {{n}}",
+      "axisSuggestion1": "Talla",
+      "axisSuggestion2": "Color",
+      "values": "Valores de «{{axis}}»",
+      "valuesOfAxis": "Valores del eje {{n}}",
+      "valuesHint": "Escribe un valor y presiona Enter. También puedes pegar varios separados por coma: 26, 27, 28.",
+      "addValueTo": "Agregar a «{{axis}}»",
+      "addValueToAxis": "Agregar al eje {{n}}",
+      "removeValue": "Quitar {{value}}",
+      "addAxis": "Agregar un segundo eje",
+      "removeAxis": "Quitar este eje",
+      "shared": "Lo que comparten las variantes",
+      "sharedHint": "Cada variante nace con este impuesto, este costo y este precio. Después puedes cambiar los de una sola desde su ficha, o los de varias desde la ficha del modelo.",
+      "nameRequired": "Escribe el nombre del modelo.",
+      "codeRequired": "Escribe el código del modelo.",
+      "axisNameRequired": "Ponle nombre al eje.",
+      "valuesRequired": "Agrega al menos un valor.",
+      "valueRepeated": "«{{value}}» se repite en «{{axis}}»: quítalo.",
+      "valueTooLong": "«{{value}}» es muy largo: cada valor lleva hasta {{max}} caracteres."
+    },
+    "preview": {
+      "title": "Vista previa",
+      "tableLabel": "Vista previa de las variantes",
+      "count": "Se van a crear {{count}} variantes",
+      "count_one": "Se va a crear 1 variante",
+      "tooMany": "Serían {{count}} variantes y un modelo lleva hasta {{max}}. Quita algunos valores de sus ejes.",
+      "empty": "Escribe el nombre, el código y al menos un valor en cada eje para ver las variantes.",
+      "taken": "Ya existe"
+    },
+    "detail": {
+      "back": "Volver a Productos",
+      "code": "Código del modelo: {{code}}",
+      "viewVariants": "Ver sus variantes en Productos"
+    },
+    "stock": {
+      "title": "Existencia",
+      "hint": "Cada celda es una variante: tócala para abrir su ficha. En rojo, las que no tienen existencia.",
+      "tableLabel": "Existencia por {{rows}} y {{columns}}",
+      "tableLabelOneAxis": "Existencia por {{rows}}",
+      "corner": "{{rows}} \\ {{columns}}",
+      "quantity": "Existencia",
+      "cell": "{{sku}}: {{quantity}} en existencia",
+      "cellEmpty": "{{sku}}: sin existencia",
+      "missing": "No se vende",
+      "empty": "Este modelo no tiene variantes activas."
+    },
+    "values": {
+      "title": "Tallas, colores o medidas",
+      "hint": "Agregar un valor crea sus variantes; si ya existieron, vuelven las mismas. Quitar uno archiva sus variantes: dejan de ofrecerse, pero conservan su historia. Una variante con existencia no se quita.",
+      "newValue": "Nuevo valor de «{{axis}}»",
+      "add": "Agregar a «{{axis}}»",
+      "remove": "Quitar {{value}}",
+      "added": "Listo: «{{value}}» ya está en «{{axis}}».",
+      "removed": "Listo: «{{value}}» ya no está en «{{axis}}»."
+    },
+    "prices": {
+      "title": "Precio y costo en bloque",
+      "hint": "Escribe solo lo que quieres cambiar. Para cambiarlo en algunas variantes, elígelas en la tabla.",
+      "scopeAll": "Se aplica a las {{count}} variantes del modelo.",
+      "scopeAll_one": "Se aplica a la única variante del modelo.",
+      "scopeChosen": "Se aplica solo a las {{count}} variantes elegidas.",
+      "scopeChosen_one": "Se aplica solo a la variante elegida.",
+      "choose": "Elegir {{name}}",
+      "chooseAll": "Elegir todas",
+      "nothing": "Escribe el precio, el costo o los dos.",
+      "done": "Listo: {{count}} variantes con el precio o el costo nuevo.",
+      "done_one": "Listo: 1 variante con el precio o el costo nuevo."
+    }
   }
 }

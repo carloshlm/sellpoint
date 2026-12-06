@@ -91,6 +91,11 @@ export class ProductsService {
    * producto. `contains` genera ILIKE, que el índice trigram de F2-DB-04 sabe
    * usar. Paginación SERVER-SIDE: un catálogo son miles de filas, no la
    * lista corta de usuarios que se filtra en cliente.
+   *
+   * F10-VARIANT-11: cada producto dice de qué modelo es variante (`model`) y
+   * `?modelId=` deja solo las de ese modelo. No pide el módulo `variants`:
+   * apagarlo no borra nada y las variantes se siguen listando como
+   * productos (invariante 4); el web esconde la columna y el filtro.
    */
   async list(
     user: AuthUser,
@@ -102,6 +107,7 @@ export class ProductsService {
 
       const where: Prisma.ProductWhereInput = {
         ...(query.composite !== undefined ? { isComposite: query.composite === "true" } : {}),
+        ...(query.modelId !== undefined ? { modelId: query.modelId } : {}),
         ...(needle
           ? {
               OR: [
@@ -143,6 +149,7 @@ export class ProductsService {
               select: { price: true },
               take: 1,
             },
+            model: { select: { id: true, code: true, name: true } },
           },
         }),
       ]);
@@ -176,6 +183,9 @@ export class ProductsService {
           // F10-BULK-07: el buscador de Entradas, Salidas y Traspasos ofrece
           // cada presentación activa como un botón («Kilogramo · Bolsa 10 Kg»).
           presentations: presentacionesPorProducto.get(product.id) ?? [],
+          // F10-VARIANT-11: el modelo de la variante, para que el listado lo
+          // muestre; `null` en un producto sin modelo, que se lista igual.
+          model: product.model,
         })),
       };
     });

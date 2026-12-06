@@ -34,6 +34,7 @@ const PARTS: Record<string, string> = {
   "06-insights": "Parte 6 — Cómo va tu negocio",
   "07-team": "Parte 7 — Tu equipo y tu cuenta",
   "08-restaurant": "Parte 8 — Restaurante",
+  "09-variants": "Parte 9 — Modelos con tallas y colores",
   "90-appendix": "Apéndices",
 };
 
