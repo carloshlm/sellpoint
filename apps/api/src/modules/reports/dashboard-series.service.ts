@@ -19,8 +19,12 @@ export interface DashboardHourPoint {
 }
 
 export interface DashboardSeries {
-  /** Día 1..31 alineado: el mes más largo manda y los huecos van en "0". */
-  byDay: { day: number; current: string; previous: string }[];
+  /**
+   * Día 1..31 alineado: el mes más largo manda. Un día sin ventas va en "0";
+   * un día que todavía no llega (mes actual) o que el mes no tuvo (el 31 de
+   * noviembre) va en `null`: así cada línea termina en su último día.
+   */
+  byDay: { day: number; current: string | null; previous: string | null }[];
   /** Las 24 horas del día local, completas — un hueco es un "0", no ausencia. */
   byHour: DashboardHourPoint[];
 }
@@ -34,8 +38,9 @@ const SEMANAS_DE_REFERENCIA = 4;
  *
  * El día y la hora son LOCALES del negocio (`AT TIME ZONE` en SQL): la venta
  * de las 23:30 de CDMX cae en su día y su hora, no en los del servidor. Las
- * series salen COMPLETAS del API (1..31 y 0..23, huecos en cero): la gráfica
- * pinta lo que recibe y no adivina calendarios.
+ * series salen COMPLETAS del API (1..31 y 0..23, huecos en cero; los días que
+ * no llegan o no existen, en `null`): la gráfica pinta lo que recibe y no
+ * adivina calendarios.
  *
  * F10-KPI-03 — cada hora trae además su referencia: un día típico al fondo
  * para que, por la mañana, una sola barra ya diga si vas bien.
@@ -123,17 +128,23 @@ export class DashboardSeriesService {
 
     const mapaActual = new Map(actual.map((f) => [f.d, f.total]));
     const mapaAnterior = new Map(anterior.map((f) => [f.d, f.total]));
-    const dias = Math.max(diasDelMes(hoy.slice(0, 7)), diasDelMes(mesAnterior));
+    const diasMesAnterior = diasDelMes(mesAnterior);
+    const dias = Math.max(diasDelMes(hoy.slice(0, 7)), diasMesAnterior);
+    // Hoy sí cuenta aunque vaya en cero: el día está en curso.
+    const diaDeHoy = Number(hoy.slice(8, 10));
     const mapaHoras = new Map(horas.map((f) => [f.h, f.total]));
     const mapaReferencia = new Map(referencia.map((f) => [f.h, f.reference]));
     const conHistoria = referencia.length > 0;
 
     return {
-      byDay: Array.from({ length: dias }, (_, i) => ({
-        day: i + 1,
-        current: mapaActual.get(i + 1) ?? "0",
-        previous: mapaAnterior.get(i + 1) ?? "0",
-      })),
+      byDay: Array.from({ length: dias }, (_, i) => {
+        const day = i + 1;
+        return {
+          day,
+          current: day <= diaDeHoy ? (mapaActual.get(day) ?? "0") : null,
+          previous: day <= diasMesAnterior ? (mapaAnterior.get(day) ?? "0") : null,
+        };
+      }),
       byHour: Array.from({ length: 24 }, (_, hour) => ({
         hour,
         total: mapaHoras.get(hour) ?? "0",

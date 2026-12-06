@@ -382,6 +382,61 @@ async function tarjetaPorHora(): Promise<HTMLElement> {
   return titulo.closest("section") as HTMLElement;
 }
 
+describe("«Ventas: mes actual vs anterior»: cada línea termina en su último día (2026-12-06)", () => {
+  // Sin medidas, recharts no dibuja ningún trazo en jsdom.
+  let medidas: ReturnType<typeof vi.spyOn>;
+  beforeEach(() => {
+    medidas = vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue({
+      x: 0,
+      y: 0,
+      top: 0,
+      left: 0,
+      right: 600,
+      bottom: 260,
+      width: 600,
+      height: 260,
+      toJSON: () => ({}),
+    } as DOMRect);
+  });
+  afterEach(() => {
+    medidas.mockRestore();
+  });
+
+  /** Las x de un trazo, del primer al último par de coordenadas de su `d`. */
+  const extremos = (trazo: Element | undefined) => {
+    const numeros = (trazo?.getAttribute("d")?.match(/-?\d+(?:\.\d+)?/g) ?? []).map(Number);
+    return { inicio: numeros[0] ?? Number.NaN, fin: numeros.at(-2) ?? Number.NaN };
+  };
+
+  it("el mes actual termina hoy y el anterior en su último día: un null no cae a $0", async () => {
+    mocked.getDashboardSeries.mockResolvedValue({
+      ...SERIES,
+      byDay: [
+        { day: 1, current: "100", previous: "80" },
+        { day: 2, current: "150", previous: "90" },
+        { day: 3, current: null, previous: "120" },
+        { day: 4, current: null, previous: null },
+      ],
+    });
+    await renderDashboard();
+
+    const grafica = await screen.findByRole("img", { name: "Ventas: mes actual vs anterior" });
+    await waitFor(() => {
+      expect(grafica.querySelectorAll(".recharts-line path.recharts-curve")).toHaveLength(2);
+    });
+    const [actual, anterior] = [
+      ...grafica.querySelectorAll(".recharts-line path.recharts-curve"),
+    ].map(extremos);
+    // Los dos arrancan en el día 1. Con los días a la misma distancia, el mes
+    // anterior (hasta el día 3) mide el doble que el actual (hasta el día 2).
+    // Con los null pintados en cero, los dos llegaban al día 4 y medían igual.
+    expect(actual?.inicio).toBeCloseTo(anterior?.inicio ?? Number.NaN);
+    const largoActual = (actual?.fin ?? Number.NaN) - (actual?.inicio ?? Number.NaN);
+    const largoAnterior = (anterior?.fin ?? Number.NaN) - (anterior?.inicio ?? Number.NaN);
+    expect(largoAnterior / largoActual).toBeCloseTo(2);
+  });
+});
+
 describe("F10-KPI-04: la gráfica por hora dibuja su referencia", () => {
   it("con referencia, la leyenda dice «Hoy» y «Mismo día, últimas 4 semanas»", async () => {
     mocked.getDashboardSeries.mockResolvedValue(CON_REFERENCIA);

@@ -37,10 +37,12 @@ function SalesCharts() {
     maximumFractionDigits: 0,
   });
 
+  // `null` se queda en `null`: ahí termina la línea. Un `Number(null)` la
+  // tiraría a $0 en los días que no han llegado (Carlos, 2026-12-06).
   const porDia = data.byDay.map((d) => ({
     day: String(d.day),
-    [t("dashboard.charts.current")]: Number(d.current),
-    [t("dashboard.charts.previous")]: Number(d.previous),
+    [t("dashboard.charts.current")]: d.current === null ? null : Number(d.current),
+    [t("dashboard.charts.previous")]: d.previous === null ? null : Number(d.previous),
   }));
   // F10-KPI-04: el mismo día de las últimas cuatro semanas, al fondo. Un API
   // anterior no lo manda y un negocio sin historia lo manda en null; un día
@@ -55,7 +57,9 @@ function SalesCharts() {
   const porHoraVacia = !conReferencia && data.byHour.every((h) => Number(h.total) === 0);
   // Mismo criterio que el donut: un mes entero en cero (negocio recién
   // nacido) pintaría una línea plana que parece bug — vacío honesto.
-  const sinVentasMes = data.byDay.every((d) => Number(d.current) === 0 && Number(d.previous) === 0);
+  const sinVentasMes = data.byDay.every(
+    (d) => Number(d.current ?? 0) === 0 && Number(d.previous ?? 0) === 0,
+  );
 
   return (
     <div className="grid gap-3 lg:grid-cols-2">

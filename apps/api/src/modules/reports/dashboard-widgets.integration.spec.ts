@@ -234,6 +234,23 @@ describe("Los widgets del dashboard (integration)", () => {
     expect(r.byHour.reduce((n, h) => n + Number(h.total), 0)).toBe(200);
   });
 
+  it("series: cada mes termina en su último día; lo que no existe va en null, no en cero", async () => {
+    // El reloj marca el 15 de marzo; febrero de 2026 tuvo 28 días. Un cero en
+    // un día que no ha llegado (o que no existió) dibujaba una caída a $0 que
+    // parecía una venta perdida (Carlos, 2026-12-06).
+    const ctx = await escenario();
+
+    const r = await series.series(USER(ctx), TODO);
+
+    expect(r.byDay).toHaveLength(31);
+    // Hoy cuenta aunque todavía no haya ventas: el día está en curso.
+    expect(r.byDay[14]).toEqual({ day: 15, current: "0", previous: "0" });
+    expect(r.byDay[15]).toEqual({ day: 16, current: null, previous: "0" });
+    expect(r.byDay[27]).toEqual({ day: 28, current: null, previous: "0" });
+    expect(r.byDay[28]).toEqual({ day: 29, current: null, previous: null });
+    expect(r.byDay[30]).toEqual({ day: 31, current: null, previous: null });
+  });
+
   /**
    * F10-KPI-03 — la referencia de «Ventas de hoy por hora»: el promedio, por
    * hora local, del mismo día de la semana en las cuatro semanas anteriores.

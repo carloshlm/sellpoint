@@ -95,7 +95,8 @@ export async function getDashboardKpis(basePath = "/reports"): Promise<Dashboard
 export type DashboardPeriod = "today" | "week" | "month" | "prev_month";
 
 export interface DashboardSeries {
-  byDay: { day: number; current: string; previous: string }[];
+  /** `null` en los días que no han llegado o que ese mes no tuvo: ahí termina su línea. */
+  byDay: { day: number; current: string | null; previous: string | null }[];
   byHour: {
     hour: number;
     total: string;
