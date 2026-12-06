@@ -177,7 +177,7 @@ resto del mundo. **Sin validación de formato** — fuera de alcance (opción C)
 > Se valida el FORMATO por país curado con el mismo molde que el código postal de F1-ADDR
 > (patrón + ejemplo en shared, normalizar antes de validar, 422 en el servidor, hint con
 > ejemplo en el campo); sin patrón donde no hay fuente oficial (NI, PA, BZ); lo ya guardado
-> no se exige hasta que se toque. Detalle en IMPLEMENTACION.md, módulo F1-TAXID.
+> no se exige hasta que se toque. Detalle en IMPLEMENTACION-HECHO.md, módulo F1-TAXID.
 
 ---
 

@@ -1,7 +1,7 @@
 # Sitio web de SellPointy — contenido
 
 > **Estado (2026-09-18):** §4, el texto maestro en español, y §7, el inglés, **APROBADOS por Carlos**. §8, el francés, va en **francés neutro y sin revisor externo** por decisión de Carlos. Lo demás, según cada sección. Es la salida del
-> grupo **F11-SITE-DEF** de `IMPLEMENTACION.md`. El diseño vive en
+> grupo **F11-SITE-DEF** de `IMPLEMENTACION-HECHO.md`. El diseño vive en
 > [`SITIO-WEB-DISENO.md`](SITIO-WEB-DISENO.md); aquí va lo que el sitio DICE.
 >
 > **Regla de este documento:** cada afirmación está contrastada con el código o

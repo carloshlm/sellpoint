@@ -62,7 +62,7 @@ Eso ya es un hueco hoy, con o sin sitio, por dos razones:
 
 Por eso estos documentos **no son «los del sitio»: son los de SellPointy**, y se
 enlazan desde el sitio **y desde el registro de la aplicación**, con una casilla de
-aceptación que hoy no existe. Las tareas nuevas están en `IMPLEMENTACION.md`
+aceptación que hoy no existe. Las tareas nuevas están en `IMPLEMENTACION-HECHO.md`
 (`F11-SITE-LEGAL`).
 
 ## 1. Los datos que solo tú puedes darme

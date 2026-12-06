@@ -66,7 +66,8 @@ infrastructure/  # docker-compose, deploy, IaC
 | [FLUJOS.md](./FLUJOS.md) | Flujos de negocio (ventas, inventario, traspasos) |
 | [VISTAS.md](./VISTAS.md) | Especificación de pantallas y UX |
 | [MERCADOS.md](./MERCADOS.md) | Países soportados, monedas, zonas horarias y diferencias de nomenclatura |
-| [IMPLEMENTACION.md](./IMPLEMENTACION.md) | Plan de fases, tareas atomizadas, bitácora de decisiones |
+| [IMPLEMENTACION.md](./IMPLEMENTACION.md) | Lo pendiente del plan, tarea por tarea, y la bitácora de decisiones |
+| [IMPLEMENTACION-HECHO.md](./IMPLEMENTACION-HECHO.md) | Las fases y los módulos ya terminados, con su texto tal cual |
 | [SEGURIDAD.md](./SEGURIDAD.md) | Medidas de seguridad: qué se protege, cómo, desde cuándo y lo que todavía no hay |
 | [RUNBOOK.md](./RUNBOOK.md) | Operación: desplegar, volver atrás, restaurar la base, leer logs, levantar un ambiente, cuentas y accesos |
 | [ControlDeInventario.md](./ControlDeInventario.md) · [PuntoDeVenta.md](./PuntoDeVenta.md) | Documentos de idea originales |

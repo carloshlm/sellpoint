@@ -313,7 +313,7 @@ guiones están en `infrastructure/scripts/`.
 8. **Crons** del usuario `deploy` (§1): respaldo, renovación de certificados y aviso de vencimiento.
 9. **UptimeRobot:** un monitor HTTP a `https://<dominio>/api/health`.
 
-(Fuentes: `bootstrap.sh`, `tls-bootstrap.sh`, `infrastructure/env.prod.example`, IMPLEMENTACION §F0-DEPLOY.)
+(Fuentes: `bootstrap.sh`, `tls-bootstrap.sh`, `infrastructure/env.prod.example`, IMPLEMENTACION-HECHO §F0-DEPLOY.)
 
 ---
 

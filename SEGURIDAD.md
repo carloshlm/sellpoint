@@ -20,7 +20,7 @@ afirmación lleva su fuente. Lo que todavía no existe está en la
 | `api/` · `mig/` | `apps/api/src/` · `apps/api/prisma/migrations/` |
 | `infra/` · `wf/` | `infrastructure/` · `.github/workflows/` |
 | Bitácora AAAA-MM-DD | La entrada de esa fecha en `IMPLEMENTACION.md` §13 |
-| F6-…, F9-…, F10-… | La tarea con ese código en `IMPLEMENTACION.md` |
+| F6-…, F9-…, F10-… | La tarea con ese código en `IMPLEMENTACION.md` (abierta) o en `IMPLEMENTACION-HECHO.md` (cerrada) |
 | Aviso P·, Términos T·, Anexo A· | La cláusula en `SITIO-WEB-LEGAL.md`, el texto publicado en sellpointy.com |
 
 ---
@@ -269,4 +269,4 @@ carpetas llevan fechas adelantadas (por ejemplo, `20261001120000_…` se escribi
 | [ARQUITECTURA.md](./ARQUITECTURA.md) §3.1 y §5 | El diseño de la seguridad: qué capas hay y por qué. Desde el 2026-09-26 (F10-SEC-03) §5 se escribe a partir de este documento y no repite sus valores (parámetros, vidas de tokens, límites, horarios): remite aquí. Donde difieran, manda este documento, y quien cambie una medida revisa también que §5 siga diciendo lo mismo |
 | [RUNBOOK.md](./RUNBOOK.md) | Los procedimientos de operación: desplegar, volver atrás, restaurar, leer logs, levantar un ambiente, los incidentes vividos y dónde vive cada credencial. Existe desde el 2026-09-26 (F6-DR-02) |
 | [SITIO-WEB-LEGAL.md](./SITIO-WEB-LEGAL.md) | Lo que SellPointy promete en el Aviso y en los Términos. Este documento muestra con qué se cumple |
-| [IMPLEMENTACION.md](./IMPLEMENTACION.md) | Las tareas (F6, F9-CLINIC-NOM024) y la bitácora con fecha de cada decisión |
+| [IMPLEMENTACION.md](./IMPLEMENTACION.md) · [IMPLEMENTACION-HECHO.md](./IMPLEMENTACION-HECHO.md) | Las tareas (abiertas, como F9-CLINIC-NOM024, y cerradas, como las de F6) y la bitácora con fecha de cada decisión |

@@ -4,7 +4,7 @@
 > para **qué dice**, `SITIO-WEB-CONTENIDO.md`; para **lo legal**,
 > `SITIO-WEB-LEGAL.md`; para **el servidor** (vhosts, certificado, publicar,
 > volver atrás), `infrastructure/nginx/SITIO-PUBLICO.md`. Las decisiones de cada
-> tarea están en `IMPLEMENTACION.md`, módulo F11-SITE.
+> tarea están en `IMPLEMENTACION-HECHO.md`, módulo F11-SITE (lo que queda abierto, en `IMPLEMENTACION.md`).
 
 ## En una página
 
