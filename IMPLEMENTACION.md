@@ -571,11 +571,11 @@ Son **35 ideas**, ninguna empezada. Prioridad 1 = hacerla primero. Cada video se
 
 **Reglas que ya valen para todos:** primero el guion y su aprobación, después el video · solo se promete lo que confirma `docs/manual/es/` · borrador con la voz gratis, y la voz de pago solo si Carlos la pide · ritmo moderado, sin acelerar la pantalla · un tutorial se vuelve a grabar cuando cambie su pantalla, igual que el capítulo del manual · al canal de Canadá no van los de farmacia.
 
-### Módulo F10-VARIANT — Modelos con tallas y colores para tiendas de ropa (anotado el 2026-12-06, sin arrancar)
+### Módulo F10-VARIANT — Modelos con tallas y colores para tiendas de ropa (anotado el 2026-12-06, en construcción)
 
 > Carlos (2026-12-06): «el sistema Sellpointy está adaptado para una tienda de Ropa, donde puedan agregar por ejemplo un modelo de pantalon o tennis por tallas?» · «aún no pero quiero ofrecerlo a tiendas de ropa» · «Sólo anota las tareas en @IMPLEMENTACION.md para tienda de ropa».
 >
-> **Estado:** solo anotado. Ninguna tienda lo está esperando; Carlos quiere tenerlo listo para ofrecérselo a tiendas de ropa y calzado.
+> **Estado:** en construcción desde el 2026-12-06, en la rama `feat/f10-variant`. Carlos: «quiero empezar con lo de tienda de ropa». Ninguna tienda lo está esperando; Carlos quiere tenerlo listo para ofrecérselo a tiendas de ropa y calzado.
 >
 > **Lo que ya existe (verificado en el código el 2026-12-06):** no hay variantes, porque el esquema de productos (`model Product` en `schema.prisma`) no tiene modelo ni talla. Hoy cada talla es su propio producto, con su SKU, su código de barras, su precio y su existencia. Desde Plus, la talla puede guardarse como campo propio con un subcatálogo «Tallas»; el capítulo 21 del manual ya pone ese ejemplo. Las presentaciones son empaques, no tallas. El tipo de negocio `clothing` («Ropa y calzado») ya existe (F10-BIZTYPE). El mecanismo de un módulo de plan que nace apagado y se ofrece por un rasgo del tipo de negocio ya funciona en producción con las mesas (F9-RESTO-32 y F9-RESTO-33).
 >
@@ -602,7 +602,7 @@ Son **35 ideas**, ninguna empezada. Prioridad 1 = hacerla primero. Cada video se
 
 #### Bloque DEF — Lo que decide Carlos antes de programar
 
-- [ ] **F10-VARIANT-00** — Tres decisiones, cada una con su recomendación
+- [x] **F10-VARIANT-00** — Tres decisiones, cada una con su recomendación *(2026-12-06 — Carlos decidió: **Plus** («Plus», la recomendación era Pro), **hasta dos ejes con el nombre que elija la tienda** («hasta dos») y **encendido como las mesas** («como las mesas»))*
   - **Plan mínimo.** Se recomienda **Pro**: Basic no lleva control de inventario, y la existencia por talla es la razón del módulo. Hoy los campos propios son de Plus.
   - **Ejes.** Se recomiendan **hasta dos ejes por modelo, con el nombre que elija la tienda**, con «Talla» y «Color» como sugerencia. Así caben «Largo» en los pantalones o «Medida» en una ferretería.
   - **Encendido.** Se recomienda hacerlo **como las mesas**: un módulo de plan que nace apagado y se enciende en Mi perfil («Usar modelos con tallas y colores»). En el asistente, la casilla aparece solo cuando el tipo de negocio tiene el rasgo `sellsVariants`.
@@ -614,7 +614,7 @@ Son **35 ideas**, ninguna empezada. Prioridad 1 = hacerla primero. Cada video se
 - [ ] **F10-VARIANT-01** — El contrato en shared
   - **Salida:**
     - `packages/shared/src/business-types.ts`: el rasgo `sellsVariants`, que tiene `clothing` y ningún otro tipo.
-    - `plan-modules.ts`: el módulo `variants`, con su plan mínimo (F10-VARIANT-00).
+    - `plan-modules.ts`: el módulo `variants`, con su plan mínimo: **Plus** (F10-VARIANT-00).
     - Un archivo nuevo con los esquemas del modelo y sus ejes, y con `variantMatrix(ejes)`: la lista de combinaciones, cada una con su nombre («Tenis Runner · 26 · Negro») y su SKU (`<código del modelo>-<valor>-<valor>`, en MAYÚSCULAS y sin espacios).
   - **Verificar:** pruebas de que:
     - 3 tallas × 2 colores dan 6 combinaciones, sin repetir;
@@ -835,6 +835,7 @@ Las 3 previsiones son baratas si se anticipan; caras si se omiten. La primera ya
 
 ### Entradas
 
+- **2026-12-06** — Modelos con variantes (F10-VARIANT-00): desde **Plus**, **hasta dos ejes con nombre libre** («Talla» y «Color» como sugerencia) y **encendido como las mesas** (nace apagado; interruptor en Mi perfil; casilla del asistente para los tipos con `sellsVariants`). Carlos: «Plus», «hasta dos», «como las mesas» — `topic_key: sellpoint/f10-variant-decisiones` — afecta: F10-VARIANT-01, F10-VARIANT-08
 - **2026-12-04** — Un producto sin precio nace solo para compras y su primer precio lo pone a la venta. Carlos, al ver un insumo en la búsqueda de una mesa: «sí, cambia la app como recomiendas» — afecta: F10-NOPRICE-03 (nueva)
 - **2026-12-01** — El rol de fábrica «Mesero» (F10-WAITER, 1.7.0). Carlos: «Agrega un rol estandar de mesero en caso de que el negocio sea de tipo restaurante, cafetería o los negocios que tengamos identificados como venta en mesa en el lugar». Reemplaza la decisión 2 de F9-RESTO (Mesero pospuesto): nace en negocios con el rasgo `tableService` al ganarlo, con `restaurant:read` y `restaurant:attend` y un buscador propio de la cuenta, para pedir sin poder cobrar. Con la versión: la casilla de propina en efectivo, Restaurante arriba en el menú y el nombre de la mesa grande — afecta: F9-RESTO (decisión 2 y pospuesto «rol Mesero»), F10-WAITER · `topic_key: sellpoint/rol-mesero`
 - **2026-12-01** — La propina se registra aparte de la venta (F10-TIPS-REG, 1.7.0). Carlos, viendo un ticket sin el cambio con propina: «me recomiendas que también puedan registrar la propina en otros métodos de pago como tarjeta o transferencia?» → «si y arregla lo de escaneo trivy». Reemplaza la regla de F10-TIPCALC: imprimirla exige guardarla, y se guarda en `sales.tip_amount`/`tip_method` sin tocar total, impuestos, utilidad ni efectivo esperado. Con la versión: `cross-spawn` 7.1.2 (trivy) y `argon2` 0.45.2 (deprecada la 0.45.1) — afecta: F10-TIPCALC (regla reemplazada), F10-TIPS-REG · `topic_key: sellpoint/propinas-decision`

@@ -20,6 +20,11 @@ import { z } from "zod";
  * F9-RESTO-02: `restaurant` (mesas, cuentas abiertas y cuentas separadas) es
  * un módulo DE PLAN desde Plus. Va al final para no mover el orden en que el
  * menú ya pinta los otros grupos.
+ *
+ * F10-VARIANT-01: `variants` (modelos con tallas, colores o medidas) es un
+ * módulo DE PLAN desde Plus. No tiene carpeta propia en el API: el modelo es
+ * parte del catálogo y vive en `products/`, porque la caja, el listado y la
+ * planilla son núcleo y lo usan.
  */
 export const MODULE_KEYS = [
   "reception",
@@ -27,6 +32,7 @@ export const MODULE_KEYS = [
   "purchases",
   "expenses",
   "restaurant",
+  "variants",
 ] as const;
 export type ModuleKey = (typeof MODULE_KEYS)[number];
 export const moduleKeySchema = z.enum(MODULE_KEYS);

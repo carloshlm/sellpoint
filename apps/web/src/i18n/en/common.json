@@ -81,6 +81,9 @@
           "tables": "Tables",
           "orders": "Tabs",
           "setup": "Set up tables"
+        },
+        "variants": {
+          "group": "Models with sizes and colors"
         }
       },
       "suppliers": "Suppliers"

@@ -36,14 +36,20 @@ export const businessTypeSchema = z.enum(BUSINESS_TYPES);
 
 /**
  * Los rasgos de cada tipo: lo ÚNICO que el resto del código puede preguntar.
- * Hoy uno solo, `tableService` («atiende en mesa»), que decide a quién se le
- * ofrece el módulo de mesas (F9-RESTO-33). El bar va dentro de `restaurant`.
+ * - `tableService` («atiende en mesa») decide a quién se le ofrece el módulo
+ *   de mesas (F9-RESTO-33). El bar va dentro de `restaurant`.
+ * - `sellsVariants` («vende un mismo modelo en tallas, colores o medidas»)
+ *   decide a quién se le ofrece el módulo de modelos con variantes
+ *   (F10-VARIANT-01; Carlos, 2026-12-06: ropa y calzado, y ferretería). El
+ *   módulo es genérico (`variants`); el rasgo solo decide a quién se ofrece.
+ *
  * Un tipo nuevo debe justificar un rasgo o un dato, no agregarse por completar.
  *
  * No lo leas fuera de este archivo: usa `businessTypeHasTrait`.
  */
 export const BUSINESS_TYPE_TRAITS = {
   tableService: ["restaurant", "cafe"],
+  sellsVariants: ["clothing", "hardware"],
 } as const satisfies Record<string, readonly BusinessType[]>;
 export type BusinessTypeTrait = keyof typeof BUSINESS_TYPE_TRAITS;
 

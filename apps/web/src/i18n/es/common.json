@@ -81,6 +81,9 @@
           "tables": "Mesas",
           "orders": "Cuentas",
           "setup": "Configurar mesas"
+        },
+        "variants": {
+          "group": "Modelos con tallas y colores"
         }
       },
       "suppliers": "Proveedores"

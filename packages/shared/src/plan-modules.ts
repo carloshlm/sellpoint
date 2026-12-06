@@ -9,8 +9,8 @@ import { MODULE_KEYS, type ModuleKey } from "./modules";
  *   solo existe por una fila en `tenant_modules` y activarlo fuerza Premium
  *   con precio pactado (LEY 4 de F9);
  * - el módulo DE PLAN (`expenses` desde Basic, `purchases` desde Pro,
- *   `restaurant` desde Plus): se incluye solo con el plan contratado, y puede
- *   pactarse como add-on a un plan menor sin tocar el plan.
+ *   `restaurant` y `variants` desde Plus): se incluye solo con el plan
+ *   contratado, y puede pactarse como add-on a un plan menor sin tocar el plan.
  *
  * Vive en su propio archivo porque `billing.ts` ya importa `modules.ts`: un
  * `PlanCode` dentro de `modules.ts` sería un ciclo. Este archivo importa de
@@ -42,6 +42,10 @@ export const MODULE_MIN_PLAN: Record<ModuleKey, PlanCode | null> = {
   // plan, también lo recibe una farmacia en Plus: por eso nace APAGADO y se
   // enciende en Mi perfil (`tenants.uses_restaurant`, F9-RESTO-32).
   restaurant: "plus",
+  // F10-VARIANT-00 (Carlos, 2026-12-06): «Plus». Como el restaurante, viaja
+  // con el plan y nace APAGADO en el negocio: se enciende en Mi perfil
+  // (`tenants.uses_variants`, F10-VARIANT-08).
+  variants: "plus",
 };
 
 export function planIncludesModule(planCode: PlanCode, moduleKey: ModuleKey): boolean {

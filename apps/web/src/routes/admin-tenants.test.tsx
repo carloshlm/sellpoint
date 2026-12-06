@@ -423,6 +423,28 @@ describe("el expediente (F9-ADMIN-07..11)", () => {
     expect(within(restaurante).getByRole("button", { name: "Activar" })).toBeInTheDocument();
   });
 
+  /**
+   * F10-VARIANT-01 — el backoffice lista los modelos con su nombre: incluidos
+   * en Plus (sin botón) y, en un Pro, ofrecidos como add-on sin tocar el plan.
+   */
+  it("Plan y módulos: Modelos con tallas y colores sale con su nombre e incluido en un Plus, sin botón", async () => {
+    await renderEn("/admin/tenants/t1?tab=plan");
+    const modelos = await screen.findByTestId("module-variants");
+    expect(within(modelos).getByText("Modelos con tallas y colores")).toBeInTheDocument();
+    expect(modelos).toHaveTextContent("Incluido en el plan Plus");
+    expect(within(modelos).queryByRole("button")).not.toBeInTheDocument();
+  });
+
+  it("Plan y módulos: en un Pro, Modelos con tallas y colores se ofrece como add-on", async () => {
+    mockedOverview.mockResolvedValue({
+      ...overview,
+      subscription: { ...overview.subscription, planCode: "pro", planName: "Pro" },
+    });
+    await renderEn("/admin/tenants/t1?tab=plan");
+    const modelos = await screen.findByTestId("module-variants");
+    expect(within(modelos).getByRole("button", { name: "Activar" })).toBeInTheDocument();
+  });
+
   it("Plan y módulos: en un Basic, Compras se ofrece como add-on y Gastos viene incluido", async () => {
     mockedOverview.mockResolvedValue({
       ...overview,

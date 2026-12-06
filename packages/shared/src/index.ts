@@ -26,6 +26,7 @@ export * from "./phone";
 export * from "./plan-modules";
 export * from "./plan-showcase";
 export * from "./pos-lines";
+export * from "./product-models";
 export * from "./purchase-orders";
 export * from "./purchases";
 export * from "./quantity";

@@ -105,6 +105,18 @@ describe("useModuleNav — Proveedores ya no es de Compras ni de Gastos (2026-09
     });
   });
   /**
+   * F10-VARIANT-01 — los modelos con tallas y colores no tienen grupo propio
+   * en el menú: sus pantallas viven dentro de Productos. Con el módulo y todos
+   * los permisos, el menú de módulos no gana nada.
+   */
+  it("con el módulo de modelos, el menú de módulos no gana ningún grupo", () => {
+    useAuthStore
+      .getState()
+      .setAuth("jwt", usuario(["variants"], ["products:read", "products:write"]));
+    expect(grupos()).toEqual([]);
+  });
+
+  /**
    * F9-RESTO-32 — el restaurante viaja con el plan Plus, así que una farmacia
    * en Plus TIENE el módulo. Lo que decide si ve «Restaurante» es el
    * interruptor «Usar mesas y cuentas» del negocio: apagado (de fábrica), el

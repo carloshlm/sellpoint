@@ -110,6 +110,31 @@ describe("tipos de negocio (F10-BIZTYPE-01)", () => {
     expect(businessTypeHasTrait("other", "tableService")).toBe(false);
   });
 
+  /**
+   * F10-VARIANT-01 — a quién se le OFRECE el módulo de modelos con variantes
+   * (Carlos, 2026-12-06): a la ropa y calzado y a la ferretería, por sus
+   * tallas, colores y medidas. El módulo es genérico; el rasgo solo decide a
+   * quién se le ofrece en el asistente.
+   */
+  it("clothing y hardware venden modelos con variantes; pharmacy y restaurant no", () => {
+    expect(businessTypeHasTrait("clothing", "sellsVariants")).toBe(true);
+    expect(businessTypeHasTrait("hardware", "sellsVariants")).toBe(true);
+    expect(businessTypeHasTrait("pharmacy", "sellsVariants")).toBe(false);
+    expect(businessTypeHasTrait("restaurant", "sellsVariants")).toBe(false);
+    expect(BUSINESS_TYPES.filter((type) => businessTypeHasTrait(type, "sellsVariants"))).toEqual([
+      "hardware",
+      "clothing",
+    ]);
+    expect(businessTypeHasTrait(null, "sellsVariants")).toBe(false);
+  });
+
+  it("atender en mesa sigue siendo solo de restaurant y cafe", () => {
+    expect(BUSINESS_TYPES.filter((type) => businessTypeHasTrait(type, "tableService"))).toEqual([
+      "restaurant",
+      "cafe",
+    ]);
+  });
+
   it("sin tipo, o con un código desconocido, no hay rasgos", () => {
     expect(businessTypeHasTrait(null, "tableService")).toBe(false);
     expect(businessTypeHasTrait(undefined, "tableService")).toBe(false);

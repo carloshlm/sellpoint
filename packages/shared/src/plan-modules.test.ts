@@ -39,6 +39,18 @@ describe("los módulos incluidos por plan", () => {
     expect(MODULE_MIN_PLAN.expenses).toBe("basic");
     expect(MODULE_MIN_PLAN.purchases).toBe("pro");
     expect(MODULE_MIN_PLAN.restaurant).toBe("plus");
+    expect(MODULE_MIN_PLAN.variants).toBe("plus");
+  });
+
+  /**
+   * F10-VARIANT-01 — los modelos con tallas y colores son un módulo DE PLAN
+   * desde Plus (Carlos, 2026-12-06: «Plus»). Pro no lo trae; Plus y Premium sí.
+   */
+  it("Modelos con tallas y colores: Pro no lo incluye; Plus y Premium sí", () => {
+    expect(planIncludesModule("plus", "variants")).toBe(true);
+    expect(planIncludesModule("premium", "variants")).toBe(true);
+    expect(planIncludesModule("pro", "variants")).toBe(false);
+    expect(planIncludesModule("basic", "variants")).toBe(false);
   });
 
   /**
@@ -62,7 +74,7 @@ describe("los módulos incluidos por plan", () => {
   });
 
   it("planModules devuelve los incluidos en el orden del catálogo", () => {
-    expect(planModules("plus")).toEqual(["purchases", "expenses", "restaurant"]);
+    expect(planModules("plus")).toEqual(["purchases", "expenses", "restaurant", "variants"]);
     expect(planModules("pro")).toEqual(["purchases", "expenses"]);
     expect(planModules("basic")).toEqual(["expenses"]);
     expect(planModules("free")).toEqual([]);

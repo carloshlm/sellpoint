@@ -3,6 +3,7 @@ import {
   ClipboardList,
   ConciergeBell,
   FlaskConical,
+  Layers,
   LayoutGrid,
   Microscope,
   NotebookText,
@@ -201,6 +202,15 @@ export const MODULE_NAV: Record<ModuleKey, ModuleNavGroup> = {
         when: (tenant) => tenant.usesRestaurant,
       },
     ],
+  },
+  // F10-VARIANT-01 — Modelos con tallas y colores. No tiene grupo propio en el
+  // menú: el modelo es parte del catálogo y sus pantallas viven en Productos.
+  // La entrada existe porque su `labelKey` es el NOMBRE del módulo en el
+  // backoffice y en Mi plan; sin enlaces, `useModuleNav` no la pinta.
+  variants: {
+    labelKey: "common.layout.nav.modules.variants.group",
+    icon: Layers,
+    links: [],
   },
 };
 

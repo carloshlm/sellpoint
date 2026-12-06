@@ -1,4 +1,4 @@
-import { normalizeCode } from "@sellpoint/shared";
+import { productNameSchema, productSkuSchema } from "@sellpoint/shared";
 import { z } from "zod";
 import { refineBarcode } from "../barcode-rules";
 import { moneyAmount } from "../money";
@@ -17,8 +17,10 @@ import { moneyAmount } from "../money";
  * deja al POS preseleccionar la presentación correcta al escanear.
  */
 export const createProductSchema = z.object({
-  sku: z.string().trim().min(1).max(64).transform(normalizeCode),
-  name: z.string().trim().min(1).max(200),
+  // F10-VARIANT-01: el SKU y el nombre se validan con los MISMOS esquemas que
+  // las variantes de un modelo, para que no haya dos reglas.
+  sku: productSkuSchema,
+  name: productNameSchema,
   baseUnit: z.string().trim().min(1).max(8).default("unit"),
   /** Dónde SUELE estar (pasillo, estante). Referencia: no parte el saldo. */
   location: z.string().trim().max(64).nullish(),
@@ -38,8 +40,8 @@ export const createProductSchema = z.object({
 
 export const updateProductSchema = z
   .object({
-    sku: z.string().trim().min(1).max(64).transform(normalizeCode).optional(),
-    name: z.string().trim().min(1).max(200).optional(),
+    sku: productSkuSchema.optional(),
+    name: productNameSchema.optional(),
     baseUnit: z.string().trim().min(1).max(8).optional(),
     stockMin: z.number().nonnegative().optional(),
     // `null` la BORRA (el producto ya no tiene un lugar fijo); `undefined`
