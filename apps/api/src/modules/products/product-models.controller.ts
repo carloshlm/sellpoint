@@ -18,6 +18,7 @@ import {
   updateProductModelPricesSchema,
 } from "@sellpoint/shared";
 import type { Request } from "express";
+import { idField } from "../../common/http/id-field";
 import { UuidParam } from "../../common/http/uuid-param.decorator";
 import { ZodValidationPipe } from "../../common/pipes/zod-validation.pipe";
 import { CurrentUserScope } from "../../infrastructure/warehouse-scope/current-user-scope.decorator";
@@ -27,6 +28,15 @@ import { RequirePermissions } from "../auth/decorators/require-permissions.decor
 import type { AuthUser } from "../auth/types/auth-user";
 import { RequiresModule } from "../billing/decorators/requires-module.decorator";
 import { ProductModelsService } from "./product-models.service";
+
+/**
+ * La sucursal de `?warehouseId=` con la regla y la clave de los ids
+ * (`common.invalid_id`, F10-MANFIX-20): el esquema de shared no conoce la
+ * clave del API, así que aquí se le pone, como en `lookup.dto.ts`.
+ */
+const stockQuerySchema = productModelStockQuerySchema.extend({
+  warehouseId: idField().optional(),
+});
 
 function metaFrom(request: Request) {
   return { ip: request.ip, userAgent: request.headers["user-agent"] };
@@ -87,7 +97,7 @@ export class ProductModelsController {
   @RequirePermissions("products:read")
   stock(
     @UuidParam("id") id: string,
-    @Query(new ZodValidationPipe(productModelStockQuerySchema, "products.invalid_body"))
+    @Query(new ZodValidationPipe(stockQuerySchema, "products.invalid_body"))
     query: ProductModelStockQuery,
     @CurrentUser() user: AuthUser,
     @CurrentUserScope() scope: UserScope,
