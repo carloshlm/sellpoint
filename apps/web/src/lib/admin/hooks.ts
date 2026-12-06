@@ -8,7 +8,9 @@ import {
   type RestaurantSwitchInput,
   type RestaurantSwitchResult,
   switchRestaurant,
+  switchVariants,
   updateCustomPrice,
+  type VariantsSwitchResult,
 } from "@/lib/billing/api";
 import type { UserDetail } from "@/lib/rbac/api";
 import {
@@ -85,6 +87,15 @@ export function useSwitchRestaurant(tenantId: string) {
   const invalidar = useInvalidateTenant(tenantId);
   return useMutation<RestaurantSwitchResult, ApiError, RestaurantSwitchInput>({
     mutationFn: (input) => switchRestaurant(tenantId, input),
+    onSuccess: invalidar,
+  });
+}
+
+/** F10-VARIANT-08 — los modelos con variantes encendidos o apagados para este negocio, con motivo. */
+export function useSwitchVariants(tenantId: string) {
+  const invalidar = useInvalidateTenant(tenantId);
+  return useMutation<VariantsSwitchResult, ApiError, RestaurantSwitchInput>({
+    mutationFn: (input) => switchVariants(tenantId, input),
     onSuccess: invalidar,
   });
 }

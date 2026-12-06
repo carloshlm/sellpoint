@@ -57,6 +57,23 @@ export const START: Screen[] = [
     ],
   },
   {
+    id: "wizard-variants",
+    chapter: "01-start/01-create-account.md",
+    as: "newcomer",
+    path: "/onboarding?step=1",
+    // F10-VARIANT-08: un tipo que vende por talla, color o medida muestra la
+    // casilla de los modelos. Solo se elige en la pantalla; no se guarda nada.
+    prepare: async (page) => {
+      await page
+        .getByLabel("Tipo de negocio", { exact: true })
+        .selectOption({ label: "Ropa y calzado" });
+    },
+    target: (page) => [
+      page.getByLabel("Tipo de negocio", { exact: true }),
+      page.getByText("Usar modelos con tallas y colores", { exact: true }),
+    ],
+  },
+  {
     // La tarjeta del paso, sin el fondo vacío alrededor.
     id: "wizard-theme",
     chapter: "01-start/01-create-account.md",

@@ -256,6 +256,12 @@
       "rateInvalid": "La tasa va de 0 a 100 con hasta cuatro decimales.",
       "defaultRequired": "Marca un grupo activo como predeterminado.",
       "codeInvalid": "El código solo admite mayúsculas, números y guion bajo."
+    },
+    "variants": {
+      "title": "Modelos con tallas y colores",
+      "subtitle": "Para vender un mismo modelo en varias tallas, colores o medidas.",
+      "usesVariants": "Usar modelos con tallas y colores",
+      "usesVariantsHint": "Das de alta un modelo con todas sus tallas y colores de una vez; cada talla y color es un producto con su propio código y su propia existencia. Apagarlo no borra modelos ni productos."
     }
   },
   "dialog": {
@@ -498,7 +504,20 @@
           "noSubscriptionHint": "Primero regístrale un plan o un pago: sin suscripción no se pueden activar módulos.",
           "propagationHint": "El negocio ve el módulo en su próxima sesión, no al instante.",
           "included": "Incluido",
-          "includedInPlan": "Incluido en el plan {{plan}}"
+          "includedInPlan": "Incluido en el plan {{plan}}",
+          "variantsSwitch": {
+            "switchLabel": "Encendido para este negocio",
+            "notOffered": "Su tipo de negocio no ofrece modelos con tallas y colores en Mi perfil; puedes encenderlos aquí.",
+            "turnOnTitle": "Encender los modelos con tallas y colores",
+            "turnOnBody": "El negocio podrá dar de alta modelos con sus tallas y colores. Queda registrado quién lo encendió, cuándo y por qué.",
+            "turnOn": "Encender",
+            "turnOffTitle": "Apagar los modelos con tallas y colores",
+            "turnOffBody": "No se borra ningún modelo ni producto: cada talla y color se sigue vendiendo como producto. Queda registrado quién lo apagó, cuándo y por qué.",
+            "turnOff": "Apagar",
+            "reasonLabel": "Motivo del cambio",
+            "reasonHint": "Entre 3 y 500 caracteres. Queda en el rastro del negocio.",
+            "moduleNotEnabled": "Este negocio no tiene el módulo Modelos con tallas y colores: no viene en su plan ni lo tiene pactado. Páctalo primero en esta misma fila."
+          }
         },
         "reports": {
           "title": "Reportes",

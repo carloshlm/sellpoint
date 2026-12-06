@@ -16,6 +16,7 @@ import { SaleChannelsSettings } from "@/components/profile/sale-channels-setting
 import { TaxSettings } from "@/components/profile/tax-settings";
 import { ThemePreference } from "@/components/profile/theme-preference";
 import { TicketSettings } from "@/components/profile/ticket-settings";
+import { VariantsSettings } from "@/components/profile/variants-settings";
 import { useAuthStore } from "@/stores/auth.store";
 
 export const Route = createFileRoute("/profile")({
@@ -64,6 +65,7 @@ function ProfileContent() {
       {user && <TicketSettings user={user} />}
       {user && <SaleChannelsSettings user={user} />}
       {user && <RestaurantSettings user={user} />}
+      {user && <VariantsSettings user={user} />}
       {user && <ReceptionSettings user={user} />}
       {user && <MedicalClinicSettings user={user} />}
       {user && <ThemePreference user={user} />}

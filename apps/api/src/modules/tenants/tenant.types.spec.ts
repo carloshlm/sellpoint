@@ -1,5 +1,5 @@
 import { Logger } from "@nestjs/common";
-import { type TenantRow, toTenantBlock } from "./tenant.types";
+import { TENANT_SELECT, type TenantRow, toTenantBlock } from "./tenant.types";
 
 /**
  * F10-BIZTYPE-02 — el tipo de negocio viaja en el bloque del negocio. Lo que
@@ -31,6 +31,7 @@ function row(overrides: Partial<TenantRow> = {}): TenantRow {
     showsTipCalculator: false,
     usesPurchaseOrders: false,
     usesRestaurant: false,
+    usesVariants: false,
     monthlySalesGoal: null,
     taxMode: "included",
     costTaxMode: "excluded",
@@ -62,5 +63,17 @@ describe("toTenantBlock — el tipo de negocio (F10-BIZTYPE-02)", () => {
     expect(block.name).toBe("Acme");
     expect(warn).toHaveBeenCalledTimes(1);
     expect(String(warn.mock.calls[0]?.[0])).toContain("taqueria");
+  });
+});
+
+/**
+ * F10-VARIANT-08 — «Usar modelos con tallas y colores» viaja en el bloque del
+ * negocio, como las mesas: el web decide con él qué ofrecer.
+ */
+describe("toTenantBlock — los modelos con variantes (F10-VARIANT-08)", () => {
+  it("el bloque trae `usesVariants` tal como lo guarda la base, y el select lo pide", () => {
+    expect(toTenantBlock(row()).usesVariants).toBe(false);
+    expect(toTenantBlock(row({ usesVariants: true })).usesVariants).toBe(true);
+    expect(TENANT_SELECT).toMatchObject({ usesVariants: true });
   });
 });

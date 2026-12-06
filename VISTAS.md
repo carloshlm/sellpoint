@@ -2303,6 +2303,19 @@ el del API está escrito para el dueño), y cualquier otro con su mensaje. No mi
 `tableService`, la fila avisa «Su tipo de negocio no ofrece mesas en Mi perfil; puedes
 encenderlas aquí». El estado sale de `TenantOverview.tenant.usesRestaurant`.
 
+**Los modelos con tallas y colores de un negocio en particular (F10-VARIANT-08,
+2026-12-06).** El mismo molde, en la fila **Modelos con tallas y colores**: con el módulo
+(por su plan o pactado), **Encendido para este negocio** abre el diálogo del motivo y manda
+`PATCH /admin/billing/tenants/:tenantId/modules/variants/switch { on, reason }` (responde
+`{ usesVariants }`; el rastro queda como `tenant.variants_switch`). El 409
+`billing.module_not_enabled` se lee «Este negocio no tiene el módulo Modelos con tallas y
+colores: no viene en su plan ni lo tiene pactado. Páctalo primero en esta misma fila.»
+(`common.billing.admin.tenants.plan.variantsSwitch.moduleNotEnabled`). Si el tipo no tiene
+el rasgo `sellsVariants`, la fila avisa «Su tipo de negocio no ofrece modelos con tallas y
+colores en Mi perfil; puedes encenderlos aquí». Pactar `variants` a un Basic o un Pro lo
+deja encendido en la misma transacción. El estado sale de
+`TenantOverview.tenant.usesVariants`.
+
 ## 19. Restaurante — mesas y cuentas
 
 > F9-RESTO (2026-11-28). Módulo DE PLAN (Plus) que nace APAGADO: se enciende en Mi perfil
@@ -2444,6 +2457,33 @@ al paso 1 con un tipo de mesas encuentra lo que guardó.
 | **Filtros** (`orders-list.tsx`) | «Sucursal» (`WarehouseSelect` con `source` de `useRestaurantWarehouses`, la misma del salón), «Mesa» (las de esa sucursal, también las inactivas: «Terraza 1 (inactiva)»), «Estado» (Todas, Abiertas, Cerradas, Canceladas; abre en Todas) y «Desde/Hasta» (`DateRangeFilter`). | `GET /restaurant/orders?warehouseId=&status=&tableId=&from=&to=`: solo viaja lo que tiene valor; las fechas son días del calendario del negocio sobre la apertura. Cambiar de sucursal vuelve la mesa a «Todas». Sin sucursal elegida no se pide nada. |
 | **Tabla** (componente `Table`) | Por cuenta: folio (enlace a `/restaurant/orders/$orderId`), «Abierta» (`formatBusinessDate` con hora), mesa, comensales, `Badge` del estado (ámbar abierta, verde cerrada, rojo cancelada), «Cobrado» (`chargedTotal`, solo ventas vigentes) y «Ventas» (los folios de `sales`). | Una venta `canceled` va tachada con `Badge` «Anulada», y bajo lo cobrado «Anulado: $…» (`canceledTotal`): una venta anulada no reabre la cuenta ni su cotización (F9-RESTO-18). Sin cuentas: «No hay cuentas con estos filtros.» |
 | **Ver más cuentas** | Pide la página siguiente con el cursor del API (`nextCursor`, `useInfiniteQuery`) y suma sus filas. | Solo si hay `nextCursor`. Cambiar un filtro vuelve a empezar desde la más reciente (la clave de la consulta incluye los filtros). |
+
+## 20. Modelos con tallas y colores (F10-VARIANT)
+
+> El módulo `variants` viaja con el plan Plus y, «como las mesas», nace APAGADO:
+> `tenants.uses_variants` viaja en el bloque del negocio como `usesVariants`. Encenderlo
+> con `PATCH /tenants/me { usesVariants: true }` exige tener el módulo (402
+> `billing.module_not_enabled` si no); apagarlo siempre se puede y no borra modelos ni
+> productos. Todo pregunta por el rasgo `sellsVariants` (hoy «Ropa y calzado» y
+> «Ferretería»), nunca por el código del tipo.
+
+### 20.1 La tarjeta «Modelos con tallas y colores» en Mi perfil (`variants-settings.tsx`)
+
+| Pieza | Qué hace | Regla |
+|---|---|---|
+| **Cuándo existe** | `variantsOffered(user)` (`lib/variants/offer.ts`): el módulo en el plan (o pactado) Y (el tipo tiene el rasgo `sellsVariants` O el módulo ya está encendido); además `tenants:manage`. | Cambiar el tipo a uno sin el rasgo no apaga nada: encendido, la tarjeta sigue. Si se apaga y el tipo no tiene el rasgo, la tarjeta se va (no hay un `offered` del API como el de las mesas). |
+| **Usar modelos con tallas y colores** | Interruptor que se guarda al tocarlo: `PATCH /tenants/me { usesVariants }`. Hint: «Das de alta un modelo con todas sus tallas y colores de una vez; cada talla y color es un producto con su propio código y su propia existencia. Apagarlo no borra modelos ni productos.» | Si el API lo rechaza, regresa y se dice por qué. Con la suscripción en solo lectura se ve deshabilitado. |
+
+### 20.2 «Usar modelos con tallas y colores» en el asistente (`step-business.tsx`)
+
+Con un tipo de negocio que tiene el rasgo `sellsVariants` y el módulo en el plan (la prueba
+gratis lo trae), el paso 1 muestra la casilla, MARCADA al aparecer, justo debajo del tipo
+(si el tipo tuviera los dos rasgos, va después de la de las mesas). «Continuar» manda
+`usesVariants` en el mismo `PATCH /tenants/me`; sin la casilla (otro tipo, o sin el módulo)
+viaja `false`. Quien vuelve al paso 1 con un tipo con el rasgo encuentra lo que guardó.
+Hint: «Das de alta un modelo, como un pantalón o unos tenis, con todas sus tallas y colores
+de una vez; cada talla y color es un producto con su propia existencia. Puedes cambiarlo
+después en Mi perfil.»
 
 ## Apéndice — Documentos Relacionados
 

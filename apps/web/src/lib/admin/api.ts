@@ -17,6 +17,11 @@ export interface TenantOverview {
      * Se cambia con `switchRestaurant`, sin mirar el tipo de negocio.
      */
     usesRestaurant: boolean;
+    /**
+     * F10-VARIANT-08 — los modelos con variantes encendidos para este negocio
+     * (`tenants.uses_variants`). Se cambia con `switchVariants`.
+     */
+    usesVariants: boolean;
   };
   users: { active: number; invited: number; suspended: number };
   counts: { products: number; services: number; subcatalogs: number; warehouses: number };

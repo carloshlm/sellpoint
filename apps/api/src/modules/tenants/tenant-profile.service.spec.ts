@@ -657,3 +657,86 @@ describe("TenantProfileService.update — encender el restaurante (F9-RESTO-32)"
     expect(result.usesRestaurant).toBe(false);
   });
 });
+
+/**
+ * F10-VARIANT-08 — «Usar modelos con tallas y colores», como las mesas: el
+ * módulo `variants` viaja con el plan Plus, así que también lo recibe una
+ * farmacia. Nace APAGADO y se enciende aquí solo si el negocio TIENE el
+ * módulo, por su plan o pactado (si no, el mismo 402). Apagarlo siempre se
+ * puede —el asistente lo manda en `false` a negocios de cualquier plan— y no
+ * borra modelos ni variantes.
+ */
+describe("TenantProfileService.update — encender los modelos con variantes (F10-VARIANT-08)", () => {
+  const meta = { ip: "1.2.3.4", userAgent: "jest" };
+
+  it("el PATCH acepta `usesVariants` (el schema lo deja pasar)", () => {
+    expect(updateTenantSchema.parse({ usesVariants: true })).toEqual({ usesVariants: true });
+  });
+
+  it("sin el módulo (un Pro sin pacto), encender responde 402 y no escribe nada", async () => {
+    const { service, tx, entitlements } = buildService({ modules: ["purchases", "expenses"] });
+
+    await expect(service.update(ACTOR, { usesVariants: true }, meta)).rejects.toMatchObject({
+      status: 402,
+      response: { message: "billing.module_not_enabled", args: { module: "variants" } },
+    });
+    expect(entitlements.resolve).toHaveBeenCalledWith("tenant-1");
+    expect(tx.tenant.update).not.toHaveBeenCalled();
+  });
+
+  it("tener las mesas no basta: encender las variantes pide su propio módulo", async () => {
+    const { service, tx } = buildService({ modules: ["restaurant"] });
+
+    await expect(
+      service.update(ACTOR, { usesRestaurant: true, usesVariants: true }, meta),
+    ).rejects.toMatchObject({
+      status: 402,
+      response: { message: "billing.module_not_enabled", args: { module: "variants" } },
+    });
+    expect(tx.tenant.update).not.toHaveBeenCalled();
+  });
+
+  it("con el módulo en el plan o pactado, encender guarda el interruptor y el bloque lo trae", async () => {
+    const { service, tx, entitlements } = buildService({
+      modules: ["purchases", "expenses", "variants"],
+      updatedRow: { id: "tenant-1", name: "Acme", usesVariants: true },
+    });
+
+    const result = await service.update(ACTOR, { usesVariants: true }, meta);
+
+    expect(entitlements.resolve).toHaveBeenCalledTimes(1);
+    expect(tx.tenant.update).toHaveBeenCalledWith(
+      expect.objectContaining({ data: { usesVariants: true } }),
+    );
+    expect(result.usesVariants).toBe(true);
+  });
+
+  it("encender las mesas y las variantes juntas pregunta UNA vez por los módulos", async () => {
+    const { service, tx, entitlements } = buildService({
+      modules: ["restaurant", "variants"],
+      updatedRow: { id: "tenant-1", name: "Acme", usesRestaurant: true, usesVariants: true },
+    });
+
+    await service.update(ACTOR, { usesRestaurant: true, usesVariants: true }, meta);
+
+    expect(entitlements.resolve).toHaveBeenCalledTimes(1);
+    expect(tx.tenant.update).toHaveBeenCalledWith(
+      expect.objectContaining({ data: { usesRestaurant: true, usesVariants: true } }),
+    );
+  });
+
+  it("apagarlo no pregunta por el plan y solo toca el renglón del negocio", async () => {
+    const { service, tx, entitlements } = buildService({
+      modules: [],
+      updatedRow: { id: "tenant-1", name: "Acme", usesVariants: false },
+    });
+
+    const result = await service.update(ACTOR, { usesVariants: false }, meta);
+
+    expect(entitlements.resolve).not.toHaveBeenCalled();
+    expect(tx.tenant.update).toHaveBeenCalledWith(
+      expect.objectContaining({ data: { usesVariants: false } }),
+    );
+    expect(result.usesVariants).toBe(false);
+  });
+});

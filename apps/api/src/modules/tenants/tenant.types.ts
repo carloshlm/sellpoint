@@ -68,6 +68,11 @@ export interface TenantBlock {
    * que el menú solo pinta «Restaurante» con este interruptor encendido.
    */
   usesRestaurant: boolean;
+  /**
+   * F10-VARIANT-08: «Usar modelos con tallas y colores». El módulo `variants`
+   * viaja con el plan Plus, así que también se enciende por negocio.
+   */
+  usesVariants: boolean;
   // F5-DASH-02: la meta mensual de ventas, como string decimal («800000») o
   // null. String y no number: es un Decimal de Prisma y el JSON del resto del
   // sistema ya serializa el dinero así.
@@ -119,6 +124,7 @@ export const TENANT_SELECT = {
   showsTipCalculator: true,
   usesPurchaseOrders: true,
   usesRestaurant: true,
+  usesVariants: true,
   monthlySalesGoal: true,
   taxMode: true,
   costTaxMode: true,
@@ -155,6 +161,7 @@ export type TenantRow = {
   showsTipCalculator: boolean;
   usesPurchaseOrders: boolean;
   usesRestaurant: boolean;
+  usesVariants: boolean;
   monthlySalesGoal: { toString(): string } | null;
   taxMode: string;
   costTaxMode: string;
@@ -207,6 +214,7 @@ export function toTenantBlock(row: TenantRow): TenantBlock {
     showsTipCalculator: row.showsTipCalculator,
     usesPurchaseOrders: row.usesPurchaseOrders,
     usesRestaurant: row.usesRestaurant,
+    usesVariants: row.usesVariants,
     monthlySalesGoal: row.monthlySalesGoal?.toString() ?? null,
     taxMode: row.taxMode as TaxMode,
     costTaxMode: row.costTaxMode as TaxMode,

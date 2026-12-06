@@ -12,7 +12,7 @@ import {
   taxIdExample,
 } from "@sellpoint/shared";
 import * as React from "react";
-import { useForm } from "react-hook-form";
+import { type UseFormSetValue, useForm } from "react-hook-form";
 import { useTranslation } from "react-i18next";
 import { businessTypeLabelKey } from "@/business-types/labels";
 import { AddressFields } from "@/components/form/address-fields";
@@ -113,6 +113,64 @@ function initialUsesRestaurant(tenant: TenantBlock): boolean {
 }
 
 /**
+ * F10-VARIANT-08: lo mismo para «Usar modelos con tallas y colores», con el
+ * rasgo `sellsVariants`: aparece MARCADA, salvo que el negocio ya hubiera
+ * elegido un tipo con el rasgo y la hubiera desmarcado.
+ */
+function initialUsesVariants(tenant: TenantBlock): boolean {
+  return businessTypeHasTrait(tenant.businessType, "sellsVariants") ? tenant.usesVariants : true;
+}
+
+/**
+ * Al APARECER (el tipo elegido pasa a tener el rasgo), la casilla de un módulo
+ * ofrecido llega marcada: quien elige «Restaurante» casi siempre atiende en
+ * mesa, y quien elige «Ropa y calzado» casi siempre vende por talla. Si ya
+ * estaba ofrecida al montar, se respeta lo guardado.
+ */
+function useCheckWhenOffered(
+  offered: boolean,
+  field: "usesRestaurant" | "usesVariants",
+  setValue: UseFormSetValue<BusinessStepValues>,
+) {
+  const offeredBeforeRef = React.useRef(offered);
+  React.useEffect(() => {
+    if (offered && !offeredBeforeRef.current) {
+      setValue(field, true);
+    }
+    offeredBeforeRef.current = offered;
+  }, [offered, field, setValue]);
+}
+
+/** La casilla de un módulo que el paso 1 ofrece por un rasgo del tipo de negocio. */
+function OfferedModuleCheckbox({
+  id,
+  label,
+  hint,
+  checked,
+  onCheckedChange,
+}: {
+  id: string;
+  label: string;
+  hint: string;
+  checked: boolean;
+  onCheckedChange: (checked: boolean) => void;
+}) {
+  return (
+    <div className="flex items-start gap-3">
+      <Checkbox
+        id={id}
+        checked={checked}
+        onCheckedChange={(value) => onCheckedChange(value === true)}
+      />
+      <div className="flex flex-col gap-1">
+        <Label htmlFor={id}>{label}</Label>
+        <p className="text-muted-foreground text-xs">{hint}</p>
+      </div>
+    </div>
+  );
+}
+
+/**
  * F1-WEB-ONBOARD-01, paso 1. A4 del design: `defaultValues` SIEMPRE salen
  * del tenant del server (nunca de un draft en memoria); el container le pasa
  * `key={effectiveStep}` para forzar un remount limpio en cada paso.
@@ -153,6 +211,7 @@ function StepBusiness({ tenant, isSubmitting, formError, onSubmit, detected }: S
       city: tenant.city ?? "",
       postalCode: tenant.postalCode ?? "",
       usesRestaurant: initialUsesRestaurant(tenant),
+      usesVariants: initialUsesVariants(tenant),
     };
   }, [tenant, detected]);
 
@@ -171,6 +230,7 @@ function StepBusiness({ tenant, isSubmitting, formError, onSubmit, detected }: S
   const currency = watch("currency");
   const businessType = watch("businessType");
   const usesRestaurant = watch("usesRestaurant");
+  const usesVariants = watch("usesVariants");
 
   // F9-RESTO-33: las mesas se ofrecen solo a quien atiende en mesa y tiene el
   // módulo (viaja con el plan Plus y con la prueba gratis). Sin la casilla,
@@ -179,15 +239,13 @@ function StepBusiness({ tenant, isSubmitting, formError, onSubmit, detected }: S
   const { hasModule } = usePlan();
   const offersTables =
     hasModule("restaurant") && businessTypeHasTrait(businessType || null, "tableService");
-  // Al aparecer, la casilla llega marcada: quien elige «Restaurante» casi
-  // siempre atiende en mesa.
-  const offeredBeforeRef = React.useRef(offersTables);
-  React.useEffect(() => {
-    if (offersTables && !offeredBeforeRef.current) {
-      setValue("usesRestaurant", true);
-    }
-    offeredBeforeRef.current = offersTables;
-  }, [offersTables, setValue]);
+  useCheckWhenOffered(offersTables, "usesRestaurant", setValue);
+  // F10-VARIANT-08: los modelos con tallas y colores, «como las mesas»: solo
+  // a un tipo con el rasgo `sellsVariants` y con el módulo en el plan. Sin la
+  // casilla, el paso manda `usesVariants: false`.
+  const offersVariants =
+    hasModule("variants") && businessTypeHasTrait(businessType || null, "sellsVariants");
+  useCheckWhenOffered(offersVariants, "usesVariants", setValue);
 
   // Decisión 7: solo re-preselecciona la moneda si el usuario NO la tocó a
   // mano. `ref`, no `useState` — tocar la moneda no debe disparar un
@@ -248,6 +306,7 @@ function StepBusiness({ tenant, isSubmitting, formError, onSubmit, detected }: S
       ...values,
       postalCode: normalizePostalCode(values.country, values.postalCode),
       usesRestaurant: offersTables && values.usesRestaurant,
+      usesVariants: offersVariants && values.usesVariants,
     }),
   );
   const addressFormat = resolveAddressFormat(country);
@@ -317,21 +376,22 @@ function StepBusiness({ tenant, isSubmitting, formError, onSubmit, detected }: S
         {...register("businessType")}
       />
       {offersTables && (
-        <div className="flex items-start gap-3">
-          <Checkbox
-            id="onboarding-uses-restaurant"
-            checked={usesRestaurant}
-            onCheckedChange={(checked) => setValue("usesRestaurant", checked === true)}
-          />
-          <div className="flex flex-col gap-1">
-            <Label htmlFor="onboarding-uses-restaurant">
-              {t("onboarding.step1.usesRestaurant")}
-            </Label>
-            <p className="text-muted-foreground text-xs">
-              {t("onboarding.step1.usesRestaurantHint")}
-            </p>
-          </div>
-        </div>
+        <OfferedModuleCheckbox
+          id="onboarding-uses-restaurant"
+          label={t("onboarding.step1.usesRestaurant")}
+          hint={t("onboarding.step1.usesRestaurantHint")}
+          checked={usesRestaurant}
+          onCheckedChange={(checked) => setValue("usesRestaurant", checked)}
+        />
+      )}
+      {offersVariants && (
+        <OfferedModuleCheckbox
+          id="onboarding-uses-variants"
+          label={t("onboarding.step1.usesVariants")}
+          hint={t("onboarding.step1.usesVariantsHint")}
+          checked={usesVariants}
+          onCheckedChange={(checked) => setValue("usesVariants", checked)}
+        />
       )}
       <TextField
         label={t("onboarding.step1.legalName")}

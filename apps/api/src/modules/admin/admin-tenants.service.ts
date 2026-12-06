@@ -54,6 +54,8 @@ export interface TenantOverview {
     businessType: BusinessType | null;
     /** F9-RESTO-34 — las mesas encendidas para este negocio (`tenants.uses_restaurant`). */
     usesRestaurant: boolean;
+    /** F10-VARIANT-08 — los modelos con variantes encendidos (`tenants.uses_variants`). */
+    usesVariants: boolean;
   };
   users: { active: number; invited: number; suspended: number };
   counts: { products: number; services: number; subcatalogs: number; warehouses: number };
@@ -103,6 +105,7 @@ export class AdminTenantsService {
         onboarded: true,
         businessType: true,
         usesRestaurant: true,
+        usesVariants: true,
         suspendedAt: true,
         suspendedById: true,
         suspendedReason: true,

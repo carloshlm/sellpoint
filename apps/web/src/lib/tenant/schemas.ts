@@ -53,6 +53,10 @@ export const businessStepSchema = z
     // si el tipo atiende en mesa y el negocio tiene el módulo; si no, el
     // componente manda `false`. Viaja en el mismo PATCH del paso.
     usesRestaurant: z.boolean(),
+    // F10-VARIANT-08: «Usar modelos con tallas y colores». Mismo molde que la
+    // de las mesas: la casilla existe si el tipo tiene el rasgo `sellsVariants`
+    // y el negocio tiene el módulo; si no, viaja `false`.
+    usesVariants: z.boolean(),
   })
   .superRefine((values, ctx) => {
     if (values.businessType === "") {

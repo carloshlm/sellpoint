@@ -257,6 +257,8 @@ describe("/onboarding", () => {
           currency: "MXN",
           // F9-RESTO-33: una farmacia no atiende en mesa: la casilla no existe y viaja `false`.
           usesRestaurant: false,
+          // F10-VARIANT-08: una farmacia no vende modelos con tallas: tampoco hay casilla.
+          usesVariants: false,
         },
         expect.anything(),
       ),

@@ -196,6 +196,27 @@ export async function switchRestaurant(
   return data;
 }
 
+/**
+ * F10-VARIANT-08 — lo mismo para los modelos con tallas y colores
+ * (`PATCH /admin/billing/tenants/:tenantId/modules/variants/switch`): exige el
+ * módulo `variants` (409 si no), no mira el tipo de negocio y el motivo queda
+ * en el rastro.
+ */
+export interface VariantsSwitchResult {
+  usesVariants: boolean;
+}
+
+export async function switchVariants(
+  tenantId: string,
+  input: RestaurantSwitchInput,
+): Promise<VariantsSwitchResult> {
+  const { data } = await api.patch<VariantsSwitchResult>(
+    `/admin/billing/tenants/${tenantId}/modules/variants/switch`,
+    input,
+  );
+  return data;
+}
+
 export async function getAdminTenantDetail(tenantId: string): Promise<AdminTenantDetail> {
   const { data } = await api.get<AdminTenantDetail>(`/admin/billing/tenants/${tenantId}`);
   return data;

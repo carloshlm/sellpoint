@@ -14,6 +14,8 @@
     "businessTypeHint": "Si el tuyo no aparece, elige «Otro». Puedes cambiarlo después en Mi perfil.",
     "usesRestaurant": "Atiendo a mis clientes en mesas",
     "usesRestaurantHint": "Enciende Mesas y cuentas: das de alta tus mesas y abres la cuenta de cada una. Puedes cambiarlo después en Mi perfil.",
+    "usesVariants": "Usar modelos con tallas y colores",
+    "usesVariantsHint": "Das de alta un modelo, como un pantalón o unos tenis, con todas sus tallas y colores de una vez; cada talla y color es un producto con su propia existencia. Puedes cambiarlo después en Mi perfil.",
     "regionCA": "Provincia o territorio",
     "regionUS": "Estado",
     "regionPlaceholder": "Elige una opción",

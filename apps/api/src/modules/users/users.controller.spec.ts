@@ -89,6 +89,7 @@ const ME: MeProfile = {
     showsTipCalculator: false,
     usesPurchaseOrders: false,
     usesRestaurant: false,
+    usesVariants: false,
     taxMode: "included",
     costTaxMode: "excluded",
     region: null,

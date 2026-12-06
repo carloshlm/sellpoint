@@ -115,6 +115,9 @@ export const updateTenantSchema = z
     // F9-RESTO-32: «Usar mesas y cuentas». A diferencia del de arriba, SÍ es
     // un derecho: encenderlo exige tener el módulo (402 en el servicio).
     usesRestaurant: z.boolean().optional(),
+    // F10-VARIANT-08: «Usar modelos con tallas y colores». Como las mesas, es
+    // un derecho: encenderlo exige tener el módulo `variants` (402).
+    usesVariants: z.boolean().optional(),
     // F5-DASH-02: la meta mensual de ventas. Positiva y con 2 decimales — es
     // dinero, y la misma regla que valida precios (hasValidMoneyScale) valida
     // la meta: dos fuentes de verdad para "cuántos decimales tiene el dinero"

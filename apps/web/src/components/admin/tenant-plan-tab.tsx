@@ -8,6 +8,7 @@ import {
 import { type ReactNode, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { RestaurantSwitch } from "@/components/admin/restaurant-switch";
+import { VariantsSwitch } from "@/components/admin/variants-switch";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -191,6 +192,15 @@ export function TenantPlanTab({ overview }: { overview: TenantOverview; tenantId
                     <RestaurantSwitch
                       tenantId={tenantId}
                       on={overview.tenant.usesRestaurant === true}
+                      businessType={overview.tenant.businessType}
+                    />
+                  )}
+                  {/* F10-VARIANT-08 — lo mismo para los modelos con tallas y
+                      colores: con el módulo, se encienden aquí. */}
+                  {key === "variants" && (incluidoEnPlan || activos.has(key)) && (
+                    <VariantsSwitch
+                      tenantId={tenantId}
+                      on={overview.tenant.usesVariants === true}
                       businessType={overview.tenant.businessType}
                     />
                   )}

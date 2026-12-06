@@ -67,6 +67,7 @@ describe("AdminTenantsService (F9-ADMIN-02)", () => {
           timezone: "America/Mexico_City",
           onboarded: true,
           usesRestaurant: false,
+          usesVariants: false,
         }),
       },
     };
@@ -92,6 +93,7 @@ describe("AdminTenantsService (F9-ADMIN-02)", () => {
       onboarded: true,
       businessType: null,
       usesRestaurant: false,
+      usesVariants: false,
     });
     expect(resumen.users).toEqual({ active: 3, invited: 1, suspended: 2 });
     expect(resumen.counts).toEqual({ products: 120, services: 7, subcatalogs: 4, warehouses: 2 });
@@ -126,6 +128,27 @@ describe("AdminTenantsService (F9-ADMIN-02)", () => {
 
     prisma.tenant.findUnique.mockResolvedValueOnce({ ...fila, businessType: "taqueria" });
     expect((await service.overview(TENANT, VIEWER)).tenant.businessType).toBeNull();
+  });
+
+  /** F10-VARIANT-08 — el expediente dice si los modelos con variantes están encendidos. */
+  it("el resumen trae si el negocio tiene los modelos con variantes encendidos", async () => {
+    prisma.tenant.findUnique.mockResolvedValueOnce({
+      suspendedAt: null,
+      suspendedById: null,
+      suspendedReason: null,
+      name: "Papelería",
+      country: "MX",
+      currency: "MXN",
+      timezone: "America/Mexico_City",
+      onboarded: true,
+      businessType: "stationery",
+      usesRestaurant: false,
+      usesVariants: true,
+    });
+    expect((await service.overview(TENANT, VIEWER)).tenant.usesVariants).toBe(true);
+    expect(prisma.tenant.findUnique).toHaveBeenCalledWith(
+      expect.objectContaining({ select: expect.objectContaining({ usesVariants: true }) }),
+    );
   });
 
   /** F9-RESTO-34 — el expediente dice si las mesas están encendidas, para el interruptor. */
@@ -195,6 +218,7 @@ describe("AdminTenantsService (F9-ADMIN-02)", () => {
       timezone: "America/Mexico_City",
       onboarded: true,
       usesRestaurant: false,
+      usesVariants: false,
       suspendedAt: new Date("2026-07-26T18:00:00.000Z"),
       suspendedById: "admin-1",
       suspendedReason: "Impago reiterado",
@@ -228,6 +252,7 @@ describe("AdminTenantsService (F9-ADMIN-02)", () => {
       onboarded: true,
       businessType: null,
       usesRestaurant: false,
+      usesVariants: false,
     });
   });
 

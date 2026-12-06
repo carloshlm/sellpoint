@@ -250,3 +250,147 @@ describe("TenantModulesService (F9-MOD-04)", () => {
     });
   });
 });
+
+/**
+ * F10-VARIANT-08 — los modelos con variantes, por cliente, con el molde de las
+ * mesas (F9-RESTO-34). `variants` es un módulo de plan (desde Plus) que además
+ * se ENCIENDE por negocio (`tenants.uses_variants`):
+ *  - pactarlo a un Basic o un Pro lo deja encendido en la misma transacción;
+ *  - el backoffice lo enciende o lo apaga a un negocio que ya lo tiene, sin
+ *    mirar su tipo de negocio; sin el módulo, 409 `billing.module_not_enabled`;
+ *  - el rastro guarda el motivo y que lo hizo el administrador.
+ */
+describe("TenantModulesService — los modelos con variantes por negocio (F10-VARIANT-08)", () => {
+  function build(opts: { modules?: string[]; usesVariants?: boolean; exists?: boolean } = {}) {
+    const tx = {
+      tenantSubscription: {
+        findUnique: jest.fn().mockResolvedValue({ id: "sub-1", plan: { code: "pro" } }),
+      },
+      tenantModule: {
+        findMany: jest.fn().mockResolvedValue([{ moduleKey: "variants" }]),
+        findUnique: jest.fn().mockResolvedValue(null),
+        create: jest.fn().mockResolvedValue({ id: "tm-1" }),
+      },
+      tenant: {
+        findUniqueOrThrow: jest
+          .fn()
+          .mockResolvedValue({ usesVariants: opts.usesVariants ?? false }),
+        update: jest.fn().mockResolvedValue({}),
+      },
+    };
+    const prisma = {
+      tenant: {
+        findUnique: jest.fn().mockResolvedValue(opts.exists === false ? null : { id: TENANT }),
+      },
+      withTenantContext: jest.fn((_tenantId: string, fn: (t: typeof tx) => unknown) => fn(tx)),
+    };
+    const audit = { record: jest.fn() };
+    const entitlements = {
+      invalidate: jest.fn(),
+      resolve: jest.fn().mockResolvedValue({ modules: opts.modules ?? ["variants"] }),
+    };
+    const service = new TenantModulesService(
+      // biome-ignore lint/suspicious/noExplicitAny: mocks parciales a propósito
+      prisma as any,
+      // biome-ignore lint/suspicious/noExplicitAny: mocks parciales a propósito
+      { changePlan: jest.fn() } as any,
+      // biome-ignore lint/suspicious/noExplicitAny: mocks parciales a propósito
+      audit as any,
+      // biome-ignore lint/suspicious/noExplicitAny: mocks parciales a propósito
+      entitlements as any,
+    );
+    return { service, tx, audit, entitlements };
+  }
+
+  it("pactarlo a un Pro lo deja encendido en la misma transacción, y el rastro lo dice", async () => {
+    const { service, tx, audit } = build();
+
+    await service.enable(TENANT, { moduleKey: "variants", reason: "zapatería", changedBy: ADMIN });
+
+    expect(tx.tenant.update).toHaveBeenCalledWith({
+      where: { id: TENANT },
+      data: { usesVariants: true },
+    });
+    expect(audit.record).toHaveBeenCalledWith(
+      tx,
+      expect.objectContaining({
+        action: "tenant_module.enabled",
+        after: expect.objectContaining({ moduleKey: "variants", usesVariants: true }),
+      }),
+    );
+  });
+
+  it("pactar otro módulo no enciende los modelos con variantes", async () => {
+    const { service, tx } = build();
+
+    await service.enable(TENANT, {
+      moduleKey: "reception",
+      customPrice: "1250.00",
+      reason: "trato",
+      changedBy: ADMIN,
+    });
+
+    expect(tx.tenantModule.create).toHaveBeenCalledTimes(1);
+    expect(tx.tenant.update).not.toHaveBeenCalled();
+  });
+
+  it("sin el módulo, encenderlo desde el backoffice → 409 billing.module_not_enabled y no escribe", async () => {
+    const { service, tx, audit } = build({ modules: ["restaurant"] });
+
+    await expect(
+      service.switchVariants(TENANT, { on: true, reason: "lo pidió", changedBy: ADMIN }),
+    ).rejects.toBeInstanceOf(ConflictException);
+    await expect(
+      service.switchVariants(TENANT, { on: true, reason: "lo pidió", changedBy: ADMIN }),
+    ).rejects.toMatchObject({ response: { message: "billing.module_not_enabled" } });
+    expect(tx.tenant.update).not.toHaveBeenCalled();
+    expect(audit.record).not.toHaveBeenCalled();
+  });
+
+  it("con el módulo, lo enciende y deja el rastro con el motivo y el administrador", async () => {
+    const { service, tx, audit } = build();
+
+    const res = await service.switchVariants(TENANT, {
+      on: true,
+      reason: "La ferretería vende por medida",
+      changedBy: ADMIN,
+    });
+
+    expect(res).toEqual({ usesVariants: true });
+    expect(tx.tenant.update).toHaveBeenCalledWith({
+      where: { id: TENANT },
+      data: { usesVariants: true },
+    });
+    expect(audit.record).toHaveBeenCalledWith(tx, {
+      tenantId: TENANT,
+      userId: ADMIN,
+      action: "tenant.variants_switch",
+      resourceType: "tenant",
+      resourceId: TENANT,
+      before: { usesVariants: false },
+      after: {
+        usesVariants: true,
+        reason: "La ferretería vende por medida",
+        actor: { platformAdmin: true },
+      },
+    });
+  });
+
+  it("pedir el estado que ya tiene no escribe ni deja rastro", async () => {
+    const { service, tx, audit } = build({ usesVariants: true });
+
+    await expect(
+      service.switchVariants(TENANT, { on: true, reason: "otra vez", changedBy: ADMIN }),
+    ).resolves.toEqual({ usesVariants: true });
+    expect(tx.tenant.update).not.toHaveBeenCalled();
+    expect(audit.record).not.toHaveBeenCalled();
+  });
+
+  it("un negocio que no existe → 404 billing.tenant_not_found", async () => {
+    const { service } = build({ exists: false });
+
+    await expect(
+      service.switchVariants(TENANT, { on: true, reason: "nadie", changedBy: ADMIN }),
+    ).rejects.toMatchObject({ status: 404, response: { message: "billing.tenant_not_found" } });
+  });
+});

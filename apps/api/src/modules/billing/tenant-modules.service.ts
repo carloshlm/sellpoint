@@ -21,16 +21,25 @@ export interface EnableModuleInput {
   changedBy?: string;
 }
 
-/** F9-RESTO-34 — encender o apagar las mesas de un negocio desde el backoffice. */
-export interface RestaurantSwitchInput {
+/**
+ * F9-RESTO-34 y F10-VARIANT-08 — encender o apagar, desde el backoffice, un
+ * módulo que además se enciende por negocio (las mesas, los modelos con
+ * variantes).
+ */
+export interface ModuleSwitchInput {
   on: boolean;
   reason: string;
   changedBy?: string;
 }
 
-/** Lo que responde el interruptor: cómo quedaron las mesas del negocio. */
+/** Lo que responde el interruptor de las mesas: cómo quedaron. */
 export interface RestaurantSwitchResult {
   usesRestaurant: boolean;
+}
+
+/** F10-VARIANT-08 — lo que responde el interruptor de los modelos con variantes. */
+export interface VariantsSwitchResult {
+  usesVariants: boolean;
 }
 
 export interface DisableModuleInput {
@@ -74,9 +83,34 @@ export interface DisableModuleInput {
  * es porque lo va a usar. Y el backoffice lo enciende o lo apaga a un negocio
  * que ya lo tiene (por plan o por pacto) SIN mirar su tipo de negocio: la
  * ferretería que cobra por mesa no necesita cambiar de giro.
+ *
+ * F10-VARIANT-08: los modelos con variantes siguen el mismo molde
+ * (`tenants.uses_variants`): la papelería que vende por color tampoco
+ * necesita cambiar de giro.
  */
-/** El módulo que además se enciende por negocio (`tenants.uses_restaurant`). */
-const RESTAURANT_MODULE = "restaurant" as const satisfies ModuleKey;
+/**
+ * Los módulos que además se ENCIENDEN por negocio: su columna en `tenants` y
+ * la acción de su rastro en la bitácora.
+ */
+const SWITCHABLE_MODULES = {
+  restaurant: { field: "usesRestaurant", action: "tenant.restaurant_switch" },
+  variants: { field: "usesVariants", action: "tenant.variants_switch" },
+} as const satisfies Partial<Record<ModuleKey, { field: string; action: string }>>;
+
+type SwitchableModule = keyof typeof SWITCHABLE_MODULES;
+type SwitchField = (typeof SWITCHABLE_MODULES)[SwitchableModule]["field"];
+
+/** La columna del interruptor de un módulo, o `undefined` si no se enciende por negocio. */
+function switchFieldOf(moduleKey: ModuleKey): SwitchField | undefined {
+  return moduleKey in SWITCHABLE_MODULES
+    ? SWITCHABLE_MODULES[moduleKey as SwitchableModule].field
+    : undefined;
+}
+
+/** `{ usesRestaurant: on }` o `{ usesVariants: on }`, según el interruptor. */
+function switchData(field: SwitchField, on: boolean): Partial<Record<SwitchField, boolean>> {
+  return { [field]: on };
+}
 
 @Injectable()
 export class TenantModulesService {
@@ -142,10 +176,11 @@ export class TenantModulesService {
           notes: input.notes ?? null,
         },
       });
-      // F9-RESTO-34: pactar las mesas las deja encendidas en la misma operación.
-      const encendido = input.moduleKey === RESTAURANT_MODULE;
-      if (encendido) {
-        await tx.tenant.update({ where: { id: tenantId }, data: { usesRestaurant: true } });
+      // F9-RESTO-34 y F10-VARIANT-08: pactar un módulo que se enciende por
+      // negocio (las mesas, los modelos) lo deja encendido en la misma operación.
+      const interruptor = switchFieldOf(input.moduleKey);
+      if (interruptor !== undefined) {
+        await tx.tenant.update({ where: { id: tenantId }, data: switchData(interruptor, true) });
       }
       await this.auditService.record(tx, {
         tenantId,
@@ -158,7 +193,7 @@ export class TenantModulesService {
         after: {
           moduleKey: input.moduleKey,
           reason: input.reason,
-          ...(encendido && { usesRestaurant: true }),
+          ...(interruptor !== undefined && switchData(interruptor, true)),
           actor: { platformAdmin: true },
         },
       });
@@ -180,8 +215,27 @@ export class TenantModulesService {
    */
   async switchRestaurant(
     tenantId: string,
-    input: RestaurantSwitchInput,
+    input: ModuleSwitchInput,
   ): Promise<RestaurantSwitchResult> {
+    return { usesRestaurant: await this.switchModule(tenantId, "restaurant", input) };
+  }
+
+  /**
+   * F10-VARIANT-08 — lo mismo para los modelos con variantes: exige el módulo
+   * `variants` (409 si no), no mira el tipo de negocio y apagarlo no borra
+   * modelos ni variantes.
+   */
+  async switchVariants(tenantId: string, input: ModuleSwitchInput): Promise<VariantsSwitchResult> {
+    return { usesVariants: await this.switchModule(tenantId, "variants", input) };
+  }
+
+  /** El interruptor de un módulo que se enciende por negocio; devuelve cómo quedó. */
+  private async switchModule(
+    tenantId: string,
+    moduleKey: SwitchableModule,
+    input: ModuleSwitchInput,
+  ): Promise<boolean> {
+    const { field, action } = SWITCHABLE_MODULES[moduleKey];
     const negocio = await this.prisma.tenant.findUnique({
       where: { id: tenantId },
       select: { id: true },
@@ -190,32 +244,32 @@ export class TenantModulesService {
       throw new NotFoundException({ message: "billing.tenant_not_found" });
     }
     const { modules } = await this.entitlements.resolve(tenantId);
-    if (!modules.includes(RESTAURANT_MODULE)) {
+    if (!modules.includes(moduleKey)) {
       throw new ConflictException({ message: "billing.module_not_enabled" });
     }
     return this.prisma.withTenantContext(tenantId, async (tx) => {
       const antes = await tx.tenant.findUniqueOrThrow({
         where: { id: tenantId },
-        select: { usesRestaurant: true },
+        select: { usesRestaurant: true, usesVariants: true },
       });
-      if (antes.usesRestaurant !== input.on) {
-        await tx.tenant.update({ where: { id: tenantId }, data: { usesRestaurant: input.on } });
+      if (antes[field] !== input.on) {
+        await tx.tenant.update({ where: { id: tenantId }, data: switchData(field, input.on) });
         await this.auditService.record(tx, {
           tenantId,
           userId: input.changedBy,
-          action: "tenant.restaurant_switch",
+          action,
           resourceType: "tenant",
           resourceId: tenantId,
-          before: { usesRestaurant: antes.usesRestaurant },
+          before: switchData(field, antes[field]),
           // El actor es el dueño de la plataforma, un usuario de OTRO tenant.
           after: {
-            usesRestaurant: input.on,
+            ...switchData(field, input.on),
             reason: input.reason,
             actor: { platformAdmin: true },
           },
         });
       }
-      return { usesRestaurant: input.on };
+      return input.on;
     });
   }
 

@@ -256,6 +256,12 @@
       "rateInvalid": "The rate goes from 0 to 100 with up to four decimals.",
       "defaultRequired": "Mark one active group as the default.",
       "codeInvalid": "The code only allows uppercase letters, numbers and underscores."
+    },
+    "variants": {
+      "title": "Models with sizes and colors",
+      "subtitle": "To sell the same model in several sizes, colors, or measurements.",
+      "usesVariants": "Use models with sizes and colors",
+      "usesVariantsHint": "Add a model with all its sizes and colors at once; each size and color is a product with its own code and its own stock. Turning it off doesn't delete models or products."
     }
   },
   "dialog": {
@@ -498,7 +504,20 @@
           "noSubscriptionHint": "Record a plan or a payment first: modules cannot be enabled without a subscription.",
           "propagationHint": "The business sees the module on its next session, not instantly.",
           "included": "Included",
-          "includedInPlan": "Included in the {{plan}} plan"
+          "includedInPlan": "Included in the {{plan}} plan",
+          "variantsSwitch": {
+            "switchLabel": "On for this business",
+            "notOffered": "Their business type doesn't offer models with sizes and colors in My profile; you can turn them on here.",
+            "turnOnTitle": "Turn on models with sizes and colors",
+            "turnOnBody": "The business will be able to add models with their sizes and colors. Who turned it on, when, and why is recorded.",
+            "turnOn": "Turn on",
+            "turnOffTitle": "Turn off models with sizes and colors",
+            "turnOffBody": "No models or products are deleted: each size and color keeps selling as a product. Who turned it off, when, and why is recorded.",
+            "turnOff": "Turn off",
+            "reasonLabel": "Reason for the change",
+            "reasonHint": "Between 3 and 500 characters. It stays in the business's record.",
+            "moduleNotEnabled": "This business doesn't have the Models with sizes and colors module: it isn't in their plan and hasn't been agreed as an add-on. Add it first in this same row."
+          }
         },
         "reports": {
           "title": "Reports",

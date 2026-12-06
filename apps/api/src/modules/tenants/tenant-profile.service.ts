@@ -5,6 +5,7 @@ import {
   isAddressRegionCode,
   isPostalCode,
   isTaxId,
+  type ModuleKey,
   normalizePostalCode,
   normalizeTaxId,
 } from "@sellpoint/shared";
@@ -20,6 +21,15 @@ import type { UpdateTenantDto } from "./dto/update-tenant.dto";
 import { ensureTraitRoles } from "./role-catalog";
 import { TaxSettingsService } from "./tax-settings.service";
 import { TENANT_SELECT, type TenantBlock, toTenantBlock } from "./tenant.types";
+
+/**
+ * Los interruptores del negocio que son un DERECHO: cada uno se enciende solo
+ * con su módulo (F9-RESTO-32 y F10-VARIANT-08).
+ */
+const SWITCH_MODULES = [
+  ["usesRestaurant", "restaurant"],
+  ["usesVariants", "variants"],
+] as const satisfies readonly (readonly [keyof UpdateTenantDto, ModuleKey])[];
 
 /**
  * F1-WEB-ONBOARD: perfil del tenant propio (`GET/PATCH /tenants/me`,
@@ -58,7 +68,7 @@ export class TenantProfileService {
     // y no hay por qué alargar el lock) y no se guarda ni se audita en claro.
     const { discountCode, ...resto } = dto;
     this.assertBusinessType(dto);
-    await this.assertRestaurantModule(actor, dto);
+    await this.assertSwitchModules(actor, dto);
     const pin =
       discountCode === undefined
         ? {}
@@ -154,18 +164,24 @@ export class TenantProfileService {
   }
 
   /**
-   * F9-RESTO-32: encender «Usar mesas y cuentas» exige que el negocio TENGA el
-   * módulo, por su plan (desde Plus) o pactado desde el backoffice; si no, el
-   * mismo 402 que `@RequiresModule` (`billing.module_not_enabled`). Solo se
-   * pregunta al ENCENDER: apagarlo siempre se puede —el asistente lo manda en
-   * `false` a negocios de cualquier plan— y no borra mesas ni cuentas. Va
-   * antes de la transacción, como el tipo de negocio: un 402 no abre nada.
+   * F9-RESTO-32 y F10-VARIANT-08: encender un interruptor de módulo («Usar
+   * mesas y cuentas», «Usar modelos con tallas y colores») exige que el
+   * negocio TENGA su módulo, por su plan (desde Plus) o pactado desde el
+   * backoffice; si no, el mismo 402 que `@RequiresModule`
+   * (`billing.module_not_enabled`). Solo se pregunta al ENCENDER: apagarlo
+   * siempre se puede —el asistente lo manda en `false` a negocios de
+   * cualquier plan— y no borra nada. Va antes de la transacción, como el tipo
+   * de negocio: un 402 no abre nada. Los módulos se resuelven UNA vez aunque
+   * el PATCH encienda los dos.
    */
-  private async assertRestaurantModule(actor: AuthUser, dto: UpdateTenantDto): Promise<void> {
-    if (dto.usesRestaurant !== true) return;
+  private async assertSwitchModules(actor: AuthUser, dto: UpdateTenantDto): Promise<void> {
+    const pedidos = SWITCH_MODULES.filter(([campo]) => dto[campo] === true);
+    if (pedidos.length === 0) return;
     const { modules } = await this.entitlements.resolve(actor.tenantId);
-    if (!modules.includes("restaurant")) {
-      throw new PlanRequiredException("billing.module_not_enabled", { module: "restaurant" });
+    for (const [, modulo] of pedidos) {
+      if (!modules.includes(modulo)) {
+        throw new PlanRequiredException("billing.module_not_enabled", { module: modulo });
+      }
     }
   }
 

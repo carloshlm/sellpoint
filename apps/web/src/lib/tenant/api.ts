@@ -68,6 +68,12 @@ export interface TenantBlock {
    */
   usesRestaurant: boolean;
   /**
+   * F10-VARIANT-08: «Usar modelos con tallas y colores». El módulo `variants`
+   * viaja con el plan Plus y nace apagado, como las mesas. Encenderlo sin el
+   * módulo responde 402.
+   */
+  usesVariants: boolean;
+  /**
    * F5-DASH-02: la meta mensual de ventas — string decimal («800000») o null.
    * El dashboard pinta contra ella la barra de «% alcanzado».
    */
@@ -109,6 +115,7 @@ export type UpdateTenantInput = Partial<
     | "showsTipCalculator"
     | "usesPurchaseOrders"
     | "usesRestaurant"
+    | "usesVariants"
   >
 > & {
   // En el PATCH la meta viaja como NÚMERO (el DTO del API valida positivo y

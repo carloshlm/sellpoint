@@ -28,23 +28,27 @@ import {
   enableModuleSchema,
   type GrantDiscountDto,
   grantDiscountSchema,
+  type ModuleSwitchDto,
+  moduleSwitchSchema,
   type PatchSubscriptionDto,
   type PaymentQuoteQueryDto,
   patchSubscriptionSchema,
   paymentQuoteQuerySchema,
   type ReasonDto,
   type RecordPaymentDto,
-  type RestaurantSwitchDto,
   reasonSchema,
   recordPaymentSchema,
-  restaurantSwitchSchema,
   type UpdatePlanDto,
   updatePlanSchema,
   type VoidPaymentDto,
   voidPaymentSchema,
 } from "./dto/admin-billing.dto";
 import { PlatformAdminGuard } from "./guards/platform-admin.guard";
-import { type RestaurantSwitchResult, TenantModulesService } from "./tenant-modules.service";
+import {
+  type RestaurantSwitchResult,
+  TenantModulesService,
+  type VariantsSwitchResult,
+} from "./tenant-modules.service";
 
 /**
  * F7-ADMIN — el backoffice del dueño de la plataforma.
@@ -228,11 +232,26 @@ export class AdminBillingController {
   @Patch("tenants/:tenantId/modules/restaurant/switch")
   switchRestaurant(
     @UuidParam("tenantId") tenantId: string,
-    @Body(new ZodValidationPipe(restaurantSwitchSchema, "billing.invalid_body"))
-    dto: RestaurantSwitchDto,
+    @Body(new ZodValidationPipe(moduleSwitchSchema, "billing.invalid_body"))
+    dto: ModuleSwitchDto,
     @CurrentUser() user: AuthUser,
   ): Promise<RestaurantSwitchResult> {
     return this.tenantModules.switchRestaurant(tenantId, { ...dto, changedBy: user.userId });
+  }
+
+  /**
+   * F10-VARIANT-08 — encender o apagar los modelos con variantes de un negocio
+   * que tiene el módulo (por plan o pactado), sin mirar su tipo de negocio.
+   * Sin el módulo, 409 `billing.module_not_enabled`.
+   */
+  @Patch("tenants/:tenantId/modules/variants/switch")
+  switchVariants(
+    @UuidParam("tenantId") tenantId: string,
+    @Body(new ZodValidationPipe(moduleSwitchSchema, "billing.invalid_body"))
+    dto: ModuleSwitchDto,
+    @CurrentUser() user: AuthUser,
+  ): Promise<VariantsSwitchResult> {
+    return this.tenantModules.switchVariants(tenantId, { ...dto, changedBy: user.userId });
   }
 
   @Post("jobs/run-daily")
