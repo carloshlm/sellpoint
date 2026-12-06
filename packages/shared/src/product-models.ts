@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { normalizeCode } from "./code";
+import { hasValidMoneyScale, MONEY_MAX } from "./money";
 
 /**
  * F10-VARIANT-01 — el contrato del MODELO con variantes (el módulo
@@ -29,6 +30,19 @@ export const productSkuSchema = z.string().trim().min(1).max(64).transform(norma
 export const productNameSchema = z.string().trim().min(1).max(200);
 
 /**
+ * La regla de un importe del catálogo (precio o costo): no negativo, que quepa
+ * en `DECIMAL(14,2)` y con dos decimales a lo sumo. Los dos límites se revisan
+ * por separado porque fallan por motivos distintos: «admite 2 decimales» sería
+ * mentira si lo que se escribió fue un billón. El `moneyAmount()` del API es
+ * este mismo esquema, así que el producto y el modelo no pueden divergir.
+ */
+export const productAmountSchema = z
+  .number()
+  .nonnegative()
+  .max(MONEY_MAX, "products.amount_too_large")
+  .refine(hasValidMoneyScale, { message: "products.too_many_decimals" });
+
+/**
  * Los límites del modelo están hechos para que la variante más larga quepa en
  * un producto, sin truncar nada:
  * - SKU: 20 del código + 2 × (guion + 20 del valor) = 62 ≤ 64;
@@ -39,6 +53,13 @@ export const PRODUCT_MODEL_CODE_MAX = 20;
 export const PRODUCT_MODEL_NAME_MAX = 150;
 export const VARIANT_AXIS_NAME_MAX = 30;
 export const VARIANT_VALUE_MAX = 20;
+
+/**
+ * El tope de variantes de un modelo. 10 tallas × 8 colores ya son 80
+ * productos: un modelo de cientos casi siempre es un error de captura, y
+ * crearlo de una vez tardaría lo que dura una transacción.
+ */
+export const PRODUCT_MODEL_MAX_VARIANTS = 200;
 
 /** Lo que separa el nombre del modelo de cada valor: «Tenis Runner · 26 · Negro». */
 const NAME_SEPARATOR = " · ";
@@ -54,6 +75,16 @@ function skuFragment(text: string): string {
   return normalizeCode(text).replaceAll(" ", "");
 }
 
+/**
+ * La clave con que se comparan dos valores de un eje: dos valores son el mismo
+ * si darían el mismo SKU («Negro» y «negro», «Azul marino» y «AZUL  MARINO»).
+ * El API la usa para saber si un valor que se agrega ya está, o si es uno
+ * archivado que vuelve.
+ */
+export function variantValueKey(value: string): string {
+  return skuFragment(value);
+}
+
 /** Las posiciones de los valores que repiten el SKU de uno anterior del mismo eje. */
 function repeatedValueIndexes(values: readonly string[]): number[] {
   const seen = new Set<string>();
@@ -66,7 +97,7 @@ function repeatedValueIndexes(values: readonly string[]): number[] {
 }
 
 /** Un valor de un eje: recortado, con el espacio interno colapsado y no vacío. */
-const variantValueSchema = z
+export const variantValueSchema = z
   .string()
   .trim()
   .min(1)
@@ -101,6 +132,22 @@ export interface VariantCombination {
   sku: string;
 }
 
+/**
+ * El nombre y el SKU de UNA variante: «Tenis Runner · 26 · Negro» y
+ * `TENRUN-26-NEGRO`. Es lo que usa la matriz para cada combinación, y lo que
+ * usa el API cuando un valor nuevo agrega variantes a un modelo que ya existe.
+ * Recibe el código y el nombre ya validados (`productModelSchema`).
+ */
+export function variantIdentity(
+  model: { code: string; name: string },
+  values: readonly string[],
+): { name: string; sku: string } {
+  return {
+    name: [model.name, ...values].join(NAME_SEPARATOR),
+    sku: [model.code, ...values].map(skuFragment).join("-"),
+  };
+}
+
 /** El producto cartesiano de los ejes, con el primer eje por fuera. */
 function buildMatrix(model: {
   code: string;
@@ -111,50 +158,87 @@ function buildMatrix(model: {
   for (const axis of model.axes) {
     combos = combos.flatMap((combo) => axis.values.map((value) => [...combo, value]));
   }
-  return combos.map((values) => ({
-    values,
-    name: [model.name, ...values].join(NAME_SEPARATOR),
-    sku: [model.code, ...values].map(skuFragment).join("-"),
-  }));
+  return combos.map((values) => ({ values, ...variantIdentity(model, values) }));
+}
+
+/** Cuántas variantes saldrían de unos ejes: el producto de sus valores. */
+function variantCount(axes: readonly VariantAxis[]): number {
+  return axes.reduce((total, axis) => total * axis.values.length, 1);
+}
+
+/** Las posiciones de los ejes que repiten el nombre de uno anterior. */
+function repeatedAxisIndexes(axes: readonly VariantAxis[]): number[] {
+  const seen = new Set<string>();
+  return axes.flatMap((axis, index) => {
+    const key = axis.name.trim().toLocaleLowerCase();
+    if (seen.has(key)) return [index];
+    seen.add(key);
+    return [];
+  });
+}
+
+/** Lo que define a un modelo, sin las reglas que cruzan campos. */
+const productModelShape = {
+  code: z.string().trim().min(1).max(PRODUCT_MODEL_CODE_MAX).transform(normalizeCode),
+  name: z.string().trim().min(1).max(PRODUCT_MODEL_NAME_MAX),
+  axes: z
+    .array(variantAxisSchema)
+    .min(1)
+    .max(PRODUCT_MODEL_MAX_AXES, { message: "products.model_too_many_axes" }),
+};
+
+/**
+ * Las reglas que cruzan los ejes: dos ejes con el mismo nombre («Talla» y
+ * « talla »), más de `PRODUCT_MODEL_MAX_VARIANTS` variantes, y la matriz que
+ * saldría: dos combinaciones con el mismo SKU («B-C» con «D» y «B» con «C-D»)
+ * o un SKU que ya no pasa la regla del producto (una «ß» sube a «SS» y crece).
+ */
+function refineModel(
+  model: { code: string; name: string; axes: VariantAxis[] },
+  ctx: z.RefinementCtx,
+): void {
+  for (const index of repeatedAxisIndexes(model.axes)) {
+    ctx.addIssue({
+      code: "custom",
+      message: "products.model_axis_repeated",
+      path: ["axes", index, "name"],
+    });
+  }
+  // Un valor repetido ya lo reporta su eje, en su renglón; aquí repetiría el
+  // mismo error sin decir dónde.
+  if (model.axes.some((axis) => repeatedValueIndexes(axis.values).length > 0)) return;
+  if (variantCount(model.axes) > PRODUCT_MODEL_MAX_VARIANTS) {
+    ctx.addIssue({
+      code: "custom",
+      message: "products.model_too_many_variants",
+      path: ["axes"],
+    });
+    return;
+  }
+  const skus = buildMatrix(model).map((variant) => variant.sku);
+  if (skus.some((sku) => productSkuSchema.safeParse(sku).data !== sku)) {
+    ctx.addIssue({
+      code: "custom",
+      message: "products.model_variant_sku_invalid",
+      path: ["axes"],
+    });
+    return;
+  }
+  if (new Set(skus).size !== skus.length) {
+    ctx.addIssue({
+      code: "custom",
+      message: "products.model_variant_sku_repeated",
+      path: ["axes"],
+    });
+  }
 }
 
 /**
  * El modelo: un código (normalizado como cualquier código de catálogo), un
- * nombre y de uno a dos ejes. Además de cada campo, revisa la matriz que
- * saldría: dos combinaciones con el mismo SKU («B-C» con «D» y «B» con «C-D»)
- * o un SKU que ya no pasa la regla del producto (una «ß» sube a «SS» y crece)
- * se rechazan aquí, antes de crear ningún producto.
+ * nombre y de uno a dos ejes. Además de cada campo, revisa lo que cruza los
+ * ejes (`refineModel`) antes de crear ningún producto.
  */
-export const productModelSchema = z
-  .object({
-    code: z.string().trim().min(1).max(PRODUCT_MODEL_CODE_MAX).transform(normalizeCode),
-    name: z.string().trim().min(1).max(PRODUCT_MODEL_NAME_MAX),
-    axes: z
-      .array(variantAxisSchema)
-      .min(1)
-      .max(PRODUCT_MODEL_MAX_AXES, { message: "products.model_too_many_axes" }),
-  })
-  .superRefine((model, ctx) => {
-    // Un valor repetido ya lo reporta su eje, en su renglón; aquí repetiría el
-    // mismo error sin decir dónde.
-    if (model.axes.some((axis) => repeatedValueIndexes(axis.values).length > 0)) return;
-    const skus = buildMatrix(model).map((variant) => variant.sku);
-    if (skus.some((sku) => productSkuSchema.safeParse(sku).data !== sku)) {
-      ctx.addIssue({
-        code: "custom",
-        message: "products.model_variant_sku_invalid",
-        path: ["axes"],
-      });
-      return;
-    }
-    if (new Set(skus).size !== skus.length) {
-      ctx.addIssue({
-        code: "custom",
-        message: "products.model_variant_sku_repeated",
-        path: ["axes"],
-      });
-    }
-  });
+export const productModelSchema = z.object(productModelShape).superRefine(refineModel);
 export type ProductModelInput = z.input<typeof productModelSchema>;
 export type ProductModel = z.output<typeof productModelSchema>;
 
@@ -167,4 +251,169 @@ export type ProductModel = z.output<typeof productModelSchema>;
  */
 export function variantMatrix(model: ProductModelInput): VariantCombination[] {
   return buildMatrix(productModelSchema.parse(model));
+}
+
+// ─────────────────────────────────────────────────────────────────────────
+// F10-VARIANT-03 a 06 — las peticiones y las respuestas de `/product-models`
+//
+// Viven aquí para que el web arme sus formularios con las mismas reglas que
+// el API revisa. Las rutas piden el módulo `variants` (402 sin él); leer pide
+// `products:read` y escribir `products:manage`, como los productos.
+// ─────────────────────────────────────────────────────────────────────────
+
+/**
+ * `POST /product-models`: el modelo y lo que comparten sus variantes. Cada
+ * variante se da de alta por la MISMA función que cualquier producto, con
+ * estos campos y su propio nombre y SKU; los valores por omisión son los del
+ * alta de un producto. Sin código de barras: cada variante lleva el suyo y se
+ * le pone después, como a cualquier producto.
+ */
+export const createProductModelSchema = z
+  .object({
+    ...productModelShape,
+    baseUnit: z.string().trim().min(1).max(8).default("unit"),
+    /** Dónde SUELE estar (pasillo, estante). Referencia: no parte el saldo. */
+    location: z.string().trim().max(64).nullish(),
+    stockMin: z.number().nonnegative().default(0),
+    tracksLots: z.boolean().default(false),
+    attributes: z.record(z.string(), z.unknown()).default({}),
+    price: productAmountSchema.optional(),
+    cost: productAmountSchema.optional(),
+    /** El impuesto de las variantes; null o ausente = el default del negocio. */
+    taxGroupId: z.uuid().nullable().optional(),
+  })
+  .superRefine(refineModel);
+export type CreateProductModelInput = z.input<typeof createProductModelSchema>;
+export type CreateProductModel = z.output<typeof createProductModelSchema>;
+
+/** Los ejes de un modelo se nombran por su posición: 1 es el primero. */
+const axisPositionSchema = z.union([z.literal(1), z.literal(2)]);
+
+/**
+ * `POST /product-models/:id/values`: agrega un valor a un eje y crea las
+ * variantes que faltan. Un valor archivado que vuelve reactiva sus variantes
+ * en lugar de duplicarlas.
+ */
+export const addProductModelValueSchema = z.object({
+  axis: axisPositionSchema,
+  value: variantValueSchema,
+});
+export type AddProductModelValue = z.output<typeof addProductModelValueSchema>;
+
+/**
+ * `DELETE /product-models/:id/values?axis=&value=`: quita un valor y archiva
+ * sus variantes, si ninguna tiene existencia. Va en la consulta porque un
+ * `DELETE` no lleva cuerpo; el eje llega como texto.
+ */
+export const removeProductModelValueQuerySchema = z.object({
+  axis: z.coerce.number().pipe(axisPositionSchema),
+  value: variantValueSchema,
+});
+export type RemoveProductModelValue = z.output<typeof removeProductModelValueQuerySchema>;
+
+/**
+ * `PATCH /product-models/:id/prices`: el mismo precio o costo para todas las
+ * variantes del modelo, o solo para las elegidas (las tallas grandes, más
+ * caras). `null` quita el precio o el costo, igual que en un producto.
+ */
+export const updateProductModelPricesSchema = z
+  .object({
+    price: productAmountSchema.nullable().optional(),
+    cost: productAmountSchema.nullable().optional(),
+    variantIds: z.array(z.uuid()).min(1).max(PRODUCT_MODEL_MAX_VARIANTS).optional(),
+  })
+  .refine((value) => value.price !== undefined || value.cost !== undefined, {
+    message: "products.empty_update",
+  });
+export type UpdateProductModelPrices = z.output<typeof updateProductModelPricesSchema>;
+
+/** `GET /product-models`: busca por nombre o código; sin archivados por omisión. */
+export const listProductModelsQuerySchema = z.object({
+  query: z.string().trim().optional(),
+  includeArchived: z
+    .enum(["true", "false"])
+    .transform((value) => value === "true")
+    .optional(),
+  page: z.coerce.number().int().min(1).default(1),
+  pageSize: z.coerce.number().int().min(1).max(100).default(20),
+});
+export type ListProductModelsQuery = z.output<typeof listProductModelsQuerySchema>;
+
+/** `GET /product-models/:id/stock`: sin sucursal, suma las del alcance del usuario. */
+export const productModelStockQuerySchema = z.object({
+  warehouseId: z.uuid().optional(),
+});
+export type ProductModelStockQuery = z.output<typeof productModelStockQuerySchema>;
+
+/** Un modelo en el listado. */
+export interface ProductModelSummary {
+  id: string;
+  code: string;
+  name: string;
+  /** Los nombres de sus ejes, en orden: «Talla», «Color». */
+  axisNames: string[];
+  /** Sus variantes sin archivar. */
+  variantCount: number;
+  archived: boolean;
+}
+
+/** `GET /product-models`, paginado como el listado de productos. */
+export interface ProductModelPage {
+  total: number;
+  page: number;
+  pageSize: number;
+  items: ProductModelSummary[];
+}
+
+/** Un eje con sus valores vigentes, en el orden en que se capturaron. */
+export interface ProductModelAxis {
+  name: string;
+  values: string[];
+}
+
+/** Una variante: un producto completo, con su valor en cada eje. */
+export interface ProductModelVariant {
+  id: string;
+  sku: string;
+  name: string;
+  /** Su valor en cada eje, en el orden de `axes`. */
+  values: string[];
+  /** Decimales en texto, como todo importe del API; los de la presentación predeterminada. */
+  price: string | null;
+  cost: string | null;
+  barcode: string | null;
+  /** Archivada = desactivada como producto: no se ofrece, pero conserva su historia. */
+  archived: boolean;
+}
+
+/** `GET /product-models/:id`, y la respuesta de las escrituras del modelo. */
+export interface ProductModelDetail {
+  id: string;
+  code: string;
+  name: string;
+  archived: boolean;
+  /** Los ejes con sus valores vigentes (los de alguna variante sin archivar). */
+  axes: ProductModelAxis[];
+  /** Todas sus variantes, también las archivadas, en el orden de los ejes. */
+  variants: ProductModelVariant[];
+}
+
+/** La existencia de una variante sin archivar. */
+export interface ProductModelStockCell {
+  id: string;
+  sku: string;
+  values: string[];
+  /** Decimal en texto: la suma de las sucursales que se consultaron. */
+  quantity: string;
+}
+
+/** `GET /product-models/:id/stock`: la tabla de ejes con la existencia de cada variante. */
+export interface ProductModelStock {
+  id: string;
+  code: string;
+  name: string;
+  /** La sucursal pedida, o `null` si se sumaron todas las del alcance. */
+  warehouseId: string | null;
+  axes: ProductModelAxis[];
+  variants: ProductModelStockCell[];
 }

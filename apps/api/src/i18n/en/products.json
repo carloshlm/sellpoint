@@ -40,5 +40,20 @@
   "code_taken": "That internal code is already used by another presentation.",
   "code_taken_barcode": "That code is already the barcode of “{presentation}” of {product}.",
   "code_taken_presentation_code": "That code is already the internal code of “{presentation}” of {product}.",
-  "code_taken_product_sku": "That code is already the internal code of the product {product}."
+  "code_taken_product_sku": "That code is already the internal code of the product {product}.",
+  "model_axis_not_found": "This model doesn't have that axis.",
+  "model_axis_repeated": "Two axes can't have the same name.",
+  "model_code_taken": "You already have a model with that code.",
+  "model_last_value": "“{axis}” would be left with no values: a model needs at least one on each axis.",
+  "model_not_found": "That model doesn't exist.",
+  "model_too_many_axes": "A model can have up to two axes, like size and color.",
+  "model_too_many_variants": "A model can have up to 200 variants. Remove some values from its axes.",
+  "model_value_exists": "“{value}” is already in the model.",
+  "model_value_in_stock": "Can't remove it: these variants still have stock: {skus}. Move it out or adjust it to zero first.",
+  "model_value_not_found": "That value isn't in the model.",
+  "model_value_repeated": "That value is repeated on this axis.",
+  "model_variant_not_found": "One of the selected variants doesn't belong to this model.",
+  "model_variant_sku_invalid": "With those values, a variant's internal code would be too long. Shorten the model code or the values.",
+  "model_variant_sku_repeated": "Two variants would end up with the same internal code. Change one of the values.",
+  "model_variant_sku_taken": "You already have products with these variants' internal codes: {skus}. Change the model code or those values."
 }

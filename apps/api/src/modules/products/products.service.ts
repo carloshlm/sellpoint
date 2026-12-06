@@ -38,6 +38,33 @@ import { sellsFromFirstPrice } from "./first-price";
 // porque compras, órdenes de compra y presentaciones los importan de este archivo.
 export { basePresentationName, derivesFractionalInput } from "./base-unit";
 
+/** El plan con que se revisa el candado de lotes (`assertPlanFeature`). */
+export type LotsPlan = Parameters<typeof assertPlanFeature>[0];
+
+/**
+ * F10-VARIANT-03 — la liga de un producto con su modelo: una de sus variantes.
+ * Sin ella, el alta es la de siempre y el producto queda sin modelo.
+ */
+export interface ProductVariantLink {
+  modelId: string;
+  /** Su valor en cada eje, en el orden de los ejes del modelo. */
+  values: readonly string[];
+  /**
+   * La fecha de alta de la variante, que da el orden de los valores de cada
+   * eje. Prisma sella cada alta al milisegundo: dos variantes dadas de alta en
+   * el mismo milisegundo empatarían, y el desempate por id las revolvería.
+   * Ver `ProductModelsService`.
+   */
+  createdAt: Date;
+}
+
+/** Lo que deja un alta o una edición dentro de una transacción ajena. */
+export interface ProductWrite<T> {
+  product: T;
+  /** El aporte al catálogo compartido, que va DESPUÉS del COMMIT (`contribute` no lanza). */
+  contribution: ReturnType<typeof contributionOf>;
+}
+
 export interface ProductListItem {
   id: string;
   sku: string;
@@ -198,82 +225,119 @@ export class ProductsService {
   }
 
   async create(user: AuthUser, input: CreateProductDto, meta: RequestMeta) {
-    // F10-MANFIX-06: dar de alta con lote ES encenderlo, y eso es de Plus.
-    if (input.tracksLots) {
-      assertPlanFeature(await this.entitlements.resolve(user.tenantId), "lots");
-    }
-
-    const creado = await this.prisma.withTenantContext(user.tenantId, async (tx) => {
-      await this.assertAttributesValid(tx, user, input.attributes);
-      assertKnownUnit(input.baseUnit);
-      await assertTaxGroupOfTenant(tx, user.tenantId, input.taxGroupId);
-
-      // F10-PRESCODE: el sku y el código de barras no pueden ser el código
-      // interno de una presentación (`catalog-codes.ts`).
-      await lockCatalogCodes(tx, user.tenantId);
-      const nuevo = { productId: null, presentationId: null };
-      await assertCodeFree(tx, user.tenantId, input.sku, { como: "sku", ...nuevo });
-      if (input.barcode !== undefined) {
-        await assertCodeFree(tx, user.tenantId, input.barcode, { como: "barcode", ...nuevo });
-      }
-
-      try {
-        const product = await tx.product.create({
-          data: {
-            tenantId: user.tenantId,
-            sku: input.sku,
-            name: input.name,
-            baseUnit: input.baseUnit,
-            stockMin: input.stockMin,
-            location: input.location ?? null,
-            isComposite: input.isComposite,
-            tracksLots: input.tracksLots,
-            taxGroupId: input.taxGroupId ?? null,
-            attributes: input.attributes as Prisma.InputJsonValue,
-          },
-        });
-
-        // Presentación base «Unidad ×1»: sin ella el producto no tendría dónde
-        // guardar su precio ni podría venderse en el POS. El usuario nunca la
-        // crea a mano — la ve como "el precio del producto".
-        await tx.productPresentation.create({
-          data: {
-            tenantId: user.tenantId,
-            productId: product.id,
-            name: basePresentationName(input.baseUnit, user.locale),
-            factor: 1,
-            isPurchasable: true,
-            // Sin precio, solo para compras (ver `first-price.ts`).
-            isSellable: input.price !== undefined,
-            isDefaultSale: true,
-            allowFractionalInput: derivesFractionalInput(input.baseUnit),
-            price: input.price ?? null,
-            cost: input.cost ?? null,
-            barcode: input.barcode ?? null,
-          },
-        });
-
-        await this.auditService.record(tx, {
-          tenantId: user.tenantId,
-          userId: user.userId,
-          action: "products.create",
-          resourceType: "product",
-          resourceId: product.id,
-          after: { sku: product.sku, name: product.name },
-          ip: meta.ip,
-          userAgent: meta.userAgent,
-        });
-
-        return product;
-      } catch (error) {
-        throw traducirConflicto(error);
-      }
-    });
+    const plan = await this.planForCreate(user, input);
+    const creado = await this.prisma.withTenantContext(user.tenantId, (tx) =>
+      this.createInTransaction(tx, user, input, meta, { plan }),
+    );
 
     // Carlos (2026-10-30): toda alta aporta al catálogo compartido, no solo la
     // Carga rápida. Después del COMMIT y sin lanzar nunca, como allá.
-    await this.aportar(user, contributionOf(input.barcode, creado.name, 1));
-    return creado;
+    await this.aportar(user, creado.contribution);
+    return creado.product;
+  }
+
+  /**
+   * F10-MANFIX-06: dar de alta con lote ES encenderlo, y eso es de Plus. El
+   * plan se lee ANTES de abrir la transacción: si el caché no lo tiene,
+   * `resolve` abre la suya, y anidarla retendría dos conexiones del pool.
+   * Sin lote no se consulta: `null`.
+   */
+  planForCreate(user: AuthUser, input: Pick<CreateProductDto, "tracksLots">) {
+    return input.tracksLots ? this.entitlements.resolve(user.tenantId) : Promise.resolve(null);
+  }
+
+  /**
+   * El alta de UN producto dentro de una transacción ajena: la ÚNICA puerta
+   * por la que nace un producto con sus validaciones (F10-VARIANT-00,
+   * invariante 5). `create` la usa sola; un modelo la llama una vez por
+   * variante, en su transacción, para que todo quede o nada quede.
+   *
+   * Quien llama lee antes el plan con `planForCreate` y, después del COMMIT,
+   * manda el aporte que se devuelve. Con `variant`, el producto nace ligado a
+   * su modelo, que tiene que ser del mismo negocio.
+   */
+  async createInTransaction(
+    tx: Prisma.TransactionClient,
+    user: AuthUser,
+    input: CreateProductDto,
+    meta: RequestMeta,
+    options: { plan: LotsPlan | null; variant?: ProductVariantLink },
+  ): Promise<ProductWrite<Awaited<ReturnType<Prisma.TransactionClient["product"]["create"]>>>> {
+    if (input.tracksLots) {
+      if (options.plan === null) {
+        throw new Error("createInTransaction: el alta con lote exige el plan (planForCreate)");
+      }
+      assertPlanFeature(options.plan, "lots");
+    }
+
+    await this.assertAttributesValid(tx, user, input.attributes);
+    assertKnownUnit(input.baseUnit);
+    await assertTaxGroupOfTenant(tx, user.tenantId, input.taxGroupId);
+    if (options.variant !== undefined) {
+      await assertModelOfTenant(tx, user.tenantId, options.variant.modelId);
+    }
+
+    // F10-PRESCODE: el sku y el código de barras no pueden ser el código
+    // interno de una presentación (`catalog-codes.ts`).
+    await lockCatalogCodes(tx, user.tenantId);
+    const nuevo = { productId: null, presentationId: null };
+    await assertCodeFree(tx, user.tenantId, input.sku, { como: "sku", ...nuevo });
+    if (input.barcode !== undefined) {
+      await assertCodeFree(tx, user.tenantId, input.barcode, { como: "barcode", ...nuevo });
+    }
+
+    try {
+      const product = await tx.product.create({
+        data: {
+          tenantId: user.tenantId,
+          sku: input.sku,
+          name: input.name,
+          baseUnit: input.baseUnit,
+          stockMin: input.stockMin,
+          location: input.location ?? null,
+          isComposite: input.isComposite,
+          tracksLots: input.tracksLots,
+          taxGroupId: input.taxGroupId ?? null,
+          attributes: input.attributes as Prisma.InputJsonValue,
+          ...(options.variant !== undefined ? variantColumns(options.variant) : {}),
+        },
+      });
+
+      // Presentación base «Unidad ×1»: sin ella el producto no tendría dónde
+      // guardar su precio ni podría venderse en el POS. El usuario nunca la
+      // crea a mano — la ve como "el precio del producto".
+      await tx.productPresentation.create({
+        data: {
+          tenantId: user.tenantId,
+          productId: product.id,
+          name: basePresentationName(input.baseUnit, user.locale),
+          factor: 1,
+          isPurchasable: true,
+          // Sin precio, solo para compras (ver `first-price.ts`).
+          isSellable: input.price !== undefined,
+          isDefaultSale: true,
+          allowFractionalInput: derivesFractionalInput(input.baseUnit),
+          price: input.price ?? null,
+          cost: input.cost ?? null,
+          barcode: input.barcode ?? null,
+        },
+      });
+
+      await this.auditService.record(tx, {
+        tenantId: user.tenantId,
+        userId: user.userId,
+        action: "products.create",
+        resourceType: "product",
+        resourceId: product.id,
+        after: { sku: product.sku, name: product.name },
+        ip: meta.ip,
+        userAgent: meta.userAgent,
+      });
+
+      return { product, contribution: contributionOf(input.barcode, product.name, 1) };
+    } catch (error) {
+      throw traducirConflicto(error);
+    }
   }
 
   async update(user: AuthUser, id: string, input: UpdateProductDto, meta: RequestMeta) {
@@ -288,142 +352,165 @@ export class ProductsService {
     // pool por un solo guardado.
     const plan = input.tracksLots === true ? await this.entitlements.resolve(user.tenantId) : null;
 
-    const hecho = await this.prisma.withTenantContext(user.tenantId, async (tx) => {
-      const current = await tx.product.findFirst({ where: { id, tenantId: user.tenantId } });
+    const hecho = await this.prisma.withTenantContext(user.tenantId, (tx) =>
+      this.updateInTransaction(tx, user, id, input, meta, plan),
+    );
 
-      if (!current) {
-        throw new NotFoundException({ message: "products.not_found" });
-      }
+    await this.aportar(user, hecho.contribution);
+    return hecho.product;
+  }
 
-      // Precio, costo y código de barras editan la presentación
-      // PREDETERMINADA: para el usuario son "del producto", para el modelo
-      // son la fila base. Un solo lugar donde vive cada dato.
-      const base =
-        input.price !== undefined || input.cost !== undefined || input.barcode !== undefined
-          ? await tx.productPresentation.findFirst({
-              where: { productId: id, isDefaultSale: true },
-              select: { id: true, barcode: true, factor: true, price: true, isDefaultSale: true },
-            })
-          : null;
-      assertBarcodeChange(input.barcode, base?.barcode);
+  /**
+   * La edición de UN producto dentro de una transacción ajena: el MISMO camino
+   * con sus validaciones y su rastro. `update` la usa sola; un modelo la llama
+   * por variante para cambiar su precio en bloque (F10-VARIANT-06) o para
+   * archivarla y reactivarla (F10-VARIANT-04).
+   *
+   * `plan` es el que `update` lee ANTES de la transacción cuando se enciende
+   * el lote; sin encenderlo, `null`. Quien llama manda el aporte que se
+   * devuelve después del COMMIT.
+   */
+  async updateInTransaction(
+    tx: Prisma.TransactionClient,
+    user: AuthUser,
+    id: string,
+    input: UpdateProductDto,
+    meta: RequestMeta,
+    plan: LotsPlan | null,
+  ): Promise<ProductWrite<Awaited<ReturnType<Prisma.TransactionClient["product"]["update"]>>>> {
+    if (input.tracksLots === true && plan === null) {
+      throw new Error("updateInTransaction: encender el lote exige el plan, leído antes");
+    }
+    const current = await tx.product.findFirst({ where: { id, tenantId: user.tenantId } });
 
-      // F10-PRESCODE: lo que CAMBIA se revisa contra los códigos internos de
-      // las presentaciones (`catalog-codes.ts`).
-      const cambiaSku = input.sku !== undefined && input.sku !== current.sku;
-      const cambiaBarras = input.barcode !== undefined && input.barcode !== (base?.barcode ?? null);
-      if (cambiaSku || cambiaBarras) {
-        await lockCatalogCodes(tx, user.tenantId);
-      }
-      if (cambiaSku && input.sku !== undefined) {
-        await assertCodeFree(tx, user.tenantId, input.sku, {
-          como: "sku",
-          productId: id,
-          presentationId: null,
-        });
-      }
-      if (cambiaBarras && input.barcode) {
-        await assertCodeFree(tx, user.tenantId, input.barcode, {
-          como: "barcode",
-          productId: id,
-          presentationId: base?.id ?? null,
-        });
-      }
+    if (!current) {
+      throw new NotFoundException({ message: "products.not_found" });
+    }
 
-      if (plan !== null && !current.tracksLots) {
-        assertPlanFeature(plan, "lots");
-      }
+    // Precio, costo y código de barras editan la presentación
+    // PREDETERMINADA: para el usuario son "del producto", para el modelo
+    // son la fila base. Un solo lugar donde vive cada dato.
+    const base =
+      input.price !== undefined || input.cost !== undefined || input.barcode !== undefined
+        ? await tx.productPresentation.findFirst({
+            where: { productId: id, isDefaultSale: true },
+            select: { id: true, barcode: true, factor: true, price: true, isDefaultSale: true },
+          })
+        : null;
+    assertBarcodeChange(input.barcode, base?.barcode);
 
-      if (input.attributes !== undefined) {
-        await this.assertAttributesValid(tx, user, input.attributes);
-      }
-      if (input.taxGroupId !== undefined) {
-        await assertTaxGroupOfTenant(tx, user.tenantId, input.taxGroupId);
-      }
+    // F10-PRESCODE: lo que CAMBIA se revisa contra los códigos internos de
+    // las presentaciones (`catalog-codes.ts`).
+    const cambiaSku = input.sku !== undefined && input.sku !== current.sku;
+    const cambiaBarras = input.barcode !== undefined && input.barcode !== (base?.barcode ?? null);
+    if (cambiaSku || cambiaBarras) {
+      await lockCatalogCodes(tx, user.tenantId);
+    }
+    if (cambiaSku && input.sku !== undefined) {
+      await assertCodeFree(tx, user.tenantId, input.sku, {
+        como: "sku",
+        productId: id,
+        presentationId: null,
+      });
+    }
+    if (cambiaBarras && input.barcode) {
+      await assertCodeFree(tx, user.tenantId, input.barcode, {
+        como: "barcode",
+        productId: id,
+        presentationId: base?.id ?? null,
+      });
+    }
 
-      const cambiaUnidad = input.baseUnit !== undefined && input.baseUnit !== current.baseUnit;
+    if (plan !== null && !current.tracksLots) {
+      assertPlanFeature(plan, "lots");
+    }
+
+    if (input.attributes !== undefined) {
+      await this.assertAttributesValid(tx, user, input.attributes);
+    }
+    if (input.taxGroupId !== undefined) {
+      await assertTaxGroupOfTenant(tx, user.tenantId, input.taxGroupId);
+    }
+
+    const cambiaUnidad = input.baseUnit !== undefined && input.baseUnit !== current.baseUnit;
+    if (cambiaUnidad && input.baseUnit !== undefined) {
+      assertKnownUnit(input.baseUnit);
+      await assertBaseUnitChangeable(tx, id);
+    }
+
+    // Solo al APAGARLO. Encenderlo no depende del saldo —el previo queda
+    // "sin lote" y se asigna después por inventario físico—, solo del plan.
+    if (input.tracksLots === false && current.tracksLots) {
+      await this.assertLotsCanBeDisabled(tx, id);
+    }
+
+    // Mismo criterio con el producto entero: apagar algo que todavía tiene
+    // existencias exige sacarlas antes. REACTIVAR nunca pide nada.
+    if (input.isActive === false && current.isActive) {
+      await this.assertCanBeDeactivated(tx, user.tenantId, id);
+    }
+
+    try {
+      const product = await tx.product.update({
+        where: { id },
+        data: {
+          ...(input.sku !== undefined ? { sku: input.sku } : {}),
+          ...(input.name !== undefined ? { name: input.name } : {}),
+          ...(input.baseUnit !== undefined ? { baseUnit: input.baseUnit } : {}),
+          ...(input.stockMin !== undefined ? { stockMin: input.stockMin } : {}),
+          ...(input.location !== undefined ? { location: input.location } : {}),
+          ...(input.isComposite !== undefined ? { isComposite: input.isComposite } : {}),
+          ...(input.tracksLots !== undefined ? { tracksLots: input.tracksLots } : {}),
+          ...(input.isActive !== undefined ? { isActive: input.isActive } : {}),
+          ...(input.taxGroupId !== undefined ? { taxGroupId: input.taxGroupId } : {}),
+          ...(input.attributes !== undefined
+            ? { attributes: input.attributes as Prisma.InputJsonValue }
+            : {}),
+        },
+      });
+
+      // F10-BULK-14: la presentación base sigue a la unidad (`base-unit.ts`).
       if (cambiaUnidad && input.baseUnit !== undefined) {
-        assertKnownUnit(input.baseUnit);
-        await assertBaseUnitChangeable(tx, id);
+        await followBaseUnitChange(tx, id, {
+          from: current.baseUnit,
+          to: input.baseUnit,
+          locale: user.locale,
+        });
       }
 
-      // Solo al APAGARLO. Encenderlo no depende del saldo —el previo queda
-      // "sin lote" y se asigna después por inventario físico—, solo del plan.
-      if (input.tracksLots === false && current.tracksLots) {
-        await this.assertLotsCanBeDisabled(tx, id);
-      }
-
-      // Mismo criterio con el producto entero: apagar algo que todavía tiene
-      // existencias exige sacarlas antes. REACTIVAR nunca pide nada.
-      if (input.isActive === false && current.isActive) {
-        await this.assertCanBeDeactivated(tx, user.tenantId, id);
-      }
-
-      try {
-        const product = await tx.product.update({
-          where: { id },
+      if (base) {
+        await tx.productPresentation.update({
+          where: { id: base.id },
           data: {
-            ...(input.sku !== undefined ? { sku: input.sku } : {}),
-            ...(input.name !== undefined ? { name: input.name } : {}),
-            ...(input.baseUnit !== undefined ? { baseUnit: input.baseUnit } : {}),
-            ...(input.stockMin !== undefined ? { stockMin: input.stockMin } : {}),
-            ...(input.location !== undefined ? { location: input.location } : {}),
-            ...(input.isComposite !== undefined ? { isComposite: input.isComposite } : {}),
-            ...(input.tracksLots !== undefined ? { tracksLots: input.tracksLots } : {}),
-            ...(input.isActive !== undefined ? { isActive: input.isActive } : {}),
-            ...(input.taxGroupId !== undefined ? { taxGroupId: input.taxGroupId } : {}),
-            ...(input.attributes !== undefined
-              ? { attributes: input.attributes as Prisma.InputJsonValue }
-              : {}),
+            ...(input.price !== undefined ? { price: input.price } : {}),
+            ...sellsFromFirstPrice(base, input.price),
+            ...(input.cost !== undefined ? { cost: input.cost } : {}),
+            ...(input.barcode !== undefined ? { barcode: input.barcode } : {}),
           },
         });
-
-        // F10-BULK-14: la presentación base sigue a la unidad (`base-unit.ts`).
-        if (cambiaUnidad && input.baseUnit !== undefined) {
-          await followBaseUnitChange(tx, id, {
-            from: current.baseUnit,
-            to: input.baseUnit,
-            locale: user.locale,
-          });
-        }
-
-        if (base) {
-          await tx.productPresentation.update({
-            where: { id: base.id },
-            data: {
-              ...(input.price !== undefined ? { price: input.price } : {}),
-              ...sellsFromFirstPrice(base, input.price),
-              ...(input.cost !== undefined ? { cost: input.cost } : {}),
-              ...(input.barcode !== undefined ? { barcode: input.barcode } : {}),
-            },
-          });
-        }
-
-        await this.auditService.record(tx, {
-          tenantId: user.tenantId,
-          userId: user.userId,
-          action: "products.update",
-          resourceType: "product",
-          resourceId: id,
-          before: { sku: current.sku, name: current.name },
-          after: { sku: product.sku, name: product.name },
-          ip: meta.ip,
-          userAgent: meta.userAgent,
-        });
-
-        // Solo un código NUEVO se aporta: reenviar el de siempre no es aporte.
-        const cambio =
-          base !== null && input.barcode !== undefined && input.barcode !== base.barcode;
-        return {
-          product,
-          aporte: cambio ? contributionOf(input.barcode, product.name, base.factor) : null,
-        };
-      } catch (error) {
-        throw traducirConflicto(error);
       }
-    });
 
-    await this.aportar(user, hecho.aporte);
-    return hecho.product;
+      await this.auditService.record(tx, {
+        tenantId: user.tenantId,
+        userId: user.userId,
+        action: "products.update",
+        resourceType: "product",
+        resourceId: id,
+        before: { sku: current.sku, name: current.name },
+        after: { sku: product.sku, name: product.name },
+        ip: meta.ip,
+        userAgent: meta.userAgent,
+      });
+
+      // Solo un código NUEVO se aporta: reenviar el de siempre no es aporte.
+      const cambio = base !== null && input.barcode !== undefined && input.barcode !== base.barcode;
+      return {
+        product,
+        contribution: cambio ? contributionOf(input.barcode, product.name, base.factor) : null,
+      };
+    } catch (error) {
+      throw traducirConflicto(error);
+    }
   }
 
   /** El aporte al catálogo compartido, si lo hay. `contribute` no lanza nunca. */
@@ -585,6 +672,33 @@ export class ProductsService {
       catalogMissing: "products.catalog_missing",
     });
   }
+}
+
+/**
+ * F10-VARIANT-03 — la variante pertenece al mismo negocio que su modelo. La
+ * base no lo frena: la comprobación de una FK corre con los privilegios del
+ * dueño de la tabla y la RLS no la alcanza (el mismo hueco que cierra
+ * `assertTaxGroupOfTenant`). Para este negocio, el modelo de otro no existe.
+ */
+async function assertModelOfTenant(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  modelId: string,
+): Promise<void> {
+  const existe = await tx.productModel.count({ where: { id: modelId, tenantId } });
+  if (existe === 0) {
+    throw new NotFoundException({ message: "products.model_not_found" });
+  }
+}
+
+/** Las columnas de la variante: su modelo, su valor en cada eje y su orden. */
+function variantColumns(variant: ProductVariantLink) {
+  return {
+    modelId: variant.modelId,
+    variantValue1: variant.values[0] ?? null,
+    variantValue2: variant.values[1] ?? null,
+    createdAt: variant.createdAt,
+  };
 }
 
 function assertKnownUnit(code: string): void {

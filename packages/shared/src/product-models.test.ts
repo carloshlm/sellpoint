@@ -1,12 +1,22 @@
 import { describe, expect, it } from "vitest";
 import {
+  addProductModelValueSchema,
+  createProductModelSchema,
+  listProductModelsQuerySchema,
   PRODUCT_MODEL_CODE_MAX,
+  PRODUCT_MODEL_MAX_VARIANTS,
   PRODUCT_MODEL_NAME_MAX,
+  productAmountSchema,
   productModelSchema,
+  productModelStockQuerySchema,
   productNameSchema,
   productSkuSchema,
+  removeProductModelValueQuerySchema,
+  updateProductModelPricesSchema,
   VARIANT_VALUE_MAX,
+  variantIdentity,
   variantMatrix,
+  variantValueKey,
 } from "./product-models";
 
 /**
@@ -244,5 +254,158 @@ describe("variantMatrix (F10-VARIANT-01)", () => {
 
   it("el código del modelo se normaliza como cualquier código de catálogo", () => {
     expect(productModelSchema.parse({ ...tenis, code: "  ten  run " }).code).toBe("TEN RUN");
+  });
+});
+
+describe("los ejes y el tope del modelo (F10-VARIANT-03)", () => {
+  it("dos ejes con el mismo nombre se rechazan, sin distinguir mayúsculas ni espacios de los extremos", () => {
+    const conEjes = (names: string[]) => ({
+      ...tenis,
+      axes: names.map((name, index) => ({ name, values: [`V${index}`] })),
+    });
+
+    expect(issuesOf(conEjes(["Talla", " talla "]))).toEqual([
+      { path: "axes.1.name", message: "products.model_axis_repeated" },
+    ]);
+    expect(issuesOf(conEjes(["Color", "COLOR"]))).toEqual([
+      { path: "axes.1.name", message: "products.model_axis_repeated" },
+    ]);
+    expect(productModelSchema.safeParse(conEjes(["Talla", "Color"])).success).toBe(true);
+  });
+
+  it(`un modelo lleva hasta ${PRODUCT_MODEL_MAX_VARIANTS} variantes: 10 × 20 pasa y 201 no`, () => {
+    const valores = (n: number) => Array.from({ length: n }, (_, i) => `V${i + 1}`);
+    const conMatriz = (tallas: number, colores: number) => ({
+      code: "M",
+      name: "Modelo",
+      axes: [
+        { name: "Talla", values: valores(tallas) },
+        { name: "Color", values: valores(colores) },
+      ],
+    });
+
+    expect(PRODUCT_MODEL_MAX_VARIANTS).toBe(200);
+    expect(variantMatrix(conMatriz(10, 20))).toHaveLength(200);
+    expect(issuesOf(conMatriz(201, 1))).toEqual([
+      { path: "axes", message: "products.model_too_many_variants" },
+    ]);
+    expect(issuesOf(conMatriz(15, 14))).toEqual([
+      { path: "axes", message: "products.model_too_many_variants" },
+    ]);
+  });
+});
+
+describe("el nombre y el SKU de una sola variante", () => {
+  it("variantIdentity da el mismo nombre y SKU que la matriz", () => {
+    const matrix = variantMatrix(tenis);
+    const modelo = productModelSchema.parse(tenis);
+
+    for (const variant of matrix) {
+      expect(variantIdentity(modelo, variant.values)).toEqual({
+        name: variant.name,
+        sku: variant.sku,
+      });
+    }
+  });
+
+  it("variantValueKey iguala los valores que darían el mismo SKU", () => {
+    expect(variantValueKey("Azul marino")).toBe(variantValueKey("AZUL  MARINO"));
+    expect(variantValueKey("negro")).toBe(variantValueKey("Negro"));
+    expect(variantValueKey("Negro")).not.toBe(variantValueKey("Blanco"));
+  });
+});
+
+describe("las peticiones de los modelos (F10-VARIANT-03 a 06)", () => {
+  it("el alta lleva el modelo y lo que comparten sus variantes, con los valores por omisión del producto", () => {
+    const alta = createProductModelSchema.parse({ ...tenis, price: 899, cost: 450.5 });
+
+    expect(alta).toMatchObject({
+      code: "TENRUN",
+      name: "Tenis Runner",
+      baseUnit: "unit",
+      stockMin: 0,
+      tracksLots: false,
+      attributes: {},
+      price: 899,
+      cost: 450.5,
+    });
+  });
+
+  it("el alta revisa el modelo igual que productModelSchema", () => {
+    const repetido = {
+      ...tenis,
+      axes: [
+        { name: "Talla", values: ["24"] },
+        { name: "talla", values: ["25"] },
+      ],
+    };
+    const result = createProductModelSchema.safeParse(repetido);
+
+    expect(result.success).toBe(false);
+    expect(result.error?.issues.map((issue) => issue.message)).toEqual([
+      "products.model_axis_repeated",
+    ]);
+  });
+
+  it("un precio o un costo con más de dos decimales se rechaza, como en el producto", () => {
+    const precio = createProductModelSchema.safeParse({ ...tenis, price: 10.555 });
+    const enBloque = updateProductModelPricesSchema.safeParse({ cost: 1.001 });
+
+    expect(precio.error?.issues.map((issue) => issue.message)).toEqual([
+      "products.too_many_decimals",
+    ]);
+    expect(enBloque.error?.issues.map((issue) => issue.message)).toEqual([
+      "products.too_many_decimals",
+    ]);
+    expect(productAmountSchema.safeParse(-1).success).toBe(false);
+    expect(productAmountSchema.safeParse(12.5).success).toBe(true);
+  });
+
+  it("el precio en bloque pide el precio o el costo, y las variantes elegidas son opcionales", () => {
+    const id = "8b5f8a0e-6c1d-4c3a-9a7e-2f4b1c0d9e11";
+
+    expect(updateProductModelPricesSchema.parse({ price: 499 })).toEqual({ price: 499 });
+    expect(updateProductModelPricesSchema.parse({ cost: null, variantIds: [id] })).toEqual({
+      cost: null,
+      variantIds: [id],
+    });
+    expect(updateProductModelPricesSchema.safeParse({}).error?.issues[0]?.message).toBe(
+      "products.empty_update",
+    );
+    expect(updateProductModelPricesSchema.safeParse({ price: 1, variantIds: [] }).success).toBe(
+      false,
+    );
+  });
+
+  it("agregar un valor pide el eje (1 o 2) y un valor válido, recortado", () => {
+    expect(addProductModelValueSchema.parse({ axis: 2, value: "  Azul   marino " })).toEqual({
+      axis: 2,
+      value: "Azul marino",
+    });
+    expect(addProductModelValueSchema.safeParse({ axis: 3, value: "Rojo" }).success).toBe(false);
+    expect(addProductModelValueSchema.safeParse({ axis: 1, value: "  " }).success).toBe(false);
+  });
+
+  it("quitar un valor lo lee de la consulta: el eje llega como texto", () => {
+    expect(removeProductModelValueQuerySchema.parse({ axis: "1", value: "32/30" })).toEqual({
+      axis: 1,
+      value: "32/30",
+    });
+    expect(removeProductModelValueQuerySchema.safeParse({ axis: "0", value: "M" }).success).toBe(
+      false,
+    );
+  });
+
+  it("el listado busca por texto, sin archivados por omisión y paginado", () => {
+    expect(listProductModelsQuerySchema.parse({})).toEqual({ page: 1, pageSize: 20 });
+    expect(
+      listProductModelsQuerySchema.parse({ query: " run ", includeArchived: "true", page: "2" }),
+    ).toEqual({ query: "run", includeArchived: true, page: 2, pageSize: 20 });
+    expect(listProductModelsQuerySchema.safeParse({ pageSize: "101" }).success).toBe(false);
+  });
+
+  it("la existencia por variante acepta una sucursal opcional", () => {
+    expect(productModelStockQuerySchema.parse({})).toEqual({});
+    expect(productModelStockQuerySchema.safeParse({ warehouseId: "norte" }).success).toBe(false);
   });
 });

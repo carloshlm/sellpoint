@@ -1,10 +1,10 @@
-import { hasValidMoneyScale, MONEY_MAX } from "@sellpoint/shared";
-import { z } from "zod";
+import { productAmountSchema } from "@sellpoint/shared";
 
 /**
  * Escala de los importes: la REGLA vive en `@sellpoint/shared` porque entra por
  * las dos puntas (el formulario avisa mientras se escribe, el API rechaza).
- * Acá queda solo su forma de esquema Zod, que es lo único específico del API.
+ * Desde F10-VARIANT-03 también su forma de esquema Zod vive allá
+ * (`productAmountSchema`); acá se sigue llamando `moneyAmount()`.
  *
  * La regla llega al backend por CUATRO puertas —alta y edición de producto,
  * alta y edición de presentación— más la importación por planilla. Un solo
@@ -22,9 +22,6 @@ export { hasValidMoneyScale, MONEY_DECIMALS, MONEY_MAX } from "@sellpoint/shared
  * más grave.
  */
 export function moneyAmount() {
-  return z
-    .number()
-    .nonnegative()
-    .max(MONEY_MAX, "products.amount_too_large")
-    .refine(hasValidMoneyScale, { message: "products.too_many_decimals" });
+  // El precio en bloque de un modelo y el web usan esta MISMA regla.
+  return productAmountSchema;
 }

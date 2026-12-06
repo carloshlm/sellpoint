@@ -40,5 +40,20 @@
   "code_taken": "Ese código interno ya lo usa otra presentación.",
   "code_taken_barcode": "Ese código ya es el código de barras de «{presentation}» de {product}.",
   "code_taken_presentation_code": "Ese código ya es el código interno de «{presentation}» de {product}.",
-  "code_taken_product_sku": "Ese código ya es el código interno del producto {product}."
+  "code_taken_product_sku": "Ese código ya es el código interno del producto {product}.",
+  "model_axis_not_found": "Este modelo no tiene ese eje.",
+  "model_axis_repeated": "Dos ejes no pueden llamarse igual.",
+  "model_code_taken": "Ya tienes un modelo con ese código.",
+  "model_last_value": "«{axis}» se quedaría sin valores: un modelo necesita al menos uno en cada eje.",
+  "model_not_found": "El modelo no existe.",
+  "model_too_many_axes": "Un modelo lleva hasta dos ejes, como talla y color.",
+  "model_too_many_variants": "Un modelo lleva hasta 200 variantes. Quita algunos valores de sus ejes.",
+  "model_value_exists": "«{value}» ya está en el modelo.",
+  "model_value_in_stock": "No se puede quitar: estas variantes todavía tienen existencias: {skus}. Sácalas o ajústalas a cero primero.",
+  "model_value_not_found": "Ese valor no está en el modelo.",
+  "model_value_repeated": "Ese valor está repetido en el eje.",
+  "model_variant_not_found": "Una de las variantes elegidas no es de este modelo.",
+  "model_variant_sku_invalid": "Con esos valores, el código interno de una variante quedaría demasiado largo. Acorta el código del modelo o los valores.",
+  "model_variant_sku_repeated": "Dos variantes quedarían con el mismo código interno. Cambia uno de los valores.",
+  "model_variant_sku_taken": "Ya tienes productos con el código interno de estas variantes: {skus}. Cambia el código del modelo o esos valores."
 }
