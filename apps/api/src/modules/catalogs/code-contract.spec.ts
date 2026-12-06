@@ -20,6 +20,14 @@ import { createRecordSchema } from "./dto/upsert-record.dto";
  * `code:` nuevo de estos DTOs pase por `normalizeCode`. Mismo molde que
  * `inventory/lot-code-contract.spec.ts`.
  */
+/**
+ * Los esquemas de código que un DTO toma de `@sellpoint/shared`, con el archivo
+ * donde se declaran (relativo a esta carpeta).
+ */
+const ESQUEMAS_DE_SHARED: Record<string, string> = {
+  productSkuSchema: "../../../../../packages/shared/src/product-models.ts",
+};
+
 describe("los códigos de catálogo se normalizan en el borde del API", () => {
   it("producto: el sku sube a mayúsculas y se recorta", () => {
     const parsed = createProductSchema.parse({ sku: " abc-01 ", name: "Uno", baseUnit: "unit" });
@@ -53,16 +61,36 @@ describe("los códigos de catálogo se normalizan en el borde del API", () => {
     ];
     const crudos = archivos.filter((archivo) => {
       const fuente = readFileSync(join(__dirname, archivo), "utf8");
-      // Cada declaración `sku:` / `code:` con un zod al lado debe traer el normalizador.
-      const declaraciones = fuente.match(/\b(sku|code):\s*(z\.[^\n]*|codigo[^\n]*)/g) ?? [];
+      // Cada declaración `sku:` / `code:` con un zod al lado, o con un esquema
+      // de shared, debe traer el normalizador.
+      const declaraciones =
+        fuente.match(/\b(sku|code):\s*(z\.[^\n]*|codigo[^\n]*|[a-zA-Z]+Schema\b[^\n]*)/g) ?? [];
+      const usaEsquemaDeShared = (d: string) =>
+        Object.keys(ESQUEMAS_DE_SHARED).some((nombre) => d.includes(nombre));
       // El estudio declara `code: codigo` con el helper aparte: el archivo entero
-      // tiene que traer el normalizador, no solo la línea.
+      // tiene que traer el normalizador (o un esquema de shared que lo trae), no
+      // solo la línea.
       return (
-        !fuente.includes("normalizeCode") ||
-        declaraciones.some((d) => !d.includes("normalizeCode") && !d.startsWith("code: codigo"))
+        !(fuente.includes("normalizeCode") || declaraciones.some(usaEsquemaDeShared)) ||
+        declaraciones.some(
+          (d) =>
+            !d.includes("normalizeCode") && !d.startsWith("code: codigo") && !usaEsquemaDeShared(d),
+        )
       );
     });
     expect({ sinNormalizar: crudos }).toEqual({ sinNormalizar: [] });
+  });
+
+  it("los esquemas de código que viven en shared traen el normalizador", () => {
+    // F10-VARIANT-01 movió la regla del sku a shared para que el alta de
+    // variantes y el del producto suelto sean la MISMA. La barrera de arriba
+    // los acepta por su nombre; aquí se revisa que de verdad normalicen.
+    const sinNormalizar = Object.entries(ESQUEMAS_DE_SHARED).filter(([nombre, archivo]) => {
+      const fuente = readFileSync(join(__dirname, archivo), "utf8");
+      const declaracion = fuente.match(new RegExp(`export const ${nombre} = [^\\n]*`))?.[0] ?? "";
+      return !declaracion.includes("normalizeCode");
+    });
+    expect({ sinNormalizar }).toEqual({ sinNormalizar: [] });
   });
 
   it("la barrera está mirando de verdad (no un barrido vacío)", () => {
