@@ -1,4 +1,5 @@
 import { useTranslation } from "react-i18next";
+import { businessToday } from "@/lib/inventory/format-date";
 
 /**
  * F3/F5 — el filtro de rango de fechas (2026-08-23, pedido de Carlos).
@@ -79,15 +80,23 @@ export function DateRangeFilter({ id, from, to, onChange }: DateRangeFilterProps
  * atrás **inclusive**, así que el 23 de agosto arranca el 25 de julio y no el
  * 24 — son 30 fechas, no 31.
  *
- * Se trabaja en UTC a propósito. `toISOString().slice(0, 10)` sobre una fecha
- * local puede devolver el día anterior para quien está en UTC-6 antes del
- * mediodía, y ese corrimiento silencioso dejaría fuera el movimiento más
- * reciente — justo el que se está buscando.
+ * «Hoy» es el día del calendario en `timeZone`, la misma zona con la que el API
+ * lee el rango: la del negocio en el Kardex y la de Ciudad de México en las
+ * métricas del sitio. Antes se tomaba el día de UTC, y de las 6 de la tarde a
+ * la medianoche de Ciudad de México el rango arrancaba en mañana y perdía su
+ * primer día (2026-12-06).
+ *
+ * La resta de días va en UTC sobre la fecha ya resuelta: ahí no hay horario de
+ * verano que mueva un día de más ni de menos.
  */
-export function rangoUltimosDias(dias: number, hoy: Date = new Date()): RangoDeFechas {
-  const fin = new Date(Date.UTC(hoy.getUTCFullYear(), hoy.getUTCMonth(), hoy.getUTCDate()));
-  const inicio = new Date(fin);
+export function rangoUltimosDias(
+  dias: number,
+  timeZone: string | undefined,
+  hoy: Date = new Date(),
+): RangoDeFechas {
+  const to = businessToday(timeZone, hoy);
+  const inicio = new Date(`${to}T00:00:00Z`);
   inicio.setUTCDate(inicio.getUTCDate() - (dias - 1));
 
-  return { from: inicio.toISOString().slice(0, 10), to: fin.toISOString().slice(0, 10) };
+  return { from: inicio.toISOString().slice(0, 10), to };
 }

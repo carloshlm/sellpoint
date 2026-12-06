@@ -73,13 +73,24 @@ describe("rangoUltimosDias", () => {
     const hoy = new Date("2026-08-23T15:00:00Z");
 
     // 30 días CONTANDO hoy: del 25 de julio al 23 de agosto son 30 fechas.
-    expect(rangoUltimosDias(30, hoy)).toEqual({ from: "2026-07-25", to: "2026-08-23" });
+    expect(rangoUltimosDias(30, "UTC", hoy)).toEqual({ from: "2026-07-25", to: "2026-08-23" });
   });
 
   it("cruza el cambio de año sin inventar fechas", () => {
-    expect(rangoUltimosDias(30, new Date("2026-01-10T00:00:00Z"))).toEqual({
+    expect(rangoUltimosDias(30, "UTC", new Date("2026-01-10T00:00:00Z"))).toEqual({
       from: "2025-12-12",
       to: "2026-01-10",
+    });
+  });
+
+  it("de noche en Ciudad de México, «hoy» es el día del negocio y no el de UTC", () => {
+    // 20:30 del 5 de diciembre en CDMX: en UTC ya son las 2:30 del 6. El
+    // kardex grabado esa noche abría con «Hasta» en el 6 (2026-12-05).
+    const noche = new Date("2026-12-06T02:30:00Z");
+
+    expect(rangoUltimosDias(30, "America/Mexico_City", noche)).toEqual({
+      from: "2026-11-06",
+      to: "2026-12-05",
     });
   });
 });

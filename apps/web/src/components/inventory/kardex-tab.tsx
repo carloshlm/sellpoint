@@ -14,6 +14,7 @@ import { ScrollableTable } from "@/components/ui/scrollable-table";
 import { resolveUiLocale } from "@/lib/accept-language";
 import { downloadKardex } from "@/lib/inventory/kardex-api";
 import { useKardex } from "@/lib/inventory/kardex-hooks";
+import { useAuthStore } from "@/stores/auth.store";
 import { WarehouseSelect } from "./warehouse-select";
 
 interface KardexTabProps {
@@ -57,8 +58,13 @@ export function KardexTab({ productId, tracksLots, isComposite, baseUnit }: Kard
    * El estado inicial se calcula UNA vez —función perezosa de `useState`— y no
    * en cada render: si no, un turno abierto a medianoche vería el rango
    * moverse solo bajo los pies.
+   *
+   * Los días son los del negocio, como los lee el API (`kardex.service.ts`).
    */
-  const [rango, setRango] = useState<RangoDeFechas>(() => rangoUltimosDias(DIAS_INICIALES));
+  const timeZone = useAuthStore((s) => s.user?.tenant?.timezone);
+  const [rango, setRango] = useState<RangoDeFechas>(() =>
+    rangoUltimosDias(DIAS_INICIALES, timeZone),
+  );
 
   /**
    * Los filtros, separados de todo lo demás: el export los reusa TAL CUAL.

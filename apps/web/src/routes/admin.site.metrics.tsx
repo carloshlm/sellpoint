@@ -51,8 +51,14 @@ function SiteMetricsRoute() {
   );
 }
 
+/**
+ * El calendario con el que el API lee estos rangos (`SITE_REPORT_TZ` en
+ * `admin-site.service.ts`): los días de Carlos, no los de UTC.
+ */
+const ZONA_DEL_REPORTE = "America/Mexico_City";
+
 /** Por omisión, los últimos 30 días: es lo que se pide en la tarea. */
-const RANGO_INICIAL = rangoUltimosDias(30);
+const RANGO_INICIAL = rangoUltimosDias(30, ZONA_DEL_REPORTE);
 
 function SiteMetricsContent() {
   const { t } = useTranslation();
@@ -94,7 +100,11 @@ function SiteMetricsContent() {
             // Limpiar el rango no manda un rango vacío: `from`/`to` son
             // obligatorios para el API, así que vuelve a los últimos 30 días.
             onChange={(nuevo) =>
-              setRango(nuevo.from === "" && nuevo.to === "" ? rangoUltimosDias(30) : nuevo)
+              setRango(
+                nuevo.from === "" && nuevo.to === ""
+                  ? rangoUltimosDias(30, ZONA_DEL_REPORTE)
+                  : nuevo,
+              )
             }
           />
           <div className="flex items-center gap-2">
