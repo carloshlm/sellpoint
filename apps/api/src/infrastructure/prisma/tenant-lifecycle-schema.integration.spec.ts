@@ -73,6 +73,20 @@ describe("ciclo de vida del negocio: tenants.suspended_* y purge_tenant() (F7-LI
       await tx.userRole.create({ data: { userId: usuarioB, roleId: rol.id } });
       await tx.warehouse.create({ data: { tenantId: tenantB, code: "CEN", name: "Central" } });
       await tx.product.create({ data: { tenantId: tenantB, sku: "SKU-1", name: "Cosa" } });
+      // F10-VARIANT-02: un modelo con una variante. La FK de `products` a
+      // `product_models` no le estorba a la purga, que borra sin orden.
+      const model = await tx.productModel.create({
+        data: { tenantId: tenantB, code: "TEN", name: "Tenis", axis1Name: "Talla" },
+      });
+      await tx.product.create({
+        data: {
+          tenantId: tenantB,
+          sku: "TEN-26",
+          name: "Tenis · 26",
+          modelId: model.id,
+          variantValue1: "26",
+        },
+      });
       await tx.customer.create({
         data: { tenantId: tenantB, firstName: "Luis", lastName: "Lara" },
       });
@@ -137,6 +151,7 @@ describe("ciclo de vida del negocio: tenants.suspended_* y purge_tenant() (F7-LI
     const antes = await filasDelNegocio(tenantB);
     expect(antes.users).toBe(1);
     expect(antes.reception_turns).toBe(1);
+    expect(antes.product_models).toBe(1);
 
     const [fila] = await asAppRole(
       (tx) =>

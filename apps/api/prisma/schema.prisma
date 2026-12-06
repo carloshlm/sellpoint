@@ -103,6 +103,10 @@ model Tenant {
   /// plan Plus, así que además se ENCIENDE por negocio: apagado (de fábrica),
   /// el menú no lo muestra. Encenderlo exige tener el módulo (402 si no).
   usesRestaurant     Boolean   @default(false) @map("uses_restaurant")
+  /// F10-VARIANT-02 — «Usar modelos con tallas y colores». El módulo
+  /// `variants` viaja con el plan Plus, así que además se ENCIENDE por
+  /// negocio, como las mesas: apagado (de fábrica), nada cambia.
+  usesVariants       Boolean   @default(false) @map("uses_variants")
   /// F5-DASH-02: la meta mensual de ventas — el número contra el que el
   /// dashboard pinta «85% alcanzado». NULL = el negocio no persigue meta;
   /// borrable como phone.
@@ -146,6 +150,8 @@ model Tenant {
   catalogFields     CatalogField[]
   catalogRecords    CatalogRecord[]
   products          Product[]
+  /// F10-VARIANT-02 — los modelos que agrupan variantes (cada una, un producto).
+  productModels     ProductModel[]
   presentations     ProductPresentation[]
   compositions      ProductComposition[]
   warehouses        Warehouse[]
@@ -566,39 +572,53 @@ model CatalogRecord {
 // Carlos, 2026-08-16 — una sola fuente de verdad). El form de alta los pide y
 // crea la presentación base «Unidad ×1»; editarlos después edita esa fila.
 model Product {
-  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  tenantId    String   @map("tenant_id") @db.Uuid
-  sku         String
-  name        String
+  id            String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId      String   @map("tenant_id") @db.Uuid
+  sku           String
+  name          String
   // Unidad interna del stock, invariable una vez que hay existencias o el
   // producto es componente de otro (ARQUITECTURA § 3.5, validación #2).
-  baseUnit    String   @default("unit") @map("base_unit") @db.VarChar(8)
+  baseUnit      String   @default("unit") @map("base_unit") @db.VarChar(8)
   // Denormalizado a propósito: el POS y las listas filtran por esto en cada
   // request y no pueden pagar un EXISTS sobre `product_compositions`.
-  isComposite Boolean  @default(false) @map("is_composite")
+  isComposite   Boolean  @default(false) @map("is_composite")
   /// Opt-in por producto (F3-LOTS): quien lo enciende exige lote en cada
   /// entrada y sale FEFO; quien no, no ve un lote jamás. NO se puede apagar
   /// si el producto tiene saldo en `stock_lots` — esa guarda vive en el
   /// service, no en la base.
-  tracksLots  Boolean  @default(false) @map("tracks_lots")
+  tracksLots    Boolean  @default(false) @map("tracks_lots")
   /// Dónde SUELE estar en el almacén (pasillo, estante, rack). Dato de
   /// REFERENCIA: no parte el saldo — el stock por ubicación vive en
   /// `stock_lots`, cuya clave es (lote, almacén, ubicación). Sirve para
   /// encontrar el producto y para ordenar la hoja del inventario físico por
   /// recorrido del almacén en vez de por SKU (Carlos, 2026-08-30).
-  location    String?  @db.VarChar(64)
-  stockMin    Decimal  @default(0) @map("stock_min") @db.Decimal(14, 4)
-  attributes  Json     @default("{}")
-  isActive    Boolean  @default(true) @map("is_active")
+  location      String?  @db.VarChar(64)
+  stockMin      Decimal  @default(0) @map("stock_min") @db.Decimal(14, 4)
+  attributes    Json     @default("{}")
+  isActive      Boolean  @default(true) @map("is_active")
   /**
    * F4-TAX — el impuesto del artículo; NULL = el default del negocio.
    */
-  taxGroupId  String?  @map("tax_group_id") @db.Uuid
-  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+  taxGroupId    String?  @map("tax_group_id") @db.Uuid
+  /**
+   * F10-VARIANT-02 — el modelo que agrupa a este producto como una de sus
+   * variantes, y su valor en cada eje («26», «Negro»). Sin modelo, los tres
+   * van en NULL y el producto es el de siempre. El CHECK de forma (sin modelo
+   * no hay valores; con modelo, el primero es obligatorio) y el único
+   * PARCIAL de `(model_id, variant_value_1, variant_value_2)` con
+   * `NULLS NOT DISTINCT` viven en la migración
+   * `20261206100000_f10_variant_models`: Prisma no los expresa.
+   */
+  modelId       String?  @map("model_id") @db.Uuid
+  variantValue1 String?  @map("variant_value_1") @db.VarChar(20)
+  variantValue2 String?  @map("variant_value_2") @db.VarChar(20)
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt     DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
 
   tenant            Tenant                  @relation(fields: [tenantId], references: [id])
   unit              Unit                    @relation(fields: [baseUnit], references: [code])
+  /// F10-VARIANT-02 — RESTRICT: un modelo con variantes no se borra, se archiva.
+  model             ProductModel?           @relation(fields: [modelId], references: [id], onDelete: Restrict)
   presentations     ProductPresentation[]
   purchaseLines     PurchaseLine[]
   components        ProductComposition[]    @relation("CompositionParent")
@@ -633,6 +653,34 @@ model Product {
   @@index([attributes(ops: JsonbPathOps)], type: Gin)
   @@index([taxGroupId])
   @@map("products")
+}
+
+/// F10-VARIANT-02 — un MODELO con variantes: «Tenis Runner» en tallas y
+/// colores. Cada variante es un producto COMPLETO (`products.model_id`), con
+/// su SKU, su precio y su existencia; el modelo solo las agrupa y guarda el
+/// nombre de sus ejes (hasta dos, con el nombre que elija la tienda). Los
+/// límites son los del contrato (`packages/shared/src/product-models.ts`).
+///
+/// El código es único por negocio y se guarda normalizado
+/// (`normalizeCode`), como el sku. Un modelo no se borra: se archiva. Los
+/// CHECK contra el espacio en blanco y la RLS canónica viven en la migración
+/// `20261206100000_f10_variant_models`.
+model ProductModel {
+  id         String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId   String    @map("tenant_id") @db.Uuid
+  code       String    @db.VarChar(20)
+  name       String    @db.VarChar(150)
+  axis1Name  String    @map("axis1_name") @db.VarChar(30)
+  axis2Name  String?   @map("axis2_name") @db.VarChar(30)
+  archivedAt DateTime? @map("archived_at") @db.Timestamptz(6)
+  createdAt  DateTime  @default(dbgenerated("transaction_timestamp()")) @map("created_at") @db.Timestamptz(6)
+  updatedAt  DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  tenant   Tenant    @relation(fields: [tenantId], references: [id])
+  variants Product[]
+
+  @@unique([tenantId, code])
+  @@map("product_models")
 }
 
 // Cómo se compra y cómo se vende un producto. Acá viven el PRECIO y el COSTO
