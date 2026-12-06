@@ -128,7 +128,7 @@ describe("buildMedicalOrderDefinition (F9-CLINIC-24)", () => {
 
   /**
    * F10-MANFIX-19 — la HORA no lleva «a.m./p.m.»: `fecha()` (de
-   * `medical-pdf-blocks.ts`, compartida con el resto de los papeles de
+   * `common/pdf/pdf-blocks.ts`, compartida con el resto de los papeles de
    * hoja carta) usaba `es-MX`/`en-US` completos y la hora salía en 12
    * horas — el mismo formato que la 16 ya había sacado de la barra del
    * turno y el panel del vendedor.

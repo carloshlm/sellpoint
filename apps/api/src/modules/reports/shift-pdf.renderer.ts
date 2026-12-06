@@ -5,7 +5,7 @@ import {
   type Locale,
   localeToBcp47,
 } from "@sellpoint/shared";
-import { fecha, GRIS, type PdfTenant, type Translate } from "../medical-clinic/medical-pdf-blocks";
+import { fecha, GRIS, type PdfTenant, type Translate } from "../../common/pdf/pdf-blocks";
 
 /** F10-CASHMOV-06 — una entrada o un retiro de efectivo, como lo pinta el papel. */
 export interface PdfShiftCashMovement {
@@ -205,7 +205,7 @@ export function buildShiftCloseDefinition(input: PdfShiftCloseInput, t: Translat
     ...(tenant.address === null ? [] : [{ text: tenant.address, fontSize: 9, color: GRIS }]),
     ...(tenant.phone === null
       ? []
-      : [{ text: `${t("medical_clinic.pdf.phone")}: ${tenant.phone}`, fontSize: 9, color: GRIS }]),
+      : [{ text: `${t("pdf.phone")}: ${tenant.phone}`, fontSize: 9, color: GRIS }]),
   ];
 
   return {

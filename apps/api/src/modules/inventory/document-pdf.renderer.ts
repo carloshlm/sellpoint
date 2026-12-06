@@ -9,17 +9,17 @@ import {
   type Locale,
   localCalendarDate,
 } from "@sellpoint/shared";
-import { Prisma } from "../../generated/prisma/client";
 /**
  * Un instante del documento, en la zona del negocio y en el idioma de quien
  * imprime (Carlos, 2026-09-02). Salía en `es-MX` y UTC fijos: un conteo
  * asentado a las 7 de la noche de CDMX decía «mañana».
  *
- * F10-MANFIX-19 — vive en `medical-pdf-blocks.ts` (el común de los PDF de
- * hoja carta) y ya no tiene su copia local acá: la HORA salía con
+ * F10-MANFIX-19 — vive en `common/pdf/pdf-blocks.ts` (el común de los PDF
+ * de hoja carta) y ya no tiene su copia local acá: la HORA salía con
  * «a.m./p.m.» y ahora es la del idioma plano, como el resto de la app.
  */
-import { fecha } from "../medical-clinic/medical-pdf-blocks";
+import { fecha } from "../../common/pdf/pdf-blocks";
+import { Prisma } from "../../generated/prisma/client";
 
 /** Traduce una clave; lo inyecta el service con el locale del usuario. */
 export type Translate = (key: string) => string;

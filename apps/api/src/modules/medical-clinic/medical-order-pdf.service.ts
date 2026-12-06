@@ -1,11 +1,11 @@
 import { Injectable, NotFoundException } from "@nestjs/common";
 import { ageFromBirthDate, shortName } from "@sellpoint/shared";
 import PdfPrinter from "pdfmake";
+import { direccionEnLinea, FONTS, renderizar, type Translate } from "../../common/pdf/pdf-blocks";
 import { PrismaService } from "../../infrastructure/prisma/prisma.service";
 import type { AuthUser } from "../auth/types/auth-user";
 import { TicketSettingsService } from "../tenants/ticket-settings.service";
 import { buildMedicalOrderDefinition } from "./medical-order-pdf.renderer";
-import { direccionEnLinea, FONTS, renderizar, type Translate } from "./medical-pdf-blocks";
 
 /** F9-CLINIC-24 — arma y renderiza el documento carta de una orden. */
 @Injectable()

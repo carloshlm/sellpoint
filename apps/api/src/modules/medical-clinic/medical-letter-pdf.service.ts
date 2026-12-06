@@ -11,6 +11,7 @@ import {
   shortName,
 } from "@sellpoint/shared";
 import PdfPrinter from "pdfmake";
+import { direccionEnLinea, FONTS, renderizar, type Translate } from "../../common/pdf/pdf-blocks";
 import { PrismaService } from "../../infrastructure/prisma/prisma.service";
 import type { AuthUser } from "../auth/types/auth-user";
 import { TicketSettingsService } from "../tenants/ticket-settings.service";
@@ -18,7 +19,6 @@ import {
   buildMedicalLetterDefinition,
   type MedicalLetterKind,
 } from "./medical-letter-pdf.renderer";
-import { direccionEnLinea, FONTS, renderizar, type Translate } from "./medical-pdf-blocks";
 
 const texto = (v: unknown): string | null => (typeof v === "string" && v !== "" ? v : null);
 

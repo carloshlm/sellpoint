@@ -1,15 +1,10 @@
 import { Injectable, NotFoundException } from "@nestjs/common";
 import type { Currency, Locale } from "@sellpoint/shared";
 import PdfPrinter from "pdfmake";
+import { direccionEnLinea, FONTS, renderizar, type Translate } from "../../common/pdf/pdf-blocks";
 import { PrismaService } from "../../infrastructure/prisma/prisma.service";
 import type { UserScope } from "../../infrastructure/warehouse-scope/request-warehouse-scope";
 import type { AuthUser } from "../auth/types/auth-user";
-import {
-  direccionEnLinea,
-  FONTS,
-  renderizar,
-  type Translate,
-} from "../medical-clinic/medical-pdf-blocks";
 import { gastosDelCajon } from "../pos/cashbox-expenses";
 import { buildShiftCloseDefinition } from "./shift-pdf.renderer";
 import { ShiftsReportService } from "./shifts-report.service";

@@ -158,5 +158,6 @@
     "movementCanceled": "Anulado",
     "noCode": "Sin código",
     "openWatermark": "TURNO ABIERTO"
-  }
+  },
+  "phone": "Tel"
 }

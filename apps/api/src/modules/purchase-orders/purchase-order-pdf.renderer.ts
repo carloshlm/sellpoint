@@ -13,7 +13,7 @@ import {
   GRIS,
   type PdfTenant,
   type Translate,
-} from "../medical-clinic/medical-pdf-blocks";
+} from "../../common/pdf/pdf-blocks";
 
 export interface PdfPurchaseOrderLine {
   lineNo: number;

@@ -1,15 +1,13 @@
 import type { Locale } from "@sellpoint/shared";
 import {
-  bloquePaciente,
   dato,
   encabezadoNegocio,
   fechaDeCalendario,
-  firmaMedico,
   GRIS,
-  type PdfRecord,
   type PdfTenant,
   type Translate,
-} from "./medical-pdf-blocks";
+} from "../../common/pdf/pdf-blocks";
+import { bloquePaciente, firmaMedico, type PdfRecord } from "./medical-pdf-blocks";
 
 export type MedicalLetterKind = "referral" | "interconsultation";
 

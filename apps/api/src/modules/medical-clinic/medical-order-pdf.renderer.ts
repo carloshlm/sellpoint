@@ -1,16 +1,14 @@
 import type { Locale } from "@sellpoint/shared";
 import {
-  bloquePaciente,
   encabezadoNegocio,
   fecha,
-  firmaMedico,
   GRIS,
-  type PdfRecord,
   type PdfTenant,
   type Translate,
-} from "./medical-pdf-blocks";
+} from "../../common/pdf/pdf-blocks";
+import { bloquePaciente, firmaMedico, type PdfRecord } from "./medical-pdf-blocks";
 
-export type { Translate } from "./medical-pdf-blocks";
+export type { Translate } from "../../common/pdf/pdf-blocks";
 
 export interface MedicalOrderPdfInput {
   tenant: PdfTenant;
@@ -31,9 +29,9 @@ export interface MedicalOrderPdfInput {
  * laboratorio, orden de estudios). Mismo molde que el PDF de inventario:
  * función pura que devuelve el `docDefinition`, para testear QUÉ dice el
  * papel y no comparar bytes. Se imprime se cobre o no: el ticket térmico es
- * de la caja; este papel es del paciente. Los bloques comunes (negocio,
- * paciente, firma) viven en `medical-pdf-blocks.ts` y los comparte con las
- * cartas (F9-CLINIC-DOC-05).
+ * de la caja; este papel es del paciente. El paciente y la firma viven en
+ * `medical-pdf-blocks.ts` y los comparte con las cartas (F9-CLINIC-DOC-05);
+ * el encabezado del negocio y la fecha, en `common/pdf/pdf-blocks.ts`.
  */
 export function buildMedicalOrderDefinition(input: MedicalOrderPdfInput, t: Translate) {
   const { tenant, record, order } = input;
