@@ -377,7 +377,7 @@ export const fr: Messages = {
     sub: "Choisissez votre type de commerce et découvrez en quelques minutes une journée avec SellPointy.",
     picker: "Votre type de commerce",
     hint: "Choisissez votre type de commerce pour voir ses vidéos.",
-    featured: "Commencez ici",
+    featured: "Voyez comment ça fonctionne",
     watch: "Regarder sur YouTube",
     newTab: "(s'ouvre dans un nouvel onglet)",
     trades: {

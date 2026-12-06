@@ -57,7 +57,7 @@ vez): lo que importa es lo que llega al navegador, no lo que dice el código.
 2. Una entrada en `VIDEOS` (`src/config/videos.ts`): el identificador (lo que va
    después de `watch?v=`), el giro, las versiones del sitio donde se ofrece
    (`routes`), el título, el resumen, la duración y la miniatura. Uno por giro
-   puede ser `featured`: va primero, más grande y con «Empieza aquí».
+   puede ser `featured`: va primero, más grande y con «Mira cómo funciona».
 3. Nada más. La píldora del giro, su lista, el enlace del pie y el de «Para
    quién», el `hreflang` y el sitemap salen de ahí. Una versión sin videos no
    tiene página de videos, y un giro sin videos no tiene píldora.

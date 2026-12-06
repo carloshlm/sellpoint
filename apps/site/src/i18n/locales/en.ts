@@ -369,7 +369,7 @@ export const en: Messages = {
     sub: "Pick your business type and see what a day with SellPointy looks like, in just a few minutes.",
     picker: "What kind of business do you run?",
     hint: "Pick your business type to see its videos.",
-    featured: "Start here",
+    featured: "See how it works",
     watch: "Watch on YouTube",
     newTab: "(opens in a new tab)",
     trades: {

@@ -406,7 +406,7 @@ export const es = {
     sub: "Elige tu giro y descubre en unos minutos cómo es un día con SellPointy.",
     picker: "¿Qué tipo de negocio tienes?",
     hint: "Elige tu giro para ver sus videos.",
-    featured: "Empieza aquí",
+    featured: "Mira cómo funciona",
     watch: "Ver en YouTube",
     newTab: "(se abre en otra pestaña)",
     trades: {

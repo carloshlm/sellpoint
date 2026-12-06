@@ -264,7 +264,7 @@ idioma.
 - **Selector:** ¿Qué tipo de negocio tienes? — una píldora por giro que tenga
   videos. Antes de elegir: «Elige tu giro para ver sus videos.»
 - **El destacado** (uno por giro, el que más convence) va primero, más grande y
-  con la píldora amarilla **«Empieza aquí»**.
+  con la píldora amarilla **«Mira cómo funciona»**.
 - **Cada video:** «Ver en YouTube · 4:31»; se abre en otra pestaña y lo dice al
   lector de pantalla.
 - **Cierre:** Pruébalo gratis 14 días, con todas las funciones y sin tarjeta. ·
