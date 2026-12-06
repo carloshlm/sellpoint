@@ -109,8 +109,9 @@ no tiene contra qué compararse.
 
 ![Las dos gráficas de ventas](screen:dashboard-charts)
 
-- **Ventas: mes actual vs anterior** dibuja lo vendido cada día del mes, con el
-  mes pasado como línea de referencia.
+- **Ventas: mes actual vs anterior** dibuja lo vendido cada día del mes. La
+  línea continua es el **Mes actual**; la punteada del fondo es el **Mes
+  anterior**, para comparar día con día.
 - **Ventas de hoy por hora** muestra en qué horas se vende más: tu hora pico.
   Las barras son lo de **Hoy**; la línea punteada del fondo es un día típico:
   lo que vendiste en promedio a cada hora el **mismo día de la semana de las

@@ -9,6 +9,7 @@ import {
   YAxis,
 } from "recharts";
 import { ChartEmpty } from "./chart-empty";
+import { ChartLegend } from "./chart-legend";
 import { CHART_COLOR, type ChartToken } from "./chart-tokens";
 
 interface ChartBarsProps {
@@ -124,24 +125,12 @@ function ChartBars({
   // mismo que su vecina y un lector de pantalla la lee fuera del `img`.
   return (
     <div className="flex flex-col gap-2" style={{ height }}>
-      <ul className="flex flex-wrap gap-x-4 gap-y-1 text-muted-foreground text-xs">
-        <li className="flex items-center gap-1.5">
-          <span
-            aria-hidden="true"
-            className="size-2.5 rounded-sm"
-            style={{ background: CHART_COLOR[token] }}
-          />
-          {barName ?? barKey}
-        </li>
-        <li className="flex items-center gap-1.5">
-          <span
-            aria-hidden="true"
-            className="w-4 border-t-2 border-dashed"
-            style={{ borderColor: CHART_COLOR.muted }}
-          />
-          {referenceName ?? referenceKey}
-        </li>
-      </ul>
+      <ChartLegend
+        items={[
+          { name: barName ?? barKey, color: CHART_COLOR[token], swatch: "box" },
+          { name: referenceName ?? referenceKey, color: CHART_COLOR.muted, swatch: "dashed" },
+        ]}
+      />
       <div role="img" aria-label={label} className="min-h-0 flex-1">
         {grafica}
       </div>

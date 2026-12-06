@@ -1,6 +1,6 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { I18nextProvider } from "react-i18next";
 import { createI18n } from "@/i18n";
 import { ChartBars } from "./chart-bars";
@@ -40,6 +40,64 @@ describe("Los envoltorios de gráficas (F5-DASH-08)", () => {
 
     expect(screen.getByRole("img", { name: "Ventas del mes" })).toBeInTheDocument();
     expect(container.querySelector(".recharts-responsive-container")).not.toBeNull();
+  });
+
+  describe("ChartLine con la serie de referencia (2026-12-06)", () => {
+    beforeEach(() => {
+      // Relojes falsos: la animación de entrada termina al adelantar el tiempo,
+      // no cuando la máquina tenga a bien (con la suite completa tardaba más de 3 s).
+      vi.useFakeTimers({
+        toFake: ["requestAnimationFrame", "cancelAnimationFrame", "performance", "setTimeout"],
+      });
+      // Sin medidas, recharts no dibuja ninguna línea en jsdom.
+      vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue({
+        x: 0,
+        y: 0,
+        top: 0,
+        left: 0,
+        right: 600,
+        bottom: 260,
+        width: 600,
+        height: 260,
+        toJSON: () => ({}),
+      } as DOMRect);
+    });
+
+    // En `afterEach` y no al final de la prueba: si falla, los relojes falsos no
+    // se quedan prendidos para las que siguen.
+    afterEach(() => {
+      vi.useRealTimers();
+      vi.restoreAllMocks();
+    });
+
+    it("la pinta punteada, como la de las barras, y con su leyenda", () => {
+      const { container } = pintar(
+        <ChartLine
+          label="Ventas del mes"
+          data={puntos}
+          xKey="dia"
+          lines={[
+            { dataKey: "actual", token: "primary", name: "Mes actual" },
+            { dataKey: "anterior", token: "muted", name: "Mes anterior" },
+          ]}
+        />,
+      );
+
+      // Mientras dibuja su animación de entrada, recharts pone su propio
+      // `stroke-dasharray`: el punteado aparece cuando termina.
+      act(() => {
+        vi.advanceTimersByTime(5000);
+      });
+      const [actual, anterior] = [
+        ...container.querySelectorAll(".recharts-line path.recharts-curve"),
+      ];
+      expect(actual?.getAttribute("stroke-dasharray")).not.toBe("5 4");
+      expect(anterior?.getAttribute("stroke")).toBe("var(--muted-foreground)");
+      expect(anterior?.getAttribute("stroke-dasharray")).toBe("5 4");
+      expect(screen.getByText("Mes actual")).toBeInTheDocument();
+      expect(screen.getByText("Mes anterior")).toBeInTheDocument();
+      expect(screen.getByRole("img", { name: "Ventas del mes" })).toBeInTheDocument();
+    });
   });
 
   it("ChartLine sin datos dice «Sin datos del período», no un hueco", () => {
