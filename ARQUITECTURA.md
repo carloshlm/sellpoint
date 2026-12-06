@@ -518,6 +518,17 @@ El TenantAdmin gestiona presentaciones y composición con la **mínima fricción
 - **Composición**: tab "Composición" visible solo si `is_composite=true`. Tabla con `Componente | Cantidad | Unidad | ✕`. Picker de productos con autocompletado. Costo y unidades armables estimados en vivo.
 - **No hay wizards, ni pasos múltiples, ni drag-and-drop.** Solo tablas editables inline.
 
+#### Modelos con tallas y colores (F10-VARIANT, desde 2026-12)
+
+Una tienda de ropa, una zapatería o una ferretería vende el mismo artículo en varias tallas, colores o medidas. **Cada variante es un producto completo** (su SKU, su código de barras, su precio y su existencia) y el **modelo solo las agrupa**:
+
+- `product_models` guarda el código, el nombre y hasta dos ejes con el nombre que elija la tienda («Talla», «Color»). RLS forzada, como toda tabla del negocio.
+- `products.model_id` y `products.variant_value_1/2` ligan la variante a su modelo. Un CHECK de forma y un índice único parcial (`NULLS NOT DISTINCT WHERE model_id IS NOT NULL`) impiden repetir una combinación.
+- **El motor no cambia**: el libro de movimientos, el kardex, los lotes, las compras, los traspasos, los reportes y la caja siguen trabajando por producto. Un producto sin modelo se comporta igual que antes.
+- **Un solo camino de alta**: crear variantes reusa `ProductsService.createInTransaction`, con las mismas validaciones que un producto suelto. El código vive en `apps/api/src/modules/products/` porque la caja, el listado y la planilla (núcleo) lo usan.
+- Es el módulo `variants` (desde Plus), nace apagado (`tenants.uses_variants`) y se ofrece a los giros con el rasgo `sellsVariants` (`clothing` y `hardware`). Apagarlo no borra nada: las variantes se siguen vendiendo como productos.
+- **Descartado**: guardar la existencia por talla dentro de un mismo producto, porque obligaría a rehacer el libro, los lotes, el kardex y los reportes para todos los giros.
+
 ---
 
 ## 4. Estructura del Monorepo
