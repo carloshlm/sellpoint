@@ -530,6 +530,107 @@ export class ProductModelsService {
     });
   }
 
+  /**
+   * F10-VARIANT-07 — la planilla de productos. Dentro de la transacción de la
+   * importación, que ya tomó el candado de los códigos y revisó cada renglón
+   * (sus ejes, su combinación y su SKU): busca el modelo por su código, lo
+   * crea con esos ejes si todavía no existe y le agrega una variante por
+   * renglón, cada una por la MISMA alta que `create` y `addValue`. Cada
+   * renglón trae lo suyo (precio, costo, código de barras…), porque cada
+   * variante es un producto completo.
+   *
+   * Las variantes nuevas nacen después de las que el modelo ya tenía, así que
+   * sus valores nuevos quedan al final de cada eje. Lo que cambió entre la
+   * revisión y esta escritura (otro modelo con ese código y otros ejes, o una
+   * combinación que ya se dio de alta) rebota la importación entera con un
+   * 409, como los choques de códigos.
+   */
+  async addVariantsInTransaction(
+    tx: Tx,
+    user: AuthUser,
+    meta: RequestMeta,
+    plan: LotsPlan | null,
+    input: {
+      model: { code: string; name: string; axisNames: string[] };
+      variants: { values: string[]; product: CreateProductDto }[];
+    },
+  ): Promise<{ modelId: string; created: boolean }> {
+    const { code } = input.model;
+    const existente = await tx.productModel.findFirst({
+      where: { tenantId: user.tenantId, code },
+      select: { id: true },
+    });
+
+    let modelId: string;
+    let start = Date.now();
+    if (existente === null) {
+      const model = await tx.productModel
+        .create({
+          data: {
+            tenantId: user.tenantId,
+            code,
+            name: input.model.name,
+            axis1Name: input.model.axisNames[0] ?? "",
+            axis2Name: input.model.axisNames[1] ?? null,
+          },
+        })
+        .catch((error: unknown) => {
+          throw restriccionViolada(error) === null
+            ? error
+            : new ConflictException({ message: "products.model_code_taken" });
+        });
+      modelId = model.id;
+    } else {
+      modelId = existente.id;
+      await lockModel(tx, modelId);
+      const loaded = await this.load(tx, user.tenantId, modelId);
+      const mismos =
+        loaded.axisNames.length === input.model.axisNames.length &&
+        loaded.axisNames.every(
+          (name, axis) => axisNameKey(name) === axisNameKey(input.model.axisNames[axis]),
+        );
+      if (!mismos) {
+        throw new ConflictException({
+          message: "products.import_model_axis_mismatch",
+          args: { model: code, axes: loaded.axisNames.join(", ") },
+        });
+      }
+      if (input.variants.some((variant) => findVariant(loaded, variant.values) !== undefined)) {
+        throw new ConflictException({
+          message: "products.import_model_combination_repeated",
+          args: { model: code },
+        });
+      }
+      const ultima = Math.max(0, ...loaded.rows.map((row) => row.createdAt.getTime()));
+      start = Math.max(start, ultima + 1);
+    }
+
+    for (const [index, variant] of input.variants.entries()) {
+      const { sku, name, barcode, ...shared } = variant.product;
+      await this.createVariant(tx, user, meta, plan, {
+        shared,
+        modelId,
+        values: variant.values,
+        identity: { sku, name },
+        barcode,
+        createdAt: new Date(start + index),
+      });
+    }
+
+    await this.auditService.record(tx, {
+      tenantId: user.tenantId,
+      userId: user.userId,
+      action: "product_models.import",
+      resourceType: "product_model",
+      resourceId: modelId,
+      after: { code, created: existente === null, variants: input.variants.length },
+      ip: meta.ip,
+      userAgent: meta.userAgent,
+    });
+
+    return { modelId, created: existente === null };
+  }
+
   /** El modelo del negocio con sus variantes, o 404: el de otro negocio no existe. */
   private async load(tx: Tx, tenantId: string, id: string): Promise<LoadedModel> {
     const model = await tx.productModel.findFirst({ where: { id, tenantId } });
@@ -592,6 +693,8 @@ export class ProductModelsService {
       modelId: string;
       values: string[];
       identity: { name: string; sku: string };
+      /** El código de barras de ESTA variante. Solo lo trae la planilla (F10-VARIANT-07). */
+      barcode?: string;
       createdAt: Date;
     },
   ): Promise<void> {
@@ -599,7 +702,12 @@ export class ProductModelsService {
       await this.products.createInTransaction(
         tx,
         user,
-        { ...variant.shared, sku: variant.identity.sku, name: variant.identity.name },
+        {
+          ...variant.shared,
+          sku: variant.identity.sku,
+          name: variant.identity.name,
+          ...(variant.barcode !== undefined ? { barcode: variant.barcode } : {}),
+        },
         meta,
         {
           plan,
@@ -664,6 +772,15 @@ async function assertWithoutStock(tx: Tx, tenantId: string, rows: VariantRow[]):
  */
 async function lockModel(tx: Tx, id: string): Promise<void> {
   await tx.$queryRaw`SELECT id FROM product_models WHERE id = ${id}::uuid FOR UPDATE`;
+}
+
+/**
+ * La clave con que se comparan los nombres de dos ejes: «Talla» y « talla »
+ * son el mismo, como en `productModelSchema`. La usa la planilla para saber
+ * si un renglón trae los ejes de su modelo.
+ */
+export function axisNameKey(name: string | undefined): string {
+  return (name ?? "").trim().toLocaleLowerCase();
 }
 
 function axisNamesOf(model: { axis1Name: string; axis2Name: string | null }): string[] {

@@ -69,6 +69,45 @@ Después vienen tus **campos propios**, con el nombre que les pusiste
 La plantilla **no carga existencias**: para decir cuánto tienes de cada
 producto, registra una entrada (capítulo 23, «Entradas y salidas»).
 
+## Modelos con tallas y colores
+
+Si tu plan incluye los modelos con tallas y colores y encendiste **Usar
+modelos con tallas y colores** en **Mi perfil** (capítulo 12), la plantilla de
+productos trae seis columnas más, después de `impuesto` y antes de tus campos
+propios. Si no, la plantilla no las trae y la importación no las lee.
+
+| Columna | Qué va |
+|---|---|
+| `codigo_de_modelo` | El código del modelo, como `TENRUN`. Los renglones con el mismo código son tallas o colores del mismo modelo. |
+| `nombre_de_modelo` | El nombre del modelo, como «Tenis Runner». Solo hace falta para un modelo nuevo. |
+| `eje_1`, `valor_1` | El primer eje y el valor de este renglón, como «Talla» y «26». |
+| `eje_2`, `valor_2` | El segundo eje y su valor, como «Color» y «Negro». Vacíos si el modelo tiene un solo eje. |
+
+Cada renglón con modelo es **una variante**: un producto con su propio precio,
+su código de barras y su existencia.
+
+- Si el modelo **no existe**, se da de alta con el nombre y los ejes de su
+  primer renglón.
+- Si **ya existe**, se le agregan las combinaciones nuevas, al final de cada
+  eje. La que ya tiene, con el mismo `sku`, se actualiza como cualquier
+  producto.
+- Si dejas vacíos `sku` y `nombre`, salen del modelo y sus valores:
+  `TENRUN-26-NEGRO` y «Tenis Runner · 26 · Negro».
+- Mayúsculas y minúsculas dan igual en los ejes y los valores: «negro» es el
+  mismo color que «Negro».
+- Un renglón sin modelo, con las seis columnas vacías, se importa como siempre.
+
+Si todavía no tienes productos, la plantilla trae también un renglón de
+ejemplo con una variante.
+
+Estos renglones marcan error, con su fila, como los demás:
+
+- la misma combinación dos veces, o una que el modelo ya tiene con otro `sku`;
+- un eje que no es del modelo, o uno de más o de menos;
+- un eje sin su valor, o un valor sin su eje;
+- un `sku` que ya es de un producto que no es esa variante: un producto que ya
+  existe no se pasa a un modelo.
+
 ## Si hay errores
 
 El resumen lista cada problema con su fila y, si la tiene, su código: por

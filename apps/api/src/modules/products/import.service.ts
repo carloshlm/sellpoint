@@ -53,8 +53,21 @@ import {
   lockCatalogCodes,
   takenInSameColumn,
 } from "./catalog-codes";
+import type { CreateProductDto } from "./dto/upsert-product.dto";
 import { sellsFromFirstPrice } from "./first-price";
+import {
+  canonicalModelHeader,
+  type ExistingModel,
+  MODEL_COLUMNS,
+  ModelRowResolver,
+  modelCellsOf,
+  modelExample,
+  modelHeaderLabels,
+  type PendingModelRow,
+  readModelCells,
+} from "./import/model-columns";
 import { hasValidMoneyScale, MONEY_MAX } from "./money";
+import { ProductModelsService } from "./product-models.service";
 
 /** 5 MB de contenido REAL (ya decodificado, no en base64). */
 export const MAX_IMPORT_BYTES = 5 * 1024 * 1024;
@@ -164,6 +177,12 @@ interface ParsedRow {
   /** F4-TAX-11: null = hereda el default (la celda vino vacía). */
   taxGroupId: string | null;
   attributes: Record<string, unknown>;
+  /**
+   * F10-VARIANT-07: la variante que describe el renglón, si trae modelo.
+   * `isNew` es `false` cuando la combinación ya es del modelo con ese mismo
+   * código interno: entonces el renglón la actualiza como a cualquier producto.
+   */
+  variant: { modelCode: string; values: string[]; isNew: boolean } | null;
   existingId: string | null;
 }
 
@@ -188,6 +207,7 @@ export class ImportService {
     private readonly i18n: I18nService,
     private readonly entitlements: EntitlementsService,
     private readonly contribution: BarcodeContributionService,
+    private readonly models: ProductModelsService,
   ) {}
 
   /**
@@ -200,7 +220,15 @@ export class ImportService {
     format: SpreadsheetFormat,
     locale: Locale = "es",
   ): Promise<{ body: Buffer; contentType: string; filename: string }> {
-    const { header, rows, custom, numericColumns } = await this.catalogRows(user, locale);
+    const { header, rows, custom, numericColumns, withModels } = await this.catalogRows(
+      user,
+      locale,
+    );
+    const impuesto = rows.length > 0 ? "" : ((await this.taxIndex(user)).defaultCode ?? "");
+    // F10-VARIANT-07: con el módulo, el ejemplo del producto suelto lleva vacías
+    // las celdas del modelo, y otro renglón enseña una variante.
+    const sinModelo = withModels ? MODEL_COLUMNS.map(() => "") : [];
+    const variante = modelExample(locale);
 
     // Sin productos todavía, una fila de ejemplo: si no, nadie sabe si el
     // precio va con punto o con coma, ni qué se espera en "unidad_base".
@@ -224,12 +252,42 @@ export class ImportService {
               "A-01-01",
               yesNoLabel(false, locale),
               yesNoLabel(false, locale),
-              (await this.taxIndex(user)).defaultCode ?? "",
+              impuesto,
+              ...sinModelo,
               ...custom.map(() => ""),
             ],
+            ...(withModels
+              ? [
+                  [
+                    "",
+                    variante.sku,
+                    variante.name,
+                    "unit",
+                    "120.00",
+                    "249.00",
+                    "0",
+                    "",
+                    yesNoLabel(false, locale),
+                    yesNoLabel(false, locale),
+                    impuesto,
+                    ...variante.cells,
+                    ...custom.map(() => ""),
+                  ],
+                ]
+              : []),
           ];
 
-    return serializeSpreadsheet([localizeHeaders(header, locale), ...body], format, {
+    const encabezado = localizeHeaders(header, locale);
+    if (withModels) {
+      // Las columnas del modelo tienen su propia etiqueta en inglés.
+      encabezado.splice(
+        STANDARD_COLUMNS.length,
+        MODEL_COLUMNS.length,
+        ...modelHeaderLabels(locale),
+      );
+    }
+
+    return serializeSpreadsheet([encabezado, ...body], format, {
       // Sin esto caía en el nombre de hoja por defecto, que es «Productos»
       // para todo el mundo (Carlos, 2026-09-12).
       sheetName: spreadsheetSheetName("Productos", locale),
@@ -250,13 +308,22 @@ export class ImportService {
   async catalogRows(
     user: AuthUser,
     locale: Locale = "es",
-  ): Promise<{ header: string[]; rows: string[][]; custom: string[]; numericColumns: number[] }> {
+  ): Promise<{
+    header: string[];
+    rows: string[][];
+    custom: string[];
+    numericColumns: number[];
+    /** F10-VARIANT-07: si trae las columnas del modelo, después de las estándar. */
+    withModels: boolean;
+  }> {
     const fields = await this.loadFields(user);
     const active = fields.filter((field) => !field.isArchived);
     const custom = active.map((field) => field.key);
+    const withModels = await this.usesModels(user);
+    const standard = withModels ? [...STANDARD_COLUMNS, ...MODEL_COLUMNS] : [...STANDARD_COLUMNS];
     // El encabezado lleva la ETIQUETA de hoy; `custom` sigue siendo la key,
     // que es de dónde se leen los datos (Carlos, 2026-09-12).
-    const header = [...STANDARD_COLUMNS, ...customHeaderLabels(active)];
+    const header = [...standard, ...customHeaderLabels(active)];
     const lookups = await this.loadLookupIndexes(user, active);
 
     const products = await this.prisma.withTenantContext(user.tenantId, (tx) =>
@@ -269,6 +336,7 @@ export class ImportService {
             take: 1,
           },
           taxGroup: { select: { code: true } },
+          model: { select: { code: true, name: true, axis1Name: true, axis2Name: true } },
         },
       }),
     );
@@ -289,6 +357,7 @@ export class ImportService {
         yesNoLabel(product.isComposite, locale),
         // Vacío = hereda el default; el código solo cuando hay override.
         product.taxGroup?.code ?? "",
+        ...(withModels ? modelCellsOf(product) : []),
         ...custom.map((key) => {
           const value = attributes[key];
           if (value === undefined || value === null) {
@@ -310,7 +379,8 @@ export class ImportService {
       header,
       rows,
       custom,
-      numericColumns: templateNumericColumns(STANDARD_COLUMNS, NUMERIC_COLUMNS, active),
+      numericColumns: templateNumericColumns(standard, NUMERIC_COLUMNS, active),
+      withModels,
     };
   }
 
@@ -353,14 +423,25 @@ export class ImportService {
     const fields = await this.loadFields(user);
     const active = fields.filter((field) => !field.isArchived);
     const knownKeys = new Set(active.map((f) => f.key));
+    // F10-VARIANT-07: las columnas del modelo se leen solo con el módulo
+    // encendido. Sin él, se ignoran como cualquier columna de más, y el
+    // archivo que no las trae ni siquiera pregunta por el módulo.
+    const crudos = rows[0]?.map((cell) => canonicalHeader(cell)) ?? [];
+    const conModelos =
+      crudos.some((cell) =>
+        (MODEL_COLUMNS as readonly string[]).includes(canonicalModelHeader(cell)),
+      ) && (await this.usesModels(user));
     // La etiqueta de hoy, su slug o la key histórica: las tres nombran la
     // misma columna, y todas se normalizan a la key.
     const { header, nameOf } = resolveCustomColumns(
-      rows[0]?.map((cell) => canonicalHeader(cell)) ?? [],
+      conModelos ? crudos.map(canonicalModelHeader) : crudos,
       active,
     );
     const lookups = await this.loadLookupIndexes(user, active);
     const impuestos = await this.taxIndex(user);
+    const modelos = conModelos
+      ? new ModelRowResolver(await this.existingModels(user, rows, header))
+      : null;
 
     // `args` es insumo de la traducción de algunos mensajes; no sale en el reporte.
     const errors: (ImportRowError & { args?: Record<string, unknown> })[] = [];
@@ -375,8 +456,32 @@ export class ImportService {
       const value = (column: string) => (cells[header.indexOf(column)] ?? "").trim();
 
       // F9-SUPPCAT-01: en MAYÚSCULAS antes de buscar el existente, o `abc` duplicaría a `ABC`.
-      const sku = normalizeCode(value("sku"));
-      const name = value("nombre");
+      let sku = normalizeCode(value("sku"));
+      let name = value("nombre");
+
+      // F10-VARIANT-07: un renglón con modelo es una variante. Su código
+      // interno y su nombre, si vienen vacíos, salen del modelo y sus valores.
+      // Un renglón sin modelo sigue igual que siempre.
+      let variant: ParsedRow["variant"] = null;
+      let pendiente: PendingModelRow | null = null;
+      const celdasDelModelo = modelos === null ? null : readModelCells(value);
+      if (modelos !== null && celdasDelModelo !== null) {
+        const resuelto = modelos.resolve(celdasDelModelo, { sku, name });
+        if (!resuelto.ok) {
+          const { itemCode, ...error } = resuelto.error;
+          const codigo = itemCode ?? sku;
+          errors.push({ row: rowNumber, ...error, ...(codigo ? { itemCode: codigo } : {}) });
+          continue;
+        }
+        sku = resuelto.row.sku;
+        name = resuelto.row.name;
+        variant = {
+          modelCode: resuelto.row.modelCode,
+          values: resuelto.row.values,
+          isNew: resuelto.row.isNew,
+        };
+        pendiente = resuelto.pending;
+      }
 
       // Todo error de esta fila lleva su código, si lo hay: es lo que permite
       // encontrarla en el Excel sin contar renglones.
@@ -498,6 +603,11 @@ export class ImportService {
         continue;
       }
 
+      // Pasó todas sus reglas: ahora sí, su combinación es del modelo.
+      if (pendiente !== null) {
+        modelos?.commit(pendiente);
+      }
+
       parsed.push({
         row: rowNumber,
         sku,
@@ -513,6 +623,7 @@ export class ImportService {
         location: value("ubicacion") || null,
         taxGroupId: impuesto.kind === "group" ? impuesto.id : null,
         attributes,
+        variant,
       });
     }
 
@@ -620,6 +731,17 @@ export class ImportService {
 
     const importable: ParsedRow[] = [];
     for (const item of conId) {
+      // F10-VARIANT-07: un producto que ya existe no se vuelve variante de un
+      // modelo por planilla. Su código interno es el de otro producto.
+      if (item.variant?.isNew === true && item.existingId !== null) {
+        errors.push({
+          row: item.row,
+          field: "sku",
+          message: "products.import_model_not_variant",
+          itemCode: item.sku,
+        });
+        continue;
+      }
       if (item.existingId !== null && bloqueados.has(item.existingId)) {
         errors.push({
           row: item.row,
@@ -706,6 +828,16 @@ export class ImportService {
       throw new BadRequestException({ message: "products.import_has_errors", report });
     }
 
+    // F10-VARIANT-07: las variantes nuevas, agrupadas por su modelo en el
+    // orden del archivo. Una con lote nace por el alta de un producto, que
+    // pide el plan leído ANTES de abrir la transacción (`planForCreate`).
+    const variantesNuevas = variantsByModel(importable);
+    const planDeVariantes = [...variantesNuevas.values()].some((filas) =>
+      filas.some((fila) => fila.item.tracksLots === true),
+    )
+      ? await this.entitlements.resolve(user.tenantId)
+      : null;
+
     await this.prisma.withTenantContext(user.tenantId, async (tx) => {
       // F10-PRESCODE: la revisión de arriba corrió en OTRA transacción. Con el
       // candado de los códigos tomado se repite: un código de presentación
@@ -760,6 +892,10 @@ export class ImportService {
       }
 
       for (const item of importable) {
+        // Las variantes nuevas nacen después, con su modelo.
+        if (item.variant !== null && item.existingId === null) {
+          continue;
+        }
         if (item.existingId) {
           const unidadAnterior = unidadAhora.get(item.existingId);
           // El SKU no se toca: es la LLAVE por la que se reconoció la fila.
@@ -841,6 +977,19 @@ export class ImportService {
         });
       }
 
+      // F10-VARIANT-07: cada modelo nace o crece con sus variantes, cada una
+      // por la MISMA alta que usa el API de modelos (invariante 5).
+      for (const [code, filas] of variantesNuevas) {
+        const modelo = modelos?.definition(code);
+        if (modelo === undefined) {
+          throw new Error(`import: la variante nombra un modelo que no se resolvió (${code})`);
+        }
+        await this.models.addVariantsInTransaction(tx, user, meta, planDeVariantes, {
+          model: modelo,
+          variants: filas.map(({ values, item }) => ({ values, product: variantProduct(item) })),
+        });
+      }
+
       await this.auditService.record(tx, {
         tenantId: user.tenantId,
         userId: user.userId,
@@ -870,6 +1019,79 @@ export class ImportService {
     await this.contribution.contribute(user.tenantId, user.locale, aportes);
 
     return { ...report, imported: importable.length };
+  }
+
+  /**
+   * F10-VARIANT-07 — ¿están encendidos los modelos? Lo mismo que en el web:
+   * el dueño encendió «Usar modelos con tallas y colores»
+   * (`tenants.uses_variants`) y el plan trae el módulo `variants`. El
+   * interruptor se lee primero: casi ningún negocio lo tiene encendido, y así
+   * la plantilla de los demás no consulta el plan.
+   */
+  private async usesModels(user: AuthUser): Promise<boolean> {
+    const negocio = await this.prisma.withTenantContext(user.tenantId, (tx) =>
+      tx.tenant.findUnique({ where: { id: user.tenantId }, select: { usesVariants: true } }),
+    );
+    if (negocio?.usesVariants !== true) {
+      return false;
+    }
+    const { modules } = await this.entitlements.resolve(user.tenantId);
+    return modules.includes("variants");
+  }
+
+  /**
+   * F10-VARIANT-07 — los modelos que nombra el archivo, con todas sus
+   * variantes (también las archivadas: su combinación sigue ocupada), en una
+   * sola consulta. En el orden en que nacieron, como los lee el modelo.
+   */
+  private async existingModels(
+    user: AuthUser,
+    rows: string[][],
+    header: string[],
+  ): Promise<ExistingModel[]> {
+    const columna = header.indexOf("codigo_de_modelo");
+    if (columna === -1) {
+      return [];
+    }
+    const codigos = [
+      ...new Set(rows.slice(1).map((cells) => normalizeCode(cells[columna] ?? ""))),
+    ].filter((codigo) => codigo !== "");
+    if (codigos.length === 0) {
+      return [];
+    }
+
+    const modelos = await this.prisma.withTenantContext(user.tenantId, (tx) =>
+      tx.productModel.findMany({
+        where: { tenantId: user.tenantId, code: { in: codigos } },
+        select: {
+          id: true,
+          code: true,
+          name: true,
+          axis1Name: true,
+          axis2Name: true,
+          variants: {
+            select: { sku: true, variantValue1: true, variantValue2: true },
+            orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+          },
+        },
+      }),
+    );
+    return modelos.map((modelo) => {
+      const axisNames =
+        modelo.axis2Name === null ? [modelo.axis1Name] : [modelo.axis1Name, modelo.axis2Name];
+      return {
+        id: modelo.id,
+        code: modelo.code,
+        name: modelo.name,
+        axisNames,
+        variants: modelo.variants.map((variante) => ({
+          sku: variante.sku,
+          values: [variante.variantValue1, variante.variantValue2]
+            .slice(0, axisNames.length)
+            .map((value) => value ?? ""),
+        })),
+      };
+    });
   }
 
   /** La clave cruda si no hay entrada: mejor eso que una celda vacía. */
@@ -981,6 +1203,49 @@ export class ImportService {
  */
 function resolveLookupCode(index: LookupIndex, raw: string): string | null {
   return index.idByCode.get(raw) ?? index.idByLowerCode.get(raw.toLowerCase()) ?? null;
+}
+
+/**
+ * F10-VARIANT-07 — las variantes NUEVAS (las que no actualizan un producto
+ * que ya existe), agrupadas por el código de su modelo en el orden del
+ * archivo: así nacen, y en ese orden quedan los valores de cada eje.
+ */
+function variantsByModel(
+  importable: readonly ParsedRow[],
+): Map<string, { values: string[]; item: ParsedRow }[]> {
+  const porModelo = new Map<string, { values: string[]; item: ParsedRow }[]>();
+  for (const item of importable) {
+    if (item.variant === null || item.existingId !== null) {
+      continue;
+    }
+    const filas = porModelo.get(item.variant.modelCode) ?? [];
+    filas.push({ values: item.variant.values, item });
+    porModelo.set(item.variant.modelCode, filas);
+  }
+  return porModelo;
+}
+
+/**
+ * F10-VARIANT-07 — el alta de una variante con lo que trae su renglón: cada
+ * variante es un producto completo, con su precio, su costo y su código de
+ * barras. Lo que la celda no trae toma el valor por omisión del alta de un
+ * producto, como en un renglón sin modelo.
+ */
+function variantProduct(item: ParsedRow): CreateProductDto {
+  return {
+    sku: item.sku,
+    name: item.name,
+    baseUnit: item.baseUnit,
+    stockMin: item.stockMin,
+    location: item.location,
+    isComposite: item.isComposite ?? false,
+    tracksLots: item.tracksLots ?? false,
+    attributes: item.attributes,
+    taxGroupId: item.taxGroupId,
+    ...(item.price !== null ? { price: item.price } : {}),
+    ...(item.cost !== null ? { cost: item.cost } : {}),
+    ...(item.barcode !== null ? { barcode: item.barcode } : {}),
+  };
 }
 
 /**
