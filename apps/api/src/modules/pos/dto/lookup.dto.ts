@@ -33,3 +33,12 @@ export const lookupQuerySchema = z.object({
 });
 
 export type LookupQuery = z.infer<typeof lookupQuerySchema>;
+
+/**
+ * F10-VARIANT-12 — `GET /pos/lookup/models/:id`: las variantes de un modelo
+ * que la caja puede vender. El almacén se resuelve igual que en la búsqueda:
+ * el del turno, o el que se pide para cotizar sin turno.
+ */
+export const modelVariantsQuerySchema = lookupQuerySchema.pick({ warehouseId: true });
+
+export type ModelVariantsQuery = z.infer<typeof modelVariantsQuerySchema>;

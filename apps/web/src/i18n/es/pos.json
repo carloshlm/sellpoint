@@ -342,5 +342,16 @@
       "confirm": "Borrar",
       "done": "Borraste el canal {{name}}."
     }
+  },
+  "variants": {
+    "model": "{{name}} ({{code}}): elegir {{axes}}",
+    "choose": "Elegir",
+    "available": "{{quantity}} {{unit}} disponibles",
+    "available_one": "{{quantity}} {{unit}} disponible",
+    "hint": "Elige la variante que se lleva el cliente.",
+    "soldOut": "Agotada",
+    "missing": "No se vende",
+    "empty": "Este modelo no tiene variantes a la venta.",
+    "loadError": "No pudimos cargar las variantes de este modelo."
   }
 }

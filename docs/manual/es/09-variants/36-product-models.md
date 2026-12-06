@@ -147,6 +147,36 @@ Con los modelos encendidos, **Catálogos › Productos** cambia en tres cosas:
 
 Cada variante se abre con **Ver**, como cualquier producto.
 
+## Venderlo en la caja
+
+Con tu turno abierto, entra a **Venta** y escribe en el campo de búsqueda parte
+del nombre o del código del modelo, por ejemplo «calcetas». Arriba de los
+productos aparece el modelo con su código y sus ejes (**CALC · Talla × Color**),
+y a la derecha dice **Elegir**. Presiónalo: se abre una ventana con el nombre
+del modelo y la indicación **Elige la variante que se lleva el cliente.**
+
+![Las calcetas escolares en la caja, con la existencia de cada talla y color](screen:pos-variant-picker)
+
+- Hay un renglón por cada valor del primer eje, por ejemplo **Talla Chica**,
+  con un botón por cada color. Si el modelo tiene un solo eje, como una playera
+  solo por talla, son solo los botones.
+- Cada botón dice cuántas hay en tu sucursal, por ejemplo **3 piezas
+  disponibles**, y su precio.
+- **Agotada**: no hay en tu sucursal y no se puede elegir. Si el negocio
+  encendió **Vender sin existencias**, también dice **Agotada**, pero sí se
+  puede elegir.
+- **—**: esa combinación ya no se vende porque quitaste su talla o su color.
+
+Presiona la variante y entra al carrito como cualquier producto. La ventana se
+cierra y el campo queda listo para el siguiente. Con la **×** o con Esc se
+cierra sin agregar nada.
+
+Escanear no cambia: cada variante tiene su propia etiqueta, y al escanearla
+entra directo al carrito, sin pasar por el modelo.
+
+Si el negocio apagó **Mostrar existencias en el punto de venta**, los botones
+no dicen cuántas hay.
+
 ## Con Excel
 
 La plantilla de productos también da de alta modelos y les agrega variantes:

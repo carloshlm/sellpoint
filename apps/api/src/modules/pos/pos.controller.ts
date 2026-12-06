@@ -23,6 +23,7 @@ import { RequirePermissions } from "../auth/decorators/require-permissions.decor
 import type { AuthUser } from "../auth/types/auth-user";
 import { AllowedInFreeTier } from "../billing/decorators/allowed-in-free-tier.decorator";
 import { RequiresFeature } from "../billing/decorators/requires-feature.decorator";
+import { RequiresModule } from "../billing/decorators/requires-module.decorator";
 import { ShiftPdfService } from "../reports/shift-pdf.service";
 import { type WarehouseSummary, WarehousesService } from "../warehouses/warehouses.service";
 import {
@@ -44,7 +45,12 @@ import {
   type ListSalesQuery,
   listSalesQuerySchema,
 } from "./dto/list-sales.dto";
-import { type LookupQuery, lookupQuerySchema } from "./dto/lookup.dto";
+import {
+  type LookupQuery,
+  lookupQuerySchema,
+  type ModelVariantsQuery,
+  modelVariantsQuerySchema,
+} from "./dto/lookup.dto";
 import {
   type CloseSessionDto,
   closeSessionSchema,
@@ -264,6 +270,28 @@ export class PosController {
     query: LookupQuery,
   ) {
     return this.lookup.searchForPos(user, scope, query);
+  }
+
+  /**
+   * F10-VARIANT-12 — en caja, elegir la talla y el color de un modelo.
+   *
+   * Las variantes del modelo que se pueden vender desde el almacén del turno,
+   * como productos listos para el carrito: la tabla de tallas y colores de la
+   * caja pinta como agotada la que no llega. Mismo permiso y mismas reglas
+   * que la búsqueda; sin el módulo `variants`, 402 como todo lo del modelo.
+   * Escanear la etiqueta de una variante no pasa por aquí: es `lookup`.
+   */
+  @Get("lookup/models/:id")
+  @RequirePermissions("pos:sell")
+  @RequiresModule("variants")
+  modelVariants(
+    @CurrentUser() user: AuthUser,
+    @CurrentUserScope() scope: UserScope,
+    @UuidParam("id") id: string,
+    @Query(new ZodValidationPipe(modelVariantsQuerySchema, "pos.invalid_query"))
+    query: ModelVariantsQuery,
+  ) {
+    return this.lookup.modelVariantsForPos(user, scope, id, query);
   }
 
   /**

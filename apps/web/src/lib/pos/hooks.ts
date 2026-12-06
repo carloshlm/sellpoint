@@ -30,6 +30,8 @@ import {
   listSaleChannels,
   listSales,
   lookup,
+  lookupModelVariants,
+  type ModelVariantsLookup,
   type OpenSessionInput,
   openSession,
   type PosWarehouse,
@@ -212,6 +214,18 @@ export function useLookup(q: string, enabled: boolean, warehouseId?: string) {
     queryFn: () => lookup(termino, warehouseId),
     enabled: enabled && termino.length > 0,
     staleTime: 10_000,
+  });
+}
+
+/**
+ * F10-VARIANT-12 — las variantes de un modelo que la caja puede vender. Bajo
+ * la clave del turno, como la búsqueda: cobrar o cerrar el turno la refresca,
+ * y el almacén va en la clave por la misma razón que allá.
+ */
+export function useModelVariantsLookup(modelId: string, warehouseId?: string) {
+  return useQuery<ModelVariantsLookup, ApiError>({
+    queryKey: [...POS_SESSION_KEY, "lookup-model", modelId, warehouseId ?? null],
+    queryFn: () => lookupModelVariants(modelId, warehouseId),
   });
 }
 

@@ -2557,6 +2557,22 @@ enlaza ahí con «Ver sus variantes en Productos». Abrir una variante y volver 
 filtro. Sin el módulo, el listado no cambia: ni columna, ni filtro, ni «Agregar modelo», y un
 `?model=` en la URL no filtra nada.
 
+### 20.6 La caja elige la talla y el color (`cart-search.tsx`, `variant-picker.tsx`)
+
+Con el módulo encendido y al menos dos letras en la búsqueda de la Venta, los modelos que
+coinciden (hasta 5, `GET /product-models?query=`) aparecen arriba de los productos: el
+nombre, «CALC · Talla × Color» y el botón «Elegir». Elegir abre un `Dialog` con el nombre
+del modelo y «Elige la variante que se lleva el cliente.»: un `fieldset` por valor del
+primer eje («Talla 27») con un botón por valor del segundo, que dice su existencia en la
+sucursal del turno («3 piezas disponibles») y su precio. La existencia sale de
+`GET /pos/lookup/models/:id?warehouseId=` (`pos:sell`), que aplica las mismas reglas que la
+búsqueda de la caja: lo vencido no cuenta, «Vender sin existencias» deja elegir una agotada
+y «Mostrar existencias en el punto de venta» apagado esconde la cantidad. Una variante sin
+existencia dice «Agotada»; una combinación archivada, «—» sin botón. Elegir agrega la
+variante al carrito como cualquier producto y devuelve el foco al campo de búsqueda.
+Escanear la etiqueta de una variante no pasa por el selector. Sin el módulo, la búsqueda no
+cambia ni pide nada de modelos.
+
 ## Apéndice — Documentos Relacionados
 
 - [ARQUITECTURA.md](ARQUITECTURA.md) — Stack, multi-tenancy, seguridad, roadmap

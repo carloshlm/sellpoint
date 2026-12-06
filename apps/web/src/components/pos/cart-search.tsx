@@ -3,9 +3,13 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { BarcodeScanner } from "@/components/pos/barcode-scanner";
 import { type QuoteLoadedHow, QuoteLoadPanel } from "@/components/pos/quote-load-panel";
+import { type PickedModel, VariantPicker } from "@/components/pos/variant-picker";
 import { Button } from "@/components/ui/button";
+import { usePermissions } from "@/lib/auth/permissions";
 import { type LookupItem, type LookupProductItem, lookup, type QuoteForSale } from "@/lib/pos/api";
+import { displayedPrice } from "@/lib/pos/displayed-price";
 import { useLookup } from "@/lib/pos/hooks";
+import { useProductModels, useVariantsEnabled } from "@/lib/product-models/hooks";
 import { useFolioPrefix } from "@/lib/tenant/folio-prefix";
 import { useFittingText } from "@/lib/ui/use-fitting-text";
 import { useDebouncedValue } from "@/lib/use-debounced-value";
@@ -27,6 +31,13 @@ import { useCartStore } from "@/stores/cart.store";
  * F9-RESTO-40 — con una cotización que se cobra «tal cual» en el carrito, el
  * campo y la cámara ceden su lugar a un aviso: no hay dónde escanear ni
  * teclear, y lo único que se puede hacer aquí es soltarla.
+ *
+ * F10-VARIANT-12 — con los modelos con tallas y colores encendidos, lo que se
+ * escribe también busca modelos («Runner» → «Tenis Runner»), arriba de los
+ * productos de siempre. Elegir uno abre su tabla de tallas y colores
+ * (`VariantPicker`), y la variante elegida entra como cualquier producto.
+ * Escanear no cambia: la etiqueta es de la variante, y el lector y la cámara
+ * van por la fila de siempre, sin preguntar por modelos.
  */
 interface CartSearchProps {
   /**
@@ -66,6 +77,9 @@ type Origen = "camara" | "lector";
  * del servidor detrás de las once a medias.
  */
 const ESPERA_BUSQUEDA_MS = 300;
+
+/** Cuántos modelos se ofrecen arriba de los productos: son un atajo, no un catálogo. */
+const MODEL_RESULTS = 5;
 
 export function CartSearch({
   warehouseId,
@@ -115,6 +129,24 @@ export function CartSearch({
   // anterior sigue a la vista, pero nada entra solo al carrito.
   const alDia = busqueda === texto;
   const { data, isFetching } = useLookup(termino, true, warehouseId ?? undefined);
+
+  // F10-VARIANT-12 — los modelos que coinciden. Solo con el módulo encendido
+  // (sin él, `/product-models` contesta 402) y con los dos permisos que usa
+  // la tabla de tallas: leer el modelo y vender. Con dos letras, como la
+  // búsqueda por nombre del API.
+  const { has } = usePermissions();
+  const buscaModelos =
+    useVariantsEnabled() && has("products:read") && has("pos:sell") && termino.trim().length >= 2;
+  const modelos = useProductModels(
+    { query: termino.trim(), pageSize: MODEL_RESULTS },
+    { enabled: buscaModelos },
+  );
+  // Sin lo que escribir, la lista anterior se va: la consulta guarda la
+  // respuesta previa mientras llega la nueva, también al apagarse.
+  const modelosALaVista = buscaModelos
+    ? (modelos.data?.items ?? []).filter((modelo) => modelo.variantCount > 0)
+    : [];
+  const [modeloAbierto, setModeloAbierto] = useState<PickedModel | null>(null);
 
   // F10-MANFIX-16: la ayuda completa no cabe en un celular ni en una tableta
   // con el menú abierto, y un `placeholder` se corta en vez de partirse
@@ -236,6 +268,13 @@ export function CartSearch({
     // El input se vacía para el siguiente artículo: en un mostrador nadie
     // borra a mano entre uno y otro.
     setTexto("");
+  };
+
+  // Al cerrar la tabla de tallas, el foco vuelve al campo: el siguiente
+  // escaneo del lector tiene que caer ahí, no en la página.
+  const cerrarModelo = () => {
+    setModeloAbierto(null);
+    campoRef.current?.focus();
   };
 
   // Un acierto EXACTO no necesita que nadie elija: entra solo. Va en un
@@ -366,9 +405,37 @@ export function CartSearch({
         data.items.length === 0 &&
         alDia &&
         texto.trim() !== "" &&
-        !isFetching && <p className="text-muted-foreground text-sm">{t("pos.cart.noResults")}</p>}
+        !isFetching &&
+        modelosALaVista.length === 0 &&
+        !(buscaModelos && modelos.isFetching) && (
+          <p className="text-muted-foreground text-sm">{t("pos.cart.noResults")}</p>
+        )}
 
       <ul className="flex flex-col gap-1">
+        {modelosALaVista.map((modelo) => (
+          <li key={`model:${modelo.id}`}>
+            <Button
+              variant="outline"
+              className="h-auto w-full justify-between gap-3 whitespace-normal py-2 text-left"
+              aria-label={t("pos.variants.model", {
+                name: modelo.name,
+                code: modelo.code,
+                axes: modelo.axisNames.join(" × "),
+              })}
+              onClick={() =>
+                setModeloAbierto({ id: modelo.id, code: modelo.code, name: modelo.name })
+              }
+            >
+              <span className="flex min-w-0 flex-col">
+                <span className="break-words font-medium">{modelo.name}</span>
+                <span className="break-words text-muted-foreground text-xs">
+                  {modelo.code} · {modelo.axisNames.join(" × ")}
+                </span>
+              </span>
+              <span className="shrink-0 text-primary">{t("pos.variants.choose")}</span>
+            </Button>
+          </li>
+        ))}
         {(data?.items ?? []).map((item) => (
           <li key={`${item.type}:${item.id}`}>
             <Button
@@ -435,6 +502,18 @@ export function CartSearch({
           </li>
         ))}
       </ul>
+
+      {modeloAbierto !== null && (
+        <VariantPicker
+          model={modeloAbierto}
+          {...(warehouseId != null && { warehouseId })}
+          onPick={(item) => {
+            agregarYLimpiar(item);
+            cerrarModelo();
+          }}
+          onClose={cerrarModelo}
+        />
+      )}
     </section>
   );
 }
@@ -473,9 +552,9 @@ function precioDeResultado(
   locale: Parameters<typeof formatMoney>[2],
   t: (key: string) => string,
 ) {
-  const predeterminada = item.presentations.find((p) => p.isDefaultSale);
-  if (predeterminada !== undefined && predeterminada.price === null) {
+  const precio = displayedPrice(item);
+  if (precio === null) {
     return <span className="text-destructive">{t("pos.cart.noPrice")}</span>;
   }
-  return formatMoney(Number(predeterminada?.price ?? 0), currency, locale);
+  return formatMoney(Number(precio), currency, locale);
 }

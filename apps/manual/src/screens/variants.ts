@@ -101,4 +101,20 @@ export const VARIANTS: Screen[] = [
       page.getByRole("table"),
     ],
   },
+  {
+    id: "pos-variant-picker",
+    chapter: CHAPTER,
+    as: "cashier",
+    path: "/pos",
+    // Luis busca las calcetas y abre su selector. NO elige ninguna variante:
+    // la captura solo mira. El nombre del renglón se arma con el código del
+    // modelo, por eso va con una regex.
+    prepare: async (page) => {
+      await page.getByLabel("Buscar", { exact: true }).fill("calcetas");
+      await page.getByRole("button", { name: /\(CALC\)/ }).click();
+      await page.getByRole("dialog", { name: "Calcetas escolares" }).waitFor();
+      await page.waitForLoadState("networkidle");
+    },
+    target: (page) => [page.getByRole("dialog", { name: "Calcetas escolares" })],
+  },
 ];

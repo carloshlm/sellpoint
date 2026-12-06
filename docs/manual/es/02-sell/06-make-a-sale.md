@@ -34,6 +34,8 @@ nombre o un folio COT-…** (si no cabe completo, como en un celular, dice
   en tu sucursal.
 - **Servicios**, como el envío a domicilio o la recarga de garrafón, se buscan
   igual. Solo salen los que se ofrecen en tu sucursal.
+- **Un modelo con tallas y colores**, si tu negocio los usa, se busca por su
+  nombre y en él eliges la talla y el color (capítulo 36).
 - **Una cotización** que el cliente trae impresa se carga con su folio
   (capítulo 9).
 

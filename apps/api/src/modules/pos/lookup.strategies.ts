@@ -39,7 +39,11 @@ import { sellableStock } from "./warehouse-availability";
  * que falla, y el cajero descubriéndolo con el cliente enfrente.
  */
 
-export const LOOKUP_KINDS = ["barcode", "sku", "text", "service", "quote"] as const;
+/**
+ * `model` no es una strategy de la cadena: es la marca de lo que la caja pidió
+ * al abrir un modelo con tallas y colores (`modelVariants`, F10-VARIANT-12).
+ */
+export const LOOKUP_KINDS = ["barcode", "sku", "text", "service", "quote", "model"] as const;
 export type LookupKind = (typeof LOOKUP_KINDS)[number];
 
 /** Una presentación vendible, con su precio y su código. */
@@ -589,6 +593,32 @@ const quoteLookup: LookupStrategy = {
     ];
   },
 };
+
+/**
+ * F10-VARIANT-12 — las variantes de un modelo («Tenis Runner») que la caja
+ * puede vender, para la tabla de tallas y colores del punto de venta.
+ *
+ * No es una strategy de la cadena: el texto no la elige, la pide la pantalla
+ * al abrir el modelo. Pero cada variante es un producto completo, así que sale
+ * por el MISMO `conDisponibilidad` que el buscador: la existencia del almacén
+ * del turno, lo vencido aparte, y sin lo que la caja no vendería (agotado sin
+ * «Vender sin existencias», o sin presentación vendible). La variante que no
+ * llega es la que la pantalla pinta como agotada.
+ *
+ * Las archivadas (una talla que se quitó) son productos inactivos: no salen,
+ * igual que en el buscador. El orden es el de su alta, que es el de la tabla.
+ */
+export async function modelVariants(
+  ctx: Pick<LookupContext, "tx" | "tenantId" | "warehouseId" | "allowNegative">,
+  modelId: string,
+): Promise<LookupProductItem[]> {
+  const productos = await ctx.tx.product.findMany({
+    where: { tenantId: ctx.tenantId, modelId, isActive: true },
+    select: selectProduct({}),
+    orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+  });
+  return conDisponibilidad(ctx, productos, "model");
+}
 
 /**
  * La cadena, EN ORDEN.

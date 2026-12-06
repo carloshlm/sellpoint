@@ -237,7 +237,8 @@ export async function downloadSessionPdf(id: string, folio: string): Promise<voi
 // F4-CART-01 — el buscador
 // ─────────────────────────────────────────────────────────────────────────
 
-export type LookupKind = "barcode" | "sku" | "text" | "service" | "quote";
+/** `model`: la variante se eligió en la tabla de tallas y colores de un modelo (F10-VARIANT-12). */
+export type LookupKind = "barcode" | "sku" | "text" | "service" | "quote" | "model";
 
 /** Una presentación vendible. `factor` y `price` son strings decimales. */
 export interface LookupPresentation {
@@ -350,6 +351,28 @@ export interface LookupResult {
 export async function lookup(q: string, warehouseId?: string): Promise<LookupResult> {
   const { data } = await api.get<LookupResult>("/pos/lookup", {
     params: { q, ...(warehouseId !== undefined && { warehouseId }) },
+  });
+  return data;
+}
+
+/**
+ * F10-VARIANT-12 — las variantes de un modelo que la caja puede vender desde
+ * el almacén resuelto (el del turno, o el que se pide para cotizar). Cada una
+ * es el MISMO producto que da el buscador, listo para el carrito; la que no
+ * llega es la que la caja no vendería (agotada sin «Vender sin existencias»).
+ */
+export interface ModelVariantsLookup {
+  warehouseId: string;
+  items: LookupProductItem[];
+}
+
+/** `GET /pos/lookup/models/:id`. Pide el módulo `variants`: sin él, 402. */
+export async function lookupModelVariants(
+  modelId: string,
+  warehouseId?: string,
+): Promise<ModelVariantsLookup> {
+  const { data } = await api.get<ModelVariantsLookup>(`/pos/lookup/models/${modelId}`, {
+    params: warehouseId !== undefined ? { warehouseId } : {},
   });
   return data;
 }

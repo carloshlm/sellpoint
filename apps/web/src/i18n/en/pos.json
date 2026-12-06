@@ -342,5 +342,16 @@
       "confirm": "Delete",
       "done": "You deleted the channel {{name}}."
     }
+  },
+  "variants": {
+    "model": "{{name}} ({{code}}): choose {{axes}}",
+    "choose": "Choose",
+    "available": "{{quantity}} {{unit}} available",
+    "available_one": "{{quantity}} {{unit}} available",
+    "hint": "Choose the variant your customer is buying.",
+    "soldOut": "Sold out",
+    "missing": "Not for sale",
+    "empty": "This model has no variants for sale.",
+    "loadError": "We couldn't load this model's variants."
   }
 }
