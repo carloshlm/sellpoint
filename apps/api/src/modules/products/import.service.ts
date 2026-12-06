@@ -242,7 +242,7 @@ export class ImportService {
         ? rows
         : [
             [
-              "7501001234567",
+              "7501001234560",
               "PAR-500",
               "Paracetamol 500mg",
               "unit",

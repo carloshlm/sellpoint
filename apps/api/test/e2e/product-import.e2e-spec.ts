@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import type { INestApplication } from "@nestjs/common";
 import type { NestExpressApplication } from "@nestjs/platform-express";
 import { Test, type TestingModule } from "@nestjs/testing";
+import { isValidBarcode } from "@sellpoint/shared";
 import request from "supertest";
 import type { App } from "supertest/types";
 import { AppModule } from "../../src/app.module";
@@ -97,6 +98,13 @@ describe("Importación de productos (F2-IMPORT)", () => {
     expect(template.text).toContain("sku");
     // BOM para que Excel muestre bien los acentos.
     expect(template.text.charCodeAt(0)).toBe(0xfeff);
+    // La fila de ejemplo enseña el formato: su código de barras tiene que
+    // pasar el dígito verificador, o quien la copie choca con un error.
+    const exampleBarcodes = template.text.match(/\b\d{13}\b/g) ?? [];
+    expect(exampleBarcodes.length).toBeGreaterThan(0);
+    for (const code of exampleBarcodes) {
+      expect({ code, valid: isValidBarcode(code) }).toEqual({ code, valid: true });
+    }
   });
 
   it("el dry-run reporta sin escribir NADA", async () => {
