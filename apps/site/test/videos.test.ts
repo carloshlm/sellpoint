@@ -53,16 +53,17 @@ describe("la configuración de videos", () => {
 });
 
 describe("la página de videos", () => {
-  it("existe solo en las versiones que tienen videos — hoy, México en español", () => {
-    expect(VIDEO_ROUTES).toEqual(["es-mx"]);
+  it("existe solo en las versiones que tienen videos — hoy, México en español y Canadá en inglés", () => {
+    expect(VIDEO_ROUTES).toEqual(["es-mx", "en-ca"]);
   });
 
   // Los enlaces que dio Carlos el 2026-12-05: en cada giro, el corto de Diego
   // y después el recorrido. «Resaltado el video del corto de Diego que es el
-  // video más importante para convencer clientes».
+  // video más importante para convencer clientes». El 2026-12-06 cambiaron los
+  // dos del restaurante: el cobro en la mesa con la propina.
   it.each([
     ["grocery", "zCrsQjdnK-A", "E_mo0jL5uHc"],
-    ["restaurant", "mWUMcsJbVVc", "lpJ1chTPHhs"],
+    ["restaurant", "3hdznspA28Q", "EV92Aw4cjyw"],
     ["pharmacy", "wCSLY--n4hI", "QpuePB0Lsts"],
     ["cafe", "Gt1_LzjKTr8", "N-NcJo5yU4w"],
   ])(
@@ -80,6 +81,28 @@ describe("la página de videos", () => {
   it("el selector de México lleva los cuatro giros, en el orden de «Para quién»", () => {
     const options = [...pageOf("es-mx").matchAll(/<input\b[^>]*type="radio"[^>]*value="([^"]+)"/g)];
     expect(options.map((m) => m[1])).toEqual(["grocery", "restaurant", "pharmacy", "cafe"]);
+  });
+
+  // Los enlaces de @SellPointyCanada que dio Carlos el 2026-12-06: el mismo orden,
+  // el corto de Diego con la voz de Erik y el recorrido con la de Danielle.
+  it.each([
+    ["grocery", "igXLKLHgPSI", "VUFyYOCaq0w"],
+    ["restaurant", "msAcKTj8qe0", "tcJLUkpXq3c"],
+    ["cafe", "P90naWlAVj4", "KyB7Y4zCxcw"],
+  ])(
+    "Canadá, %s: el corto de Diego va primero y destacado, y después el recorrido",
+    (trade, story, tour) => {
+      const panel = panelOf(pageOf("en-ca"), trade);
+      expect(youtubeIdsOf(panel)).toEqual([story, tour]);
+      const featured = panel.slice(0, panel.indexOf(tour));
+      expect(featured).toMatch(/class="card featured"/);
+      expect(featured).toContain(getMessages("en-ca").videos.featured);
+    },
+  );
+
+  it("el selector de Canadá lleva tres giros: Canadá no anuncia farmacias (CONTENIDO §7.4)", () => {
+    const options = [...pageOf("en-ca").matchAll(/<input\b[^>]*type="radio"[^>]*value="([^"]+)"/g)];
+    expect(options.map((m) => m[1])).toEqual(["grocery", "restaurant", "cafe"]);
   });
 
   it.each([...VIDEO_ROUTES])(

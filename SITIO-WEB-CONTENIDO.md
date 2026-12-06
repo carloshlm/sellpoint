@@ -252,7 +252,8 @@ Carlos: «que elija el tipo de negocio y entonces le aparezca una miniatura que 
 mande a ver el video en YouTube […] resaltado el video del corto de Diego que es
 el video más importante para convencer clientes». Es una página aparte
 (`/es-mx/videos/`), como las legales; la enlazan el pie y una línea bajo los giros
-de «Para quién». Los textos en inglés y en francés están en
+de «Para quién». Desde el 2026-12-06 también existe en Canadá (`/en-ca/videos/`),
+con los videos en inglés de @SellPointyCanada y sin farmacia (§7.4). Los textos en inglés y en francés están en
 `apps/site/src/i18n/locales/` (clave `videos`); el título y el resumen de cada
 video, en `apps/site/src/config/videos.ts`, porque un video existe en un solo
 idioma.

@@ -14,13 +14,19 @@
 // solo idioma y su texto viaja con él, como `LANGUAGE_NAMES` en `markets.ts`.
 import type { ImageMetadata } from "astro";
 import cafeStory from "../assets/images/videos/cafe-story.png";
+import cafeStoryEn from "../assets/images/videos/cafe-story-en.png";
 import cafeTour from "../assets/images/videos/cafe-tour.png";
+import cafeTourEn from "../assets/images/videos/cafe-tour-en.png";
 import groceryStory from "../assets/images/videos/grocery-story.png";
+import groceryStoryEn from "../assets/images/videos/grocery-story-en.png";
 import groceryTour from "../assets/images/videos/grocery-tour.png";
+import groceryTourEn from "../assets/images/videos/grocery-tour-en.png";
 import pharmacyStory from "../assets/images/videos/pharmacy-story.png";
 import pharmacyTour from "../assets/images/videos/pharmacy-tour.png";
 import restaurantStory from "../assets/images/videos/restaurant-story.png";
+import restaurantStoryEn from "../assets/images/videos/restaurant-story-en.png";
 import restaurantTour from "../assets/images/videos/restaurant-tour.png";
+import restaurantTourEn from "../assets/images/videos/restaurant-tour-en.png";
 import { ROUTES, type Route } from "./markets";
 
 /**
@@ -50,7 +56,7 @@ export interface Video {
   featured?: boolean;
 }
 
-// En cada giro, dos videos de @SellPointyMexico: el corto de Diego —la historia
+// En cada giro, dos videos por canal; en México, de @SellPointyMexico: el corto de Diego —la historia
 // que convence a un dueño, y por eso el destacado (Carlos, 2026-12-05)— y el
 // recorrido paso a paso. Duraciones y miniaturas, las que enseña YouTube.
 export const VIDEOS: readonly Video[] = [
@@ -76,24 +82,24 @@ export const VIDEOS: readonly Video[] = [
     thumbnail: groceryTour,
   },
   {
-    youtubeId: "mWUMcsJbVVc",
+    youtubeId: "3hdznspA28Q",
     trade: "restaurant",
     routes: ["es-mx"],
     title: "Un día en el restaurante de Diego",
     summary:
       "Comandas en papel, platillos sin costo y un día sin saber cuánto ganó. Así cambió su restaurante con SellPointy.",
-    duration: "4:31",
+    duration: "5:08",
     thumbnail: restaurantStory,
     featured: true,
   },
   {
-    youtubeId: "lpJ1chTPHhs",
+    youtubeId: "EV92Aw4cjyw",
     trade: "restaurant",
     routes: ["es-mx"],
     title: "Tu restaurante en 4 pasos",
     summary:
       "Da de alta tus insumos, registra tu compra, arma tus recetas y vende en la mesa: el inventario se descuenta solo.",
-    duration: "4:40",
+    duration: "4:45",
     thumbnail: restaurantTour,
   },
   {
@@ -137,6 +143,73 @@ export const VIDEOS: readonly Video[] = [
       "Da de alta tus insumos, arma la receta del cappuccino y cobra: el café y la leche se descuentan solos, taza por taza.",
     duration: "3:16",
     thumbnail: cafeTour,
+  },
+
+  // Canadá en inglés, de @SellPointyCanada (Carlos, 2026-12-06): el corto de
+  // Diego con la voz de Erik y el recorrido con la de Danielle. Sin farmacia,
+  // porque Canadá no la anuncia (CONTENIDO §7.4).
+  {
+    youtubeId: "igXLKLHgPSI",
+    trade: "grocery",
+    routes: ["en-ca"],
+    title: "A day at Diego's grocery store",
+    summary:
+      "Cases counted by hand, the price of cheese on a calculator and a day without knowing how much he made. Here's how his store changed with SellPointy.",
+    duration: "4:27",
+    thumbnail: groceryStoryEn,
+    featured: true,
+  },
+  {
+    youtubeId: "VUFyYOCaq0w",
+    trade: "grocery",
+    routes: ["en-ca"],
+    title: "Your grocery store in 3 steps",
+    summary:
+      "Sell by weight and by the piece, from adding your products to ringing them up, and your inventory updates itself, gram by gram.",
+    duration: "3:14",
+    thumbnail: groceryTourEn,
+  },
+  {
+    youtubeId: "msAcKTj8qe0",
+    trade: "restaurant",
+    routes: ["en-ca"],
+    title: "A day at Diego's restaurant",
+    summary:
+      "Orders on paper, dishes with no known cost and a day without knowing how much he made. Here's how his restaurant changed with SellPointy.",
+    duration: "5:29",
+    thumbnail: restaurantStoryEn,
+    featured: true,
+  },
+  {
+    youtubeId: "tcJLUkpXq3c",
+    trade: "restaurant",
+    routes: ["en-ca"],
+    title: "Your restaurant in 4 steps",
+    summary:
+      "Add your ingredients, record your purchase, build your recipes and sell at the table: your inventory updates itself.",
+    duration: "4:49",
+    thumbnail: restaurantTourEn,
+  },
+  {
+    youtubeId: "P90naWlAVj4",
+    trade: "cafe",
+    routes: ["en-ca"],
+    title: "A day at Diego's café",
+    summary:
+      "Cashing out by hand, running out of milk in front of a customer and a day without knowing how much he made. Here's how his café changed with SellPointy.",
+    duration: "3:28",
+    thumbnail: cafeStoryEn,
+    featured: true,
+  },
+  {
+    youtubeId: "KyB7Y4zCxcw",
+    trade: "cafe",
+    routes: ["en-ca"],
+    title: "Your café in 4 steps",
+    summary:
+      "Add your supplies, build the cappuccino recipe and ring it up: the coffee and the milk come off your stock on their own, cup by cup.",
+    duration: "3:24",
+    thumbnail: cafeTourEn,
   },
 ];
 

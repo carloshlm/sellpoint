@@ -47,7 +47,7 @@ vez): lo que importa es lo que llega al navegador, no lo que dice el código.
 | A dónde sugiere ir a cada visitante | `src/geo/suggest-market.ts` y su tabla de casos |
 | Si la raíz manda sola a otra versión, y cuándo NO | `decideAutoRoute` en `src/geo/choice.ts` |
 | El idioma con el que se entra a la aplicación | `appUrl()` en `src/config/links.ts` (`?lang=`) |
-| Los videos de YouTube por giro (`/es-mx/videos/`) | `VIDEOS` en `src/config/videos.ts`; la página, `src/pages/[route]/videos.astro` |
+| Los videos de YouTube por giro (`/es-mx/videos/` y `/en-ca/videos/`) | `VIDEOS` en `src/config/videos.ts`; la página, `src/pages/[route]/videos.astro` |
 
 ## Agregar un video
 
