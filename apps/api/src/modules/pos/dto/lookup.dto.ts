@@ -30,6 +30,16 @@ export const lookupQuerySchema = z.object({
    * poder nombrar un almacén no es poder consultarlo.
    */
   warehouseId: idField().optional(),
+  /**
+   * F10-VARIANT-14 — la caja ya ofrece arriba los modelos que coinciden, con
+   * «Elegir»: que la lista no repita sus variantes. Lo manda solo la pantalla
+   * que pinta ese renglón; sin la marca, la búsqueda es la de siempre. Ver
+   * `textSearchLookup`.
+   */
+  groupModels: z
+    .enum(["true", "false"])
+    .transform((value) => value === "true")
+    .optional(),
 });
 
 export type LookupQuery = z.infer<typeof lookupQuerySchema>;

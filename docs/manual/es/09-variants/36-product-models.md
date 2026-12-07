@@ -171,6 +171,15 @@ Presiona la variante y entra al carrito como cualquier producto. La ventana se
 cierra y el campo queda listo para el siguiente. Con la **×** o con Esc se
 cierra sin agregar nada.
 
+Mientras el modelo aparece arriba, la lista de abajo no repite sus tallas y
+colores: los eliges en la ventana, donde se ven en orden y con lo agotado
+marcado. Así un modelo con muchas tallas no tapa a los demás productos que
+encontró tu búsqueda. Si escribes algo que solo tienen las variantes, como un
+color («Azul marino») o el código de una talla («CALC-CHICA»), el modelo no
+aparece arriba y la lista sí las muestra. Arriba caben hasta cinco modelos; si
+tu búsqueda encuentra más, las tallas y colores de los que no caben salen en la
+lista.
+
 Escanear no cambia: cada variante tiene su propia etiqueta, y al escanearla
 entra directo al carrito, sin pasar por el modelo.
 

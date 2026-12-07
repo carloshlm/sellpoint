@@ -2573,6 +2573,14 @@ variante al carrito como cualquier producto y devuelve el foco al campo de búsq
 Escanear la etiqueta de una variante no pasa por el selector. Sin el módulo, la búsqueda no
 cambia ni pide nada de modelos.
 
+Con el renglón del modelo arriba, la lista no repite sus variantes (F10-VARIANT-14): la caja
+pide `GET /pos/lookup?q=…&groupModels=true` y el API deja fuera las variantes de los mismos
+modelos que caben arriba (`POS_MODEL_RESULTS`, la misma regla de `GET /product-models`). Así
+un modelo de muchas tallas no ocupa los 20 lugares de la lista. Lo que solo encuentran las
+variantes («Azul marino», «CALC-CHICA») no encuentra el modelo y sigue en la lista, y el
+modelo que no cabe arriba deja sus variantes abajo. Sin el renglón (sin el módulo o sin
+`products:read`), la caja no manda la marca y la lista es la de siempre.
+
 ## Apéndice — Documentos Relacionados
 
 - [ARQUITECTURA.md](ARQUITECTURA.md) — Stack, multi-tenancy, seguridad, roadmap

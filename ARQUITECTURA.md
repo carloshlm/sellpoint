@@ -527,6 +527,7 @@ Una tienda de ropa, una zapatería o una ferretería vende el mismo artículo en
 - **El motor no cambia**: el libro de movimientos, el kardex, los lotes, las compras, los traspasos, los reportes y la caja siguen trabajando por producto. Un producto sin modelo se comporta igual que antes.
 - **Un solo camino de alta**: crear variantes reusa `ProductsService.createInTransaction`, con las mismas validaciones que un producto suelto. El código vive en `apps/api/src/modules/products/` porque la caja, el listado y la planilla (núcleo) lo usan.
 - Es el módulo `variants` (desde Plus), nace apagado (`tenants.uses_variants`) y se ofrece a los giros con el rasgo `sellsVariants` (`clothing` y `hardware`). Apagarlo no borra nada: las variantes se siguen vendiendo como productos.
+- **En la caja, el modelo va arriba y sus variantes no se repiten** (F10-VARIANT-14): con `groupModels=true`, `GET /pos/lookup` deja fuera de la búsqueda por texto las variantes de los modelos que la caja ofrece arriba. Los calcula con `modelSearchWhere` (`products/product-model-search.ts`), la misma regla de `GET /product-models`, y con el mismo tope (`POS_MODEL_RESULTS`). Así un modelo de 24 variantes no ocupa los 20 lugares de la lista, y una variante nunca queda sin forma de venderse: si su modelo no cabe arriba, sale en la lista.
 - **Descartado**: guardar la existencia por talla dentro de un mismo producto, porque obligaría a rehacer el libro, los lotes, el kardex y los reportes para todos los giros.
 
 ---

@@ -61,6 +61,14 @@ export const VARIANT_VALUE_MAX = 20;
  */
 export const PRODUCT_MODEL_MAX_VARIANTS = 200;
 
+/**
+ * F10-VARIANT-14 — cuántos modelos ofrece la caja arriba de los productos al
+ * buscar: son un atajo, no un catálogo. El API lo usa para saber de qué
+ * modelos esconder las variantes en la lista (`groupModels`): el que no cabe
+ * arriba deja sus variantes abajo, para que nada quede sin forma de venderse.
+ */
+export const POS_MODEL_RESULTS = 5;
+
 /** Lo que separa el nombre del modelo de cada valor: «Tenis Runner · 26 · Negro». */
 const NAME_SEPARATOR = " · ";
 

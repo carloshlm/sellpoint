@@ -1,3 +1,4 @@
+import { POS_MODEL_RESULTS } from "@sellpoint/shared";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -168,6 +169,21 @@ describe("en caja, buscar el modelo y elegir la talla (F10-VARIANT-12)", () => {
     expect(modelVariantsMock).toHaveBeenCalledWith("model-tenis", undefined);
   });
 
+  it("con el renglón del modelo a la vista, la búsqueda pide dejar fuera sus variantes (F10-VARIANT-14)", async () => {
+    const campo = renderBuscador(variantsUser(CAJA));
+
+    await userEvent.type(campo, "Runner");
+
+    expect(
+      await screen.findByRole("button", { name: /^Tenis Runner \(TENRUN\)/ }),
+    ).toBeInTheDocument();
+    expect(lookupMock).toHaveBeenLastCalledWith("Runner", undefined, { groupModels: true });
+    // El API esconde las variantes de los mismos modelos que caben arriba.
+    expect(listModelsMock).toHaveBeenCalledWith(
+      expect.objectContaining({ query: "Runner", pageSize: POS_MODEL_RESULTS }),
+    );
+  });
+
   it("una variante agotada se ve como agotada y no se puede elegir", async () => {
     const campo = renderBuscador(variantsUser(CAJA));
 
@@ -241,6 +257,8 @@ describe("sin el módulo, la búsqueda de la caja sigue igual (F10-VARIANT-12)",
       await screen.findByRole("button", { name: /Tenis Runner · 27 · Negro/ }),
     ).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /TENRUN\)/ })).not.toBeInTheDocument();
+    // Sin el renglón del modelo, sus variantes siguen en la lista: nada se esconde.
+    expect(lookupMock).toHaveBeenLastCalledWith("Runner", undefined, { groupModels: false });
     expect(listModelsMock).not.toHaveBeenCalled();
     expect(getModelMock).not.toHaveBeenCalled();
     expect(modelVariantsMock).not.toHaveBeenCalled();

@@ -127,6 +127,7 @@ export class LookupService {
         q: query.q,
         limit: query.limit,
         allowNegative,
+        groupModels: query.groupModels === true,
         ...options,
       };
 

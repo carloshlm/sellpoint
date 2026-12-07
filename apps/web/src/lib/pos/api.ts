@@ -348,9 +348,22 @@ export interface LookupResult {
   items: LookupItem[];
 }
 
-export async function lookup(q: string, warehouseId?: string): Promise<LookupResult> {
+/**
+ * `groupModels` (F10-VARIANT-14): la caja ya pinta arriba los modelos que
+ * coinciden, con «Elegir», y le pide al API que la lista no repita sus
+ * variantes. Solo lo manda quien pinta ese renglón.
+ */
+export async function lookup(
+  q: string,
+  warehouseId?: string,
+  options: { groupModels?: boolean } = {},
+): Promise<LookupResult> {
   const { data } = await api.get<LookupResult>("/pos/lookup", {
-    params: { q, ...(warehouseId !== undefined && { warehouseId }) },
+    params: {
+      q,
+      ...(warehouseId !== undefined && { warehouseId }),
+      ...(options.groupModels === true && { groupModels: "true" }),
+    },
   });
   return data;
 }

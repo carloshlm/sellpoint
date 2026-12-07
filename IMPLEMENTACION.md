@@ -727,6 +727,10 @@ Son **35 ideas**, ninguna empezada. Prioridad 1 = hacerla primero. Cada video se
   - **Verificar:** desde la raíz, `pnpm typecheck:full`, `pnpm test`, el e2e completo (shared cambió), `pnpm --filter api build`, `pnpm lint` y `pnpm --filter manual test`. Después, la verificación en sandbox.
   - **Depende de:** F10-VARIANT-07, F10-VARIANT-10, F10-VARIANT-11, F10-VARIANT-12 · **Estimación:** 4 h
 
+- [x] **F10-VARIANT-14** — en la caja, el modelo arriba y sin repetir sus variantes en la lista *(2026-12-06, pedido de Carlos al ver el video)*
+  - **Salida:** `GET /pos/lookup?groupModels=true` deja fuera de la búsqueda por texto las variantes de los modelos que la caja ofrece arriba (`modelSearchWhere` y `POS_MODEL_RESULTS`, la misma regla de `GET /product-models`). Lo que solo encuentran las variantes (un color, el código de una talla) y los modelos que no caben arriba siguen en la lista. Capítulo 36, `VISTAS.md` §20.6 y `ARQUITECTURA.md` §3.5.
+  - **Depende de:** F10-VARIANT-12 · **Estimación:** 2 h
+
 **Orden sugerido:** DEF (00) · A (01 → 02) · B (03 → 04, 05, 06, 07) · C (08 → 09 → 10 → 11) · D (12) · E (13). **Total: unas 45 h.**
 
 **Lo mínimo para ofrecerlo:** dar de alta un modelo y ver su existencia por talla, unas 28 h. Son las tareas 00 a 03, 05, 08, 09, la 10 sin el precio en bloque y el cierre (13).

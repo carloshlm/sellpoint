@@ -1,4 +1,10 @@
-import { type Currency, formatMoney, formatQuantity, unitLabelFor } from "@sellpoint/shared";
+import {
+  type Currency,
+  formatMoney,
+  formatQuantity,
+  POS_MODEL_RESULTS,
+  unitLabelFor,
+} from "@sellpoint/shared";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { BarcodeScanner } from "@/components/pos/barcode-scanner";
@@ -78,9 +84,6 @@ type Origen = "camara" | "lector";
  */
 const ESPERA_BUSQUEDA_MS = 300;
 
-/** Cuántos modelos se ofrecen arriba de los productos: son un atajo, no un catálogo. */
-const MODEL_RESULTS = 5;
-
 export function CartSearch({
   warehouseId,
   folio,
@@ -128,19 +131,22 @@ export function CartSearch({
   // La respuesta corresponde a lo que hay en el campo. Mientras no, la lista
   // anterior sigue a la vista, pero nada entra solo al carrito.
   const alDia = busqueda === texto;
-  const { data, isFetching } = useLookup(termino, true, warehouseId ?? undefined);
 
   // F10-VARIANT-12 — los modelos que coinciden. Solo con el módulo encendido
   // (sin él, `/product-models` contesta 402) y con los dos permisos que usa
   // la tabla de tallas: leer el modelo y vender. Con dos letras, como la
-  // búsqueda por nombre del API.
+  // búsqueda por nombre del API. Se ofrecen `POS_MODEL_RESULTS`: son un atajo,
+  // no un catálogo.
   const { has } = usePermissions();
   const buscaModelos =
     useVariantsEnabled() && has("products:read") && has("pos:sell") && termino.trim().length >= 2;
   const modelos = useProductModels(
-    { query: termino.trim(), pageSize: MODEL_RESULTS },
+    { query: termino.trim(), pageSize: POS_MODEL_RESULTS },
     { enabled: buscaModelos },
   );
+  // F10-VARIANT-14 — con el renglón del modelo arriba, la lista no repite sus
+  // variantes: el API deja fuera las de esos mismos modelos (`groupModels`).
+  const { data, isFetching } = useLookup(termino, true, warehouseId ?? undefined, buscaModelos);
   // Sin lo que escribir, la lista anterior se va: la consulta guarda la
   // respuesta previa mientras llega la nueva, también al apagarse.
   const modelosALaVista = buscaModelos

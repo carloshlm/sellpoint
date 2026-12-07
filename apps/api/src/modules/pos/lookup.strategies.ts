@@ -1,6 +1,7 @@
-import { barcodeSearchForms, QUOTE_FOLIO_PREFIXES } from "@sellpoint/shared";
+import { barcodeSearchForms, POS_MODEL_RESULTS, QUOTE_FOLIO_PREFIXES } from "@sellpoint/shared";
 import type { Prisma } from "../../generated/prisma/client";
 import { basePresentationIds } from "../products/base-unit";
+import { MODEL_SEARCH_ORDER, modelSearchWhere } from "../products/product-model-search";
 import { contextoFiscal, impuestoDeItem } from "./tax-resolver";
 import { sellableStock } from "./warehouse-availability";
 
@@ -169,6 +170,11 @@ export interface LookupContext {
    * encuentra: el médico de un consultorio que receta sin vender medicamentos.
    */
   includeUnpriced?: boolean;
+  /**
+   * F10-VARIANT-14 — la caja ya ofrece arriba los modelos que coinciden: la
+   * búsqueda por texto deja fuera sus variantes (`textSearchLookup`).
+   */
+  groupModels?: boolean;
 }
 
 export interface LookupStrategy {
@@ -477,6 +483,7 @@ const textSearchLookup: LookupStrategy = {
   exclusive: false,
   run: async (ctx) => {
     const aguja = ctx.q.trim();
+    const modelosArriba = ctx.groupModels ? await modelosQueLaCajaOfrece(ctx) : [];
     const productos = await ctx.tx.product.findMany({
       where: {
         tenantId: ctx.tenantId,
@@ -488,6 +495,11 @@ const textSearchLookup: LookupStrategy = {
           // F10-PRESCODE: el código interno de la presentación, a medias.
           { presentations: { some: { code: { contains: aguja, mode: "insensitive" } } } },
         ],
+        // En la base, `model_id NOT IN (…)` deja fuera también lo que no tiene
+        // modelo (NULL): por eso el producto sin modelo va aparte.
+        ...(modelosArriba.length > 0 && {
+          AND: [{ OR: [{ modelId: null }, { modelId: { notIn: modelosArriba } }] }],
+        }),
       },
       select: selectProduct(ctx),
       orderBy: { name: "asc" },
@@ -496,6 +508,30 @@ const textSearchLookup: LookupStrategy = {
     return conDisponibilidad(ctx, productos, "text");
   },
 };
+
+/**
+ * F10-VARIANT-14 — los modelos que la caja pinta arriba de la lista, con
+ * «Elegir»: los mismos que da `GET /product-models` con lo que se escribió y
+ * `POS_MODEL_RESULTS` por página. Sus variantes ya no salen en la lista:
+ *
+ * - la tabla de tallas y colores las muestra en su orden, con «Agotada»;
+ * - en la lista ocupaban los lugares de `limit` (un tenis de 6 tallas × 4
+ *   colores son 24) y dejaban fuera a los demás productos.
+ *
+ * El modelo que no cabe arriba deja sus variantes en la lista: sin renglón ni
+ * variantes, no habría forma de venderlo buscándolo por nombre. Lo que solo
+ * encuentra variantes («Negro», «TENRUN-27») no encuentra el modelo y las
+ * sigue trayendo.
+ */
+async function modelosQueLaCajaOfrece(ctx: LookupContext): Promise<string[]> {
+  const modelos = await ctx.tx.productModel.findMany({
+    where: modelSearchWhere(ctx.tenantId, ctx.q),
+    orderBy: MODEL_SEARCH_ORDER,
+    take: POS_MODEL_RESULTS,
+    select: { id: true },
+  });
+  return modelos.map((modelo) => modelo.id);
+}
 
 /**
  * `ServiceLookup` — lo que se cobra sin sacar nada del anaquel.

@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import type { INestApplication } from "@nestjs/common";
 import { Test, type TestingModule } from "@nestjs/testing";
-import type { ProductModelDetail } from "@sellpoint/shared";
+import { POS_MODEL_RESULTS, type ProductModelDetail } from "@sellpoint/shared";
 import request from "supertest";
 import type { App } from "supertest/types";
 import { AppModule } from "../../src/app.module";
@@ -232,5 +232,110 @@ describe("La caja vende por modelo (F10-VARIANT-12)", () => {
 
     const res = await variantesEnCaja(negocio.token, randomUUID()).expect(402);
     expect(res.body).toMatchObject({ code: "billing.module_not_enabled" });
+  });
+
+  /**
+   * F10-VARIANT-14 — buscar el modelo por su nombre deja solo el modelo.
+   *
+   * La caja manda `groupModels=true` cuando pinta arriba el renglón del modelo
+   * con «Elegir». Entonces la búsqueda por texto deja fuera las variantes de
+   * los modelos que ese renglón ofrece: la tabla de tallas las muestra mejor, y
+   * así no se comen los lugares de la lista (`limit`) que les tocan a los demás
+   * productos. Lo que solo encuentra variantes, como un color o el código de
+   * una talla, las sigue trayendo.
+   */
+  describe("buscar el modelo por su nombre deja solo el modelo (F10-VARIANT-14)", () => {
+    const buscar = (token: string, query: Record<string, string>) =>
+      http().get("/pos/lookup").query(query).set("Authorization", bearer(token));
+    const nombres = (res: request.Response) =>
+      (res.body as { items: { name: string }[] }).items.map((item) => item.name);
+
+    it("con groupModels, «Runner» no trae sus variantes; sin la marca, las trae como siempre", async () => {
+      const { tienda, almacen, variante } = await tiendaConTenis("pos-variants-group");
+      await abrirTurno(tienda.token, almacen);
+
+      const agrupada = await buscar(tienda.token, { q: "Runner", groupModels: "true" }).expect(200);
+      expect(nombres(agrupada)).toEqual([]);
+
+      const deSiempre = await buscar(tienda.token, { q: "Runner" }).expect(200);
+      expect(nombres(deSiempre)).toEqual([
+        variante("TENRUN-26-BLANCO").name,
+        variante("TENRUN-27-NEGRO").name,
+      ]);
+    });
+
+    it("lo que solo encuentra variantes las sigue trayendo: un color o el código de una talla", async () => {
+      const { tienda, almacen, variante } = await tiendaConTenis("pos-variants-color");
+      await abrirTurno(tienda.token, almacen);
+
+      const porColor = await buscar(tienda.token, { q: "Negro", groupModels: "true" }).expect(200);
+      expect(nombres(porColor)).toEqual([variante("TENRUN-27-NEGRO").name]);
+
+      const porCodigo = await buscar(tienda.token, {
+        q: "TENRUN-27",
+        groupModels: "true",
+      }).expect(200);
+      expect(nombres(porCodigo)).toEqual([variante("TENRUN-27-NEGRO").name]);
+    });
+
+    it("las variantes que no salen ya no les quitan su lugar a los demás productos", async () => {
+      const { tienda, almacen } = await tiendaConTenis("pos-variants-limit");
+      const urbano = await http()
+        .post("/products")
+        .set("Authorization", bearer(tienda.token))
+        .send({ sku: "TENURB", name: "Tenis Urbano", baseUnit: "unit", price: 799 })
+        .expect(201);
+      await cargarStock(app, tienda.token, almacen, (urbano.body as { id: string }).id, 3);
+      await abrirTurno(tienda.token, almacen);
+
+      // Con tres lugares, las variantes del Runner los ocupan antes de llegar al Urbano.
+      const deSiempre = await buscar(tienda.token, { q: "Tenis", limit: "3" }).expect(200);
+      expect(nombres(deSiempre)).not.toContain("Tenis Urbano");
+
+      const agrupada = await buscar(tienda.token, {
+        q: "Tenis",
+        limit: "3",
+        groupModels: "true",
+      }).expect(200);
+      expect(nombres(agrupada)).toEqual(["Tenis Urbano"]);
+    });
+
+    it("el modelo que ya no cabe arriba deja sus variantes en la lista", async () => {
+      const tienda = await registerTenant(app, "pos-variants-many");
+      await setTenantMarket(prisma, tienda.tenantId, "MX");
+      const almacen = await almacenInicial(prisma, tienda.tenantId);
+      await prisma.withTenantContext(tienda.tenantId, (tx) =>
+        tx.tenant.update({ where: { id: tienda.tenantId }, data: { sellWithoutStock: true } }),
+      );
+      // Uno más de los que la caja ofrece arriba: el último por nombre no cabe.
+      const letras = Array.from({ length: POS_MODEL_RESULTS + 1 }, (_, i) =>
+        String.fromCharCode(65 + i),
+      );
+      for (const letra of letras) {
+        await http()
+          .post("/product-models")
+          .set("Authorization", bearer(tienda.token))
+          .send({
+            code: `GORRA${letra}`,
+            name: `Gorra ${letra}`,
+            axes: [{ name: "Talla", values: ["Única"] }],
+            price: 150,
+          })
+          .expect(201);
+      }
+      await abrirTurno(tienda.token, almacen);
+
+      const res = await buscar(tienda.token, { q: "Gorra", groupModels: "true" }).expect(200);
+
+      expect(nombres(res)).toEqual([`Gorra ${letras.at(-1)} · Única`]);
+    });
+
+    it("una marca que no es true ni false es un 400", async () => {
+      const { tienda, almacen } = await tiendaConTenis("pos-variants-flag");
+      await abrirTurno(tienda.token, almacen);
+
+      const res = await buscar(tienda.token, { q: "Runner", groupModels: "si" }).expect(400);
+      expect(res.body).toMatchObject({ code: "pos.invalid_query" });
+    });
   });
 });

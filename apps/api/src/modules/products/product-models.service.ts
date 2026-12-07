@@ -31,6 +31,7 @@ import { EntitlementsService } from "../billing/entitlements.service";
 import { assertWarehouseInScope } from "../inventory/warehouse-scope.helpers";
 import { codeOwnersIn, firstCodeClash, lockCatalogCodes, takenInSameColumn } from "./catalog-codes";
 import type { CreateProductDto } from "./dto/upsert-product.dto";
+import { MODEL_SEARCH_ORDER, modelSearchWhere } from "./product-model-search";
 import { type LotsPlan, ProductsService } from "./products.service";
 
 type Tx = Prisma.TransactionClient;
@@ -149,25 +150,13 @@ export class ProductModelsService {
   /** `GET /product-models`: por nombre o código, sin archivados salvo que se pidan. */
   async list(user: AuthUser, query: ListProductModelsQuery): Promise<ProductModelPage> {
     return this.prisma.withTenantContext(user.tenantId, async (tx) => {
-      const needle = query.query?.trim();
-      const where: Prisma.ProductModelWhereInput = {
-        tenantId: user.tenantId,
-        ...(query.includeArchived === true ? {} : { archivedAt: null }),
-        ...(needle
-          ? {
-              OR: [
-                { name: { contains: needle, mode: "insensitive" } },
-                { code: { contains: needle, mode: "insensitive" } },
-              ],
-            }
-          : {}),
-      };
+      const where = modelSearchWhere(user.tenantId, query.query, query.includeArchived === true);
 
       const [total, models] = await Promise.all([
         tx.productModel.count({ where }),
         tx.productModel.findMany({
           where,
-          orderBy: [{ name: "asc" }, { id: "asc" }],
+          orderBy: MODEL_SEARCH_ORDER,
           skip: (query.page - 1) * query.pageSize,
           take: query.pageSize,
           include: { _count: { select: { variants: { where: { isActive: true } } } } },

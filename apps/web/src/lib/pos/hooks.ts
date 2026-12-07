@@ -204,14 +204,15 @@ export function useCloseSession(onClosed?: (session: CashboxSession) => void) {
  * stock se mueve — una respuesta de hace un minuto ya puede estar ofreciendo lo
  * último que se vendió.
  */
-export function useLookup(q: string, enabled: boolean, warehouseId?: string) {
+export function useLookup(q: string, enabled: boolean, warehouseId?: string, groupModels = false) {
   const termino = q.trim();
   return useQuery<LookupResult, ApiError>({
     // El almacén entra en la CLAVE: la misma búsqueda contra dos bodegas son
     // dos respuestas distintas, y compartir caché entre ellas ofrecería stock
-    // de una sucursal en la otra.
-    queryKey: [...POS_SESSION_KEY, "lookup", termino, warehouseId ?? null],
-    queryFn: () => lookup(termino, warehouseId),
+    // de una sucursal en la otra. `groupModels` también: con él, la lista
+    // trae menos (F10-VARIANT-14).
+    queryKey: [...POS_SESSION_KEY, "lookup", termino, warehouseId ?? null, groupModels],
+    queryFn: () => lookup(termino, warehouseId, { groupModels }),
     enabled: enabled && termino.length > 0,
     staleTime: 10_000,
   });
