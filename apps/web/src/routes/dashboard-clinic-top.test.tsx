@@ -118,6 +118,7 @@ describe("«Lo más vendido del consultorio» en el Panel (F9-CLINIC-WEB-26)", (
     });
     await screen.findByTestId("dashboard-title");
     expect(screen.queryByTestId("clinic-top")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("clinic-top-skeleton")).not.toBeInTheDocument();
     expect(mocked.getClinicTop).not.toHaveBeenCalled();
   });
 
@@ -125,6 +126,7 @@ describe("«Lo más vendido del consultorio» en el Panel (F9-CLINIC-WEB-26)", (
     await renderPanel(clinicUser(["medical_clinic:attend"]));
     await screen.findByTestId("dashboard-title");
     expect(screen.queryByTestId("clinic-top")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("clinic-top-skeleton")).not.toBeInTheDocument();
     expect(mocked.getClinicTop).not.toHaveBeenCalled();
   });
 
@@ -150,5 +152,59 @@ describe("«Lo más vendido del consultorio» en el Panel (F9-CLINIC-WEB-26)", (
     await renderPanel();
     const aviso = await screen.findByRole("alert");
     expect(aviso).toHaveTextContent("No tienes permiso para ver esto.");
+    // El motivo reemplaza a la silueta: no se queda latiendo junto al error.
+    expect(screen.queryByTestId("clinic-top-skeleton")).not.toBeInTheDocument();
+  });
+});
+
+/** Una respuesta del API que llega cuando la prueba lo decide. */
+function diferida<T>() {
+  let resolver!: (valor: T) => void;
+  const promesa = new Promise<T>((resolve) => {
+    resolver = resolve;
+  });
+  return { promesa, resolver };
+}
+
+describe("«Lo más vendido del consultorio» mientras carga", () => {
+  it("las tres listas muestran su silueta, ocupada y con «Cargando…» para el lector", async () => {
+    mocked.getClinicTop.mockReturnValue(new Promise<ClinicTop>(() => {}));
+    await renderPanel();
+
+    const esqueleto = await screen.findByTestId("clinic-top-skeleton");
+    expect(esqueleto).toHaveAttribute("aria-busy", "true");
+    expect(esqueleto).toHaveClass("grid", "gap-3", "lg:grid-cols-3");
+    expect(within(esqueleto).getByText("Cargando…")).toHaveClass("sr-only");
+    expect(within(esqueleto).queryByRole("status")).not.toBeInTheDocument();
+    for (const recuadro of esqueleto.querySelectorAll('[data-slot="skeleton"]')) {
+      expect(recuadro).toHaveAttribute("aria-hidden", "true");
+    }
+    expect(screen.queryByTestId("clinic-top")).not.toBeInTheDocument();
+  });
+
+  it("al llegar las listas, la silueta deja su lugar a la tarjeta", async () => {
+    const respuesta = diferida<ClinicTop>();
+    mocked.getClinicTop.mockReturnValue(respuesta.promesa);
+    await renderPanel();
+    const esqueleto = await screen.findByTestId("clinic-top-skeleton");
+
+    respuesta.resolver(TOP);
+
+    const tarjeta = await screen.findByTestId("clinic-top");
+    expect(within(tarjeta).getByRole("region", { name: "Medicamentos" })).toHaveTextContent(
+      "Paracetamol 500 mg",
+    );
+    expect(esqueleto).not.toBeInTheDocument();
+  });
+
+  it("al cambiar el período, la silueta vuelve mientras llegan las listas nuevas", async () => {
+    await renderPanel();
+    await screen.findByTestId("clinic-top");
+    mocked.getClinicTop.mockReturnValue(new Promise<ClinicTop>(() => {}));
+
+    await userEvent.setup().click(screen.getByRole("button", { name: "Hoy" }));
+
+    expect(await screen.findByTestId("clinic-top-skeleton")).toHaveAttribute("aria-busy", "true");
+    expect(screen.queryByTestId("clinic-top")).not.toBeInTheDocument();
   });
 });

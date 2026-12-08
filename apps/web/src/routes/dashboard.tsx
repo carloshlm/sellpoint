@@ -9,6 +9,7 @@ import { InventoryWidgets } from "@/components/dashboard/inventory-widgets";
 import { KpiRow } from "@/components/dashboard/kpi-row";
 import { PeriodFilter } from "@/components/dashboard/period-filter";
 import { SellerPanel } from "@/components/dashboard/seller-panel";
+import { PaymentDonutFallback, SalesChartsFallback } from "@/components/dashboard/skeletons";
 import { TopProducts } from "@/components/dashboard/top-products";
 import { ClinicTop } from "@/components/medical-clinic/clinic-top";
 import type { DashboardPeriod } from "@/lib/dashboard/api";
@@ -17,7 +18,9 @@ import type { DashboardPeriod } from "@/lib/dashboard/api";
  * Las DOS piezas que importan recharts entran PEREZOSAS: la librería pesa, y
  * cargarla ansiosa metería sus cientos de módulos en la cadena de imports del
  * routeTree — cada pantalla (y cada test de rutas) la pagaría sin usarla.
- * Con lazy, solo el dashboard la trae, y después del primer pintado.
+ * Con lazy, solo el dashboard la trae, y después del primer pintado. Mientras
+ * baja, el `Suspense` pinta su silueta (que no importa recharts y repite la
+ * guarda de permiso de la tarjeta).
  */
 const SalesCharts = lazy(() =>
   import("@/components/dashboard/sales-charts").then((m) => ({ default: m.SalesCharts })),
@@ -76,7 +79,7 @@ function DashboardContent() {
       <SellerPanel />
       <KpiRow />
       <AlertsBlock />
-      <Suspense fallback={null}>
+      <Suspense fallback={<SalesChartsFallback />}>
         <SalesCharts />
       </Suspense>
       {gobiernaAlgo && <PeriodFilter value={period} onChange={setPeriod} />}
@@ -85,7 +88,7 @@ function DashboardContent() {
       <ClinicTop period={period} />
       <div className="grid gap-3 lg:grid-cols-2">
         <InventoryWidgets />
-        <Suspense fallback={null}>
+        <Suspense fallback={<PaymentDonutFallback />}>
           <PaymentDonut period={period} />
         </Suspense>
       </div>

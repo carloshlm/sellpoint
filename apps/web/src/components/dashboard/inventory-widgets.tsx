@@ -2,6 +2,7 @@ import { formatMoney } from "@sellpoint/shared";
 import { Link } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
+import { InventoryWidgetsSkeleton } from "@/components/dashboard/skeletons";
 import { ScrollableList } from "@/components/ui/scrollable-list";
 import { useAdminTenantScope, useScopedCurrency } from "@/lib/admin/scope";
 import { usePermissions } from "@/lib/auth/permissions";
@@ -24,6 +25,9 @@ import { useAuthStore } from "@/stores/auth.store";
  * F10-PEND-07: en el expediente del backoffice los contadores se leen SIN
  * enlace, como «Control»: `/reports/stock` es el reporte del negocio propio, y
  * el del negocio mirado vive en la pestaña Reportes del expediente.
+ *
+ * Mientras llega, su silueta, con el mosaico del valor solo si el API lo va a
+ * mandar; si la consulta falla, nada.
  */
 function InventoryWidgets() {
   const { t } = useTranslation();
@@ -33,10 +37,13 @@ function InventoryWidgets() {
   const { forcePermission, tenantId } = useAdminTenantScope();
   const enlaza = tenantId === null;
   const puedeVer = forcePermission || has("inventory:read");
-  const { data } = useDashboardInventory(puedeVer);
+  const { data, isError } = useDashboardInventory(puedeVer);
 
-  if (!puedeVer || data === undefined) {
+  if (!puedeVer || (data === undefined && isError)) {
     return null;
+  }
+  if (data === undefined) {
+    return <InventoryWidgetsSkeleton withValue={forcePermission || has("reports:read")} />;
   }
 
   return (

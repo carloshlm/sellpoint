@@ -145,6 +145,12 @@ export const START: Screen[] = [
     as: "owner",
     path: "/dashboard",
     viewport: { width: 1024, height: 720 },
+    // Mientras llegan los datos, el panel pinta siluetas: se espera a los
+    // textos que solo aparecen con ellos, los mosaicos y las gráficas.
+    prepare: async (page) => {
+      await page.getByText("Ventas de hoy", { exact: true }).waitFor();
+      await page.getByText("Ventas: mes actual vs anterior", { exact: true }).waitFor();
+    },
   },
   {
     // Un celular chico: el menú del cajero cabe entero y no sobra media pantalla en blanco.

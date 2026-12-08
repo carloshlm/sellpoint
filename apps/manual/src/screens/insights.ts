@@ -69,7 +69,15 @@ export const INSIGHTS: Screen[] = [
     chapter: DASHBOARD,
     as: "owner",
     path: "/dashboard",
-    prepare: waitForCharts,
+    // La rejilla se busca por el donut, pero el inventario llega por su propia
+    // consulta: sin esperarlo, saldría su silueta.
+    prepare: async (page) => {
+      await page
+        .locator("main")
+        .getByRole("heading", { name: "Inventario", exact: true })
+        .waitFor();
+      await waitForCharts(page);
+    },
     target: (page) => [gridWith(page, "Métodos de pago")],
   },
 

@@ -3,6 +3,7 @@ import { Link } from "@tanstack/react-router";
 import { ChevronRight } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { TopProductsSkeleton } from "@/components/dashboard/skeletons";
 import { ItemKindIcon } from "@/components/reports/item-kind-icon";
 import { ScrollableList } from "@/components/ui/scrollable-list";
 import { useAdminTenantScope, useScopedCurrency } from "@/lib/admin/scope";
@@ -107,6 +108,8 @@ function seMide(unit: string | undefined): boolean {
  * F5-DASH-12 — los dos tops lado a lado: qué se VENDE y qué DEJA. Dos listas
  * a propósito — vender mucho no es ganar mucho, y verlas juntas es donde el
  * dueño descubre a su producto estrella real.
+ *
+ * Mientras llegan, su silueta; si la consulta falla, nada.
  */
 function TopProducts({ period }: { period: DashboardPeriod }) {
   const { t } = useTranslation();
@@ -115,10 +118,13 @@ function TopProducts({ period }: { period: DashboardPeriod }) {
   const locale = useAuthStore((s) => s.user?.locale ?? "es");
   const { forcePermission } = useAdminTenantScope();
   const puedeVer = forcePermission || has("reports:read");
-  const { data } = useDashboardProducts(period, puedeVer);
+  const { data, isError } = useDashboardProducts(period, puedeVer);
 
-  if (!puedeVer || data === undefined) {
+  if (!puedeVer || (data === undefined && isError)) {
     return null;
+  }
+  if (data === undefined) {
+    return <TopProductsSkeleton />;
   }
 
   const dinero = (valor: string) => formatMoney(Number(valor), currency, locale);

@@ -1,6 +1,7 @@
 import { formatMoney } from "@sellpoint/shared";
 import { useId } from "react";
 import { useTranslation } from "react-i18next";
+import { ClinicTopSkeleton } from "@/components/dashboard/skeletons";
 import { useScopedCurrency } from "@/lib/admin/scope";
 import { apiErrorMessage } from "@/lib/api-error-message";
 import { usePermissions } from "@/lib/auth/permissions";
@@ -20,6 +21,9 @@ import { useAuthStore } from "@/stores/auth.store";
  *
  * El API ya agrupa por id de catálogo y descarta las ventas anuladas
  * (F9-CLINIC-30): acá solo se pinta.
+ *
+ * Mientras llegan las listas —también al cambiar el período, que pide otras—,
+ * su silueta; si la consulta falla, el motivo en lugar de la silueta.
  */
 export function ClinicTop({ period }: { period: DashboardPeriod }) {
   const { t } = useTranslation();
@@ -43,7 +47,7 @@ export function ClinicTop({ period }: { period: DashboardPeriod }) {
   }
 
   if (data === undefined) {
-    return null;
+    return <ClinicTopSkeleton />;
   }
 
   const dinero = (valor: string) => formatMoney(Number(valor), currency, locale);

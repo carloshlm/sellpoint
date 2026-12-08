@@ -3,6 +3,7 @@ import { ControlCard } from "@/components/dashboard/control-card";
 import { InventoryWidgets } from "@/components/dashboard/inventory-widgets";
 import { KpiRow } from "@/components/dashboard/kpi-row";
 import { PeriodFilter } from "@/components/dashboard/period-filter";
+import { PaymentDonutFallback, SalesChartsFallback } from "@/components/dashboard/skeletons";
 import { TopProducts } from "@/components/dashboard/top-products";
 import type { DashboardPeriod } from "@/lib/dashboard/api";
 
@@ -25,7 +26,7 @@ export function TenantDashboardTab() {
   return (
     <div className="flex flex-col gap-3" data-testid="tenant-dashboard">
       <KpiRow />
-      <Suspense fallback={null}>
+      <Suspense fallback={<SalesChartsFallback />}>
         <SalesCharts />
       </Suspense>
       <PeriodFilter value={period} onChange={setPeriod} />
@@ -33,7 +34,7 @@ export function TenantDashboardTab() {
       <TopProducts period={period} />
       <div className="grid gap-3 lg:grid-cols-2">
         <InventoryWidgets />
-        <Suspense fallback={null}>
+        <Suspense fallback={<PaymentDonutFallback />}>
           <PaymentDonut period={period} />
         </Suspense>
       </div>

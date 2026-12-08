@@ -1,6 +1,7 @@
 import { formatMoney } from "@sellpoint/shared";
 import { useTranslation } from "react-i18next";
 import { KpiCard } from "@/components/dashboard/kpi-card";
+import { KpiRowSkeleton } from "@/components/dashboard/skeletons";
 import { useAdminTenantScope, useScopedCurrency } from "@/lib/admin/scope";
 import { usePermissions } from "@/lib/auth/permissions";
 import { usePlan } from "@/lib/billing/use-plan";
@@ -11,8 +12,10 @@ import { useAuthStore } from "@/stores/auth.store";
  * F5-DASH-10 — los cuatro números de arriba: hoy, mes (con meta), utilidad y
  * tickets. Se auto-gatea con `reports:read` (patrón ExpiringCard): sin el
  * permiso no hay tarjetas NI petición — los números del negocio no son del
- * mostrador. Mientras carga no pinta esqueletos: la fila aparece completa o
- * no aparece, sin bailes de layout.
+ * mostrador.
+ *
+ * Mientras carga pinta su silueta en la misma rejilla (Carlos, 2026-12-08: el
+ * panel se veía en blanco); si la consulta falla, nada, como antes.
  */
 function KpiRow() {
   const { t } = useTranslation();
@@ -22,14 +25,17 @@ function KpiRow() {
   const locale = useAuthStore((s) => s.user?.locale ?? "es");
   const { forcePermission } = useAdminTenantScope();
   const puedeVer = forcePermission || has("reports:read");
-  const { data } = useDashboardKpis(puedeVer);
+  const { data, isError } = useDashboardKpis(puedeVer);
   // F9-EXP-11: la utilidad NETA solo tiene sentido con el módulo de Gastos;
   // sin él, la tarjeta no existe (no una neta igual a la bruta que confunda).
   const { hasModule } = usePlan();
   const conGastos = hasModule("expenses");
 
-  if (!puedeVer || data === undefined) {
+  if (!puedeVer || (data === undefined && isError)) {
     return null;
+  }
+  if (data === undefined) {
+    return <KpiRowSkeleton withNetProfit={conGastos} />;
   }
 
   const dinero = (valor: string) => formatMoney(Number(valor), currency, locale);

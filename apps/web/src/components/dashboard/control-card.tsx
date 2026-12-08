@@ -2,6 +2,7 @@ import { formatMoney } from "@sellpoint/shared";
 import { Link } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
+import { ControlCardSkeleton } from "@/components/dashboard/skeletons";
 import type { SalesFiltersInitial } from "@/components/reports/sales-filters";
 import type { ShiftsFiltersInitial } from "@/components/reports/shifts-report";
 import { useAdminTenantScope, useScopedCurrency } from "@/lib/admin/scope";
@@ -75,6 +76,9 @@ function Contador({ etiqueta, importe, tono, activo, detalles, enlace }: Contado
  * Gate: `reports:read` en `enabled` (sin él, el dato ni se pide). Desde el
  * expediente del backoffice carga por el espejo y no enlaza: los reportes del
  * negocio mirado viven en otra pestaña, y `/reports/...` abriría los propios.
+ *
+ * Mientras llega, su silueta; si la consulta falla (un API anterior sin el
+ * endpoint), nada.
  */
 function ControlCard({ period }: { period: DashboardPeriod }) {
   const { t } = useTranslation();
@@ -83,10 +87,13 @@ function ControlCard({ period }: { period: DashboardPeriod }) {
   const locale = useAuthStore((s) => s.user?.locale ?? "es");
   const { forcePermission, tenantId } = useAdminTenantScope();
   const puedeVer = forcePermission || has("reports:read");
-  const { data } = useDashboardControl(period, puedeVer);
+  const { data, isError } = useDashboardControl(period, puedeVer);
 
-  if (!puedeVer || data === undefined) {
+  if (!puedeVer || (data === undefined && isError)) {
     return null;
+  }
+  if (data === undefined) {
+    return <ControlCardSkeleton />;
   }
 
   const dinero = (valor: string) => formatMoney(Number(valor), currency, locale);

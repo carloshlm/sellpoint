@@ -2,6 +2,7 @@ import { formatMoney, localeToBcp47 } from "@sellpoint/shared";
 import { useTranslation } from "react-i18next";
 import { ChartBars } from "@/components/dashboard/chart-bars";
 import { ChartLine } from "@/components/dashboard/chart-line";
+import { SalesChartsSkeleton } from "@/components/dashboard/skeletons";
 import { useAdminTenantScope, useScopedCurrency } from "@/lib/admin/scope";
 import { usePermissions } from "@/lib/auth/permissions";
 import { useDashboardSeries } from "@/lib/dashboard/hooks";
@@ -12,7 +13,9 @@ import { useAuthStore } from "@/stores/auth.store";
  * tendencia de un vistazo, con el mes pasado atenuado como referencia) y las
  * ventas de HOY por hora (la hora pico salta sola), con el mismo día de las
  * últimas cuatro semanas como línea de fondo (F10-KPI-04). Mismo gate que la
- * fila de KPIs: sin `reports:read` no hay gráfica ni petición.
+ * fila de KPIs: sin `reports:read` no hay gráfica ni petición. Mientras
+ * llega la serie, su silueta (la misma del respaldo de su `Suspense`); si la
+ * consulta falla, nada.
  */
 function SalesCharts() {
   const { t } = useTranslation();
@@ -21,10 +24,13 @@ function SalesCharts() {
   const locale = useAuthStore((s) => s.user?.locale ?? "es");
   const { forcePermission } = useAdminTenantScope();
   const puedeVer = forcePermission || has("reports:read");
-  const { data } = useDashboardSeries(puedeVer);
+  const { data, isError } = useDashboardSeries(puedeVer);
 
-  if (!puedeVer || data === undefined) {
+  if (!puedeVer || (data === undefined && isError)) {
     return null;
+  }
+  if (data === undefined) {
+    return <SalesChartsSkeleton />;
   }
 
   // Los dos ejes hablan de DINERO y sin símbolo no se nota (Carlos,
