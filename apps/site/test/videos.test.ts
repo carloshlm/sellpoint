@@ -60,11 +60,14 @@ describe("la página de videos", () => {
   // Los enlaces que dio Carlos el 2026-12-05: en cada giro, el corto de Diego
   // y después el recorrido. «Resaltado el video del corto de Diego que es el
   // video más importante para convencer clientes». El 2026-12-06 cambiaron los
-  // dos del restaurante: el cobro en la mesa con la propina.
+  // dos del restaurante: el cobro en la mesa con la propina. El 2026-12-08 llegó
+  // la tienda de ropa: «ya subí los videos puedes agregar el negocio de tienda
+  // de ropa en la página de sellpointy.com en México».
   it.each([
     ["grocery", "zCrsQjdnK-A", "E_mo0jL5uHc"],
     ["restaurant", "3hdznspA28Q", "EV92Aw4cjyw"],
     ["pharmacy", "wCSLY--n4hI", "QpuePB0Lsts"],
+    ["clothing", "CXckuGlvkEI", "XD3esZyaQ-Y"],
     ["cafe", "Gt1_LzjKTr8", "N-NcJo5yU4w"],
   ])(
     "%s: el corto de Diego va primero y destacado, y después el recorrido",
@@ -78,9 +81,17 @@ describe("la página de videos", () => {
     },
   );
 
-  it("el selector de México lleva los cuatro giros, en el orden de «Para quién»", () => {
+  // La tienda de ropa va donde «Para quién» pone las boutiques: entre las
+  // farmacias y las cafeterías.
+  it("el selector de México lleva los cinco giros, en el orden de «Para quién»", () => {
     const options = [...pageOf("es-mx").matchAll(/<input\b[^>]*type="radio"[^>]*value="([^"]+)"/g)];
-    expect(options.map((m) => m[1])).toEqual(["grocery", "restaurant", "pharmacy", "cafe"]);
+    expect(options.map((m) => m[1])).toEqual([
+      "grocery",
+      "restaurant",
+      "pharmacy",
+      "clothing",
+      "cafe",
+    ]);
   });
 
   // Los enlaces de @SellPointyCanada que dio Carlos el 2026-12-06: el mismo orden,

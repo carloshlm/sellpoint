@@ -57,6 +57,7 @@
    - [Módulo F10-CHANNEL — Canal de venta: mostrador, para llevar o aplicación (atomizado el 2026-11-27, hecho el 2026-11-28)](#módulo-f10-channel--canal-de-venta-mostrador-para-llevar-o-aplicación-atomizado-el-2026-11-27-hecho-el-2026-11-28)
    - [Módulo F9-RESTO — Restaurante: mesas, cuentas abiertas y cuentas separadas (atomizado el 2026-11-27)](#módulo-f9-resto--restaurante-mesas-cuentas-abiertas-y-cuentas-separadas-atomizado-el-2026-11-27)
    - [Módulo F10-BIZTYPE — El tipo de negocio, en el asistente inicial y en Mi perfil (atomizado el 2026-11-27, hecho el 2026-11-28)](#módulo-f10-biztype--el-tipo-de-negocio-en-el-asistente-inicial-y-en-mi-perfil-atomizado-el-2026-11-27-hecho-el-2026-11-28)
+   - [Módulo F10-VARIANT — Modelos con tallas y colores para tiendas de ropa (hecho el 2026-12-06, versión 1.9.0)](#módulo-f10-variant--modelos-con-tallas-y-colores-para-tiendas-de-ropa-hecho-el-2026-12-06-versión-190)
    - [Orden de ejecución entre los cuatro módulos](#orden-de-ejecución-entre-los-cuatro-módulos)
    - [Orden de ejecución sugerido](#orden-de-ejecución-sugerido)
 
@@ -7242,6 +7243,186 @@ Cada tarea produce un apartado de `SITIO-WEB-CONTENIDO.md`. Nada de esto se prog
 **Riesgos con nombre:** quien elija «Otro» por prisa queda sin los ofrecimientos de su giro: por eso el tipo se puede cambiar en Mi perfil · la lista crece con cada cliente que no se encuentra: cada tipo nuevo debe justificar un rasgo o un dato, no agregarse por completar.
 
 **Pospuestos con nombre:** pedirles el tipo a los negocios que ya existen, con un aviso · que el tipo preseleccione la plantilla de campos (§9.0, F9-LAYOUT-UI) · que el formulario del sitio use esta misma lista en lugar de texto libre · sugerencias por tipo (canales de venta, catálogo de arranque) · más rasgos, por ejemplo «vende por peso» o «maneja caducidades» · «Consultorio» y «Taller» como tipos, cuando sus módulos se vendan solos.
+
+### Módulo F10-VARIANT — Modelos con tallas y colores para tiendas de ropa (hecho el 2026-12-06, versión 1.9.0)
+
+> Carlos (2026-12-06): «el sistema Sellpointy está adaptado para una tienda de Ropa, donde puedan agregar por ejemplo un modelo de pantalon o tennis por tallas?» · «aún no pero quiero ofrecerlo a tiendas de ropa» · «Sólo anota las tareas en @IMPLEMENTACION.md para tienda de ropa».
+>
+> **Estado:** en construcción desde el 2026-12-06, en la rama `feat/f10-variant`. Carlos: «quiero empezar con lo de tienda de ropa». Ninguna tienda lo está esperando; Carlos quiere tenerlo listo para ofrecérselo a tiendas de ropa y calzado.
+>
+> **Lo que ya existe (verificado en el código el 2026-12-06):** no hay variantes, porque el esquema de productos (`model Product` en `schema.prisma`) no tiene modelo ni talla. Hoy cada talla es su propio producto, con su SKU, su código de barras, su precio y su existencia. Desde Plus, la talla puede guardarse como campo propio con un subcatálogo «Tallas»; el capítulo 21 del manual ya pone ese ejemplo. Las presentaciones son empaques, no tallas. El tipo de negocio `clothing` («Ropa y calzado») ya existe (F10-BIZTYPE). El mecanismo de un módulo de plan que nace apagado y se ofrece por un rasgo del tipo de negocio ya funciona en producción con las mesas (F9-RESTO-32 y F9-RESTO-33).
+>
+> **Lo que una tienda de ropa extraña hoy:**
+> - dar de alta un modelo y que se generen sus tallas y colores de una vez;
+> - ver la existencia del modelo por talla;
+> - cambiar el precio del modelo una sola vez;
+> - en caja, buscar el modelo y elegir la talla.
+>
+> **La ley de genericidad manda.** El motor no sabe de ropa: el módulo es genérico, «modelos con variantes», y le sirve igual a una zapatería, a una ferretería (medidas) o a una papelería (colores). A la tienda de ropa se le OFRECE por un rasgo nuevo del tipo de negocio, `sellsVariants`, y el código nunca pregunta «¿es ropa?» (barrera de F10-BIZTYPE-07).
+>
+> **Decisión de diseño:** cada variante es un producto completo y el modelo solo las agrupa. Es la recomendación, y se confirma en F10-VARIANT-00. Así lo hace Shopify: cada variante tiene su SKU y su inventario.
+>
+> **Invariantes:**
+> 1. El libro de movimientos, el kardex, los lotes, las compras, los traspasos, los reportes y la caja siguen trabajando por producto, sin cambios.
+> 2. Un producto sin modelo se comporta igual que hoy.
+> 3. Todo es aditivo: una tabla nueva y columnas opcionales, sin backfill.
+> 4. Apagar el módulo no borra nada: las variantes se siguen vendiendo como productos.
+> 5. Crear variantes reusa la MISMA función que crea un producto, con sus mismas validaciones (SKU único, códigos en MAYÚSCULAS, reglas del código de barras). No hay un segundo camino para dar de alta un producto.
+>
+> **Descartado, con su razón:** guardar la existencia por talla dentro de un mismo producto. Obligaría a rehacer el libro de movimientos, los lotes, el kardex, las compras, los traspasos, la planilla y los reportes, y afectaría a todos los giros.
+>
+> **Regla:** cada tarea de pantalla corrige su capítulo del manual en el MISMO commit (skill sellpoint-manual), y sus textos se enseñan a Carlos en captura, en español y en inglés, antes del commit.
+
+#### Bloque DEF — Lo que decide Carlos antes de programar
+
+- [x] **F10-VARIANT-00** — Tres decisiones, cada una con su recomendación *(2026-12-06 — Carlos decidió: **Plus** («Plus», la recomendación era Pro), **hasta dos ejes con el nombre que elija la tienda** («hasta dos») y **encendido como las mesas** («como las mesas»))*
+  - **Plan mínimo.** Se recomienda **Pro**: Basic no lleva control de inventario, y la existencia por talla es la razón del módulo. Hoy los campos propios son de Plus.
+  - **Ejes.** Se recomiendan **hasta dos ejes por modelo, con el nombre que elija la tienda**, con «Talla» y «Color» como sugerencia. Así caben «Largo» en los pantalones o «Medida» en una ferretería.
+  - **Encendido.** Se recomienda hacerlo **como las mesas**: un módulo de plan que nace apagado y se enciende en Mi perfil («Usar modelos con tallas y colores»). En el asistente, la casilla aparece solo cuando el tipo de negocio tiene el rasgo `sellsVariants`.
+  - **Salida:** las tres respuestas, anotadas aquí y en la bitácora (§13).
+  - **Depende de:** — · **Estimación:** —
+
+#### Bloque 0 — El contrato y las tablas
+
+- [x] **F10-VARIANT-01** — El contrato en shared *(2026-12-06, 9ea688fb)*
+  - **Salida:**
+    - `packages/shared/src/business-types.ts`: el rasgo `sellsVariants`, que tienen `clothing` (ropa y calzado) y `hardware` (ferretería). *(2026-12-06: Carlos sumó la ferretería — «tienda de ropa, zapatería, ferretería».)*
+    - `plan-modules.ts`: el módulo `variants`, con su plan mínimo: **Plus** (F10-VARIANT-00).
+    - Un archivo nuevo con los esquemas del modelo y sus ejes, y con `variantMatrix(ejes)`: la lista de combinaciones, cada una con su nombre («Tenis Runner · 26 · Negro») y su SKU (`<código del modelo>-<valor>-<valor>`, en MAYÚSCULAS y sin espacios).
+  - **Verificar:** pruebas de que:
+    - 3 tallas × 2 colores dan 6 combinaciones, sin repetir;
+    - un solo eje funciona;
+    - un valor repetido o vacío se rechaza;
+    - el SKU sale en MAYÚSCULAS;
+    - `clothing` tiene el rasgo y `pharmacy` no.
+
+    La barrera de F10-BIZTYPE-07 sigue en verde.
+  - **Depende de:** F10-VARIANT-00 · **Estimación:** 2 h
+
+- [x] **F10-VARIANT-02** — Las tablas *(2026-12-06, a96ec6fe)*
+  - **Salida:** una migración aditiva, sin backfill:
+    - `product_models`: el negocio, un código único por negocio, el nombre, los nombres de hasta dos ejes y el archivado. Con RLS, como las demás tablas del catálogo.
+    - En `products`: `model_id` (opcional) y los valores de la variante en cada eje, con un único por modelo y combinación.
+    - En `tenants`: `uses_variants`, apagado.
+  - **Verificar:**
+    - Un spec comprueba que un negocio no ve los modelos de otro (RLS).
+    - Dos variantes con la misma combinación en un modelo dan error.
+    - Un producto sin modelo se guarda y se lee igual que hoy.
+    - `prisma migrate diff` contra una base sombra no muestra diferencias.
+    - Si el bloque del negocio crece, los cuatro literales `toEqual` del `TenantBlock` se corrigen ANTES de las compuertas.
+  - **Depende de:** F10-VARIANT-01 · **Estimación:** 2.5 h
+
+#### Bloque 1 — El API
+
+- [x] **F10-VARIANT-03** — Crear un modelo con todas sus variantes *(2026-12-06, 8cb18700)*
+  - **Salida:** `POST /product-models` recibe el nombre, el código, los ejes con sus valores, el precio, el costo, los impuestos y lo demás que comparten las variantes. En una sola transacción crea el modelo y un producto por combinación, llamando a la MISMA función que crea un producto (`products.service.ts`). Pide el módulo encendido (402 si el plan no lo incluye, como las mesas) y el permiso de alta de productos.
+  - **Verificar:** un spec y un e2e comprueban que:
+    - 3 × 2 crea 6 productos, con sus SKU;
+    - si una variante choca con un SKU existente, no se crea nada (409, todo o nada);
+    - sin el módulo responde 402, y sin permiso, 403;
+    - cada variante aparece en el catálogo y en la caja como cualquier producto.
+  - **Depende de:** F10-VARIANT-02 · **Estimación:** 5 h
+
+- [x] **F10-VARIANT-04** — Agregar o quitar una talla o un color *(2026-12-06, 8cb18700)*
+  - **Salida:** agregar un valor a un eje crea las variantes que faltan. Quitarlo archiva las variantes sin existencia; si alguna tiene existencia, responde 409 y dice cuál.
+  - **Verificar:** un spec comprueba que:
+    - agregar la talla 28 a un modelo de tallas 26 y 27 en 2 colores crea 2 productos;
+    - quitar un color con existencia responde 409 con el SKU;
+    - un valor ya archivado se vuelve a agregar sin duplicar.
+  - **Depende de:** F10-VARIANT-03 · **Estimación:** 3 h
+
+- [x] **F10-VARIANT-05** — La existencia del modelo por variante *(2026-12-06, 8cb18700)*
+  - **Salida:** `GET /product-models/:id/stock?warehouseId=` devuelve la tabla talla × color con la existencia de cada variante, tomada de la que ya lleva cada producto. Solo lee: no escribe ni recalcula nada. Respeta el alcance por sucursal del usuario.
+  - **Verificar:** un spec con una entrada y una venta comprueba que:
+    - la celda cambia;
+    - una variante sin movimientos sale en 0;
+    - un Encargado de Norte no ve Centro.
+  - **Depende de:** F10-VARIANT-03 · **Estimación:** 2.5 h
+
+- [x] **F10-VARIANT-06** — Precio y costo del modelo en bloque *(2026-12-06, 8cb18700)*
+  - **Salida:** `PATCH /product-models/:id/prices` pone el mismo precio o costo a todas las variantes o solo a las elegidas (por ejemplo, las tallas grandes, más caras). Va por el MISMO camino con que hoy cambia el precio de un producto, con sus validaciones y su rastro.
+  - **Verificar:** un spec comprueba que cambia las 6 o solo las 2 elegidas, y que un precio con más de dos decimales responde 400, como hoy.
+  - **Depende de:** F10-VARIANT-03 · **Estimación:** 2.5 h
+
+- [x] **F10-VARIANT-07** — La planilla de Excel con modelo, talla y color *(2026-12-06, f7148e74)*
+  - **Salida:** con el módulo encendido, la plantilla de productos (`import.service.ts`) trae las columnas del modelo y sus valores. Al importar, los renglones del mismo modelo se agrupan en él, y un renglón sin modelo se importa igual que hoy.
+  - **Verificar:** un spec comprueba que:
+    - una planilla con 2 modelos de 4 tallas crea 2 modelos y 8 productos;
+    - un renglón con una combinación repetida queda con su error, como los demás errores de renglón;
+    - sin el módulo, la planilla no cambia.
+  - **Depende de:** F10-VARIANT-03 · **Estimación:** 4 h
+
+#### Bloque 2 — El web
+
+- [x] **F10-VARIANT-08** — El interruptor en Mi perfil y la casilla del asistente *(2026-12-06, 487da447)*
+  - **Salida:** sigue el molde de F9-RESTO-32 y F9-RESTO-33.
+    - En Mi perfil, «Usar modelos con tallas y colores» se ve si `businessTypeHasTrait(tenant.businessType, "sellsVariants")` o si el módulo ya está encendido.
+    - En el paso 1 del asistente, la casilla aparece cuando el tipo tiene el rasgo y el plan incluye el módulo.
+    - Cambiar el tipo no apaga ni borra nada.
+
+    Manual: el capítulo del asistente y el 12.
+  - **Verificar:** pruebas de que «Ropa y calzado» ve la casilla y «Farmacia» no, y de que una farmacia con el módulo ya encendido sigue viendo el interruptor. **Mutante:** mostrarlo a todo negocio del plan.
+  - **Depende de:** F10-VARIANT-02 · **Estimación:** 3 h
+
+- [x] **F10-VARIANT-09** — Dar de alta un modelo *(2026-12-06, 0195f5e1)*
+  - **Salida:** en Productos, «Agregar modelo» (skill sellpoint-forms) pide el nombre, el código, los ejes con sus valores como etiquetas y lo que comparten las variantes (precio, costo, impuestos). Antes de guardar, una vista previa muestra las variantes con su nombre y su SKU. Manual: un capítulo nuevo, «Modelos con tallas y colores».
+  - **Verificar:** pruebas del formulario de que 3 tallas × 2 colores muestran 6 renglones, un valor repetido se marca y el 409 de un SKU existente dice cuál. Revisión en el navegador a 390 px y capturas a Carlos, en español y en inglés.
+  - **Depende de:** F10-VARIANT-03, F10-VARIANT-08 · **Estimación:** 5 h
+
+- [x] **F10-VARIANT-10** — La ficha del modelo: existencia por talla y precio en bloque *(2026-12-06, 0195f5e1)*
+  - **Salida:** la tabla talla × color por sucursal (skill sellpoint-tables), con cada celda enlazada a su variante. Desde la ficha se agrega o se quita una talla (F10-VARIANT-04) y se cambia el precio en bloque (F10-VARIANT-06).
+  - **Verificar:** pruebas de que la tabla pinta lo que manda el API, una celda en 0 se distingue y el 409 al quitar una talla con existencia se ve con su SKU. Capturas a Carlos.
+  - **Depende de:** F10-VARIANT-05, F10-VARIANT-06, F10-VARIANT-09 · **Estimación:** 4 h
+
+- [x] **F10-VARIANT-11** — El listado de productos sabe de modelos *(2026-12-06, 0195f5e1)*
+  - **Salida:** en `routes/catalog.products.tsx`, cada variante muestra su modelo y el listado se filtra por modelo. Sin el módulo, el listado no cambia.
+  - **Verificar:** pruebas de que el filtro por modelo deja sus 6 variantes y de que, sin el módulo, no hay filtro ni columna.
+  - **Depende de:** F10-VARIANT-09 · **Estimación:** 2 h
+
+- [x] **F10-VARIANT-12** — En caja, buscar el modelo y elegir la talla *(2026-12-06, 6ae0a740)*
+  - **Salida:** en `components/pos/cart-search.tsx`, buscar por el nombre del modelo permite elegir la talla y el color, con la existencia de cada uno, y agrega al carrito la variante elegida. Escanear sigue igual: la etiqueta es de la variante.
+  - **Verificar:** pruebas de que:
+    - buscar «Runner» y elegir 27 · Negro agrega ese producto;
+    - una variante agotada se ve como agotada;
+    - escanear el código de una variante la agrega directo.
+
+    QA en el navegador con el lector. Manual: el capítulo de la venta.
+  - **Depende de:** F10-VARIANT-05 · **Estimación:** 5 h
+
+#### Bloque 3 — El cierre
+
+- [x] **F10-VARIANT-13** — e2e, QA en el navegador, documentos vivos y compuertas *(2026-12-06: e2e de punta a punta, QA en el navegador, documentos y compuertas en verde; verificador independiente con un bloqueador, arreglado en 078179ec)*
+  - **Salida:**
+    - Un e2e de punta a punta: crear un modelo, darle entrada, venderlo por talla y ver la existencia.
+    - QA con una tienda de ropa en la demo.
+    - `ARQUITECTURA.md` (el modelo agrupa productos y el motor no cambia), `VISTAS.md` e `IMPLEMENTACION.md` al día.
+    - `topic_key: sellpoint/f10-variant` en engram.
+  - **Verificar:** desde la raíz, `pnpm typecheck:full`, `pnpm test`, el e2e completo (shared cambió), `pnpm --filter api build`, `pnpm lint` y `pnpm --filter manual test`. Después, la verificación en sandbox.
+  - **Depende de:** F10-VARIANT-07, F10-VARIANT-10, F10-VARIANT-11, F10-VARIANT-12 · **Estimación:** 4 h
+
+- [x] **F10-VARIANT-14** — en la caja, el modelo arriba y sin repetir sus variantes en la lista *(2026-12-06, pedido de Carlos al ver el video)*
+  - **Salida:** `GET /pos/lookup?groupModels=true` deja fuera de la búsqueda por texto las variantes de los modelos que la caja ofrece arriba (`modelSearchWhere` y `POS_MODEL_RESULTS`, la misma regla de `GET /product-models`). Lo que solo encuentran las variantes (un color, el código de una talla) y los modelos que no caben arriba siguen en la lista. Capítulo 36, `VISTAS.md` §20.6 y `ARQUITECTURA.md` §3.5.
+  - **Depende de:** F10-VARIANT-12 · **Estimación:** 2 h
+
+**Orden sugerido:** DEF (00) · A (01 → 02) · B (03 → 04, 05, 06, 07) · C (08 → 09 → 10 → 11) · D (12) · E (13). **Total: unas 45 h.**
+
+**Lo mínimo para ofrecerlo:** dar de alta un modelo y ver su existencia por talla, unas 28 h. Son las tareas 00 a 03, 05, 08, 09, la 10 sin el precio en bloque y el cierre (13).
+
+**Riesgos con nombre:**
+1. **Un segundo camino para crear productos.** Si F10-VARIANT-03 no reusa la función de alta, las variantes se saltan validaciones que los productos sí tienen; por eso es un invariante.
+2. **Cientos de productos sin querer.** 10 tallas × 8 colores son 80 productos: la vista previa los cuenta antes de guardar.
+3. **Un SKU que ya existe.** Todo o nada, y el 409 dice cuál.
+4. **El modelo tratado como producto.** El modelo nunca se vende ni lleva existencia propia; si alguien lo pide, es otra decisión.
+
+**Pospuestos con nombre:**
+- más de dos ejes;
+- una foto por color;
+- etiquetas impresas por variante;
+- ventas por modelo y por talla en Reportes;
+- compras y traspasos capturados por modelo (la tabla talla × color en la orden de compra);
+- ~~la página del giro de ropa en el sitio y su video, cuando el módulo esté en producción~~ *(hecho el 2026-12-08: «Tienda de ropa» en `/es-mx/videos/`, con el corto de Diego y el recorrido)*.
+
+**En producción (2026-12-08):** versión 1.9.0 (b70b3615), a pedido de Carlos («sí, pásalo a producción»).
 
 ### Orden de ejecución entre los cuatro módulos
 

@@ -17,6 +17,8 @@ import cafeStory from "../assets/images/videos/cafe-story.png";
 import cafeStoryEn from "../assets/images/videos/cafe-story-en.png";
 import cafeTour from "../assets/images/videos/cafe-tour.png";
 import cafeTourEn from "../assets/images/videos/cafe-tour-en.png";
+import clothingStory from "../assets/images/videos/clothing-story.png";
+import clothingTour from "../assets/images/videos/clothing-tour.png";
 import groceryStory from "../assets/images/videos/grocery-story.png";
 import groceryStoryEn from "../assets/images/videos/grocery-story-en.png";
 import groceryTour from "../assets/images/videos/grocery-tour.png";
@@ -32,9 +34,10 @@ import { ROUTES, type Route } from "./markets";
 /**
  * Los giros que pueden tener videos, en el orden del selector —el mismo de las
  * píldoras de «Para quién»—. La clave es también el ancla que se comparte:
- * `/es-mx/videos/#restaurant`.
+ * `/es-mx/videos/#restaurant`. La tienda de ropa (2026-12-08) va donde «Para
+ * quién» pone las boutiques: entre las farmacias y las cafeterías.
  */
-export const VIDEO_TRADES = ["grocery", "restaurant", "pharmacy", "cafe"] as const;
+export const VIDEO_TRADES = ["grocery", "restaurant", "pharmacy", "clothing", "cafe"] as const;
 export type VideoTrade = (typeof VIDEO_TRADES)[number];
 
 export interface Video {
@@ -122,6 +125,30 @@ export const VIDEOS: readonly Video[] = [
       "Da de alta tus medicamentos, registra la mercancía con su lote y su caducidad, y vende: primero sale el lote que caduca antes.",
     duration: "1:38",
     thumbnail: pharmacyTour,
+  },
+  // La tienda de ropa (Carlos, 2026-12-08): el corto con la voz de Antonio y el
+  // recorrido con la de Fernanda. Los modelos con tallas y colores llegaron a
+  // producción con la versión 1.9.0.
+  {
+    youtubeId: "CXckuGlvkEI",
+    trade: "clothing",
+    routes: ["es-mx"],
+    title: "Un día en la tienda de ropa de Diego",
+    summary:
+      "La talla buscada pila por pila, el corte de caja que no cuadra y un día sin saber cuánto ganó. Así cambió su tienda de ropa con SellPointy.",
+    duration: "4:09",
+    thumbnail: clothingStory,
+    featured: true,
+  },
+  {
+    youtubeId: "XD3esZyaQ-Y",
+    trade: "clothing",
+    routes: ["es-mx"],
+    title: "Tu tienda de ropa en 4 pasos",
+    summary:
+      "Da de alta tu ropa por modelo, talla y color, registra tu compra, revisa tu existencia y vende: el inventario se descuenta solo.",
+    duration: "3:52",
+    thumbnail: clothingTour,
   },
   {
     youtubeId: "Gt1_LzjKTr8",

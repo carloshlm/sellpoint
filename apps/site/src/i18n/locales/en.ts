@@ -376,6 +376,7 @@ export const en: Messages = {
       grocery: "Grocery store",
       restaurant: "Restaurant",
       pharmacy: "Pharmacy",
+      clothing: "Clothing store",
       cafe: "Café",
     },
     closing: "Try it free for 14 days, with every feature and no card.",

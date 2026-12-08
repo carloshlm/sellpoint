@@ -413,6 +413,7 @@ export const es = {
       grocery: "Abarrotes",
       restaurant: "Restaurante",
       pharmacy: "Farmacia",
+      clothing: "Tienda de ropa",
       cafe: "Cafetería",
     },
     closing: "Pruébalo gratis 14 días, con todas las funciones y sin tarjeta.",
