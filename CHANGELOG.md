@@ -2,6 +2,29 @@
 
 Lo que cambió en cada versión de SellPointy, escrito desde los commits (`feat` → Novedades, `fix` → Correcciones, `perf` → Rendimiento). Se corta con `pnpm release` (F6-RELEASE-03). La historia anterior a 1.0.0 vive en los tags de fase (`v0.2.0-fase1` … `v0.6.0-fase5`) y en IMPLEMENTACION.md.
 
+## [1.9.0](https://github.com/carloshlm/sellpoint/compare/v1.8.0...v1.9.0) (2026-12-08)
+
+### Novedades
+
+* **api:** la planilla de productos da de alta modelos y sus variantes (F10-VARIANT-07) ([f7148e7](https://github.com/carloshlm/sellpoint/commit/f7148e74a7fb96f36de6b1336aedddfbc6ddccac))
+* **api:** modelos con variantes: alta, tallas, existencia y precio en bloque (F10-VARIANT-03..06) ([8cb1870](https://github.com/carloshlm/sellpoint/commit/8cb18700e4b080533f39396a09be3d63e332068c))
+* **api:** tablas de modelos y variantes, con RLS y uses_variants apagado (F10-VARIANT-02) ([a96ec6f](https://github.com/carloshlm/sellpoint/commit/a96ec6fe1999b7c41f9c0a31d311fa16e33e3788))
+* **dashboard:** el mes anterior va punteado y con leyenda, como la referencia por hora ([fde062f](https://github.com/carloshlm/sellpoint/commit/fde062f26b07ee8dfc725db9028cd2af9f2f93c1))
+* **pos:** la búsqueda deja solo el modelo arriba y no repite sus variantes (F10-VARIANT-14) ([99f5009](https://github.com/carloshlm/sellpoint/commit/99f5009dd2f6eacb00ddb0794849f82e74e012b2))
+* **pos:** la caja busca el modelo y elige la talla y el color (F10-VARIANT-12) ([6ae0a74](https://github.com/carloshlm/sellpoint/commit/6ae0a740834ed3cc78688765d5ee3394aa2a76b2))
+* **shared:** modelos con variantes en Plus, el rasgo sellsVariants y la matriz (F10-VARIANT-01) ([9ea688f](https://github.com/carloshlm/sellpoint/commit/9ea688fbeddce69c7ed15b012bc7af9037caf723))
+* **site:** página de videos de Canadá y los nuevos del restaurante en México ([2fc099a](https://github.com/carloshlm/sellpoint/commit/2fc099a04dac79371467486d90bafcdbe04921a4))
+* **site:** página de videos por giro con el corto de Diego destacado ([fe26704](https://github.com/carloshlm/sellpoint/commit/fe26704e406640c52421dfcfe1b1cb5383514d93)), references [#restaurant](https://github.com/carloshlm/sellpoint/issues/restaurant)
+* **variants:** «Usar modelos con tallas y colores» se enciende como las mesas (F10-VARIANT-08) ([487da44](https://github.com/carloshlm/sellpoint/commit/487da4470f2dca6b419271de4418331e99240d51))
+* **web:** alta, ficha y listado de modelos con tallas y colores (F10-VARIANT-09..11) ([0195f5e](https://github.com/carloshlm/sellpoint/commit/0195f5e1847b32aac84c3c0a59fc763e697dde57))
+
+### Correcciones
+
+* **api:** el código de barras del ejemplo de la plantilla pasa el dígito verificador ([c11af7e](https://github.com/carloshlm/sellpoint/commit/c11af7e170218c9792887c6af19cb54ae2f8ea0b))
+* **api:** un warehouseId mal formado en la existencia del modelo responde common.invalid_id ([f12efa7](https://github.com/carloshlm/sellpoint/commit/f12efa762a34aea6382b1e762f9d6721edb7e1c2))
+* **dashboard:** cada línea de «mes actual vs anterior» termina en su último día ([e2477e4](https://github.com/carloshlm/sellpoint/commit/e2477e4870eb990f50c0ea236b284478daee8f5a))
+* **inventory:** el kardex abre con los días del negocio, no con los de UTC ([72620d7](https://github.com/carloshlm/sellpoint/commit/72620d7b62b8d3bc48f4f486b657b4c8bef0663d))
+* **site:** el video destacado dice «Mira cómo funciona» en lugar de «Empieza aquí» ([c830257](https://github.com/carloshlm/sellpoint/commit/c83025791364af541967300f8a2a40a8e6ff2a97))
 ## [1.8.0](https://github.com/carloshlm/sellpoint/compare/v1.7.0...v1.8.0) (2026-12-04)
 
 ### Novedades
