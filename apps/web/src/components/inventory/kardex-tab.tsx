@@ -11,6 +11,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Paginator } from "@/components/ui/paginator";
 import { ScrollableTable } from "@/components/ui/scrollable-table";
+import { TableSkeleton } from "@/components/ui/table-skeleton";
 import { resolveUiLocale } from "@/lib/accept-language";
 import { downloadKardex } from "@/lib/inventory/kardex-api";
 import { useKardex } from "@/lib/inventory/kardex-hooks";
@@ -186,7 +187,7 @@ export function KardexTab({ productId, tracksLots, isComposite, baseUnit }: Kard
       </div>
 
       {isPending ? (
-        <p className="text-muted-foreground text-sm">{t("common.form.loading")}</p>
+        <TableSkeleton columns={tracksLots ? 8 : 7} />
       ) : (data?.rows.length ?? 0) === 0 ? (
         <p className="text-muted-foreground text-sm">{t("inventory.kardex.empty")}</p>
       ) : (

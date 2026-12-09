@@ -16,6 +16,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { TableSkeleton } from "@/components/ui/table-skeleton";
 import type { MedicalOrder } from "@/lib/medical-clinic/api";
 import { printMedicalOrder } from "@/lib/medical-clinic/api";
 import { useCancelOrder, useOrders, useRecord } from "@/lib/medical-clinic/hooks";
@@ -65,7 +66,7 @@ function OrdersScreen({ recordId }: { recordId: string }) {
   const [aCancelar, setACancelar] = useState<MedicalOrder | null>(null);
   const [errorImpresion, setErrorImpresion] = useState(false);
 
-  if (ordenes.isPending) return <p role="status">{t("common.form.loading")}</p>;
+  if (ordenes.isPending) return <TableSkeleton columns={5} />;
   if (ordenes.isError) return <p role="alert">{t("medicalClinic.record.loadFailed")}</p>;
 
   return (

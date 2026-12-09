@@ -210,6 +210,67 @@ describe("el Panel de quien vende (2026-09-12)", () => {
     expect(mocked.getSessionTotals).not.toHaveBeenCalled();
   });
 
+  /**
+   * Carlos, 2026-12-08: «Mientras carga el panel, «Tu turno» dice «Sin turno
+   * abierto» por un instante». Mientras la consulta del turno no responde,
+   * no se sabe si hay turno: el panel no puede decir que no lo hay ni ofrecer
+   * abrirlo. Va la silueta, como en las demás tarjetas del panel.
+   */
+  describe("mientras llega el turno (2026-12-08)", () => {
+    it("no dice «No tienes un turno abierto» ni ofrece «Abrir turno»: pinta la silueta", async () => {
+      mocked.getSession.mockReturnValue(new Promise(() => {}));
+      await renderDashboard(SELLER);
+
+      const panel = await screen.findByTestId("seller-panel");
+      expect(panel).toHaveAttribute("aria-busy", "true");
+      expect(within(panel).getByText("Cargando…")).toHaveClass("sr-only");
+      expect(within(panel).getByTestId("seller-panel-skeleton")).toBeInTheDocument();
+      expect(panel).not.toHaveTextContent(
+        "No tienes un turno abierto. Ábrelo para empezar a cobrar.",
+      );
+      expect(within(panel).queryByTestId("seller-shift")).not.toBeInTheDocument();
+      expect(within(panel).queryByRole("link", { name: "Abrir turno" })).not.toBeInTheDocument();
+      expect(within(panel).queryByRole("link", { name: "Venta" })).not.toBeInTheDocument();
+      // Los accesos que solo dependen del permiso no esperan al turno.
+      expect(within(panel).getByRole("link", { name: "Cotización" })).toBeInTheDocument();
+      expect(within(panel).getByRole("link", { name: "Historial" })).toBeInTheDocument();
+    });
+
+    it("con el turno abierto y el arqueo en camino, las cifras van en silueta y no en $0.00", async () => {
+      mocked.getSessionTotals.mockReturnValue(new Promise(() => {}));
+      await renderDashboard(SELLER);
+
+      const panel = await screen.findByTestId("seller-panel");
+      expect(await within(panel).findByTestId("seller-shift")).toHaveTextContent(
+        "Turno abierto desde 9:30 · Almacén Central",
+      );
+      expect(panel).toHaveAttribute("aria-busy", "true");
+      expect(within(panel).getByTestId("seller-figures-skeleton")).toBeInTheDocument();
+      expect(within(panel).queryByTestId("seller-charged")).not.toBeInTheDocument();
+      expect(within(panel).getByRole("link", { name: "Venta" })).toHaveAttribute("href", "/pos");
+    });
+
+    it("si la consulta del turno falla, dice lo de siempre y la silueta no se queda latiendo", async () => {
+      mocked.getSession.mockRejectedValue({
+        statusCode: 404,
+        message: "Not Found",
+        code: "not_found",
+      });
+      await renderDashboard(SELLER);
+
+      const panel = await screen.findByTestId("seller-panel");
+      expect(await within(panel).findByTestId("seller-shift")).toHaveTextContent(
+        "No tienes un turno abierto. Ábrelo para empezar a cobrar.",
+      );
+      expect(within(panel).getByRole("link", { name: "Abrir turno" })).toHaveAttribute(
+        "href",
+        "/pos",
+      );
+      expect(panel).not.toHaveAttribute("aria-busy", "true");
+      expect(within(panel).queryByTestId("seller-panel-skeleton")).not.toBeInTheDocument();
+    });
+  });
+
   it("quien no vende (un auditor) tampoco lo ve", async () => {
     await renderDashboard(["pos:view", "products:read"]);
     await screen.findByTestId("dashboard-title");

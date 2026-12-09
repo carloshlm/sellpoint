@@ -28,6 +28,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { TableSkeleton } from "@/components/ui/table-skeleton";
 import type { ApiError } from "@/lib/api";
 import { usePermissions } from "@/lib/auth/permissions";
 import type { CatalogField, CatalogRecord } from "@/lib/catalogs/api";
@@ -101,7 +102,7 @@ function CatalogListsContent() {
   const [importing, setImporting] = useState(false);
 
   if (isPending) {
-    return <p role="status">{t("common.form.loading")}</p>;
+    return <TableSkeleton columns={4} />;
   }
 
   if (subCatalogs.length === 0) {

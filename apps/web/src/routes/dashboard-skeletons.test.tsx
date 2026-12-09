@@ -258,12 +258,14 @@ describe("sin permiso, sin silueta", () => {
     expect(mocked.getDashboardInventory).not.toHaveBeenCalled();
   });
 
-  it("el cajero, sin reportes ni inventario, no ve ninguna silueta: solo su turno", async () => {
+  it("el cajero, sin reportes ni inventario, no ve las siluetas de las tarjetas: solo la de su turno", async () => {
     todoPendiente();
     await renderDashboard(["pos:sell"]);
 
     expect(await screen.findByTestId("seller-panel")).toBeInTheDocument();
-    expect(ocupados()).toEqual([]);
+    // Su turno todavía no responde: «Tu turno» lleva su propia silueta
+    // (Carlos, 2026-12-08), y es lo único ocupado del panel.
+    expect(ocupados()).toEqual(["seller-panel"]);
     for (const id of ESQUELETOS) {
       expect(screen.queryByTestId(id)).not.toBeInTheDocument();
     }

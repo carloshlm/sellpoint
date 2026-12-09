@@ -176,6 +176,46 @@ describe("Sucursales: la guarda se ve antes del clic (F3-GUARDS-03)", () => {
  * Eliminar una sucursal (Carlos, 2026-08-25): solo una que nunca operó. El 409
  * del API (has_history) se muestra — la salida no destructiva es desactivar.
  */
+/**
+ * Carlos, 2026-12-08: «Usar las mismas siluetas en los listados». Mientras
+ * llegan las sucursales, el título y el buscador ya están en su lugar y la
+ * silueta ocupa el de la tabla, con sus mismas columnas: cuando llegan, nada
+ * brinca.
+ */
+describe("Sucursales mientras cargan (2026-12-08)", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    useAuthStore.getState().clearAuth();
+  });
+
+  it("pinta la silueta de la tabla bajo el título y el buscador, con sus mismas columnas", async () => {
+    let responder!: (valor: warehousesApi.Warehouse[]) => void;
+    mockedApi.listWarehouses.mockReturnValue(
+      new Promise((resolve) => {
+        responder = resolve;
+      }),
+    );
+    await renderWarehouses();
+
+    const aviso = await screen.findByRole("status");
+    expect(aviso).toHaveAttribute("aria-busy", "true");
+    expect(aviso).toHaveTextContent("Cargando…");
+    expect(screen.getByRole("heading", { name: "Sucursales" })).toBeInTheDocument();
+    expect(screen.getByLabelText("Buscar sucursal")).toBeInTheDocument();
+    const encabezado = aviso.querySelector('[data-slot="table-skeleton-head"]');
+    expect(encabezado).not.toBeNull();
+    const columnas = encabezado?.querySelectorAll('[data-slot="skeleton"]').length;
+    // Mientras carga no hay lista: ni el vacío ni «sin coincidencias».
+    expect(screen.queryByTestId("warehouses-empty")).not.toBeInTheDocument();
+
+    responder([almacen({ id: "w1", name: "Central" })]);
+
+    const tabla = (await screen.findByText("Central")).closest("table") as HTMLElement;
+    expect(within(tabla).getAllByRole("columnheader")).toHaveLength(columnas ?? -1);
+    expect(screen.queryByTestId("table-skeleton")).not.toBeInTheDocument();
+  });
+});
+
 describe("Eliminar una sucursal (2026-08-25)", () => {
   beforeEach(() => {
     vi.clearAllMocks();

@@ -29,6 +29,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { TableSkeleton } from "@/components/ui/table-skeleton";
 import type { ApiError } from "@/lib/api";
 import { usePermissions } from "@/lib/auth/permissions";
 import { usePlan } from "@/lib/billing/use-plan";
@@ -169,9 +170,7 @@ function ServicesContent() {
       </div>
 
       {isPending ? (
-        <p role="status" className="text-muted-foreground text-sm">
-          {t("common.form.loading")}
-        </p>
+        <TableSkeleton columns={canManage ? 7 : 6} />
       ) : (services ?? []).length === 0 ? (
         <p data-testid="services-empty" className="text-muted-foreground text-sm">
           {t("services.empty")}

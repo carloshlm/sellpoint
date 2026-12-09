@@ -10,6 +10,7 @@ import { Paginator } from "@/components/ui/paginator";
 import { ROW_ACTIONS_CELL, RowAction, RowActionsTh } from "@/components/ui/row-action";
 import { ScrollableTable } from "@/components/ui/scrollable-table";
 import { TABLE_HEAD_ROW, TABLE_ROW_HOVER } from "@/components/ui/table";
+import { TableSkeleton } from "@/components/ui/table-skeleton";
 import { usePermissions } from "@/lib/auth/permissions";
 import { usePlan } from "@/lib/billing/use-plan";
 import { formatCalendarDate } from "@/lib/inventory/format-date";
@@ -126,7 +127,7 @@ export function PurchaseList() {
       )}
 
       {isPending ? (
-        <p role="status">{t("common.form.loading")}</p>
+        <TableSkeleton columns={9} />
       ) : error !== null ? (
         <p role="alert" className="text-destructive text-sm">
           {error.message}

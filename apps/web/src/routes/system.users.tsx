@@ -9,6 +9,7 @@ import { AppLayout } from "@/components/layout/app-layout";
 import { UserForm } from "@/components/system/user-form";
 import { UsersTable } from "@/components/system/users-table";
 import { Button } from "@/components/ui/button";
+import { TableSkeleton } from "@/components/ui/table-skeleton";
 import type { ApiError } from "@/lib/api";
 import { apiErrorMessage } from "@/lib/api-error-message";
 import { useForgotPassword } from "@/lib/auth/hooks";
@@ -312,11 +313,7 @@ function SystemUsersContent() {
           {actionFeedback.message}
         </p>
       )}
-      {isPending && (
-        <p role="status" className="text-sm text-muted-foreground">
-          {t("users.table.loading")}
-        </p>
-      )}
+      {isPending && <TableSkeleton columns={canManage ? 5 : 4} label={t("users.table.loading")} />}
       {isError && (
         <p role="alert" className="text-sm text-destructive">
           {/* El motivo, no solo el síntoma: sesión, permiso, red o servidor. */}

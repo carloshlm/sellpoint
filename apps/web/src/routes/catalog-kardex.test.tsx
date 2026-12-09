@@ -390,6 +390,20 @@ describe("Tab Kardex: la referencia (F3-KARDEX-02)", () => {
 });
 
 describe("Tab Stock por sucursal (F3-KARDEX-05)", () => {
+  // La silueta es para la espera, no para el error (2026-12-08): antes, si la
+  // consulta fallaba, el «Cargando…» se quedaba para siempre; con la silueta
+  // habría quedado latiendo para siempre. Con el error, la pestaña no pinta nada,
+  // como las tarjetas del panel.
+  it("si la consulta falla, la silueta se quita y no se queda latiendo", async () => {
+    mocked.getStock.mockRejectedValue({ statusCode: 403, message: "forbidden" });
+    renderTab(<StockTab productId="p1" />);
+
+    // Primero espera con su silueta; cuando llega el error, se quita.
+    expect(await screen.findByRole("status")).toHaveTextContent("Cargando…");
+    await waitFor(() => expect(screen.queryByRole("status")).not.toBeInTheDocument());
+    expect(document.querySelector('[aria-busy="true"]')).toBeNull();
+  });
+
   it("lista las sucursales, incluidas las que están en cero", async () => {
     renderTab(<StockTab productId="p1" />);
 

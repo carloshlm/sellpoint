@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { ScrollableTable } from "@/components/ui/scrollable-table";
+import { TableSkeleton } from "@/components/ui/table-skeleton";
 import { resolveUiLocale } from "@/lib/accept-language";
 import { usePermissions } from "@/lib/auth/permissions";
 import { usePlan } from "@/lib/billing/use-plan";
@@ -57,8 +58,13 @@ export function StockTab({ productId }: { productId: string }) {
   const { hasFeature } = usePlan();
   const lotesEnPlan = hasFeature("lots");
 
-  if (isPending || data === undefined) {
-    return <p className="text-muted-foreground text-sm">{t("common.form.loading")}</p>;
+  if (isPending) {
+    return <TableSkeleton columns={3} />;
+  }
+  // Si la consulta falló no hay nada que mostrar: la silueta es para la espera,
+  // no para el error, y latiendo para siempre diría que algo viene en camino.
+  if (data === undefined) {
+    return null;
   }
 
   // La unidad va SIEMPRE con su cantidad (`formatQuantityWithUnit`): el plural

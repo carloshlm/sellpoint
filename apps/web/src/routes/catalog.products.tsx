@@ -45,6 +45,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { TableSkeleton } from "@/components/ui/table-skeleton";
 import { resolveUiLocale } from "@/lib/accept-language";
 import type { ApiError } from "@/lib/api";
 import { usePermissions } from "@/lib/auth/permissions";
@@ -292,7 +293,8 @@ function ProductsContent() {
       )}
 
       {isPending ? (
-        <p role="status">{t("common.form.loading")}</p>
+        // SKU, nombre, [modelo], precio, [armables] y acciones: las mismas de la tabla.
+        <TableSkeleton columns={4 + (variantsOn ? 1 : 0) + (onlyComposite ? 1 : 0)} />
       ) : (data?.items ?? []).length === 0 ? (
         <p className="text-sm text-muted-foreground" data-testid="products-empty">
           {t("products.empty")}

@@ -11,6 +11,7 @@ import { Paginator } from "@/components/ui/paginator";
 import { ROW_ACTIONS_CELL, RowAction, RowActionsTh } from "@/components/ui/row-action";
 import { ScrollableTable } from "@/components/ui/scrollable-table";
 import { TABLE_HEAD_ROW, TABLE_ROW_HOVER } from "@/components/ui/table";
+import { TableSkeleton } from "@/components/ui/table-skeleton";
 import { moduleNameKey } from "@/lib/modules/nav";
 import type { QuoteOrigin, QuoteRow } from "@/lib/pos/api";
 import { useCancelQuote, useQuotes } from "@/lib/pos/hooks";
@@ -121,7 +122,7 @@ export function QuotesList() {
         <DateRangeFilter id="quotes" from={rango.from} to={rango.to} onChange={setRango} />
       </div>
 
-      {isPending && <p role="status">{t("common.form.loading")}</p>}
+      {isPending && <TableSkeleton columns={6} />}
       {error !== null && error !== undefined && (
         <p role="alert" className="text-destructive text-sm">
           {error.message}

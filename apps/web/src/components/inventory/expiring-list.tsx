@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { ROW_ACTIONS_CELL, RowActionsTh } from "@/components/ui/row-action";
 import { ScrollableTable } from "@/components/ui/scrollable-table";
 import { TABLE_HEAD_ROW, TABLE_ROW_HOVER } from "@/components/ui/table";
+import { TableSkeleton } from "@/components/ui/table-skeleton";
 import { resolveUiLocale } from "@/lib/accept-language";
 import { useScopedCurrency } from "@/lib/admin/scope";
 import { usePermissions } from "@/lib/auth/permissions";
@@ -168,7 +169,7 @@ export function ExpiringList() {
       )}
 
       {isPending ? (
-        <p className="text-muted-foreground text-sm">{t("common.form.loading")}</p>
+        <TableSkeleton columns={resumen !== null ? 7 : 6} />
       ) : (data?.length ?? 0) === 0 ? (
         <p className="text-muted-foreground text-sm">
           {t(soloVencidos ? "inventory.expiring.emptyExpired" : "inventory.expiring.empty")}

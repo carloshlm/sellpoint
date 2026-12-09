@@ -12,6 +12,7 @@ import { Button } from "@/components/ui/button";
 import { Paginator } from "@/components/ui/paginator";
 import { ScrollableTable } from "@/components/ui/scrollable-table";
 import { TABLE_HEAD_ROW, TABLE_ROW_HOVER } from "@/components/ui/table";
+import { TableSkeleton } from "@/components/ui/table-skeleton";
 
 /**
  * F5-HUB-03 — la tabla común de los reportes.
@@ -134,7 +135,7 @@ export function ReportTable({
           {error}
         </p>
       ) : isPending ? (
-        <p role="status">{t("common.form.loading")}</p>
+        <TableSkeleton columns={columns.length} />
       ) : rows.length === 0 ? (
         <p className="text-muted-foreground text-sm">{t("reports.table.empty")}</p>
       ) : (

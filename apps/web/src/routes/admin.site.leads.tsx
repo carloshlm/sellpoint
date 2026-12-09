@@ -17,6 +17,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { TableSkeleton } from "@/components/ui/table-skeleton";
 import type { ApiError } from "@/lib/api";
 import { formatBusinessDate } from "@/lib/inventory/format-date";
 import { getSiteLeads } from "@/lib/site/api";
@@ -97,9 +98,7 @@ function SiteLeadsContent() {
             {error.message}
           </p>
         ) : isPending ? (
-          <p role="status" className="text-muted-foreground text-sm">
-            {t("common.form.loading")}
-          </p>
+          <TableSkeleton columns={7} />
         ) : rows.length === 0 ? (
           <p className="text-muted-foreground text-sm">{k("empty")}</p>
         ) : (

@@ -12,6 +12,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { TableSkeleton } from "@/components/ui/table-skeleton";
 import { useReactivateTenantUser, useSuspendTenantUser, useTenantUsers } from "@/lib/admin/hooks";
 import type { ApiError } from "@/lib/api";
 
@@ -36,11 +37,7 @@ export function TenantUsersTab({ tenantId }: { tenantId: string }) {
   const k = (sufijo: string) => t(`common.billing.admin.tenants.users.${sufijo}`);
 
   if (isPending) {
-    return (
-      <p role="status" className="text-muted-foreground text-sm">
-        {t("common.form.loading")}
-      </p>
-    );
+    return <TableSkeleton columns={5} />;
   }
   const rows = data ?? [];
 

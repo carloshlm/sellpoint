@@ -37,6 +37,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { TableSkeleton } from "@/components/ui/table-skeleton";
 import type { ApiError } from "@/lib/api";
 import { usePermissions } from "@/lib/auth/permissions";
 import { usePlan } from "@/lib/billing/use-plan";
@@ -114,10 +115,6 @@ function WarehousesContent() {
   const deleteWarehouse = useDeleteWarehouse();
   const [error, setError] = useState<string | null>(null);
 
-  if (isPending) {
-    return <p role="status">{t("common.form.loading")}</p>;
-  }
-
   return (
     <div className="flex flex-col gap-6">
       {/* En un celular de 390 px el título y los dos botones no caben en una
@@ -192,7 +189,11 @@ function WarehousesContent() {
         />
       </div>
 
-      {(warehouses ?? []).length === 0 ? (
+      {/* La silueta va en el lugar de la tabla, bajo el título y el buscador
+          (Carlos, 2026-12-08): cuando llegan las sucursales, nada brinca. */}
+      {isPending ? (
+        <TableSkeleton columns={canManage ? 5 : 4} />
+      ) : (warehouses ?? []).length === 0 ? (
         <p className="text-sm text-muted-foreground" data-testid="warehouses-empty">
           {t("warehouses.empty")}
         </p>

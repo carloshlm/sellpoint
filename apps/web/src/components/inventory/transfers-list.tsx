@@ -11,6 +11,7 @@ import { Paginator } from "@/components/ui/paginator";
 import { ROW_ACTIONS_CELL, RowActionsTh } from "@/components/ui/row-action";
 import { ScrollableTable } from "@/components/ui/scrollable-table";
 import { TABLE_HEAD_ROW, TABLE_ROW_HOVER } from "@/components/ui/table";
+import { TableSkeleton } from "@/components/ui/table-skeleton";
 import { resolveUiLocale } from "@/lib/accept-language";
 import { usePermissions } from "@/lib/auth/permissions";
 import { downloadInTransit } from "@/lib/inventory/api";
@@ -197,7 +198,7 @@ export function TransfersList() {
       </div>
 
       {isPending ? (
-        <p className="text-muted-foreground text-sm">{t("common.form.loading")}</p>
+        <TableSkeleton columns={enCancelados ? 8 : 7} />
       ) : filas.length === 0 ? (
         <p className="text-muted-foreground text-sm">{t("inventory.transfers.empty")}</p>
       ) : (

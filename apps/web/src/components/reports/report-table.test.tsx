@@ -150,6 +150,18 @@ describe("ReportTable (F5-HUB-03)", () => {
       expect(screen.getByRole("status")).toBeInTheDocument();
     });
 
+    // Carlos, 2026-12-08: «Usar las mismas siluetas en los listados».
+    it("mientras carga pinta la silueta de la tabla, con una columna por cada una del reporte", () => {
+      renderTabla({ isPending: true, rows: [] });
+
+      const aviso = screen.getByRole("status");
+      expect(aviso).toHaveAttribute("aria-busy", "true");
+      expect(aviso).toHaveTextContent("Cargando…");
+      const encabezado = aviso.querySelector('[data-slot="table-skeleton-head"]');
+      expect(encabezado?.querySelectorAll('[data-slot="skeleton"]')).toHaveLength(COLUMNAS.length);
+      expect(screen.queryByRole("table")).not.toBeInTheDocument();
+    });
+
     it("sin resultados lo explica en vez de dejar una tabla vacía", () => {
       renderTabla({ rows: [], total: 0 });
 

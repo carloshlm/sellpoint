@@ -191,6 +191,20 @@ describe("/system/users", () => {
     expect(screen.queryByRole("columnheader", { name: "Acciones" })).not.toBeInTheDocument();
   });
 
+  // Carlos, 2026-12-08: «Usar las mismas siluetas en los listados». El aviso
+  // para el lector sigue siendo el de esta pantalla, «Cargando usuarios…».
+  it("mientras llegan los usuarios pinta la silueta de la tabla y avisa «Cargando usuarios…»", async () => {
+    mockedApi.listUsers.mockReturnValue(new Promise(() => {}));
+    useAuthStore.getState().setAuth("jwt-demo", demoUser(["users:read"]));
+    await renderRoute("/system/users");
+
+    const aviso = await screen.findByRole("status");
+    expect(aviso).toHaveAttribute("aria-busy", "true");
+    expect(aviso).toHaveTextContent("Cargando usuarios…");
+    expect(aviso.querySelector('[data-slot="table-skeleton-head"]')).not.toBeNull();
+    expect(screen.queryByRole("table")).not.toBeInTheDocument();
+  });
+
   it("con users:read Y roles:read, el nav SÍ lista 'Sistema'", async () => {
     useAuthStore.getState().setAuth("jwt-demo", demoUser(["roles:read"]));
     await renderRoute("/dashboard");

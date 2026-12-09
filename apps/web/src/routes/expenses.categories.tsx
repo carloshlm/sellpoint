@@ -24,6 +24,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { TableSkeleton } from "@/components/ui/table-skeleton";
 import type { ApiError } from "@/lib/api";
 import { usePermissions } from "@/lib/auth/permissions";
 import { usePlan } from "@/lib/billing/use-plan";
@@ -209,9 +210,7 @@ function CategoriesContent() {
       )}
 
       {cargando ? (
-        <p role="status" className="text-muted-foreground text-sm">
-          {t("common.form.loading")}
-        </p>
+        <TableSkeleton columns={canManage ? 6 : 5} />
       ) : rows.length === 0 ? (
         <p className="text-muted-foreground text-sm">{t(KIND_COPY[kind].empty)}</p>
       ) : (

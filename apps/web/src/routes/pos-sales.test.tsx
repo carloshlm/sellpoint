@@ -223,6 +223,35 @@ describe("Historial de ventas (F4-UI-03)", () => {
       expect(within(tabla).getAllByRole("columnheader")[0]).not.toHaveTextContent("código");
     });
 
+    /**
+     * Carlos, 2026-12-08: «Usar las mismas siluetas en los listados». Mientras
+     * llegan las ventas, la silueta ocupa el lugar de la tabla, con sus mismas
+     * columnas: cuando llegan, la tabla aparece donde estaba la silueta.
+     */
+    it("mientras llegan las ventas pinta la silueta de la tabla, con sus mismas columnas", async () => {
+      let responder!: (valor: posApi.SalesPage) => void;
+      mocked.listSales.mockReturnValue(
+        new Promise((resolve) => {
+          responder = resolve;
+        }),
+      );
+      await renderRuta("/pos/sales", ["pos:view"]);
+
+      const aviso = await screen.findByRole("status");
+      expect(aviso).toHaveAttribute("aria-busy", "true");
+      expect(aviso).toHaveTextContent("Cargando…");
+      const encabezado = aviso.querySelector('[data-slot="table-skeleton-head"]');
+      expect(encabezado).not.toBeNull();
+      const columnas = encabezado?.querySelectorAll('[data-slot="skeleton"]').length;
+
+      responder(pagina([venta()]));
+
+      const folio = await screen.findByText("VTA-000001");
+      const tabla = folio.closest("table") as HTMLElement;
+      expect(within(tabla).getAllByRole("columnheader")).toHaveLength(columnas ?? -1);
+      expect(screen.queryByTestId("table-skeleton")).not.toBeInTheDocument();
+    });
+
     it("sin ventas lo dice, en vez de dejar una tabla vacía", async () => {
       mocked.listSales.mockResolvedValue(pagina([]));
       await renderRuta("/pos/sales", ["pos:view"]);

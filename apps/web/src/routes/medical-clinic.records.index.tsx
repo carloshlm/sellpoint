@@ -11,6 +11,7 @@ import { AppLayout } from "@/components/layout/app-layout";
 import { RecordsTable } from "@/components/medical-clinic/records-table";
 import { Card, CardContent } from "@/components/ui/card";
 import { Paginator } from "@/components/ui/paginator";
+import { TableSkeleton } from "@/components/ui/table-skeleton";
 import { apiErrorMessage } from "@/lib/api-error-message";
 import { useRecords } from "@/lib/medical-clinic/hooks";
 import { useDebouncedValue } from "@/lib/use-debounced-value";
@@ -84,7 +85,7 @@ function RecordsContent() {
           {apiErrorMessage(t, error, "medicalClinic.history.loadFailed")}
         </p>
       ) : isPending || data === undefined ? (
-        <p className="text-muted-foreground text-sm">{t("common.form.loading")}</p>
+        <TableSkeleton columns={6} />
       ) : data.rows.length === 0 ? (
         <p className="text-muted-foreground text-sm">{t("medicalClinic.history.empty")}</p>
       ) : (

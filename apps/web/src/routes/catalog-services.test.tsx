@@ -150,6 +150,30 @@ describe("Catálogo de servicios (F3-SVC-04)", () => {
     expect(within(fila).getByText("$150.00")).toBeInTheDocument();
   });
 
+  // Carlos, 2026-12-08: «Usar las mismas siluetas en los listados».
+  it("mientras llegan los servicios pinta la silueta de la tabla, con sus mismas columnas", async () => {
+    let responder!: (valor: Awaited<ReturnType<typeof servicesApi.listServices>>) => void;
+    mockedApi.listServices.mockReturnValue(
+      new Promise((resolve) => {
+        responder = resolve;
+      }),
+    );
+    await renderServices();
+
+    const aviso = await screen.findByRole("status");
+    expect(aviso).toHaveAttribute("aria-busy", "true");
+    expect(aviso).toHaveTextContent("Cargando…");
+    const encabezado = aviso.querySelector('[data-slot="table-skeleton-head"]');
+    expect(encabezado).not.toBeNull();
+    const columnas = encabezado?.querySelectorAll('[data-slot="skeleton"]').length;
+
+    responder({ rows: [servicio()], total: 1, page: 1, pageSize: 20 });
+
+    const tabla = (await screen.findByText("Corte de cabello")).closest("table") as HTMLElement;
+    expect(within(tabla).getAllByRole("columnheader")).toHaveLength(columnas ?? -1);
+    expect(screen.queryByTestId("table-skeleton")).not.toBeInTheDocument();
+  });
+
   // Carlos (2026-11-01): en el celular Editar / Desactivar / Eliminar se
   // apilaban y la columna no tenía título.
   it("la última columna se titula «Acciones» y sus botones van en una línea", async () => {

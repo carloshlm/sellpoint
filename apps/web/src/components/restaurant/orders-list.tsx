@@ -22,6 +22,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { TableSkeleton } from "@/components/ui/table-skeleton";
 import { useScopedCurrency } from "@/lib/admin/scope";
 import { apiErrorMessage } from "@/lib/api-error-message";
 import { formatBusinessDate } from "@/lib/inventory/format-date";
@@ -161,9 +162,7 @@ export function OrdersList() {
             {apiErrorMessage(t, ordersQuery.error, "restaurant.orders.loadFailed")}
           </p>
         ) : ordersQuery.isPending ? (
-          <p role="status" className="text-muted-foreground text-sm">
-            {t("common.form.loading")}
-          </p>
+          <TableSkeleton columns={7} />
         ) : cuentas.length === 0 ? (
           <p className="text-muted-foreground text-sm">{k("empty")}</p>
         ) : (

@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Paginator } from "@/components/ui/paginator";
 import { ScrollableTable } from "@/components/ui/scrollable-table";
 import { TABLE_HEAD_ROW, TABLE_ROW_HOVER } from "@/components/ui/table";
+import { TableSkeleton } from "@/components/ui/table-skeleton";
 import { resolveUiLocale } from "@/lib/accept-language";
 import type { ApiError } from "@/lib/api";
 import { usePermissions } from "@/lib/auth/permissions";
@@ -206,7 +207,7 @@ export function DocumentList({ type }: DocumentListProps) {
       </div>
 
       {isPending ? (
-        <p className="text-muted-foreground text-sm">{t("common.form.loading")}</p>
+        <TableSkeleton columns={7} />
       ) : rows.length === 0 ? (
         // Dos vacíos distintos: "todavía no hay" invita a crear el primero;
         // "no encontré nada" dice que el filtro es el problema, no el sistema.
