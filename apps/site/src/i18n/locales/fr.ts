@@ -385,7 +385,10 @@ export const fr: Messages = {
       restaurant: "Restaurant",
       pharmacy: "Pharmacie",
       clothing: "Boutique de vêtements",
+      shoes: "Magasin de chaussures",
+      autoparts: "Pièces automobiles",
       cafe: "Café",
+      gifts: "Cadeaux et articles de fête",
     },
     closing:
       "Essayez-le gratuitement pendant 14 jours, avec toutes les fonctions et sans carte bancaire.",

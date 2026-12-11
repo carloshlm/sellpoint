@@ -62,13 +62,18 @@ describe("la página de videos", () => {
   // video más importante para convencer clientes». El 2026-12-06 cambiaron los
   // dos del restaurante: el cobro en la mesa con la propina. El 2026-12-08 llegó
   // la tienda de ropa: «ya subí los videos puedes agregar el negocio de tienda
-  // de ropa en la página de sellpointy.com en México».
+  // de ropa en la página de sellpointy.com en México». El 2026-12-11, tres giros
+  // más: «puedes actualizar la página en producción con los nuevos tipos de
+  // negocios» (refaccionaria, tienda de regalos y zapatería).
   it.each([
     ["grocery", "zCrsQjdnK-A", "E_mo0jL5uHc"],
     ["restaurant", "3hdznspA28Q", "EV92Aw4cjyw"],
     ["pharmacy", "wCSLY--n4hI", "QpuePB0Lsts"],
     ["clothing", "CXckuGlvkEI", "XD3esZyaQ-Y"],
+    ["shoes", "SNUZ1RUBajo", "4x90BYJHEDY"],
+    ["autoparts", "wiCNCOoMVXA", "gTT6b7GRb0M"],
     ["cafe", "Gt1_LzjKTr8", "N-NcJo5yU4w"],
+    ["gifts", "7qfMbSHD4Zc", "UEddkmNZHL0"],
   ])(
     "%s: el corto de Diego va primero y destacado, y después el recorrido",
     (trade, story, tour) => {
@@ -82,15 +87,20 @@ describe("la página de videos", () => {
   );
 
   // La tienda de ropa va donde «Para quién» pone las boutiques: entre las
-  // farmacias y las cafeterías.
-  it("el selector de México lleva los cinco giros, en el orden de «Para quién»", () => {
+  // farmacias y las cafeterías. La zapatería la sigue (las dos venden por modelo,
+  // talla y color), la refaccionaria va donde «Para quién» la pone, y la tienda
+  // de regalos y fiestas, que «Para quién» no menciona, al final.
+  it("el selector de México lleva los ocho giros, en el orden de «Para quién»", () => {
     const options = [...pageOf("es-mx").matchAll(/<input\b[^>]*type="radio"[^>]*value="([^"]+)"/g)];
     expect(options.map((m) => m[1])).toEqual([
       "grocery",
       "restaurant",
       "pharmacy",
       "clothing",
+      "shoes",
+      "autoparts",
       "cafe",
+      "gifts",
     ]);
   });
 

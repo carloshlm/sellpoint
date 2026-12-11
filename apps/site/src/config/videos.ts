@@ -13,12 +13,16 @@
 // El título y el resumen van AQUÍ y no en `i18n/locales`: un video existe en un
 // solo idioma y su texto viaja con él, como `LANGUAGE_NAMES` en `markets.ts`.
 import type { ImageMetadata } from "astro";
+import autopartsStory from "../assets/images/videos/autoparts-story.png";
+import autopartsTour from "../assets/images/videos/autoparts-tour.png";
 import cafeStory from "../assets/images/videos/cafe-story.png";
 import cafeStoryEn from "../assets/images/videos/cafe-story-en.png";
 import cafeTour from "../assets/images/videos/cafe-tour.png";
 import cafeTourEn from "../assets/images/videos/cafe-tour-en.png";
 import clothingStory from "../assets/images/videos/clothing-story.png";
 import clothingTour from "../assets/images/videos/clothing-tour.png";
+import giftsStory from "../assets/images/videos/gifts-story.png";
+import giftsTour from "../assets/images/videos/gifts-tour.png";
 import groceryStory from "../assets/images/videos/grocery-story.png";
 import groceryStoryEn from "../assets/images/videos/grocery-story-en.png";
 import groceryTour from "../assets/images/videos/grocery-tour.png";
@@ -29,15 +33,30 @@ import restaurantStory from "../assets/images/videos/restaurant-story.png";
 import restaurantStoryEn from "../assets/images/videos/restaurant-story-en.png";
 import restaurantTour from "../assets/images/videos/restaurant-tour.png";
 import restaurantTourEn from "../assets/images/videos/restaurant-tour-en.png";
+import shoesStory from "../assets/images/videos/shoes-story.png";
+import shoesTour from "../assets/images/videos/shoes-tour.png";
 import { ROUTES, type Route } from "./markets";
 
 /**
  * Los giros que pueden tener videos, en el orden del selector —el mismo de las
  * píldoras de «Para quién»—. La clave es también el ancla que se comparte:
  * `/es-mx/videos/#restaurant`. La tienda de ropa (2026-12-08) va donde «Para
- * quién» pone las boutiques: entre las farmacias y las cafeterías.
+ * quién» pone las boutiques: entre las farmacias y las cafeterías. El
+ * 2026-12-11 llegaron tres giros: la zapatería, junto a la tienda de ropa porque
+ * las dos venden por modelo, talla y color; la refaccionaria, donde «Para quién»
+ * la pone, antes de las cafeterías; y la tienda de regalos y fiestas al final,
+ * porque «Para quién» no la menciona.
  */
-export const VIDEO_TRADES = ["grocery", "restaurant", "pharmacy", "clothing", "cafe"] as const;
+export const VIDEO_TRADES = [
+  "grocery",
+  "restaurant",
+  "pharmacy",
+  "clothing",
+  "shoes",
+  "autoparts",
+  "cafe",
+  "gifts",
+] as const;
 export type VideoTrade = (typeof VIDEO_TRADES)[number];
 
 export interface Video {
@@ -150,6 +169,51 @@ export const VIDEOS: readonly Video[] = [
     duration: "3:52",
     thumbnail: clothingTour,
   },
+  // La zapatería, la refaccionaria y la tienda de regalos y fiestas (Carlos,
+  // 2026-12-11): el corto con la voz de Antonio y el recorrido con la de
+  // Fernanda.
+  {
+    youtubeId: "SNUZ1RUBajo",
+    trade: "shoes",
+    routes: ["es-mx"],
+    title: "Un día en la zapatería de Diego",
+    summary:
+      "Los pares que llegan sin anotar, el número buscado caja por caja en la bodega y un día sin saber cuánto ganó. Así cambió su zapatería con SellPointy.",
+    duration: "4:14",
+    thumbnail: shoesStory,
+    featured: true,
+  },
+  {
+    youtubeId: "4x90BYJHEDY",
+    trade: "shoes",
+    routes: ["es-mx"],
+    title: "Tu zapatería en 4 pasos",
+    summary:
+      "Da de alta tu calzado por modelo, número y color, registra tu compra, revisa tu existencia y vende sin ir a la bodega a buscar el número.",
+    duration: "3:57",
+    thumbnail: shoesTour,
+  },
+  {
+    youtubeId: "wiCNCOoMVXA",
+    trade: "autoparts",
+    routes: ["es-mx"],
+    title: "Un día en la refaccionaria de Diego",
+    summary:
+      "Cotizaciones en un papelito, el filtro de aceite que se acaba sin avisar y un día sin saber cuánto ganó. Así cambió su refaccionaria con SellPointy.",
+    duration: "4:16",
+    thumbnail: autopartsStory,
+    featured: true,
+  },
+  {
+    youtubeId: "gTT6b7GRb0M",
+    trade: "autoparts",
+    routes: ["es-mx"],
+    title: "Tu refaccionaria en 4 pasos",
+    summary:
+      "Da de alta tus piezas con su número de parte, registra tu compra, cotiza el trabajo del mecánico y cóbralo cuando regresa: escaneas el folio y todo pasa al carrito.",
+    duration: "3:47",
+    thumbnail: autopartsTour,
+  },
   {
     youtubeId: "Gt1_LzjKTr8",
     trade: "cafe",
@@ -170,6 +234,27 @@ export const VIDEOS: readonly Video[] = [
       "Da de alta tus insumos, arma la receta del cappuccino y cobra: el café y la leche se descuentan solos, taza por taza.",
     duration: "3:16",
     thumbnail: cafeTour,
+  },
+  {
+    youtubeId: "7qfMbSHD4Zc",
+    trade: "gifts",
+    routes: ["es-mx"],
+    title: "Un día en la tienda de regalos y fiestas de Diego",
+    summary:
+      "Paquetes para fiesta armados a mano, las piñatas que se acaban sin avisar y un sábado sin saber cuánto ganó. Así cambió su tienda con SellPointy.",
+    duration: "4:19",
+    thumbnail: giftsStory,
+    featured: true,
+  },
+  {
+    youtubeId: "UEddkmNZHL0",
+    trade: "gifts",
+    routes: ["es-mx"],
+    title: "Tu tienda de regalos y fiestas en 4 pasos",
+    summary:
+      "Da de alta tus artículos, registra tu compra, arma tu paquete de fiesta y véndelo como un solo producto: cada cosa que lleva se descuenta sola de tu inventario.",
+    duration: "4:03",
+    thumbnail: giftsTour,
   },
 
   // Canadá en inglés, de @SellPointyCanada (Carlos, 2026-12-06): el corto de
