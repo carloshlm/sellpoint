@@ -41,21 +41,53 @@ describe("modelo de datos de los pagos de la venta (F10-SPLITPAY)", () => {
       return fn(tx);
     });
 
+  /** Transacción con el contexto del negocio Y el rol real de la app, como escribe el API. */
+  const comoLaApp = <T>(negocio: Negocio, fn: (tx: Prisma.TransactionClient) => Promise<T>) =>
+    prisma.withTenantContext(negocio.tenantId, async (tx) => {
+      await tx.$executeRaw`SET LOCAL ROLE sellpoint_app`;
+      return fn(tx);
+    });
+
+  const venta = (
+    negocio: Negocio,
+    extra: Partial<Prisma.SaleUncheckedCreateInput> = {},
+  ): Prisma.SaleUncheckedCreateInput => ({
+    tenantId: negocio.tenantId,
+    folio: `VTA-${randomUUID().slice(0, 12)}`,
+    warehouseId: negocio.almacen,
+    cashboxSessionId: negocio.turno,
+    subtotal: "500.00",
+    total: "500.00",
+    createdBy: negocio.usuario,
+    ...extra,
+  });
+
+  /**
+   * La venta de las pruebas de forma va SIN `payment_method`, como una de
+   * varios métodos: sus pagos los escribe cada prueba. Con un método, la
+   * guarda de la migración `20261211120000` le crearía su pago al confirmar y
+   * chocaría con el que la prueba escribe después.
+   */
   const crearVenta = (negocio: Negocio) =>
     prisma.withTenantContext(negocio.tenantId, (tx) =>
-      tx.sale.create({
-        data: {
-          tenantId: negocio.tenantId,
-          folio: `VTA-${randomUUID().slice(0, 12)}`,
-          warehouseId: negocio.almacen,
-          cashboxSessionId: negocio.turno,
-          paymentMethod: "cash",
-          subtotal: "500.00",
-          total: "500.00",
-          createdBy: negocio.usuario,
-        },
-      }),
+      tx.sale.create({ data: venta(negocio, { paymentMethod: null }) }),
     );
+
+  /** Los pagos de una venta, ya confirmada, en orden de método. */
+  const pagosDe = (negocio: Negocio, saleId: string) =>
+    prisma
+      .withTenantContext(negocio.tenantId, (tx) =>
+        tx.salePayment.findMany({ where: { saleId }, orderBy: { method: "asc" } }),
+      )
+      .then((filas) =>
+        filas.map((p) => ({
+          tenantId: p.tenantId,
+          cashboxSessionId: p.cashboxSessionId,
+          method: p.method,
+          amount: p.amount.toString(),
+          received: p.received?.toString() ?? null,
+        })),
+      );
 
   const pago = (negocio: Negocio, saleId: string, extra: Partial<Pago> = {}): Pago => ({
     tenantId: negocio.tenantId,
@@ -197,6 +229,103 @@ describe("modelo de datos de los pagos de la venta (F10-SPLITPAY)", () => {
       await expect(crearPago(a, { method: "card", amount: "50.00" })).resolves.toMatchObject({
         method: "card",
       });
+    });
+  });
+
+  /**
+   * Durante un deploy, `prisma migrate deploy` corre mientras el API anterior
+   * sigue atendiendo, y un rollback regresa esa imagen sin deshacer las
+   * migraciones. Ese API guarda la venta con `payment_method` (y
+   * `cash_received`) y SIN pago; los lectores nuevos solo leen los pagos. La
+   * guarda de la base le crea su pago al confirmar la transacción.
+   */
+  describe("la guarda del API anterior: una venta con método y sin pagos recibe el suyo", () => {
+    it("una venta en efectivo guardada como el API anterior (con lo recibido) termina con un pago en efectivo por su total y lo recibido", async () => {
+      const { id } = await comoLaApp(a, (tx) =>
+        tx.sale.create({
+          data: venta(a, { paymentMethod: "cash", total: "500.00", cashReceived: "600.00" }),
+        }),
+      );
+
+      expect(await pagosDe(a, id)).toEqual([
+        {
+          tenantId: a.tenantId,
+          cashboxSessionId: a.turno,
+          method: "cash",
+          amount: "500",
+          received: "600",
+        },
+      ]);
+    });
+
+    it("una venta con tarjeta guardada sin pagos termina con un pago con tarjeta por su total, sin lo recibido", async () => {
+      const { id } = await comoLaApp(a, (tx) =>
+        tx.sale.create({ data: venta(a, { paymentMethod: "card", total: "250.00" }) }),
+      );
+
+      expect(await pagosDe(a, id)).toEqual([
+        {
+          tenantId: a.tenantId,
+          cashboxSessionId: a.turno,
+          method: "card",
+          amount: "250",
+          received: null,
+        },
+      ]);
+    });
+
+    it("una venta guardada con su pago en la misma transacción (como el API nuevo) se queda con ese pago, nada más", async () => {
+      // Mismo método que la columna: si la guarda corriera al insertar la
+      // venta y no al confirmar, el pago de abajo chocaría con el suyo (23505).
+      const { id } = await comoLaApp(a, (tx) =>
+        tx.sale.create({
+          data: venta(a, {
+            paymentMethod: "card",
+            payments: {
+              create: [
+                {
+                  tenantId: a.tenantId,
+                  cashboxSessionId: a.turno,
+                  method: "card",
+                  amount: "500.00",
+                },
+              ],
+            },
+          }),
+        }),
+      );
+
+      expect((await pagosDe(a, id)).map((p) => [p.method, p.amount, p.received])).toEqual([
+        ["card", "500", null],
+      ]);
+    });
+
+    it("los pagos escritos DESPUÉS de la venta en la misma transacción mandan, aunque la columna diga otro método", async () => {
+      // La columna dice transferencia y los pagos son efectivo + tarjeta: la
+      // guarda ve los pagos al confirmar y no agrega una transferencia.
+      const { id } = await comoLaApp(a, async (tx) => {
+        const nueva = await tx.sale.create({ data: venta(a, { paymentMethod: "transfer" }) });
+        await tx.salePayment.createMany({
+          data: [
+            pago(a, nueva.id, { method: "cash", amount: "300.00", received: "500.00" }),
+            pago(a, nueva.id, { method: "card", amount: "200.00" }),
+          ],
+        });
+        return nueva;
+      });
+
+      expect((await pagosDe(a, id)).map((p) => [p.method, p.amount, p.received])).toEqual([
+        ["cash", "300", "500"],
+        ["card", "200", null],
+      ]);
+    });
+
+    it("una venta sin método (de varios métodos) no recibe ningún pago de la guarda", async () => {
+      const { id } = await comoLaApp(a, (tx) =>
+        tx.sale.create({ data: venta(a, { paymentMethod: null }) }),
+      );
+
+      expect(await pagosDe(a, id)).toEqual([]);
     });
   });
 });
