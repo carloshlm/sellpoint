@@ -2,6 +2,22 @@
 
 Lo que cambió en cada versión de SellPointy, escrito desde los commits (`feat` → Novedades, `fix` → Correcciones, `perf` → Rendimiento). Se corta con `pnpm release` (F6-RELEASE-03). La historia anterior a 1.0.0 vive en los tags de fase (`v0.2.0-fase1` … `v0.6.0-fase5`) y en IMPLEMENTACION.md.
 
+## [1.10.0](https://github.com/carloshlm/sellpoint/compare/v1.9.0...v1.10.0) (2026-12-11)
+
+### Novedades
+
+* **dashboard:** siluetas que laten mientras carga el panel ([f23632c](https://github.com/carloshlm/sellpoint/commit/f23632cf5e77881456213c4f70b1ad4ddd440adf))
+* **pos:** cada venta guarda cómo se pagó en sale_payments (F10-SPLITPAY-1) ([9a7cc51](https://github.com/carloshlm/sellpoint/commit/9a7cc51805356d75ce0744e0ce4742b002d1ec8c))
+* **pos:** cobrar una venta con varios métodos de pago (F10-SPLITPAY-3) ([dea0b43](https://github.com/carloshlm/sellpoint/commit/dea0b4345a8377eda182c5643210c22b6e1fc593))
+* **pos:** el turno, la anulación y el ticket leen los pagos de la venta (F10-SPLITPAY-2) ([84b7720](https://github.com/carloshlm/sellpoint/commit/84b772091df8320f32c669b486e3f6a5f60353d2))
+* **reports:** ventas, turnos, Excel, PDF y dona reparten por pago (F10-SPLITPAY-2) ([9019795](https://github.com/carloshlm/sellpoint/commit/90197958b98b91f0ebfc0a445606e12adc31a3eb))
+* **site:** la tienda de ropa en la página de videos de México ([25f5a3e](https://github.com/carloshlm/sellpoint/commit/25f5a3e1d383f5ee0c15b1a73c1bd3281a6dcf1b))
+* **web:** pagar con varios métodos desde el cobro (F10-SPLITPAY-4) ([a554b98](https://github.com/carloshlm/sellpoint/commit/a554b98b11ef637fb4b80ebdfd168a7d2fe2b541))
+* **web:** siluetas de carga en los listados y en «Tu turno» ([96e45c4](https://github.com/carloshlm/sellpoint/commit/96e45c414f224f0256c3130f771c78ff65b49d77))
+
+### Correcciones
+
+* **pos:** una venta sin pagos de la API anterior recibe el suyo al confirmar (F10-SPLITPAY-3) ([7eb67bf](https://github.com/carloshlm/sellpoint/commit/7eb67bf606a5a5ee49bfb0c2f018737957942518))
 ## [1.9.0](https://github.com/carloshlm/sellpoint/compare/v1.8.0...v1.9.0) (2026-12-08)
 
 ### Novedades
