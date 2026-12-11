@@ -7,7 +7,7 @@ export interface SessionTotal {
   count: number;
 }
 
-type Tx = Pick<Prisma.TransactionClient, "sale">;
+type Tx = Pick<Prisma.TransactionClient, "sale" | "salePayment">;
 
 /**
  * F5-SHIFT-01 — los totales por forma de pago de uno o varios turnos, en UNA
@@ -22,6 +22,11 @@ type Tx = Pick<Prisma.TransactionClient, "sale">;
  * Solo ventas `completed`: una anulada es plata que no entró. Cada turno
  * vuelve con los tres métodos, en el orden del catálogo y en cero cuando no
  * vendió con ese: la tabla siempre tiene las mismas columnas.
+ *
+ * F10-SPLITPAY: suma los PAGOS (`sale_payments`), no las ventas. Una venta de
+ * $500 pagada con $300 en efectivo y $200 con tarjeta suma 300 al efectivo y
+ * 200 a la tarjeta: al cajón solo entró lo del efectivo. `count` son las
+ * ventas que usaron el método, así que esa venta cuenta en los dos.
  */
 export async function totalesPorSesion(
   tx: Tx,
@@ -32,24 +37,24 @@ export async function totalesPorSesion(
   if (sessionIds.length === 0) {
     return resultado;
   }
-  const filas = await tx.sale.groupBy({
-    by: ["cashboxSessionId", "paymentMethod"],
+  const filas = await tx.salePayment.groupBy({
+    by: ["cashboxSessionId", "method"],
     where: {
       tenantId,
       cashboxSessionId: { in: [...sessionIds] },
-      status: "completed",
+      sale: { status: "completed" },
     },
-    _sum: { total: true },
+    _sum: { amount: true },
     _count: { _all: true },
   });
   for (const id of sessionIds) {
     resultado.set(
       id,
       PAYMENT_METHODS.map((method) => {
-        const fila = filas.find((f) => f.cashboxSessionId === id && f.paymentMethod === method);
+        const fila = filas.find((f) => f.cashboxSessionId === id && f.method === method);
         return {
           method,
-          total: (fila?._sum.total ?? new Prisma.Decimal(0)).toString(),
+          total: (fila?._sum.amount ?? new Prisma.Decimal(0)).toString(),
           count: fila?._count._all ?? 0,
         };
       }),

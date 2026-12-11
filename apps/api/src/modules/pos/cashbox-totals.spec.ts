@@ -4,30 +4,34 @@ import { totalesEnCero, totalesPorSesion } from "./cashbox-totals";
  * Una consulta para varios turnos; cada uno vuelve con los tres métodos en el
  * orden del catálogo, en cero cuando no vendió con ese. Las anuladas no
  * entran: el filtro `completed` es parte del contrato.
+ *
+ * F10-SPLITPAY: suma los PAGOS, no las ventas. Una venta de $500 pagada con
+ * $300 en efectivo y $200 con tarjeta suma 300 al efectivo y 200 a la tarjeta,
+ * y cuenta una vez en cada método.
  */
 describe("totalesPorSesion (F5-SHIFT-01)", () => {
   const groupBy = jest.fn();
-  const tx = { sale: { groupBy } } as never;
+  const tx = { salePayment: { groupBy } } as never;
 
   beforeEach(() => {
     groupBy.mockReset();
     groupBy.mockResolvedValue([
       {
         cashboxSessionId: "s1",
-        paymentMethod: "cash",
-        _sum: { total: "150.00" },
+        method: "cash",
+        _sum: { amount: "150.00" },
         _count: { _all: 2 },
       },
       {
         cashboxSessionId: "s1",
-        paymentMethod: "card",
-        _sum: { total: "40.00" },
+        method: "card",
+        _sum: { amount: "40.00" },
         _count: { _all: 1 },
       },
       {
         cashboxSessionId: "s2",
-        paymentMethod: "transfer",
-        _sum: { total: "9.50" },
+        method: "transfer",
+        _sum: { amount: "9.50" },
         _count: { _all: 1 },
       },
     ]);
@@ -48,8 +52,12 @@ describe("totalesPorSesion (F5-SHIFT-01)", () => {
     await totalesPorSesion(tx, "t1", ["s1", "s2"]);
     expect(groupBy).toHaveBeenCalledTimes(1);
     expect(groupBy.mock.calls[0]?.[0]).toMatchObject({
-      by: ["cashboxSessionId", "paymentMethod"],
-      where: { tenantId: "t1", cashboxSessionId: { in: ["s1", "s2"] }, status: "completed" },
+      by: ["cashboxSessionId", "method"],
+      where: {
+        tenantId: "t1",
+        cashboxSessionId: { in: ["s1", "s2"] },
+        sale: { status: "completed" },
+      },
     });
   });
 

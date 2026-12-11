@@ -353,6 +353,93 @@ describe("buildTicketDefinition (F4-TICKET-01)", () => {
     });
   });
 
+  describe("varios métodos de pago (F10-SPLITPAY)", () => {
+    const real = (key: string): string => {
+      const [archivo, ...ruta] = key.split(".");
+      const raiz = JSON.parse(
+        readFileSync(join(__dirname, `../../i18n/es/${archivo}.json`), "utf8"),
+      ) as Record<string, unknown>;
+      const valor = ruta.reduce<unknown>(
+        (nodo, parte) => (nodo as Record<string, unknown> | undefined)?.[parte],
+        raiz,
+      );
+      return typeof valor === "string" ? valor : key;
+    };
+    const mixto = (extra: Partial<TicketInput>): string =>
+      JSON.stringify(buildTicketDefinition({ ...base, ...extra }, real));
+    const orden = (json: string, textos: string[]): number[] => textos.map((x) => json.indexOf(x));
+    const efectivoYTarjeta: Partial<TicketInput> = {
+      total: "500.00",
+      paymentMethod: null,
+      payments: [
+        { method: "cash", amount: "300.00" },
+        { method: "card", amount: "200.00" },
+      ],
+      received: "500.00",
+      change: "200.00",
+    };
+
+    it("un renglón por método con su importe, después Recibido y Cambio; sin el renglón «Pago»", () => {
+      const json = mixto(efectivoYTarjeta);
+
+      expect(json).toContain(
+        '{"columns":[{"text":"Efectivo"},{"text":"$300.00","alignment":"right"}]}',
+      );
+      expect(json).toContain(
+        '{"columns":[{"text":"Tarjeta"},{"text":"$200.00","alignment":"right"}]}',
+      );
+      expect(json).not.toContain('"text":"Pago"');
+      const posiciones = orden(json, ["Efectivo", "Tarjeta", "Recibido", "Cambio"]);
+      expect(posiciones.every((p) => p >= 0)).toBe(true);
+      expect([...posiciones].sort((a, b) => a - b)).toEqual(posiciones);
+    });
+
+    it("con propina en tarjeta: «Total en la terminal» con lo de la tarjeta más la propina", () => {
+      const json = mixto({
+        ...efectivoYTarjeta,
+        tip: { amount: "30.00", percent: "6", method: "card", grandTotal: "230.00" },
+      });
+
+      expect(json).toContain("Total en la terminal");
+      expect(json).toContain("$230.00");
+      expect(json).not.toContain("(en efectivo)");
+    });
+
+    it("con propina en efectivo y una parte en efectivo: no hay nota, el Cambio ya la descuenta", () => {
+      const json = mixto({
+        ...efectivoYTarjeta,
+        change: "170.00",
+        tip: { amount: "30.00", percent: "6", method: "cash", grandTotal: "330.00" },
+      });
+
+      expect(json).toContain("Propina 6 %");
+      expect(json).toContain("$170.00");
+      expect(json).not.toContain("(en efectivo)");
+      expect(json).not.toContain("Total en la terminal");
+    });
+
+    it("tarjeta y transferencia sin efectivo, con propina en efectivo: «(en efectivo)», sin Recibido ni Cambio", () => {
+      const json = mixto({
+        total: "500.00",
+        paymentMethod: null,
+        payments: [
+          { method: "card", amount: "300.00" },
+          { method: "transfer", amount: "200.00" },
+        ],
+        received: null,
+        change: null,
+        tip: { amount: "20.00", percent: "4", method: "cash", grandTotal: "20.00" },
+      });
+
+      expect(json).toContain(
+        '{"columns":[{"text":"Transferencia"},{"text":"$200.00","alignment":"right"}]}',
+      );
+      expect(json).toContain("(en efectivo)");
+      expect(json).not.toContain("Recibido");
+      expect(json).not.toContain("Cambio");
+    });
+  });
+
   describe("la cotización se ve DISTINTA de un ticket", () => {
     const cotizacion: TicketInput = {
       ...base,

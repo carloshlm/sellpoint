@@ -78,6 +78,10 @@ describe("el arqueo cuenta las entradas y los retiros de efectivo (F10-CASHMOV-0
             subtotal: total,
             total,
             createdBy: usuario.id,
+            // F10-SPLITPAY: el arqueo suma los pagos, no las ventas.
+            payments: {
+              create: [{ tenantId, cashboxSessionId: turno.id, method: "cash", amount: total }],
+            },
           },
         }),
       );

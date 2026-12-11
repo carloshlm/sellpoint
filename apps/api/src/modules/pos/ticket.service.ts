@@ -131,6 +131,8 @@ export class TicketService {
         include: {
           items: { orderBy: { lineNo: "asc" } },
           taxes: { orderBy: { sortOrder: "asc" } },
+          // F10-SPLITPAY: cómo se pagó, en el orden del catálogo.
+          payments: { orderBy: { method: "asc" } },
           warehouse: {
             select: {
               name: true,
@@ -191,6 +193,8 @@ export class TicketService {
       );
       // Qué se imprime y el logotipo, en la MISMA transacción (F4-TICKETCFG-05).
       const { settings, logo } = await this.ticketSettings.leer(tx, user.tenantId);
+      // F10-SPLITPAY: el pago en efectivo, si lo hubo: de él salen Recibido y Cambio.
+      const efectivo = venta.payments.find((p) => p.method === "cash") ?? null;
 
       return {
         tenant: {
@@ -223,21 +227,29 @@ export class TicketService {
           amount: x.amount.toString(),
         })),
         taxMarks: await this.marcasDe(tx, user.tenantId, venta.items, venta.taxes),
-        paymentMethod: venta.paymentMethod,
+        // F10-SPLITPAY: cómo se pagó sale de los PAGOS guardados. Con un
+        // método, el renglón de siempre («Pago: Efectivo»); con varios, uno
+        // por método con su importe.
+        paymentMethod: venta.payments.length === 1 ? (venta.payments[0]?.method ?? null) : null,
+        payments:
+          venta.payments.length > 1
+            ? venta.payments.map((p) => ({ method: p.method, amount: p.amount.toString() }))
+            : null,
         // F10-MANFIX-15: la venta en efectivo GUARDA con cuánto pagó el
         // cliente, así que el papel imprime Recibido y Cambio también al
         // reimprimirse desde el historial. Antes solo lo sabía la pantalla del
         // cobro y se dejaban en null. Sin dato —tarjeta, transferencia o una
         // venta anterior a la columna— siguen en null y el ticket omite las
         // dos líneas. El cambio no se guarda: se deriva, y el CHECK de la base
-        // garantiza que no sale negativo.
-        received: venta.cashReceived?.toString() ?? null,
-        // F10-TIPS-REG: con propina EN EFECTIVO sobre una venta en efectivo, el
-        // cambio también descuenta la propina (recibido − total − propina).
+        // garantiza que no sale negativo. F10-SPLITPAY: los dos son del pago
+        // en efectivo (con varios métodos, de su parte).
+        received: efectivo?.received?.toString() ?? null,
+        // F10-TIPS-REG: con propina EN EFECTIVO y algo pagado en efectivo, el
+        // cambio también descuenta la propina (recibido − efectivo − propina).
         change:
-          venta.cashReceived
-            ?.minus(venta.total)
-            .minus(venta.paymentMethod === "cash" && venta.tipMethod === "cash" ? tipDe(venta) : 0)
+          efectivo?.received
+            ?.minus(efectivo.amount)
+            .minus(venta.tipMethod === "cash" ? tipDe(venta) : 0)
             .toString() ?? null,
         // F10-TIPS-REG: la propina, de lo GUARDADO; sin ella el papel no cambia.
         tip:
@@ -250,7 +262,14 @@ export class TicketService {
                   venta.total.times(100).round().toNumber(),
                 ),
                 method: venta.tipMethod,
-                grandTotal: venta.total.plus(venta.tipAmount).toString(),
+                // Lo que marca la terminal o la transferencia: lo pagado con
+                // el método de la propina más la propina (F10-SPLITPAY: con
+                // varios métodos, solo esa parte, no el total de la venta).
+                grandTotal: (
+                  venta.payments.find((p) => p.method === venta.tipMethod)?.amount ?? venta.total
+                )
+                  .plus(venta.tipAmount)
+                  .toString(),
               },
         // F9-RECEP-24: lo que un módulo anotó al nacer la venta («Turno: 7»).
         // Se lee de lo GUARDADO: el papel reimpreso dice lo que dijo aquel día.

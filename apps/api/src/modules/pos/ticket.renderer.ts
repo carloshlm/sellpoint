@@ -144,8 +144,15 @@ export interface TicketInput {
    * papeles caen a las barras del folio.
    */
   barcode?: string | null;
-  /** Solo en la venta. */
+  /** Solo en la venta, y solo cuando se pagó con UN método. */
   paymentMethod?: string | null;
+  /**
+   * F10-SPLITPAY — solo en una venta pagada con VARIOS métodos: un renglón por
+   * método con su importe, en el orden del catálogo. Ausente o con un solo
+   * pago, el papel es el de siempre («Pago: Efectivo»).
+   */
+  payments?: { method: string; amount: string }[] | null;
+  /** Con cuánto pagó en efectivo y su cambio; con varios métodos, de la parte en efectivo. */
   received?: string | null;
   change?: string | null;
   /**
@@ -417,9 +424,7 @@ export function buildTicketDefinition(input: TicketInput, t: Translate) {
       ...(esCotizacion
         ? []
         : [
-            ...(input.paymentMethod == null
-              ? []
-              : [fila(t("ticket.payment"), t(`ticket.method.${input.paymentMethod}`))]),
+            ...lineasDePago(input, t, dinero),
             ...(input.received == null ? [] : [fila(t("ticket.received"), dinero(input.received))]),
             ...(input.tip == null ? [] : lineasDePropina(input, t, dinero)),
             ...(input.change == null ? [] : [fila(t("ticket.change"), dinero(input.change))]),
@@ -540,11 +545,34 @@ function lineaDeConteo(rows: readonly TicketRow[], t: Translate) {
 }
 
 /**
+ * Cómo se pagó. Con un método, «Pago: Efectivo», como siempre. F10-SPLITPAY:
+ * con varios, un renglón por método con su importe («Efectivo $300.00»,
+ * «Tarjeta $200.00»); el Recibido y el Cambio que siguen son de la parte en
+ * efectivo.
+ */
+function lineasDePago(
+  input: TicketInput,
+  t: Translate,
+  dinero: (valor: string | null | undefined) => string,
+): unknown[] {
+  if (input.payments != null && input.payments.length > 1) {
+    return input.payments.map((p) => fila(t(`ticket.method.${p.method}`), dinero(p.amount)));
+  }
+  return input.paymentMethod == null
+    ? []
+    : [fila(t("ticket.payment"), t(`ticket.method.${input.paymentMethod}`))];
+}
+
+/**
  * F10-TIPS-REG — las líneas de la propina bajo el cobro. «Propina 15 %» y,
  * según cómo se dio: en la terminal o la transferencia, el total que marca; en
- * efectivo sobre una venta con tarjeta o transferencia, la nota «(en efectivo)»
- * sin importe. En una venta en efectivo la propina en efectivo no necesita
+ * efectivo sobre una venta sin parte en efectivo, la nota «(en efectivo)» sin
+ * importe. Si se pagó algo en efectivo, la propina en efectivo no necesita
  * más: el Cambio ya la descuenta.
+ *
+ * F10-SPLITPAY: el total de la terminal o de la transferencia es el del
+ * método de la PROPINA (`grandTotal`, que arma el servicio: lo pagado con ese
+ * método más la propina), no el de la venta, que con varios métodos no existe.
  */
 function lineasDePropina(
   input: TicketInput,
@@ -560,15 +588,16 @@ function lineasDePropina(
       ? t("ticket.tipPlain")
       : t("ticket.tip").replace("{percent}", propina.percent);
   const lineas: unknown[] = [fila(etiqueta, dinero(propina.amount))];
-  if (input.paymentMethod === "cash") {
+  if (propina.method === "cash") {
+    const huboEfectivo =
+      input.paymentMethod === "cash" || (input.payments ?? []).some((p) => p.method === "cash");
+    if (!huboEfectivo) {
+      lineas.push({ text: t("ticket.tipInCash"), alignment: "right", fontSize: 7 });
+    }
     return lineas;
   }
-  if (propina.method === "cash") {
-    lineas.push({ text: t("ticket.tipInCash"), alignment: "right", fontSize: 7 });
-  } else {
-    const clave = input.paymentMethod === "card" ? "ticket.terminalTotal" : "ticket.transferTotal";
-    lineas.push(fila(t(clave), dinero(propina.grandTotal)));
-  }
+  const clave = propina.method === "card" ? "ticket.terminalTotal" : "ticket.transferTotal";
+  lineas.push(fila(t(clave), dinero(propina.grandTotal)));
   return lineas;
 }
 

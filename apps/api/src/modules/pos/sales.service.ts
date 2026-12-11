@@ -802,6 +802,8 @@ export class SalesService {
    * F10-PEND-03: una venta en EFECTIVO devuelve su dinero del cajón de su
    * turno, y si el turno sigue abierto la cancelación no puede dejar el
    * esperado debajo de cero, la misma regla que un retiro (F10-CASHMOV-02).
+   * F10-SPLITPAY: con varios métodos, lo que vuelve del cajón es la parte en
+   * efectivo.
    * Sin esto, un retiro a la caja fuerte seguido de una cancelación dejaba el
    * esperado en negativo. La fila del turno se toma ANTES que la de la venta,
    * en el mismo orden que el cierre y los movimientos.
@@ -847,15 +849,17 @@ export class SalesService {
   ): Promise<"canceled" | "already_canceled"> {
     const venta = await tx.sale.findFirst({
       where: { id: saleId, tenantId: user.tenantId },
-      include: { items: true },
+      include: { items: true, payments: { select: { method: true, amount: true } } },
     });
     if (venta === null) {
       throw new NotFoundException({ message: "pos.sale_not_found" });
     }
+    // F10-SPLITPAY: del cajón sale solo lo que entró en efectivo. Una venta
+    // pagada con tarjeta y efectivo devuelve del cajón su parte en efectivo;
+    // lo de la tarjeta o la transferencia se devuelve fuera del sistema.
+    const enEfectivo = venta.payments.find((p) => p.method === "cash")?.amount ?? null;
     const turno =
-      venta.paymentMethod === "cash"
-        ? await this.tomarTurnoDeLaVenta(tx, user, venta.cashboxSessionId)
-        : null;
+      enEfectivo === null ? null : await this.tomarTurnoDeLaVenta(tx, user, venta.cashboxSessionId);
 
     const tomadas = await tx.sale.updateMany({
       where: { id: saleId, tenantId: user.tenantId, status: "completed" },
@@ -869,8 +873,8 @@ export class SalesService {
     if (tomadas.count !== 1) {
       return "already_canceled";
     }
-    if (turno?.status === "open") {
-      await this.assertCajonAlcanza(tx, user, turno, venta.total);
+    if (turno?.status === "open" && enEfectivo !== null) {
+      await this.assertCajonAlcanza(tx, user, turno, enEfectivo);
     }
 
     // El reverso sale de los MOVIMIENTOS asentados, no de las líneas de la
