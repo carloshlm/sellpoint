@@ -671,3 +671,46 @@ describe("Historial de ventas: la propina (F10-TIPS-REG)", () => {
     expect(sinPropina).not.toHaveTextContent("propina");
   });
 });
+
+/**
+ * F10-SPLITPAY — una venta pagada con varios métodos dice «Varios métodos» y,
+ * debajo, cuánto entró por cada uno; la de un solo método no cambia.
+ */
+describe("Historial de ventas: varios métodos (F10-SPLITPAY)", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mocked.getSession.mockResolvedValue({ session: null });
+    mocked.listSaleChannels.mockResolvedValue([]);
+  });
+
+  it("una venta con efectivo y tarjeta dice «Varios métodos» y el desglose; la de un método, solo su método", async () => {
+    mocked.listSales.mockResolvedValue(
+      pagina([
+        venta({
+          paymentMethod: null,
+          total: "500.00",
+          payments: [
+            { method: "cash", amount: "300", received: "500" },
+            { method: "card", amount: "200", received: null },
+          ],
+        }),
+        venta({
+          id: "sale-2",
+          folio: "VTA-000002",
+          payments: [{ method: "cash", amount: "100", received: null }],
+        }),
+      ]),
+    );
+    await renderRuta("/pos/sales", ["pos:view"]);
+
+    const varios = await screen.findByRole("row", { name: /VTA-000001/ });
+    expect(varios).toHaveTextContent("Varios métodos");
+    expect(within(varios).getByTestId("sale-payments")).toHaveTextContent(
+      "Efectivo $300.00 · Tarjeta $200.00",
+    );
+    const uno = screen.getByRole("row", { name: /VTA-000002/ });
+    expect(uno).toHaveTextContent("Efectivo");
+    expect(uno).not.toHaveTextContent("Varios métodos");
+    expect(within(uno).queryByTestId("sale-payments")).toBeNull();
+  });
+});

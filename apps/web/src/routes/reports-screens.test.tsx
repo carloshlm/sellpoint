@@ -2092,4 +2092,57 @@ describe("Pantallas de reporte (F5-STK-04 / F5-SALES-03)", () => {
       );
     });
   });
+
+  /**
+   * F10-SPLITPAY — una venta pagada con varios métodos se rotula «Varios
+   * métodos» en el reporte de ventas y en el detalle del turno.
+   */
+  describe("ventas con varios métodos (F10-SPLITPAY)", () => {
+    const pagosMixtos = [
+      { method: "cash", amount: "300" },
+      { method: "card", amount: "200" },
+    ] as const;
+
+    it("el reporte de ventas dice «Varios métodos» en la columna del método", async () => {
+      mocked.getSalesReport.mockResolvedValue({
+        rows: [filaVenta({ paymentMethod: null, total: "500.00", payments: [...pagosMixtos] })],
+        totals: [
+          { paymentMethod: "cash", total: "300.00" },
+          { paymentMethod: "card", total: "200.00" },
+        ],
+        total: 1,
+        page: 1,
+        pageSize: 20,
+      });
+      await renderRuta("/reports/sales");
+
+      const fila = (await screen.findByText("VTA-000001")).closest("tr") as HTMLElement;
+      expect(fila).toHaveTextContent("Varios métodos");
+    });
+
+    it("el detalle del turno dice «Varios métodos» en la venta", async () => {
+      mocked.getShiftDetail.mockResolvedValue({
+        ...turno(),
+        sales: [
+          {
+            id: "s1",
+            folio: "VTA-000001",
+            createdAt: "2026-09-06T15:00:00.000Z",
+            seller: { id: "u2", name: "Luis Cajero" },
+            paymentMethod: null,
+            status: "completed",
+            total: "500.00",
+            payments: [...pagosMixtos],
+          },
+        ],
+      });
+      await renderRuta("/reports/shifts");
+      await screen.findByText("Faltaron diez pesos");
+      await userEvent.setup().click(screen.getByRole("button", { name: /ver turno/i }));
+      const detalle = await screen.findByTestId("shift-detail");
+
+      const fila = (await within(detalle).findByText("VTA-000001")).closest("tr") as HTMLElement;
+      expect(fila).toHaveTextContent("Varios métodos");
+    });
+  });
 });

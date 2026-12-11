@@ -44,13 +44,22 @@ imprime. Arriba queda el aviso verde **Venta VTA-000483 cobrada.** con el botón
    (**Recibido**) y su **Cambio**: en la venta VTA-000482 el total fue $243.50,
    el cliente pagó con $300.00 y se llevó $56.50 de cambio.
 
+   Si pagó con varios métodos (capítulo 6), en lugar de un solo método el
+   ticket lleva un renglón por cada uno con su importe, por ejemplo
+   **Efectivo $58.50** y **Tarjeta $200.00**. El **Recibido** y el **Cambio**
+   son de la parte en efectivo: con un billete de $100.00, **Cambio $41.50**.
+
    Si la venta tuvo propina (capítulo 6), el bloque de cobro la agrega con su
    porcentaje, por ejemplo **Propina 15 %**. En efectivo, el **Cambio** ya la
    descuenta: lo recibido menos la cuenta y la propina. Con tarjeta o
    transferencia dice **Total en la terminal** o **Total transferido**, que es
    la cuenta más la propina. Si la cuenta fue con tarjeta o transferencia y la
    propina en efectivo, solo dice **(en efectivo)**. Sin propina, el ticket no
-   cambia.
+   cambia. Con varios métodos, el **Total en la terminal** (o el **Total
+   transferido**) es la parte con ese método más la propina: $40.00 con
+   tarjeta y $14.00 de propina dan $54.00. Si una parte se pagó en efectivo y
+   la propina también, el **Cambio** ya la descuenta, como en una venta en
+   efectivo.
 6. El mensaje del pie y un **código de barras** con su número: al escanearlo en
    el historial aparece la venta (capítulo 8).
 

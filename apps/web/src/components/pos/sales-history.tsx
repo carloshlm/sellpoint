@@ -13,6 +13,7 @@ import { TableSkeleton } from "@/components/ui/table-skeleton";
 import { usePermissions } from "@/lib/auth/permissions";
 import type { SaleRow } from "@/lib/pos/api";
 import { useCancelSale, useSaleChannels, useSales } from "@/lib/pos/hooks";
+import { paymentMethodKey } from "@/lib/pos/payment-label";
 import { useFolioPrefix } from "@/lib/tenant/folio-prefix";
 import { useAuthStore } from "@/stores/auth.store";
 
@@ -252,7 +253,23 @@ function SaleRowView({
           }).format(new Date(venta.createdAt))}
         </td>
         <td className="p-2">{venta.seller.name}</td>
-        <td className="p-2">{t(`pos.payment.${venta.paymentMethod}`)}</td>
+        <td className="p-2">
+          {t(paymentMethodKey(venta))}
+          {/* F10-SPLITPAY: con varios métodos, cuánto entró por cada uno, en chico. */}
+          {(venta.payments?.length ?? 0) > 1 && (
+            <span
+              className="block font-normal text-muted-foreground text-xs"
+              data-testid="sale-payments"
+            >
+              {venta.payments
+                ?.map(
+                  (p) =>
+                    `${t(`pos.payment.${p.method}`)} ${formatMoney(Number(p.amount), currency, locale)}`,
+                )
+                .join(" · ")}
+            </span>
+          )}
+        </td>
         {/* F10-CHANNEL-10: el canal y, si lo hubo, el número de pedido. */}
         {conCanales && (
           <td className="p-2">

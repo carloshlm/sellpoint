@@ -146,7 +146,10 @@ tampoco lo acepta.
 3. Si tu negocio tiene canales de venta (capítulo 12), elige en **Canal de
    venta** por dónde llegó la venta (siguiente sección). Sin canales, el cobro
    no muestra nada de esto.
-4. En **Cómo paga**, elige **Efectivo**, **Tarjeta** o **Transferencia**.
+4. En **Cómo paga**, elige **Efectivo**, **Tarjeta** o **Transferencia**. Si
+   el cliente paga una parte con un método y el resto con otro, presiona
+   **Pagar con varios métodos**, abajo de los tres botones (sección «Pagar con
+   varios métodos», más abajo).
 5. Con **Efectivo**, escribe en **Con cuánto paga** el dinero que te dio el
    cliente y SellPointy calcula el **Cambio**; mientras no alcance, dice cuánto
    falta y no deja cobrar. Lo que escribas se guarda con la venta: el ticket
@@ -183,6 +186,38 @@ aplicación de reparto:
 
 ![El cobro de un pedido de Rappi, con su número de pedido](screen:sale-checkout-channel)
 
+## Pagar con varios métodos
+
+Si el cliente paga una parte con tarjeta y el resto en efectivo, o cualquier
+otra combinación, presiona **Pagar con varios métodos**, abajo de los tres
+botones de **Cómo paga**. Aparece un campo por método, en este orden:
+**Efectivo**, **Tarjeta** y **Transferencia**. Escribe cuánto va con cada uno
+y deja vacío el que no se use.
+
+- **Tarjeta** y **Transferencia** se cobran por el importe exacto que
+  escribes, el mismo que cobras en la terminal o que te transfieren. Juntas no
+  pueden pasar del total: si se pasan, dice cuánto, por ejemplo **Pasa del
+  total por $41.50**, y **Cobrar** se deshabilita.
+- **Efectivo** cubre el resto, y es el único que da cambio. En él escribes lo
+  que te entrega el cliente: abajo del campo dice **Lo que entrega el
+  cliente**. Mientras no alcance para la parte en efectivo, dice cuánto falta,
+  por ejemplo **Faltan $8.50**, y **Cobrar** se deshabilita. Cuando alcanza,
+  el **Cambio** dice cuánto le devuelves.
+
+Por ejemplo, la venta es de $258.50 y el cliente paga $200.00 con tarjeta y te
+da un billete de $100 para el resto. Escribe **200** en **Tarjeta** y **100**
+en **Efectivo**: la parte en efectivo es $58.50 y el **Cambio**, $41.50.
+
+![Una venta de $258.50: $200.00 con tarjeta y el resto con un billete de $100](screen:sale-checkout-split)
+
+Para regresar al cobro de un solo método, toca **Efectivo**, **Tarjeta** o
+**Transferencia**: los importes que escribiste se borran.
+
+Al cajón solo entra la parte en efectivo: el efectivo esperado de tu turno
+suma esa parte, no el total de la venta (capítulo 5). El ticket imprime un
+renglón por cada método (capítulo 7), y en el historial la venta dice **Varios
+métodos** (capítulo 8).
+
 ## La propina
 
 Si encendiste **Propinas en el cobro** en **Mi perfil** (capítulo 12), el
@@ -210,13 +245,29 @@ porcentajes son **15 %**, **18 %** y **20 %**.
   efectivo, marca la casilla; si te paga con un billete, escríbelo en **Con
   cuánto paga la propina** para ver el **Cambio de la propina**. Esa cifra es
   solo para tu cuenta y no se guarda.
-- Si cambias de método de pago, la propina que elegiste se borra.
+- **Si la cuenta se paga con varios métodos**, la propina va en efectivo o con
+  la tarjeta de la venta; si la venta no lleva tarjeta, con la transferencia.
+  Sin marcar **La propina la da en efectivo**, el **Total en la terminal** (o
+  **Total de la transferencia**) es la parte con ese método más la propina: en
+  la venta de $258.50 con $200.00 con tarjeta y una propina del 10 % ($25.85),
+  $225.85. Si la marcas y la venta lleva efectivo, lo que escribiste en
+  **Efectivo** paga primero la parte en efectivo y luego la propina: con el
+  billete de $100, el **Cambio con propina** es $15.65. Si no alcanza para las
+  dos, dice cuánto falta, por ejemplo **Faltan $14.35 para la propina**, y
+  **Cobrar** se deshabilita.
+- Si cambias de método de pago, la propina que elegiste se borra; también al
+  abrir **Pagar con varios métodos**. Dentro de la lista no se borra: si la
+  eliges antes de escribir los importes, se queda y pasa a la tarjeta (o a la
+  transferencia) en cuanto escribes su importe.
 
 **Aparta la propina del cajón.** Cuando la propina es en efectivo, SellPointy te
-lo recuerda: **La propina no entra al cajón: entrégala aparte.** El efectivo
-esperado de tu turno (capítulo 5) solo cuenta el total de cada venta, así que
-una propina que se queda en el cajón sale como sobrante al cerrar. Con la cuenta
-en efectivo, el **Cambio** del ticket ya descuenta la propina.
+lo recuerda. Si la cuenta, o una parte, se paga en efectivo, dice cuánto cuenta
+el corte de esa venta, por ejemplo **Aparta la propina del cajón: el corte
+cuenta $58.50 de esta venta.**; si no, **La propina no entra al cajón:
+entrégala aparte.** El efectivo esperado de tu turno (capítulo 5) solo cuenta
+lo que cada venta se pagó en efectivo, sin la propina, así que una propina que
+se queda en el cajón sale como sobrante al cerrar. Si la cuenta, o una parte,
+se pagó en efectivo, el **Cambio** del ticket ya descuenta la propina.
 
 ## Descuentos
 

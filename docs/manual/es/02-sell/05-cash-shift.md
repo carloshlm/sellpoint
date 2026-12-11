@@ -117,7 +117,8 @@ presiona **Cerrar**.
 - **No por debajo de cero.** Un retiro no puede sacar más efectivo del que debe
   haber en tu cajón. Si tecleas 10,000 en lugar de 1,000, SellPointy no lo
   registra y te dice cuánto efectivo hay. Lo mismo al cancelar una venta en
-  efectivo de tu turno: su dinero sale de tu cajón (capítulo 8).
+  efectivo de tu turno: su dinero sale de tu cajón (capítulo 8). De una venta
+  con varios métodos, solo sale su parte en efectivo.
 - **Un retiro no es un gasto.** El dinero que llevas a la caja fuerte o al banco
   sigue siendo del negocio: no aparece en los gastos ni baja la utilidad. Si con
   dinero del cajón se le paga algo a alguien, eso sí es un gasto: regístralo
@@ -164,11 +165,11 @@ no se puede tocar.
 | Renglón | Qué es |
 |---|---|
 | **Fondo inicial** | El dinero con que abriste tu turno para dar cambio. Si no escribiste ninguno, dice $0.00. |
-| **Efectivo**, **Tarjeta**, **Transferencia** | Lo que cobraste con cada forma de pago, y en cuántas ventas. |
+| **Efectivo**, **Tarjeta**, **Transferencia** | Lo que cobraste con cada forma de pago, y en cuántas ventas. Una venta pagada con varios métodos (capítulo 6) suma cada parte en su forma de pago y cuenta como una venta en cada una. |
 | **Entradas de efectivo** | El efectivo que metiste al cajón sin una venta. Solo aparece si hubo alguna. |
 | **Retiros de efectivo** | El efectivo que sacaste del cajón sin una venta, por ejemplo a la caja fuerte. Solo aparece si hubo alguno. |
 | **Gastos en efectivo** | Lo que se pagó con dinero de tu cajón, cada gasto con su folio y su categoría. Solo aparece si hubo alguno (capítulo 10). |
-| **Efectivo esperado** | Lo que debe haber en tu cajón: el fondo inicial, más el efectivo de tus ventas, más las entradas, menos los retiros y los gastos. |
+| **Efectivo esperado** | Lo que debe haber en tu cajón: el fondo inicial, más el efectivo de tus ventas (de una venta con varios métodos, solo su parte en efectivo), más las entradas, menos los retiros y los gastos. |
 
 Las entradas y los retiros anulados no cuentan.
 
@@ -189,8 +190,10 @@ cierre también tiene **Efectivo**: regístralo ahí y el efectivo esperado se
 corrige antes de que cierres.
 
 Solo se cuenta el efectivo: lo que se cobra con tarjeta o transferencia no pasa
-por tu cajón. Las ventas que se cancelaron mientras tu turno estaba abierto no
-cuentan, porque su dinero ya no está en el cajón (capítulo 8).
+por tu cajón. En una venta con varios métodos, solo su parte en efectivo: si de
+$258.50 el cliente pagó $200.00 con tarjeta, el efectivo esperado sube $58.50.
+Las ventas que se cancelaron mientras tu turno estaba abierto no cuentan,
+porque su dinero ya no está en el cajón (capítulo 8).
 
 **La diferencia no te impide cerrar.** Si falta dinero sale con signo de menos
 («-$20.00»); si sobra, sin signo. En los dos casos se pinta en rojo. El turno
@@ -202,6 +205,7 @@ contaste: una diferencia a la vista se aclara; una escondida se repite.
 Cada turno tiene un **folio**, como «TUR-000042», que toma al abrirse. Al
 cerrar, se descarga en tu equipo el **PDF del cierre** en tamaño carta, para
 control interno, con el folio como nombre (`TUR-000042.pdf`): arriba el arqueo
-y abajo las ventas del turno y los gastos que salieron del cajón. La pantalla
+y abajo las ventas del turno y los gastos que salieron del cajón. Una venta
+pagada con varios métodos dice **Varios métodos** en la columna **Pago**. La pantalla
 vuelve a **Abrir turno**, lista para tu siguiente turno, y arriba te dice el folio del turno que cerraste, con
 **Descargar PDF del cierre** por si no se descargó o necesitas bajarlo otra vez.

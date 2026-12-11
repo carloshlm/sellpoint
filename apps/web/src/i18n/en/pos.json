@@ -3,7 +3,8 @@
   "payment": {
     "cash": "Cash",
     "card": "Card",
-    "transfer": "Transfer"
+    "transfer": "Transfer",
+    "multiple": "Multiple methods"
   },
   "session": {
     "openTitle": "Open shift",
@@ -139,6 +140,9 @@
     "failed": "We couldn't complete the sale.",
     "method": "Payment method",
     "missing": "{{amount}} short",
+    "split": "Split payment",
+    "splitCashHint": "What the customer hands you",
+    "splitOver": "Over the total by {{amount}}",
     "received": "Amount received",
     "title": "Charge",
     "total": "Total",

@@ -41,6 +41,19 @@ const calm = async (page: Page) => {
 
 /** El único campo del carrito: el lector, el código, el nombre o el folio de una cotización. */
 const cartSearch = (page: Page) => page.getByLabel("Buscar", { exact: true });
+
+/**
+ * El carrito se guarda en el navegador (`sellpoint.cart`, desde 2026-11-01) y
+ * todas las capturas del cajero comparten el suyo: sin vaciarlo, cada una
+ * heredaría lo que armó la anterior (el cobro de $243.50 salía con el garrafón
+ * y el frijol de las capturas previas). Se borra y se recarga la pantalla, como
+ * una caja recién cobrada. No toca el servidor.
+ */
+async function freshCart(page: Page): Promise<void> {
+  await page.evaluate(() => window.localStorage.removeItem("sellpoint.cart"));
+  await page.reload();
+  await cartSearch(page).waitFor();
+}
 const cartPanel = (page: Page) => page.getByTestId("cart-panel");
 /** El renglón del carrito de un producto o servicio, por su nombre. */
 const cartLine = (page: Page, name: string) =>
@@ -87,6 +100,7 @@ async function setQuantityIn(
  * de 12 aguas, 250 g de queso escritos en gramos y dos leches.
  */
 async function ticketCart(page: Page): Promise<void> {
+  await freshCart(page);
   await scan(page, WATER_BARCODE, "Agua natural 1 L");
   await cartLine(page, "Agua natural 1 L")
     .getByLabel("Presentación")
@@ -169,6 +183,7 @@ export const SELL: Screen[] = [
     // («0.250 kilogramos (250 g)») y la recarga de garrafón, y a la izquierda
     // lo que aparece al teclear «ga».
     prepare: async (page) => {
+      await freshCart(page);
       await scan(page, WATER_BARCODE, "Agua natural 1 L");
       await cartLine(page, "Agua natural 1 L")
         .getByLabel("Presentación")
@@ -195,6 +210,7 @@ export const SELL: Screen[] = [
     // Kilo y medio de frijol, tecleado en kilos en el teclado de la pantalla
     // (`sale-screen` deja recordado «g»).
     prepare: async (page) => {
+      await freshCart(page);
       await addFromSearch(page, "frijol", "Frijol negro a granel");
       await setQuantityIn(
         page,
@@ -250,6 +266,26 @@ export const SELL: Screen[] = [
     ],
   },
   {
+    id: "sale-checkout-split",
+    chapter: SALE,
+    as: "cashier",
+    path: "/pos",
+    // F10-SPLITPAY: el cobro de la venta del ticket, sin descuento ($258.50),
+    // con «Pagar con varios métodos» abierto: $200 con tarjeta y un billete de
+    // $100 para el resto, que deja $41.50 de cambio. «Cobrar» NO se presiona.
+    prepare: async (page) => {
+      await ticketCart(page);
+      await page.getByRole("button", { name: "Cobrar", exact: true }).click();
+      const checkout = page.getByTestId("checkout-panel");
+      await checkout.getByRole("button", { name: "Pagar con varios métodos" }).click();
+      await checkout.getByLabel("Tarjeta", { exact: true }).fill("200");
+      await checkout.getByLabel("Efectivo", { exact: true }).fill("100");
+      await blur(page);
+      await calm(page);
+    },
+    target: (page) => [page.getByTestId("checkout-panel"), cartPanel(page)],
+  },
+  {
     id: "sale-no-stock",
     chapter: SALE,
     as: "cashier",
@@ -257,6 +293,7 @@ export const SELL: Screen[] = [
     // Diez frascos de café cuando la sucursal tiene menos: el aviso en rojo, y
     // a la izquierda la búsqueda que dice cuántos hay.
     prepare: async (page) => {
+      await freshCart(page);
       await addFromSearch(page, "café", "Café soluble 200 g");
       await setQuantity(page, "Café soluble 200 g", "10");
       await page.getByRole("button", { name: "Ocultar teclado" }).click();
@@ -307,7 +344,9 @@ export const SELL: Screen[] = [
     as: "cashier",
     path: "/pos/sales",
     // Los filtros y las ventas más recientes: una con descuento, una cancelada
-    // y una de otra caja.
+    // y una de otra caja, la de Ana pagada con tarjeta y efectivo (F10-SPLITPAY,
+    // seed.ts). Si el manual se genera antes de las 10:40, las horas se juntan
+    // y el orden puede cambiar.
     target: (page) => [title(page, "Historial de ventas"), page.getByRole("row").nth(5)],
   },
 
@@ -330,6 +369,7 @@ export const SELL: Screen[] = [
     path: "/pos/quotes/new",
     // Dos cajas de agua y el envío, con su nota. «Generar cotización» NO se presiona.
     prepare: async (page) => {
+      await freshCart(page);
       await scan(page, WATER_BARCODE, "Agua natural 1 L");
       await cartLine(page, "Agua natural 1 L")
         .getByLabel("Presentación")
@@ -360,6 +400,7 @@ export const SELL: Screen[] = [
     // El folio de la cotización vigente, tecleado en el buscador de la caja:
     // abre su revisión. «Cargar al carrito» NO se presiona.
     prepare: async (page) => {
+      await freshCart(page);
       await cartSearch(page).fill("COT-000002");
       await page.getByTestId("quote-load-panel").waitFor();
       await blur(page);

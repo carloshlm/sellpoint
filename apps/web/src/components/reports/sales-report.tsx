@@ -10,6 +10,7 @@ import {
 } from "@/components/reports/sales-filters";
 import { useAdminTenantScope, useScopedCurrency } from "@/lib/admin/scope";
 import { useSaleChannels } from "@/lib/pos/hooks";
+import { paymentMethodKey } from "@/lib/pos/payment-label";
 import { downloadSalesReport, type SalesReportRow } from "@/lib/reports/api";
 import { useSalesReport } from "@/lib/reports/hooks";
 import { useAuthStore } from "@/stores/auth.store";
@@ -83,7 +84,8 @@ export function SalesReport({ initialFilters }: { initialFilters?: SalesFiltersI
     warehouseName: venta.warehouse.name,
     statusLabel:
       venta.status === "canceled" ? t("pos.history.canceled") : t("pos.history.completed"),
-    methodLabel: t(`pos.payment.${venta.paymentMethod}`),
+    // F10-SPLITPAY: «Varios métodos» si se pagó con más de uno.
+    methodLabel: t(paymentMethodKey(venta)),
     channelLabel: etiquetaDeCanal(venta),
     // Sin descuento, la celda vacía (como el código de barras): así resaltan
     // las que sí llevan. Un API anterior no lo manda y queda igual.

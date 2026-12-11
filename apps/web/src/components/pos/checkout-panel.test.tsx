@@ -540,3 +540,210 @@ describe("la propina en el cobro (F10-TIPS-REG)", () => {
     expect(boton(segunda, "Sin propina")).toHaveAttribute("aria-pressed", "true");
   });
 });
+
+/**
+ * F10-SPLITPAY — pagar con varios métodos. Los tres botones de «Cómo paga» no
+ * cambian (salen así en los videos): debajo, el enlace «Pagar con varios
+ * métodos» abre un importe por método. Tarjeta y transferencia van por su
+ * importe exacto; el efectivo cubre el resto y es el único que da cambio.
+ */
+describe("pagar con varios métodos (F10-SPLITPAY)", () => {
+  const LINEAS_DE_100 = [{ productId: "prod-agua", presentationId: "pres-pieza", quantity: 8 }];
+
+  function cuentaDe100(propinas = false) {
+    useAuthStore.getState().setAuth(
+      "jwt",
+      buildAuthUser({
+        permissions: ["pos:sell"],
+        tenant: buildTenantBlock({ id: "t1", showsTipCalculator: propinas }),
+      }),
+    );
+    useCartStore.getState().clear();
+    useCartStore.getState().add(AGUA, { quantity: "8" }); // 8 × 12.50 = 100.00
+    mocked.listSaleChannels.mockResolvedValue([]);
+  }
+
+  const boton = (panel: HTMLElement, name: string) => within(panel).getByRole("button", { name });
+  const importe = (panel: HTMLElement, metodo: string) =>
+    within(within(panel).getByTestId("checkout-split")).getByLabelText(metodo);
+
+  async function abrirVarios(panel: HTMLElement) {
+    await userEvent.click(boton(panel, "Pagar con varios métodos"));
+    return within(panel).getByTestId("checkout-split");
+  }
+
+  it("los tres botones siguen ahí y el enlace «Pagar con varios métodos» va debajo", async () => {
+    cuentaDe100();
+    const panel = await renderCobro();
+
+    for (const nombre of ["Efectivo", "Tarjeta", "Transferencia"]) {
+      expect(boton(panel, nombre)).toBeInTheDocument();
+    }
+    expect(boton(panel, "Efectivo")).toHaveAttribute("aria-pressed", "true");
+    expect(boton(panel, "Pagar con varios métodos")).toBeInTheDocument();
+    expect(within(panel).queryByTestId("checkout-split")).toBeNull();
+  });
+
+  it("$40 con tarjeta y $100 en efectivo: «Cambio $40.00» y el cobro manda los dos pagos", async () => {
+    cuentaDe100();
+    const panel = await renderCobro();
+    await abrirVarios(panel);
+
+    // Ninguno de los tres botones queda marcado: la venta va con varios.
+    for (const nombre of ["Efectivo", "Tarjeta", "Transferencia"]) {
+      expect(boton(panel, nombre)).toHaveAttribute("aria-pressed", "false");
+    }
+    await userEvent.type(importe(panel, "Tarjeta"), "40");
+    await userEvent.type(importe(panel, "Efectivo"), "100");
+
+    expect(within(panel).getByTestId("checkout-change")).toHaveTextContent("$40.00");
+    expect(within(panel).queryByTestId("checkout-missing")).toBeNull();
+
+    await userEvent.click(boton(panel, "Cobrar"));
+    await waitFor(() => expect(mocked.createSale).toHaveBeenCalledTimes(1));
+    expect(enviado()).toEqual({
+      payments: [
+        { method: "cash", amount: 60, received: 100 },
+        { method: "card", amount: 40 },
+      ],
+      lines: LINEAS_DE_100,
+    });
+  });
+
+  it("si el efectivo no alcanza para el resto dice «Faltan» y «Cobrar» se deshabilita", async () => {
+    cuentaDe100();
+    const panel = await renderCobro();
+    await abrirVarios(panel);
+
+    await userEvent.type(importe(panel, "Tarjeta"), "40");
+    expect(within(panel).getByTestId("checkout-missing")).toHaveTextContent("Faltan $60.00");
+    expect(boton(panel, "Cobrar")).toBeDisabled();
+
+    await userEvent.type(importe(panel, "Efectivo"), "50");
+    expect(within(panel).getByTestId("checkout-missing")).toHaveTextContent("Faltan $10.00");
+    expect(boton(panel, "Cobrar")).toBeDisabled();
+  });
+
+  it("tarjeta y transferencia que pasan del total dicen «Pasa del total por $20.00» y «Cobrar» se deshabilita", async () => {
+    cuentaDe100();
+    const panel = await renderCobro();
+    await abrirVarios(panel);
+
+    await userEvent.type(importe(panel, "Tarjeta"), "70");
+    await userEvent.type(importe(panel, "Transferencia"), "50");
+
+    expect(within(panel).getByTestId("checkout-split-over")).toHaveTextContent(
+      "Pasa del total por $20.00",
+    );
+    expect(boton(panel, "Cobrar")).toBeDisabled();
+  });
+
+  it("tarjeta y transferencia que cubren el total se cobran sin efectivo", async () => {
+    cuentaDe100();
+    const panel = await renderCobro();
+    await abrirVarios(panel);
+
+    await userEvent.type(importe(panel, "Tarjeta"), "70");
+    await userEvent.type(importe(panel, "Transferencia"), "30");
+    expect(within(panel).queryByTestId("checkout-missing")).toBeNull();
+
+    await userEvent.click(boton(panel, "Cobrar"));
+    await waitFor(() => expect(mocked.createSale).toHaveBeenCalledTimes(1));
+    expect(enviado()).toEqual({
+      payments: [
+        { method: "card", amount: 70 },
+        { method: "transfer", amount: 30 },
+      ],
+      lines: LINEAS_DE_100,
+    });
+  });
+
+  it("tocar uno de los tres botones regresa al cobro de un solo método", async () => {
+    cuentaDe100();
+    const panel = await renderCobro();
+    await abrirVarios(panel);
+    await userEvent.type(importe(panel, "Tarjeta"), "40");
+
+    await userEvent.click(boton(panel, "Tarjeta"));
+
+    expect(within(panel).queryByTestId("checkout-split")).toBeNull();
+    expect(boton(panel, "Tarjeta")).toHaveAttribute("aria-pressed", "true");
+    await userEvent.click(boton(panel, "Cobrar"));
+    await waitFor(() => expect(mocked.createSale).toHaveBeenCalledTimes(1));
+    expect(enviado()).toEqual({ paymentMethod: "card", lines: LINEAS_DE_100 });
+  });
+
+  it("con propina del 10 %: «Total en la terminal» es la parte con tarjeta más la propina, y la propina viaja con tarjeta", async () => {
+    cuentaDe100(true);
+    const panel = await renderCobro();
+    await abrirVarios(panel);
+    await userEvent.type(importe(panel, "Tarjeta"), "40");
+    await userEvent.type(importe(panel, "Efectivo"), "60");
+
+    await userEvent.click(boton(panel, "10 %"));
+
+    expect(within(panel).getByTestId("tip-terminal-total")).toHaveTextContent(
+      "Total en la terminal$50.00",
+    );
+    await userEvent.click(boton(panel, "Cobrar"));
+    await waitFor(() => expect(mocked.createSale).toHaveBeenCalledTimes(1));
+    expect(enviado()).toEqual({
+      payments: [
+        { method: "cash", amount: 60, received: 60 },
+        { method: "card", amount: 40 },
+      ],
+      tip: { amount: 10, method: "card" },
+      lines: LINEAS_DE_100,
+    });
+  });
+
+  it("elegir la propina antes de escribir los importes no la borra: pasa a la tarjeta", async () => {
+    cuentaDe100(true);
+    const panel = await renderCobro();
+    await abrirVarios(panel);
+    await userEvent.click(boton(panel, "10 %"));
+
+    await userEvent.type(importe(panel, "Tarjeta"), "40");
+    await userEvent.type(importe(panel, "Efectivo"), "60");
+
+    expect(boton(panel, "10 %")).toHaveAttribute("aria-pressed", "true");
+    expect(within(panel).getByTestId("tip-terminal-total")).toHaveTextContent(
+      "Total en la terminal$50.00",
+    );
+    await userEvent.click(boton(panel, "Cobrar"));
+    await waitFor(() => expect(mocked.createSale).toHaveBeenCalledTimes(1));
+    expect(enviado()?.tip).toEqual({ amount: 10, method: "card" });
+  });
+
+  it("con la propina en efectivo, lo recibido cubre la parte en efectivo y la propina", async () => {
+    cuentaDe100(true);
+    const panel = await renderCobro();
+    await abrirVarios(panel);
+    await userEvent.type(importe(panel, "Tarjeta"), "40");
+    await userEvent.type(importe(panel, "Efectivo"), "65");
+    await userEvent.click(boton(panel, "10 %"));
+    await userEvent.click(within(panel).getByLabelText("La propina la da en efectivo"));
+
+    expect(within(panel).getByTestId("tip-short")).toHaveTextContent(
+      "Faltan $5.00 para la propina",
+    );
+    expect(within(panel).getByTestId("tip-note")).toHaveTextContent(
+      "Aparta la propina del cajón: el corte cuenta $60.00 de esta venta.",
+    );
+    expect(boton(panel, "Cobrar")).toBeDisabled();
+
+    await userEvent.clear(importe(panel, "Efectivo"));
+    await userEvent.type(importe(panel, "Efectivo"), "80");
+    expect(within(panel).getByTestId("tip-change")).toHaveTextContent("Cambio con propina$10.00");
+    await userEvent.click(boton(panel, "Cobrar"));
+    await waitFor(() => expect(mocked.createSale).toHaveBeenCalledTimes(1));
+    expect(enviado()).toEqual({
+      payments: [
+        { method: "cash", amount: 60, received: 80 },
+        { method: "card", amount: 40 },
+      ],
+      tip: { amount: 10, method: "cash" },
+      lines: LINEAS_DE_100,
+    });
+  });
+});

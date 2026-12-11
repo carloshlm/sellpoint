@@ -3,7 +3,8 @@
   "payment": {
     "cash": "Efectivo",
     "card": "Tarjeta",
-    "transfer": "Transferencia"
+    "transfer": "Transferencia",
+    "multiple": "Varios métodos"
   },
   "session": {
     "openTitle": "Abrir turno",
@@ -139,6 +140,9 @@
     "failed": "No pudimos cobrar la venta.",
     "method": "Cómo paga",
     "missing": "Faltan {{amount}}",
+    "split": "Pagar con varios métodos",
+    "splitCashHint": "Lo que entrega el cliente",
+    "splitOver": "Pasa del total por {{amount}}",
     "received": "Con cuánto paga",
     "title": "Cobrar",
     "total": "Total",

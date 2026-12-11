@@ -472,6 +472,41 @@ export async function seedBusiness(stack: Stack, demo: Demo): Promise<void> {
   const vender = (token: string, paymentMethod: string, lines: Json[]) =>
     cobrarVenta(token, paymentMethod, lines);
   /**
+   * F10-SPLITPAY — una venta pagada con tarjeta y efectivo, como la arma
+   * «Pagar con varios métodos»: la terminal cobra las decenas de la mitad del
+   * total y el resto se paga con billetes (lo recibido viaja en el pago en
+   * efectivo). Así el historial y el reporte de ventas enseñan «Varios
+   * métodos» con su desglose.
+   */
+  const cobrarConTarjetaYEfectivo = async (token: string, lines: Json[]) => {
+    const total = totalDe(lines);
+    const decenas = Math.floor(total / 20) * 10;
+    const tarjeta = decenas > 0 ? decenas : Math.floor(total / 2);
+    const efectivo = Math.round((total - tarjeta) * 100) / 100;
+    if (tarjeta <= 0 || efectivo <= 0) {
+      throw new Error(`Una venta de ${total} no alcanza para pagarse con dos métodos.`);
+    }
+    const venta = await http<{ id: string; total: string }>(
+      "POST",
+      "/pos/sales",
+      {
+        lines,
+        payments: [
+          { method: "cash", amount: efectivo, received: conBilletes(efectivo) },
+          { method: "card", amount: tarjeta },
+        ],
+      },
+      token,
+      idempotency(),
+    );
+    if (Number(venta.total) !== total) {
+      throw new Error(
+        `El seed calculó ${total} y el API cobró ${venta.total}: revisa los precios.`,
+      );
+    }
+    return venta;
+  };
+  /**
    * Una venta de mostrador: de una a tres cosas, con lo que más se vende
    * saliendo más seguido. Cada venta deja una reserva de 60 en la sucursal
    * para lo que viene después (la merma, los traspasos); el atún no, para que
@@ -690,7 +725,14 @@ export async function seedBusiness(stack: Stack, demo: Demo): Promise<void> {
 
   // 6. Hoy: el turno de la dueña, abierto, con las ventas de la mañana.
   const turnoHoy = idOf(await http("POST", "/pos/session", { warehouseId: centro }, t));
-  for (let v = 0; v < 9; v += 1) await vender(t, metodo(), ticket());
+  for (let v = 0; v < 8; v += 1) await vender(t, metodo(), ticket());
+  // F10-SPLITPAY: la novena, la última de la mañana, se paga con tarjeta y
+  // efectivo. Es la de «otra caja» en el historial del cajero y sale en las
+  // primeras filas del reporte de ventas. El método al azar se pide igual y se
+  // tira: así la secuencia del azar, y con ella lo que se vende después, no se
+  // mueve.
+  metodo();
+  await cobrarConTarjetaYEfectivo(t, ticket());
   // Repartidas desde las 8:00, una cada 12 min: la gráfica por hora del panel
   // las muestra como una mañana y no como nueve ventas en el mismo minuto.
   // Nunca en el futuro: si el manual se genera antes de las 10, se juntan
@@ -701,7 +743,7 @@ export async function seedBusiness(stack: Stack, demo: Demo): Promise<void> {
     `UPDATE stock_movements SET created_at = sales.created_at FROM sales WHERE stock_movements.sale_id = sales.id AND sales.cashbox_session_id = '${turnoHoy}';`,
     `UPDATE cashbox_sessions SET opened_at = LEAST(${at(0, 465)}, (SELECT min(created_at) FROM sales WHERE cashbox_session_id = '${turnoHoy}') - interval '15 minutes'), created_at = LEAST(${at(0, 465)}, (SELECT min(created_at) FROM sales WHERE cashbox_session_id = '${turnoHoy}') - interval '15 minutes') WHERE id = '${turnoHoy}';`,
   );
-  console.log("  · hoy: el turno de la dueña, abierto, con 9 ventas");
+  console.log("  · hoy: el turno de la dueña, abierto, con 9 ventas (una con tarjeta y efectivo)");
 
   // Lo que quedó a medias: una salida sin confirmar y un conteo en curso. Van
   // DESPUÉS de las ventas de hoy, porque el conteo compara con la existencia

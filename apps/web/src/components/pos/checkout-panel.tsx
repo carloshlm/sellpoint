@@ -18,7 +18,7 @@ import { TipCalculator, type TipState } from "@/components/pos/tip-calculator";
 import { Button } from "@/components/ui/button";
 import type { ApiError } from "@/lib/api";
 import { moneyInputError } from "@/lib/money";
-import type { Sale } from "@/lib/pos/api";
+import type { CreateSaleInput, Sale } from "@/lib/pos/api";
 import { useActiveSaleChannels, useCreateSale } from "@/lib/pos/hooks";
 import { useAuthStore } from "@/stores/auth.store";
 import {
@@ -57,7 +57,31 @@ import {
  * Se cobra como llegó: sin «Aplicar descuento» y con el canal de la
  * cotización, que se ve pero no se cambia. Si aun así el servidor la rechaza
  * (`pos.quote_charge_as_is`), su mensaje se pinta como cualquier rechazo.
+ *
+ * ── Pagar con varios métodos (F10-SPLITPAY) ─────────────────────────────
+ *
+ * Los tres botones de «Cómo paga» no cambian: así salen en los videos. Debajo,
+ * «Pagar con varios métodos» abre un importe por método. Tarjeta y
+ * transferencia van por su importe exacto y juntas no pasan del total; el
+ * efectivo cubre el resto y es el único que da cambio (en «Efectivo» se teclea
+ * lo que entrega el cliente). Tocar uno de los tres botones regresa al cobro
+ * de un solo método, que viaja idéntico al de siempre.
  */
+
+/** Centavos de un importe tecleado; null si está vacío o mal escrito. */
+function centavosDe(raw: string): number | null {
+  if (moneyInputError(raw) !== null || parseMoneyInput(raw) === null) return null;
+  return Math.round(multiplyMoney("1.00", raw.trim()) * 100);
+}
+
+/** Un pago de «Pagar con varios métodos», como viaja en el cobro. */
+type PagoDelCobro = NonNullable<CreateSaleInput["payments"]>[number];
+
+/** Un importe vacío por método, para «Pagar con varios métodos». */
+const SIN_IMPORTES = Object.fromEntries(PAYMENT_METHODS.map((m) => [m, ""])) as Record<
+  PaymentMethod,
+  string
+>;
 
 /**
  * La venta cerrada, como la necesita la franja verde: el `id` para imprimir
@@ -92,6 +116,9 @@ export function CheckoutPanel({ onDone, onCancel }: CheckoutPanelProps) {
   const marcarCulpable = useCartStore((s) => s.setErrorSku);
 
   const [method, setMethod] = useState<PaymentMethod>("cash");
+  // F10-SPLITPAY: «Pagar con varios métodos» abierto, y lo tecleado por método.
+  const [varios, setVarios] = useState(false);
+  const [importes, setImportes] = useState<Record<PaymentMethod, string>>(SIN_IMPORTES);
   // F10-TIPS-REG: la propina elegida en la calculadora (null = sin propina).
   const [propina, setPropina] = useState<TipState>(null);
   const tipEfectiva = conCalculadora && propina !== "invalid" ? propina : null;
@@ -198,17 +225,62 @@ export function CheckoutPanel({ onDone, onCancel }: CheckoutPanelProps) {
       : 0;
   const vuelto = recibidoNum - total;
 
+  // ── F10-SPLITPAY: las cuentas de «Pagar con varios métodos», en centavos ──
+  const totalCents = Math.round(total * 100);
+  const centsDe = (m: PaymentMethod) => (varios ? (centavosDe(importes[m]) ?? 0) : 0);
+  const importeMalEscrito =
+    varios && PAYMENT_METHODS.some((m) => moneyInputError(importes[m]) !== null);
+  // Tarjeta y transferencia van por su importe exacto; el efectivo cubre el resto.
+  const fueraDelEfectivo = PAYMENT_METHODS.filter((m) => m !== "cash").reduce(
+    (suma, m) => suma + centsDe(m),
+    0,
+  );
+  const pasaDelTotal = varios ? fueraDelEfectivo - totalCents : 0;
+  const parteEfectivo = Math.max(0, totalCents - fueraDelEfectivo);
+  const recibidoVarios = varios ? centavosDe(importes.cash) : null;
+  const faltaVarios =
+    varios && parteEfectivo > 0 ? Math.max(0, parteEfectivo - (recibidoVarios ?? 0)) : 0;
+  // Los pagos en el orden del catálogo; un método en cero no viaja.
+  const pagosVarios = PAYMENT_METHODS.flatMap((m): PagoDelCobro[] => {
+    if (m === "cash") {
+      return parteEfectivo > 0
+        ? [
+            {
+              method: m,
+              amount: parteEfectivo / 100,
+              ...(recibidoVarios !== null && { received: recibidoVarios / 100 }),
+            },
+          ]
+        : [];
+    }
+    const cents = centsDe(m);
+    return cents > 0 ? [{ method: m, amount: cents / 100 }] : [];
+  });
+  // Con varios métodos, la propina que no va en efectivo va con el primero
+  // que se usó fuera del efectivo (tarjeta antes que transferencia).
+  const metodoDeLaPropina: PaymentMethod = varios
+    ? (PAYMENT_METHODS.find((m) => m !== "cash" && centsDe(m) > 0) ?? "cash")
+    : method;
+  const bloqueaVarios =
+    varios &&
+    (importeMalEscrito || pasaDelTotal > 0 || faltaVarios > 0 || pagosVarios.length === 0);
+
   // El efectivo es el único método que exige cubrir el total: tarjeta y
   // transferencia se autorizan por su monto exacto fuera del sistema. Un
   // importe mal tecleado tampoco cubre nada.
   const faltaEfectivo =
-    method === "cash" && (errorRecibido !== null || recibidoNum + 0.0001 < total);
+    !varios && method === "cash" && (errorRecibido !== null || recibidoNum + 0.0001 < total);
   // Cuenta y propina en efectivo: lo recibido tiene que cubrir las dos (el API
   // lo rechaza si no). El «Faltan … para la propina» lo dice la calculadora.
-  const faltaPropina =
-    method === "cash" &&
-    tipEfectiva?.method === "cash" &&
-    recibidoNum + 0.0001 < total + tipEfectiva.cents / 100;
+  // F10-SPLITPAY: con varios métodos, lo recibido cubre la parte en efectivo
+  // y la propina.
+  const faltaPropina = varios
+    ? tipEfectiva?.method === "cash" &&
+      parteEfectivo > 0 &&
+      (recibidoVarios ?? 0) < parteEfectivo + tipEfectiva.cents
+    : method === "cash" &&
+      tipEfectiva?.method === "cash" &&
+      recibidoNum + 0.0001 < total + tipEfectiva.cents / 100;
 
   const ejecutar = () => {
     setError(null);
@@ -216,12 +288,15 @@ export function CheckoutPanel({ onDone, onCancel }: CheckoutPanelProps) {
     cobrar.mutate(
       {
         input: {
-          paymentMethod: method,
+          // F10-SPLITPAY: con varios métodos viaja la lista de pagos; con uno,
+          // el cobro de siempre.
+          ...(varios ? { payments: pagosVarios } : { paymentMethod: method }),
           // F10-MANFIX-15: en efectivo viaja con cuánto pagó el cliente, para
           // que el ticket imprima Recibido y Cambio también al reimprimirse.
           // Lo escrito antes de cambiar a tarjeta no viaja: ahí no se recibe
           // nada que contar. El cambio no se manda: lo deriva el API.
-          ...(method === "cash" &&
+          ...(!varios &&
+            method === "cash" &&
             parseMoneyInput(recibido) !== null && { cashReceived: recibidoNum }),
           // F10-TIPS-REG: la propina solo viaja cuando la hay. Sin propina, el
           // cobro es idéntico al de antes. «Con cuánto paga la propina» no viaja.
@@ -429,11 +504,14 @@ export function CheckoutPanel({ onDone, onCancel }: CheckoutPanelProps) {
             <Button
               key={m}
               type="button"
-              variant={m === method ? "default" : "outline"}
-              aria-pressed={m === method}
+              variant={!varios && m === method ? "default" : "outline"}
+              aria-pressed={!varios && m === method}
               className="h-12 flex-1"
               onClick={() => {
                 setMethod(m);
+                // F10-SPLITPAY: un método regresa al cobro de un solo método.
+                setVarios(false);
+                setImportes(SIN_IMPORTES);
                 setError(null);
               }}
             >
@@ -441,9 +519,71 @@ export function CheckoutPanel({ onDone, onCancel }: CheckoutPanelProps) {
             </Button>
           ))}
         </div>
+        {!varios && (
+          <Button
+            type="button"
+            variant="link"
+            className="h-auto w-fit p-0"
+            data-testid="checkout-split-link"
+            onClick={() => {
+              setVarios(true);
+              setError(null);
+            }}
+          >
+            {t("pos.checkout.split")}
+          </Button>
+        )}
       </fieldset>
 
-      {method === "cash" && (
+      {varios && (
+        <div className="flex flex-col gap-2" data-testid="checkout-split">
+          {PAYMENT_METHODS.map((m, i) => {
+            const errorImporte = moneyInputError(importes[m]);
+            return (
+              <MoneyField
+                key={m}
+                label={t(`pos.payment.${m}`)}
+                value={importes[m]}
+                onChange={(valor) => setImportes((antes) => ({ ...antes, [m]: valor }))}
+                error={errorImporte ? t(errorImporte) : undefined}
+                hint={m === "cash" ? t("pos.checkout.splitCashHint") : undefined}
+                autoFocus={i === 0}
+              />
+            );
+          })}
+          {pasaDelTotal > 0 ? (
+            <p className="text-destructive text-sm" data-testid="checkout-split-over">
+              {t("pos.checkout.splitOver", {
+                amount: formatMoney(pasaDelTotal / 100, currency, locale),
+              })}
+            </p>
+          ) : (
+            parteEfectivo > 0 && (
+              <>
+                <p className="flex justify-between text-lg">
+                  <span>{t("pos.checkout.change")}</span>
+                  <span className="tabular-nums" data-testid="checkout-change">
+                    {formatMoney(
+                      Math.max(0, (recibidoVarios ?? 0) - parteEfectivo) / 100,
+                      currency,
+                      locale,
+                    )}
+                  </span>
+                </p>
+                {faltaVarios > 0 && (
+                  <p className="text-muted-foreground text-sm" data-testid="checkout-missing">
+                    {t("pos.checkout.missing", {
+                      amount: formatMoney(faltaVarios / 100, currency, locale),
+                    })}
+                  </p>
+                )}
+              </>
+            )
+          )}
+        </div>
+      )}
+
+      {!varios && method === "cash" && (
         <div className="flex flex-col gap-2">
           <MoneyField
             label={t("pos.checkout.received")}
@@ -474,13 +614,23 @@ export function CheckoutPanel({ onDone, onCancel }: CheckoutPanelProps) {
           método de pago la vuelve a empezar (la borra). */}
       {conCalculadora && (
         <TipCalculator
-          key={method}
-          method={method}
-          totalCents={Math.round(total * 100)}
+          // F10-SPLITPAY: abrir o cerrar «varios métodos» también la vuelve a
+          // empezar. Dentro de la lista no: escribir el importe de Tarjeta
+          // cambia el método con el que iría la propina, y la propina elegida
+          // se queda y pasa a ese método.
+          key={varios ? "varios" : method}
+          method={metodoDeLaPropina}
+          totalCents={totalCents}
+          {...(varios && {
+            cashPartCents: parteEfectivo,
+            methodPartCents: metodoDeLaPropina === "cash" ? 0 : centsDe(metodoDeLaPropina),
+          })}
           receivedCents={
-            errorRecibido === null && parseMoneyInput(recibido) !== null
-              ? Math.round(recibidoNum * 100)
-              : null
+            varios
+              ? recibidoVarios
+              : errorRecibido === null && parseMoneyInput(recibido) !== null
+                ? Math.round(recibidoNum * 100)
+                : null
           }
           country={country}
           currency={currency}
@@ -511,7 +661,8 @@ export function CheckoutPanel({ onDone, onCancel }: CheckoutPanelProps) {
             faltaEfectivo ||
             faltaPropina ||
             propinaInvalida ||
-            bloqueaDescuento
+            bloqueaDescuento ||
+            bloqueaVarios
           }
           onClick={ejecutar}
         >

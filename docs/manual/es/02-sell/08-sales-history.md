@@ -8,15 +8,16 @@ antigua: las de todas las cajas y sucursales, no solo las tuyas. Sirve para
 encontrar la venta de un cliente que regresa, reimprimir su ticket o revisar
 qué se cobró.
 
-![El historial de ventas: una con descuento, una cancelada y una de otra caja](screen:sales-history)
+![El historial de ventas: una con descuento, una cancelada y una de otra caja, pagada con varios métodos](screen:sales-history)
 
 | Columna | Qué dice |
 |---|---|
 | **Folio** | El número de la venta, como VTA-000482. |
 | **Código de barras** | El número del código que trae impreso el ticket. |
 | **Vendió** | Quién la cobró. |
-| **Descuento** | Lo que se descontó, o un guion si no hubo descuento. |
+| **Pago** | Cómo pagó el cliente: **Efectivo**, **Tarjeta** o **Transferencia**. Si pagó con varios métodos (capítulo 6), dice **Varios métodos** y, debajo, en chico, cuánto entró por cada uno, por ejemplo **Efectivo $40.00 · Tarjeta $30.00**. |
 | **Canal** | Solo si el negocio usa canales de venta (capítulo 12): por dónde llegó la venta y, si es de una aplicación, su número de pedido, como **Rappi · RP-4821**. Un guion si la venta no tiene canal. |
+| **Descuento** | Lo que se descontó, o un guion si no hubo descuento. |
 | **Estado** | **Cobrada**, en verde, o **Cancelada**, en rojo. |
 
 Si la venta llevó propina (capítulo 6), debajo de su total dice en chico, por
@@ -61,5 +62,10 @@ Cuando una venta se cancela:
   llevaste efectivo a la caja fuerte y no alcanza, la venta no se cancela y el
   aviso dice cuánto hay. Registra primero una **entrada** de efectivo
   (capítulo 5) y después se puede cancelar.
+- Si se cobró con **varios métodos**, de tu cajón solo sale su parte en
+  efectivo: en la venta de $258.50 del capítulo 6, pagada con **Efectivo
+  $58.50 · Tarjeta $200.00**, el efectivo esperado baja $58.50. Lo que se pagó
+  con tarjeta o transferencia nunca entró a tu cajón, así que tampoco sale de
+  él.
 - No se puede volver a cobrar. Si el cliente sí se lleva algo, se cobra como una
   venta nueva.

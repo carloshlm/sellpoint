@@ -30,6 +30,12 @@ import { moneyInputError } from "@/lib/money";
  *
  * El panel la monta con `key={method}`: cambiar el método de pago borra la
  * propina elegida.
+ *
+ * F10-SPLITPAY — con varios métodos, `method` es el método con el que iría la
+ * propina fuera del efectivo (tarjeta antes que transferencia), y las cuentas
+ * se hacen sobre las partes: el total de la terminal es la parte con tarjeta
+ * más la propina, y del efectivo recibido se paga primero la parte en
+ * efectivo. Con un solo método las partes salen del total, como siempre.
  */
 
 export interface TipChoice {
@@ -50,8 +56,18 @@ type Eleccion = { kind: "none" } | { kind: "percent"; percent: number } | { kind
 
 interface TipCalculatorProps {
   method: PaymentMethod;
-  /** El total de la cuenta, en centavos: la cifra del ticket. */
+  /** El total de la cuenta, en centavos: la cifra del ticket y la base del porcentaje. */
   totalCents: number;
+  /**
+   * F10-SPLITPAY — la parte de la cuenta en efectivo, en centavos. Por
+   * omisión, el total si `method` es efectivo y 0 si no.
+   */
+  cashPartCents?: number;
+  /**
+   * F10-SPLITPAY — lo que cobra `method` sin la propina, en centavos. Por
+   * omisión, el total (con un solo método, la terminal cobra la cuenta entera).
+   */
+  methodPartCents?: number;
   /** «Con cuánto paga» la cuenta en efectivo, en centavos; null si no hay un importe válido. */
   receivedCents: number | null;
   country: string | null;
@@ -71,6 +87,8 @@ function centavos(raw: string): number | null {
 export function TipCalculator({
   method,
   totalCents,
+  cashPartCents,
+  methodPartCents,
   receivedCents,
   country,
   currency,
@@ -84,6 +102,11 @@ export function TipCalculator({
   const [pagaPropina, setPagaPropina] = useState("");
 
   const cuentaEnEfectivo = method === "cash";
+  const parteEfectivo = cashPartCents ?? (cuentaEnEfectivo ? totalCents : 0);
+  const parteDelMetodo = methodPartCents ?? totalCents;
+  // Hay efectivo de la cuenta en «Con cuánto paga»: lo recibido paga primero
+  // esa parte y luego la propina.
+  const conEfectivo = cuentaEnEfectivo || parteEfectivo > 0;
   const dinero = (cents: number) => formatMoney(cents / 100, currency, locale);
 
   const errorOtra = eleccion.kind === "other" ? moneyInputError(otra) : null;
@@ -111,18 +134,18 @@ export function TipCalculator({
       ? String(eleccion.percent)
       : tipPercentLabel(propinaCents, totalCents);
 
-  // Lo que queda para devolver. Con la cuenta en efectivo, de lo recibido se
-  // paga primero la cuenta (la regla de «Cobrar» no cambia) y luego la
-  // propina; mientras lo recibido no cubra la cuenta, eso ya lo dice «Faltan».
-  // Con tarjeta, el efectivo que se da es solo para la propina.
-  const errorPagaPropina = cuentaEnEfectivo ? null : moneyInputError(pagaPropina);
-  const pagado = cuentaEnEfectivo ? receivedCents : centavos(pagaPropina);
-  const contra = cuentaEnEfectivo ? totalCents + propinaCents : propinaCents;
+  // Lo que queda para devolver. Con la cuenta (o una parte) en efectivo, de lo
+  // recibido se paga primero esa parte (la regla de «Cobrar» no cambia) y luego
+  // la propina; mientras lo recibido no la cubra, eso ya lo dice «Faltan».
+  // Sin efectivo en la cuenta, el efectivo que se da es solo para la propina.
+  const errorPagaPropina = conEfectivo ? null : moneyInputError(pagaPropina);
+  const pagado = conEfectivo ? receivedCents : centavos(pagaPropina);
+  const contra = conEfectivo ? parteEfectivo + propinaCents : propinaCents;
   const restante =
     propinaCents > 0 &&
     propinaEnEfectivo &&
     pagado !== null &&
-    (!cuentaEnEfectivo || pagado >= totalCents)
+    (!conEfectivo || pagado >= parteEfectivo)
       ? pagado - contra
       : null;
 
@@ -189,10 +212,10 @@ export function TipCalculator({
       {propinaCents > 0 && !cuentaEnEfectivo && !enEfectivo && (
         <p className="flex justify-between font-semibold text-xl" data-testid="tip-terminal-total">
           <span>{method === "card" ? t("pos.tip.terminalTotal") : t("pos.tip.transferTotal")}</span>
-          <span className="tabular-nums">{dinero(totalCents + propinaCents)}</span>
+          <span className="tabular-nums">{dinero(parteDelMetodo + propinaCents)}</span>
         </p>
       )}
-      {propinaCents > 0 && propinaEnEfectivo && !cuentaEnEfectivo && (
+      {propinaCents > 0 && propinaEnEfectivo && !conEfectivo && (
         <MoneyField
           label={t("pos.tip.tipReceived")}
           value={pagaPropina}
@@ -202,7 +225,7 @@ export function TipCalculator({
       )}
       {restante !== null && restante >= 0 && (
         <p className="flex justify-between font-semibold text-xl" data-testid="tip-change">
-          <span>{cuentaEnEfectivo ? t("pos.tip.changeWithTip") : t("pos.tip.tipChange")}</span>
+          <span>{conEfectivo ? t("pos.tip.changeWithTip") : t("pos.tip.tipChange")}</span>
           <span className="tabular-nums">{dinero(restante)}</span>
         </p>
       )}
@@ -215,8 +238,8 @@ export function TipCalculator({
         // Si la propina se queda en el cajón, el corte marca un sobrante: el
         // esperado solo cuenta la venta.
         <p className="rounded-md bg-muted px-3 py-2 text-sm" data-testid="tip-note">
-          {cuentaEnEfectivo
-            ? t("pos.tip.drawerNote", { amount: dinero(totalCents) })
+          {conEfectivo
+            ? t("pos.tip.drawerNote", { amount: dinero(parteEfectivo) })
             : t("pos.tip.outsideDrawer")}
         </p>
       )}

@@ -80,7 +80,10 @@ export interface SalesReportRow {
   barcode: string | null;
   createdAt: string;
   status: string;
-  paymentMethod: string;
+  /** `null` con varios métodos (F10-SPLITPAY): ver `payments`. */
+  paymentMethod: string | null;
+  /** F10-SPLITPAY — cómo se pagó; opcional: un API anterior no lo manda. */
+  payments?: { method: string; amount: string }[];
   total: string;
   /** F4-TAX-21: el impuesto que viaja dentro del total (0 en ventas de antes del módulo). */
   taxTotal: string;
@@ -305,9 +308,12 @@ export interface ShiftSaleRow {
   folio: string;
   createdAt: string;
   seller: { id: string; name: string };
-  paymentMethod: string;
+  /** `null` con varios métodos (F10-SPLITPAY): ver `payments`. */
+  paymentMethod: string | null;
   status: string;
   total: string;
+  /** F10-SPLITPAY — cómo se pagó; opcional: un API anterior no lo manda. */
+  payments?: { method: string; amount: string }[];
 }
 
 export interface ShiftDetail extends ShiftRow {

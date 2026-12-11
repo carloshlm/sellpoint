@@ -406,6 +406,13 @@ export interface SaleItem {
   lineTotal: string;
 }
 
+/** F10-SPLITPAY — un pago de la venta: método e importe; `received` solo en efectivo. */
+export interface SalePayment {
+  method: PaymentMethod;
+  amount: string;
+  received: string | null;
+}
+
 export interface Sale {
   id: string;
   folio: string;
@@ -417,7 +424,14 @@ export interface Sale {
   barcode: string | null;
   warehouseId: string;
   status: "completed" | "canceled";
-  paymentMethod: PaymentMethod;
+  /** `null` cuando la venta se pagó con varios métodos (F10-SPLITPAY): ver `payments`. */
+  paymentMethod: PaymentMethod | null;
+  /**
+   * F10-SPLITPAY — cómo se pagó, uno por método, en el orden del catálogo.
+   * Toda venta trae al menos uno. Opcional en el tipo: un API anterior no lo
+   * manda durante un deploy.
+   */
+  payments?: SalePayment[];
   /**
    * F10-MANFIX-15 — con cuánto pagó el cliente en efectivo. `null` en tarjeta,
    * transferencia y las ventas anteriores al cambio (2026-09-24).
@@ -448,7 +462,13 @@ export interface Sale {
 }
 
 export interface CreateSaleInput {
-  paymentMethod: PaymentMethod;
+  /** Un solo método. Con varios va `payments` en su lugar (F10-SPLITPAY), nunca los dos. */
+  paymentMethod?: PaymentMethod;
+  /**
+   * F10-SPLITPAY — con varios métodos: un importe por método que suman el
+   * total; `received` solo en efectivo (con cuánto pagó el cliente).
+   */
+  payments?: { method: PaymentMethod; amount: number; received?: number }[];
   /**
    * F10-MANFIX-15 — solo en efectivo: con cuánto pagó el cliente. El API
    * rechaza que sea menos que el total y deriva el cambio para el ticket.

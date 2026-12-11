@@ -210,7 +210,9 @@ alcanzan al ritmo de venta de las últimas dos semanas. Si uno no se vendió en
 ese tiempo dice **Sin ritmo de venta**.
 
 **Métodos de pago** reparte tus ventas del periodo entre efectivo, tarjeta y
-transferencia.
+transferencia. Una venta pagada con varios métodos reparte cada parte en su
+método: $300 en efectivo y $200 con tarjeta suman $300 al efectivo y $200 a la
+tarjeta.
 
 ## Avisos y próximos a vencer
 

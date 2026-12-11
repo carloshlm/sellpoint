@@ -91,7 +91,8 @@ moverte.
 Una venta por renglón: su **Folio**, la **Fecha**, quién la cobró (**Vendió**),
 la **Sucursal**, el **Estado**, la forma de **Pago**, el **Descuento**, el
 **Total** y el **Motivo**. Con **Estado** puedes ver **Todas**, solo las
-**Cobrada** o solo las **Cancelada**.
+**Cobrada** o solo las **Cancelada**. Una venta pagada con varios métodos
+(capítulo 6) dice **Varios métodos** en **Pago**.
 
 El **Descuento** es todo lo que se descontó en esa venta: lo de cada producto y
 lo del ticket completo. Si la venta no tuvo descuento, la celda queda vacía. El
@@ -109,18 +110,24 @@ Al pie aparece cuánto entró por cada forma de pago y, al lado, los
 **Descuentos**: cuánto se descontó. Esos totales son de **todo el periodo
 filtrado**, no solo de la página que estás viendo, y solo suman las ventas
 cobradas: si filtras solo las **Cancelada**, el pie no aparece, porque de una
-venta cancelada no entró dinero. Con canales, debajo va **Por canal**: cuánto
-entró por cada canal, del que más vendió al que menos, y al final **Sin canal**.
-Las dos listas suman lo mismo, el total del periodo.
+venta cancelada no entró dinero. Una venta con varios métodos reparte su
+importe: cada parte suma en su forma de pago. En la tienda de ejemplo, la venta
+de $70.00 que se pagó con $40.00 en efectivo y $30.00 con tarjeta suma $40.00 a
+**Efectivo** y $30.00 a **Tarjeta**. Con canales, debajo va **Por canal**:
+cuánto entró por cada canal, del que más vendió al que menos, y al final **Sin
+canal**. Las dos listas suman lo mismo, el total del periodo.
 
 ![Lo cobrado por forma de pago y por canal](screen:reports-sales-channels)
 
-El Excel trae, después de las columnas de siempre, siete más: **Descuento**,
+El Excel trae, después de las columnas de siempre, diez más: **Descuento**,
 **Motivo del descuento**, **Canceló** (quién canceló la venta), **Fecha de
 cancelación**, **Motivo de la cancelación**, **Canal** y **Referencia** (el
-número de pedido de la aplicación); las dos últimas quedan vacías si la venta
-no tiene canal. Las columnas de siempre no cambian de lugar, así que lo que ya
-armaste sobre el archivo sigue funcionando.
+número de pedido de la aplicación; estas dos quedan vacías si la venta no tiene
+canal) y, al final, **Efectivo**, **Tarjeta** y **Transferencia**: cuánto se pagó
+con cada forma de pago, con cero en las que la venta no usó. Así, una venta
+que en **Pago** dice **Varios métodos** muestra ahí cuánto fue con cada una.
+Las columnas de siempre no cambian de lugar, así que lo que ya armaste sobre el
+archivo sigue funcionando.
 
 ## Ventas por producto y por servicio
 
@@ -234,7 +241,8 @@ sobró; si todo coincide, dice **Cuadró**. Un retiro registrado, por ejemplo el
 efectivo que se llevó a la caja fuerte, ya está restado de lo calculado: no
 aparece como faltante.
 
-Presiona **Ver** para abrir las ventas de ese turno y, debajo, sus **Entradas y
+Presiona **Ver** para abrir las ventas de ese turno (una pagada con varios
+métodos dice **Varios métodos**) y, debajo, sus **Entradas y
 retiros de efectivo**, si tuvo alguno: la **Hora**, el **Tipo**, el **Motivo**,
 la **Nota**, quién lo **Registró** y el **Importe**. Uno anulado sale tachado y
 marcado **Anulado**, con quién lo anuló y por qué. Un retiro que pasó sin el
@@ -244,10 +252,13 @@ piden código.
 
 Presiona **PDF** para descargar el cierre del turno en tamaño carta: arriba
 el arqueo y abajo las ventas, los gastos del cajón y las entradas y retiros de
-efectivo, con los anulados tachados y los retiros **Sin código** marcados. El
-Excel trae las mismas columnas y, además, quién abrió el turno y lo vendido con
-cada forma de pago; las **Entradas de efectivo** y los **Retiros de efectivo**
-van al final.
+efectivo, con los anulados tachados y los retiros **Sin código** marcados. En
+el arqueo, cada forma de pago dice en cuántas ventas se usó: una venta con
+varios métodos cuenta en cada una de las suyas. En las ventas, esa venta dice
+**Varios métodos**. El Excel trae las mismas columnas y, además, quién abrió el
+turno y lo vendido con cada forma de pago (de una venta con varios métodos,
+cada parte en la suya); las **Entradas de efectivo** y los **Retiros de
+efectivo** van al final.
 
 El reporte abre con los turnos **Cerrados** de hoy. Cambia las fechas para ver
 días anteriores, elige un **Empleado** para ver solo los suyos o elige

@@ -19,6 +19,7 @@ import {
 } from "@/components/ui/table";
 import { useAdminTenantScope, useScopedCurrency } from "@/lib/admin/scope";
 import { usePermissions } from "@/lib/auth/permissions";
+import { paymentMethodKey } from "@/lib/pos/payment-label";
 import { listUsers } from "@/lib/rbac/api";
 import {
   downloadShiftPdf,
@@ -437,7 +438,7 @@ function ShiftSales({
             <TableCell className="px-2 font-mono">{venta.folio}</TableCell>
             <TableCell className="px-2">{fecha(venta.createdAt)}</TableCell>
             <TableCell className="px-2">{venta.seller.name}</TableCell>
-            <TableCell className="px-2">{t(`pos.payment.${venta.paymentMethod}`)}</TableCell>
+            <TableCell className="px-2">{t(paymentMethodKey(venta))}</TableCell>
             <TableCell className="px-2 text-right tabular-nums">
               {formatMoney(Number(venta.total), currency, locale)}
             </TableCell>
