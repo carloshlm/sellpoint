@@ -661,7 +661,7 @@ describe("Reporte de ventas (F5-SALES)", () => {
 
       const anulada = rows.find((r) => r[0]?.startsWith("VTA-X"));
       expect(anulada).toBeDefined();
-      expect(anulada?.join("|")).toContain("Anulada");
+      expect(anulada?.join("|")).toContain("Cancelada");
     });
 
     it("el export respeta los mismos filtros que la consulta", async () => {
@@ -700,7 +700,7 @@ describe("Reporte de ventas (F5-SALES)", () => {
         expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),
         "Ana Pérez",
         "Central ventas",
-        "Anulada",
+        "Cancelada",
         "Efectivo",
         "70",
         "0",

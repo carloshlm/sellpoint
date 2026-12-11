@@ -102,7 +102,8 @@ export class SalesExportService {
       venta.createdAt.slice(0, 10),
       venta.seller.name,
       venta.warehouse.name,
-      venta.status === "canceled" ? "Anulada" : "Cobrada",
+      // «Cancelada», como la dice la pantalla del reporte y el historial.
+      venta.status === "canceled" ? "Cancelada" : "Cobrada",
       // F10-SPLITPAY: el método sale de los PAGOS (con más de uno, «Varios
       // métodos»), no de `sales.payment_method`, que en esa venta va en null.
       rotulo(venta.payments),

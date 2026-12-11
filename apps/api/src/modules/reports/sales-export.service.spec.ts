@@ -129,7 +129,7 @@ describe("el Excel de Ventas con el descuento y los motivos (F10-KPI-11)", () =>
     ]);
     const fila = sheet.getRow(2);
 
-    expect(fila.getCell(6).value).toBe("Anulada");
+    expect(fila.getCell(6).value).toBe("Cancelada");
     expect(fila.getCell(11).value).toBe(0);
     expect(vacia(fila.getCell(12))).toBe(true);
     expect(fila.getCell(13).value).toBe("Luis Cajero");
