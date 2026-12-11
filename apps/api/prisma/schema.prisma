@@ -219,6 +219,7 @@ model Tenant {
   taxRates                 TaxRate[]
   saleTaxes                SaleTax[]
   quoteTaxes               QuoteTax[]
+  salePayments             SalePayment[]
 
   purchaseOrders       PurchaseOrder[]
   purchaseOrderLines   PurchaseOrderLine[]
@@ -1625,6 +1626,9 @@ model CashboxSession {
   sales         Sale[]
   expenses      Expense[]
   cashMovements CashMovement[]
+  /// F10-SPLITPAY — los pagos de las ventas del turno: de aquí salen sus
+  /// totales por método y el efectivo esperado.
+  salePayments  SalePayment[]
 
   @@unique([tenantId, folio])
   @@index([tenantId])
@@ -1805,6 +1809,8 @@ model Sale {
   quote          Quote?          @relation(fields: [quoteId], references: [id], onDelete: Restrict)
   channel        SaleChannel?    @relation(fields: [channelId], references: [id], onDelete: Restrict)
   taxes          SaleTax[]
+  /// F10-SPLITPAY — cómo se pagó: uno por método usado.
+  payments       SalePayment[]
   /// F9-RECEP-22 — los turnos de Recepción que nacieron de esta venta.
   receptionTurns ReceptionTurn[]
 
@@ -3243,6 +3249,38 @@ model SaleTax {
   @@unique([saleId, code, rate])
   @@index([tenantId])
   @@map("sale_taxes")
+}
+
+/**
+ * F10-SPLITPAY — cómo se pagó una venta: un renglón por método usado.
+ *
+ * Una venta de un solo método tiene un pago por el total; una pagada con
+ * varios métodos, uno por cada uno, y sus importes suman el total. Es la
+ * fuente de la verdad del dinero que entró: los totales del turno, el
+ * efectivo esperado, el ticket y los reportes salen de aquí.
+ *
+ * `received` es con cuánto pagó el cliente, solo en efectivo: el cambio es
+ * `received − amount` (menos la propina en efectivo). `cashbox_session_id` se
+ * copia de la venta al cobrar (nunca cambia) para que los totales por turno
+ * salgan en una sola consulta. Los CHECK `sale_payments_received_coherent` y
+ * `sale_payments_amount_nonnegative` viven en la migración.
+ */
+model SalePayment {
+  id               String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId         String        @map("tenant_id") @db.Uuid
+  saleId           String        @map("sale_id") @db.Uuid
+  cashboxSessionId String        @map("cashbox_session_id") @db.Uuid
+  method           PaymentMethod
+  amount           Decimal       @db.Decimal(14, 2)
+  received         Decimal?      @db.Decimal(14, 2)
+
+  tenant  Tenant         @relation(fields: [tenantId], references: [id])
+  sale    Sale           @relation(fields: [saleId], references: [id], onDelete: Cascade)
+  session CashboxSession @relation(fields: [cashboxSessionId], references: [id])
+
+  @@unique([saleId, method])
+  @@index([tenantId, cashboxSessionId], map: "sale_payments_tenant_session_idx")
+  @@map("sale_payments")
 }
 
 /**

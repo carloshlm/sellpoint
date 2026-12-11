@@ -80,8 +80,15 @@ interface PrecioResuelto {
  * devuelve un método público (TS4053 en `nest build`).
  */
 export type SaleWithChannel = Prisma.SaleGetPayload<{
-  include: { items: true; taxes: true };
+  include: { items: true; taxes: true; payments: true };
 }> & { channel: SaleChannelBrief | null };
+
+/**
+ * F10-SPLITPAY — los pagos de una venta, en el orden del catálogo (efectivo,
+ * tarjeta, transferencia: Postgres ordena un enum por su declaración). Toda
+ * lectura que devuelve una venta al cliente los trae con este mismo orden.
+ */
+const PAGOS_EN_ORDEN = { orderBy: { method: "asc" } } as const;
 
 /**
  * F10-CHANNEL-04 — lo que la consulta del turno trae de los canales: el que
@@ -216,6 +223,7 @@ export class SalesService {
         include: {
           items: { orderBy: { lineNo: "asc" } },
           taxes: { orderBy: { sortOrder: "asc" } },
+          payments: PAGOS_EN_ORDEN,
         },
       });
       if (venta === null) {
@@ -446,6 +454,20 @@ export class SalesService {
             ...(dto.channelRef !== undefined && { channelRef: dto.channelRef }),
             paymentMethod: dto.paymentMethod,
             ...(recibido !== null && { cashReceived: recibido }),
+            // F10-SPLITPAY: cómo se pagó, en `sale_payments`. Un cobro de un
+            // solo método es un pago por el total, con lo recibido si fue en
+            // efectivo; el turno se copia de la venta para los totales.
+            payments: {
+              create: [
+                {
+                  tenantId: user.tenantId,
+                  cashboxSessionId: sesion.id,
+                  method: dto.paymentMethod,
+                  amount: totales.total,
+                  ...(recibido !== null && { received: recibido }),
+                },
+              ],
+            },
             ...(dto.tip !== undefined &&
               propina !== null && { tipAmount: propina, tipMethod: dto.tip.method }),
             subtotal,
@@ -637,6 +659,7 @@ export class SalesService {
           include: {
             items: { orderBy: { lineNo: "asc" } },
             taxes: { orderBy: { sortOrder: "asc" } },
+            payments: PAGOS_EN_ORDEN,
           },
         });
         // El canal ya se leyó con el turno: no hace falta otra consulta.
@@ -710,6 +733,7 @@ export class SalesService {
           take: query.pageSize,
           include: {
             items: { orderBy: { lineNo: "asc" } },
+            payments: PAGOS_EN_ORDEN,
             warehouse: { select: { id: true, name: true } },
             seller: { select: { id: true, firstName: true, lastName: true } },
           },
@@ -746,6 +770,7 @@ export class SalesService {
         where: { id, tenantId: user.tenantId },
         include: {
           items: { orderBy: { lineNo: "asc" } },
+          payments: PAGOS_EN_ORDEN,
           warehouse: { select: { id: true, name: true } },
         },
       });
@@ -791,6 +816,7 @@ export class SalesService {
         include: {
           items: { orderBy: { lineNo: "asc" } },
           taxes: { orderBy: { sortOrder: "asc" } },
+          payments: PAGOS_EN_ORDEN,
         },
       });
     });

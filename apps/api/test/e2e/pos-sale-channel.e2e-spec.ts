@@ -103,8 +103,11 @@ describe("la venta guarda su canal (F10-CHANNEL-04)", () => {
    * consulta que ya bloquea la fila del turno, así que el número no cambia.
    * Si cambias el camino de la venta a propósito, cambia este número con su
    * porqué; si cambió sin querer, la venta se volvió más cara para todos.
+   *
+   * F10-SPLITPAY (2026-12-11): 37 → 39. Toda venta escribe su pago en
+   * `sale_payments` (un INSERT) y lo devuelve al cliente (una lectura).
    */
-  const CONSULTAS_DE_UNA_VENTA = 37;
+  const CONSULTAS_DE_UNA_VENTA = 39;
 
   it("un negocio sin canales no hace ni una consulta más al vender", async () => {
     const caja = await cajaAbierta("channel-count");
@@ -127,8 +130,11 @@ describe("la venta guarda su canal (F10-CHANNEL-04)", () => {
    * (`quoteLineId`), y el rastro ya costaba su lectura de los renglones al
    * resolver los precios (F4-CONCEPT-10), con o sin la marca. Por eso la
    * comparación justa es contra la misma venta con rastro y sin la marca.
+   *
+   * F10-SPLITPAY (2026-12-11): 39 → 41, por el pago de la venta (un INSERT y
+   * una lectura), igual que `CONSULTAS_DE_UNA_VENTA`.
    */
-  const CONSULTAS_DE_UNA_VENTA_DE_COTIZACION = 39;
+  const CONSULTAS_DE_UNA_VENTA_DE_COTIZACION = 41;
   const CONSULTAS_DE_UNA_VENTA_DE_COTIZACION_CON_RASTRO = CONSULTAS_DE_UNA_VENTA_DE_COTIZACION + 1;
 
   it("la marca «se cobra tal cual» no cuesta nada sin ella y una lectura con ella (F9-RESTO-39)", async () => {
@@ -450,6 +456,8 @@ describe("la venta guarda su canal (F10-CHANNEL-04)", () => {
       "annotations",
       "items",
       "taxes",
+      // F10-SPLITPAY: cómo se pagó, uno por método.
+      "payments",
     ];
 
     it("un negocio sin canales recibe la venta de siempre: lo nuevo en null y el ticket sin renglón de canal", async () => {
