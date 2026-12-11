@@ -215,3 +215,93 @@ describe("listSalesQuerySchema con canal (F10-CHANNEL-07)", () => {
     expect(listSalesQuerySchema.parse({})).toEqual({ page: 1, pageSize: 20 });
   });
 });
+
+/**
+ * F10-SPLITPAY — el cobro con varios métodos: `payments` en lugar de
+ * `paymentMethod`, nunca los dos. Que la suma dé el total lo decide el
+ * servicio, que es quien conoce el total.
+ */
+describe("createSaleSchema con varios métodos (F10-SPLITPAY)", () => {
+  const linea = { productId: "11111111-1111-4111-8111-111111111111", quantity: 1 };
+  const cobrar = (body: Record<string, unknown>) =>
+    createSaleSchema.safeParse({ lines: [linea], ...body });
+  const claves = (r: ReturnType<typeof cobrar>) => JSON.stringify(r.error?.issues ?? []);
+
+  it("acepta efectivo con lo recibido más tarjeta y transferencia, sin paymentMethod", () => {
+    const r = cobrar({
+      payments: [
+        { method: "cash", amount: 300, received: 500 },
+        { method: "card", amount: 150 },
+        { method: "transfer", amount: 50 },
+      ],
+    });
+    expect(r.success).toBe(true);
+    expect(r.data?.paymentMethod).toBeUndefined();
+  });
+
+  it("paymentMethod y payments juntos, o ninguno de los dos, rebotan", () => {
+    const juntos = cobrar({ paymentMethod: "cash", payments: [{ method: "card", amount: 100 }] });
+    const ninguno = cobrar({});
+    const vacio = cobrar({ payments: [] });
+    expect(juntos.success).toBe(false);
+    expect(claves(juntos)).toContain("pos.payment_method_invalid");
+    expect(ninguno.success).toBe(false);
+    expect(claves(ninguno)).toContain("pos.payment_method_invalid");
+    expect(vacio.success).toBe(false);
+    expect(claves(vacio)).toContain("pos.payment_method_invalid");
+  });
+
+  it("el mismo método dos veces rebota con su clave", () => {
+    const r = cobrar({
+      payments: [
+        { method: "card", amount: 100 },
+        { method: "card", amount: 50 },
+      ],
+    });
+    expect(r.success).toBe(false);
+    expect(claves(r)).toContain("pos.payment_method_repeated");
+  });
+
+  it("lo recibido solo va en el pago en efectivo; cashReceived suelto no va con payments", () => {
+    const conTarjeta = cobrar({
+      payments: [
+        { method: "cash", amount: 300 },
+        { method: "card", amount: 200, received: 200 },
+      ],
+    });
+    const suelto = cobrar({
+      cashReceived: 500,
+      payments: [
+        { method: "cash", amount: 300 },
+        { method: "card", amount: 200 },
+      ],
+    });
+    expect(claves(conTarjeta)).toContain("pos.cash_received_only_cash");
+    expect(claves(suelto)).toContain("pos.cash_received_only_cash");
+  });
+
+  it("un importe en cero, negativo, con tres decimales o como texto rebota con su clave", () => {
+    for (const amount of [0, -5, 10.005, "100"]) {
+      const r = cobrar({
+        payments: [
+          { method: "cash", amount },
+          { method: "card", amount: 100 },
+        ],
+      });
+      expect(r.success).toBe(false);
+      expect(claves(r)).toContain("pos.payment_amount_invalid");
+    }
+  });
+
+  it("la propina va en efectivo o con un método que se usó en la venta", () => {
+    const pagos = [
+      { method: "cash", amount: 300 },
+      { method: "card", amount: 200 },
+    ];
+    expect(cobrar({ payments: pagos, tip: { amount: 20, method: "card" } }).success).toBe(true);
+    expect(cobrar({ payments: pagos, tip: { amount: 20, method: "cash" } }).success).toBe(true);
+    const ajena = cobrar({ payments: pagos, tip: { amount: 20, method: "transfer" } });
+    expect(ajena.success).toBe(false);
+    expect(claves(ajena)).toContain("pos.tip_method_invalid");
+  });
+});

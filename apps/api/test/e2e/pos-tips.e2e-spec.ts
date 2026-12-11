@@ -254,12 +254,12 @@ describe("La propina de la venta (F10-TIPS-REG)", () => {
       await rechaza(
         { paymentMethod: "card", tip: { amount: 10, method: "transfer" } },
         400,
-        "en efectivo o con el mismo método",
+        "en efectivo o con un método que se usó en la venta",
       );
       await rechaza(
         { paymentMethod: "cash", tip: { amount: 10, method: "card" } },
         400,
-        "en efectivo o con el mismo método",
+        "en efectivo o con un método que se usó en la venta",
       );
     });
 

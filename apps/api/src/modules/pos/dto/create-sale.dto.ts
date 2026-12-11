@@ -74,9 +74,45 @@ const tipSchema = z
   })
   .strict();
 
+/**
+ * F10-SPLITPAY — un pago de una venta de varios métodos: el método y su
+ * importe, y en el de efectivo, con cuánto pagó el cliente (para el Cambio).
+ * Importe mayor que cero: un método en cero no se usó. Que los importes sumen
+ * el total y que lo recibido cubra el efectivo lo decide el servicio.
+ */
+const PAGO_INVALIDO = { message: "pos.payment_amount_invalid" } as const;
+
+const paymentSchema = z
+  .object({
+    method: z.enum(PAYMENT_METHODS, { message: "pos.payment_method_invalid" }),
+    amount: z
+      .number(PAGO_INVALIDO)
+      .gt(0, PAGO_INVALIDO)
+      .max(MONEY_MAX, PAGO_INVALIDO)
+      .refine(hasValidMoneyScale, PAGO_INVALIDO),
+    received: z
+      .number(RECIBIDO_INVALIDO)
+      .min(0, RECIBIDO_INVALIDO)
+      .max(MONEY_MAX, RECIBIDO_INVALIDO)
+      .refine(hasValidMoneyScale, RECIBIDO_INVALIDO)
+      .optional(),
+  })
+  .strict();
+
 export const createSaleSchema = z
   .object({
-    paymentMethod: z.enum(PAYMENT_METHODS, { message: "pos.payment_method_invalid" }),
+    /**
+     * Cómo se pagó, de UNA de dos formas: `paymentMethod` (un solo método, la
+     * forma de siempre) o `payments` (F10-SPLITPAY: varios métodos). Nunca
+     * las dos ni ninguna: lo dice el refine de abajo.
+     */
+    paymentMethod: z.enum(PAYMENT_METHODS, { message: "pos.payment_method_invalid" }).optional(),
+    payments: z
+      .array(paymentSchema)
+      .min(1, { message: "pos.payment_method_invalid" })
+      // Más renglones que métodos solo cabe repitiendo uno.
+      .max(PAYMENT_METHODS.length, { message: "pos.payment_method_repeated" })
+      .optional(),
     /**
      * F10-MANFIX-15 — lo recibido en EFECTIVO, para que el ticket imprima
      * Recibido y Cambio también al reimprimirse. Opcional: una venta sin él
@@ -127,6 +163,24 @@ export const createSaleSchema = z
       .optional(),
   })
   .strict()
+  .refine((venta) => (venta.paymentMethod === undefined) !== (venta.payments === undefined), {
+    message: "pos.payment_method_invalid",
+    path: ["paymentMethod"],
+  })
+  // F10-SPLITPAY: un renglón por método; dos tarjetas se registran sumadas.
+  .refine(
+    (venta) =>
+      venta.payments === undefined ||
+      new Set(venta.payments.map((p) => p.method)).size === venta.payments.length,
+    { message: "pos.payment_method_repeated", path: ["payments"] },
+  )
+  // Lo recibido solo existe en el pago en efectivo, por la misma razón que abajo.
+  .refine(
+    (venta) =>
+      venta.payments === undefined ||
+      venta.payments.every((p) => p.received === undefined || p.method === "cash"),
+    { message: "pos.cash_received_only_cash", path: ["payments"] },
+  )
   // Tarjeta y transferencia se cobran por el monto exacto fuera del sistema:
   // un «recibido» ahí sería un dato inventado, y se denuncia en vez de
   // guardarse en silencio (el CHECK de la base tampoco lo aceptaría).
@@ -134,12 +188,14 @@ export const createSaleSchema = z
     message: "pos.cash_received_only_cash",
     path: ["cashReceived"],
   })
-  // La propina se da en efectivo o con el mismo método de la venta.
+  // La propina se da en efectivo o con un método de la venta (F10-SPLITPAY:
+  // con varios métodos, con uno de los que se usaron).
   .refine(
     (venta) =>
       venta.tip === undefined ||
       venta.tip.method === "cash" ||
-      venta.tip.method === venta.paymentMethod,
+      venta.tip.method === venta.paymentMethod ||
+      (venta.payments ?? []).some((p) => p.method === venta.tip?.method),
     {
       message: "pos.tip_method_invalid",
       path: ["tip", "method"],
@@ -148,3 +204,4 @@ export const createSaleSchema = z
 
 export type CreateSaleDto = z.infer<typeof createSaleSchema>;
 export type SaleLineDto = z.infer<typeof saleLineSchema>;
+export type SalePaymentDto = z.infer<typeof paymentSchema>;

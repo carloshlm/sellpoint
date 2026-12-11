@@ -1754,7 +1754,10 @@ model Sale {
    * Opcional: un cliente que no la mande se comporta como antes.
    */
   idempotencyKey     String?       @map("idempotency_key") @db.VarChar(120)
-  paymentMethod      PaymentMethod @map("payment_method")
+  /// F10-SPLITPAY — el método de una venta de UN solo método; NULL en una de
+  /// varios métodos. La fuente de la verdad son los `payments`: el API ya no
+  /// la lee; se escribe para poder regresar de versión y se borra en T5.
+  paymentMethod      PaymentMethod? @map("payment_method")
   /// F10-MANFIX-15 — con cuánto pagó el cliente, solo en EFECTIVO: el ticket
   /// imprime Recibido y Cambio con esto, también al reimprimir. NULL en
   /// tarjeta, transferencia y las ventas anteriores a la columna. El CHECK

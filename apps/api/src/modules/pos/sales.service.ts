@@ -10,6 +10,8 @@ import {
   discountCapCents,
   formatMoney,
   localCalendarDate,
+  PAYMENT_METHODS,
+  type PaymentMethod,
   type PosLineKind,
   prorateDiscountCents,
   type SaleChannelBrief,
@@ -342,14 +344,29 @@ export class SalesService {
         );
         const { subtotal, discount: descuento } = totales;
 
-        // F10-MANFIX-15: lo recibido en efectivo, si vino, tiene que cubrir el
-        // total que calculó el SERVIDOR (el cliente no lo decide). Menos no es
-        // un pago: el cajón quedaría debiendo el cambio. Va antes del folio,
-        // como toda regla que rechaza: una venta rechazada no gasta numeración.
-        const recibido =
-          dto.cashReceived === undefined ? null : new Prisma.Decimal(dto.cashReceived);
-        if (recibido?.lessThan(totales.total)) {
-          throw new UnprocessableEntityException({ message: "pos.cash_received_below_total" });
+        // F10-SPLITPAY: cómo se pagó, como lista de pagos. La forma de siempre
+        // (`paymentMethod` + `cashReceived`) es un pago por el total que
+        // calculó el SERVIDOR; la de varios métodos trae sus importes, y tienen
+        // que sumar ese total al centavo: si no, alguien cobró de más o de menos
+        // en la terminal. Va antes del folio, como toda regla que rechaza: una
+        // venta rechazada no gasta numeración.
+        const pagos = pagosDelCobro(dto, totales.total);
+        const pagado = pagos.reduce((suma, p) => suma.plus(p.amount), new Prisma.Decimal(0));
+        if (!pagado.equals(totales.total)) {
+          throw new UnprocessableEntityException({ message: "pos.payments_total_mismatch" });
+        }
+
+        // F10-MANFIX-15: lo recibido en efectivo, si vino, tiene que cubrir lo
+        // que se paga en efectivo (con un solo método, el total). Menos no es
+        // un pago: el cajón quedaría debiendo el cambio.
+        const efectivo = pagos.find((p) => p.method === "cash") ?? null;
+        if (efectivo?.received?.lessThan(efectivo.amount)) {
+          throw new UnprocessableEntityException({
+            message:
+              pagos.length === 1
+                ? "pos.cash_received_below_total"
+                : "pos.cash_received_below_cash_part",
+          });
         }
 
         // F10-TIPS-REG: la propina va APARTE de la venta (no suma al total, no
@@ -369,11 +386,13 @@ export class SalesService {
           if (propina.greaterThan(totales.total)) {
             throw new UnprocessableEntityException({ message: "pos.tip_exceeds_total" });
           }
+          // Propina en efectivo y algo pagado en efectivo con lo recibido: lo
+          // recibido cubre esa parte más la propina (con un solo método en
+          // efectivo, el total más la propina).
           if (
-            recibido !== null &&
-            dto.paymentMethod === "cash" &&
+            efectivo?.received != null &&
             dto.tip.method === "cash" &&
-            recibido.lessThan(totales.total.plus(propina))
+            efectivo.received.lessThan(efectivo.amount.plus(propina))
           ) {
             throw new UnprocessableEntityException({ message: "pos.cash_received_below_tip" });
           }
@@ -452,21 +471,21 @@ export class SalesService {
             ...(idempotencyKey !== undefined && { idempotencyKey }),
             ...(canal !== null && { channelId: canal.id }),
             ...(dto.channelRef !== undefined && { channelRef: dto.channelRef }),
-            paymentMethod: dto.paymentMethod,
-            ...(recibido !== null && { cashReceived: recibido }),
-            // F10-SPLITPAY: cómo se pagó, en `sale_payments`. Un cobro de un
-            // solo método es un pago por el total, con lo recibido si fue en
-            // efectivo; el turno se copia de la venta para los totales.
+            // F10-SPLITPAY: el método y lo recibido de `sales` solo describen
+            // una venta de UN método (espejo para regresar de versión); con
+            // varios van en NULL. La verdad es `payments`, con el turno
+            // copiado de la venta para los totales.
+            paymentMethod: pagos.length === 1 ? (pagos[0]?.method ?? null) : null,
+            ...(pagos.length === 1 &&
+              efectivo?.received != null && { cashReceived: efectivo.received }),
             payments: {
-              create: [
-                {
-                  tenantId: user.tenantId,
-                  cashboxSessionId: sesion.id,
-                  method: dto.paymentMethod,
-                  amount: totales.total,
-                  ...(recibido !== null && { received: recibido }),
-                },
-              ],
+              create: pagos.map((p) => ({
+                tenantId: user.tenantId,
+                cashboxSessionId: sesion.id,
+                method: p.method,
+                amount: p.amount,
+                ...(p.received !== null && { received: p.received }),
+              })),
             },
             ...(dto.tip !== undefined &&
               propina !== null && { tipAmount: propina, tipMethod: dto.tip.method }),
@@ -1395,4 +1414,37 @@ function resolverCanal(
     throw new UnprocessableEntityException({ message: "pos.channel_ref_requires_channel" });
   }
   return canal;
+}
+
+/** F10-SPLITPAY — un pago del cobro, ya en decimales. */
+interface PagoDelCobro {
+  method: PaymentMethod;
+  amount: Prisma.Decimal;
+  received: Prisma.Decimal | null;
+}
+
+/**
+ * F10-SPLITPAY — el cobro como lista de pagos, en el orden del catálogo. La
+ * forma de siempre es UN pago por el total del servidor, con lo recibido si
+ * vino; la de varios métodos se toma tal cual (el DTO ya garantizó un renglón
+ * por método y lo recibido solo en efectivo).
+ */
+function pagosDelCobro(dto: CreateSaleDto, total: Prisma.Decimal): PagoDelCobro[] {
+  if (dto.payments === undefined) {
+    return [
+      {
+        // El DTO garantiza una de las dos formas: sin `payments` viene el método.
+        method: dto.paymentMethod as PaymentMethod,
+        amount: total,
+        received: dto.cashReceived === undefined ? null : new Prisma.Decimal(dto.cashReceived),
+      },
+    ];
+  }
+  return [...dto.payments]
+    .sort((a, b) => PAYMENT_METHODS.indexOf(a.method) - PAYMENT_METHODS.indexOf(b.method))
+    .map((p) => ({
+      method: p.method,
+      amount: new Prisma.Decimal(p.amount),
+      received: p.received === undefined ? null : new Prisma.Decimal(p.received),
+    }));
 }
