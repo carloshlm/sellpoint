@@ -137,6 +137,17 @@ describe("Los widgets del dashboard (integration)", () => {
           total,
           createdBy: ctx.usuarioId,
           createdAt: new Date(v.creadaEn),
+          // F10-SPLITPAY: toda venta tiene su pago; la dona lee los pagos.
+          payments: {
+            create: [
+              {
+                tenantId: ctx.tenantId,
+                cashboxSessionId: ctx.sesionId,
+                method: v.method ?? "cash",
+                amount: total,
+              },
+            ],
+          },
           items: {
             create: [
               {

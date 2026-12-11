@@ -110,7 +110,8 @@
     "method": {
       "cash": "Efectivo",
       "card": "Tarjeta",
-      "transfer": "Transferencia"
+      "transfer": "Transferencia",
+      "multiple": "Varios métodos"
     },
     "cashExpenses": "Gastos en efectivo",
     "expectedCash": "Efectivo esperado",

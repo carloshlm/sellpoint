@@ -74,6 +74,8 @@ describe("los reportes en Excel: números como número, lo demás como texto", (
           paymentMethod: "cash",
           total: "116.00",
           taxTotal: "16.00",
+          // F10-SPLITPAY: el método y las columnas por método salen de los pagos.
+          payments: [{ method: "cash", amount: "116.00" }],
         },
       ]),
     };
@@ -85,6 +87,11 @@ describe("los reportes en Excel: números como número, lo demás como texto", (
     esNumero(sheet, "Neto", 100);
     esNumero(sheet, "Impuesto", 16);
     esNumero(sheet, "Total", 116);
+    // F10-SPLITPAY: el importe por método también es número, y el que no se
+    // usó es un cero real (la columna se puede sumar sin huecos).
+    esNumero(sheet, "Efectivo", 116);
+    esNumero(sheet, "Tarjeta", 0);
+    esNumero(sheet, "Transferencia", 0);
     esTexto(sheet, "Folio", "VTA-000001");
     esTexto(sheet, "Código de barras", "001000000018");
     esTexto(sheet, "Fecha", "2026-10-31");

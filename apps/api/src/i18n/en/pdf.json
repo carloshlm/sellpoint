@@ -110,7 +110,8 @@
     "method": {
       "cash": "Cash",
       "card": "Card",
-      "transfer": "Transfer"
+      "transfer": "Transfer",
+      "multiple": "Multiple methods"
     },
     "cashExpenses": "Cash expenses",
     "expectedCash": "Expected cash",

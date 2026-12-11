@@ -15,6 +15,11 @@ export interface DashboardPayments {
  * de la MISMA suma que los totales (jamás NaN: sin ventas, lista vacía) y la
  * lista viene ordenada de mayor a menor — el donut y la alerta del método
  * dominante la leen tal cual.
+ *
+ * F10-SPLITPAY: reparte por el importe de cada PAGO, no por el total de la
+ * venta: una venta de $500 pagada con $300 en efectivo y $200 con tarjeta
+ * pone 300 en el efectivo y 200 en la tarjeta. Los pagos de una venta suman
+ * su total, así que el 100 % sigue siendo lo cobrado en el período.
  */
 @Injectable()
 export class DashboardPaymentsService {
@@ -35,21 +40,23 @@ export class DashboardPaymentsService {
     const ventana = resolvePeriodWindow(period, tenant?.timezone ?? "UTC", this.clock.now());
 
     const grupos = await this.prisma.withTenantContext(user.tenantId, (tx) =>
-      tx.sale.groupBy({
-        by: ["paymentMethod"],
+      tx.salePayment.groupBy({
+        by: ["method"],
         where: {
           tenantId: user.tenantId,
-          status: "completed",
-          ...(scope.warehouseIds !== "all" && {
-            warehouseId: { in: [...scope.warehouseIds] },
-          }),
-          createdAt: { gte: ventana.desde, lt: ventana.hasta },
+          sale: {
+            status: "completed",
+            ...(scope.warehouseIds !== "all" && {
+              warehouseId: { in: [...scope.warehouseIds] },
+            }),
+            createdAt: { gte: ventana.desde, lt: ventana.hasta },
+          },
         },
-        _sum: { total: true },
+        _sum: { amount: true },
       }),
     );
 
-    const total = grupos.reduce((suma, g) => suma.plus(g._sum.total ?? 0), new Prisma.Decimal(0));
+    const total = grupos.reduce((suma, g) => suma.plus(g._sum.amount ?? 0), new Prisma.Decimal(0));
     if (!total.greaterThan(0)) {
       return { methods: [] };
     }
@@ -57,9 +64,9 @@ export class DashboardPaymentsService {
     return {
       methods: grupos
         .map((g) => {
-          const monto = g._sum.total ?? new Prisma.Decimal(0);
+          const monto = g._sum.amount ?? new Prisma.Decimal(0);
           return {
-            method: g.paymentMethod,
+            method: g.method,
             total: monto.toString(),
             pct: Number(monto.dividedBy(total).times(100).toDP(1).toString()),
           };

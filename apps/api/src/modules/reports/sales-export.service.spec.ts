@@ -43,6 +43,7 @@ const venta = (overrides: Partial<SalesReportRow> = {}): SalesReportRow => ({
   canceledBy: null,
   channel: null,
   channelRef: null,
+  payments: [{ method: "cash", amount: "116.00" }],
   ...overrides,
 });
 
@@ -152,10 +153,56 @@ describe("el Excel de Ventas con el canal (F10-CHANNEL-07)", () => {
       venta({ id: "s-2", folio: "VTA-000002" }),
     ]);
 
-    expect(valores(sheet.getRow(1)).slice(15)).toEqual(["Canal", "Referencia"]);
+    // F10-SPLITPAY agrega las columnas por método DESPUÉS (las fija su prueba, abajo).
+    expect(valores(sheet.getRow(1)).slice(15, 17)).toEqual(["Canal", "Referencia"]);
     expect(sheet.getRow(2).getCell(16).value).toBe("Uber Eats");
     expect(sheet.getRow(2).getCell(17).value).toBe("4F2A");
     expect(vacia(sheet.getRow(3).getCell(16))).toBe(true);
     expect(vacia(sheet.getRow(3).getCell(17))).toBe(true);
+  });
+});
+
+/**
+ * F10-SPLITPAY — el Excel lee los PAGOS de la venta. «Pago» dice el método
+ * cuando hubo uno solo y «Varios métodos» cuando hubo más; tres columnas AL
+ * FINAL, una por método en el orden del catálogo, dicen cuánto entró por cada
+ * uno: las diecisiete de antes no se mueven.
+ */
+describe("el Excel de Ventas con los pagos (F10-SPLITPAY)", () => {
+  it("las columnas por método van después de las diecisiete de siempre", async () => {
+    const sheet = await hoja([venta()]);
+
+    expect(valores(sheet.getRow(1)).slice(15, 17)).toEqual(["Canal", "Referencia"]);
+    expect(valores(sheet.getRow(1)).slice(17)).toEqual(["Efectivo", "Tarjeta", "Transferencia"]);
+  });
+
+  it("una venta de un solo método sale como siempre, con todo su importe en su columna", async () => {
+    const sheet = await hoja([
+      venta({ total: "200.00", taxTotal: "0.00", payments: [{ method: "card", amount: "200" }] }),
+    ]);
+    const fila = sheet.getRow(2);
+
+    expect(fila.getCell(7).value).toBe("Tarjeta");
+    expect(valores(fila).slice(17)).toEqual([0, 200, 0]);
+  });
+
+  it("una venta con dos pagos dice «Varios métodos» y reparte su importe", async () => {
+    const sheet = await hoja([
+      venta({
+        total: "500.00",
+        taxTotal: "0.00",
+        // La columna vieja ya no se lee: aunque dijera otra cosa, manda el pago.
+        paymentMethod: "transfer",
+        payments: [
+          { method: "cash", amount: "300" },
+          { method: "card", amount: "200" },
+        ],
+      }),
+    ]);
+    const fila = sheet.getRow(2);
+
+    expect(fila.getCell(7).value).toBe("Varios métodos");
+    expect(fila.getCell(10).value).toBe(500);
+    expect(valores(fila).slice(17)).toEqual([300, 200, 0]);
   });
 });

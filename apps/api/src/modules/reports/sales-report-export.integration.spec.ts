@@ -102,6 +102,11 @@ describe("SalesReportService.exportRows — el Excel lee las ventas por tandas (
       // avance por fechas armadas en JavaScript perdería o repetiría alguna de estas dos.
       await tx.$executeRaw`UPDATE sales SET created_at = '2026-11-20 12:00:00.000100+00' WHERE folio = ${folioOf("E")}`;
       await tx.$executeRaw`UPDATE sales SET created_at = '2026-11-20 12:00:00.000900+00' WHERE folio = ${folioOf("F")}`;
+      // F10-SPLITPAY: toda venta tiene su pago, y las filas del Excel lo traen.
+      // `createMany` no crea hijos, así que va el backfill de la migración: un
+      // pago por el total de cada venta, con su método.
+      await tx.$executeRaw`INSERT INTO sale_payments (tenant_id, sale_id, cashbox_session_id, method, amount)
+        SELECT tenant_id, id, cashbox_session_id, payment_method, total FROM sales WHERE tenant_id = ${tenantId}::uuid`;
     });
   });
 

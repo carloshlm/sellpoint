@@ -1,5 +1,10 @@
 import { Injectable } from "@nestjs/common";
-import { type SaleChannelBrief, shortName } from "@sellpoint/shared";
+import {
+  PAYMENT_METHODS,
+  type PaymentMethod,
+  type SaleChannelBrief,
+  shortName,
+} from "@sellpoint/shared";
 import { Prisma } from "../../generated/prisma/client";
 import { PrismaService } from "../../infrastructure/prisma/prisma.service";
 import type { UserScope } from "../../infrastructure/warehouse-scope/request-warehouse-scope";
@@ -9,13 +14,57 @@ import { channelsById } from "../pos/sale-channels.service";
 import { buildSalesWhere } from "../pos/sales-where";
 import type { SalesReportQueryDto } from "./dto/sales-report.dto";
 
+/** F10-SPLITPAY — un pago de la venta como lo devuelven los reportes: el importe en texto. */
+export interface SalePaymentBrief {
+  method: PaymentMethod;
+  amount: string;
+}
+
+/**
+ * F10-SPLITPAY — los pagos de una venta como los leen los reportes: solo el
+ * método y el importe, en el orden del catálogo (efectivo, tarjeta,
+ * transferencia: Postgres ordena un enum por su declaración), el mismo orden
+ * con que la venta los devuelve en el POS.
+ */
+export const PAYMENTS_SELECT = {
+  select: { method: true, amount: true },
+  orderBy: { method: "asc" },
+} as const satisfies Prisma.Sale$paymentsArgs;
+
+/** F10-SPLITPAY — los pagos de la base, con el importe como texto (igual que `total`). */
+export function paymentBriefs(
+  payments: readonly { method: PaymentMethod; amount: Prisma.Decimal }[],
+): SalePaymentBrief[] {
+  return payments.map((p) => ({ method: p.method, amount: p.amount.toString() }));
+}
+
+/**
+ * F10-SPLITPAY — el rótulo del método de una venta, por sus pagos: con uno,
+ * ese método; con más de uno, `multiple` («Varios métodos»). Los reportes
+ * rotulan con esto y no con `sales.payment_method`, que en una venta con
+ * varios métodos va en null. `null` solo si la venta no tuviera pagos (toda
+ * venta tiene al menos uno: el cobro lo escribe y la migración los copió).
+ */
+export function paymentLabel(
+  payments: readonly { method: PaymentMethod }[],
+): PaymentMethod | "multiple" | null {
+  if (payments.length > 1) {
+    return "multiple";
+  }
+  return payments[0]?.method ?? null;
+}
+
 export interface SalesReportRow {
   id: string;
   folio: string;
   barcode: string | null;
   createdAt: string;
   status: string;
-  paymentMethod: string;
+  /**
+   * La columna de la venta, tal cual. F10-SPLITPAY: en una venta con varios
+   * métodos va en null; el método se lee de `payments` (o de `paymentLabel`).
+   */
+  paymentMethod: PaymentMethod | null;
   total: string;
   /** F4-TAX-21: el impuesto que viaja dentro del total (0 en ventas de antes del módulo). */
   taxTotal: string;
@@ -41,6 +90,11 @@ export interface SalesReportRow {
   channel: SaleChannelBrief | null;
   /** El número de pedido de la aplicación; `null` si no lo hubo. */
   channelRef: string | null;
+  /**
+   * F10-SPLITPAY — cómo se pagó: uno por método, en el orden del catálogo.
+   * Al final: un campo nuevo no mueve los de siempre.
+   */
+  payments: SalePaymentBrief[];
 }
 
 /** F10-CHANNEL-07 — lo cobrado por canal en el periodo; `channel: null` = sin canal. */
@@ -89,6 +143,9 @@ const ROW_SELECT = {
   // Quién canceló viaja en la MISMA consulta (la relación `canceler`):
   // nunca una consulta por fila.
   canceler: { select: { id: true, firstName: true, lastName: true } },
+  // F10-SPLITPAY: los pagos de la venta. Prisma los trae en UNA consulta más
+  // por página o por tanda (con un `IN` de las ventas), nunca una por fila.
+  payments: PAYMENTS_SELECT,
 } satisfies Prisma.SaleSelect;
 
 /**
@@ -131,6 +188,7 @@ function toReportRow(
       sale.canceler === null ? null : { id: sale.canceler.id, name: shortName(sale.canceler) },
     channel: sale.channelId === null ? null : (canales.get(sale.channelId) ?? null),
     channelRef: sale.channelRef,
+    payments: paymentBriefs(sale.payments),
   };
 }
 
@@ -163,7 +221,7 @@ export class SalesReportService {
 
     return this.prisma.withTenantContext(user.tenantId, async (tx) => {
       const cobradas: Prisma.SaleWhereInput = { AND: [where, { status: "completed" }] };
-      const [total, rows, totals, descuentos] = await Promise.all([
+      const [total, rows, porMetodo, porCanal, descuentos] = await Promise.all([
         tx.sale.count({ where }),
         tx.sale.findMany({
           where,
@@ -180,11 +238,19 @@ export class SalesReportService {
         // «Cancelada» el pie sumaba las cobradas que la tabla no lista
         // (Carlos, 2026-11-02). Ahora con «Cancelada» no hay nada que sumar.
         //
-        // F10-CHANNEL-07: la MISMA agrupación da también los totales por
-        // canal (por forma de pago Y canal, a lo más 3 × 21 grupos): una
-        // consulta para los dos pies, no una más por canal.
+        // F10-SPLITPAY: el pie por forma de pago suma los PAGOS, no las
+        // ventas: una venta de $500 pagada con $300 en efectivo y $200 con
+        // tarjeta suma 300 a «Efectivo» y 200 a «Tarjeta». Por eso ya no sale
+        // de la misma agrupación que el pie por canal (F10-CHANNEL-07), que
+        // sigue sumando el total de cada venta: los dos pies suman lo mismo,
+        // porque los pagos de una venta suman su total.
+        tx.salePayment.groupBy({
+          by: ["method"],
+          where: { sale: cobradas },
+          _sum: { amount: true },
+        }),
         tx.sale.groupBy({
-          by: ["paymentMethod", "channelId"],
+          by: ["channelId"],
           where: cobradas,
           _sum: { total: true },
         }),
@@ -196,22 +262,25 @@ export class SalesReportService {
 
       const canales = await channelsById(tx, user.tenantId, [
         ...rows.map((r) => r.channelId),
-        ...totals.map((t) => t.channelId),
+        ...porCanal.map((t) => t.channelId),
       ]);
 
       return {
         rows: rows.map((r) => toReportRow(r, canales)),
-        totals: sumarPor(totals, (t) => t.paymentMethod).map(([paymentMethod, suma]) => ({
-          paymentMethod,
-          total: suma.toFixed(2),
-        })),
+        // Solo los métodos que se usaron, en el orden del catálogo.
+        totals: PAYMENT_METHODS.flatMap((paymentMethod) => {
+          const grupo = porMetodo.find((g) => g.method === paymentMethod);
+          return grupo === undefined
+            ? []
+            : [{ paymentMethod, total: (grupo._sum.amount ?? new Prisma.Decimal(0)).toFixed(2) }];
+        }),
         total,
         page: query.page,
         pageSize: query.pageSize,
         // Al final: un campo nuevo no mueve los de siempre. Suma de un periodo
         // sin descuentos = «0.00», un cero real.
         discountTotal: new Prisma.Decimal((descuentos._sum.discount ?? 0).toString()).toFixed(2),
-        channelTotals: totalesPorCanal(totals, canales),
+        channelTotals: totalesPorCanal(porCanal, canales),
       };
     });
   }
@@ -310,7 +379,6 @@ export class SalesReportService {
 }
 
 type GrupoCobrado = {
-  paymentMethod: string;
   channelId: string | null;
   _sum: { total: Prisma.Decimal | null };
 };
@@ -327,8 +395,9 @@ function sumarPor<K>(grupos: GrupoCobrado[], llave: (g: GrupoCobrado) => K): [K,
 
 /**
  * F10-CHANNEL-07 — lo cobrado por canal: del que más vendió al que menos, con
- * «sin canal» al final. Sale de la misma agrupación que las formas de pago, así
- * que las dos listas suman lo mismo: el total general del periodo.
+ * «sin canal» al final. Suma el total de las ventas cobradas; las formas de
+ * pago suman sus pagos (F10-SPLITPAY), que dan ese mismo total: las dos listas
+ * suman lo mismo, el total general del periodo.
  */
 function totalesPorCanal(
   grupos: GrupoCobrado[],

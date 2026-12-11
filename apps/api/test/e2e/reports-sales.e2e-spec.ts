@@ -180,6 +180,11 @@ describe("Reporte de ventas (F5-SALES)", () => {
           },
         ],
       });
+      // F10-SPLITPAY: toda venta tiene su pago y el reporte los lee.
+      // `createMany` no crea hijos, así que va el backfill de la migración: un
+      // pago por el total de cada venta, con su método.
+      await tx.$executeRaw`INSERT INTO sale_payments (tenant_id, sale_id, cashbox_session_id, method, amount)
+        SELECT tenant_id, id, cashbox_session_id, payment_method, total FROM sales WHERE tenant_id = ${tenantId}::uuid`;
     });
   });
 
@@ -496,7 +501,10 @@ describe("Reporte de ventas (F5-SALES)", () => {
         // F10-CHANNEL-07: el canal y el número de pedido, después de todo.
         "channel",
         "channelRef",
+        // F10-SPLITPAY: cómo se pagó, uno por método; también al final.
+        "payments",
       ]);
+      expect(anulada?.payments).toEqual([{ method: "cash", amount: "70" }]);
       expect(anulada).toMatchObject({
         discount: "10.00",
         discountReason: null,
@@ -708,6 +716,10 @@ describe("Reporte de ventas (F5-SALES)", () => {
         // F10-CHANNEL-07: el canal y el número de pedido, al final.
         "Canal",
         "Referencia",
+        // F10-SPLITPAY: el importe por método, después de todo.
+        "Efectivo",
+        "Tarjeta",
+        "Transferencia",
       ]);
       expect(anulada?.slice(HOY.length)).toEqual([
         "10",
@@ -717,6 +729,9 @@ describe("Reporte de ventas (F5-SALES)", () => {
         "prueba",
         "",
         "",
+        "70",
+        "0",
+        "0",
       ]);
       const norte = rows.find((r) => r[0]?.startsWith("VTA-N"));
       expect(norte?.slice(HOY.length, HOY.length + 2)).toEqual(["20", "Cliente frecuente"]);

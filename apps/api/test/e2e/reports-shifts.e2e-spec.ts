@@ -272,10 +272,21 @@ describe("Reporte de cierres de turno (F5-SHIFT)", () => {
     const res = await get(negocio.token, `/reports/shifts/${turnoCentralId}`).expect(200);
     const body = res.body as {
       salesCount: number;
-      sales: { folio: string; paymentMethod: string; total: string; seller: { name: string } }[];
+      sales: {
+        folio: string;
+        paymentMethod: string;
+        total: string;
+        seller: { name: string };
+        payments: { method: string; amount: string }[];
+      }[];
     };
     expect(body.salesCount).toBe(2);
     expect(body.sales.map((v) => v.paymentMethod)).toEqual(["cash", "card"]);
+    // F10-SPLITPAY: cada venta trae sus pagos; con un solo método, uno por el total.
+    expect(body.sales.map((v) => v.payments)).toEqual([
+      [{ method: "cash", amount: "100" }],
+      [{ method: "card", amount: "50" }],
+    ]);
     expect(body.sales[0]).toMatchObject({ total: "100", seller: { name: "Ana Pérez" } });
     await get(negocio.token, `/reports/shifts/${randomUUID()}`).expect(404);
   });

@@ -137,6 +137,11 @@ describe("SalesReportService — descuentos y motivos (integration)", () => {
           },
         ],
       });
+      // F10-SPLITPAY: toda venta tiene su pago y el pie del reporte los lee.
+      // `createMany` no crea hijos, así que va el backfill de la migración: un
+      // pago por el total de cada venta, con su método.
+      await tx.$executeRaw`INSERT INTO sale_payments (tenant_id, sale_id, cashbox_session_id, method, amount)
+        SELECT tenant_id, id, cashbox_session_id, payment_method, total FROM sales WHERE tenant_id = ${tenantId}::uuid`;
     });
   });
 

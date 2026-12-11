@@ -6,6 +6,7 @@ import { PrismaService } from "../../infrastructure/prisma/prisma.service";
 import type { UserScope } from "../../infrastructure/warehouse-scope/request-warehouse-scope";
 import type { AuthUser } from "../auth/types/auth-user";
 import { gastosDelCajon } from "../pos/cashbox-expenses";
+import { paymentLabel } from "./sales-report.service";
 import { buildShiftCloseDefinition } from "./shift-pdf.renderer";
 import { ShiftsReportService } from "./shifts-report.service";
 
@@ -118,7 +119,9 @@ export class ShiftPdfService {
           folio: venta.folio,
           createdAt: new Date(venta.createdAt),
           seller: venta.seller.name,
-          paymentMethod: venta.paymentMethod,
+          // F10-SPLITPAY: el rótulo sale de los pagos («Varios métodos» con
+          // más de uno), no de `sales.payment_method`.
+          paymentMethod: paymentLabel(venta.payments),
           status: venta.status,
           total: venta.total,
         })),

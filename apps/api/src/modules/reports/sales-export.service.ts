@@ -1,5 +1,5 @@
 import { Injectable } from "@nestjs/common";
-import type { Locale } from "@sellpoint/shared";
+import { type Locale, PAYMENT_METHODS, type PaymentMethod } from "@sellpoint/shared";
 import { exportWithLimit } from "../../common/spreadsheet/export-guard";
 import { spreadsheetFilenameBase } from "../../common/spreadsheet/filenames";
 import { columnIndexes } from "../../common/spreadsheet/spreadsheet";
@@ -7,9 +7,23 @@ import { Prisma } from "../../generated/prisma/client";
 import type { UserScope } from "../../infrastructure/warehouse-scope/request-warehouse-scope";
 import type { AuthUser } from "../auth/types/auth-user";
 import type { SalesExportQueryDto } from "./dto/sales-report.dto";
-import { SalesReportService } from "./sales-report.service";
+import { paymentLabel, SalesReportService } from "./sales-report.service";
 
 const SIN_PAGINAR = { page: 1, pageSize: 100 } as const;
+
+/**
+ * El rótulo de cada método, y el de una venta pagada con varios (F10-SPLITPAY:
+ * `paymentLabel` decide cuál toca por los pagos de la venta).
+ */
+const METODOS: Record<PaymentMethod | "multiple", string> = {
+  cash: "Efectivo",
+  card: "Tarjeta",
+  transfer: "Transferencia",
+  multiple: "Varios métodos",
+};
+
+/** F10-SPLITPAY — una columna de importe por método, en el orden del catálogo. */
+const COLUMNAS_POR_METODO = PAYMENT_METHODS.map((metodo) => METODOS[metodo]);
 
 const HEADER = [
   "Folio",
@@ -36,13 +50,10 @@ const HEADER = [
   // al final: las quince de antes no se mueven.
   "Canal",
   "Referencia",
+  // F10-SPLITPAY: cuánto entró por cada método («Efectivo», «Tarjeta»,
+  // «Transferencia»), también al final: las diecisiete de antes no se mueven.
+  ...COLUMNAS_POR_METODO,
 ];
-
-const METODOS: Record<string, string> = {
-  cash: "Efectivo",
-  card: "Tarjeta",
-  transfer: "Transferencia",
-};
 
 /**
  * F5-SALES-02 — el reporte de ventas en Excel.
@@ -65,7 +76,13 @@ export class SalesExportService {
       count: () => this.sales.count(user, scope, { ...query, ...SIN_PAGINAR }),
       rows: () => this.filas(user, scope, query),
       header: HEADER,
-      numericColumns: columnIndexes(HEADER, ["Neto", "Impuesto", "Total", "Descuento"]),
+      numericColumns: columnIndexes(HEADER, [
+        "Neto",
+        "Impuesto",
+        "Total",
+        "Descuento",
+        ...COLUMNAS_POR_METODO,
+      ]),
       format: query.format,
       sheetName: "Ventas",
       filenameBase: spreadsheetFilenameBase("ventas", locale),
@@ -86,7 +103,9 @@ export class SalesExportService {
       venta.seller.name,
       venta.warehouse.name,
       venta.status === "canceled" ? "Anulada" : "Cobrada",
-      METODOS[venta.paymentMethod] ?? venta.paymentMethod,
+      // F10-SPLITPAY: el método sale de los PAGOS (con más de uno, «Varios
+      // métodos»), no de `sales.payment_method`, que en esa venta va en null.
+      rotulo(venta.payments),
       new Prisma.Decimal(venta.total).minus(venta.taxTotal).toString(),
       venta.taxTotal,
       venta.total,
@@ -98,6 +117,15 @@ export class SalesExportService {
       venta.cancelReason ?? "",
       venta.channel?.name ?? "",
       venta.channelRef ?? "",
+      // Un método que la venta no usó es un cero real: la columna se suma sin huecos.
+      ...PAYMENT_METHODS.map(
+        (metodo) => venta.payments.find((pago) => pago.method === metodo)?.amount ?? "0",
+      ),
     ]);
   }
+}
+
+function rotulo(payments: Parameters<typeof paymentLabel>[0]): string {
+  const metodo = paymentLabel(payments);
+  return metodo === null ? "" : METODOS[metodo];
 }

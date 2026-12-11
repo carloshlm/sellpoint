@@ -1,5 +1,5 @@
 import { Injectable, NotFoundException } from "@nestjs/common";
-import { endOfDayUtc, shortName, startOfDayUtc } from "@sellpoint/shared";
+import { endOfDayUtc, type PaymentMethod, shortName, startOfDayUtc } from "@sellpoint/shared";
 import type { Prisma } from "../../generated/prisma/client";
 import { PrismaService } from "../../infrastructure/prisma/prisma.service";
 import type { UserScope } from "../../infrastructure/warehouse-scope/request-warehouse-scope";
@@ -25,6 +25,7 @@ import {
   totalesPorSesion,
 } from "../pos/cashbox-totals";
 import type { ShiftsReportQueryDto } from "./dto/shifts-report.dto";
+import { PAYMENTS_SELECT, paymentBriefs, type SalePaymentBrief } from "./sales-report.service";
 
 interface Persona {
   id: string;
@@ -65,9 +66,15 @@ export interface ShiftSaleRow {
   folio: string;
   createdAt: string;
   seller: Persona;
-  paymentMethod: string;
+  /**
+   * La columna de la venta, tal cual. F10-SPLITPAY: en una venta con varios
+   * métodos va en null; el método se lee de `payments`.
+   */
+  paymentMethod: PaymentMethod | null;
   status: string;
   total: string;
+  /** F10-SPLITPAY — cómo se pagó, uno por método. Al final: no mueve los de siempre. */
+  payments: SalePaymentBrief[];
 }
 
 /** El turno con sus ventas: lo que devuelve `GET /reports/shifts/:id`. */
@@ -247,7 +254,8 @@ export class ShiftsReportService {
           _count: { select: { sales: true } },
           sales: {
             orderBy: [{ createdAt: "asc" }, { id: "asc" }],
-            include: { seller: PERSONA },
+            // F10-SPLITPAY: los pagos de todas las ventas en UNA consulta más.
+            include: { seller: PERSONA, payments: PAYMENTS_SELECT },
           },
         },
       });
@@ -270,6 +278,7 @@ export class ShiftsReportService {
         paymentMethod: v.paymentMethod,
         status: v.status,
         total: v.total.toString(),
+        payments: paymentBriefs(v.payments),
       }));
       return { ...this.fila(fila, totales, gastos, sumas), sales, movements, tips };
     });

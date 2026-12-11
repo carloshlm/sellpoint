@@ -69,7 +69,11 @@ export interface PdfShiftCloseInput {
     folio: string;
     createdAt: Date;
     seller: string;
-    paymentMethod: string;
+    /**
+     * El rótulo de la columna «Pago»: un método o, con varios pagos,
+     * `multiple` (F10-SPLITPAY). `null` deja la celda vacía.
+     */
+    paymentMethod: string | null;
     status: string;
     total: string;
   }[];
@@ -183,7 +187,10 @@ export function buildShiftCloseDefinition(input: PdfShiftCloseInput, t: Translat
                   { text: venta.folio, ...marca },
                   { text: cuando(venta.createdAt), ...marca },
                   { text: venta.seller, ...marca },
-                  { text: k(`method.${venta.paymentMethod}`), ...marca },
+                  {
+                    text: venta.paymentMethod === null ? "" : k(`method.${venta.paymentMethod}`),
+                    ...marca,
+                  },
                   { text: cancelada ? k("canceled") : "", color: GRIS },
                   { text: dinero(venta.total), alignment: "right", ...marca },
                 ];

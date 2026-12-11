@@ -167,6 +167,37 @@ describe("el PDF del cierre de turno", () => {
   });
 
   /**
+   * F10-SPLITPAY — una venta pagada con más de un método llega rotulada
+   * `multiple` (el servicio decide el rótulo con sus pagos) y el papel dice
+   * «Varios métodos»; en inglés, «Multiple methods».
+   */
+  it("una venta con varios métodos dice «Varios métodos» en la columna Pago (F10-SPLITPAY)", () => {
+    const definicion = buildShiftCloseDefinition(
+      {
+        ...base,
+        sales: [
+          {
+            folio: "VTA-000072",
+            createdAt: new Date("2026-10-30T22:30:00.000Z"),
+            seller: "Carlos Cinco",
+            paymentMethod: "multiple",
+            status: "completed",
+            total: "500",
+          },
+        ],
+      },
+      t,
+    );
+    const ventas = JSON.stringify(definicion.content).split("Ventas del turno")[1] ?? "";
+    expect(ventas).toContain('{"text":"Varios métodos"}');
+
+    const ingles = JSON.parse(readFileSync(join(__dirname, "../../i18n/en/pdf.json"), "utf8")) as {
+      shiftClose: { method: Record<string, string> };
+    };
+    expect(ingles.shiftClose.method.multiple).toBe("Multiple methods");
+  });
+
+  /**
    * F10-CASHREASON-07 — cada gasto del cajón dice su categoría, en su propia
    * columna: el pago desde la caja se reconoce por ella («Hielo»).
    */
