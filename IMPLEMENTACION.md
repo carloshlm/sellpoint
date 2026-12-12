@@ -19,6 +19,7 @@
    - [Módulo F9-CLINIC-PRAC — Datos del médico: cédula profesional y especialidad en el papel (atomizado el 2026-09-09)](#módulo-f9-clinic-prac--datos-del-médico-cédula-profesional-y-especialidad-en-el-papel-atomizado-el-2026-09-09)
    - [Módulo F10-SEC2 — Seguridad y rendimiento: las mejoras del análisis del 2026-12-04](#módulo-f10-sec2--seguridad-y-rendimiento-las-mejoras-del-análisis-del-2026-12-04)
    - [Módulo F10-MFA — Verificación en dos pasos y cerrar una sesión (atomizado el 2026-11-17)](#módulo-f10-mfa--verificación-en-dos-pasos-y-cerrar-una-sesión-atomizado-el-2026-11-17)
+   - [Módulo F10-SPLITPAY — lo que queda del pago con varios métodos](#módulo-f10-splitpay--lo-que-queda-del-pago-con-varios-métodos)
    - [Módulo F11-SITE — lo que queda del sitio público](#módulo-f11-site--lo-que-queda-del-sitio-público)
    - [Módulo F11-VIDEO — Videos por generar: tutoriales y marketing (plan del 2026-12-04)](#módulo-f11-video--videos-por-generar-tutoriales-y-marketing-plan-del-2026-12-04)
    - [Pospuestos de la Fase 9 (con nombre y razón)](#pospuestos-de-la-fase-9-con-nombre-y-razón)
@@ -489,6 +490,30 @@ Ejemplos:
 
 **≈45 h**
 
+### Módulo F10-SPLITPAY — lo que queda del pago con varios métodos
+
+> En producción desde la versión 1.10.0 (2026-12-11, `abc41a81`): una venta guarda cómo se pagó en
+> `sale_payments`, un renglón por método. El total sigue en `sales.total`. El plan, las reglas y su
+> bitácora están en `odd/tasks/f10-splitpay.md` (local, fuera de git).
+>
+> Falta quitar de `sales` las dos columnas del modelo anterior: `payment_method` y `cash_received`.
+> Hoy solo se llenan en las ventas de un método, para que la 1.9.0 funcione si hubiera que regresar a ella.
+>
+> **Cuándo:** a partir del **2026-12-26** (dos semanas en producción), si en ese tiempo no hubo que
+> regresar a la 1.9.0 ni apareció una falla de cobro, de cierre o de reportes. Claude lo recuerda
+> al abrir una sesión desde esa fecha.
+
+- [ ] **F10-SPLITPAY-5** — Dejar de usar `sales.payment_method` y `sales.cash_received` en el código, sin tocar la base
+  - **Por qué va aparte del borrado:** `infrastructure/scripts/deploy-remote.sh` corre `prisma migrate deploy` mientras la API anterior sigue atendiendo, y un rollback no deshace migraciones. Si la misma entrega borrara las columnas, la API anterior, que todavía las lee y las escribe, fallaría en cada venta durante esa ventana.
+  - **Salida:** el esquema de Prisma, el API, el web, el ticket, los reportes, el seed del manual y las pruebas ya no leen ni escriben las dos columnas; todo sale de `sale_payments`. En la base siguen existiendo, opcionales.
+  - **Verificar:** ningún uso de `paymentMethod`/`payment_method` ni de `cashReceived`/`cash_received` sobre la venta (quedan `tip_method` y el método de cada pago); compuertas completas y la corrida entera de e2e.
+  - **Depende de:** la fecha y las condiciones de arriba.
+- [ ] **F10-SPLITPAY-6** — Borrar las dos columnas y el trigger temporal, en la entrega SIGUIENTE, con F10-SPLITPAY-5 ya en producción
+  - **Salida:** una migración que borra primero el trigger `sales_ensure_payment` y su función `ensure_sale_payment()`, que leen `payment_method`, y después `payment_method` y `cash_received` de `sales`.
+  - **Ojo con los CHECK:** al borrar una columna, Postgres borra entero cada CHECK que la usa: `sales_cash_received_coherent`, `sales_tip_coherent` y `sales_cash_tip_covered`. `sales_tip_coherent` también guarda reglas que no dependen del método («importe y método juntos» e «importe mayor que cero»); se vuelven a crear sin las columnas borradas. Que la propina en efectivo quepa en lo recibido pasa a validarse contra el pago en efectivo de `sale_payments`, con su prueba.
+  - **Verificar:** la migración sobre una copia de la base de producción; en sandbox, una venta de un método, una de varios, una con propina y un cierre de turno.
+  - **Depende de:** F10-SPLITPAY-5 en producción.
+
 ### Módulo F11-SITE — lo que queda del sitio público
 
 > El sitio está publicado desde el 2026-09-19 y el módulo completo está en
@@ -660,6 +685,7 @@ Las 3 previsiones son baratas si se anticipan; caras si se omiten. La primera ya
 
 ### Entradas
 
+- **2026-12-11** — Pago con varios métodos (F10-SPLITPAY, 1.10.0): una lista de pagos por venta en `sale_payments`, abierta con el enlace «Pagar con varios métodos» bajo los tres botones, que no cambian porque ya salen en los videos. Carlos: «Enlace debajo (Recomendado)». Las columnas viejas se borran en dos entregas (F10-SPLITPAY-5 y 6) — `topic_key: odd/f10-splitpay/tasks` — afecta: F10-SPLITPAY-5 y F10-SPLITPAY-6 (nuevas)
 - **2026-12-06** — Modelos con variantes (F10-VARIANT-00): desde **Plus**, **hasta dos ejes con nombre libre** («Talla» y «Color» como sugerencia) y **encendido como las mesas** (nace apagado; interruptor en Mi perfil; casilla del asistente para los tipos con `sellsVariants`). Carlos: «Plus», «hasta dos», «como las mesas» — `topic_key: sellpoint/f10-variant-decisiones` — afecta: F10-VARIANT-01, F10-VARIANT-08
 - **2026-12-04** — Un producto sin precio nace solo para compras y su primer precio lo pone a la venta. Carlos, al ver un insumo en la búsqueda de una mesa: «sí, cambia la app como recomiendas» — afecta: F10-NOPRICE-03 (nueva)
 - **2026-12-01** — El rol de fábrica «Mesero» (F10-WAITER, 1.7.0). Carlos: «Agrega un rol estandar de mesero en caso de que el negocio sea de tipo restaurante, cafetería o los negocios que tengamos identificados como venta en mesa en el lugar». Reemplaza la decisión 2 de F9-RESTO (Mesero pospuesto): nace en negocios con el rasgo `tableService` al ganarlo, con `restaurant:read` y `restaurant:attend` y un buscador propio de la cuenta, para pedir sin poder cobrar. Con la versión: la casilla de propina en efectivo, Restaurante arriba en el menú y el nombre de la mesa grande — afecta: F9-RESTO (decisión 2 y pospuesto «rol Mesero»), F10-WAITER · `topic_key: sellpoint/rol-mesero`
