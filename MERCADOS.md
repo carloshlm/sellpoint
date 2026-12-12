@@ -323,14 +323,16 @@ profundidad todavía:
 
   | País | Opciones, en orden |
   |---|---|
-  | **México** (10 y «Otro») | Tienda de abarrotes · Restaurante, bar o fonda · Cafetería · Farmacia · Papelería · Ferretería · Panadería o pastelería · Carnicería, pollería o frutería · Ropa y calzado · Estética o barbería · Otro |
+  | **México** (11 y «Otro») | Tienda de abarrotes · Minisúper · Restaurante, bar o fonda · Cafetería · Farmacia · Papelería · Ferretería · Panadería o pastelería · Carnicería, pollería o frutería · Ropa y calzado · Estética o barbería · Otro |
   | **Canadá y Estados Unidos** (9 y «Other») | Restaurant, bar or pub · Café or coffee shop · Bakery · Convenience store · Grocery store · Pharmacy · Hardware store · Clothing and shoes · Salon or barbershop · Other |
   | **Los demás países** | Los doce, en el orden de la lista general |
 
-  El minisúper es de Norteamérica anglófona (en México la tienda de abarrotes
-  hace ese papel); la papelería y la carnicería son de México. Las listas solo
-  ORDENAN y FILTRAN lo que se ve: el API acepta cualquier código de la lista
-  general, y todas terminan en «Otro». Las etiquetas van por idioma
+  La papelería y la carnicería son de México. El minisúper empezó solo en
+  Norteamérica anglófona (en México la tienda de abarrotes hace ese papel), y
+  el 2026-12-07 se agregó a México, detrás de los abarrotes, porque el sitio ya
+  lo prometía y el dueño de un minisúper no siempre se ve como abarrotes.
+  Las listas solo ORDENAN y FILTRAN lo que se ve: el API acepta cualquier
+  código de la lista general, y todas terminan en «Otro». Las etiquetas van por idioma
   (`common.businessTypes.<código>`), nunca por país. Se pregunta en el paso 1
   del asistente, justo después del país (obligatorio), y se cambia en Mi perfil.
   Lo que hace el producto con él se decide por un RASGO del tipo, nunca por el

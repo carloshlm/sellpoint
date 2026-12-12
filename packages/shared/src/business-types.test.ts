@@ -63,9 +63,10 @@ describe("tipos de negocio (F10-BIZTYPE-01)", () => {
     expect(Object.keys(BUSINESS_TYPES_BY_COUNTRY).sort()).toEqual(["CA", "MX", "US"]);
   });
 
-  it("México muestra sus diez giros y «Otro», en el orden aprobado", () => {
+  it("México muestra sus once giros y «Otro», en el orden aprobado", () => {
     expect(businessTypesFor("MX")).toEqual([
       "grocery",
+      "convenience",
       "restaurant",
       "cafe",
       "pharmacy",

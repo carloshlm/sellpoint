@@ -614,7 +614,7 @@ describe("StepBusiness — el registro fiscal por país (F1-TAXID-03)", () => {
 
 /**
  * F10-BIZTYPE-05 — el tipo de negocio va justo después del país, con la lista
- * de ese país (México 11, Canadá y Estados Unidos 10, los demás las 12). Es
+ * de ese país (México 12, Canadá y Estados Unidos 10, los demás las 12). Es
  * obligatorio para continuar, y si el país nuevo no ofrece el tipo elegido,
  * el campo se limpia.
  */
@@ -631,10 +631,11 @@ describe("StepBusiness — el tipo de negocio (F10-BIZTYPE-05)", () => {
       .map((option) => option.textContent);
   }
 
-  it("México muestra sus 11 opciones, en su orden, y termina en «Otro»", () => {
+  it("México muestra sus 12 opciones, en su orden, y termina en «Otro»", () => {
     renderStep({ country: "MX" });
     expect(businessTypeLabels()).toEqual([
       "Tienda de abarrotes",
+      "Minisúper",
       "Restaurante, bar o fonda",
       "Cafetería",
       "Farmacia",

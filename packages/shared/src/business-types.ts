@@ -62,6 +62,7 @@ export type BusinessTypeTrait = keyof typeof BUSINESS_TYPE_TRAITS;
 export const BUSINESS_TYPES_BY_COUNTRY: Readonly<Record<string, readonly BusinessType[]>> = {
   MX: [
     "grocery",
+    "convenience",
     "restaurant",
     "cafe",
     "pharmacy",
