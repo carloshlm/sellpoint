@@ -27,6 +27,8 @@ import groceryStory from "../assets/images/videos/grocery-story.png";
 import groceryStoryEn from "../assets/images/videos/grocery-story-en.png";
 import groceryTour from "../assets/images/videos/grocery-tour.png";
 import groceryTourEn from "../assets/images/videos/grocery-tour-en.png";
+import hardwareStory from "../assets/images/videos/hardware-story.png";
+import hardwareTour from "../assets/images/videos/hardware-tour.png";
 import pharmacyStory from "../assets/images/videos/pharmacy-story.png";
 import pharmacyTour from "../assets/images/videos/pharmacy-tour.png";
 import restaurantStory from "../assets/images/videos/restaurant-story.png";
@@ -45,12 +47,14 @@ import { ROUTES, type Route } from "./markets";
  * 2026-12-11 llegaron tres giros: la zapatería, junto a la tienda de ropa porque
  * las dos venden por modelo, talla y color; la refaccionaria, donde «Para quién»
  * la pone, antes de las cafeterías; y la tienda de regalos y fiestas al final,
- * porque «Para quién» no la menciona.
+ * porque «Para quién» no la menciona. La ferretería llegó ese mismo día y va
+ * donde «Para quién» la pone: entre las farmacias y las boutiques.
  */
 export const VIDEO_TRADES = [
   "grocery",
   "restaurant",
   "pharmacy",
+  "hardware",
   "clothing",
   "shoes",
   "autoparts",
@@ -144,6 +148,29 @@ export const VIDEOS: readonly Video[] = [
       "Da de alta tus medicamentos, registra la mercancía con su lote y su caducidad, y vende: primero sale el lote que caduca antes.",
     duration: "1:38",
     thumbnail: pharmacyTour,
+  },
+  // La ferretería (Carlos, 2026-12-11): el corto con la voz de Antonio y el
+  // recorrido con la de Fernanda.
+  {
+    youtubeId: "Njp-mEld3iY",
+    trade: "hardware",
+    routes: ["es-mx"],
+    title: "Un día en la ferretería de Diego",
+    summary:
+      "La broca buscada en el cajón, el cemento que se acaba sin avisar y un día sin saber cuánto ganó. Así cambió su ferretería con SellPointy.",
+    duration: "4:15",
+    thumbnail: hardwareStory,
+    featured: true,
+  },
+  {
+    youtubeId: "zBhU3MySmqA",
+    trade: "hardware",
+    routes: ["es-mx"],
+    title: "Tu ferretería en 4 pasos",
+    summary:
+      "Da de alta tu pintura por modelo, acabado y color, registra tu compra, revisa tu existencia y vende por pieza y por kilo en la misma cuenta.",
+    duration: "4:03",
+    thumbnail: hardwareTour,
   },
   // La tienda de ropa (Carlos, 2026-12-08): el corto con la voz de Antonio y el
   // recorrido con la de Fernanda. Los modelos con tallas y colores llegaron a

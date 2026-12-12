@@ -376,6 +376,7 @@ export const en: Messages = {
       grocery: "Grocery store",
       restaurant: "Restaurant",
       pharmacy: "Pharmacy",
+      hardware: "Hardware store",
       clothing: "Clothing store",
       shoes: "Shoe store",
       autoparts: "Auto parts store",

@@ -384,6 +384,7 @@ export const fr: Messages = {
       grocery: "Épicerie",
       restaurant: "Restaurant",
       pharmacy: "Pharmacie",
+      hardware: "Quincaillerie",
       clothing: "Boutique de vêtements",
       shoes: "Magasin de chaussures",
       autoparts: "Pièces automobiles",

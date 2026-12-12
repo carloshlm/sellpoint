@@ -413,6 +413,7 @@ export const es = {
       grocery: "Abarrotes",
       restaurant: "Restaurante",
       pharmacy: "Farmacia",
+      hardware: "Ferretería",
       clothing: "Tienda de ropa",
       shoes: "Zapatería",
       autoparts: "Refaccionaria",
