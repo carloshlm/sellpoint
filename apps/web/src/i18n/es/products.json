@@ -219,7 +219,7 @@
     },
     "form": {
       "title": "Agregar modelo",
-      "intro": "Un modelo, como unos tenis, un pantalón o un tornillo, con todas sus tallas, colores o medidas de una vez. Cada combinación se da de alta como un producto, con su propio código interno y su propia existencia.",
+      "intro": "Un modelo, como unos tenis, un tornillo o un labial, con todas sus tallas, colores o medidas de una vez. Cada combinación se da de alta como un producto, con su propio código interno y su propia existencia.",
       "name": "Nombre del modelo",
       "nameHint": "Así empieza el nombre de cada variante: «Tenis Runner · 26 · Negro».",
       "code": "Código del modelo",

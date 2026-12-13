@@ -102,7 +102,7 @@ perfil** › **Preferencias** (capítulo 4).
    Si eliges un tipo que vende por talla, color o medida, como **Ropa y
    calzado**, **Ferretería** o **Cosméticos y perfumería**, aparece la casilla
    **Usar modelos con tallas y colores**, ya marcada: das de alta un modelo,
-   como un pantalón o un labial, con todas sus tallas y colores de una vez, y
+   como unos tenis o un labial, con todas sus tallas y colores de una vez, y
    cada talla y color es un producto con su propia existencia. Si no vendes así, desmárcala. Lo cambias
    después en **Mi perfil** › **Modelos con tallas y colores** (capítulo 12).
 3. **Nombre legal**: como aparece en tus documentos. También será el nombre de

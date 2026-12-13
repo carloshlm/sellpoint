@@ -169,12 +169,12 @@ no la cambia.
 Si tu negocio vende un mismo modelo en varias tallas, colores o medidas, como
 una tienda de ropa y calzado, una ferretería o una tienda de cosméticos, y tiene
 el plan Plus, **Mi perfil** muestra la tarjeta **Modelos con tallas y colores**.
-Que vende así lo dice el **Tipo de negocio** de **Datos del negocio**. Si ya los encendiste, la
-tarjeta sigue ahí aunque cambies el tipo a otro: cambiar el tipo no los apaga
-ni borra nada.
+Que vende así lo dice el **Tipo de negocio** de **Datos del negocio**. Si ya los
+encendiste, la tarjeta sigue ahí aunque cambies el tipo a otro: cambiar el tipo
+no los apaga ni borra nada.
 
-- **Usar modelos con tallas y colores** te deja dar de alta un modelo, como un
-  pantalón o unos tenis, con todas sus tallas y colores de una vez. Cada talla
+- **Usar modelos con tallas y colores** te deja dar de alta un modelo, como
+  unos tenis o un labial, con todas sus tallas y colores de una vez. Cada talla
   y color es un producto con su propio código y su propia existencia. Viene
   apagado y se guarda solo al tocarlo. Apagarlo no borra modelos ni productos.
 

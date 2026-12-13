@@ -14,7 +14,7 @@ import {
 import * as React from "react";
 import { type UseFormSetValue, useForm } from "react-hook-form";
 import { useTranslation } from "react-i18next";
-import { businessTypeLabelKey } from "@/business-types/labels";
+import { businessTypeLabelKey, usesVariantsHintKeys } from "@/business-types/labels";
 import { AddressFields } from "@/components/form/address-fields";
 import { SelectField } from "@/components/form/select-field";
 import { TextField } from "@/components/form/text-field";
@@ -388,7 +388,7 @@ function StepBusiness({ tenant, isSubmitting, formError, onSubmit, detected }: S
         <OfferedModuleCheckbox
           id="onboarding-uses-variants"
           label={t("onboarding.step1.usesVariants")}
-          hint={t("onboarding.step1.usesVariantsHint")}
+          hint={t(usesVariantsHintKeys(businessType))}
           checked={usesVariants}
           onCheckedChange={(checked) => setValue("usesVariants", checked)}
         />

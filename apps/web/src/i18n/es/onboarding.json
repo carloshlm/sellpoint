@@ -15,7 +15,12 @@
     "usesRestaurant": "Atiendo a mis clientes en mesas",
     "usesRestaurantHint": "Enciende Mesas y cuentas: das de alta tus mesas y abres la cuenta de cada una. Puedes cambiarlo después en Mi perfil.",
     "usesVariants": "Usar modelos con tallas y colores",
-    "usesVariantsHint": "Das de alta un modelo, como un pantalón o unos tenis, con todas sus tallas y colores de una vez; cada talla y color es un producto con su propia existencia. Puedes cambiarlo después en Mi perfil.",
+    "usesVariantsHint": "Das de alta un modelo con todas sus tallas, colores o medidas de una vez; cada combinación es un producto con su propia existencia. Puedes cambiarlo después en Mi perfil.",
+    "usesVariantsHintByType": {
+      "hardware": "Das de alta un modelo, como una pintura o una broca, con todos sus colores y medidas de una vez; cada color y medida es un producto con su propia existencia. Puedes cambiarlo después en Mi perfil.",
+      "clothing": "Das de alta un modelo, como un pantalón o unos tenis, con todas sus tallas y colores de una vez; cada talla y color es un producto con su propia existencia. Puedes cambiarlo después en Mi perfil.",
+      "cosmetics": "Das de alta un modelo, como un labial o un esmalte, con todos sus tonos de una vez; cada tono es un producto con su propia existencia. Puedes cambiarlo después en Mi perfil."
+    },
     "regionCA": "Provincia o territorio",
     "regionUS": "Estado",
     "regionPlaceholder": "Elige una opción",

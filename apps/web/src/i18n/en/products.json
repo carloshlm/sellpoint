@@ -219,7 +219,7 @@
     },
     "form": {
       "title": "Add model",
-      "intro": "A model, like a pair of sneakers, some pants, or a screw, with all its sizes, colors, or measures at once. Each combination is added as a product, with its own internal code and its own stock.",
+      "intro": "A model, like a pair of sneakers, a screw, or a lipstick, with all its sizes, colors, or measures at once. Each combination is added as a product, with its own internal code and its own stock.",
       "name": "Model name",
       "nameHint": "Each variant's name starts with it: “Runner Sneakers · 8 · Black”.",
       "code": "Model code",

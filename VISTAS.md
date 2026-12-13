@@ -2481,9 +2481,10 @@ gratis lo trae), el paso 1 muestra la casilla, MARCADA al aparecer, justo debajo
 (si el tipo tuviera los dos rasgos, va después de la de las mesas). «Continuar» manda
 `usesVariants` en el mismo `PATCH /tenants/me`; sin la casilla (otro tipo, o sin el módulo)
 viaja `false`. Quien vuelve al paso 1 con un tipo con el rasgo encuentra lo que guardó.
-Hint: «Das de alta un modelo, como un pantalón o unos tenis, con todas sus tallas y colores
-de una vez; cada talla y color es un producto con su propia existencia. Puedes cambiarlo
-después en Mi perfil.»
+La ayuda cambia con el tipo (2026-12-13, `usesVariantsHintKeys`): la ropa lee «un pantalón o
+unos tenis, con todas sus tallas y colores»; la ferretería, «una pintura o una broca, con todos
+sus colores y medidas»; los cosméticos, «un labial o un esmalte, con todos sus tonos». Un tipo
+sin texto propio lee el general, sin ejemplos. El nombre de la casilla es el mismo para todos.
 
 ### 20.3 «Agregar modelo» — `/catalog/product-models/new` (`products:manage`)
 
@@ -2496,7 +2497,7 @@ con «Usar modelos con tallas y colores».»; en los dos casos no pide nada al A
 
 ```
 ┌ Agregar modelo ────────────────────────────────────────────────────────┐
-│ Un modelo, como unos tenis, un pantalón o un tornillo, con todas sus … │
+│ Un modelo, como unos tenis, un tornillo o un labial, con todas sus …   │
 │ Nombre del modelo [Tenis Runner      ]  Código del modelo [TENRUN    ] │
 │ Tallas, colores o medidas                                              │
 │ ┌ Nombre del eje 1 [Talla ] ─────┐ ┌ Nombre del eje 2 [Color ] ─────┐ │

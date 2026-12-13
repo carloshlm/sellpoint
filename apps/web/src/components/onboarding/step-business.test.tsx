@@ -889,6 +889,29 @@ describe("StepBusiness — modelos con tallas y colores (F10-VARIANT-08)", () =>
     expect(screen.queryByRole("checkbox", { name: CASILLA })).toBeNull();
   });
 
+  // Carlos, 2026-12-13: la ayuda habla de lo que vende cada quien. Un «pantalón»
+  // no le dice nada a una tienda de cosméticos.
+  it("la ayuda de la casilla lleva ejemplos del tipo elegido", async () => {
+    const user = userEvent.setup();
+    renderStep({ country: "MX", region: "CMX", businessType: null });
+
+    await user.selectOptions(businessTypeSelect(), "Ropa y calzado");
+    expect(
+      screen.getByText(/como un pantalón o unos tenis, con todas sus tallas y colores/),
+    ).toBeInTheDocument();
+
+    await user.selectOptions(businessTypeSelect(), "Ferretería");
+    expect(
+      screen.getByText(/como una pintura o una broca, con todos sus colores y medidas/),
+    ).toBeInTheDocument();
+
+    await user.selectOptions(businessTypeSelect(), "Cosméticos y perfumería");
+    expect(
+      screen.getByText(/como un labial o un esmalte, con todos sus tonos/),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/pantalón|pintura/)).toBeNull();
+  });
+
   it("un restaurante ve la de las mesas y no la de los modelos; la ropa, al revés", async () => {
     const user = userEvent.setup();
     renderStep({ country: "MX", region: "CMX", businessType: null });
