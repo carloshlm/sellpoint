@@ -77,9 +77,9 @@ de producción (§4).
 **No hay despliegue a mano.** Se despliega con un push a `main`, y lo hace el pipeline
 (`.github/workflows/deploy.yml`):
 
-1. `checks`: lint, tipos, pruebas unitarias, de integración contra RLS real, e2e y build.
-2. Imágenes a GHCR: `sellpoint-api`, `sellpoint-web` y `sellpoint-migrate`, etiquetadas con el SHA del commit.
-3. Sandbox: migración y prueba de humo. **Si falla, producción no arranca.**
+1. `checks`: lint, tipos, pruebas unitarias, de integración contra RLS real, e2e y build, repartidas en siete máquinas a la vez.
+2. Al mismo tiempo, imágenes a GHCR: `sellpoint-api`, `sellpoint-web` y `sellpoint-migrate`, etiquetadas con el SHA del commit.
+3. Sandbox: espera a 1 y a 2; migración y prueba de humo. **Si algo de esto falla, producción no arranca.**
 4. Producción: lo mismo, y si la prueba de humo falla se revierte sola (§3).
 5. Si el commit lleva un tag `vX.Y.Z`, publica la versión (§8).
 
@@ -92,6 +92,7 @@ gh run watch <id> --exit-status
 
 - Un push que **solo cambia `.md`, `.claude/` o `apps/site/`** no despliega la aplicación (`paths-ignore` en `deploy.yml`).
 - El sitio público tiene su propio pipeline, `site.yml`, que no toca la aplicación.
+- Un cambio del propio pipeline se prueba en una rama `ci/**`: corre `checks` en GitHub y no despliega nada.
 - Antes de pushear, las compuertas del CI se corren desde la raíz: `pnpm lint`, `pnpm typecheck:full`, `pnpm test`, `pnpm --filter api test:e2e` (si cambió el API, una migración o algo de `packages/shared`) y `pnpm build` (CONTRIBUTING.md).
 - Un despliegue que falló por algo pasajero se relanza con `gh run rerun <id>`, o desde la pestaña Actions (`workflow_dispatch`).
 

@@ -11,10 +11,10 @@
 # Por qué en paralelo (Carlos, 2026-11-30): «podemos saltarnos en la subida a
 # Sandbox algun proceso como check, link, test and build? es que se tarda mucho
 # y quiero probar rápido y cuando ya haya probado podemos hacer esas pruebas
-# cuando se suba a producción». Los checks tardan ~16 min y el despliegue ~8:
+# cuando se suba a producción». Los checks tardaban ~16 min y el despliegue ~8:
 # así el sandbox queda listo en ~8 min y, si un check falla, se ve igual en la
 # corrida. Producción NO cambia: en `deploy.yml` los checks siguen siendo
-# obligatorios antes de construir y desplegar.
+# obligatorios antes de desplegar.
 #
 # ⚠️ Lo que hay que saber:
 #   - El sandbox queda con las migraciones de la rama. Si alguien pushea a
@@ -37,7 +37,7 @@ on:
 # Un deploy de sandbox a la vez desde estas ramas: la concurrencia va en el
 # job `deploy-sandbox` (el único que escribe en el servidor), no en todo el
 # workflow. Puesta en el workflow, el candado duraría hasta que terminen los
-# checks en paralelo (~16 min) y un segundo push esperaría por ellos aunque su
+# checks en paralelo y un segundo push esperaría por ellos aunque su
 # despliegue ya pudiera correr. Grupo propio a propósito: compartir
 # `deploy-production` haría que uno en espera de esta rama cancelara uno de
 # producción en espera.
