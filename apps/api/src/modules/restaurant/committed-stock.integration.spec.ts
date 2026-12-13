@@ -212,6 +212,12 @@ describe("lo comprometido en cuentas abiertas (F9-RESTO-11)", () => {
    * haya índice) y se ponen al día las estadísticas (`ANALYZE`): el teardown
    * vacía las tablas y, sin estadísticas, el planificador elegía a veces
    * recorrer todos los renglones.
+   *
+   * También se apagan los bucles anidados: con ellos, en una base recién
+   * creada Postgres recorría los productos primero y volvía a leer los mismos
+   * 2 renglones una vez por cada uno de los 3 (6 en vez de 2, 2026-12-13). Sin
+   * ellos cada tabla se lee una sola vez y la cuenta no depende del orden en
+   * que las una; el historial, si entrara, se seguiría contando.
    */
   it("la consulta solo lee cuentas abiertas: el historial no la hace crecer", async () => {
     const { salon, refresco } = await cocina();
@@ -334,6 +340,7 @@ async function filasLeidas(
   await estadisticasAlDia();
   return prisma.withTenantContext(salon.tenantId, async (tx) => {
     await tx.$executeRaw`SET LOCAL enable_seqscan = off`;
+    await tx.$executeRaw`SET LOCAL enable_nestloop = off`;
     const tocadas = async (consulta: Prisma.Sql, tabla: string): Promise<number> => {
       const [fila] = await tx.$queryRaw<{ "QUERY PLAN": unknown }[]>(
         Prisma.sql`EXPLAIN (ANALYZE, FORMAT JSON) ${consulta}`,
