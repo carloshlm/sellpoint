@@ -1,0 +1,23 @@
+# Deja una máquina del CI lista para correr comandos del monorepo: pnpm, node
+# con la caché de dependencias, y la instalación. Va después del checkout.
+#
+# Existe porque `checks.yml` reparte las pruebas en varias máquinas y cada una
+# se prepara desde cero: sin esto, los mismos pasos estarían copiados en cada job.
+name: preparar el monorepo
+description: pnpm, node con caché e instalación de dependencias
+
+runs:
+  using: composite
+  steps:
+    - name: setup pnpm
+      uses: pnpm/action-setup@v6
+
+    - name: setup node
+      uses: actions/setup-node@v7
+      with:
+        node-version: 22
+        cache: pnpm
+
+    - name: instalar dependencias
+      shell: bash
+      run: pnpm install --frozen-lockfile --ignore-scripts=false

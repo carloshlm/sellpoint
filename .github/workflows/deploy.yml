@@ -3,9 +3,15 @@
 # dos workflows gemelos —main y develop— que repetían los mismos 16 minutos
 # de checks e imágenes para el mismo sha, y obligaban a pushear dos ramas).
 #
-# checks → build-push (3 imágenes a GHCR) → deploy-sandbox (ssh, migrate,
-# up -d, smoke) → deploy (producción, ssh, migrate, up -d, smoke con rollback
-# automático por reescritura de IMAGE_TAG, D10).
+# checks + build-push (3 imágenes a GHCR), A LA VEZ → deploy-sandbox (ssh,
+# migrate, up -d, smoke) → deploy (producción, ssh, migrate, up -d, smoke con
+# rollback automático por reescritura de IMAGE_TAG, D10).
+#
+# Las imágenes se construyen mientras corren las pruebas (2026-12-13): antes
+# esperaban a que terminaran y sumaban sus ~5 minutos a cada despliegue. Nada
+# llega a un servidor sin las DOS cosas: `deploy-sandbox` espera a `checks` y a
+# `build-push`, y producción espera al sandbox. Si una prueba falla, la imagen
+# de ese commit se queda en GHCR sin que nadie la use y la borra la retención.
 #
 # El sandbox es el GATE de producción: si su migración o su smoke fallan,
 # producción no arranca. Ya no hay branch develop ni gate manual.
@@ -50,8 +56,12 @@ jobs:
   checks:
     uses: ./.github/workflows/checks.yml
 
-  # `latest` se etiqueta aquí, ANTES del gate del sandbox: es informativo —
-  # ningún deploy lo usa, los dos stacks arrancan por el tag del sha.
+  # Sin `needs: checks` a propósito (ver arriba): quien espera a las pruebas es
+  # `deploy-sandbox`.
+  #
+  # `latest` se etiqueta aquí, ANTES de las pruebas y del gate del sandbox: es
+  # informativo — ningún deploy lo usa, los dos stacks arrancan por el tag del
+  # sha. Puede apuntar a un commit que no pasó las pruebas.
   #
   # F6-RELEASE-01 — `provenance: false` y `sbom: false` en los tres builds:
   # por defecto buildx empuja, además de la imagen, un índice y una
@@ -61,7 +71,6 @@ jobs:
   # imagen por deploy es lo que la retención de `ghcr-retention.yml` cuenta.
   build-push:
     name: build y push imagenes a GHCR
-    needs: checks
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -184,7 +193,9 @@ jobs:
   # completa). No se copian configs de nginx/php-fpm: pertenecen a producción.
   deploy-sandbox:
     name: deploy sandbox via ssh + smoke test
-    needs: build-push
+    # ⚠️ `checks` va AQUÍ: es lo único que impide desplegar un commit con las
+    # pruebas en rojo, ahora que las imágenes ya no las esperan.
+    needs: [checks, build-push]
     runs-on: ubuntu-latest
     steps:
       - name: checkout

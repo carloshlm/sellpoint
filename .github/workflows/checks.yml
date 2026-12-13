@@ -1,16 +1,94 @@
-# Workflow reusable: install → lint → test → build.
-# Única fuente de verdad de "el código está sano" — la llaman ci.yml (PRs)
-# y deploy.yml (push a main), así nunca hay dos definiciones de lo mismo
-# que se puedan desincronizar (D5 del proposal f0-deploy).
+# Workflow reusable: lint, tipos, build y todas las pruebas.
+# Única fuente de verdad de "el código está sano" — la llaman ci.yml (PRs y
+# ramas `ci/**`), deploy.yml, deploy-sandbox.yml y site.yml, así nunca hay dos
+# definiciones de lo mismo que se puedan desincronizar (D5 del proposal
+# f0-deploy).
+#
+# Corre en VARIAS MÁQUINAS A LA VEZ (2026-12-13): en fila, las pruebas habían
+# pasado de 9 a 17 minutos en tres semanas y cada despliegue tardaba 30. Son
+# las mismas pruebas, repartidas. Quien llama a este workflow espera a que
+# terminen TODAS: si falla una máquina, `needs: checks` no se cumple.
+#
+# Las partes se cuentan solas: `strategy.job-total` es el largo de la lista
+# `shard`, así que agregar una máquina es agregar un número. Escribir el total
+# a mano («1/4») dejaría pruebas sin correr, en verde, el día que alguien
+# cambie la lista y olvide el total.
 name: checks
 
 on:
   workflow_call:
 
 jobs:
-  checks:
-    name: lint, test y build
+  # Lo que no necesita base de datos y tarda poco. Las pruebas de aquí se
+  # eligen por EXCLUSIÓN (todo menos el API y el web): un paquete nuevo con
+  # pruebas entra solo, sin tocar este archivo.
+  static:
+    name: lint, tipos, build y paquetes
     runs-on: ubuntu-latest
+    steps:
+      - name: checkout
+        uses: actions/checkout@v7
+
+      - name: preparar el monorepo
+        uses: ./.github/actions/setup
+
+      # El cliente de Prisma se genera en apps/api/src/generated/prisma
+      # (gitignored) — sin esto, el build y los tests de la api fallan.
+      - name: generar prisma client
+        run: pnpm --filter api exec prisma generate
+
+      - name: lint (biome)
+        run: pnpm lint
+
+      # F6-RELEASE-02: el script de retención de GHCR se prueba con un `gh`
+      # falso (fixture con fechas e ids que no ordenan igual): sin esto, un
+      # cleanup que deja de borrar vuelve a pasar en verde sin que nadie lo vea.
+      # 2026-09-14: la CSP de nginx y el DSN de Sentry viven separados —uno en
+      # el repo, el otro en una variable de GitHub— y durante 18 días la CSP
+      # bloqueó cada reporte del front sin que nada lo detectara. Este paso
+      # los cruza; sin la variable, en el CI falla en vez de saltarse.
+      - name: test de los scripts de release y de la CSP (GHCR, CHANGELOG, disco, Sentry)
+        env:
+          VITE_SENTRY_DSN: ${{ vars.VITE_SENTRY_DSN }}
+        run: |
+          bash infrastructure/scripts/ghcr-retention.test.sh
+          bash infrastructure/scripts/changelog-section.test.sh
+          bash infrastructure/scripts/deploy-retention.test.sh
+          bash infrastructure/scripts/csp-sentry.test.sh
+
+      # F6-TYPECHECK-TESTS. `pnpm build` NO chequea los tests: `tsconfig.build`
+      # los excluye y los runners transpilan sin tipos (vitest usa esbuild,
+      # ts-jest usa isolatedModules). Sin este paso, un mock puede quedarse con
+      # la firma vieja y la suite sigue en verde — pasó con
+      # `updateUserPassword` y con `UsersAdminController`, que perdieron
+      # cobertura sin que nadie se enterara.
+      #
+      # Va por TURBO y no por `pnpm --filter`: el task declara
+      # `dependsOn: ["^build"]`, así que construye `@sellpoint/shared` antes.
+      # Con `--filter` a secas el paso corría sin `shared/dist` y fallaba con
+      # "Cannot find module '@sellpoint/shared'" — en local pasaba solo porque
+      # el `dist` ya estaba de una corrida anterior.
+      - name: typecheck de los tests del api
+        run: pnpm typecheck:full
+
+      - name: tests de los demás paquetes (shared, sitio y manual)
+        run: pnpm exec turbo run test --concurrency=1 --filter='!api' --filter='!web'
+
+      - name: build
+        run: pnpm build
+
+  # Cada máquina levanta SU Postgres y SU Redis y corre su parte de las dos
+  # suites, una después de la otra. Las e2e siguen de una en una dentro de cada
+  # máquina (`maxWorkers: 1`): lo que se reparte es la lista de archivos, no la
+  # base, así que dos pruebas nunca comparten datos por correr a la vez.
+  api:
+    name: tests del api (parte ${{ matrix.shard }} de ${{ strategy.job-total }})
+    runs-on: ubuntu-latest
+    strategy:
+      # Una parte roja no cancela a las demás: se ven todos los fallos de una vez.
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
     # f1-auth U1-13/R10: los tests de integración/RLS y el e2e nuevo
     # necesitan Postgres y Redis reales — antes checks.yml no los levantaba,
     # así que el TDD estricto de este módulo nunca corría en CI.
@@ -49,17 +127,8 @@ jobs:
       - name: checkout
         uses: actions/checkout@v7
 
-      - name: setup pnpm
-        uses: pnpm/action-setup@v6
-
-      - name: setup node
-        uses: actions/setup-node@v7
-        with:
-          node-version: 22
-          cache: pnpm
-
-      - name: instalar dependencias
-        run: pnpm install --frozen-lockfile --ignore-scripts=false
+      - name: preparar el monorepo
+        uses: ./.github/actions/setup
 
       # El cliente de Prisma se genera en apps/api/src/generated/prisma
       # (gitignored) — sin esto, el build y los tests de la api fallan.
@@ -83,45 +152,29 @@ jobs:
           PGPASSWORD=sellpoint psql -h localhost -U sellpoint -d postgres \
             -c "ALTER ROLE sellpoint_app PASSWORD 'sellpoint_app';"
 
-      - name: lint (biome)
-        run: pnpm lint
-
-      # F6-RELEASE-02: el script de retención de GHCR se prueba con un `gh`
-      # falso (fixture con fechas e ids que no ordenan igual): sin esto, un
-      # cleanup que deja de borrar vuelve a pasar en verde sin que nadie lo vea.
-      # 2026-09-14: la CSP de nginx y el DSN de Sentry viven separados —uno en
-      # el repo, el otro en una variable de GitHub— y durante 18 días la CSP
-      # bloqueó cada reporte del front sin que nada lo detectara. Este paso
-      # los cruza; sin la variable, en el CI falla en vez de saltarse.
-      - name: test de los scripts de release y de la CSP (GHCR, CHANGELOG, disco, Sentry)
-        env:
-          VITE_SENTRY_DSN: ${{ vars.VITE_SENTRY_DSN }}
-        run: |
-          bash infrastructure/scripts/ghcr-retention.test.sh
-          bash infrastructure/scripts/changelog-section.test.sh
-          bash infrastructure/scripts/deploy-retention.test.sh
-          bash infrastructure/scripts/csp-sentry.test.sh
-
-      # F6-TYPECHECK-TESTS. `pnpm build` NO chequea los tests: `tsconfig.build`
-      # los excluye y los runners transpilan sin tipos (vitest usa esbuild,
-      # ts-jest usa isolatedModules). Sin este paso, un mock puede quedarse con
-      # la firma vieja y la suite sigue en verde — pasó con
-      # `updateUserPassword` y con `UsersAdminController`, que perdieron
-      # cobertura sin que nadie se enterara.
-      #
-      # Va por TURBO y no por `pnpm --filter`: el task declara
-      # `dependsOn: ["^build"]`, así que construye `@sellpoint/shared` antes.
-      # Con `--filter` a secas el paso corría sin `shared/dist` y fallaba con
-      # "Cannot find module '@sellpoint/shared'" — en local pasaba solo porque
-      # el `dist` ya estaba de una corrida anterior.
-      - name: typecheck de los tests del api
-        run: pnpm typecheck:full
-
+      # Por TURBO, que construye `@sellpoint/shared` antes: el paso de e2e de
+      # abajo ya lo encuentra construido.
       - name: tests (unit + integración, sellpoint_app + RLS real)
-        run: pnpm test
+        run: pnpm exec turbo run test --filter=api -- --shard=${{ matrix.shard }}/${{ strategy.job-total }}
 
+      # Corre aunque las de arriba fallen, para ver todos los fallos de una vez.
       - name: tests e2e (Postgres + Redis reales, harness f1-auth)
-        run: pnpm --filter api test:e2e
+        if: ${{ !cancelled() }}
+        run: pnpm --filter api test:e2e --shard=${{ matrix.shard }}/${{ strategy.job-total }}
 
-      - name: build
-        run: pnpm build
+  web:
+    name: tests del web (parte ${{ matrix.shard }} de ${{ strategy.job-total }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
+    steps:
+      - name: checkout
+        uses: actions/checkout@v7
+
+      - name: preparar el monorepo
+        uses: ./.github/actions/setup
+
+      - name: tests del web
+        run: pnpm exec turbo run test --filter=web -- --shard=${{ matrix.shard }}/${{ strategy.job-total }}
