@@ -65,7 +65,7 @@ beforeEach(() => {
  * F10-VARIANT-08 — la tarjeta «Modelos con tallas y colores» en Mi perfil,
  * «como las mesas»: el módulo viaja con el plan Plus y nace apagado. Se le
  * ofrece a un tipo con el rasgo `sellsVariants` («Ropa y calzado»,
- * «Ferretería») o a quien ya lo tiene encendido; cambiar el tipo no apaga
+ * «Ferretería», «Cosméticos y perfumería») o a quien ya lo tiene encendido; cambiar el tipo no apaga
  * nada.
  */
 describe("La tarjeta «Modelos con tallas y colores» en Mi perfil (F10-VARIANT-08)", () => {

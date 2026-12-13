@@ -614,7 +614,7 @@ describe("StepBusiness — el registro fiscal por país (F1-TAXID-03)", () => {
 
 /**
  * F10-BIZTYPE-05 — el tipo de negocio va justo después del país, con la lista
- * de ese país (México 12, Canadá y Estados Unidos 10, los demás las 12). Es
+ * de ese país (México 13, Canadá y Estados Unidos 10, los demás las 13). Es
  * obligatorio para continuar, y si el país nuevo no ofrece el tipo elegido,
  * el campo se limpia.
  */
@@ -631,7 +631,7 @@ describe("StepBusiness — el tipo de negocio (F10-BIZTYPE-05)", () => {
       .map((option) => option.textContent);
   }
 
-  it("México muestra sus 12 opciones, en su orden, y termina en «Otro»", () => {
+  it("México muestra sus 13 opciones, en su orden, y termina en «Otro»", () => {
     renderStep({ country: "MX" });
     expect(businessTypeLabels()).toEqual([
       "Tienda de abarrotes",
@@ -644,6 +644,7 @@ describe("StepBusiness — el tipo de negocio (F10-BIZTYPE-05)", () => {
       "Panadería o pastelería",
       "Carnicería, pollería o frutería",
       "Ropa y calzado",
+      "Cosméticos y perfumería",
       "Estética o barbería",
       "Otro",
     ]);
@@ -656,7 +657,7 @@ describe("StepBusiness — el tipo de negocio (F10-BIZTYPE-05)", () => {
     expect(selects[pais + 1]).toBe(businessTypeSelect());
   });
 
-  it("Canadá muestra sus 10 opciones; un país sin lista propia, las 12", async () => {
+  it("Canadá muestra sus 10 opciones; un país sin lista propia, las 13", async () => {
     const user = userEvent.setup();
     renderStep({ country: "CA", region: "ON" });
     expect(businessTypeLabels()).toHaveLength(10);
@@ -664,7 +665,7 @@ describe("StepBusiness — el tipo de negocio (F10-BIZTYPE-05)", () => {
     expect(businessTypeLabels()).not.toContain("Papelería");
 
     await selectCountry(user, "ES");
-    expect(businessTypeLabels()).toHaveLength(12);
+    expect(businessTypeLabels()).toHaveLength(13);
     expect(businessTypeLabels().at(-1)).toBe("Otro");
   });
 
@@ -843,7 +844,7 @@ describe("StepBusiness — atiendo en mesas (F9-RESTO-33)", () => {
 /**
  * F10-VARIANT-08 — los modelos con tallas y colores se ofrecen, «como las
  * mesas», solo a un tipo con el rasgo `sellsVariants` («Ropa y calzado»,
- * «Ferretería») y con el módulo en el plan (la prueba gratis lo trae). La
+ * «Ferretería», «Cosméticos y perfumería») y con el módulo en el plan (la prueba gratis lo trae). La
  * casilla llega marcada y el mismo PATCH manda `usesVariants`; con otro tipo
  * la casilla no existe y viaja `false`.
  */
@@ -870,7 +871,7 @@ describe("StepBusiness — modelos con tallas y colores (F10-VARIANT-08)", () =>
     await user.type(screen.getByLabelText("Ciudad o municipio"), "Ciudad de México");
   }
 
-  it("«Ropa y calzado» y «Ferretería» la muestran marcada; «Farmacia» no", async () => {
+  it("«Ropa y calzado», «Ferretería» y «Cosméticos y perfumería» la muestran marcada; «Farmacia» no", async () => {
     const user = userEvent.setup();
     renderStep({ country: "MX", region: "CMX", businessType: null });
     expect(screen.queryByRole("checkbox", { name: CASILLA })).toBeNull();
@@ -879,6 +880,9 @@ describe("StepBusiness — modelos con tallas y colores (F10-VARIANT-08)", () =>
     expect(screen.getByRole("checkbox", { name: CASILLA })).toBeChecked();
 
     await user.selectOptions(businessTypeSelect(), "Ferretería");
+    expect(screen.getByRole("checkbox", { name: CASILLA })).toBeChecked();
+
+    await user.selectOptions(businessTypeSelect(), "Cosméticos y perfumería");
     expect(screen.getByRole("checkbox", { name: CASILLA })).toBeChecked();
 
     await user.selectOptions(businessTypeSelect(), "Farmacia");

@@ -16,7 +16,7 @@ import {
  * qué orden. El código nunca pregunta por un tipo: pregunta por un rasgo.
  */
 describe("tipos de negocio (F10-BIZTYPE-01)", () => {
-  it("la lista general tiene los doce códigos aprobados, en el orden de la tabla", () => {
+  it("la lista general tiene los trece códigos aprobados, en el orden de la tabla", () => {
     expect(BUSINESS_TYPES).toEqual([
       "restaurant",
       "cafe",
@@ -28,6 +28,7 @@ describe("tipos de negocio (F10-BIZTYPE-01)", () => {
       "stationery",
       "hardware",
       "clothing",
+      "cosmetics",
       "beauty",
       "other",
     ]);
@@ -54,8 +55,10 @@ describe("tipos de negocio (F10-BIZTYPE-01)", () => {
       expect(list?.at(-1)).toBe("other");
     });
 
-    it("no pasa de doce opciones", () => {
-      expect(list?.length).toBeLessThanOrEqual(12);
+    // El tope era doce hasta que llegó «Cosméticos y perfumería» (2026-12-13), que
+    // México necesitaba: sin ese tipo, la tienda no encendía los modelos por tono.
+    it("no pasa de trece opciones", () => {
+      expect(list?.length).toBeLessThanOrEqual(13);
     });
   });
 
@@ -63,7 +66,7 @@ describe("tipos de negocio (F10-BIZTYPE-01)", () => {
     expect(Object.keys(BUSINESS_TYPES_BY_COUNTRY).sort()).toEqual(["CA", "MX", "US"]);
   });
 
-  it("México muestra sus once giros y «Otro», en el orden aprobado", () => {
+  it("México muestra sus doce giros y «Otro», en el orden aprobado", () => {
     expect(businessTypesFor("MX")).toEqual([
       "grocery",
       "convenience",
@@ -75,6 +78,7 @@ describe("tipos de negocio (F10-BIZTYPE-01)", () => {
       "bakery",
       "fresh_food",
       "clothing",
+      "cosmetics",
       "beauty",
       "other",
     ]);
@@ -114,17 +118,21 @@ describe("tipos de negocio (F10-BIZTYPE-01)", () => {
   /**
    * F10-VARIANT-01 — a quién se le OFRECE el módulo de modelos con variantes
    * (Carlos, 2026-12-06): a la ropa y calzado y a la ferretería, por sus
-   * tallas, colores y medidas. El módulo es genérico; el rasgo solo decide a
+   * tallas, colores y medidas; y desde el 2026-12-13, a los cosméticos, por
+   * sus tonos. El módulo es genérico; el rasgo solo decide a
    * quién se le ofrece en el asistente.
    */
-  it("clothing y hardware venden modelos con variantes; pharmacy y restaurant no", () => {
+  it("clothing, hardware y cosmetics venden modelos con variantes; pharmacy, beauty y restaurant no", () => {
     expect(businessTypeHasTrait("clothing", "sellsVariants")).toBe(true);
     expect(businessTypeHasTrait("hardware", "sellsVariants")).toBe(true);
+    expect(businessTypeHasTrait("cosmetics", "sellsVariants")).toBe(true);
     expect(businessTypeHasTrait("pharmacy", "sellsVariants")).toBe(false);
+    expect(businessTypeHasTrait("beauty", "sellsVariants")).toBe(false);
     expect(businessTypeHasTrait("restaurant", "sellsVariants")).toBe(false);
     expect(BUSINESS_TYPES.filter((type) => businessTypeHasTrait(type, "sellsVariants"))).toEqual([
       "hardware",
       "clothing",
+      "cosmetics",
     ]);
     expect(businessTypeHasTrait(null, "sellsVariants")).toBe(false);
   });

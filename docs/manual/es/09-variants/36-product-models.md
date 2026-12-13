@@ -5,8 +5,8 @@ plan: En Plus
 ---
 
 Si vendes un mismo artículo en varias tallas, colores o medidas, como una
-tienda de ropa y calzado o una ferretería, un **modelo** te deja darlo de alta
-de una vez. Unos tenis en cinco tallas y dos colores son diez productos: con el
+tienda de ropa y calzado, una ferretería o una tienda de cosméticos con sus
+tonos, un **modelo** te deja darlo de alta de una vez. Unos tenis en cinco tallas y dos colores son diez productos: con el
 modelo los creas todos juntos, con el mismo precio y el mismo costo.
 
 Cada combinación del modelo es una **variante**, y cada variante es un producto

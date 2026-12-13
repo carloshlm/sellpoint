@@ -316,21 +316,25 @@ profundidad todavía:
   (`tax_mode = included`), Norteamérica anglófona con el impuesto agregado al
   cobrar (`excluded`). Catálogo completo en `packages/shared/src/tax-defaults.ts`.
 - **Tipo de negocio** — RESUELTO (2026-11-28, F10-BIZTYPE). Una lista general de
-  doce códigos estables en inglés (`restaurant`, `cafe`, `bakery`, `grocery`,
+  trece códigos estables en inglés (`restaurant`, `cafe`, `bakery`, `grocery`,
   `convenience`, `fresh_food`, `pharmacy`, `stationery`, `hardware`, `clothing`,
-  `beauty`, `other`) y, por país, cuáles se muestran y en qué orden, porque los
+  `cosmetics`, `beauty`, `other`) y, por país, cuáles se muestran y en qué orden, porque los
   giros cambian de un mercado a otro:
 
   | País | Opciones, en orden |
   |---|---|
-  | **México** (11 y «Otro») | Tienda de abarrotes · Minisúper · Restaurante, bar o fonda · Cafetería · Farmacia · Papelería · Ferretería · Panadería o pastelería · Carnicería, pollería o frutería · Ropa y calzado · Estética o barbería · Otro |
+  | **México** (12 y «Otro») | Tienda de abarrotes · Minisúper · Restaurante, bar o fonda · Cafetería · Farmacia · Papelería · Ferretería · Panadería o pastelería · Carnicería, pollería o frutería · Ropa y calzado · Cosméticos y perfumería · Estética o barbería · Otro |
   | **Canadá y Estados Unidos** (9 y «Other») | Restaurant, bar or pub · Café or coffee shop · Bakery · Convenience store · Grocery store · Pharmacy · Hardware store · Clothing and shoes · Salon or barbershop · Other |
-  | **Los demás países** | Los doce, en el orden de la lista general |
+  | **Los demás países** | Los trece, en el orden de la lista general |
 
   La papelería y la carnicería son de México. El minisúper empezó solo en
   Norteamérica anglófona (en México la tienda de abarrotes hace ese papel), y
   el 2026-12-07 se agregó a México, detrás de los abarrotes, porque el sitio ya
   lo prometía y el dueño de un minisúper no siempre se ve como abarrotes.
+  «Cosméticos y perfumería» llegó el 2026-12-13, solo en México: vende por tono,
+  y sin un tipo propio el dueño tenía que escribirnos para encender los modelos
+  (rasgo `sellsVariants`). Con él, el tope de opciones por país pasó de doce a
+  trece.
   Las listas solo ORDENAN y FILTRAN lo que se ve: el API acepta cualquier
   código de la lista general, y todas terminan en «Otro». Las etiquetas van por idioma
   (`common.businessTypes.<código>`), nunca por país. Se pregunta en el paso 1

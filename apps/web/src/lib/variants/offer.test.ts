@@ -23,9 +23,10 @@ const negocio = (opts: {
   });
 
 describe("variantsOffered (F10-VARIANT-08)", () => {
-  it("«Ropa y calzado» y «Ferretería» con el módulo: sí", () => {
+  it("«Ropa y calzado», «Ferretería» y «Cosméticos y perfumería» con el módulo: sí", () => {
     expect(variantsOffered(negocio({ businessType: "clothing" }))).toBe(true);
     expect(variantsOffered(negocio({ businessType: "hardware" }))).toBe(true);
+    expect(variantsOffered(negocio({ businessType: "cosmetics" }))).toBe(true);
   });
 
   it("una farmacia en Plus con el módulo apagado: no (mostrarlo a todo negocio del plan es el mutante)", () => {

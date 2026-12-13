@@ -167,9 +167,9 @@ no la cambia.
 ## Modelos con tallas y colores
 
 Si tu negocio vende un mismo modelo en varias tallas, colores o medidas, como
-una tienda de ropa y calzado o una ferretería, y tiene el plan Plus, **Mi
-perfil** muestra la tarjeta **Modelos con tallas y colores**. Que vende así lo
-dice el **Tipo de negocio** de **Datos del negocio**. Si ya los encendiste, la
+una tienda de ropa y calzado, una ferretería o una tienda de cosméticos, y tiene
+el plan Plus, **Mi perfil** muestra la tarjeta **Modelos con tallas y colores**.
+Que vende así lo dice el **Tipo de negocio** de **Datos del negocio**. Si ya los encendiste, la
 tarjeta sigue ahí aunque cambies el tipo a otro: cambiar el tipo no los apaga
 ni borra nada.
 

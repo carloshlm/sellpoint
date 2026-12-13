@@ -28,6 +28,7 @@ export const BUSINESS_TYPES = [
   "stationery",
   "hardware",
   "clothing",
+  "cosmetics",
   "beauty",
   "other",
 ] as const;
@@ -40,8 +41,8 @@ export const businessTypeSchema = z.enum(BUSINESS_TYPES);
  *   de mesas (F9-RESTO-33). El bar va dentro de `restaurant`.
  * - `sellsVariants` («vende un mismo modelo en tallas, colores o medidas»)
  *   decide a quién se le ofrece el módulo de modelos con variantes
- *   (F10-VARIANT-01; Carlos, 2026-12-06: ropa y calzado, y ferretería). El
- *   módulo es genérico (`variants`); el rasgo solo decide a quién se ofrece.
+ *   (F10-VARIANT-01; Carlos, 2026-12-06: ropa y calzado, y ferretería;
+ *   2026-12-13: cosméticos y perfumería, por sus tonos). El módulo es genérico (`variants`); el rasgo solo decide a quién se ofrece.
  *
  * Un tipo nuevo debe justificar un rasgo o un dato, no agregarse por completar.
  *
@@ -49,7 +50,7 @@ export const businessTypeSchema = z.enum(BUSINESS_TYPES);
  */
 export const BUSINESS_TYPE_TRAITS = {
   tableService: ["restaurant", "cafe"],
-  sellsVariants: ["clothing", "hardware"],
+  sellsVariants: ["clothing", "hardware", "cosmetics"],
 } as const satisfies Record<string, readonly BusinessType[]>;
 export type BusinessTypeTrait = keyof typeof BUSINESS_TYPE_TRAITS;
 
@@ -71,6 +72,7 @@ export const BUSINESS_TYPES_BY_COUNTRY: Readonly<Record<string, readonly Busines
     "bakery",
     "fresh_food",
     "clothing",
+    "cosmetics",
     "beauty",
     "other",
   ],

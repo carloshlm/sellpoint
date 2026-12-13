@@ -806,8 +806,8 @@ describe("Datos del negocio — el tipo de negocio (F10-BIZTYPE-06)", () => {
 
     const campo = screen.getByLabelText("Tipo de negocio") as HTMLSelectElement;
     expect(campo).toHaveValue("pharmacy");
-    // México: sus once giros y «Otro».
-    expect(within(campo).getAllByRole("option")).toHaveLength(12);
+    // México: sus doce giros y «Otro».
+    expect(within(campo).getAllByRole("option")).toHaveLength(13);
     expect(within(campo).queryByRole("option", { name: "Sin elegir" })).not.toBeInTheDocument();
     const country = screen.getByTestId("business-country");
     expect(country.compareDocumentPosition(campo) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();

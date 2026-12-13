@@ -241,8 +241,8 @@ Wizard de 4 pasos. Indicador de progreso arriba.
 > **Tipo de negocio (F10-BIZTYPE-05, 2026-11-28).** Hoy el asistente tiene tres pasos
 > (negocio, sucursal y tema) en `?step=1..3`. En el paso 1, justo debajo de **País**, va
 > **Tipo de negocio** («Elige el tipo de tu negocio»), con las opciones de
-> `businessTypesFor(country)`: México once, Canadá y Estados Unidos diez, los demás países
-> doce, y todas terminan en «Otro». Es obligatorio para continuar («Este campo es
+> `businessTypesFor(country)`: México trece, Canadá y Estados Unidos diez, los demás países
+> trece, y todas terminan en «Otro». Es obligatorio para continuar («Este campo es
 > obligatorio»); si el país cambia y el tipo elegido no está en la lista nueva, el campo se
 > vacía. Hint: «Si el tuyo no aparece, elige «Otro». Puedes cambiarlo después en Mi perfil.»
 > El código viaja en el mismo `PATCH /tenants/me` del paso.
@@ -2284,7 +2284,7 @@ Cómo leerlo: muchos «Cambió de país o idioma» = la sugerencia automática e
 
 **El tipo de negocio (F10-BIZTYPE-04, 2026-11-28).** La lista lleva la columna **Tipo de
 negocio** (la etiqueta del tipo o «Sin tipo») y, junto al buscador, el filtro **Tipo de
-negocio**: «Todos», «Sin tipo» y los doce tipos. Filtra en memoria, como el buscador; el
+negocio**: «Todos», «Sin tipo» y los trece tipos. Filtra en memoria, como el buscador; el
 API ofrece el mismo filtro (`GET /admin/billing/tenants?businessType=<código>`, con `none`
 para «sin tipo», que también junta a los que guardan un código que ya no existe). El
 **Resumen** del expediente dice el tipo en la tarjeta del plan, encima de los módulos
@@ -2464,8 +2464,8 @@ al paso 1 con un tipo de mesas encuentra lo que guardó.
 > `tenants.uses_variants` viaja en el bloque del negocio como `usesVariants`. Encenderlo
 > con `PATCH /tenants/me { usesVariants: true }` exige tener el módulo (402
 > `billing.module_not_enabled` si no); apagarlo siempre se puede y no borra modelos ni
-> productos. Todo pregunta por el rasgo `sellsVariants` (hoy «Ropa y calzado» y
-> «Ferretería»), nunca por el código del tipo.
+> productos. Todo pregunta por el rasgo `sellsVariants` (hoy «Ropa y calzado»,
+> «Ferretería» y «Cosméticos y perfumería»), nunca por el código del tipo.
 
 ### 20.1 La tarjeta «Modelos con tallas y colores» en Mi perfil (`variants-settings.tsx`)
 
