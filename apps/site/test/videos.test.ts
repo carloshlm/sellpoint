@@ -65,14 +65,18 @@ describe("la página de videos", () => {
   // de ropa en la página de sellpointy.com en México». El 2026-12-11, tres giros
   // más: «puedes actualizar la página en producción con los nuevos tipos de
   // negocios» (refaccionaria, tienda de regalos y zapatería); y el mismo día,
-  // «agrega ferretería a la página de videos».
+  // «agrega ferretería a la página de videos». El 2026-12-13, la panadería, la
+  // papelería y los cosméticos.
   it.each([
     ["grocery", "zCrsQjdnK-A", "E_mo0jL5uHc"],
     ["restaurant", "3hdznspA28Q", "EV92Aw4cjyw"],
     ["pharmacy", "wCSLY--n4hI", "QpuePB0Lsts"],
     ["hardware", "Njp-mEld3iY", "zBhU3MySmqA"],
+    ["bakery", "lgdsW6zaC0Q", "-YuE8yApJ7o"],
+    ["stationery", "cpDSoz15X-M", "oYAsnrC3KCY"],
     ["clothing", "CXckuGlvkEI", "XD3esZyaQ-Y"],
     ["shoes", "SNUZ1RUBajo", "4x90BYJHEDY"],
+    ["cosmetics", "VDhrYy9_p88", "xebg-xxeVaI"],
     ["autoparts", "wiCNCOoMVXA", "gTT6b7GRb0M"],
     ["cafe", "Gt1_LzjKTr8", "N-NcJo5yU4w"],
     ["gifts", "7qfMbSHD4Zc", "UEddkmNZHL0"],
@@ -90,17 +94,21 @@ describe("la página de videos", () => {
 
   // La ferretería y la tienda de ropa van donde «Para quién» pone las ferreterías
   // y las boutiques: entre las farmacias y las cafeterías. La zapatería la sigue (las dos venden por modelo,
-  // talla y color), la refaccionaria va donde «Para quién» la pone, y la tienda
+  // talla y color), y a ella los cosméticos (por modelo y tono). La panadería y la
+  // papelería van donde «Para quién» las pone, la refaccionaria también, y la tienda
   // de regalos y fiestas, que «Para quién» no menciona, al final.
-  it("el selector de México lleva los nueve giros, en el orden de «Para quién»", () => {
+  it("el selector de México lleva los doce giros, en el orden de «Para quién»", () => {
     const options = [...pageOf("es-mx").matchAll(/<input\b[^>]*type="radio"[^>]*value="([^"]+)"/g)];
     expect(options.map((m) => m[1])).toEqual([
       "grocery",
       "restaurant",
       "pharmacy",
       "hardware",
+      "bakery",
+      "stationery",
       "clothing",
       "shoes",
+      "cosmetics",
       "autoparts",
       "cafe",
       "gifts",
@@ -112,6 +120,7 @@ describe("la página de videos", () => {
   it.each([
     ["grocery", "igXLKLHgPSI", "VUFyYOCaq0w"],
     ["restaurant", "msAcKTj8qe0", "tcJLUkpXq3c"],
+    ["bakery", "LUYMKdzXW2s", "K3PZmnvBfq8"],
     ["cafe", "P90naWlAVj4", "KyB7Y4zCxcw"],
   ])(
     "Canadá, %s: el corto de Diego va primero y destacado, y después el recorrido",
@@ -124,9 +133,9 @@ describe("la página de videos", () => {
     },
   );
 
-  it("el selector de Canadá lleva tres giros: Canadá no anuncia farmacias (CONTENIDO §7.4)", () => {
+  it("el selector de Canadá lleva cuatro giros: Canadá no anuncia farmacias (CONTENIDO §7.4)", () => {
     const options = [...pageOf("en-ca").matchAll(/<input\b[^>]*type="radio"[^>]*value="([^"]+)"/g)];
-    expect(options.map((m) => m[1])).toEqual(["grocery", "restaurant", "cafe"]);
+    expect(options.map((m) => m[1])).toEqual(["grocery", "restaurant", "bakery", "cafe"]);
   });
 
   it.each([...VIDEO_ROUTES])(

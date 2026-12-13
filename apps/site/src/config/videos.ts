@@ -15,12 +15,18 @@
 import type { ImageMetadata } from "astro";
 import autopartsStory from "../assets/images/videos/autoparts-story.png";
 import autopartsTour from "../assets/images/videos/autoparts-tour.png";
+import bakeryStory from "../assets/images/videos/bakery-story.png";
+import bakeryStoryEn from "../assets/images/videos/bakery-story-en.png";
+import bakeryTour from "../assets/images/videos/bakery-tour.png";
+import bakeryTourEn from "../assets/images/videos/bakery-tour-en.png";
 import cafeStory from "../assets/images/videos/cafe-story.png";
 import cafeStoryEn from "../assets/images/videos/cafe-story-en.png";
 import cafeTour from "../assets/images/videos/cafe-tour.png";
 import cafeTourEn from "../assets/images/videos/cafe-tour-en.png";
 import clothingStory from "../assets/images/videos/clothing-story.png";
 import clothingTour from "../assets/images/videos/clothing-tour.png";
+import cosmeticsStory from "../assets/images/videos/cosmetics-story.png";
+import cosmeticsTour from "../assets/images/videos/cosmetics-tour.png";
 import giftsStory from "../assets/images/videos/gifts-story.png";
 import giftsTour from "../assets/images/videos/gifts-tour.png";
 import groceryStory from "../assets/images/videos/grocery-story.png";
@@ -37,6 +43,8 @@ import restaurantTour from "../assets/images/videos/restaurant-tour.png";
 import restaurantTourEn from "../assets/images/videos/restaurant-tour-en.png";
 import shoesStory from "../assets/images/videos/shoes-story.png";
 import shoesTour from "../assets/images/videos/shoes-tour.png";
+import stationeryStory from "../assets/images/videos/stationery-story.png";
+import stationeryTour from "../assets/images/videos/stationery-tour.png";
 import { ROUTES, type Route } from "./markets";
 
 /**
@@ -48,15 +56,21 @@ import { ROUTES, type Route } from "./markets";
  * las dos venden por modelo, talla y color; la refaccionaria, donde «Para quién»
  * la pone, antes de las cafeterías; y la tienda de regalos y fiestas al final,
  * porque «Para quién» no la menciona. La ferretería llegó ese mismo día y va
- * donde «Para quién» la pone: entre las farmacias y las boutiques.
+ * donde «Para quién» la pone: entre las farmacias y las boutiques. El 2026-12-13
+ * llegaron la panadería y la papelería, donde «Para quién» las pone (en Canadá, la
+ * panadería también va antes de los cafés), y los cosméticos, que no menciona,
+ * junto a la ropa y la zapatería porque también venden por modelo.
  */
 export const VIDEO_TRADES = [
   "grocery",
   "restaurant",
   "pharmacy",
   "hardware",
+  "bakery",
+  "stationery",
   "clothing",
   "shoes",
+  "cosmetics",
   "autoparts",
   "cafe",
   "gifts",
@@ -172,6 +186,50 @@ export const VIDEOS: readonly Video[] = [
     duration: "4:03",
     thumbnail: hardwareTour,
   },
+  // La panadería y la papelería (Carlos, 2026-12-13): el corto con la voz de
+  // Antonio y el recorrido con la de Fernanda.
+  {
+    youtubeId: "lgdsW6zaC0Q",
+    trade: "bakery",
+    routes: ["es-mx"],
+    title: "Un día en la panadería de Diego",
+    summary:
+      "La charola sumada de memoria, las conchas que se acaban antes de la hora pico y un día sin saber cuánto ganó. Así cambió su panadería con SellPointy.",
+    duration: "4:12",
+    thumbnail: bakeryStory,
+    featured: true,
+  },
+  {
+    youtubeId: "-YuE8yApJ7o",
+    trade: "bakery",
+    routes: ["es-mx"],
+    title: "Tu panadería en 4 pasos",
+    summary:
+      "Da de alta tu pan, registra lo que horneas, cobra la charola y cuenta lo que no se vendió, para decidir cuánto hornear mañana.",
+    duration: "3:53",
+    thumbnail: bakeryTour,
+  },
+  {
+    youtubeId: "cpDSoz15X-M",
+    trade: "stationery",
+    routes: ["es-mx"],
+    title: "Un día en la papelería de Diego",
+    summary:
+      "La lista de útiles precio por precio, las copias en un frasco de monedas y un día sin saber cuánto ganó. Así cambió su papelería con SellPointy.",
+    duration: "4:26",
+    thumbnail: stationeryStory,
+    featured: true,
+  },
+  {
+    youtubeId: "oYAsnrC3KCY",
+    trade: "stationery",
+    routes: ["es-mx"],
+    title: "Tu papelería en 4 pasos",
+    summary:
+      "Da de alta tus productos con el lector, registra tu compra por caja, agrega tus copias como servicio y cobra todo en el mismo ticket.",
+    duration: "4:35",
+    thumbnail: stationeryTour,
+  },
   // La tienda de ropa (Carlos, 2026-12-08): el corto con la voz de Antonio y el
   // recorrido con la de Fernanda. Los modelos con tallas y colores llegaron a
   // producción con la versión 1.9.0.
@@ -219,6 +277,29 @@ export const VIDEOS: readonly Video[] = [
       "Da de alta tu calzado por modelo, número y color, registra tu compra, revisa tu existencia y vende sin ir a la bodega a buscar el número.",
     duration: "3:57",
     thumbnail: shoesTour,
+  },
+  // Los cosméticos (Carlos, 2026-12-13), con las mismas voces. Salen junto con el
+  // tipo de negocio «Cosméticos y perfumería», que enciende los modelos por tono.
+  {
+    youtubeId: "VDhrYy9_p88",
+    trade: "cosmetics",
+    routes: ["es-mx"],
+    title: "Un día en la tienda de cosméticos de Diego",
+    summary:
+      "El labial buscado tono por tono, un producto vencido en el anaquel y un día sin saber cuánto ganó. Así cambió su tienda con SellPointy.",
+    duration: "4:25",
+    thumbnail: cosmeticsStory,
+    featured: true,
+  },
+  {
+    youtubeId: "xebg-xxeVaI",
+    trade: "cosmetics",
+    routes: ["es-mx"],
+    title: "Tu tienda de cosméticos en 4 pasos",
+    summary:
+      "Da de alta tu labial con todos sus tonos, registra tu compra con lote y caducidad, revisa lo que está por vencer y vende por tono.",
+    duration: "4:10",
+    thumbnail: cosmeticsTour,
   },
   {
     youtubeId: "wiCNCOoMVXA",
@@ -328,6 +409,28 @@ export const VIDEOS: readonly Video[] = [
       "Add your ingredients, record your purchase, build your recipes and sell at the table: your inventory updates itself.",
     duration: "4:49",
     thumbnail: restaurantTourEn,
+  },
+  // La bakery llegó el 2026-12-13, con las mismas voces.
+  {
+    youtubeId: "LUYMKdzXW2s",
+    trade: "bakery",
+    routes: ["en-ca"],
+    title: "A day at Diego's bakery",
+    summary:
+      "Adding up every order in his head, running out of croissants and a day without knowing how much he made. Here's how his bakery changed with SellPointy.",
+    duration: "4:29",
+    thumbnail: bakeryStoryEn,
+    featured: true,
+  },
+  {
+    youtubeId: "K3PZmnvBfq8",
+    trade: "bakery",
+    routes: ["en-ca"],
+    title: "Your bakery in 4 steps",
+    summary:
+      "Add what you bake, record each batch, ring up the order and count what didn't sell, so you can decide how much to bake tomorrow.",
+    duration: "3:53",
+    thumbnail: bakeryTourEn,
   },
   {
     youtubeId: "P90naWlAVj4",
