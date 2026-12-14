@@ -27,6 +27,7 @@ import clothingStory from "../assets/images/videos/clothing-story.png";
 import clothingTour from "../assets/images/videos/clothing-tour.png";
 import cosmeticsStory from "../assets/images/videos/cosmetics-story.png";
 import cosmeticsTour from "../assets/images/videos/cosmetics-tour.png";
+import firstSale from "../assets/images/videos/first-sale.png";
 import giftsStory from "../assets/images/videos/gifts-story.png";
 import giftsTour from "../assets/images/videos/gifts-tour.png";
 import groceryStory from "../assets/images/videos/grocery-story.png";
@@ -77,10 +78,10 @@ export const VIDEO_TRADES = [
 ] as const;
 export type VideoTrade = (typeof VIDEO_TRADES)[number];
 
-export interface Video {
+/** Lo que tiene todo video, sea de un giro o no. */
+export interface BaseVideo {
   /** Lo que va después de `watch?v=` en la dirección de YouTube. */
   youtubeId: string;
-  trade: VideoTrade;
   /** Las versiones del sitio donde se ofrece. */
   routes: readonly Route[];
   title: string;
@@ -89,6 +90,10 @@ export interface Video {
   duration: string;
   /** La misma miniatura que tiene en YouTube (1280×720). */
   thumbnail: ImageMetadata;
+}
+
+export interface Video extends BaseVideo {
+  trade: VideoTrade;
   /**
    * El que se ve primero y más grande en su giro: el que más convence. Uno por
    * giro como máximo (hay prueba).
@@ -455,7 +460,29 @@ export const VIDEOS: readonly Video[] = [
   },
 ];
 
-export const youtubeUrl = (video: Video) => `https://www.youtube.com/watch?v=${video.youtubeId}`;
+/**
+ * El tutorial para empezar: crear la cuenta y hacer la primera venta (Carlos,
+ * 2026-12-14). No es de un giro, así que no tiene píldora: se ve siempre, debajo
+ * de los videos por giro. Uno por versión como máximo (hay prueba). Canadá no lo
+ * lleva: está en español y habla de RFC, IVA y pesos.
+ */
+export const START_VIDEOS: readonly BaseVideo[] = [
+  {
+    youtubeId: "2SisbYBRvGI",
+    routes: ["es-mx"],
+    title: "¿Listo para empezar? Haz tu primera venta",
+    summary:
+      "Crea tu cuenta, configura tu negocio, agrega tu primer producto y cóbralo, paso a paso. Sirve para cualquier giro.",
+    duration: "4:32",
+    thumbnail: firstSale,
+  },
+];
+
+export const startVideo = (route: Route): BaseVideo | undefined =>
+  START_VIDEOS.find((video) => video.routes.includes(route));
+
+export const youtubeUrl = (video: BaseVideo) =>
+  `https://www.youtube.com/watch?v=${video.youtubeId}`;
 
 /** `4:31` → `PT4M31S`, para el `datetime` de `<time>`. */
 export function isoDuration(duration: string): string {

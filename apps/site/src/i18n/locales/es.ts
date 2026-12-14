@@ -423,7 +423,7 @@ export const es = {
       cafe: "Cafetería",
       gifts: "Regalos y fiestas",
     },
-    closing: "Pruébalo gratis 14 días, con todas las funciones y sin tarjeta.",
+    closing: "Pruébalo gratis 14 días, con todas las funciones.",
   },
   legal: {
     toc: "Contenido",

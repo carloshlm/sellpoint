@@ -62,6 +62,10 @@ vez): lo que importa es lo que llega al navegador, no lo que dice el código.
    quién», el `hreflang` y el sitemap salen de ahí. Una versión sin videos no
    tiene página de videos, y un giro sin videos no tiene píldora.
 
+El tutorial para empezar («Haz tu primera venta») no es de un giro: va en
+`START_VIDEOS`, en el mismo archivo, y se ve siempre debajo de los giros. Uno por
+versión. Se comparte con `/es-mx/videos/#first-sale`.
+
 Un giro NUEVO (que no esté en `VIDEO_TRADES`) pide además su nombre en los tres
 idiomas (`videos.trades` en `src/i18n/locales/`). Ojo con los países: Estados
 Unidos y Canadá no anuncian farmacias (CONTENIDO §7.3 y §7.4).
@@ -229,7 +233,7 @@ darse cuenta. Si una se pone roja, **no se apaga: se lee el comentario que trae*
 | `components` | un componente trae un texto escrito dentro |
 | `sections` | una imagen pesa más de 250 KB, los números del panel no cuadran, o el panel —que es de todos los planes— habla de existencias |
 | `pages` | aparece una página que nadie pidió, o un guion incrustado en el HTML (la CSP lo bloquearía) |
-| `videos` | el destacado de un giro deja de ir primero, una miniatura se pide a YouTube, un giro sin videos gana píldora, o un video deja de abrir en otra pestaña |
+| `videos` | el destacado de un giro deja de ir primero, una miniatura se pide a YouTube, un giro sin videos gana píldora, el tutorial para empezar cambia de lugar o aparece en una versión que no es la suya, o un video deja de abrir en otra pestaña |
 | `seo` | el `hreflang` deja de ser recíproco, o se declara un precio con los precios apagados |
 | `plans` | el sitio y la aplicación llaman distinto a una línea de plan, o un precio apagado viaja en el HTML |
 | `lead-logic` | lo que arma el formulario deja de pasar el esquema REAL del API |

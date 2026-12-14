@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import { ROUTES, type Route } from "../src/config/markets";
 import {
   isoDuration,
+  START_VIDEOS,
+  startVideo,
   VIDEO_ROUTES,
   VIDEO_TRADES,
   VIDEOS,
@@ -30,8 +32,9 @@ const youtubeIdsOf = (panel: string) =>
 
 describe("la configuración de videos", () => {
   it("cada video se ofrece en al menos una versión, y ningún video se repite", () => {
-    for (const video of VIDEOS) expect(video.routes.length, video.youtubeId).toBeGreaterThan(0);
-    const ids = VIDEOS.map((video) => video.youtubeId);
+    const all = [...VIDEOS, ...START_VIDEOS];
+    for (const video of all) expect(video.routes.length, video.youtubeId).toBeGreaterThan(0);
+    const ids = all.map((video) => video.youtubeId);
     expect(new Set(ids).size).toBe(ids.length);
   });
 
@@ -46,8 +49,17 @@ describe("la configuración de videos", () => {
     }
   });
 
+  it("cada versión tiene a lo más UN tutorial para empezar, y solo donde hay página de videos", () => {
+    for (const route of ROUTES) {
+      const own = START_VIDEOS.filter((video) => video.routes.includes(route));
+      expect(own.length, route).toBeLessThan(2);
+      if (own.length > 0) expect(VIDEO_ROUTES).toContain(route);
+    }
+  });
+
   it("la duración se escribe como en YouTube y se traduce a ISO 8601", () => {
-    for (const video of VIDEOS) expect(video.duration).toMatch(/^\d{1,2}:[0-5]\d$/);
+    for (const video of [...VIDEOS, ...START_VIDEOS])
+      expect(video.duration).toMatch(/^\d{1,2}:[0-5]\d$/);
     expect(isoDuration("4:31")).toBe("PT4M31S");
   });
 });
@@ -183,7 +195,9 @@ describe("la página de videos", () => {
           /<a\b([^>]*href="https:\/\/www\.youtube\.com[^"]*"[^>]*)>([\s\S]*?)<\/a>/g,
         ),
       ];
-      expect(links.length).toBe(VIDEOS.filter((video) => video.routes.includes(route)).length);
+      expect(links.length).toBe(
+        [...VIDEOS, ...START_VIDEOS].filter((video) => video.routes.includes(route)).length,
+      );
       for (const [, attrs, body] of links) {
         expect(attrs).toContain('target="_blank"');
         expect(attrs).toMatch(/rel="[^"]*noopener/);
@@ -191,6 +205,29 @@ describe("la página de videos", () => {
       }
     },
   );
+
+  // El tutorial para crear la cuenta y hacer la primera venta (Carlos, 2026-12-14). No es de un
+  // giro: se ve siempre, sin elegir nada, después de los videos por giro y antes de «Empieza gratis».
+  it("México: el tutorial «Haz tu primera venta» va después de los giros y antes del cierre", () => {
+    const html = pageOf("es-mx");
+    const at = html.indexOf('id="first-sale"');
+    expect(at).toBeGreaterThan(html.lastIndexOf('<section id="gifts"'));
+    expect(at).toBeLessThan(html.indexOf(getMessages("es-mx").videos.closing));
+    const block = html.slice(at, html.indexOf("</section>", at));
+    expect(youtubeIdsOf(block)).toEqual(["2SisbYBRvGI"]);
+    expect(block).toContain("Haz tu primera venta");
+  });
+
+  it("Canadá no lleva el tutorial: está en español y habla de RFC, IVA y pesos", () => {
+    expect(startVideo("en-ca")).toBeUndefined();
+    expect(pageOf("en-ca")).not.toContain('id="first-sale"');
+  });
+
+  // Más adelante tal vez se pida tarjeta para pagar con Stripe (Carlos, 2026-12-14).
+  it("México: el cierre ya no promete «sin tarjeta»", () => {
+    expect(pageOf("es-mx")).toContain("Pruébalo gratis 14 días, con todas las funciones.");
+    expect(getMessages("es-mx").videos.closing).not.toContain("tarjeta");
+  });
 
   it.each([...VIDEO_ROUTES])("/%s/videos/: el selector funciona sin JavaScript", (route) => {
     // Un renglón de CSS por giro, dentro de `@supports`: sin `:has()` se ven todos.

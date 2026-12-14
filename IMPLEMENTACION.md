@@ -569,7 +569,7 @@ Son **35 ideas**, ninguna empezada. Prioridad 1 = hacerla primero. Cada video se
 | **F11-VIDEO-20** | Un día en mi panadería | Lo que se hornea contra lo que se vende, la merma del día y los encargos | 6, 17, 23 | Pro | 4 min | 2 |
 | **F11-VIDEO-21** | Un día en mi ferretería | Miles de piezas, precios por caja y por pieza, cotizar a un contratista | 9, 16, 20 | Pro | 4 min | 2 |
 | **F11-VIDEO-22** | Un día en mi papelería | Regreso a clases: filas, artículos chicos y resurtido | 6, 16, 30 | Pro | 4 min | 3 |
-| **F11-VIDEO-23** | Un día en mi estética | Servicios y productos en la misma cuenta, cada quien con su turno | 5, 18 | Basic | 4 min | 3 |
+| 🚫 **F11-VIDEO-23** | Un día en mi estética *(descartado por Carlos el 2026-12-14)* | Servicios y productos en la misma cuenta, cada quien con su turno | 5, 18 | Basic | 4 min | 3 |
 | **F11-VIDEO-24** | Un día en mi tienda de ropa | Tallas y colores, descuentos autorizados y fin de temporada | 14, 16 | Pro | 4 min | 3 |
 | **F11-VIDEO-25** | «Un día en mi restaurante», en inglés | La versión para @SellPointyCanada, si Carlos aprueba la de México | 35 | Plus | 4–5 min | 2 |
 

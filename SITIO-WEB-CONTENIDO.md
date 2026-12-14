@@ -267,8 +267,12 @@ idioma.
   con la píldora amarilla **«Mira cómo funciona»**.
 - **Cada video:** «Ver en YouTube · 4:31»; se abre en otra pestaña y lo dice al
   lector de pantalla.
-- **Cierre:** Pruébalo gratis 14 días, con todas las funciones y sin tarjeta. ·
-  Empieza gratis
+- **Debajo de los giros, solo en México** (2026-12-14): el tutorial «¿Listo para
+  empezar? Haz tu primera venta». No es de un giro y se ve siempre, se haya elegido
+  uno o no. Canadá no lo lleva: está en español y habla de RFC, IVA y pesos.
+- **Cierre:** Pruébalo gratis 14 días, con todas las funciones. · Empieza gratis.
+  En México ya no dice «y sin tarjeta» (Carlos, 2026-12-14: más adelante tal vez se
+  pague con tarjeta por Stripe).
 - **Bajo los giros de la portada:** Mira los videos de tu giro →
 
 Los cuatro giros de México, en el orden de «Para quién» —Abarrotes, Restaurante,
