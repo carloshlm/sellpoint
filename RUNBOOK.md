@@ -83,7 +83,7 @@ de producción (§4).
 4. Producción: lo mismo, y si la prueba de humo falla se revierte sola (§3).
 5. Si el commit lleva un tag `vX.Y.Z`, publica la versión (§8).
 
-Tarda **~18 min** de punta a punta. Para seguirlo desde tu máquina:
+Tarda **~10 min** de punta a punta (9.2 en el primero con este reparto, 2026-12-13). Para seguirlo desde tu máquina:
 
 ```bash
 gh run list --workflow deploy.yml --limit 3

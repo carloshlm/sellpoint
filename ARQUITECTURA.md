@@ -132,7 +132,7 @@ La aplicación es una SPA detrás de un login: Google la ve vacía y carga 1 MB 
 |---|---|---|---|
 | Qué es | NestJS | SPA de React | **HTML estático (Astro), ~6 KB de JS** |
 | Cómo corre | Contenedor | Contenedor (nginx) | **Archivos en `/opt/sites/<dominio>/`**, servidos por el `nginx-edge` que ya existe — sin contenedor nuevo |
-| Pipeline | `deploy.yml` (~18 min, sandbox → producción) | el mismo | **`site.yml`** (minutos; ensayo → producción). Un cambio solo del sitio NO dispara el de la aplicación |
+| Pipeline | `deploy.yml` (~10 min, sandbox → producción) | el mismo | **`site.yml`** (minutos; ensayo → producción). Un cambio solo del sitio NO dispara el de la aplicación |
 | Volver atrás | Reescribir `IMAGE_TAG` | el mismo | Mover un enlace (`site-deploy-remote.sh --rollback`) |
 
 Decisiones que lo sostienen:
