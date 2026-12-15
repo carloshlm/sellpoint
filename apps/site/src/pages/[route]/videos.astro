@@ -12,8 +12,9 @@ import { Picture } from "astro:assets";
 // En cada giro, el video destacado (`featured` en `config/videos.ts`) va
 // primero, más grande y con la píldora amarilla, la misma de «Recomendado».
 //
-// Debajo de los giros, el tutorial para empezar (`START_VIDEOS`): no es de un
-// giro y se ve siempre, se haya elegido uno o no (Carlos, 2026-12-14).
+// Debajo de los giros, «Primeros pasos con SellPointy»: los tutoriales para
+// empezar (`START_VIDEOS`). No son de un giro y se ven siempre, se haya elegido uno
+// o no (Carlos, 2026-12-14).
 import type { GetStaticPaths } from "astro";
 import Button from "../../components/Button.astro";
 import Container from "../../components/Container.astro";
@@ -24,7 +25,7 @@ import { UNDER_CONSTRUCTION } from "../../config/mode";
 import type { Alternates } from "../../config/seo";
 import {
   isoDuration,
-  startVideo,
+  startVideos,
   VIDEO_ROUTES,
   videosByTrade,
   videosPath,
@@ -44,7 +45,7 @@ const route = Astro.params.route as Route;
 const { videos: copy, closing } = getMessages(route);
 const home = `/${route}/`;
 const groups = videosByTrade(route);
-const start = startVideo(route);
+const startTutorials = startVideos(route);
 
 // `hreflang`: solo las versiones donde esta página existe.
 const alternates: Partial<Alternates> = Object.fromEntries(
@@ -150,33 +151,39 @@ const panelCss = `@supports selector(:has(a)){${panelRules}}`;
       </div>
 
       {
-        start && (
-          <section id="first-sale" class="start" aria-labelledby="first-sale-title">
-            <a href={youtubeUrl(start)} target="_blank" rel="noopener" data-video={start.youtubeId}>
-              <span class="thumb">
-                <Picture
-                  src={start.thumbnail}
-                  alt=""
-                  formats={["avif", "webp"]}
-                  fallbackFormat="jpeg"
-                  widths={[480, 800, 1280]}
-                  sizes="(max-width: 900px) 100vw, 480px"
-                  loading="lazy"
-                  decoding="async"
-                />
-              </span>
-              <div>
-                <h2 id="first-sale-title">{start.title}</h2>
-                <p class="summary">{start.summary}</p>
-                <span class="meta">
-                  <span class="play" aria-hidden="true" />
-                  {copy.watch}
-                  <span aria-hidden="true">·</span>
-                  <time datetime={isoDuration(start.duration)}>{start.duration}</time>
-                  <span class="visually-hidden">{copy.newTab}</span>
-                </span>
-              </div>
-            </a>
+        startTutorials.length > 0 && (
+          <section id="first-steps" class="start" aria-labelledby="first-steps-title">
+            <h2 id="first-steps-title">{copy.startHeading}</h2>
+            <p class="start-sub">{copy.startSub}</p>
+            <ol class="steps">
+              {startTutorials.map((video) => (
+                <li id={video.anchor} class="step">
+                  <a href={youtubeUrl(video)} target="_blank" rel="noopener" data-video={video.youtubeId}>
+                    <span class="thumb">
+                      <Picture
+                        src={video.thumbnail}
+                        alt=""
+                        formats={["avif", "webp"]}
+                        fallbackFormat="jpeg"
+                        widths={[480, 800, 1280]}
+                        sizes="(max-width: 700px) 100vw, 520px"
+                        loading="lazy"
+                        decoding="async"
+                      />
+                    </span>
+                    <h3>{video.title}</h3>
+                    <p class="summary">{video.summary}</p>
+                    <span class="meta">
+                      <span class="play" aria-hidden="true" />
+                      {copy.watch}
+                      <span aria-hidden="true">·</span>
+                      <time datetime={isoDuration(video.duration)}>{video.duration}</time>
+                      <span class="visually-hidden">{copy.newTab}</span>
+                    </span>
+                  </a>
+                </li>
+              ))}
+            </ol>
           </section>
         )
       }
@@ -348,11 +355,11 @@ const panelCss = `@supports selector(:has(a)){${panelRules}}`;
     object-fit: cover;
   }
   .card a:hover .thumb,
-  .start a:hover .thumb {
+  .step a:hover .thumb {
     transform: translateY(-2px);
   }
   .card a:hover h3,
-  .start a:hover h2 {
+  .step a:hover h3 {
     text-decoration: underline;
   }
   .badge {
@@ -409,27 +416,36 @@ const panelCss = `@supports selector(:has(a)){${panelRules}}`;
     border-block: 6px solid transparent;
   }
 
-  /* El tutorial para empezar: una banda aparte, para que no parezca de un giro. */
+  /* Los tutoriales para empezar: una banda aparte, para que no parezcan de un giro. */
   .start {
     margin-top: 72px;
-    padding-block: 0;
-  }
-  .start a {
-    display: grid;
-    grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
-    gap: 40px;
-    align-items: center;
     padding: 32px;
     background: var(--surface);
     border: 1px solid var(--line);
     border-radius: var(--radius-frame);
-    color: inherit;
-    text-decoration: none;
   }
   .start h2 {
     font-size: var(--text-h3-benefit);
     line-height: var(--leading-h3-benefit);
     letter-spacing: var(--tracking-h3);
+  }
+  .start-sub {
+    margin-top: 8px;
+    color: var(--muted);
+  }
+  /* Dos lado a lado; con un tercero, tres. En el celular, uno debajo del otro. */
+  .steps {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr));
+    gap: 32px;
+    margin-top: 28px;
+    padding: 0;
+    list-style: none;
+  }
+  .step a {
+    display: block;
+    color: inherit;
+    text-decoration: none;
   }
 
   .closing {
@@ -455,9 +471,7 @@ const panelCss = `@supports selector(:has(a)){${panelRules}}`;
       grid-column: auto;
       grid-row: auto;
     }
-    .start a {
-      grid-template-columns: minmax(0, 1fr);
-      gap: 24px;
+    .start {
       padding: 20px;
     }
   }
@@ -468,7 +482,7 @@ const panelCss = `@supports selector(:has(a)){${panelRules}}`;
     }
     .pill:hover,
     .card a:hover .thumb,
-    .start a:hover .thumb {
+    .step a:hover .thumb {
       transform: none;
     }
   }

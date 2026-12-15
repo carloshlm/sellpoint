@@ -386,6 +386,8 @@ export const en: Messages = {
       cafe: "Café",
       gifts: "Gifts and party supplies",
     },
+    startHeading: "Getting started with SellPointy",
+    startSub: "Short tutorials to get you going, whatever you sell.",
     closing: "Try it free for 14 days, with every feature and no card.",
   },
   legal: {

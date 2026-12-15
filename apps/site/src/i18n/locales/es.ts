@@ -423,6 +423,8 @@ export const es = {
       cafe: "Cafetería",
       gifts: "Regalos y fiestas",
     },
+    startHeading: "Primeros pasos con SellPointy",
+    startSub: "Tutoriales cortos para empezar, sin importar tu giro.",
     closing: "Pruébalo gratis 14 días, con todas las funciones.",
   },
   legal: {

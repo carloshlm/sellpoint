@@ -527,7 +527,7 @@ Ejemplos:
 
 > Carlos (2026-12-04): «arma un plan de posibles videos para realizar como ayuda en marketing o tutoriales de uso del sistema Sellpointy y pon esos posibles videos para generar después».
 
-Son **35 ideas**, ninguna empezada. Prioridad 1 = hacerla primero. Cada video se pide por su código.
+Son **35 ideas**. Publicadas el 2026-12-14: **F11-VIDEO-01** y **F11-VIDEO-02** (lista «Primeros pasos con SellPointy»). Prioridad 1 = hacerla primero. Cada video se pide por su código.
 
 **Los que haría primero, en este orden:**
 
@@ -543,7 +543,7 @@ Son **35 ideas**, ninguna empezada. Prioridad 1 = hacerla primero. Cada video se
 | Código | Video | Qué enseña o cuenta | Manual | Plan | Duración | Prioridad |
 |---|---|---|---|---|---|---|
 | **F11-VIDEO-01** | Crea tu cuenta y haz tu primera venta | Del registro al primer ticket, sin saltarse pasos: asistente de alta, un producto, abrir turno y cobrar | 1, 5, 6, 16 | Todos | 3–4 min | 1 |
-| **F11-VIDEO-02** | Abre y cierra tu turno de caja sin que falte dinero | Fondo inicial, efectivo contado y qué significa la «Diferencia» | 5 | Todos | 2 min | 1 |
+| **F11-VIDEO-02** | Abre y cierra tu turno de caja | Fondo inicial, retiros de efectivo, efectivo contado y qué significa la «Diferencia» | 5 | Todos | 2 min | 1 |
 | **F11-VIDEO-03** | Sube tu catálogo en minutos | Carga rápida con el lector y, después, importar desde Excel | 16, 20 | Todos | 3 min | 1 |
 | **F11-VIDEO-04** | Invita a tu equipo y elige qué puede hacer cada quien | Cajero, Encargado y Mesero, con su sucursal | 32, 33 | Todos (roles propios, Plus) | 2–3 min | 1 |
 | **F11-VIDEO-05** | Configura tu ticket: logotipo, datos e impresión | Qué se imprime, cómo se ve y cómo se reimprime | 7, 12 | Todos | 2 min | 2 |

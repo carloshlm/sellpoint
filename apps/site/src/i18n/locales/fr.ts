@@ -394,6 +394,8 @@ export const fr: Messages = {
       cafe: "Café",
       gifts: "Cadeaux et articles de fête",
     },
+    startHeading: "Premiers pas avec SellPointy",
+    startSub: "De courts tutoriels pour bien démarrer, quel que soit votre commerce.",
     closing:
       "Essayez-le gratuitement pendant 14 jours, avec toutes les fonctions et sans carte bancaire.",
   },

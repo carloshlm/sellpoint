@@ -267,9 +267,11 @@ idioma.
   con la píldora amarilla **«Mira cómo funciona»**.
 - **Cada video:** «Ver en YouTube · 4:31»; se abre en otra pestaña y lo dice al
   lector de pantalla.
-- **Debajo de los giros, solo en México** (2026-12-14): el tutorial «¿Listo para
-  empezar? Haz tu primera venta». No es de un giro y se ve siempre, se haya elegido
-  uno o no. Canadá no lo lleva: está en español y habla de RFC, IVA y pesos.
+- **Debajo de los giros, solo en México** (2026-12-14): **«Primeros pasos con
+  SellPointy»**. «Tutoriales cortos para empezar, sin importar tu giro.» Hoy son dos,
+  lado a lado: «Haz tu primera venta» y «Abre y cierra tu turno de caja». No son de un
+  giro y se ven siempre, se haya elegido uno o no. Canadá no los lleva: están en
+  español y hablan de RFC, IVA y pesos.
 - **Cierre:** Pruébalo gratis 14 días, con todas las funciones. · Empieza gratis.
   En México ya no dice «y sin tarjeta» (Carlos, 2026-12-14: más adelante tal vez se
   pague con tarjeta por Stripe).

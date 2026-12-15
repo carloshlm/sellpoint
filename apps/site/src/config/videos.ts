@@ -23,6 +23,7 @@ import cafeStory from "../assets/images/videos/cafe-story.png";
 import cafeStoryEn from "../assets/images/videos/cafe-story-en.png";
 import cafeTour from "../assets/images/videos/cafe-tour.png";
 import cafeTourEn from "../assets/images/videos/cafe-tour-en.png";
+import cashShift from "../assets/images/videos/cash-shift.png";
 import clothingStory from "../assets/images/videos/clothing-story.png";
 import clothingTour from "../assets/images/videos/clothing-tour.png";
 import cosmeticsStory from "../assets/images/videos/cosmetics-story.png";
@@ -99,6 +100,12 @@ export interface Video extends BaseVideo {
    * giro como máximo (hay prueba).
    */
   featured?: boolean;
+}
+
+/** Un tutorial para empezar: no es de un giro y se comparte con su ancla. */
+export interface StartVideo extends BaseVideo {
+  /** `/es-mx/videos/#first-sale`. No puede ser la clave de un giro: esa marca su píldora. */
+  anchor: string;
 }
 
 // En cada giro, dos videos por canal; en México, de @SellPointyMexico: el corto de Diego —la historia
@@ -461,25 +468,37 @@ export const VIDEOS: readonly Video[] = [
 ];
 
 /**
- * El tutorial para empezar: crear la cuenta y hacer la primera venta (Carlos,
- * 2026-12-14). No es de un giro, así que no tiene píldora: se ve siempre, debajo
- * de los videos por giro. Uno por versión como máximo (hay prueba). Canadá no lo
- * lleva: está en español y habla de RFC, IVA y pesos.
+ * Los tutoriales para empezar, en el orden en que conviene verlos (Carlos,
+ * 2026-12-14): la misma lista de reproducción de YouTube, «Primeros pasos con
+ * SellPointy». No son de un giro, así que no tienen píldora: se ven siempre, debajo
+ * de los videos por giro. Canadá no los lleva: están en español y hablan de RFC,
+ * IVA y pesos.
  */
-export const START_VIDEOS: readonly BaseVideo[] = [
+export const START_VIDEOS: readonly StartVideo[] = [
   {
+    anchor: "first-sale",
     youtubeId: "2SisbYBRvGI",
     routes: ["es-mx"],
-    title: "¿Listo para empezar? Haz tu primera venta",
+    title: "Haz tu primera venta",
     summary:
-      "Crea tu cuenta, configura tu negocio, agrega tu primer producto y cóbralo, paso a paso. Sirve para cualquier giro.",
+      "Crea tu cuenta, configura tu negocio, agrega tu primer producto y cóbralo, paso a paso.",
     duration: "4:32",
     thumbnail: firstSale,
   },
+  {
+    anchor: "cash-shift",
+    youtubeId: "AaXcIi8SQm8",
+    routes: ["es-mx"],
+    title: "Abre y cierra tu turno de caja",
+    summary:
+      "Registra tus retiros de efectivo, cuenta tu dinero y mira al momento si falta o sobra.",
+    duration: "3:14",
+    thumbnail: cashShift,
+  },
 ];
 
-export const startVideo = (route: Route): BaseVideo | undefined =>
-  START_VIDEOS.find((video) => video.routes.includes(route));
+export const startVideos = (route: Route): StartVideo[] =>
+  START_VIDEOS.filter((video) => video.routes.includes(route));
 
 export const youtubeUrl = (video: BaseVideo) =>
   `https://www.youtube.com/watch?v=${video.youtubeId}`;

@@ -3,7 +3,7 @@ import { ROUTES, type Route } from "../src/config/markets";
 import {
   isoDuration,
   START_VIDEOS,
-  startVideo,
+  startVideos,
   VIDEO_ROUTES,
   VIDEO_TRADES,
   VIDEOS,
@@ -49,12 +49,13 @@ describe("la configuración de videos", () => {
     }
   });
 
-  it("cada versión tiene a lo más UN tutorial para empezar, y solo donde hay página de videos", () => {
-    for (const route of ROUTES) {
-      const own = START_VIDEOS.filter((video) => video.routes.includes(route));
-      expect(own.length, route).toBeLessThan(2);
-      if (own.length > 0) expect(VIDEO_ROUTES).toContain(route);
-    }
+  it("los tutoriales para empezar solo van donde hay página de videos, cada uno con su ancla", () => {
+    for (const route of ROUTES)
+      if (startVideos(route).length > 0) expect(VIDEO_ROUTES).toContain(route);
+    const anchors = START_VIDEOS.map((video) => video.anchor);
+    expect(new Set(anchors).size).toBe(anchors.length);
+    // El ancla de un giro marca su píldora: un tutorial no puede usar la misma.
+    for (const anchor of anchors) expect(VIDEO_TRADES).not.toContain(anchor);
   });
 
   it("la duración se escribe como en YouTube y se traduce a ISO 8601", () => {
@@ -206,21 +207,37 @@ describe("la página de videos", () => {
     },
   );
 
-  // El tutorial para crear la cuenta y hacer la primera venta (Carlos, 2026-12-14). No es de un
-  // giro: se ve siempre, sin elegir nada, después de los videos por giro y antes de «Empieza gratis».
-  it("México: el tutorial «Haz tu primera venta» va después de los giros y antes del cierre", () => {
+  // Los tutoriales para empezar (Carlos, 2026-12-14). No son de un giro: se ven siempre, sin elegir
+  // nada, después de los videos por giro y antes de «Empieza gratis».
+  it("México: «Primeros pasos con SellPointy» va después de los giros y antes del cierre", () => {
     const html = pageOf("es-mx");
-    const at = html.indexOf('id="first-sale"');
+    const at = html.indexOf('<section id="first-steps"');
     expect(at).toBeGreaterThan(html.lastIndexOf('<section id="gifts"'));
     expect(at).toBeLessThan(html.indexOf(getMessages("es-mx").videos.closing));
     const block = html.slice(at, html.indexOf("</section>", at));
-    expect(youtubeIdsOf(block)).toEqual(["2SisbYBRvGI"]);
-    expect(block).toContain("Haz tu primera venta");
+    expect(block).toMatch(/<h2[^>]*>Primeros pasos con SellPointy<\/h2>/);
+    // El orden de los pasos: primero la cuenta y la primera venta; después, la caja.
+    expect(youtubeIdsOf(block)).toEqual(["2SisbYBRvGI", "AaXcIi8SQm8"]);
+    expect([...block.matchAll(/<h3[^>]*>([^<]+)<\/h3>/g)].map((m) => m[1])).toEqual([
+      "Haz tu primera venta",
+      "Abre y cierra tu turno de caja",
+    ]);
   });
 
-  it("Canadá no lleva el tutorial: está en español y habla de RFC, IVA y pesos", () => {
-    expect(startVideo("en-ca")).toBeUndefined();
-    expect(pageOf("en-ca")).not.toContain('id="first-sale"');
+  it("cada tutorial para empezar se comparte con su ancla", () => {
+    const html = pageOf("es-mx");
+    for (const { anchor, youtubeId } of startVideos("es-mx")) {
+      const at = html.indexOf(`<li id="${anchor}"`);
+      expect(at, anchor).toBeGreaterThan(-1);
+      expect(youtubeIdsOf(html.slice(at, html.indexOf("</li>", at)))).toEqual([youtubeId]);
+    }
+    // La del primer tutorial ya se compartió así: no puede cambiar.
+    expect(startVideos("es-mx")[0]?.anchor).toBe("first-sale");
+  });
+
+  it("Canadá no lleva los tutoriales: están en español y hablan de RFC, IVA y pesos", () => {
+    expect(startVideos("en-ca")).toEqual([]);
+    expect(pageOf("en-ca")).not.toContain('id="first-steps"');
   });
 
   // Más adelante tal vez se pida tarjeta para pagar con Stripe (Carlos, 2026-12-14).
