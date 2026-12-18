@@ -2,8 +2,10 @@ import { describe, expect, it } from "vitest";
 import { ROUTES, type Route } from "../src/config/markets";
 import {
   isoDuration,
-  START_VIDEOS,
-  startVideos,
+  TUTORIAL_PLAYLISTS,
+  TUTORIALS,
+  tutorials,
+  tutorialsByPlaylist,
   VIDEO_ROUTES,
   VIDEO_TRADES,
   VIDEOS,
@@ -32,7 +34,7 @@ const youtubeIdsOf = (panel: string) =>
 
 describe("la configuración de videos", () => {
   it("cada video se ofrece en al menos una versión, y ningún video se repite", () => {
-    const all = [...VIDEOS, ...START_VIDEOS];
+    const all = [...VIDEOS, ...TUTORIALS];
     for (const video of all) expect(video.routes.length, video.youtubeId).toBeGreaterThan(0);
     const ids = all.map((video) => video.youtubeId);
     expect(new Set(ids).size).toBe(ids.length);
@@ -49,17 +51,21 @@ describe("la configuración de videos", () => {
     }
   });
 
-  it("los tutoriales para empezar solo van donde hay página de videos, cada uno con su ancla", () => {
+  it("los tutoriales solo van donde hay página de videos, cada uno con su ancla", () => {
     for (const route of ROUTES)
-      if (startVideos(route).length > 0) expect(VIDEO_ROUTES).toContain(route);
-    const anchors = START_VIDEOS.map((video) => video.anchor);
+      if (tutorials(route).length > 0) expect(VIDEO_ROUTES).toContain(route);
+    const anchors = TUTORIALS.map((video) => video.anchor);
     expect(new Set(anchors).size).toBe(anchors.length);
-    // El ancla de un giro marca su píldora: un tutorial no puede usar la misma.
-    for (const anchor of anchors) expect(VIDEO_TRADES).not.toContain(anchor);
+    // El ancla de un giro marca su píldora, y la de una lista es su sección: un tutorial no
+    // puede usar ninguna de las dos.
+    for (const anchor of anchors) {
+      expect(VIDEO_TRADES).not.toContain(anchor);
+      expect(TUTORIAL_PLAYLISTS).not.toContain(anchor);
+    }
   });
 
   it("la duración se escribe como en YouTube y se traduce a ISO 8601", () => {
-    for (const video of [...VIDEOS, ...START_VIDEOS])
+    for (const video of [...VIDEOS, ...TUTORIALS])
       expect(video.duration).toMatch(/^\d{1,2}:[0-5]\d$/);
     expect(isoDuration("4:31")).toBe("PT4M31S");
   });
@@ -79,13 +85,16 @@ describe("la página de videos", () => {
   // más: «puedes actualizar la página en producción con los nuevos tipos de
   // negocios» (refaccionaria, tienda de regalos y zapatería); y el mismo día,
   // «agrega ferretería a la página de videos». El 2026-12-13, la panadería, la
-  // papelería y los cosméticos.
+  // papelería y los cosméticos. El 2026-12-17, la carnicería: «ya he creado las 3
+  // playlist y he subido los videos para México, puedes agregarlos a la página
+  // sellpointy.com?».
   it.each([
     ["grocery", "zCrsQjdnK-A", "E_mo0jL5uHc"],
     ["restaurant", "3hdznspA28Q", "EV92Aw4cjyw"],
     ["pharmacy", "wCSLY--n4hI", "QpuePB0Lsts"],
     ["hardware", "Njp-mEld3iY", "zBhU3MySmqA"],
     ["bakery", "lgdsW6zaC0Q", "-YuE8yApJ7o"],
+    ["butcher", "Sl5Koi4Ghts", "noYan-ueMIQ"],
     ["stationery", "cpDSoz15X-M", "oYAsnrC3KCY"],
     ["clothing", "CXckuGlvkEI", "XD3esZyaQ-Y"],
     ["shoes", "SNUZ1RUBajo", "4x90BYJHEDY"],
@@ -109,8 +118,9 @@ describe("la página de videos", () => {
   // y las boutiques: entre las farmacias y las cafeterías. La zapatería la sigue (las dos venden por modelo,
   // talla y color), y a ella los cosméticos (por modelo y tono). La panadería y la
   // papelería van donde «Para quién» las pone, la refaccionaria también, y la tienda
-  // de regalos y fiestas, que «Para quién» no menciona, al final.
-  it("el selector de México lleva los doce giros, en el orden de «Para quién»", () => {
+  // de regalos y fiestas, que «Para quién» no menciona, al final. La carnicería, que
+  // tampoco menciona, junto a la panadería: las dos venden lo del día.
+  it("el selector de México lleva los trece giros, en el orden de «Para quién»", () => {
     const options = [...pageOf("es-mx").matchAll(/<input\b[^>]*type="radio"[^>]*value="([^"]+)"/g)];
     expect(options.map((m) => m[1])).toEqual([
       "grocery",
@@ -118,6 +128,7 @@ describe("la página de videos", () => {
       "pharmacy",
       "hardware",
       "bakery",
+      "butcher",
       "stationery",
       "clothing",
       "shoes",
@@ -197,7 +208,7 @@ describe("la página de videos", () => {
         ),
       ];
       expect(links.length).toBe(
-        [...VIDEOS, ...START_VIDEOS].filter((video) => video.routes.includes(route)).length,
+        [...VIDEOS, ...TUTORIALS].filter((video) => video.routes.includes(route)).length,
       );
       for (const [, attrs, body] of links) {
         expect(attrs).toContain('target="_blank"');
@@ -207,37 +218,66 @@ describe("la página de videos", () => {
     },
   );
 
-  // Los tutoriales para empezar (Carlos, 2026-12-14). No son de un giro: se ven siempre, sin elegir
-  // nada, después de los videos por giro y antes de «Empieza gratis».
-  it("México: «Primeros pasos con SellPointy» va después de los giros y antes del cierre", () => {
+  // Los tutoriales (Carlos, 2026-12-14). No son de un giro: se ven siempre, sin elegir nada, después
+  // de los videos por giro y antes de «Empieza gratis». Desde el 2026-12-17 van en tres secciones,
+  // las mismas listas de YouTube y en el mismo orden.
+  it.each([
+    [
+      "first-steps",
+      "Primeros pasos con SellPointy",
+      ["2SisbYBRvGI", "F0x-v4OmbEQ", "ipRFUu-prCg", "Wg4mM5jRp3U", "AaXcIi8SQm8", "_vPFwYD6HZ4"],
+    ],
+    [
+      "inventory",
+      "Controla tu inventario",
+      ["6YK6HIxNrds", "OLBnSieUpBQ", "NLqdZoh46sU", "Mnd5_c5ARo8"],
+    ],
+    [
+      "day-to-day",
+      "Tu día a día con SellPointy",
+      ["dx-wh6TP7xY", "i7OJvgQMAXQ", "b-edDz9eBOc", "sYJnprChGDI"],
+    ],
+  ])("México: la sección «%s» lleva su lista de YouTube, en orden", (playlist, heading, ids) => {
     const html = pageOf("es-mx");
-    const at = html.indexOf('<section id="first-steps"');
-    expect(at).toBeGreaterThan(html.lastIndexOf('<section id="gifts"'));
-    expect(at).toBeLessThan(html.indexOf(getMessages("es-mx").videos.closing));
+    const at = html.indexOf(`<section id="${playlist}"`);
+    expect(at, playlist).toBeGreaterThan(-1);
     const block = html.slice(at, html.indexOf("</section>", at));
-    expect(block).toMatch(/<h2[^>]*>Primeros pasos con SellPointy<\/h2>/);
-    // El orden de los pasos: primero la cuenta y la primera venta; después, la caja.
-    expect(youtubeIdsOf(block)).toEqual(["2SisbYBRvGI", "AaXcIi8SQm8"]);
-    expect([...block.matchAll(/<h3[^>]*>([^<]+)<\/h3>/g)].map((m) => m[1])).toEqual([
-      "Haz tu primera venta",
-      "Abre y cierra tu turno de caja",
+    expect(block).toMatch(new RegExp(`<h2[^>]*>${heading}</h2>`));
+    expect(youtubeIdsOf(block)).toEqual(ids);
+  });
+
+  it("México: las tres listas van después de los giros, en su orden, y antes del cierre", () => {
+    const html = pageOf("es-mx");
+    const starts = TUTORIAL_PLAYLISTS.map((playlist) => html.indexOf(`<section id="${playlist}"`));
+    expect(starts[0]).toBeGreaterThan(html.lastIndexOf('<section id="gifts"'));
+    expect(starts).toEqual([...starts].sort((a, b) => a - b));
+    expect(starts.at(-1)).toBeLessThan(html.indexOf(getMessages("es-mx").videos.closing));
+    expect(tutorialsByPlaylist("es-mx").map((group) => group.playlist)).toEqual([
+      ...TUTORIAL_PLAYLISTS,
     ]);
   });
 
-  it("cada tutorial para empezar se comparte con su ancla", () => {
+  it.each([...VIDEO_ROUTES])("/%s/videos/: ningún id se repite en la página", (route) => {
+    // Un ancla repetida abriría otra parte de la página que la que se compartió.
+    const ids = [...pageOf(route).matchAll(/\sid="([^"]+)"/g)].map((m) => m[1]);
+    expect(ids.filter((id, i) => ids.indexOf(id) !== i)).toEqual([]);
+  });
+
+  it("cada tutorial se comparte con su ancla", () => {
     const html = pageOf("es-mx");
-    for (const { anchor, youtubeId } of startVideos("es-mx")) {
+    for (const { anchor, youtubeId } of tutorials("es-mx")) {
       const at = html.indexOf(`<li id="${anchor}"`);
       expect(at, anchor).toBeGreaterThan(-1);
       expect(youtubeIdsOf(html.slice(at, html.indexOf("</li>", at)))).toEqual([youtubeId]);
     }
     // La del primer tutorial ya se compartió así: no puede cambiar.
-    expect(startVideos("es-mx")[0]?.anchor).toBe("first-sale");
+    expect(tutorials("es-mx")[0]?.anchor).toBe("first-sale");
   });
 
   it("Canadá no lleva los tutoriales: están en español y hablan de RFC, IVA y pesos", () => {
-    expect(startVideos("en-ca")).toEqual([]);
-    expect(pageOf("en-ca")).not.toContain('id="first-steps"');
+    expect(tutorials("en-ca")).toEqual([]);
+    for (const playlist of TUTORIAL_PLAYLISTS)
+      expect(pageOf("en-ca")).not.toContain(`id="${playlist}"`);
   });
 
   // Más adelante tal vez se pida tarjeta para pagar con Stripe (Carlos, 2026-12-14).

@@ -12,9 +12,10 @@ import { Picture } from "astro:assets";
 // En cada giro, el video destacado (`featured` en `config/videos.ts`) va
 // primero, más grande y con la píldora amarilla, la misma de «Recomendado».
 //
-// Debajo de los giros, «Primeros pasos con SellPointy»: los tutoriales para
-// empezar (`START_VIDEOS`). No son de un giro y se ven siempre, se haya elegido uno
-// o no (Carlos, 2026-12-14).
+// Debajo de los giros, los tutoriales (`TUTORIALS`), una sección por cada lista de
+// YouTube: «Primeros pasos con SellPointy», «Controla tu inventario» y «Tu día a
+// día con SellPointy». No son de un giro y se ven siempre, se haya elegido uno o no
+// (Carlos, 2026-12-14; tres listas desde el 2026-12-17).
 import type { GetStaticPaths } from "astro";
 import Button from "../../components/Button.astro";
 import Container from "../../components/Container.astro";
@@ -25,7 +26,7 @@ import { UNDER_CONSTRUCTION } from "../../config/mode";
 import type { Alternates } from "../../config/seo";
 import {
   isoDuration,
-  startVideos,
+  tutorialsByPlaylist,
   VIDEO_ROUTES,
   videosByTrade,
   videosPath,
@@ -45,7 +46,7 @@ const route = Astro.params.route as Route;
 const { videos: copy, closing } = getMessages(route);
 const home = `/${route}/`;
 const groups = videosByTrade(route);
-const startTutorials = startVideos(route);
+const playlists = tutorialsByPlaylist(route);
 
 // `hreflang`: solo las versiones donde esta página existe.
 const alternates: Partial<Alternates> = Object.fromEntries(
@@ -151,12 +152,12 @@ const panelCss = `@supports selector(:has(a)){${panelRules}}`;
       </div>
 
       {
-        startTutorials.length > 0 && (
-          <section id="first-steps" class="start" aria-labelledby="first-steps-title">
-            <h2 id="first-steps-title">{copy.startHeading}</h2>
-            <p class="start-sub">{copy.startSub}</p>
+        playlists.map(({ playlist, videos }) => (
+          <section id={playlist} class="start" aria-labelledby={`${playlist}-title`}>
+            <h2 id={`${playlist}-title`}>{copy.playlists[playlist].heading}</h2>
+            <p class="start-sub">{copy.playlists[playlist].sub}</p>
             <ol class="steps">
-              {startTutorials.map((video) => (
+              {videos.map((video) => (
                 <li id={video.anchor} class="step">
                   <a href={youtubeUrl(video)} target="_blank" rel="noopener" data-video={video.youtubeId}>
                     <span class="thumb">
@@ -185,7 +186,7 @@ const panelCss = `@supports selector(:has(a)){${panelRules}}`;
               ))}
             </ol>
           </section>
-        )
+        ))
       }
 
       <div class="closing">
@@ -416,13 +417,16 @@ const panelCss = `@supports selector(:has(a)){${panelRules}}`;
     border-block: 6px solid transparent;
   }
 
-  /* Los tutoriales para empezar: una banda aparte, para que no parezcan de un giro. */
+  /* Los tutoriales: una banda por lista, aparte de los giros para que no parezcan de uno. */
   .start {
     margin-top: 72px;
     padding: 32px;
     background: var(--surface);
     border: 1px solid var(--line);
     border-radius: var(--radius-frame);
+  }
+  .start + .start {
+    margin-top: 32px;
   }
   .start h2 {
     font-size: var(--text-h3-benefit);
@@ -433,7 +437,7 @@ const panelCss = `@supports selector(:has(a)){${panelRules}}`;
     margin-top: 8px;
     color: var(--muted);
   }
-  /* Dos lado a lado; con un tercero, tres. En el celular, uno debajo del otro. */
+  /* Tres lado a lado en la computadora; en el celular, uno debajo del otro. */
   .steps {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr));

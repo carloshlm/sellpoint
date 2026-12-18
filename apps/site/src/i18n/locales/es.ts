@@ -415,6 +415,7 @@ export const es = {
       pharmacy: "Farmacia",
       hardware: "Ferretería",
       bakery: "Panadería",
+      butcher: "Carnicería",
       stationery: "Papelería",
       clothing: "Tienda de ropa",
       shoes: "Zapatería",
@@ -423,8 +424,20 @@ export const es = {
       cafe: "Cafetería",
       gifts: "Regalos y fiestas",
     },
-    startHeading: "Primeros pasos con SellPointy",
-    startSub: "Tutoriales cortos para empezar, sin importar tu giro.",
+    playlists: {
+      "first-steps": {
+        heading: "Primeros pasos con SellPointy",
+        sub: "Lo que necesitas el primer día, sin importar tu giro.",
+      },
+      inventory: {
+        heading: "Controla tu inventario",
+        sub: "Sabe cuántas piezas tienes y por qué cambiaron. Viene desde el plan Pro; en tu prueba ya lo tienes.",
+      },
+      "day-to-day": {
+        heading: "Tu día a día con SellPointy",
+        sub: "Para cuando ya vendes: cobra con varios métodos, vende por peso, cotiza y revisa cómo va tu negocio.",
+      },
+    },
     closing: "Pruébalo gratis 14 días, con todas las funciones.",
   },
   legal: {

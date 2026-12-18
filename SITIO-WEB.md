@@ -62,11 +62,13 @@ vez): lo que importa es lo que llega al navegador, no lo que dice el código.
    quién», el `hreflang` y el sitemap salen de ahí. Una versión sin videos no
    tiene página de videos, y un giro sin videos no tiene píldora.
 
-Los tutoriales para empezar («Primeros pasos con SellPointy») no son de un giro: van
-en `START_VIDEOS`, en el mismo archivo y en el orden en que conviene verlos, y se ven
-siempre debajo de los giros. Cada uno lleva su ancla (`anchor`) para compartirlo:
-`/es-mx/videos/#first-sale`, `/es-mx/videos/#cash-shift`. Una versión sin tutoriales
-no enseña la sección.
+Los tutoriales no son de un giro: van en `TUTORIALS`, en el mismo archivo, con su
+lista (`playlist`) y en el orden de su lista de YouTube. Son tres, en `TUTORIAL_PLAYLISTS`:
+«Primeros pasos con SellPointy» (`first-steps`), «Controla tu inventario» (`inventory`) y
+«Tu día a día con SellPointy» (`day-to-day`). Cada lista es una sección debajo de los
+giros, con su título y su subtítulo en `videos.playlists` de los tres idiomas. Cada
+tutorial lleva su ancla (`anchor`) para compartirlo: `/es-mx/videos/#first-sale`,
+`/es-mx/videos/#cash-shift`. Una lista sin tutoriales en una versión no enseña su sección.
 
 Un giro NUEVO (que no esté en `VIDEO_TRADES`) pide además su nombre en los tres
 idiomas (`videos.trades` en `src/i18n/locales/`). Ojo con los países: Estados

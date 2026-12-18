@@ -386,6 +386,7 @@ export const fr: Messages = {
       pharmacy: "Pharmacie",
       hardware: "Quincaillerie",
       bakery: "Boulangerie",
+      butcher: "Boucherie",
       stationery: "Papeterie",
       clothing: "Boutique de vêtements",
       shoes: "Magasin de chaussures",
@@ -394,8 +395,20 @@ export const fr: Messages = {
       cafe: "Café",
       gifts: "Cadeaux et articles de fête",
     },
-    startHeading: "Premiers pas avec SellPointy",
-    startSub: "De courts tutoriels pour bien démarrer, quel que soit votre commerce.",
+    playlists: {
+      "first-steps": {
+        heading: "Premiers pas avec SellPointy",
+        sub: "Ce qu'il vous faut dès le premier jour, quel que soit votre commerce.",
+      },
+      inventory: {
+        heading: "Maîtrisez votre inventaire",
+        sub: "Sachez combien d'unités vous avez et pourquoi elles ont changé. Inclus dès le forfait Pro\u202f; votre essai l'inclut déjà.",
+      },
+      "day-to-day": {
+        heading: "Votre quotidien avec SellPointy",
+        sub: "Quand vous vendez déjà\u00a0: paiements multiples, vente au poids, devis et suivi de votre commerce.",
+      },
+    },
     closing:
       "Essayez-le gratuitement pendant 14 jours, avec toutes les fonctions et sans carte bancaire.",
   },

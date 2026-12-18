@@ -19,6 +19,8 @@ import bakeryStory from "../assets/images/videos/bakery-story.png";
 import bakeryStoryEn from "../assets/images/videos/bakery-story-en.png";
 import bakeryTour from "../assets/images/videos/bakery-tour.png";
 import bakeryTourEn from "../assets/images/videos/bakery-tour-en.png";
+import butcherStory from "../assets/images/videos/butcher-story.png";
+import butcherTour from "../assets/images/videos/butcher-tour.png";
 import cafeStory from "../assets/images/videos/cafe-story.png";
 import cafeStoryEn from "../assets/images/videos/cafe-story-en.png";
 import cafeTour from "../assets/images/videos/cafe-tour.png";
@@ -26,8 +28,11 @@ import cafeTourEn from "../assets/images/videos/cafe-tour-en.png";
 import cashShift from "../assets/images/videos/cash-shift.png";
 import clothingStory from "../assets/images/videos/clothing-story.png";
 import clothingTour from "../assets/images/videos/clothing-tour.png";
+import connectDevices from "../assets/images/videos/connect-devices.png";
 import cosmeticsStory from "../assets/images/videos/cosmetics-story.png";
 import cosmeticsTour from "../assets/images/videos/cosmetics-tour.png";
+import dashboard from "../assets/images/videos/dashboard.png";
+import entriesExits from "../assets/images/videos/entries-exits.png";
 import firstSale from "../assets/images/videos/first-sale.png";
 import giftsStory from "../assets/images/videos/gifts-story.png";
 import giftsTour from "../assets/images/videos/gifts-tour.png";
@@ -37,16 +42,25 @@ import groceryTour from "../assets/images/videos/grocery-tour.png";
 import groceryTourEn from "../assets/images/videos/grocery-tour-en.png";
 import hardwareStory from "../assets/images/videos/hardware-story.png";
 import hardwareTour from "../assets/images/videos/hardware-tour.png";
+import inviteTeam from "../assets/images/videos/invite-team.png";
+import loadProducts from "../assets/images/videos/load-products.png";
 import pharmacyStory from "../assets/images/videos/pharmacy-story.png";
 import pharmacyTour from "../assets/images/videos/pharmacy-tour.png";
+import physicalCount from "../assets/images/videos/physical-count.png";
+import purchases from "../assets/images/videos/purchases.png";
+import quotes from "../assets/images/videos/quotes.png";
 import restaurantStory from "../assets/images/videos/restaurant-story.png";
 import restaurantStoryEn from "../assets/images/videos/restaurant-story-en.png";
 import restaurantTour from "../assets/images/videos/restaurant-tour.png";
 import restaurantTourEn from "../assets/images/videos/restaurant-tour-en.png";
 import shoesStory from "../assets/images/videos/shoes-story.png";
 import shoesTour from "../assets/images/videos/shoes-tour.png";
+import splitPayment from "../assets/images/videos/split-payment.png";
 import stationeryStory from "../assets/images/videos/stationery-story.png";
 import stationeryTour from "../assets/images/videos/stationery-tour.png";
+import stockKardex from "../assets/images/videos/stock-kardex.png";
+import ticketSetup from "../assets/images/videos/ticket-setup.png";
+import weightAndPacks from "../assets/images/videos/weight-and-packs.png";
 import { ROUTES, type Route } from "./markets";
 
 /**
@@ -61,7 +75,9 @@ import { ROUTES, type Route } from "./markets";
  * donde «Para quién» la pone: entre las farmacias y las boutiques. El 2026-12-13
  * llegaron la panadería y la papelería, donde «Para quién» las pone (en Canadá, la
  * panadería también va antes de los cafés), y los cosméticos, que no menciona,
- * junto a la ropa y la zapatería porque también venden por modelo.
+ * junto a la ropa y la zapatería porque también venden por modelo. La carnicería
+ * (2026-12-17), que «Para quién» no menciona, va junto a la panadería: las dos
+ * venden lo que se pesa o se hornea cada día.
  */
 export const VIDEO_TRADES = [
   "grocery",
@@ -69,6 +85,7 @@ export const VIDEO_TRADES = [
   "pharmacy",
   "hardware",
   "bakery",
+  "butcher",
   "stationery",
   "clothing",
   "shoes",
@@ -102,10 +119,20 @@ export interface Video extends BaseVideo {
   featured?: boolean;
 }
 
-/** Un tutorial para empezar: no es de un giro y se comparte con su ancla. */
-export interface StartVideo extends BaseVideo {
-  /** `/es-mx/videos/#first-sale`. No puede ser la clave de un giro: esa marca su píldora. */
+/**
+ * Las listas de tutoriales, en el orden de la página: las mismas tres de @SellPointyMexico
+ * (Carlos, 2026-12-17). «Primeros pasos» es lo del primer día, en cualquier plan;
+ * «Controla tu inventario», lo que viene desde el plan Pro; y «Tu día a día», lo
+ * que sirve cuando ya vendes. La clave es también el ancla de su sección.
+ */
+export const TUTORIAL_PLAYLISTS = ["first-steps", "inventory", "day-to-day"] as const;
+export type TutorialPlaylist = (typeof TUTORIAL_PLAYLISTS)[number];
+
+/** Un tutorial: no es de un giro, va en una lista y se comparte con su ancla. */
+export interface Tutorial extends BaseVideo {
+  /** `/es-mx/videos/#first-sale`. No puede ser la clave de un giro ni la de una lista. */
   anchor: string;
+  playlist: TutorialPlaylist;
 }
 
 // En cada giro, dos videos por canal; en México, de @SellPointyMexico: el corto de Diego —la historia
@@ -220,6 +247,29 @@ export const VIDEOS: readonly Video[] = [
       "Da de alta tu pan, registra lo que horneas, cobra la charola y cuenta lo que no se vendió, para decidir cuánto hornear mañana.",
     duration: "3:53",
     thumbnail: bakeryTour,
+  },
+  // La carnicería (Carlos, 2026-12-17): el corto con la voz de Antonio y el
+  // recorrido con la de Fernanda.
+  {
+    youtubeId: "Sl5Koi4Ghts",
+    trade: "butcher",
+    routes: ["es-mx"],
+    title: "Un día en la carnicería de Diego",
+    summary:
+      "Los gramos calculados de cabeza, el hueso y el recorte sin anotar y un día sin saber cuánto ganó. Así cambió su carnicería con SellPointy.",
+    duration: "4:23",
+    thumbnail: butcherStory,
+    featured: true,
+  },
+  {
+    youtubeId: "noYan-ueMIQ",
+    trade: "butcher",
+    routes: ["es-mx"],
+    title: "Tu carnicería en 4 pasos",
+    summary:
+      "Da de alta tus cortes con su precio por kilo, registra lo que te llega, cobra lo que marca la báscula y anota el hueso y el recorte.",
+    duration: "3:56",
+    thumbnail: butcherTour,
   },
   {
     youtubeId: "cpDSoz15X-M",
@@ -468,16 +518,16 @@ export const VIDEOS: readonly Video[] = [
 ];
 
 /**
- * Los tutoriales para empezar, en el orden en que conviene verlos (Carlos,
- * 2026-12-14): la misma lista de reproducción de YouTube, «Primeros pasos con
- * SellPointy». No son de un giro, así que no tienen píldora: se ven siempre, debajo
- * de los videos por giro. Canadá no los lleva: están en español y hablan de RFC,
- * IVA y pesos.
+ * Los tutoriales, en las mismas listas y el mismo orden que en YouTube (Carlos,
+ * 2026-12-14; tres listas desde el 2026-12-17). No son de un giro, así que no
+ * tienen píldora: se ven siempre, debajo de los videos por giro, una sección por
+ * lista. Canadá no los lleva: están en español y hablan de RFC, IVA y pesos.
  */
-export const START_VIDEOS: readonly StartVideo[] = [
+export const TUTORIALS: readonly Tutorial[] = [
   {
     anchor: "first-sale",
     youtubeId: "2SisbYBRvGI",
+    playlist: "first-steps",
     routes: ["es-mx"],
     title: "Haz tu primera venta",
     summary:
@@ -486,8 +536,41 @@ export const START_VIDEOS: readonly StartVideo[] = [
     thumbnail: firstSale,
   },
   {
+    anchor: "load-products",
+    youtubeId: "F0x-v4OmbEQ",
+    playlist: "first-steps",
+    routes: ["es-mx"],
+    title: "Carga todos tus productos",
+    summary:
+      "Da de alta tu catálogo con el lector de código de barras o con un archivo de Excel, y corrige los errores antes de guardar.",
+    duration: "3:20",
+    thumbnail: loadProducts,
+  },
+  {
+    anchor: "connect-devices",
+    youtubeId: "ipRFUu-prCg",
+    playlist: "first-steps",
+    routes: ["es-mx"],
+    title: "Conecta tu lector y tu impresora",
+    summary: "Prueba tu lector de códigos, úsalo en la caja e imprime tu primer ticket.",
+    duration: "2:51",
+    thumbnail: connectDevices,
+  },
+  {
+    anchor: "ticket-setup",
+    youtubeId: "Wg4mM5jRp3U",
+    playlist: "first-steps",
+    routes: ["es-mx"],
+    title: "Configura tu ticket",
+    summary:
+      "Elige tu papel, completa tus datos, sube tu logotipo y escribe un mensaje para tus clientes.",
+    duration: "2:28",
+    thumbnail: ticketSetup,
+  },
+  {
     anchor: "cash-shift",
     youtubeId: "AaXcIi8SQm8",
+    playlist: "first-steps",
     routes: ["es-mx"],
     title: "Abre y cierra tu turno de caja",
     summary:
@@ -495,10 +578,118 @@ export const START_VIDEOS: readonly StartVideo[] = [
     duration: "3:14",
     thumbnail: cashShift,
   },
+  {
+    anchor: "invite-team",
+    youtubeId: "_vPFwYD6HZ4",
+    playlist: "first-steps",
+    routes: ["es-mx"],
+    title: "Invita a tu equipo",
+    summary: "Dale a cada persona su propio usuario y su rol, para saber quién cobró cada venta.",
+    duration: "2:36",
+    thumbnail: inviteTeam,
+  },
+  {
+    anchor: "entries-exits",
+    youtubeId: "6YK6HIxNrds",
+    playlist: "inventory",
+    routes: ["es-mx"],
+    title: "Registra tus entradas y salidas",
+    summary:
+      "Registra lo que llega y lo que sale sin venderse, para saber siempre cuántas piezas debes tener.",
+    duration: "3:13",
+    thumbnail: entriesExits,
+  },
+  {
+    anchor: "purchases",
+    youtubeId: "OLBnSieUpBQ",
+    playlist: "inventory",
+    routes: ["es-mx"],
+    title: "Registra tus compras",
+    summary: "Captura las facturas de tu proveedor y deja al día tus existencias y tus costos.",
+    duration: "3:00",
+    thumbnail: purchases,
+  },
+  {
+    anchor: "stock-kardex",
+    youtubeId: "NLqdZoh46sU",
+    playlist: "inventory",
+    routes: ["es-mx"],
+    title: "Cuánto tienes y por qué cambió",
+    summary:
+      "Mira tus existencias, lee el kardex renglón por renglón y fija un mínimo para saber cuándo volver a pedir.",
+    duration: "2:16",
+    thumbnail: stockKardex,
+  },
+  {
+    anchor: "physical-count",
+    youtubeId: "Mnd5_c5ARo8",
+    playlist: "inventory",
+    routes: ["es-mx"],
+    title: "Haz tu inventario físico",
+    summary:
+      "Descarga la hoja, cuenta, súbela y confirma, para que tu sistema y tu estante vuelvan a cuadrar.",
+    duration: "2:39",
+    thumbnail: physicalCount,
+  },
+  {
+    anchor: "split-payment",
+    youtubeId: "dx-wh6TP7xY",
+    playlist: "day-to-day",
+    routes: ["es-mx"],
+    title: "Cobra con varios métodos",
+    summary:
+      "Una parte con tarjeta y otra en efectivo en la misma venta, con el cambio y la propina en su lugar.",
+    duration: "2:47",
+    thumbnail: splitPayment,
+  },
+  {
+    anchor: "weight-and-packs",
+    youtubeId: "i7OJvgQMAXQ",
+    playlist: "day-to-day",
+    routes: ["es-mx"],
+    title: "Vende por peso y por caja",
+    summary:
+      "Da de alta lo que se pesa y la caja de lo que vendes por pieza, y cobra todo junto sin calculadora.",
+    duration: "3:05",
+    thumbnail: weightAndPacks,
+  },
+  {
+    anchor: "quotes",
+    youtubeId: "b-edDz9eBOc",
+    playlist: "day-to-day",
+    routes: ["es-mx"],
+    title: "Cotiza y cobra la cotización",
+    summary: "Arma una cotización, entrégala en papel y cóbrala después con un escaneo.",
+    duration: "2:27",
+    thumbnail: quotes,
+  },
+  {
+    anchor: "dashboard",
+    youtubeId: "sYJnprChGDI",
+    playlist: "day-to-day",
+    routes: ["es-mx"],
+    title: "Revisa cómo va tu negocio",
+    summary: "Qué revisar cada mañana en tu Panel y qué reporte abrir cuando tengas una duda.",
+    duration: "2:45",
+    thumbnail: dashboard,
+  },
 ];
 
-export const startVideos = (route: Route): StartVideo[] =>
-  START_VIDEOS.filter((video) => video.routes.includes(route));
+export const tutorials = (route: Route): Tutorial[] =>
+  TUTORIALS.filter((video) => video.routes.includes(route));
+
+export interface TutorialGroup {
+  playlist: TutorialPlaylist;
+  videos: Tutorial[];
+}
+
+/** Las listas con tutoriales en una versión, en el orden de la página. */
+export function tutorialsByPlaylist(route: Route): TutorialGroup[] {
+  return TUTORIAL_PLAYLISTS.map((playlist) => ({
+    playlist,
+    videos: tutorials(route).filter((video) => video.playlist === playlist),
+  })).filter((group) => group.videos.length > 0);
+}
 
 export const youtubeUrl = (video: BaseVideo) =>
   `https://www.youtube.com/watch?v=${video.youtubeId}`;

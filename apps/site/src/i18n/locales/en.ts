@@ -378,6 +378,7 @@ export const en: Messages = {
       pharmacy: "Pharmacy",
       hardware: "Hardware store",
       bakery: "Bakery",
+      butcher: "Butcher shop",
       stationery: "Stationery store",
       clothing: "Clothing store",
       shoes: "Shoe store",
@@ -386,8 +387,20 @@ export const en: Messages = {
       cafe: "Café",
       gifts: "Gifts and party supplies",
     },
-    startHeading: "Getting started with SellPointy",
-    startSub: "Short tutorials to get you going, whatever you sell.",
+    playlists: {
+      "first-steps": {
+        heading: "Getting started with SellPointy",
+        sub: "What you need on day one, whatever you sell.",
+      },
+      inventory: {
+        heading: "Keep track of your inventory",
+        sub: "Know how many units you have and why they changed. Included from the Pro plan; your trial already has it.",
+      },
+      "day-to-day": {
+        heading: "Your day-to-day with SellPointy",
+        sub: "For when you're already selling: split payments, sell by weight, send quotes and see how your business is doing.",
+      },
+    },
     closing: "Try it free for 14 days, with every feature and no card.",
   },
   legal: {
