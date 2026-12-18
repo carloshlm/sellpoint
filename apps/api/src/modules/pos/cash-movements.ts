@@ -1,6 +1,6 @@
 import { shortName } from "@sellpoint/shared";
 import { Prisma } from "../../generated/prisma/client";
-import type { CashMovementReasonCode, CashMovementTypeCode } from "./dto/cash-movement.dto";
+import type { CashMovementTypeCode, StoredCashMovementReasonCode } from "./dto/cash-movement.dto";
 
 /** F10-CASHMOV-03 — lo que entró y lo que salió del cajón de un turno sin ser venta ni gasto. */
 export interface SessionCashMovements {
@@ -77,7 +77,7 @@ export interface CashMovementCategory {
 export interface CashMovementRow {
   id: string;
   type: CashMovementTypeCode;
-  reason: CashMovementReasonCode;
+  reason: StoredCashMovementReasonCode;
   amount: string;
   note: string | null;
   /** Si el alta pasó por el código de autorización del negocio. */

@@ -16,6 +16,14 @@ export const CASH_MOVEMENT_REASONS = [
 export type CashMovementReasonCode = (typeof CASH_MOVEMENT_REASONS)[number];
 
 /**
+ * Lo que puede GUARDAR un movimiento: los motivos de la caja y
+ * `sale_refund` («Devolución de venta», 2026-12-17), que nadie elige: lo
+ * escribe la cancelación de una venta en efectivo de un turno ya cerrado. Por
+ * eso no está en `CASH_MOVEMENT_REASONS` y el alta de la caja lo rechaza.
+ */
+export type StoredCashMovementReasonCode = CashMovementReasonCode | "sale_refund";
+
+/**
  * Qué motivo va con qué tipo. «Fondo para cambio» solo entra; «Depósito al
  * banco» solo sale; la caja fuerte, el dueño y «Otro», los dos: F10-CASHREASON-09
  * le dio a la entrada los espejos de los traslados («De la caja fuerte»,

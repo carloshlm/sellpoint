@@ -166,6 +166,74 @@ describe("modelo de datos de las entradas y retiros de efectivo (F10-CASHMOV-01)
     });
   });
 
+  /**
+   * Cancelar una venta en efectivo de un turno ya cerrado (2026-12-17): el
+   * efectivo sale del turno abierto como un retiro «Devolución de venta»
+   * (`sale_refund`), que va siempre con su venta y una sola vez por venta.
+   */
+  describe("la «Devolución de venta» va con su venta", () => {
+    const ventaEnEfectivo = () =>
+      prisma.withTenantContext(tenantA, async (tx) => {
+        const { warehouseId } = await tx.cashboxSession.findUniqueOrThrow({
+          where: { id: turnoA },
+          select: { warehouseId: true },
+        });
+        return tx.sale.create({
+          data: {
+            tenantId: tenantA,
+            folio: `VTA-${randomUUID().slice(0, 12)}`,
+            warehouseId,
+            cashboxSessionId: turnoA,
+            paymentMethod: "cash",
+            subtotal: "300.00",
+            total: "300.00",
+            createdBy: usuarioA,
+            payments: {
+              create: [
+                { tenantId: tenantA, cashboxSessionId: turnoA, method: "cash", amount: "300.00" },
+              ],
+            },
+          },
+          select: { id: true },
+        });
+      });
+
+    it("un retiro «Devolución de venta» con su venta entra", async () => {
+      const venta = await ventaEnEfectivo();
+      const creado = await crear({ reason: "sale_refund", saleId: venta.id, note: "VTA-1" });
+      expect(creado.saleId).toBe(venta.id);
+    });
+
+    it("«Devolución de venta» sin venta rebota", async () => {
+      await expect(crear({ reason: "sale_refund" })).rejects.toThrow(
+        /cash_movements_sale_refund_has_sale/,
+      );
+    });
+
+    it("otro motivo con venta rebota: la venta solo va con la devolución", async () => {
+      const venta = await ventaEnEfectivo();
+      await expect(crear({ reason: "safe", saleId: venta.id })).rejects.toThrow(
+        /cash_movements_sale_refund_has_sale/,
+      );
+    });
+
+    it("una entrada «Devolución de venta» rebota: solo sale", async () => {
+      const venta = await ventaEnEfectivo();
+      await expect(crear({ type: "in", reason: "sale_refund", saleId: venta.id })).rejects.toThrow(
+        /cash_movements_reason_matches_type/,
+      );
+    });
+
+    it("una venta se devuelve una sola vez: `sale_id` es único", async () => {
+      const venta = await ventaEnEfectivo();
+      await crear({ reason: "sale_refund", saleId: venta.id });
+      await expect(crear({ reason: "sale_refund", saleId: venta.id })).rejects.toThrow(
+        // Con el adaptador de Postgres, Prisma no dice el campo: «(not available)».
+        /Unique constraint failed/,
+      );
+    });
+  });
+
   describe("«Otro» exige nota", () => {
     it.each([
       ["in", null],

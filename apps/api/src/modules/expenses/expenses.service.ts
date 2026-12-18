@@ -974,7 +974,13 @@ export class ExpensesService {
     return {
       id: categoria.id,
       name: categoria.name,
-      reason: categoria.cashReason ?? "other",
+      // Una categoría nunca guarda `sale_refund`: su CHECK
+      // `expense_categories_cash_reason_check` no lo admite. Ese motivo solo lo
+      // escribe la cancelación de una venta, nunca una categoría de la caja.
+      reason:
+        categoria.cashReason === null || categoria.cashReason === "sale_refund"
+          ? "other"
+          : categoria.cashReason,
       needsNote: categoria.cashReason === "other",
       affectsProfit: categoria.affectsProfit,
     };

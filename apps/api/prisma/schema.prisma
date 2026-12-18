@@ -1647,12 +1647,16 @@ enum CashMovementType {
 /// cambio») solo con `in`; `safe` («A la caja fuerte»), `bank_deposit`
 /// («Depósito al banco») y `owner` («Retiro del dueño») solo con `out`;
 /// `other` («Otro») con los dos y con nota obligatoria. Lo cuida un CHECK.
+/// `sale_refund` («Devolución de venta», 2026-12-17) solo sale y solo lo
+/// escribe la cancelación de una venta en efectivo de un turno ya cerrado: el
+/// efectivo sale del turno abierto de quien cancela. No se ofrece en la caja.
 enum CashMovementReason {
   change_fund
   safe
   bank_deposit
   owner
   other
+  sale_refund
 }
 
 /// F10-CASHMOV-01 — un movimiento se anula, nunca se borra.
@@ -1702,9 +1706,14 @@ model CashMovement {
   /// `(tenant_id, created_at) WHERE affects_profit AND status = 'active'` en
   /// la migración.
   affectsProfit    Boolean            @default(false) @map("affects_profit")
+  /// La venta que devuelve un `sale_refund` (2026-12-17). Única: una venta se
+  /// cancela una vez. CHECK `cash_movements_sale_refund_has_sale` en la
+  /// migración: el motivo y la venta van juntos o ninguno.
+  saleId           String?            @unique @map("sale_id") @db.Uuid
 
   tenant         Tenant           @relation(fields: [tenantId], references: [id])
   cashboxSession CashboxSession   @relation(fields: [cashboxSessionId], references: [id], onDelete: Restrict)
+  sale           Sale?            @relation(fields: [saleId], references: [id], onDelete: Restrict)
   creator        User             @relation("CashMovementCreatedBy", fields: [createdBy], references: [id], onDelete: Restrict)
   canceler       User?            @relation("CashMovementCanceledBy", fields: [canceledBy], references: [id], onDelete: Restrict)
   category       ExpenseCategory? @relation(fields: [categoryId], references: [id], onDelete: Restrict)
@@ -1724,9 +1733,9 @@ model CashMovement {
 /// con su FEFO, su expansión de compuestos y su bloqueo de lotes vencidos
 /// heredados de F3 sin una línea nueva.
 model Sale {
-  id                 String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  tenantId           String        @map("tenant_id") @db.Uuid
-  folio              String        @db.VarChar(32)
+  id                 String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId           String         @map("tenant_id") @db.Uuid
+  folio              String         @db.VarChar(32)
   /// El código de barras del ticket: `YYYYMMDD` + consecutivo diario de 4
   /// (`202608240045`). Campo APARTE del folio: el folio es la identidad
   /// contable y nunca reinicia; el código es la etiqueta de escaneo y
@@ -1734,26 +1743,26 @@ model Sale {
   /// ventas anteriores a la migración. El UNIQUE parcial
   /// `(tenant_id, barcode) WHERE barcode IS NOT NULL` vive en la migración,
   /// igual que el de `idempotency_key`.
-  barcode            String?       @db.VarChar(20)
+  barcode            String?        @db.VarChar(20)
   /// Heredado del turno, no elegido por el cliente: es de donde salió el stock.
-  warehouseId        String        @map("warehouse_id") @db.Uuid
-  cashboxSessionId   String        @map("cashbox_session_id") @db.Uuid
+  warehouseId        String         @map("warehouse_id") @db.Uuid
+  cashboxSessionId   String         @map("cashbox_session_id") @db.Uuid
   /// La cotización que originó esta venta, si la hubo (F4-QUOTE-02).
-  quoteId            String?       @unique @map("quote_id") @db.Uuid
+  quoteId            String?        @unique @map("quote_id") @db.Uuid
   /// Reservada en F4 para F9 (receta / documento clínico) y **superada el
   /// 2026-09-03 sin usarse**: la trazabilidad venta → orden médica ya es
   /// `sales.quote_id` (UNIQUE) + `medical_clinic_orders.quote_id`, y el origen
   /// genérico viaja en `source_module/source_ref` de las líneas. Cablearla
   /// obligaría a que la venta supiera de medicina. Candidata a DROP en una
   /// limpieza posterior; nadie la escribe.
-  clinicalDocumentId String?       @map("clinical_document_id") @db.Uuid
-  status             SaleStatus    @default(completed)
+  clinicalDocumentId String?        @map("clinical_document_id") @db.Uuid
+  status             SaleStatus     @default(completed)
   /**
    * La clave que el CLIENTE genera al abrir el modal de cobro (F4-SALE-02).
    * Repetir el POST con la misma devuelve ESTA venta, sin tocar stock.
    * Opcional: un cliente que no la mande se comporta como antes.
    */
-  idempotencyKey     String?       @map("idempotency_key") @db.VarChar(120)
+  idempotencyKey     String?        @map("idempotency_key") @db.VarChar(120)
   /// F10-SPLITPAY — el método de una venta de UN solo método; NULL en una de
   /// varios métodos. La fuente de la verdad son los `payments`: el API ya no
   /// la lee; se escribe para poder regresar de versión y se borra en T5.
@@ -1762,7 +1771,7 @@ model Sale {
   /// imprime Recibido y Cambio con esto, también al reimprimir. NULL en
   /// tarjeta, transferencia y las ventas anteriores a la columna. El CHECK
   /// `sales_cash_received_coherent` (efectivo y `>= total`) vive en la migración.
-  cashReceived       Decimal?      @map("cash_received") @db.Decimal(14, 2)
+  cashReceived       Decimal?       @map("cash_received") @db.Decimal(14, 2)
   /// F10-TIPS-REG — la propina, APARTE de la venta: no suma al total, no lleva
   /// impuestos y no entra a la utilidad ni al efectivo esperado. NULL sin
   /// propina. Los CHECK `sales_tip_coherent` y `sales_cash_tip_covered` viven
@@ -1770,37 +1779,37 @@ model Sale {
   tipAmount          Decimal?       @map("tip_amount") @db.Decimal(14, 2)
   /// F10-TIPS-REG — cómo se dio la propina: efectivo o el método de la venta.
   tipMethod          PaymentMethod? @map("tip_method")
-  subtotal           Decimal       @db.Decimal(14, 2)
-  discount           Decimal       @default(0) @db.Decimal(14, 2)
+  subtotal           Decimal        @db.Decimal(14, 2)
+  discount           Decimal        @default(0) @db.Decimal(14, 2)
   /// F4-DISC: por qué se descontó, en palabras del cajero (opcional).
-  discountReason     String?       @map("discount_reason") @db.VarChar(200)
-  total              Decimal       @db.Decimal(14, 2)
+  discountReason     String?        @map("discount_reason") @db.VarChar(200)
+  total              Decimal        @db.Decimal(14, 2)
   /**
    * F4-TAX — el modo del día del cobro. En `included` el impuesto va DENTRO
    * de `line_total`; en `excluded`, fuera. Sin esto un ticket reimpreso tras
    * cambiar el modo saldría en la unidad equivocada. Invariante:
    * `total = Σ line_total = neto + tax_total`; el neto no se guarda (derivable).
    */
-  taxMode            String        @default("included") @map("tax_mode") @db.VarChar(8)
-  taxTotal           Decimal       @default(0) @map("tax_total") @db.Decimal(14, 2)
-  createdBy          String        @map("created_by") @db.Uuid
-  createdAt          DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
-  canceledBy         String?       @map("canceled_by") @db.Uuid
-  canceledAt         DateTime?     @map("canceled_at") @db.Timestamptz(6)
-  cancelReason       String?       @map("cancel_reason")
+  taxMode            String         @default("included") @map("tax_mode") @db.VarChar(8)
+  taxTotal           Decimal        @default(0) @map("tax_total") @db.Decimal(14, 2)
+  createdBy          String         @map("created_by") @db.Uuid
+  createdAt          DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
+  canceledBy         String?        @map("canceled_by") @db.Uuid
+  canceledAt         DateTime?      @map("canceled_at") @db.Timestamptz(6)
+  cancelReason       String?        @map("cancel_reason")
   /// F9-RECEP-22 — lo que un módulo vertical le devolvió a la venta («Turno:
   /// 7»), validado con `saleAnnotationsSchema` de shared. La caja lo imprime
   /// en el ticket sin saber qué significa (ley 31). El CHECK
   /// `sales_annotations_is_array` vive en SQL.
-  annotations        Json          @default("[]")
+  annotations        Json           @default("[]")
   /// F10-CHANNEL-02 — por dónde llegó la venta (mostrador, para llevar, una
   /// aplicación). NULL = sin canal, como toda venta anterior a la columna y
   /// toda venta de un negocio que no tiene canales. FK RESTRICT: un canal en
   /// uso no se borra, se desactiva.
-  channelId          String?       @map("channel_id") @db.Uuid
+  channelId          String?        @map("channel_id") @db.Uuid
   /// F10-CHANNEL-02 — el número de pedido de la aplicación, para conciliar.
   /// Solo con canal: el CHECK `sales_channel_ref_coherent` vive en la migración.
-  channelRef         String?       @map("channel_ref") @db.VarChar(40)
+  channelRef         String?        @map("channel_ref") @db.VarChar(40)
 
   tenant         Tenant          @relation(fields: [tenantId], references: [id])
   warehouse      Warehouse       @relation(fields: [warehouseId], references: [id])
@@ -1816,6 +1825,9 @@ model Sale {
   payments       SalePayment[]
   /// F9-RECEP-22 — los turnos de Recepción que nacieron de esta venta.
   receptionTurns ReceptionTurn[]
+  /// El retiro con que se devolvió su efectivo, si se canceló con su turno ya
+  /// cerrado (2026-12-17).
+  cashRefund     CashMovement?
 
   @@unique([tenantId, folio])
   @@index([tenantId, createdAt(sort: Desc)], map: "sales_tenant_created_idx")
