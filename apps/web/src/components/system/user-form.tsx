@@ -5,6 +5,7 @@ import { useForm } from "react-hook-form";
 import { useTranslation } from "react-i18next";
 import { SelectField } from "@/components/form/select-field";
 import { TextField } from "@/components/form/text-field";
+import { TEXT_LIMITS } from "@/components/form/text-limits";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -175,6 +176,7 @@ function UserForm({
             autoComplete="email"
             disabled={mode === "edit"}
             error={errors.email?.message ? t(errors.email.message) : (emailError ?? undefined)}
+            maxLength={TEXT_LIMITS.email}
             {...register("email")}
           />
           <div className="grid gap-4 sm:grid-cols-2">
@@ -182,12 +184,14 @@ function UserForm({
               label={t("common.name.firstName")}
               autoComplete="given-name"
               error={errors.firstName?.message ? t(errors.firstName.message) : undefined}
+              maxLength={TEXT_LIMITS.personName}
               {...register("firstName")}
             />
             <TextField
               label={t(LAST_NAME_LABEL_KEY[formatoDeNombre])}
               autoComplete="family-name"
               error={errors.lastName?.message ? t(errors.lastName.message) : undefined}
+              maxLength={TEXT_LIMITS.personName}
               {...register("lastName")}
             />
           </div>
@@ -196,6 +200,7 @@ function UserForm({
               label={t("common.name.secondLastName")}
               autoComplete="family-name"
               error={errors.secondLastName?.message ? t(errors.secondLastName.message) : undefined}
+              maxLength={TEXT_LIMITS.personName}
               {...register("secondLastName")}
             />
           )}

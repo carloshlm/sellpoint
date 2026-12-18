@@ -65,7 +65,7 @@ export const createCashMovementSchema = z
       .trim()
       .max(CASH_MOVEMENT_TEXT_MAX, { message: "pos.cash_movement_note_too_long" })
       .nullish(),
-    code: z.string().nullish(),
+    code: z.string().max(32).nullish(),
   })
   .strict()
   .refine((m) => CASH_MOVEMENT_REASONS_BY_TYPE[m.type].includes(m.reason), {
@@ -87,7 +87,7 @@ export const cancelCashMovementSchema = z
       .trim()
       .min(1, { message: "pos.cash_movement_cancel_reason_required" })
       .max(CASH_MOVEMENT_TEXT_MAX, { message: "pos.cash_movement_cancel_reason_too_long" }),
-    code: z.string().nullish(),
+    code: z.string().max(32).nullish(),
   })
   .strict();
 

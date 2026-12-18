@@ -5,6 +5,7 @@ import { useForm } from "react-hook-form";
 import { useTranslation } from "react-i18next";
 import { PasswordField } from "@/components/form/password-field";
 import { TextField } from "@/components/form/text-field";
+import { TEXT_LIMITS } from "@/components/form/text-limits";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import type { ApiError } from "@/lib/api";
@@ -132,6 +133,7 @@ function ChangePasswordForm() {
             hint={passwordMet ? t("auth.register.passwordOk") : t("auth.register.passwordHint")}
             hintMet={passwordMet}
             error={errors.newPassword?.message ? t(errors.newPassword.message) : undefined}
+            maxLength={TEXT_LIMITS.password}
             {...register("newPassword")}
           />
           <PasswordField

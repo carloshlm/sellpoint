@@ -6,8 +6,8 @@ import { z } from "zod";
 // caller (frontend) manda el editor de roles entero.
 export const updateRoleSchema = z
   .object({
-    name: z.string().trim().min(1).optional(),
-    permissionCodes: z.array(z.string().trim().min(1)).optional(),
+    name: z.string().trim().min(1).max(100).optional(),
+    permissionCodes: z.array(z.string().trim().min(1).max(100)).optional(),
   })
   .refine((data) => data.name !== undefined || data.permissionCodes !== undefined, {
     message: "roles.invalid_body",

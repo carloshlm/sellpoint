@@ -5,8 +5,8 @@ import { z } from "zod";
 // creado sin permisos no rompe nada (mismo caso que "catálogo vacío" en
 // role-catalog.ts).
 export const createRoleSchema = z.object({
-  name: z.string().trim().min(1),
-  permissionCodes: z.array(z.string().trim().min(1)).default([]),
+  name: z.string().trim().min(1).max(100),
+  permissionCodes: z.array(z.string().trim().min(1).max(100)).default([]),
 });
 
 export type CreateRoleDto = z.infer<typeof createRoleSchema>;

@@ -1,6 +1,7 @@
 import { type MovementReason, REASON_RULES, shortName } from "@sellpoint/shared";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { TEXT_LIMITS } from "@/components/form/text-limits";
 import {
   type HeaderValues,
   headerErrors,
@@ -353,6 +354,7 @@ function TextoAutoguardado({
         value={value}
         placeholder={placeholder}
         onChange={(event) => setValue(event.target.value)}
+        maxLength={field === "reasonNote" ? TEXT_LIMITS.reasonNote : TEXT_LIMITS.documentReference}
         className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
       />
     </Campo>

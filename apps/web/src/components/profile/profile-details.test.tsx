@@ -49,6 +49,14 @@ describe("Tus datos editable (2026-08-26)", () => {
     expect(screen.getByLabelText(/Apellido materno/)).toHaveValue("");
   });
 
+  it("los campos de nombre llevan el máximo del API (100), para no escribir de más", () => {
+    renderCard(demoUser());
+
+    expect(screen.getByLabelText("Nombre")).toHaveAttribute("maxlength", "100");
+    expect(screen.getByLabelText("Apellido paterno")).toHaveAttribute("maxlength", "100");
+    expect(screen.getByLabelText(/Apellido materno/)).toHaveAttribute("maxlength", "100");
+  });
+
   it("el email se muestra pero NO es editable, con la explicación", () => {
     renderCard(demoUser());
 

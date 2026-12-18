@@ -5,7 +5,7 @@ import { z } from "zod";
 // nada por sí solo: mantiene el lookup consistente contra el índice
 // funcional lower(email) y el contador de throttle con la misma clave.
 export const resendVerificationSchema = z.object({
-  email: z.string().trim().toLowerCase().pipe(z.email()),
+  email: z.string().trim().toLowerCase().max(254).pipe(z.email()),
 });
 
 export type ResendVerificationDto = z.infer<typeof resendVerificationSchema>;

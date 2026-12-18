@@ -5,7 +5,7 @@ import { z } from "zod";
 // siempre), pero mantiene el lookup consistente contra el índice
 // funcional lower(email).
 export const forgotPasswordSchema = z.object({
-  email: z.string().trim().toLowerCase().pipe(z.email()),
+  email: z.string().trim().toLowerCase().max(254).pipe(z.email()),
 });
 
 export type ForgotPasswordDto = z.infer<typeof forgotPasswordSchema>;

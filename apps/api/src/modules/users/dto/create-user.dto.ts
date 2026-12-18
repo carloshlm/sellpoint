@@ -7,10 +7,10 @@ import { z } from "zod";
 // ningún rol nace con `permissions: []`, indistinguible del catálogo vacío
 // (gate W3 de f1-auth) — mejor no permitir ese estado desde el alta.
 export const createUserSchema = z.object({
-  email: z.string().trim().toLowerCase().pipe(z.email()),
-  firstName: z.string().trim().min(1),
-  lastName: z.string().trim().min(1),
-  secondLastName: z.string().trim().min(1).optional(),
+  email: z.string().trim().toLowerCase().max(254).pipe(z.email()),
+  firstName: z.string().trim().min(1).max(100),
+  lastName: z.string().trim().min(1).max(100),
+  secondLastName: z.string().trim().min(1).max(100).optional(),
   locale: z.enum(["es", "en"]).optional(),
   roleIds: z.array(z.uuid()).min(1),
   /**

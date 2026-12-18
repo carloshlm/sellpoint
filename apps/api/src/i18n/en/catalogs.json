@@ -10,6 +10,7 @@
   "field_required": "This field is required.",
   "field_unknown": "This field doesn't exist in the catalog.",
   "field_must_be_text": "This field must be text.",
+  "field_text_too_long": "This text is too long: 2,000 characters max.",
   "field_must_be_number": "This field must be a number.",
   "field_must_be_reference": "Pick a record from the catalog this field points to.",
   "field_has_data": "This field has data. Confirm to hide it — its values are kept.",

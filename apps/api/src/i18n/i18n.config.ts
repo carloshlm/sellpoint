@@ -2,6 +2,7 @@ import path from "node:path";
 import { DEFAULT_LOCALE } from "@sellpoint/shared";
 import { AcceptLanguageResolver, I18nJsonLoader, type I18nOptions } from "nestjs-i18n";
 import { RequestLocaleResolver } from "./request-locale.resolver";
+import { safeFormatter } from "./safe-formatter";
 
 /**
  * Config compartida de nestjs-i18n para AppModule y para el harness e2e slim
@@ -22,6 +23,8 @@ export const i18nOptions: I18nOptions = {
     watch: process.env.NODE_ENV !== "production",
   },
   loader: I18nJsonLoader,
+  // Los datos de una persona no se interpretan como plantilla (ver safe-formatter.ts).
+  formatter: safeFormatter,
   // F1-LOCALE-03: RequestLocaleResolver primero (cascada user.locale ->
   // Accept-Language -> default, ver request-locale.ts); AcceptLanguageResolver
   // queda como red de seguridad (nestjs-i18n prueba resolvers en orden hasta

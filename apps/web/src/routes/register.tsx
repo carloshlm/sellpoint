@@ -7,6 +7,7 @@ import { AuthCard } from "@/components/auth/auth-card";
 import { ResendVerification } from "@/components/auth/resend-verification";
 import { PasswordField } from "@/components/form/password-field";
 import { TextField } from "@/components/form/text-field";
+import { TEXT_LIMITS } from "@/components/form/text-limits";
 import { LegalConsentFields } from "@/components/legal/legal-links";
 import { Button } from "@/components/ui/button";
 import type { ApiError } from "@/lib/api";
@@ -123,12 +124,14 @@ function RegisterPage() {
             label={t("common.name.firstName")}
             autoComplete="given-name"
             error={errors.firstName?.message ? t(errors.firstName.message) : undefined}
+            maxLength={TEXT_LIMITS.personName}
             {...register("firstName")}
           />
           <TextField
             label={t("common.name.lastName.single")}
             autoComplete="family-name"
             error={errors.lastName?.message ? t(errors.lastName.message) : undefined}
+            maxLength={TEXT_LIMITS.personName}
             {...register("lastName")}
           />
         </div>
@@ -137,6 +140,7 @@ function RegisterPage() {
           type="email"
           autoComplete="email"
           error={errors.email?.message ? t(errors.email.message) : undefined}
+          maxLength={TEXT_LIMITS.email}
           {...register("email")}
         />
         <PasswordField
@@ -145,6 +149,7 @@ function RegisterPage() {
           hint={passwordMet ? t("auth.register.passwordOk") : t("auth.register.passwordHint")}
           hintMet={passwordMet}
           error={errors.password?.message ? t(errors.password.message) : undefined}
+          maxLength={TEXT_LIMITS.password}
           {...register("password")}
         />
         {/* F11-SITE-LEGAL-02: las dos casillas nacen SIN marcar y sin las dos

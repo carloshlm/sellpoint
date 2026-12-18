@@ -65,7 +65,7 @@ export const updateProductSchema = z
 // controller a partir de la query, para no fijar acá qué campos existen (LEY
 // de genericidad).
 export const listProductsQuerySchema = z.object({
-  query: z.string().trim().optional(),
+  query: z.string().trim().max(200).optional(),
   composite: z.enum(["true", "false"]).optional(),
   // F10-VARIANT-11: solo las variantes de un modelo. El modelo de otro
   // negocio no se encuentra (RLS) y el listado sale vacío, sin 404. Vacío

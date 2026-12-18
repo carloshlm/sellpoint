@@ -5,6 +5,7 @@ import { useForm } from "react-hook-form";
 import { useTranslation } from "react-i18next";
 import { ReadOnlyField } from "@/components/form/read-only-field";
 import { TextField } from "@/components/form/text-field";
+import { TEXT_LIMITS } from "@/components/form/text-limits";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import type { ApiError } from "@/lib/api";
@@ -132,18 +133,21 @@ function ProfileDetails({ user }: { user: AuthUser }) {
             label={t("common.name.firstName")}
             autoComplete="given-name"
             error={errors.firstName?.message ? t(errors.firstName.message) : undefined}
+            maxLength={TEXT_LIMITS.personName}
             {...register("firstName")}
           />
           <TextField
             label={t(LAST_NAME_LABEL_KEY[formatoDeNombre])}
             autoComplete="family-name"
             error={errors.lastName?.message ? t(errors.lastName.message) : undefined}
+            maxLength={TEXT_LIMITS.personName}
             {...register("lastName")}
           />
           {pideSegundoApellido && (
             <TextField
               label={t("common.name.secondLastName")}
               error={errors.secondLastName?.message ? t(errors.secondLastName.message) : undefined}
+              maxLength={TEXT_LIMITS.personName}
               {...register("secondLastName")}
             />
           )}

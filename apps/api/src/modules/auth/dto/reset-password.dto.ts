@@ -5,7 +5,7 @@ import { passwordSchema } from "./register-tenant.dto";
 // `token` vacío/ausente cae al fallbackKey del pipe (auth.token_invalid,
 // mismo criterio que verify-email.dto.ts).
 export const resetPasswordSchema = z.object({
-  token: z.string().trim().min(1, "auth.token_invalid"),
+  token: z.string().trim().min(1, "auth.token_invalid").max(512),
   password: passwordSchema,
 });
 

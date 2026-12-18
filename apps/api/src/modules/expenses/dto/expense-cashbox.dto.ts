@@ -32,7 +32,7 @@ export const createCashboxPaymentSchema = z
       .trim()
       .max(CASHBOX_PAYMENT_NOTE_MAX, { message: "expenses.cashbox_note_too_long" })
       .nullish(),
-    code: z.string().nullish(),
+    code: z.string().max(32).nullish(),
   })
   .strict();
 
@@ -72,7 +72,7 @@ export type CreateCashboxEntryDto = z.infer<typeof createCashboxEntrySchema>;
  * (si hace falta, y su forma, los revisa el service).
  */
 export const createCashboxWithdrawalSchema = createCashboxEntrySchema
-  .extend({ code: z.string().nullish() })
+  .extend({ code: z.string().max(32).nullish() })
   .strict();
 
 export type CreateCashboxWithdrawalDto = z.infer<typeof createCashboxWithdrawalSchema>;

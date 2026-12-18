@@ -28,7 +28,7 @@ export const stockReportQuerySchema = z
       .optional()
       .transform((valor) => valor === "true"),
     /** Parcial e insensible, sobre SKU y nombre. */
-    search: z.string().trim().min(1).optional(),
+    search: z.string().trim().min(1).max(200).optional(),
     /**
      * `lots` baja al detalle por lote y ubicación (F5-STK-05). Es un modo y no
      * un endpoint aparte porque son los mismos filtros sobre el mismo stock,

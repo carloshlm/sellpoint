@@ -91,7 +91,7 @@ const linesSchema = z.array(movementLineSchema).min(1).max(500);
 const headerShape = {
   warehouseId: z.uuid(),
   reference: z.string().trim().min(1).max(120).optional(),
-  reasonNote: z.string().trim().min(1).optional(),
+  reasonNote: z.string().trim().min(1).max(500).optional(),
   authorizedBy: z.uuid().optional(),
   linkedWarehouseId: z.uuid().optional(),
   transferId: z.uuid().optional(),

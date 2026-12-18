@@ -5,6 +5,7 @@ import { useForm } from "react-hook-form";
 import { useTranslation } from "react-i18next";
 import { AuthCard } from "@/components/auth/auth-card";
 import { PasswordField } from "@/components/form/password-field";
+import { TEXT_LIMITS } from "@/components/form/text-limits";
 import { Button } from "@/components/ui/button";
 import type { ApiError } from "@/lib/api";
 import { useResetPassword } from "@/lib/auth/hooks";
@@ -87,6 +88,7 @@ function ResetPasswordPage() {
           hint={passwordMet ? t("auth.register.passwordOk") : t("auth.register.passwordHint")}
           hintMet={passwordMet}
           error={errors.password?.message ? t(errors.password.message) : undefined}
+          maxLength={TEXT_LIMITS.password}
           {...register("password")}
         />
         <Button type="submit" size="lg" disabled={resetMutation.isPending}>

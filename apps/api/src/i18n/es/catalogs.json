@@ -10,6 +10,7 @@
   "field_required": "Este campo es obligatorio.",
   "field_unknown": "Este campo no existe en el catálogo.",
   "field_must_be_text": "Este campo debe ser texto.",
+  "field_text_too_long": "Este texto es demasiado largo: máximo 2,000 caracteres.",
   "field_must_be_number": "Este campo debe ser un número.",
   "field_must_be_reference": "Elige un registro del catálogo al que apunta este campo.",
   "field_has_data": "Este campo tiene datos cargados. Confirma para ocultarlo: sus valores se conservan.",

@@ -109,7 +109,7 @@ export type SuspendTenantInput = z.infer<typeof suspendTenantSchema>;
  * su hash, por eso no se recorta) y el nombre exacto del negocio.
  */
 export const deleteTenantSchema = z.object({
-  password: z.string().min(1),
-  confirmName: z.string().trim().min(1),
+  password: z.string().min(1).max(1024),
+  confirmName: z.string().trim().min(1).max(254),
 });
 export type DeleteTenantInput = z.infer<typeof deleteTenantSchema>;

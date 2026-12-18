@@ -163,7 +163,7 @@ export function lotCodeField() {
 export const updateDocumentSchema = z.object({
   reasonCode: z.enum([...SELECTABLE_ENTRY_REASONS, ...SELECTABLE_EXIT_REASONS]).optional(),
   reference: z.string().trim().min(1).max(120).nullish(),
-  reasonNote: z.string().trim().min(1).nullish(),
+  reasonNote: z.string().trim().min(1).max(500).nullish(),
   authorizedBy: z.uuid().nullish(),
   linkedWarehouseId: z.uuid().nullish(),
 });

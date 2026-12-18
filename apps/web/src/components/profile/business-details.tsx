@@ -23,6 +23,7 @@ import { MoneyField } from "@/components/form/money-field";
 import { ReadOnlyField } from "@/components/form/read-only-field";
 import { SelectField } from "@/components/form/select-field";
 import { TextField } from "@/components/form/text-field";
+import { TEXT_LIMITS } from "@/components/form/text-limits";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -325,11 +326,13 @@ function BusinessDetails({ user }: { user: AuthUser }) {
             label={t("common.profile.business.name")}
             autoComplete="organization"
             error={errors.name?.message ? t(errors.name.message) : undefined}
+            maxLength={TEXT_LIMITS.tenantName}
             {...register("name")}
           />
           <TextField
             label={t("common.profile.business.legalName")}
             error={errors.legalName?.message ? t(errors.legalName.message) : undefined}
+            maxLength={TEXT_LIMITS.legalName}
             {...register("legalName")}
           />
           <TextField
@@ -345,6 +348,7 @@ function BusinessDetails({ user }: { user: AuthUser }) {
                 ? t(errors.taxId.message, { example: ejemploFiscal ?? "" })
                 : undefined
             }
+            maxLength={TEXT_LIMITS.taxId}
             {...register("taxId", {
               onBlur: (event) =>
                 setValue("taxId", normalizeTaxId(user.tenant.country, event.target.value), {

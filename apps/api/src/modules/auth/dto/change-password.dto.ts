@@ -16,8 +16,8 @@ import { z } from "zod";
  * momento en que se evalúa.
  */
 export const changePasswordSchema = z.object({
-  currentPassword: z.string().min(1),
-  newPassword: z.string().min(1),
+  currentPassword: z.string().min(1).max(1024),
+  newPassword: z.string().min(1).max(256),
 });
 
 export type ChangePasswordDto = z.infer<typeof changePasswordSchema>;

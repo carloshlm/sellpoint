@@ -60,6 +60,15 @@ describe("validateRecordAttributes (F2-CAT-04)", () => {
       ]);
     });
 
+    it("text admite hasta 2,000 caracteres; con 2,001 responde un error propio", () => {
+      const fields = [field({ key: "nombre", label: "nombre", fieldType: "text" })];
+
+      expect(validateRecordAttributes(fields, { nombre: "a".repeat(2000) })).toEqual([]);
+      expect(validateRecordAttributes(fields, { nombre: "a".repeat(2001) })).toEqual([
+        { key: "nombre", message: "catalogs.field_text_too_long" },
+      ]);
+    });
+
     it("number exige un número FINITO, no un string que parece número", () => {
       // Aceptar "500" abriría la puerta a "aproximadamente 3" un día después.
       const fields = [field({ key: "dosis", label: "dosis", fieldType: "number" })];

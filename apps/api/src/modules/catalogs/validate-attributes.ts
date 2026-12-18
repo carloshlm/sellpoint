@@ -34,6 +34,9 @@ export interface FieldError {
   message: string;
 }
 
+/** Largo máximo de un atributo de texto: cabe una nota larga, no un documento. */
+export const MAX_TEXT_ATTRIBUTE_LENGTH = 2000;
+
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export function validateRecordAttributes(
@@ -91,7 +94,10 @@ function isEmpty(value: unknown): boolean {
 function checkType(field: FieldDefinition, value: unknown): string | null {
   switch (field.fieldType) {
     case "text":
-      return typeof value === "string" ? null : "catalogs.field_must_be_text";
+      if (typeof value !== "string") {
+        return "catalogs.field_must_be_text";
+      }
+      return value.length > MAX_TEXT_ATTRIBUTE_LENGTH ? "catalogs.field_text_too_long" : null;
 
     case "number":
       // Finito y number de verdad: aceptar "500" abriría la puerta a

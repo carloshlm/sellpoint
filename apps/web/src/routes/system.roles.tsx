@@ -9,6 +9,7 @@ import { ProtectedRoute } from "@/components/auth/protected-route";
 import { FeatureLockCard } from "@/components/billing/feature-gate";
 import { ConfirmDialog } from "@/components/common/confirm-dialog";
 import { TextField } from "@/components/form/text-field";
+import { TEXT_LIMITS } from "@/components/form/text-limits";
 import { AppLayout } from "@/components/layout/app-layout";
 import { PermissionChecklist } from "@/components/system/permission-checklist";
 import { RoleList } from "@/components/system/role-list";
@@ -399,6 +400,7 @@ function RoleCreateForm({
           <TextField
             label={t("users.roles.form.name")}
             error={errors.name?.message ? t(errors.name.message) : undefined}
+            maxLength={TEXT_LIMITS.roleName}
             {...register("name")}
           />
           <div className="flex gap-2">

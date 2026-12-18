@@ -7,6 +7,8 @@
  * vivir duplicado en literales.
  */
 
+const MAX_THROTTLE_EMAIL_LENGTH = 254;
+
 export function authIpThrottleKey(ip: string | undefined): string {
   return `throttle:auth-ip:${ip}`;
 }
@@ -21,5 +23,11 @@ export function normalizeThrottleEmail(value: unknown): string | undefined {
     return undefined;
   }
   const normalized = value.trim().toLowerCase();
-  return normalized === "" ? undefined : normalized;
+  // Un correo real mide a lo sumo 254 caracteres: uno más largo no puede ser
+  // válido, así que no genera clave por correo (el límite por IP sigue
+  // aplicando) y la clave de Redis no crece con el texto que mande quien sea.
+  if (normalized === "" || normalized.length > MAX_THROTTLE_EMAIL_LENGTH) {
+    return undefined;
+  }
+  return normalized;
 }

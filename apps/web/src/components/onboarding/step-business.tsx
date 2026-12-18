@@ -18,6 +18,7 @@ import { businessTypeLabelKey, usesVariantsHintKeys } from "@/business-types/lab
 import { AddressFields } from "@/components/form/address-fields";
 import { SelectField } from "@/components/form/select-field";
 import { TextField } from "@/components/form/text-field";
+import { TEXT_LIMITS } from "@/components/form/text-limits";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
@@ -399,6 +400,7 @@ function StepBusiness({ tenant, isSubmitting, formError, onSubmit, detected }: S
         // este campo lo nombra — el hint lo aclara.
         hint={t("onboarding.step1.legalNameHint")}
         error={errors.legalName?.message ? t(errors.legalName.message) : undefined}
+        maxLength={TEXT_LIMITS.legalName}
         {...register("legalName")}
       />
       <TextField
@@ -413,6 +415,7 @@ function StepBusiness({ tenant, isSubmitting, formError, onSubmit, detected }: S
             ? t(errors.taxId.message, { example: ejemploFiscal ?? "" })
             : undefined
         }
+        maxLength={TEXT_LIMITS.taxId}
         {...register("taxId", {
           onBlur: (event) =>
             setValue("taxId", normalizeTaxId(country || null, event.target.value), {

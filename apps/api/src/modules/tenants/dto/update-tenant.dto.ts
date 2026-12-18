@@ -19,18 +19,19 @@ import { z } from "zod";
 // solo lugar sin migración.
 export const updateTenantSchema = z
   .object({
-    name: z.string().trim().min(1).optional(),
-    legalName: z.string().trim().min(1).optional(),
+    name: z.string().trim().min(1).max(254).optional(),
+    legalName: z.string().trim().min(1).max(254).optional(),
     // F1-TAXID (2026-09-10): BORRABLE (null), como `phone` — capturarlo una
     // vez no lo vuelve obligatorio, y «» cuenta como «sin dato». El FORMATO se
     // valida en el service, que sí ve el país guardado.
     taxId: z
       .string()
       .trim()
+      .max(32)
       .nullable()
       .transform((v) => (v === "" ? null : v))
       .optional(),
-    address: z.string().trim().min(1).optional(),
+    address: z.string().trim().min(1).max(200).optional(),
     // F1-ADDR-03: la dirección estructurada. Los tres son BORRABLES (null),
     // como `phone`: capturarlos una vez no los vuelve obligatorios, y «» cuenta
     // como «sin dato». El CP se normaliza y se valida contra el país en el
@@ -63,9 +64,9 @@ export const updateTenantSchema = z
     // aceptar separadores acá dejaría cinco formatos del mismo teléfono en la
     // base. Sin validación de longitudes por país, mismo criterio que country.
     phone: z.string().refine(isE164, { message: "tenants.invalid_phone" }).nullable().optional(),
-    timezone: z.string().trim().min(1).optional(),
+    timezone: z.string().trim().min(1).max(64).optional(),
     currency: z.enum(SUPPORTED_CURRENCIES).optional(),
-    templateChoice: z.string().trim().min(1).optional(),
+    templateChoice: z.string().trim().min(1).max(64).optional(),
     // F10-BIZTYPE-03: el tipo de negocio, o null para quitarlo. Acá solo la
     // forma: que sea un código de la lista GENERAL (`BUSINESS_TYPES`) lo decide
     // el service, con 422 como la región y el CP. Las listas por país solo

@@ -337,7 +337,7 @@ export type UpdateProductModelPrices = z.output<typeof updateProductModelPricesS
 
 /** `GET /product-models`: busca por nombre o código; sin archivados por omisión. */
 export const listProductModelsQuerySchema = z.object({
-  query: z.string().trim().optional(),
+  query: z.string().trim().max(200).optional(),
   includeArchived: z
     .enum(["true", "false"])
     .transform((value) => value === "true")
