@@ -190,8 +190,10 @@ nombre: nunca tus precios, tus existencias ni nada de tu negocio.
 Abre el producto con **Ver**. En la pestaña **Información** cambias sus datos y
 presionas **Guardar**.
 
-- El **Código de barras** aparece bloqueado, para que un escaneo accidental no lo
-  cambie. Si de verdad necesitas corregirlo, presiona **Cambiar**.
+- Si el producto ya tiene **Código de barras**, aparece bloqueado, para que un
+  escaneo accidental no lo cambie. Si de verdad necesitas corregirlo, presiona
+  **Cambiar**. Si el producto no tiene código, el campo queda abierto para que
+  lo captures.
 - La **Unidad base** ya no se puede cambiar cuando el producto tiene existencias,
   movimientos o forma parte de un producto compuesto.
 - **Desactivar** lo deja de ofrecer sin perder su historia. Primero sus

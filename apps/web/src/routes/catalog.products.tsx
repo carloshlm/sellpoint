@@ -396,7 +396,7 @@ function ProductsContent() {
 
           <div className="flex items-center justify-between text-sm">
             <span data-testid="products-total">
-              {t("products.pagination", { total: data?.total ?? 0 })}
+              {t("products.pagination", { count: data?.total ?? 0 })}
             </span>
             <div className="flex items-center gap-2">
               <Button
@@ -749,7 +749,11 @@ function ProductForm({
    * frena el API con `products.barcode_taken`.
    */
   const [codigoDesbloqueado, setCodigoDesbloqueado] = useState(false);
-  const codigoBloqueado = !esAlta && !codigoDesbloqueado;
+  // Solo se bloquea un código que YA está guardado (el valor con el que se
+  // cargó el producto, no lo que se teclea ahora): un producto sin código
+  // nace con el campo abierto y teclear en él no lo vuelve a cerrar.
+  const tieneCodigoGuardado = (basePresentation?.barcode ?? "") !== "";
+  const codigoBloqueado = !esAlta && tieneCodigoGuardado && !codigoDesbloqueado;
   const [sugerencia, setSugerencia] = useState<{
     estado: BarcodeLookup["status"];
     lang: string | null;

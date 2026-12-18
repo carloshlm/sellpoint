@@ -15,7 +15,8 @@
   "invalid_amount": "Enter the amount using digits and a decimal point only, like 150.00",
   "composition_cycle": "That relationship forms a cycle: one of the products would end up containing itself. Remove the reverse composition before adding this one.",
   "availableUnits": "Can build",
-  "pagination": "{{total}} products",
+  "pagination": "{{count}} products",
+  "pagination_one": "{{count}} product",
   "previous": "Previous",
   "next": "Next",
   "tabs": {

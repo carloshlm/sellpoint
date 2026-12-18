@@ -48,6 +48,8 @@
     "sold": "Más vendidos",
     "profit": "Mayor utilidad",
     "units": "Unidades",
+    "unitsCount": "{{count}} unidades",
+    "unitsCount_one": "{{count}} unidad",
     "revenue": "Venta",
     "cost": "Costo",
     "profitCol": "Utilidad",

@@ -99,6 +99,29 @@ const PRODUCT: productsApi.ProductDetail = {
   presentations: [],
 };
 
+/** Un producto que ya trae su código de barras guardado en la presentación base. */
+const PRODUCT_CON_CODIGO: productsApi.ProductDetail = {
+  ...PRODUCT,
+  tracksLots: false,
+  hasLotStock: false,
+  presentations: [
+    {
+      id: "pres-1",
+      productId: "prod-1",
+      name: "Pieza",
+      factor: "1",
+      isPurchasable: true,
+      isSellable: true,
+      isDefaultSale: true,
+      allowFractionalInput: false,
+      barcode: "7503010020615",
+      price: "10.00",
+      cost: null,
+      isActive: true,
+    },
+  ],
+};
+
 async function openProduct(
   costTaxMode: "included" | "excluded" = "excluded",
   taxMode: "included" | "excluded" = "included",
@@ -123,6 +146,47 @@ async function openProduct(
   await user.click(await screen.findByRole("button", { name: /^Ver / }));
   return user;
 }
+
+describe("El total del listado de productos", () => {
+  async function abrirListado() {
+    useAuthStore
+      .getState()
+      .setAuth("jwt", demoUser(["products:read", "products:manage"], "excluded", "included"));
+    const router = createRouter({
+      routeTree,
+      history: createMemoryHistory({ initialEntries: ["/catalog/products"] }),
+    });
+    await router.load();
+    render(
+      <I18nextProvider i18n={createI18n()}>
+        <QueryClientProvider client={createQueryClient()}>
+          <RouterProvider router={router} />
+        </QueryClientProvider>
+      </I18nextProvider>,
+    );
+    return screen.findByTestId("products-total");
+  }
+
+  it("dice «1 producto» en singular y «23 productos» en plural", async () => {
+    mockedProducts.listProducts.mockResolvedValue({
+      total: 1,
+      page: 1,
+      pageSize: 20,
+      items: [{ ...PRODUCT, price: "0.02" }],
+    });
+    expect(await abrirListado()).toHaveTextContent(/^1 producto$/);
+  });
+
+  it("con varios productos el total va en plural", async () => {
+    mockedProducts.listProducts.mockResolvedValue({
+      total: 23,
+      page: 1,
+      pageSize: 20,
+      items: [{ ...PRODUCT, price: "0.02" }],
+    });
+    expect(await abrirListado()).toHaveTextContent(/^23 productos$/);
+  });
+});
 
 describe("Borrar un producto (F2-PROD)", () => {
   beforeEach(() => {
@@ -805,11 +869,7 @@ describe("Los dos códigos del alta (F2-PROD)", () => {
         pageSize: 20,
         items: [{ ...PRODUCT, price: "0.02" }],
       });
-      mockedProducts.getProduct.mockResolvedValue({
-        ...PRODUCT,
-        tracksLots: false,
-        hasLotStock: false,
-      });
+      mockedProducts.getProduct.mockResolvedValue(PRODUCT_CON_CODIGO);
       const user = await openProduct();
 
       const codigo = (await screen.findByLabelText(/código de barras/i)) as HTMLInputElement;
@@ -926,11 +986,7 @@ describe("Los dos códigos del alta (F2-PROD)", () => {
           pageSize: 20,
           items: [{ ...PRODUCT, price: "0.02" }],
         });
-        mockedProducts.getProduct.mockResolvedValue({
-          ...PRODUCT,
-          tracksLots: false,
-          hasLotStock: false,
-        });
+        mockedProducts.getProduct.mockResolvedValue(PRODUCT_CON_CODIGO);
         const user = await openProduct();
 
         await user.click(await screen.findByRole("button", { name: "Cambiar" }));
@@ -939,6 +995,30 @@ describe("Los dos códigos del alta (F2-PROD)", () => {
 
         expect(mockedProducts.lookupBarcode).not.toHaveBeenCalled();
       });
+    });
+
+    it("al editar un producto SIN código de barras el campo nace abierto y sin «Cambiar»", async () => {
+      mockedProducts.listProducts.mockResolvedValue({
+        total: 1,
+        page: 1,
+        pageSize: 20,
+        items: [{ ...PRODUCT, price: "0.02" }],
+      });
+      mockedProducts.getProduct.mockResolvedValue({
+        ...PRODUCT,
+        tracksLots: false,
+        hasLotStock: false,
+      });
+      const user = await openProduct();
+
+      const codigo = (await screen.findByLabelText(/código de barras/i)) as HTMLInputElement;
+      expect(codigo).not.toHaveAttribute("readonly");
+      expect(screen.queryByRole("button", { name: "Cambiar" })).not.toBeInTheDocument();
+
+      // Y teclear en él no lo vuelve a bloquear a media captura.
+      await user.type(codigo, "7503");
+      expect(codigo).toHaveValue("7503");
+      expect(codigo).not.toHaveAttribute("readonly");
     });
 
     it("en el ALTA no hay candado que estorbe", async () => {

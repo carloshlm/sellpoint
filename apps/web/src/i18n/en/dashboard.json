@@ -48,6 +48,8 @@
     "sold": "Top sellers",
     "profit": "Top profit",
     "units": "Units",
+    "unitsCount": "{{count}} units",
+    "unitsCount_one": "{{count}} unit",
     "revenue": "Revenue",
     "cost": "Cost",
     "profitCol": "Profit",

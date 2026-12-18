@@ -176,7 +176,7 @@
     "cashboxOther": "{{name}}'s shift ({{warehouse}})",
     "cashboxHint": "An expense paid from the drawer is subtracted from the expected cash when that shift closes.",
     "account": "Cash or bank account",
-    "accountHint": "Optional. For example “BBVA” or “Petty cash”.",
+    "accountHint": "Optional. For example “Main account” or “Petty cash”.",
     "dueDate": "Due",
     "reference": "Reference",
     "referenceHint": "Invoice, receipt or note number.",

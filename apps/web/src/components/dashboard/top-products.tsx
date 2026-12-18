@@ -162,10 +162,9 @@ function TopProducts({ period }: { period: DashboardPeriod }) {
                     </span>
                   )}
                   <span className="text-muted-foreground tabular-nums">
-                    {Number(producto.units)}{" "}
                     {seMide(producto.unit)
-                      ? unitSymbol(producto.unit)
-                      : t("dashboard.top.units").toLowerCase()}
+                      ? `${Number(producto.units)} ${unitSymbol(producto.unit)}`
+                      : t("dashboard.top.unitsCount", { count: Number(producto.units) })}
                   </span>
                   <span className="w-24 text-right tabular-nums">{dinero(producto.revenue)}</span>
                 </li>

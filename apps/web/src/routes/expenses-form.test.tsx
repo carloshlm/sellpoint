@@ -292,6 +292,15 @@ describe("Gastos — formulario (F9-EXP-14)", () => {
     );
   });
 
+  it("la ayuda de «Cuenta de caja o banco» da ejemplos genéricos, sin nombrar un banco real", async () => {
+    await renderNuevo();
+    const user = userEvent.setup();
+    await user.selectOptions(await screen.findByLabelText("Pago"), "transfer");
+    const ayuda = await screen.findByText(/^Opcional\. Por ejemplo/);
+    expect(ayuda).toHaveTextContent("Opcional. Por ejemplo «Cuenta principal» o «Caja chica».");
+    expect(ayuda).not.toHaveTextContent(/BBVA/);
+  });
+
   it("un beneficiario deshabilita el picker de proveedor", async () => {
     await renderNuevo();
     const user = userEvent.setup();

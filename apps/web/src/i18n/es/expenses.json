@@ -176,7 +176,7 @@
     "cashboxOther": "Turno de {{name}} ({{warehouse}})",
     "cashboxHint": "Un gasto pagado del cajón se resta del efectivo esperado al cerrar ese turno.",
     "account": "Cuenta de caja o banco",
-    "accountHint": "Opcional. Por ejemplo «BBVA» o «Caja chica».",
+    "accountHint": "Opcional. Por ejemplo «Cuenta principal» o «Caja chica».",
     "dueDate": "Vence",
     "reference": "Referencia",
     "referenceHint": "Número de factura, recibo o nota.",

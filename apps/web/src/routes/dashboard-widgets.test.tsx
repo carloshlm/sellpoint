@@ -233,6 +233,37 @@ describe("Los widgets del panel (F5-DASH-11..15)", () => {
     expect(screen.getByText("842 unidades")).toBeInTheDocument();
   });
 
+  it("lo contado va en singular con uno y en plural con varios: «1 unidad», «3 unidades»", async () => {
+    mocked.getDashboardProducts.mockResolvedValue({
+      ...PRODUCTS,
+      topSold: [
+        {
+          itemId: "p1",
+          sku: "COC-600",
+          name: "Coca-Cola 600ml",
+          units: "1",
+          unit: "unit",
+          revenue: "10",
+          deltaPct: null,
+        },
+        {
+          itemId: "p2",
+          sku: "SAB-45",
+          name: "Sabritas 45g",
+          units: "3",
+          unit: "unit",
+          revenue: "60",
+          deltaPct: null,
+        },
+      ],
+    });
+    await renderDashboard();
+    await screen.findByText("Más vendidos");
+    expect(screen.getByText("1 unidad")).toBeInTheDocument();
+    expect(screen.getByText("3 unidades")).toBeInTheDocument();
+    expect(screen.queryByText("1 unidades")).not.toBeInTheDocument();
+  });
+
   it("la unidad se escribe con su símbolo: gramos «g» y litros «L», no el código interno", async () => {
     mocked.getDashboardProducts.mockResolvedValue({
       ...PRODUCTS,
