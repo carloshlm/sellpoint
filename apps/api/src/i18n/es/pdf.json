@@ -127,6 +127,7 @@
     "payment": "Pago",
     "status": "Estado",
     "canceled": "Cancelada",
+    "canceledAfterClose": "Cancelada después del cierre",
     "total": "Total",
     "expensesTitle": "Gastos del cajón",
     "category": "Categoría",
@@ -153,7 +154,8 @@
         "safe": "A la caja fuerte",
         "bank_deposit": "Depósito al banco",
         "owner": "Retiro del dueño",
-        "other": "Otro"
+        "other": "Otro",
+        "sale_refund": "Devolución de venta"
       }
     },
     "movementCanceled": "Anulado",

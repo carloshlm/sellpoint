@@ -76,6 +76,11 @@ export interface PdfShiftCloseInput {
     paymentMethod: string | null;
     status: string;
     total: string;
+    /**
+     * Cancelada después del cierre (2026-12-17): sigue en los totales del
+     * turno, así que no se tacha; el estado lo dice.
+     */
+    canceledAfterClose?: boolean;
   }[];
   expenses: PdfShiftCashExpense[];
   /** F10-CASHMOV-06: del más viejo al más nuevo, con los anulados. Sin movimientos, no hay lista. */
@@ -182,7 +187,9 @@ export function buildShiftCloseDefinition(input: PdfShiftCloseInput, t: Translat
               ),
               ...sales.map((venta) => {
                 const cancelada = venta.status === "canceled";
-                const marca = cancelada ? { decoration: "lineThrough", color: GRIS } : {};
+                const despuesDelCierre = cancelada && venta.canceledAfterClose === true;
+                const marca =
+                  cancelada && !despuesDelCierre ? { decoration: "lineThrough", color: GRIS } : {};
                 return [
                   { text: venta.folio, ...marca },
                   { text: cuando(venta.createdAt), ...marca },
@@ -191,7 +198,14 @@ export function buildShiftCloseDefinition(input: PdfShiftCloseInput, t: Translat
                     text: venta.paymentMethod === null ? "" : k(`method.${venta.paymentMethod}`),
                     ...marca,
                   },
-                  { text: cancelada ? k("canceled") : "", color: GRIS },
+                  {
+                    text: despuesDelCierre
+                      ? k("canceledAfterClose")
+                      : cancelada
+                        ? k("canceled")
+                        : "",
+                    color: GRIS,
+                  },
                   { text: dinero(venta.total), alignment: "right", ...marca },
                 ];
               }),

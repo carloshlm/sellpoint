@@ -124,6 +124,7 @@ export class ShiftPdfService {
           paymentMethod: paymentLabel(venta.payments),
           status: venta.status,
           total: venta.total,
+          canceledAfterClose: venta.canceledAfterClose,
         })),
         expenses: gastos.map((gasto) => ({
           folio: gasto.folio,

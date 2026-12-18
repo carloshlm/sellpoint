@@ -75,6 +75,12 @@ export interface ShiftSaleRow {
   total: string;
   /** F10-SPLITPAY — cómo se pagó, uno por método. Al final: no mueve los de siempre. */
   payments: SalePaymentBrief[];
+  /**
+   * Cancelada DESPUÉS del cierre del turno (2026-12-17): al cerrar contaba, así
+   * que sigue en los totales del turno cerrado; su efectivo salió del turno
+   * abierto de quien la canceló. Al final, como `payments`.
+   */
+  canceledAfterClose: boolean;
 }
 
 /** El turno con sus ventas: lo que devuelve `GET /reports/shifts/:id`. */
@@ -279,6 +285,11 @@ export class ShiftsReportService {
         status: v.status,
         total: v.total.toString(),
         payments: paymentBriefs(v.payments),
+        canceledAfterClose:
+          v.status === "canceled" &&
+          v.canceledAt !== null &&
+          fila.closedAt !== null &&
+          v.canceledAt > fila.closedAt,
       }));
       return { ...this.fila(fila, totales, gastos, sumas), sales, movements, tips };
     });

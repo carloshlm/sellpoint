@@ -27,6 +27,12 @@ type Tx = Pick<Prisma.TransactionClient, "sale" | "salePayment">;
  * $500 pagada con $300 en efectivo y $200 con tarjeta suma 300 al efectivo y
  * 200 a la tarjeta: al cajón solo entró lo del efectivo. `count` son las
  * ventas que usaron el método, así que esa venta cuenta en los dos.
+ *
+ * Un turno CERRADO se queda con los números con los que cuadró (2026-12-17):
+ * una venta que se canceló después de su cierre sigue contando en él, porque
+ * al cerrar sí estaba; su efectivo salió del turno abierto de quien canceló
+ * («Devolución de venta»). La segunda consulta trae solo esos pagos, que son
+ * pocos; para un turno abierto no trae nada.
  */
 export async function totalesPorSesion(
   tx: Tx,
@@ -47,20 +53,58 @@ export async function totalesPorSesion(
     _sum: { amount: true },
     _count: { _all: true },
   });
+  const canceladas = await tx.salePayment.findMany({
+    where: {
+      tenantId,
+      cashboxSessionId: { in: [...sessionIds] },
+      sale: { status: "canceled" },
+      session: { status: "closed" },
+    },
+    select: {
+      cashboxSessionId: true,
+      method: true,
+      amount: true,
+      sale: { select: { canceledAt: true } },
+      session: { select: { closedAt: true } },
+    },
+  });
+  const despuesDelCierre = canceladas.filter((c) =>
+    canceladaDespuesDelCierre(c.sale.canceledAt, c.session.closedAt),
+  );
   for (const id of sessionIds) {
     resultado.set(
       id,
       PAYMENT_METHODS.map((method) => {
         const fila = filas.find((f) => f.cashboxSessionId === id && f.method === method);
+        const total = fila?._sum.amount ?? new Prisma.Decimal(0);
+        const extra = despuesDelCierre.filter(
+          (c) => c.cashboxSessionId === id && c.method === method,
+        );
         return {
           method,
-          total: (fila?._sum.amount ?? new Prisma.Decimal(0)).toString(),
-          count: fila?._count._all ?? 0,
+          // Sin canceladas después del cierre, el total sale tal cual de la
+          // base, como siempre.
+          total:
+            extra.length === 0
+              ? total.toString()
+              : extra
+                  .reduce((suma, c) => suma.plus(c.amount), new Prisma.Decimal(total))
+                  .toString(),
+          count: (fila?._count._all ?? 0) + extra.length,
         };
       }),
     );
   }
   return resultado;
+}
+
+/**
+ * Si una venta cancelada contaba todavía al cerrar su turno: la cancelación
+ * llegó después del cierre. Las dos fechas existen en una venta cancelada de
+ * un turno cerrado; si faltara alguna, no cuenta, como antes.
+ */
+function canceladaDespuesDelCierre(canceledAt: Date | null, closedAt: Date | null): boolean {
+  return canceledAt !== null && closedAt !== null && canceledAt > closedAt;
 }
 
 /** F10-TIPS-REG — las propinas de un turno por cómo se dieron. */
@@ -77,6 +121,9 @@ export interface SessionTip {
  * efectivo esperado y la utilidad). Solo ventas `completed` —anular una venta
  * saca su propina— y solo los métodos que tuvieron propinas, en el orden del
  * catálogo. Un turno sin propinas vuelve con la lista vacía.
+ *
+ * Como en `totalesPorSesion`, un turno cerrado sigue contando la propina de
+ * una venta que se canceló después de su cierre (2026-12-17).
  */
 export async function propinasPorSesion(
   tx: Tx,
@@ -101,20 +148,49 @@ export async function propinasPorSesion(
     _sum: { tipAmount: true },
     _count: { _all: true },
   });
+  const canceladas = await tx.sale.findMany({
+    where: {
+      tenantId,
+      cashboxSessionId: { in: [...sessionIds] },
+      status: "canceled",
+      tipAmount: { not: null },
+      session: { status: "closed" },
+    },
+    select: {
+      cashboxSessionId: true,
+      tipMethod: true,
+      tipAmount: true,
+      canceledAt: true,
+      session: { select: { closedAt: true } },
+    },
+  });
+  const despuesDelCierre = canceladas.filter((c) =>
+    canceladaDespuesDelCierre(c.canceledAt, c.session.closedAt),
+  );
   for (const id of sessionIds) {
     resultado.set(
       id,
       PAYMENT_METHODS.flatMap((method) => {
         const fila = filas.find((f) => f.cashboxSessionId === id && f.tipMethod === method);
-        return fila === undefined
-          ? []
-          : [
-              {
-                method,
-                amount: (fila._sum.tipAmount ?? new Prisma.Decimal(0)).toString(),
-                count: fila._count._all,
-              },
-            ];
+        const extra = despuesDelCierre.filter(
+          (c) => c.cashboxSessionId === id && c.tipMethod === method,
+        );
+        if (fila === undefined && extra.length === 0) {
+          return [];
+        }
+        const base = fila?._sum.tipAmount ?? new Prisma.Decimal(0);
+        return [
+          {
+            method,
+            amount:
+              extra.length === 0
+                ? base.toString()
+                : extra
+                    .reduce((suma, c) => suma.plus(c.tipAmount ?? 0), new Prisma.Decimal(base))
+                    .toString(),
+            count: (fila?._count._all ?? 0) + extra.length,
+          },
+        ];
       }),
     );
   }

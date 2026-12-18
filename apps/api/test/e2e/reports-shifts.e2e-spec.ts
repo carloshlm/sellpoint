@@ -634,6 +634,87 @@ describe("Reporte de cierres de turno (F5-SHIFT)", () => {
     }
   });
 
+  /**
+   * 2026-12-17 — una venta en efectivo cancelada DESPUÉS de cerrar su turno:
+   * el turno cerrado se queda con los números con los que cuadró y marca la
+   * venta «Cancelada después del cierre»; el efectivo sale del turno abierto
+   * de quien canceló, como «Devolución de venta». Un negocio aparte.
+   */
+  it("el turno cerrado conserva su cuadre y marca la venta cancelada después del cierre", async () => {
+    const otro = await registerTenant(app, "shifts-cancel-after-close");
+    await prisma.tenant.update({ where: { id: otro.tenantId }, data: { timezone: TZ } });
+    const almacen = await almacenInicial(prisma, otro.tenantId);
+    const producto = await crearProducto(app, otro.token, 300);
+    await cargarStock(app, otro.token, almacen, producto.id, 1);
+    const primero = (
+      await post(otro.token, "/pos/session", { warehouseId: almacen, openingCash: 0 }).expect(201)
+    ).body as { id: string };
+    const venta = (
+      await post(otro.token, "/pos/sales", {
+        paymentMethod: "cash",
+        lines: [{ productId: producto.id, quantity: 1 }],
+      }).expect(201)
+    ).body as { id: string; folio: string };
+    await post(otro.token, "/pos/session/close", { declaredCash: 300 }).expect(200);
+    const segundo = (
+      await post(otro.token, "/pos/session", { warehouseId: almacen, openingCash: 500 }).expect(201)
+    ).body as { id: string };
+
+    await post(otro.token, `/pos/sales/${venta.id}/cancel`, {
+      reason: "Se cobró dos veces",
+    }).expect(200);
+
+    const cerrado = (await get(otro.token, `/reports/shifts/${primero.id}`).expect(200)).body as {
+      calculatedCash: string;
+      cashDifference: string;
+      totals: { method: string; total: string; count: number }[];
+      sales: Record<string, unknown>[];
+    };
+    expect(cerrado).toMatchObject({ calculatedCash: "300", cashDifference: "0" });
+    expect(cerrado.totals.find((x) => x.method === "cash")).toEqual({
+      method: "cash",
+      total: "300",
+      count: 1,
+    });
+    expect(cerrado.sales).toHaveLength(1);
+    expect(cerrado.sales[0]).toMatchObject({ status: "canceled", canceledAfterClose: true });
+    // Al final de la fila: no mueve los campos de siempre.
+    expect(Object.keys(cerrado.sales[0] ?? {}).at(-1)).toBe("canceledAfterClose");
+
+    const abierto = (await get(otro.token, `/reports/shifts/${segundo.id}`).expect(200)).body as {
+      movements: Record<string, unknown>[];
+    };
+    expect(abierto.movements).toEqual([
+      expect.objectContaining({
+        type: "out",
+        reason: "sale_refund",
+        amount: "300",
+        note: venta.folio,
+      }),
+    ]);
+
+    const bajar = (url: string) =>
+      request(app.getHttpServer())
+        .get(url)
+        .set("Authorization", bearer(otro.token))
+        .buffer(true)
+        .parse((r, cb) => {
+          const chunks: Buffer[] = [];
+          r.on("data", (c: Buffer) => chunks.push(c));
+          r.on("end", () => cb(null, Buffer.concat(chunks)));
+        });
+    const papelCerrado = textoDelPdf(
+      (await bajar(`/reports/shifts/${primero.id}/pdf`).expect(200)).body as Buffer,
+    );
+    expect(papelCerrado).toContain("Efectivo (1)");
+    expect(papelCerrado).toContain("Cancelada después del cierre");
+    const papelAbierto = textoDelPdf(
+      (await bajar(`/reports/shifts/${segundo.id}/pdf`).expect(200)).body as Buffer,
+    );
+    expect(papelAbierto).toContain("Devolución de venta");
+    expect(papelAbierto).toContain(venta.folio);
+  });
+
   it("sin reports:read → 403", async () => {
     const soloVende = tokenService.signAccessToken({
       sub: cajeroId,

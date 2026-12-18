@@ -1,4 +1,4 @@
-import { totalesEnCero, totalesPorSesion } from "./cashbox-totals";
+import { propinasPorSesion, totalesEnCero, totalesPorSesion } from "./cashbox-totals";
 
 /**
  * Una consulta para varios turnos; cada uno vuelve con los tres métodos en el
@@ -11,9 +11,12 @@ import { totalesEnCero, totalesPorSesion } from "./cashbox-totals";
  */
 describe("totalesPorSesion (F5-SHIFT-01)", () => {
   const groupBy = jest.fn();
-  const tx = { salePayment: { groupBy } } as never;
+  const findMany = jest.fn();
+  const tx = { salePayment: { groupBy, findMany } } as never;
 
   beforeEach(() => {
+    findMany.mockReset();
+    findMany.mockResolvedValue([]);
     groupBy.mockReset();
     groupBy.mockResolvedValue([
       {
@@ -64,5 +67,111 @@ describe("totalesPorSesion (F5-SHIFT-01)", () => {
   it("sin turnos no consulta nada", async () => {
     expect((await totalesPorSesion(tx, "t1", [])).size).toBe(0);
     expect(groupBy).not.toHaveBeenCalled();
+    expect(findMany).not.toHaveBeenCalled();
+  });
+
+  /**
+   * 2026-12-17 — un turno cerrado se queda con los números con los que cuadró:
+   * una venta que se canceló DESPUÉS de su cierre sigue contando en él (su
+   * efectivo salió del turno abierto de quien canceló). Una cancelada antes
+   * del cierre, no: ya no contaba al cerrar.
+   */
+  it("un turno cerrado sigue contando lo que se canceló después de su cierre, y no lo de antes", async () => {
+    const cerro = new Date("2026-12-17T19:00:00Z");
+    findMany.mockResolvedValue([
+      {
+        cashboxSessionId: "s1",
+        method: "cash",
+        amount: "300.00",
+        sale: { canceledAt: new Date("2026-12-17T20:00:00Z") },
+        session: { closedAt: cerro },
+      },
+      {
+        cashboxSessionId: "s1",
+        method: "card",
+        amount: "40.00",
+        sale: { canceledAt: new Date("2026-12-17T18:00:00Z") },
+        session: { closedAt: cerro },
+      },
+    ]);
+
+    const mapa = await totalesPorSesion(tx, "t1", ["s1", "s2"]);
+
+    expect(mapa.get("s1")).toEqual([
+      { method: "cash", total: "450", count: 3 },
+      { method: "card", total: "40.00", count: 1 },
+      { method: "transfer", total: "0", count: 0 },
+    ]);
+    expect(mapa.get("s2")?.[2]).toEqual({ method: "transfer", total: "9.50", count: 1 });
+    expect(findMany.mock.calls[0]?.[0]).toMatchObject({
+      where: {
+        tenantId: "t1",
+        cashboxSessionId: { in: ["s1", "s2"] },
+        sale: { status: "canceled" },
+        session: { status: "closed" },
+      },
+    });
+  });
+});
+
+describe("propinasPorSesion (F10-TIPS-REG)", () => {
+  const groupBy = jest.fn();
+  const findMany = jest.fn();
+  const tx = { sale: { groupBy, findMany } } as never;
+
+  beforeEach(() => {
+    groupBy.mockReset();
+    groupBy.mockResolvedValue([
+      {
+        cashboxSessionId: "s1",
+        tipMethod: "cash",
+        _sum: { tipAmount: "20.00" },
+        _count: { _all: 1 },
+      },
+    ]);
+    findMany.mockReset();
+    findMany.mockResolvedValue([]);
+  });
+
+  it("solo las de ventas completadas, por método", async () => {
+    const mapa = await propinasPorSesion(tx, "t1", ["s1", "s2"]);
+    expect(mapa.get("s1")).toEqual([{ method: "cash", amount: "20.00", count: 1 }]);
+    expect(mapa.get("s2")).toEqual([]);
+  });
+
+  // 2026-12-17: como los totales, la propina de una venta cancelada después
+  // del cierre se queda en el turno cerrado.
+  it("un turno cerrado sigue contando la propina de lo que se canceló después de su cierre", async () => {
+    const cerro = new Date("2026-12-17T19:00:00Z");
+    findMany.mockResolvedValue([
+      {
+        cashboxSessionId: "s2",
+        tipMethod: "card",
+        tipAmount: "15.00",
+        canceledAt: new Date("2026-12-17T20:00:00Z"),
+        session: { closedAt: cerro },
+      },
+      {
+        cashboxSessionId: "s1",
+        tipMethod: "cash",
+        tipAmount: "5.00",
+        canceledAt: new Date("2026-12-17T18:00:00Z"),
+        session: { closedAt: cerro },
+      },
+    ]);
+
+    const mapa = await propinasPorSesion(tx, "t1", ["s1", "s2"]);
+
+    expect(mapa.get("s1")).toEqual([{ method: "cash", amount: "20.00", count: 1 }]);
+    expect(mapa.get("s2")).toEqual([{ method: "card", amount: "15", count: 1 }]);
+    expect(findMany.mock.calls[0]?.[0]).toMatchObject({
+      where: {
+        tenantId: "t1",
+        cashboxSessionId: { in: ["s1", "s2"] },
+        status: "canceled",
+        tipAmount: { not: null },
+        session: { status: "closed" },
+      },
+    });
   });
 });
