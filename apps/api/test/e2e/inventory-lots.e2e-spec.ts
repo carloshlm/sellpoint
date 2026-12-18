@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import type { INestApplication } from "@nestjs/common";
 import { Test, type TestingModule } from "@nestjs/testing";
+import { lotExpiryToday } from "@sellpoint/shared";
 import request from "supertest";
 import type { App } from "supertest/types";
 import { AppModule } from "../../src/app.module";
@@ -10,6 +11,12 @@ import { MAILER } from "../../src/modules/mail/mailer.port";
 import { NoopMailer } from "../../src/modules/mail/noop.mailer";
 import { extractTokenFromLink } from "./support/extract-token-from-link";
 import { startTestApp } from "./support/start-test-app";
+
+/**
+ * La zona del negocio de prueba (la de omisión de `tenants.timezone`): de
+ * ella sale el «hoy» con que el API decide la caducidad.
+ */
+const ZONA_DEL_NEGOCIO = "America/Mexico_City";
 
 /**
  * F3-LOTS-02 — consultar los lotes de un producto y las ubicaciones de un
@@ -343,10 +350,9 @@ describe("Lotes y ubicaciones (F3-LOTS-02)", () => {
    * construir infraestructura para una necesidad que todavía nadie expresó.
    */
   describe("GET /inventory/expiring", () => {
-    /** Una fecha a N días de hoy, en formato de columna DATE. */
+    /** Una fecha a N días del día del negocio, en formato de columna DATE. */
     function enDias(dias: number): Date {
-      const d = new Date();
-      d.setUTCHours(0, 0, 0, 0);
+      const d = lotExpiryToday(ZONA_DEL_NEGOCIO);
       d.setUTCDate(d.getUTCDate() + dias);
       return d;
     }

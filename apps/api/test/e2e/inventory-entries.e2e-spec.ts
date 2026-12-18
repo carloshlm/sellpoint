@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import type { INestApplication } from "@nestjs/common";
 import { Test, type TestingModule } from "@nestjs/testing";
+import { lotExpiryToday } from "@sellpoint/shared";
 import ExcelJS from "exceljs";
 import request from "supertest";
 import type { App } from "supertest/types";
@@ -10,6 +11,12 @@ import { MAILER } from "../../src/modules/mail/mailer.port";
 import { NoopMailer } from "../../src/modules/mail/noop.mailer";
 import { extractTokenFromLink } from "./support/extract-token-from-link";
 import { startTestApp } from "./support/start-test-app";
+
+/**
+ * La zona del negocio de prueba (la de omisión de `tenants.timezone`): de
+ * ella sale el «hoy» con que el API decide la caducidad.
+ */
+const ZONA_DEL_NEGOCIO = "America/Mexico_City";
 
 /**
  * F3-ENTRY-01 — el CONFIRM de una entrada.
@@ -770,9 +777,9 @@ describe("Confirmar una entrada (F3-ENTRY-01)", () => {
     });
 
     /** Un día a N de hoy, con el corte UTC de la caducidad, como lo manda la pantalla. */
+    // Un día a N de hoy, en el día del negocio: el «hoy» de la caducidad.
     const dia = (dias: number): string => {
-      const d = new Date();
-      d.setUTCHours(0, 0, 0, 0);
+      const d = lotExpiryToday(ZONA_DEL_NEGOCIO);
       d.setUTCDate(d.getUTCDate() + dias);
       return d.toISOString().slice(0, 10);
     };

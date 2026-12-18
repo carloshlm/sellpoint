@@ -1,3 +1,5 @@
+import { lotExpiryTodayIso } from "@sellpoint/shared";
+
 /**
  * Una fecha de CALENDARIO, sin zona horaria.
  *
@@ -112,4 +114,17 @@ export function businessToday(timeZone: string | undefined, ahora: Date = new Da
   } catch {
     return ahora.toISOString().slice(0, 10);
   }
+}
+
+/**
+ * Hoy como `AAAA-MM-DD` para el calendario de una caducidad: el día del
+ * NEGOCIO (`lotExpiryTodayIso`), no el del navegador ni el de UTC. A las 20:00
+ * de CDMX el día de UTC ya es mañana, y una entrada no dejaba elegir un lote
+ * que caduca hoy (Carlos, 2026-12-18). Sin zona del negocio, la del navegador.
+ */
+export function businessLotExpiryToday(
+  timeZone: string | undefined,
+  now: Date = new Date(),
+): string {
+  return lotExpiryTodayIso(timeZone ?? Intl.DateTimeFormat().resolvedOptions().timeZone, now);
 }

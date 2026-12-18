@@ -1,3 +1,4 @@
+import { localCalendarDate } from "./day-range";
 import type { InventoryDocumentType, MovementReason } from "./inventory";
 
 /**
@@ -18,10 +19,12 @@ import type { InventoryDocumentType, MovementReason } from "./inventory";
  *     dar entrada si la caducidad es fecha pasada»). Caducar HOY se permite:
  *     el día que caduca, el lote todavía sirve.
  *
- * «Hoy» es la medianoche UTC, el MISMO corte que ya usaban la etiqueta
- * «Vencido» de existencias, FEFO y «próximos a vencer»: `expires_at` es una
- * columna DATE y compararla contra un instante con hora correría el corte
- * según el huso del servidor.
+ * «Hoy» es el día del calendario del NEGOCIO (su zona horaria), escrito a
+ * medianoche UTC: `expires_at` es una columna DATE y se compara fecha contra
+ * fecha, sin hora. Hasta el 2026-12-18 era el día de UTC, y a partir de las
+ * 18:00 de CDMX un lote que caducaba ese mismo día ya contaba como vencido:
+ * la venta se lo saltaba y una entrada no aceptaba esa fecha. El mismo corte
+ * lo usan la etiqueta «Vencido» de existencias, FEFO y «próximos a vencer».
  */
 export const LOT_EXPIRY_MIN_YEAR = 2000;
 export const LOT_EXPIRY_MAX_YEAR = 2099;
@@ -72,16 +75,17 @@ export function documentRejectsPastExpiry(document: {
   );
 }
 
-/** Hoy, como lo cuenta una caducidad: la medianoche UTC de ese instante. */
-export function lotExpiryToday(now: Date = new Date()): Date {
-  const hoy = new Date(now.getTime());
-  hoy.setUTCHours(0, 0, 0, 0);
-  return hoy;
+/**
+ * Hoy, como lo cuenta una caducidad: el día del negocio en su zona horaria,
+ * a medianoche UTC (la forma en que Prisma devuelve una columna DATE).
+ */
+export function lotExpiryToday(timeZone: string, now: Date = new Date()): Date {
+  return new Date(`${lotExpiryTodayIso(timeZone, now)}T00:00:00.000Z`);
 }
 
 /** Hoy como `AAAA-MM-DD` (el `min` de una caducidad en una entrada). */
-export function lotExpiryTodayIso(now: Date = new Date()): string {
-  return lotExpiryToday(now).toISOString().slice(0, 10);
+export function lotExpiryTodayIso(timeZone: string, now: Date = new Date()): string {
+  return localCalendarDate(timeZone, now);
 }
 
 /**
@@ -108,24 +112,30 @@ export function isLotExpiryYearInRange(value: string | Date): boolean {
   return anio >= LOT_EXPIRY_MIN_YEAR && anio <= LOT_EXPIRY_MAX_YEAR;
 }
 
-/** ¿Ya caducó? Estrictamente ANTES de hoy: caducar hoy no es haber caducado. */
-export function isLotExpiryPast(value: string | Date, now: Date = new Date()): boolean {
-  return comoFecha(value).getTime() < lotExpiryToday(now).getTime();
+/**
+ * ¿Ya caducó? Estrictamente ANTES de `today` (de `lotExpiryToday`): caducar
+ * hoy no es haber caducado.
+ */
+export function isLotExpiryPast(value: string | Date, today: Date): boolean {
+  return comoFecha(value).getTime() < today.getTime();
 }
 
 /**
  * El problema de una caducidad, o `null` si sirve. El año va primero: un
  * 0027 es un error de captura antes que una fecha pasada, y decirle «ya
  * pasó» a quien quiso escribir 2027 lo mandaría a buscar el error equivocado.
+ *
+ * `rejectBefore` es el «hoy» del negocio cuando la regla rechaza lo ya
+ * caducado, o `null` cuando una fecha pasada se permite («Editar lote»).
  */
 export function lotExpiryProblem(
   value: string | Date,
-  options: { rejectPast: boolean; now?: Date },
+  options: { rejectBefore: Date | null },
 ): LotExpiryProblem | null {
   if (!isLotExpiryYearInRange(value)) {
     return "year_out_of_range";
   }
-  if (options.rejectPast && isLotExpiryPast(value, options.now)) {
+  if (options.rejectBefore !== null && isLotExpiryPast(value, options.rejectBefore)) {
     return "in_past";
   }
   return null;

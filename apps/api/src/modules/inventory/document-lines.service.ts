@@ -1,5 +1,6 @@
 import { Injectable, NotFoundException } from "@nestjs/common";
 import { documentRejectsPastExpiry } from "@sellpoint/shared";
+import { hoyDeCaducidad } from "../../common/business-today";
 import {
   type InventoryDocument,
   type InventoryDocumentLine,
@@ -51,7 +52,7 @@ export class DocumentLinesService {
   ): Promise<InventoryDocumentLine> {
     return this.prisma.withTenantContext(user.tenantId, async (tx) => {
       const document = await this.documents.assertDraft(tx, user.tenantId, documentId);
-      assertCaducidadTecleada(document, dto.expiresAt);
+      assertCaducidadTecleada(document, dto.expiresAt, await hoyDeCaducidad(tx, user.tenantId));
 
       // Sin presentación EXPLÍCITA (undefined, no null), la línea nace con la
       // de factor 1 del producto: matemáticamente neutra (cantidad × 1), pero
@@ -129,7 +130,7 @@ export class DocumentLinesService {
   ): Promise<InventoryDocumentLine> {
     return this.prisma.withTenantContext(user.tenantId, async (tx) => {
       const document = await this.documents.assertDraft(tx, user.tenantId, documentId);
-      assertCaducidadTecleada(document, dto.expiresAt);
+      assertCaducidadTecleada(document, dto.expiresAt, await hoyDeCaducidad(tx, user.tenantId));
 
       const linea = await tx.inventoryDocumentLine.findFirst({ where: { id: lineId, documentId } });
       if (linea === null) {
@@ -200,8 +201,9 @@ export class DocumentLinesService {
     return this.prisma.withTenantContext(user.tenantId, async (tx) => {
       const document = await this.documents.assertDraft(tx, user.tenantId, documentId);
       // Antes de borrar: un rechazo deja el borrador como estaba.
+      const hoy = await hoyDeCaducidad(tx, user.tenantId);
       dto.lines.forEach((line, index) => {
-        assertCaducidadTecleada(document, line.expiresAt, { lineIndex: index });
+        assertCaducidadTecleada(document, line.expiresAt, hoy, { lineIndex: index });
       });
       // Se validan TODOS antes de borrar: un desglose malo deja el borrador como estaba.
       const desgloses: BreakdownData[] = [];
@@ -261,13 +263,14 @@ type BreakdownData =
 function assertCaducidadTecleada(
   document: InventoryDocument,
   expiresAt: string | null | undefined,
+  hoy: Date,
   args: Record<string, unknown> = {},
 ): void {
   if (!expiresAt) {
     return;
   }
   assertLotExpiry(expiresAt, {
-    rejectPast: documentRejectsPastExpiry(document),
+    rejectBefore: documentRejectsPastExpiry(document) ? hoy : null,
     namespace: "inventory",
     args: { ...args, field: "expiresAt" },
   });

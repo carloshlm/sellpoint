@@ -11,7 +11,6 @@ import {
   LOT_EXPIRY_MAX_DATE,
   LOT_EXPIRY_MIN_DATE,
   localeToBcp47,
-  lotExpiryTodayIso,
   normalizeLotCode,
   REASON_RULES,
   unitLabelFor,
@@ -34,7 +33,11 @@ import { usePermissions } from "@/lib/auth/permissions";
 import { fieldErrorsOf } from "@/lib/field-errors";
 import { removeDocumentLine, updateDocumentLine } from "@/lib/inventory/api";
 import { headerErrors } from "@/lib/inventory/entry-schema";
-import { formatBusinessDate, formatCalendarDate } from "@/lib/inventory/format-date";
+import {
+  businessLotExpiryToday,
+  formatBusinessDate,
+  formatCalendarDate,
+} from "@/lib/inventory/format-date";
 import {
   DOCUMENTS_QUERY_KEY,
   useCancelDocument,
@@ -172,7 +175,7 @@ export function DocumentDetail({ documentId }: DocumentDetailProps) {
   // 2026-11-02): en una entrada de mercancía, de hoy en adelante; en las
   // demás, cualquier día de 2000 a 2099. El API es la garantía.
   const minCaducidad = documentRejectsPastExpiry(document)
-    ? lotExpiryTodayIso()
+    ? businessLotExpiryToday(timeZone)
     : LOT_EXPIRY_MIN_DATE;
 
   // La cabecera se valida ANTES de mandar: descubrir que faltaba la nota por

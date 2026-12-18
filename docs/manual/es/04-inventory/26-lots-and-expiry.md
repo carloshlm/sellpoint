@@ -37,6 +37,10 @@ marca con error si el producto es nuevo o todavía no llevaba lote.
   saca primero los lotes, porque lo que no tiene lote no tiene caducidad.
 - **Lo vencido no se vende.** El punto de venta no toma piezas de un lote
   vencido. Para sacarlas del inventario, dales salida con motivo **Caducado**.
+- **El día que caduca, el lote todavía sirve.** Cuenta como vencido a partir del
+  día siguiente, según la **Zona horaria** de tu negocio (capítulo 1), no la de
+  la computadora: una venta a las ocho de la noche todavía toma el lote que
+  caduca ese día.
 
 ## Dónde ver tus lotes
 

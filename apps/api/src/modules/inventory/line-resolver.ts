@@ -5,6 +5,7 @@ import {
   type MovementReason,
   rejectsExpiredLots,
 } from "@sellpoint/shared";
+import { hoyDeCaducidad } from "../../common/business-today";
 import { Prisma } from "../../generated/prisma/client";
 import { assertLotExpiry } from "./lot-expiry";
 
@@ -82,6 +83,12 @@ export interface ResolveOptions {
   rejectPastExpiry?: boolean;
 }
 
+/**
+ * Las opciones con el «hoy» del negocio (`hoyDeCaducidad`), que `resolveLines`
+ * lee una vez para todo el documento: con él se decide qué caducidad ya pasó.
+ */
+type ResolveOptionsConHoy = ResolveOptions & { hoy: Date };
+
 type ProductRow = {
   id: string;
   sku: string;
@@ -119,8 +126,12 @@ export async function resolveLines(
   tx: Prisma.TransactionClient,
   tenantId: string,
   lines: RawLine[],
-  options: ResolveOptions,
+  opcionesSinHoy: ResolveOptions,
 ): Promise<ResolvedLine[]> {
+  const options: ResolveOptionsConHoy = {
+    ...opcionesSinHoy,
+    hoy: await hoyDeCaducidad(tx, tenantId),
+  };
   const preview = options.mode === "preview";
   const productIds = [...new Set(lines.map((l) => l.productId))];
   const presentationIds = [
@@ -218,7 +229,7 @@ async function resolveOne(
   tenantId: string,
   line: RawLine,
   lineIndex: number,
-  options: ResolveOptions,
+  options: ResolveOptionsConHoy,
   productById: Map<string, ProductRow>,
   presentationById: Map<string, PresentationRow>,
   preview: boolean,
@@ -328,7 +339,7 @@ async function resolveLot(
   tenantId: string,
   product: ProductRow,
   line: RawLine,
-  options: ResolveOptions,
+  options: ResolveOptionsConHoy,
   lineIndex: number,
   preview: boolean,
 ): Promise<{ lotId?: string; location?: string; newLot?: boolean }> {
@@ -411,7 +422,7 @@ async function resolveLot(
       (options.rejectPastExpiry === true || guardada === null)
     ) {
       assertLotExpiry(efectiva, {
-        rejectPast: options.rejectPastExpiry === true,
+        rejectBefore: options.rejectPastExpiry === true ? options.hoy : null,
         namespace: "inventory",
         args: { sku: product.sku, lotCode, lineIndex, field: "expiresAt" },
       });
@@ -434,7 +445,7 @@ async function resolveLot(
       rejectsExpiredLots(options.reasonCode) &&
       existing.expiresAt !== null
     ) {
-      if (isLotExpiryPast(existing.expiresAt)) {
+      if (isLotExpiryPast(existing.expiresAt, options.hoy)) {
         throw new UnprocessableEntityException({
           message: "inventory.expired_lot_not_sellable",
           args: {
@@ -465,7 +476,8 @@ async function resolveLot(
   // la que se le escribe—, y lo caducado cuando es mercancía que entra.
   if (line.expiresAt) {
     assertLotExpiry(line.expiresAt, {
-      rejectPast: options.direction === "entry" && options.rejectPastExpiry === true,
+      rejectBefore:
+        options.direction === "entry" && options.rejectPastExpiry === true ? options.hoy : null,
       namespace: "inventory",
       args: { sku: product.sku, lotCode, lineIndex, field: "expiresAt" },
     });

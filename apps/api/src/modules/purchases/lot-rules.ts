@@ -38,6 +38,8 @@ export async function aplicarReglasDeLote(
   tx: TxDeLotes,
   tenantId: string,
   partidas: readonly PartidaConLote[],
+  /** El «hoy» del negocio (`hoyDeCaducidad`): lo de antes ya caducó. */
+  hoy: Date,
   campo: (index: number) => string = (i) => `lines.${i + 1}`,
 ): Promise<LoteResuelto[]> {
   if (partidas.length === 0) return [];
@@ -83,7 +85,7 @@ export async function aplicarReglasDeLote(
       }
       if (pedida === null) expiresAt = guardada;
     }
-    assertCaducidadDeEntrada(expiresAt, index + 1, `${campo(index)}.expiresAt`);
+    assertCaducidadDeEntrada(expiresAt, index + 1, `${campo(index)}.expiresAt`, hoy);
     return { lotCode: partida.lotCode ?? null, expiresAt };
   });
 }
@@ -101,7 +103,8 @@ export function assertCaducidadDeEntrada(
   expiresAt: Date | null,
   line: number,
   field: string,
+  hoy: Date,
 ): void {
   if (expiresAt === null) return;
-  assertLotExpiry(expiresAt, { rejectPast: true, namespace: "purchases", args: { field, line } });
+  assertLotExpiry(expiresAt, { rejectBefore: hoy, namespace: "purchases", args: { field, line } });
 }

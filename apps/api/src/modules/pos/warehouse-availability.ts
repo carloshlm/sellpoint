@@ -1,3 +1,4 @@
+import { hoyDelNegocio } from "../../common/business-today";
 import { Prisma } from "../../generated/prisma/client";
 
 /**
@@ -114,9 +115,12 @@ export async function sellableStock(
 
   // ── 3. Los lotes, partidos en vivos y vencidos ───────────────────────────
   //
-  // `>= CURRENT_DATE` y no `>`: **el día que vence, el lote todavía sirve**.
-  // Mismo criterio que FEFO y que la pestaña de existencias — si difirieran,
-  // el buscador ofrecería hoy lo que la caja rechazaría hoy.
+  // `>= hoy` y no `>`: **el día que vence, el lote todavía sirve**. «Hoy» es
+  // el día del NEGOCIO (`hoyDelNegocio`), no el `CURRENT_DATE` del servidor,
+  // que va en UTC: desde las 18:00 de CDMX ya era mañana. Mismo criterio que
+  // FEFO y que la pestaña de existencias — si difirieran, el buscador
+  // ofrecería hoy lo que la caja rechazaría hoy.
+  const hoy = await hoyDelNegocio(tx, tenantId);
   //
   // `vivo` y `vencido` suman solo las cubetas con saldo, como los candidatos
   // de FEFO; `en_lotes` las suma TODAS, porque el residuo sin lote es
@@ -126,9 +130,9 @@ export async function sellableStock(
     SELECT pl.product_id,
            COALESCE(SUM(sl.quantity) FILTER (
              WHERE sl.quantity > 0
-               AND (pl.expires_at IS NULL OR pl.expires_at >= CURRENT_DATE)), 0)::text AS vivo,
+               AND (pl.expires_at IS NULL OR pl.expires_at >= ${hoy}::date)), 0)::text AS vivo,
            COALESCE(SUM(sl.quantity) FILTER (
-             WHERE sl.quantity > 0 AND pl.expires_at < CURRENT_DATE), 0)::text AS vencido,
+             WHERE sl.quantity > 0 AND pl.expires_at < ${hoy}::date), 0)::text AS vencido,
            COALESCE(SUM(sl.quantity), 0)::text AS en_lotes,
            COALESCE(BOOL_OR(sl.quantity > 0), false) AS con_saldo
       FROM stock_lots sl

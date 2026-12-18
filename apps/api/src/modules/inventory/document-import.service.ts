@@ -4,6 +4,7 @@ import {
   type InventoryDocumentType,
   type Locale,
   lotExpiryProblem,
+  lotExpiryToday,
   normalizeCode,
   normalizeLotCode,
   unitName,
@@ -146,13 +147,14 @@ export class DocumentImportService {
       const document = await this.documents.assertDraft(tx, user.tenantId, documentId);
       // La caducidad llega como texto (formato Texto en el Excel): «05/08» es
       // 5 de agosto en México y 8 de mayo en Estados Unidos.
-      const { country } = await tx.tenant.findUniqueOrThrow({
+      const { country, timezone } = await tx.tenant.findUniqueOrThrow({
         where: { id: user.tenantId },
-        select: { country: true },
+        select: { country: true, timezone: true },
       });
       const diaPrimero = country !== "US";
       // Lo caducado solo pesa en una entrada de mercancía; el año, siempre.
-      const rechazaPasada = documentRejectsPastExpiry(document);
+      // «Hoy» es el día del negocio, no el de UTC.
+      const rechazarAntesDe = documentRejectsPastExpiry(document) ? lotExpiryToday(timezone) : null;
 
       // F9-SUPPCAT-01: los sku viven en MAYÚSCULAS; una planilla con `abc` tiene que encontrar a `ABC`.
       const skus = [
@@ -231,7 +233,7 @@ export class DocumentImportService {
         const problemaCaducidad =
           caducidad.date === null
             ? null
-            : lotExpiryProblem(caducidad.date, { rejectPast: rechazaPasada });
+            : lotExpiryProblem(caducidad.date, { rejectBefore: rechazarAntesDe });
         return {
           row,
           productId,

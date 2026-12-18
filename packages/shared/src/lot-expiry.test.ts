@@ -20,17 +20,32 @@ import {
  * en el campo de fecha se tecleó solo «27» en el año.
  */
 describe("lotExpiryToday", () => {
-  it("es la medianoche UTC del instante, el mismo corte que el «Vencido» del stock", () => {
-    // 23:30 en CDMX del 1 de noviembre ya es 2 de noviembre en UTC: la
-    // caducidad se compara contra una columna DATE, y el corte es UTC.
-    const instante = new Date(Date.UTC(2026, 10, 2, 5, 30));
-    expect(lotExpiryToday(instante).toISOString()).toBe("2026-11-02T00:00:00.000Z");
-    expect(lotExpiryTodayIso(instante)).toBe("2026-11-02");
+  it("es el día del NEGOCIO, no el de UTC: a las 20:00 de CDMX todavía es hoy", () => {
+    // 20:00 del 18 de diciembre en CDMX ya es 19 de diciembre en UTC. Un lote
+    // que caduca el 18 todavía sirve hasta la medianoche del negocio.
+    const instante = new Date(Date.UTC(2026, 11, 19, 2, 0));
+    expect(lotExpiryToday("America/Mexico_City", instante).toISOString()).toBe(
+      "2026-12-18T00:00:00.000Z",
+    );
+    expect(lotExpiryTodayIso("America/Mexico_City", instante)).toBe("2026-12-18");
+  });
+
+  it("en la medianoche del negocio cambia el día", () => {
+    // 00:30 del 19 en CDMX (06:30 UTC): ya es 19 para el negocio.
+    const instante = new Date(Date.UTC(2026, 11, 19, 6, 30));
+    expect(lotExpiryTodayIso("America/Mexico_City", instante)).toBe("2026-12-19");
+  });
+
+  it("la fecha va a medianoche UTC, la misma forma que la columna DATE guardada", () => {
+    const instante = new Date(Date.UTC(2026, 10, 2, 15, 0));
+    expect(lotExpiryToday("America/Toronto", instante).toISOString()).toBe(
+      "2026-11-02T00:00:00.000Z",
+    );
   });
 
   it("no modifica el instante que recibe", () => {
     const instante = new Date(Date.UTC(2026, 10, 2, 15, 0));
-    lotExpiryToday(instante);
+    lotExpiryToday("America/Mexico_City", instante);
     expect(instante.toISOString()).toBe("2026-11-02T15:00:00.000Z");
   });
 });
@@ -59,39 +74,41 @@ describe("isLotExpiryYearInRange", () => {
 });
 
 describe("isLotExpiryPast", () => {
-  const ahora = new Date(Date.UTC(2026, 10, 2, 15, 0));
+  const hoy = new Date("2026-11-02");
 
   it("ayer ya pasó; hoy y mañana no", () => {
     // El día que caduca, el lote todavía sirve: es el mismo criterio de FEFO
     // y de la pestaña de existencias.
-    expect(isLotExpiryPast("2026-11-01", ahora)).toBe(true);
-    expect(isLotExpiryPast("2026-11-02", ahora)).toBe(false);
-    expect(isLotExpiryPast("2026-11-03", ahora)).toBe(false);
+    expect(isLotExpiryPast("2026-11-01", hoy)).toBe(true);
+    expect(isLotExpiryPast("2026-11-02", hoy)).toBe(false);
+    expect(isLotExpiryPast("2026-11-03", hoy)).toBe(false);
   });
 
   it("acepta la fecha como texto o como DATE guardada", () => {
-    expect(isLotExpiryPast(new Date("2026-11-01"), ahora)).toBe(true);
-    expect(isLotExpiryPast(new Date("2026-11-02"), ahora)).toBe(false);
+    expect(isLotExpiryPast(new Date("2026-11-01"), hoy)).toBe(true);
+    expect(isLotExpiryPast(new Date("2026-11-02"), hoy)).toBe(false);
   });
 });
 
 describe("lotExpiryProblem", () => {
-  const ahora = new Date(Date.UTC(2026, 10, 2, 15, 0));
+  const hoy = new Date("2026-11-02");
 
   it("primero el año: un 0027 es un error de captura antes que una fecha pasada", () => {
-    expect(lotExpiryProblem("0027-10-01", { rejectPast: true, now: ahora })).toBe(
-      "year_out_of_range",
-    );
+    expect(lotExpiryProblem("0027-10-01", { rejectBefore: hoy })).toBe("year_out_of_range");
   });
 
   it("una fecha pasada solo es problema cuando la regla lo pide", () => {
-    expect(lotExpiryProblem("2026-10-01", { rejectPast: true, now: ahora })).toBe("in_past");
+    expect(lotExpiryProblem("2026-10-01", { rejectBefore: hoy })).toBe("in_past");
     // «Editar lote» corrige un lote que de verdad caducó: ahí no se rechaza.
-    expect(lotExpiryProblem("2026-10-01", { rejectPast: false, now: ahora })).toBeNull();
+    expect(lotExpiryProblem("2026-10-01", { rejectBefore: null })).toBeNull();
+  });
+
+  it("caducar el mismo día del negocio no es problema", () => {
+    expect(lotExpiryProblem("2026-11-02", { rejectBefore: hoy })).toBeNull();
   });
 
   it("una fecha válida y futura no tiene problema", () => {
-    expect(lotExpiryProblem("2027-10-01", { rejectPast: true, now: ahora })).toBeNull();
+    expect(lotExpiryProblem("2027-10-01", { rejectBefore: hoy })).toBeNull();
   });
 });
 

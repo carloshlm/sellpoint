@@ -1,5 +1,5 @@
 import { ConfigService } from "@nestjs/config";
-import type { MovementReason } from "@sellpoint/shared";
+import { localCalendarDate, type MovementReason } from "@sellpoint/shared";
 import type { Env } from "../../config/env.schema";
 import { Prisma } from "../../generated/prisma/client";
 import { PrismaService } from "../../infrastructure/prisma/prisma.service";
@@ -204,6 +204,84 @@ describe("resolveLotsFefo (F3-CORE-08)", () => {
      * El mensaje importa tanto como el bloqueo. "No hay stock" con doce cajas
      * en el anaquel hace que la persona concluya que el sistema está roto.
      */
+    /**
+     * «Hoy» es el día del NEGOCIO (Carlos, 2026-12-18). Antes era el de UTC, y
+     * a las 20:00 de CDMX —ya 19 en UTC— un lote que caducaba el 18 contaba
+     * como vencido y la venta se lo saltaba. La prueba elige una zona cuyo día
+     * difiere del de UTC a la hora que corra: UTC−12 antes del mediodía UTC,
+     * UTC+14 después. Con el corte en UTC falla en las dos.
+     */
+    it("el lote que caduca hoy en el día del negocio se vende; el de ayer ya no", async () => {
+      const stamp = Date.now();
+      const ahora = new Date();
+      const zona = ahora.getUTCHours() < 12 ? "Etc/GMT+12" : "Pacific/Kiritimati";
+      const hoy = localCalendarDate(zona, ahora);
+      expect(hoy).not.toBe(ahora.toISOString().slice(0, 10));
+      const ayer = new Date(new Date(`${hoy}T00:00:00.000Z`).getTime() - 86_400_000)
+        .toISOString()
+        .slice(0, 10);
+
+      const negocio = await prisma.tenant.create({
+        data: { name: `Tenant fefo zona ${stamp}`, timezone: zona },
+      });
+      const { producto, almacen, loteHoy } = await prisma.withTenantContext(
+        negocio.id,
+        async (tx) => {
+          const product = await tx.product.create({
+            data: {
+              tenantId: negocio.id,
+              sku: `ZON-${stamp}`,
+              name: "Caduca hoy",
+              tracksLots: true,
+            },
+          });
+          const warehouse = await tx.warehouse.create({
+            data: {
+              tenantId: negocio.id,
+              code: `WH-${Math.random().toString(36).slice(2, 10)}`,
+              name: `Zona ${stamp}`,
+            },
+          });
+          const lote = async (lotCode: string, expiresAt: string) => {
+            const lot = await tx.productLot.create({
+              data: {
+                tenantId: negocio.id,
+                productId: product.id,
+                lotCode: `${lotCode}-${stamp}`,
+                expiresAt: new Date(expiresAt),
+              },
+            });
+            await tx.stockLot.create({
+              data: {
+                tenantId: negocio.id,
+                lotId: lot.id,
+                warehouseId: warehouse.id,
+                location: "",
+                quantity: 5,
+              },
+            });
+            return lot.id;
+          };
+          await lote("ayer", ayer);
+          const deHoy = await lote("hoy", hoy);
+          return { producto: product.id, almacen: warehouse.id, loteHoy: deHoy };
+        },
+      );
+
+      const result = await prisma.withTenantContext(negocio.id, (tx) =>
+        resolveLotsFefo(
+          tx,
+          negocio.id,
+          almacen,
+          [linea(1, { productId: producto, sku: "ZON" })],
+          "sale",
+        ),
+      );
+
+      expect(result).toHaveLength(1);
+      expect(result[0]?.lotId).toBe(loteHoy);
+    });
+
     it("si TODO el stock está vencido, el error dice que está vencido y no que falta", async () => {
       const stamp = Date.now();
       const { otroProducto, otroAlmacen } = await prisma.withTenantContext(tenantId, async (tx) => {

@@ -1,4 +1,5 @@
 import { Injectable, NotFoundException, UnprocessableEntityException } from "@nestjs/common";
+import { hoyDeCaducidad } from "../../common/business-today";
 import { assertQuantityFitsPresentation } from "../../common/quantity-rules";
 import { Prisma } from "../../generated/prisma/client";
 import { PrismaService } from "../../infrastructure/prisma/prisma.service";
@@ -342,6 +343,7 @@ export class PurchaseLinesService {
         lotCode: l.lotCode ?? null,
         expiresAt: l.expiresAt ?? null,
       })),
+      await hoyDeCaducidad(tx, tenantId),
     );
     const fiscal = await contextoFiscal(tx, tenantId, [
       ...lineas.map((l) => l.taxGroupId),

@@ -1,4 +1,5 @@
 import { ConfigService } from "@nestjs/config";
+import { lotExpiryToday } from "@sellpoint/shared";
 import type { Env } from "../../config/env.schema";
 import { PrismaService } from "../../infrastructure/prisma/prisma.service";
 import { sellableStock } from "./warehouse-availability";
@@ -30,7 +31,9 @@ describe("sellableStock (F4-CART-01)", () => {
   let residuoNegativo: string;
   let lotesAgotados: string;
 
-  const AYER = new Date();
+  // Ayer en el día del NEGOCIO (la zona por omisión, CDMX), no en UTC: entre
+  // las 18:00 y la medianoche de CDMX, el «ayer» de UTC todavía es hoy ahí.
+  const AYER = lotExpiryToday("America/Mexico_City");
   AYER.setUTCDate(AYER.getUTCDate() - 1);
   const EL_AÑO_QUE_VIENE = new Date();
   EL_AÑO_QUE_VIENE.setUTCFullYear(EL_AÑO_QUE_VIENE.getUTCFullYear() + 1);

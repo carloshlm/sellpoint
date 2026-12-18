@@ -17,12 +17,16 @@ import { lotExpiryIsoDate, lotExpiryProblem } from "@sellpoint/shared";
 export function assertLotExpiry(
   value: string | Date,
   options: {
-    rejectPast: boolean;
+    /**
+     * El «hoy» del negocio (`hoyDeCaducidad`) cuando se rechaza lo ya
+     * caducado, o `null` cuando una fecha pasada se permite.
+     */
+    rejectBefore: Date | null;
     namespace: "inventory" | "purchases";
     args?: Record<string, unknown>;
   },
 ): void {
-  const problema = lotExpiryProblem(value, { rejectPast: options.rejectPast });
+  const problema = lotExpiryProblem(value, { rejectBefore: options.rejectBefore });
   if (problema === null) {
     return;
   }

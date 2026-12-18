@@ -1,4 +1,9 @@
-import { formatBusinessDate, formatBusinessTime, formatCalendarDate } from "./format-date";
+import {
+  businessLotExpiryToday,
+  formatBusinessDate,
+  formatBusinessTime,
+  formatCalendarDate,
+} from "./format-date";
 
 /**
  * F3-EXIT-02 — una caducidad es una fecha de CALENDARIO, no un instante.
@@ -110,5 +115,19 @@ describe("formatBusinessDate con hora (F10-MANFIX-19)", () => {
   /** Sin hora, el comportamiento de siempre: ni rastro de la hora en el texto. */
   it("sin el cuarto argumento, sigue siendo solo la fecha", () => {
     expect(formatBusinessDate(ISO, "es-MX", "America/Mexico_City")).toBe("18/08/26");
+  });
+});
+
+describe("businessLotExpiryToday", () => {
+  it("es el día del NEGOCIO: a las 20:00 de CDMX del 18 todavía es 18, aunque en UTC sea 19", () => {
+    // El `min` del calendario de caducidad: una entrada acepta lo que caduca
+    // hoy, y a las 20:00 el día de UTC ya era mañana (Carlos, 2026-12-18).
+    const ahora = new Date(Date.UTC(2026, 11, 19, 2, 0));
+    expect(businessLotExpiryToday("America/Mexico_City", ahora)).toBe("2026-12-18");
+  });
+
+  it("en la medianoche del negocio cambia de día", () => {
+    const ahora = new Date(Date.UTC(2026, 11, 19, 6, 30));
+    expect(businessLotExpiryToday("America/Mexico_City", ahora)).toBe("2026-12-19");
   });
 });

@@ -1,5 +1,5 @@
 import { ConflictException, Injectable, NotFoundException } from "@nestjs/common";
-import { lotExpiryToday } from "@sellpoint/shared";
+import { hoyDeCaducidad } from "../../common/business-today";
 import { Prisma } from "../../generated/prisma/client";
 import { PrismaService } from "../../infrastructure/prisma/prisma.service";
 import type { UserScope } from "../../infrastructure/warehouse-scope/request-warehouse-scope";
@@ -216,7 +216,7 @@ export class LotsService {
   ) {
     if (input.expiresAt) {
       assertLotExpiry(input.expiresAt, {
-        rejectPast: false,
+        rejectBefore: null,
         namespace: "inventory",
         args: { field: "expiresAt" },
       });
@@ -320,18 +320,18 @@ export class LotsService {
       assertWarehouseInScope(scope, options.warehouseId);
     }
 
-    // Medianoche UTC: `expires_at` es una columna DATE y compararla contra un
-    // instante con hora correría el corte según el huso del servidor.
-    const hoy = lotExpiryToday();
-    const limite = new Date(hoy);
-    limite.setUTCDate(limite.getUTCDate() + options.days);
-    // `onlyExpired` es su propio filtro, no un plazo de cero días (Carlos,
-    // 2026-09-15): lo vencido es lo que caducó ANTES de hoy, y el que caduca
-    // HOY todavía se puede vender. Por eso `lt` y no `lte`, y por eso el plazo
-    // se ignora: son dos preguntas distintas, no la misma con otro número.
-    const ventana = options.onlyExpired === true ? { lt: hoy } : { lte: limite };
-
     const filas = await this.prisma.withTenantContext(user.tenantId, async (tx) => {
+      // El día del NEGOCIO, como fecha a medianoche UTC: `expires_at` es una
+      // columna DATE y se compara fecha contra fecha (`hoyDeCaducidad`).
+      const hoy = await hoyDeCaducidad(tx, user.tenantId);
+      const limite = new Date(hoy);
+      limite.setUTCDate(limite.getUTCDate() + options.days);
+      // `onlyExpired` es su propio filtro, no un plazo de cero días (Carlos,
+      // 2026-09-15): lo vencido es lo que caducó ANTES de hoy, y el que caduca
+      // HOY todavía se puede vender. Por eso `lt` y no `lte`, y por eso el plazo
+      // se ignora: son dos preguntas distintas, no la misma con otro número.
+      const ventana = options.onlyExpired === true ? { lt: hoy } : { lte: limite };
+
       const rows = await tx.stockLot.findMany({
         where: {
           tenantId: user.tenantId,

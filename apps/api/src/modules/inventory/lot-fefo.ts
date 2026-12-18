@@ -1,5 +1,6 @@
 import { UnprocessableEntityException } from "@nestjs/common";
-import { lotExpiryToday, type MovementReason, rejectsExpiredLots } from "@sellpoint/shared";
+import { type MovementReason, rejectsExpiredLots } from "@sellpoint/shared";
+import { hoyDeCaducidad } from "../../common/business-today";
 import { Prisma } from "../../generated/prisma/client";
 import type { ExpandedLine } from "./composition-expander";
 import { loadUnlottedRemainder } from "./count-buckets";
@@ -119,17 +120,6 @@ async function fetchCandidates(
 }
 
 /**
- * Medianoche de hoy en UTC.
- *
- * La comparación con `<` y no con `<=` es deliberada: **el día que vence, el
- * lote todavía sirve**. Un producto que caduca hoy se puede vender hoy; recién
- * mañana está vencido. Mismo criterio que la pestaña de existencias.
- */
-function comienzoDelDiaUtc(): Date {
-  return lotExpiryToday();
-}
-
-/**
  * **El reparto, y NADA más.** Función pura: no consulta, no tira excepciones,
  * no escribe. Devuelve de qué lote sale cada línea y cuánto faltó.
  *
@@ -145,10 +135,17 @@ export function allocateFefo(
   candidatesByProduct: Map<string, LotCandidate[]>,
   lines: { lineIndex: number; productId: string; quantityBase: Prisma.Decimal }[],
   options: {
+    /**
+     * El «hoy» del negocio (`hoyDeCaducidad`). La comparación con `<` y no con
+     * `<=` es deliberada: **el día que vence, el lote todavía sirve**. Un
+     * producto que caduca hoy se puede vender hoy; recién mañana está vencido.
+     * Mismo criterio que la pestaña de existencias.
+     */
+    today: Date;
     excludeExpired?: boolean;
     /** El residuo sin lote por producto (`loadUnlottedRemainder`); puede ser negativo. */
     unlottedByProduct?: ReadonlyMap<string, Prisma.Decimal>;
-  } = {},
+  },
 ): FefoLinePlan[] {
   // Lo ya comprometido por líneas anteriores del MISMO movimiento: dos líneas
   // del mismo producto no pueden repartirse el mismo saldo dos veces. Vale
@@ -156,7 +153,7 @@ export function allocateFefo(
   const comprometido = new Map<string, Prisma.Decimal>();
   const residuoComprometido = new Map<string, Prisma.Decimal>();
   const planes: FefoLinePlan[] = [];
-  const hoy = comienzoDelDiaUtc();
+  const hoy = options.today;
 
   for (const line of lines) {
     // `todos` vs `candidatos` NO es una sutileza de estilo: el `shortfall` de
@@ -276,6 +273,7 @@ export async function planLotsFefo(
   const residuos = await loadUnlottedRemainder(tx, tenantId, warehouseId, productIds, false);
   const candidatos = await fetchCandidates(tx, tenantId, warehouseId, productIds);
   return allocateFefo(candidatos, lines, {
+    today: await hoyDeCaducidad(tx, tenantId),
     excludeExpired: rejectsExpiredLots(reasonCode),
     unlottedByProduct: residuoPrimero(reasonCode, residuos),
   });
@@ -291,7 +289,11 @@ export async function resolveLotsFefo(
   // la toma SIN lote (Carlos, 2026-10-31) y la venta procede. Lo activa SOLO
   // la venta, cuando el plan no controla stock o el admin prendió "Vender
   // sin existencias".
-  options: { allowNegative?: boolean } = {},
+  //
+  // `today` es el «hoy» del negocio cuando quien llama ya lo tiene (la venta
+  // lee la zona antes de abrir la transacción): así no paga otra consulta. Sin
+  // él, se lee aquí con `hoyDeCaducidad`.
+  options: { allowNegative?: boolean; today?: Date } = {},
 ): Promise<ExpandedLine[]> {
   // Solo las líneas que NO traen lote forzado necesitan reparto. El resto
   // pasa tal cual: si el usuario eligió un lote, sabe algo que el sistema no.
@@ -326,6 +328,7 @@ export async function resolveLotsFefo(
       quantityBase: line.quantityBase,
     })),
     {
+      today: options.today ?? (await hoyDeCaducidad(tx, tenantId)),
       excludeExpired: rejectsExpiredLots(reasonCode),
       unlottedByProduct: residuoPrimero(reasonCode, residuos),
     },

@@ -10,6 +10,7 @@ import {
   discountCapCents,
   formatMoney,
   localCalendarDate,
+  lotExpiryToday,
   PAYMENT_METHODS,
   type PaymentMethod,
   type PosLineKind,
@@ -612,7 +613,8 @@ export class SalesService {
             sesion.warehouseId,
             expandidas,
             "sale",
-            { allowNegative },
+            // El «hoy» de la caducidad sale de la zona que ya se leyó arriba.
+            { allowNegative, today: lotExpiryToday(zona) },
           );
 
           await this.ledger.apply(tx, {

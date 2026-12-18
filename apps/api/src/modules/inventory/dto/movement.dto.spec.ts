@@ -1,4 +1,11 @@
+import { lotExpiryToday } from "@sellpoint/shared";
 import { createEntrySchema, createExitSchema } from "./movement.dto";
+
+/**
+ * La zona más atrasada del mundo (UTC−12): el «hoy» del esquema, que no sabe
+ * de qué negocio es la entrada.
+ */
+const ZONA_DEL_NEGOCIO = "Etc/GMT+12";
 
 /**
  * F3-CORE-02 — los DTOs aplican `REASON_RULES` con `superRefine`, así que la
@@ -133,9 +140,10 @@ describe("DTOs de movimiento (F3-CORE-02)", () => {
    * mercancía ya caducada; una salida sí puede nombrar un lote vencido.
    */
   describe("la caducidad", () => {
+    // El esquema no sabe de qué negocio es: su «hoy» es el de UTC−12, la
+    // zona más atrasada, y solo rechaza lo que ya pasó en cualquier zona.
     const dia = (dias: number): string => {
-      const d = new Date();
-      d.setUTCHours(0, 0, 0, 0);
+      const d = lotExpiryToday(ZONA_DEL_NEGOCIO);
       d.setUTCDate(d.getUTCDate() + dias);
       return d.toISOString().slice(0, 10);
     };

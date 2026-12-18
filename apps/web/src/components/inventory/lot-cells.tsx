@@ -1,9 +1,11 @@
-import { LOT_EXPIRY_MAX_DATE, lotExpiryTodayIso, normalizeLotCode } from "@sellpoint/shared";
+import { LOT_EXPIRY_MAX_DATE, normalizeLotCode } from "@sellpoint/shared";
 import { useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { DateField } from "@/components/form/date-field";
 import { Input } from "@/components/ui/input";
+import { businessLotExpiryToday } from "@/lib/inventory/format-date";
 import { useProductLots } from "@/lib/inventory/kardex-hooks";
+import { useAuthStore } from "@/stores/auth.store";
 
 /**
  * Lote y caducidad de una fila — SOLO si el producto se controla por lote.
@@ -51,6 +53,8 @@ export function LotCells({
   expiresError?: string;
 }) {
   const { t } = useTranslation();
+  // El calendario arranca en el día del NEGOCIO, no en el de UTC.
+  const timeZone = useAuthStore((s) => s.user?.tenant?.timezone);
   const codigo = lotCode.trim();
   const { data: lotes } = useProductLots(controlaLote && codigo !== "" ? productId : undefined);
   const ultimoLoteProcesado = useRef(codigo);
@@ -92,7 +96,7 @@ export function LotCells({
           label={expiresLabel}
           className="[&>label]:sr-only"
           value={expiresAt}
-          min={lotExpiryTodayIso()}
+          min={businessLotExpiryToday(timeZone)}
           max={LOT_EXPIRY_MAX_DATE}
           disabled={!editable}
           error={expiresError}

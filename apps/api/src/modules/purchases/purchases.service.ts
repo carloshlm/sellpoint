@@ -13,7 +13,7 @@ import {
   purchaseViewStatus,
   totalMismatch,
 } from "@sellpoint/shared";
-import { hoyDelNegocio } from "../../common/business-today";
+import { hoyDeCaducidad, hoyDelNegocio } from "../../common/business-today";
 import { Prisma } from "../../generated/prisma/client";
 import { PrismaService } from "../../infrastructure/prisma/prisma.service";
 import type { UserScope } from "../../infrastructure/warehouse-scope/request-warehouse-scope";
@@ -494,6 +494,7 @@ export class PurchasesService {
       if (compra.lines.length === 0) {
         throw new UnprocessableEntityException({ message: "purchases.needs_lines" });
       }
+      const hoy = await hoyDeCaducidad(tx, user.tenantId);
       for (const linea of compra.lines) {
         if (linea.quantity === null || linea.quantity.lessThanOrEqualTo(0)) {
           throw new UnprocessableEntityException({
@@ -529,7 +530,12 @@ export class PurchasesService {
           }
         }
         // La caducidad pudo pasar mientras la compra era borrador.
-        assertCaducidadDeEntrada(linea.expiresAt, linea.lineNo, `lines.${linea.lineNo}.expiresAt`);
+        assertCaducidadDeEntrada(
+          linea.expiresAt,
+          linea.lineNo,
+          `lines.${linea.lineNo}.expiresAt`,
+          hoy,
+        );
       }
 
       // Primero el contenido (totales, impuestos y `unit_cost_net`)…

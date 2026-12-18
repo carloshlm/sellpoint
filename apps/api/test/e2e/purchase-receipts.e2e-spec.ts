@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import type { INestApplication } from "@nestjs/common";
 import { Test, type TestingModule } from "@nestjs/testing";
+import { lotExpiryToday } from "@sellpoint/shared";
 import request from "supertest";
 import type { App } from "supertest/types";
 import { AppModule } from "../../src/app.module";
@@ -14,6 +15,12 @@ import {
   type TenantFixture,
 } from "./support/billing-scenario";
 import { startTestApp } from "./support/start-test-app";
+
+/**
+ * La zona del negocio de prueba (la de omisión de `tenants.timezone`): de
+ * ella sale el «hoy» con que el API decide la caducidad.
+ */
+const ZONA_DEL_NEGOCIO = "America/Mexico_City";
 
 /**
  * F9-PO-08 — las recepciones parciales y la carrera del andén.
@@ -458,10 +465,9 @@ describe("Recepciones de una orden de compra (F9-PO-07/08)", () => {
    * mensajes que la compra: la recepción es de la misma familia.
    */
   describe("la caducidad de lo que llega (2026-11-02)", () => {
-    /** Un día a N de hoy, con el corte UTC de la caducidad. */
+    /** Un día a N de hoy, en el día del negocio: el «hoy» de la caducidad. */
     const dia = (dias: number): string => {
-      const d = new Date();
-      d.setUTCHours(0, 0, 0, 0);
+      const d = lotExpiryToday(ZONA_DEL_NEGOCIO);
       d.setUTCDate(d.getUTCDate() + dias);
       return d.toISOString().slice(0, 10);
     };

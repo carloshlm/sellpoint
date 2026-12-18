@@ -5,7 +5,7 @@ import {
   UnprocessableEntityException,
 } from "@nestjs/common";
 import { pendingQuantity } from "@sellpoint/shared";
-import { hoyDelNegocio } from "../../common/business-today";
+import { hoyDeCaducidad, hoyDelNegocio } from "../../common/business-today";
 import { assertQuantityFitsPresentation } from "../../common/quantity-rules";
 import { Prisma } from "../../generated/prisma/client";
 import { PrismaService } from "../../infrastructure/prisma/prisma.service";
@@ -313,6 +313,7 @@ export class PurchaseReceiptsService {
           lotCode: l.lotCode ?? null,
           expiresAt: l.expiresAt ?? null,
         })),
+        await hoyDeCaducidad(tx, user.tenantId),
       );
       await tx.purchaseReceiptLine.deleteMany({ where: { receiptId, tenantId: user.tenantId } });
       await tx.purchaseReceiptLine.createMany({
@@ -365,6 +366,7 @@ export class PurchaseReceiptsService {
       // la entrada confirma (`line-resolver`). Exigirlas aquí y no allá evita
       // la carga que se descubre tarde — la recepción confirmada, la compra
       // registrada, y la entrada rebotando por un lote que nadie anotó.
+      const hoy = await hoyDeCaducidad(tx, user.tenantId);
       recepcion.lines.forEach((linea, index) => {
         if (!linea.purchaseOrderLine.product.tracksLots) return;
         if ((linea.lotCode ?? "") === "") {
@@ -380,7 +382,7 @@ export class PurchaseReceiptsService {
           });
         }
         // La caducidad pudo pasar mientras la recepción era borrador.
-        assertCaducidadDeEntrada(linea.expiresAt, index + 1, `lines.${index + 1}.expiresAt`);
+        assertCaducidadDeEntrada(linea.expiresAt, index + 1, `lines.${index + 1}.expiresAt`, hoy);
       });
       const bloqueadas = new Map((await lineasBloqueadas(tx, orderId)).map((l) => [l.id, l]));
       // Varias líneas de la recepción pueden apuntar a la misma línea de la

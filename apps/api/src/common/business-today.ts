@@ -1,4 +1,4 @@
-import { localCalendarDate } from "@sellpoint/shared";
+import { localCalendarDate, lotExpiryToday } from "@sellpoint/shared";
 import type { Prisma } from "../generated/prisma/client";
 
 /**
@@ -13,9 +13,28 @@ export async function hoyDelNegocio(
   tx: Prisma.TransactionClient,
   tenantId: string,
 ): Promise<string> {
+  return localCalendarDate(await zonaDelNegocio(tx, tenantId), new Date());
+}
+
+/**
+ * El mismo «hoy», como lo cuenta una caducidad (`lotExpiryToday`): la fecha a
+ * medianoche UTC, igual que la columna DATE `expires_at` que devuelve Prisma.
+ * Con él deciden qué lote ya venció la venta (FEFO), las entradas, las
+ * existencias y «próximos a vencer» (Carlos, 2026-12-18: antes era el día de
+ * UTC, y desde las 18:00 de CDMX un lote que caducaba ese día ya contaba como
+ * vencido).
+ */
+export async function hoyDeCaducidad(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+): Promise<Date> {
+  return lotExpiryToday(await zonaDelNegocio(tx, tenantId));
+}
+
+async function zonaDelNegocio(tx: Prisma.TransactionClient, tenantId: string): Promise<string> {
   const negocio = await tx.tenant.findUnique({
     where: { id: tenantId },
     select: { timezone: true },
   });
-  return localCalendarDate(negocio?.timezone ?? "UTC", new Date());
+  return negocio?.timezone ?? "UTC";
 }

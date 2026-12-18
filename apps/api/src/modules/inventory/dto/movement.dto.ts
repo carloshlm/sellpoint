@@ -2,6 +2,7 @@ import {
   hasValidQuantityScale,
   isLotExpiryYearInRange,
   lotExpiryProblem,
+  lotExpiryToday,
   type MovementReason,
   normalizeLotCode,
   QUANTITY_MAX,
@@ -157,6 +158,11 @@ function applyReasonRules(body: MovementBody, ctx: z.RefinementCtx): void {
  * Una entrada no trae mercancía ya caducada (Carlos, 2026-11-02). Caducar HOY
  * se permite: el día que caduca, el lote todavía sirve. Qué motivos lo
  * rechazan lo dice `rejectsPastExpiry`, la misma lista del confirm.
+ *
+ * El esquema no sabe de qué negocio es la entrada, así que su «hoy» es el de
+ * la zona más atrasada del mundo (UTC−12): solo rechaza lo que ya pasó en
+ * cualquier zona. El día exacto del negocio lo decide el servicio con
+ * `hoyDeCaducidad` (Carlos, 2026-12-18).
  */
 function rejectExpiredEntries(body: MovementBody, ctx: z.RefinementCtx): void {
   if (!rejectsPastExpiry(body.reasonCode as MovementReason)) {
@@ -167,7 +173,7 @@ function rejectExpiredEntries(body: MovementBody, ctx: z.RefinementCtx): void {
     // una fecha pasada, y decir las dos cosas confundiría.
     if (
       line.expiresAt !== undefined &&
-      lotExpiryProblem(line.expiresAt, { rejectPast: true }) === "in_past"
+      lotExpiryProblem(line.expiresAt, { rejectBefore: lotExpiryToday("Etc/GMT+12") }) === "in_past"
     ) {
       ctx.addIssue({
         code: "custom",
