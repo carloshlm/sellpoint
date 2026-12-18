@@ -100,8 +100,11 @@ const pagina = (
   meta,
 });
 
-async function renderTransfers(permissions: string[] = ["inventory:read", "inventory:movement"]) {
-  useAuthStore.getState().setAuth("jwt-demo", demoUser(permissions));
+async function renderTransfers(
+  permissions: string[] = ["inventory:read", "inventory:movement"],
+  defaultWarehouseId: string | null = null,
+) {
+  useAuthStore.getState().setAuth("jwt-demo", { ...demoUser(permissions), defaultWarehouseId });
   const router = createRouter({
     routeTree,
     history: createMemoryHistory({ initialEntries: ["/movements/transfers"] }),
@@ -266,6 +269,18 @@ describe("Traspasos en tránsito (F3-TRANSFER-05)", () => {
     });
   });
 
+  it("con una sucursal asignada «Traspasos» abre sin filtrar por destino y muestra lo recién enviado", async () => {
+    // El usuario trabaja en w1 y acaba de enviar un traspaso a w2: si el filtro
+    // «Destino» arrancara en su sucursal, la lista abriría vacía.
+    await renderTransfers(["inventory:read"], "w1");
+
+    expect(await screen.findByText("SAL-000124")).toBeInTheDocument();
+    expect(screen.getByLabelText(/destino/i)).toHaveValue("");
+    expect(mocked.listTransfers).not.toHaveBeenCalledWith(
+      expect.objectContaining({ destinationWarehouseId: expect.anything() }),
+    );
+  });
+
   /**
    * Carlos (2026-09-01): un traspaso cancelado no se perdía de la base, pero
    * sí de la pantalla. La pestaña «Cancelados» lo enseña con su motivo y su
@@ -328,6 +343,24 @@ describe("Lanzar la recepción (F3-TRANSFER-06)", () => {
     // Nada de inputs de cantidad: el conteo ocurre en la pantalla del
     // documento, que ya tiene esa tabla. Una segunda copia divergiría.
     expect(within(dialogo).queryByRole("spinbutton")).not.toBeInTheDocument();
+  });
+
+  it("el resumen dice «1 línea» en singular y «3 líneas» en plural", async () => {
+    mocked.listTransfers.mockResolvedValue(
+      pagina([fila({ lineCount: 1 }), fila({ id: "tr-2", folio: "SAL-000125", lineCount: 3 })]),
+    );
+    const { user } = await renderTransfers();
+    await screen.findByText("SAL-000124");
+
+    await user.click(screen.getAllByRole("button", { name: /recibir/i })[0] as HTMLElement);
+    const uno = await screen.findByRole("alertdialog");
+    expect(within(uno).getByText(/SAL-000124.*· 1 línea ·/)).toBeInTheDocument();
+    expect(within(uno).queryByText(/1 líneas/)).not.toBeInTheDocument();
+    await user.click(within(uno).getByRole("button", { name: /cancelar/i }));
+
+    await user.click(screen.getAllByRole("button", { name: /recibir/i })[1] as HTMLElement);
+    const tres = await screen.findByRole("alertdialog");
+    expect(within(tres).getByText(/SAL-000125.*· 3 líneas ·/)).toBeInTheDocument();
   });
 
   it("«Crear entrada» postea el borrador y navega a la pantalla del documento", async () => {

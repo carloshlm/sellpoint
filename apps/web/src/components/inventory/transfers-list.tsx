@@ -178,8 +178,11 @@ export function TransfersList() {
             <WarehouseSelect
               id="transfers-destination"
               value={destinationWarehouseId}
-              onChange={setDestination}
+              onChange={(id) => setDestination(id === "" ? null : id)}
               scoped={false}
+              // Sin «Todas» el selector arranca en la sucursal del usuario y,
+              // tras enviar un traspaso a otra, la lista abría vacía.
+              allowAll
             />
           </div>
         )}
@@ -394,7 +397,7 @@ function DialogoRecepcion({ row, onClose }: { row: TransferRow; onClose: () => v
         folio: row.folio,
         origin: row.origin.name,
         destination: row.destination.name,
-        lines: row.lineCount,
+        count: row.lineCount,
         who: row.createdBy.name,
       })} — ${t("inventory.transfers.receiveBody")}`}
       confirmLabel={t("inventory.transfers.receiveConfirm")}

@@ -39,8 +39,8 @@ tres pestañas:
 - **Cancelados**: los traspasos que se cancelaron, con su motivo.
 
 El número junto a cada pestaña es cuántos hay. En las dos primeras, el filtro
-**Destino** muestra solo los que van a una sucursal: la pantalla abre con la
-tuya, así que si no ves un traspaso, cambia el destino.
+**Destino** muestra solo los que van a una sucursal: la pantalla abre con
+**Todas las sucursales**, así que ves todo lo pendiente hasta que elijas una.
 
 ![Un traspaso en tránsito hacia la Sucursal Norte](screen:transfers-in-transit)
 

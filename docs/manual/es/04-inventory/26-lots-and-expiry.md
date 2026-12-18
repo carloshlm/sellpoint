@@ -49,7 +49,8 @@ cada sucursal con su cantidad y su caducidad.
   que ya había cuando encendiste los lotes. Va antes que los lotes porque la
   venta lo toma primero. No tiene caducidad y no se edita.
 - **Se descuenta primero** marca lo que va a salir en la próxima venta: el
-  renglón **Sin lote** si lo hay y, si no, el lote que vence antes.
+  renglón **Sin lote** si lo hay y, si no, el lote que vence antes y todavía no
+  está vencido: un lote vencido nunca lleva esta marca.
 - **Vence pronto** avisa que la caducidad está cerca.
 - **Editar lote** corrige el código o la caducidad si se capturaron mal. Cuidado:
   la caducidad decide qué lote sale primero, así que cambiarla puede cambiar de

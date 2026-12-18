@@ -271,6 +271,65 @@ describe("La cara de entrada del documento (F3-ENTRY-02)", () => {
       expect(await screen.findByText(/3\s*Caja\s*=\s*36\s*piezas/i)).toBeInTheDocument();
     });
 
+    /** Una línea que no se resolvió (p. ej. su lote no existe) llega con base 0: no es una equivalencia. */
+    it("una línea con errores no dice «12 Pieza = 0 piezas»", async () => {
+      const PIEZA = { ...CAJA, id: "pres-pieza", name: "Pieza", factor: "1" };
+      const d = detalle({
+        rows: [
+          fila({
+            presentationId: "pres-pieza",
+            quantityInput: "12",
+            quantityBase: "0",
+            errors: [{ field: "lotCode", code: "inventory.errors.lotMissing" }],
+          }),
+        ],
+      });
+      (d.products[0] as DocumentProduct).presentations = [PIEZA];
+      mocked.getDocument.mockResolvedValue(d);
+      await renderDoc();
+      await screen.findByText("PAR-500");
+
+      expect(screen.queryByText(/=/)).not.toBeInTheDocument();
+      expect(screen.queryByText(/0\s*piezas/i)).not.toBeInTheDocument();
+    });
+
+    /** Las líneas de una recepción de traspaso van sin presentación: la base se llama «Pieza», no «Unidad base». */
+    it("la línea sin presentación nombra la unidad del producto, no «Unidad base»", async () => {
+      mocked.getDocument.mockResolvedValue(detalle());
+      await renderDoc();
+      await screen.findByText("PAR-500");
+
+      const opciones = Array.from(
+        screen.getByLabelText(/presentación/i).querySelectorAll("option"),
+      ).map((o) => o.textContent);
+      expect(opciones).toContain("Pieza");
+      expect(opciones).not.toContain("Unidad base");
+    });
+
+    it("confirmada, la línea sin presentación dice «Pieza» y no «Unidad base»", async () => {
+      mocked.getDocument.mockResolvedValue(detalle({ status: "confirmed" }));
+      await renderDoc();
+      await screen.findByText("PAR-500");
+
+      expect(screen.getByText("Pieza")).toBeInTheDocument();
+      expect(screen.queryByText("Unidad base")).not.toBeInTheDocument();
+    });
+
+    /** `expires_at` es una fecha de calendario: se ve como 05/01/2027, no como 2027-01-05. */
+    it("la caducidad de una línea confirmada sale con formato de fecha, no en ISO", async () => {
+      const d = detalle({
+        status: "confirmed",
+        rows: [fila({ lotCode: "L-1", expiresAt: "2027-01-05T00:00:00.000Z" })],
+      });
+      (d.products[0] as DocumentProduct).tracksLots = true;
+      mocked.getDocument.mockResolvedValue(d);
+      await renderDoc();
+      await screen.findByText("PAR-500");
+
+      expect(screen.getByText("05/01/2027")).toBeInTheDocument();
+      expect(screen.queryByText("2027-01-05")).not.toBeInTheDocument();
+    });
+
     it("cambiar la presentación manda el PATCH de esa línea", async () => {
       const user = userEvent.setup();
       mocked.updateDocumentLine.mockResolvedValue({});
@@ -338,7 +397,8 @@ describe("La cara de entrada del documento (F3-ENTRY-02)", () => {
       const opciones = Array.from(
         screen.getByLabelText(/presentación/i).querySelectorAll("option"),
       ).map((o) => o.textContent);
-      expect(opciones[0]).toMatch(/unidad base/i);
+      // La opción de siempre, ahora con el nombre de la unidad del producto.
+      expect(opciones[0]).toBe("Pieza");
     });
   });
 

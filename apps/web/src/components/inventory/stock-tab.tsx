@@ -146,7 +146,7 @@ export function StockTab({ productId }: { productId: string }) {
                     <td className="py-1 text-muted-foreground">—</td>
                   </tr>
                 )}
-                {(row.lots ?? []).map((lot, index) => {
+                {(row.lots ?? []).map((lot, index, lots) => {
                   const clave = claveDeRenglon(row.warehouseId, lot);
                   return (
                     <Fragment key={clave}>
@@ -157,12 +157,15 @@ export function StockTab({ productId }: { productId: string }) {
                             <span className="ml-2 text-muted-foreground">{lot.location}</span>
                           )}
                           {/* El primero FEFO es el que el sistema va a descontar,
-                              salvo que haya saldo sin lote: ese sale antes. */}
-                          {index === 0 && typeof row.unlottedQuantity !== "string" && (
-                            <Badge data-testid="fefo-first" variant="default" className="ml-2">
-                              {t("inventory.kardex.fefoFirst")}
-                            </Badge>
-                          )}
+                              salvo que haya saldo sin lote: ese sale antes. La venta
+                              se salta los lotes vencidos, así que la marca es del
+                              primero que NO lo está. */}
+                          {index === lots.findIndex((l) => !l.expired) &&
+                            typeof row.unlottedQuantity !== "string" && (
+                              <Badge data-testid="fefo-first" variant="default" className="ml-2">
+                                {t("inventory.kardex.fefoFirst")}
+                              </Badge>
+                            )}
                           {/*
                             Vencido y por-vencer son estados EXCLUYENTES y con
                             colores distintos: el amarillo dice «apúrate», el rojo

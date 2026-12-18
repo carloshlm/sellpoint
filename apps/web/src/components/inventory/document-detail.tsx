@@ -617,6 +617,13 @@ function LineRow({
   const queryClient = useQueryClient();
   const currency = (useAuthStore((s) => s.user?.tenant.currency) ?? "MXN") as Currency;
   const presentacion = product?.presentations.find((p) => p.id === row.presentationId);
+  // Sin presentación la línea va en unidad base (p. ej. la recepción de un
+  // traspaso): se llama como el producto, «Pieza», y no «Unidad base». Solo con
+  // el producto desconocido queda el texto genérico.
+  const nombreBase =
+    product === undefined
+      ? t("inventory.document.presentationBase")
+      : unitName(product.baseUnit, resolveUiLocale(i18n));
   const baseUnit = product?.baseUnit ?? "";
   /**
    * F10-BULK-06 — los 600 g sueltos del queso se escriben como 600, no como
@@ -1078,9 +1085,7 @@ function LineRow({
                 guardada sin presentación, para no mentir sobre su estado.
               */}
                     {(!product.presentations.some((p) => Number(p.factor) === 1) ||
-                      row.presentationId === null) && (
-                      <option value="">{t("inventory.document.presentationBase")}</option>
-                    )}
+                      row.presentationId === null) && <option value="">{nombreBase}</option>}
                     {product.presentations.map((p) => (
                       <option key={p.id} value={p.id}>
                         {p.name}
@@ -1089,7 +1094,7 @@ function LineRow({
                   </select>
                 </>
               ) : (
-                (presentacion?.name ?? t("inventory.document.presentationBase"))
+                (presentacion?.name ?? nombreBase)
               )}
             </td>
             <td className="px-2 py-2">
@@ -1231,8 +1236,10 @@ function LineRow({
                       className="rounded-md border border-input bg-background px-2 py-1 text-sm"
                     />
                   </>
+                ) : row.expiresAt === null ? (
+                  "—"
                 ) : (
-                  (row.expiresAt?.slice(0, 10) ?? "—")
+                  formatCalendarDate(row.expiresAt, resolveUiLocale(i18n))
                 )
               ) : (
                 "—"
@@ -1495,7 +1502,14 @@ function Equivalencia({
 }) {
   const { t } = useTranslation();
 
-  if (product === undefined || row.quantityBase === null) {
+  // Una línea que no se resolvió (p. ej. su lote no existe) llega con base 0:
+  // «12 Pieza = 0 piezas» sería mentira, y el error ya explica qué pasa.
+  if (
+    product === undefined ||
+    row.quantityBase === null ||
+    row.errors.length > 0 ||
+    (Number(row.quantityBase) === 0 && Number(row.quantityInput ?? 0) > 0)
+  ) {
     return null;
   }
   const unit = unitName(product.baseUnit, locale, { plural: true }).toLowerCase();

@@ -560,6 +560,50 @@ describe("Tab Stock por sucursal (F3-KARDEX-05)", () => {
     expect(within(segundo).queryByTestId("fefo-first")).not.toBeInTheDocument();
   });
 
+  /** Un lote vencido la venta se lo salta: no puede decir «Se descuenta primero». */
+  it("el lote vencido no lleva «Se descuenta primero»: lo lleva el primero que sí se vende", async () => {
+    mocked.getStock.mockResolvedValue(
+      resumen({
+        rows: [
+          {
+            warehouseId: "w1",
+            name: "Central",
+            quantity: "8",
+            updatedAt: "2026-08-19T10:00:00.000Z",
+            lots: [
+              {
+                lotId: "l1",
+                lotCode: "vencido",
+                expiresAt: "2026-01-01",
+                location: "A-1",
+                quantity: "3",
+                expired: true,
+                expiringSoon: false,
+              },
+              {
+                lotId: "l2",
+                lotCode: "vigente",
+                expiresAt: "2027-01-01",
+                location: "B-2",
+                quantity: "5",
+                expired: false,
+                expiringSoon: false,
+              },
+            ],
+          },
+        ],
+      }),
+    );
+    renderTab(<StockTab productId="p1" />);
+
+    const vencido = (await screen.findByText("vencido")).closest("tr") as HTMLElement;
+    const vigente = screen.getByText("vigente").closest("tr") as HTMLElement;
+
+    expect(within(vencido).getByTestId("expired")).toBeInTheDocument();
+    expect(within(vencido).queryByTestId("fefo-first")).not.toBeInTheDocument();
+    expect(within(vigente).getByTestId("fefo-first")).toBeInTheDocument();
+  });
+
   /**
    * Hallazgo de Carlos (2026-08-20): un lote YA VENCIDO se pintaba «Vence
    * pronto» en amarillo. Son dos cosas distintas y el color tiene que
