@@ -26,6 +26,7 @@ import type {
   CashMovementReasonCode,
   CashMovementTypeCode,
   CreateCashMovementDto,
+  StoredCashMovementReasonCode,
 } from "./dto/cash-movement.dto";
 
 // La fila vive en `cash-movements.ts` (F10-CASHMOV-06): la comparte el detalle
@@ -85,6 +86,7 @@ type MovimientoNuevo = {
 /** Lo que hace falta saber de un movimiento para decidir si se puede anular. */
 type MovimientoAAnular = {
   type: CashMovementTypeCode;
+  reason: StoredCashMovementReasonCode;
   status: "active" | "canceled";
   amount: Prisma.Decimal;
   cashboxSessionId: string;
@@ -353,6 +355,7 @@ export class CashMovementsService {
       where: { id, tenantId: user.tenantId },
       select: {
         type: true,
+        reason: true,
         status: true,
         amount: true,
         cashboxSessionId: true,
@@ -363,7 +366,9 @@ export class CashMovementsService {
 }
 
 /**
- * Lo que impide anular, en orden: que no exista; que su turno ya cerró (con el
+ * Lo que impide anular, en orden: que no exista; que sea una «Devolución de
+ * venta» (su venta ya quedó cancelada: anularla regresaría al cajón un
+ * efectivo que se le devolvió al cliente); que su turno ya cerró (con el
  * turno cerrado, ya no se toca); que sea del turno de otra persona; que ya
  * esté anulado.
  */
@@ -373,6 +378,9 @@ function assertAnulable(
 ): asserts movimiento is MovimientoAAnular {
   if (movimiento === null) {
     throw new NotFoundException({ message: "pos.cash_movement_not_found" });
+  }
+  if (movimiento.reason === "sale_refund") {
+    throw new ConflictException({ message: "pos.cash_movement_refund_not_cancelable" });
   }
   if (movimiento.cashboxSession.status !== "open") {
     throw new ConflictException({ message: "pos.cash_movement_session_closed" });

@@ -608,7 +608,7 @@ describe("Entradas y retiros de efectivo (F10-CASHMOV-02)", () => {
         .set("Authorization", bearer(cajero))
         .send({ paymentMethod, lines: [{ productId: producto.id, quantity: 1 }] })
         .expect(201);
-      return venta.body as { id: string; total: string };
+      return venta.body as { id: string; folio: string; total: string };
     };
     const cancelarVenta = (id: string) =>
       http()
@@ -663,22 +663,169 @@ describe("Entradas y retiros de efectivo (F10-CASHMOV-02)", () => {
       }
     });
 
-    it("una venta con tarjeta, o de un turno ya cerrado, se cancela como siempre", async () => {
-      const cajero = await cajeroNuevo("cashmov-cancela-otras");
+    // ── Con el turno de la venta YA CERRADO (2026-12-17) ─────────────────
+    // El efectivo sale del turno abierto de quien cancela (aquí, la dueña),
+    // como un retiro «Devolución de venta»; el turno cerrado se queda con el
+    // cuadre con el que cerró.
+
+    /** La dueña sin turno abierto: si tenía uno de otra prueba, lo cierra. */
+    const soltarTurnoDeLaDuena = () => cerrarTurno(negocio.token, 0);
+    const devolucionDe = (saleId: string) =>
+      prisma.withTenantContext(negocio.tenantId, (tx) =>
+        tx.cashMovement.findFirst({
+          where: { saleId },
+          select: { id: true, type: true, reason: true, amount: true, note: true },
+        }),
+      );
+    const estadoDe = async (saleId: string) =>
+      (
+        await prisma.withTenantContext(negocio.tenantId, (tx) =>
+          tx.sale.findUniqueOrThrow({ where: { id: saleId }, select: { status: true } }),
+        )
+      ).status;
+    // UN cajero para todos estos casos: el plan de la prueba tiene tope de
+    // usuarios, y los casos del código de autorización crean los suyos después.
+    let cajeroCompartido: string | undefined;
+    const cajeroDeCerrados = async () => {
+      cajeroCompartido ??= await cajeroNuevo("cashmov-cerrado");
+      return cajeroCompartido;
+    };
+    /** Una venta en efectivo de $300 en un turno que cierra cuadrado. */
+    const ventaDeTurnoCerrado = async () => {
+      const cajero = await cajeroDeCerrados();
+      await abrir(cajero, 0).expect(201);
+      const venta = await vender(cajero, "cash");
+      await cerrarTurno(cajero, 300).expect(200);
+      return venta;
+    };
+
+    it("una venta con tarjeta se cancela como siempre, también con su turno cerrado y sin turno abierto", async () => {
+      const cajero = await cajeroDeCerrados();
       await abrir(cajero, 0).expect(201);
       const conTarjeta = await vender(cajero, "card");
-      const enEfectivo = await vender(cajero, "cash");
-      await registrar(cajero, { type: "out", reason: "safe", amount: 300 }).expect(201);
+      const otraConTarjeta = await vender(cajero, "card");
 
       await cancelarVenta(conTarjeta.id).expect(200);
       expect(await esperado(cajero)).toBe(0);
 
-      await http()
-        .post("/pos/session/close")
-        .set("Authorization", bearer(cajero))
-        .send({ declaredCash: 0 })
-        .expect(200);
-      await cancelarVenta(enEfectivo.id).expect(200);
+      await cerrarTurno(cajero, 0).expect(200);
+      await soltarTurnoDeLaDuena();
+      await cancelarVenta(otraConTarjeta.id).expect(200);
+      expect(await estadoDe(otraConTarjeta.id)).toBe("canceled");
+      expect(await devolucionDe(otraConTarjeta.id)).toBeNull();
+    });
+
+    it("en efectivo, con su turno cerrado y sin turno abierto de quien cancela: 409 y la venta sigue cobrada", async () => {
+      const venta = await ventaDeTurnoCerrado();
+      await soltarTurnoDeLaDuena();
+
+      const rebota = await cancelarVenta(venta.id).expect(409);
+
+      expect(mensaje(rebota)).toBe(
+        "Abre tu turno para devolver el efectivo de esta venta: el turno en que se cobró ya está cerrado.",
+      );
+      expect(await estadoDe(venta.id)).toBe("completed");
+      expect(await devolucionDe(venta.id)).toBeNull();
+    });
+
+    it("en efectivo, con su turno cerrado: el efectivo sale del turno abierto de quien cancela como «Devolución de venta»", async () => {
+      const venta = await ventaDeTurnoCerrado();
+      const turnoDeLaVenta = () =>
+        prisma.withTenantContext(negocio.tenantId, (tx) =>
+          tx.sale.findUniqueOrThrow({
+            where: { id: venta.id },
+            select: { session: { select: { calculatedCash: true, cashDifference: true } } },
+          }),
+        );
+      const antes = (await turnoDeLaVenta()).session;
+      await soltarTurnoDeLaDuena();
+      await abrir(negocio.token, 500).expect(201);
+
+      await cancelarVenta(venta.id).expect(200);
+
+      expect(await estadoDe(venta.id)).toBe("canceled");
+      expect(await esperado(negocio.token)).toBe(200);
+      const fila = (await listar(negocio.token).expect(200)).body.movements[0];
+      expect(fila).toEqual(
+        expect.objectContaining({
+          type: "out",
+          reason: "sale_refund",
+          amount: "300",
+          note: venta.folio,
+          status: "active",
+        }),
+      );
+      expect(await devolucionDe(venta.id)).toEqual(
+        expect.objectContaining({ type: "out", reason: "sale_refund", note: venta.folio }),
+      );
+      // El turno cerrado no se toca: su efectivo esperado y su diferencia siguen.
+      const despues = (await turnoDeLaVenta()).session;
+      expect(despues.calculatedCash?.toString()).toBe(antes.calculatedCash?.toString());
+      expect(despues.cashDifference?.toString()).toBe(antes.cashDifference?.toString());
+      await cerrarTurno(negocio.token, 200).expect(200);
+    });
+
+    it("en efectivo, con su turno cerrado: si el turno abierto no alcanza, 422 con el mensaje de siempre y nada cambia", async () => {
+      const venta = await ventaDeTurnoCerrado();
+      await soltarTurnoDeLaDuena();
+      await abrir(negocio.token, 100).expect(201);
+
+      const rebota = await cancelarVenta(venta.id).expect(422);
+
+      expect(mensaje(rebota)).toBe(
+        "El cajón del turno no alcanza para devolver $300.00 en efectivo: hay $100.00. Quien tiene el turno debe registrar primero una entrada de efectivo.",
+      );
+      expect(await estadoDe(venta.id)).toBe("completed");
+      expect(await devolucionDe(venta.id)).toBeNull();
+      expect(await esperado(negocio.token)).toBe(100);
+      await cerrarTurno(negocio.token, 100).expect(200);
+    });
+
+    it("pagada con tarjeta y efectivo, con su turno cerrado: solo devuelve la parte en efectivo", async () => {
+      const cajero = await cajeroDeCerrados();
+      await abrir(cajero, 0).expect(201);
+      const producto = await crearProducto(app, negocio.token, 300);
+      await cargarStock(app, negocio.token, principal, producto.id, 1);
+      const venta = (
+        await http()
+          .post("/pos/sales")
+          .set("Authorization", bearer(cajero))
+          .send({
+            payments: [
+              { method: "card", amount: 100 },
+              { method: "cash", amount: 200, received: 200 },
+            ],
+            lines: [{ productId: producto.id, quantity: 1 }],
+          })
+          .expect(201)
+      ).body as { id: string };
+      await cerrarTurno(cajero, 200).expect(200);
+      await soltarTurnoDeLaDuena();
+      await abrir(negocio.token, 500).expect(201);
+
+      await cancelarVenta(venta.id).expect(200);
+
+      expect(await esperado(negocio.token)).toBe(300);
+      expect((await devolucionDe(venta.id))?.amount.toString()).toBe("200");
+      await cerrarTurno(negocio.token, 300).expect(200);
+    });
+
+    it("la «Devolución de venta» no se anula a mano: 409 y el efectivo sigue fuera", async () => {
+      const venta = await ventaDeTurnoCerrado();
+      await soltarTurnoDeLaDuena();
+      await abrir(negocio.token, 500).expect(201);
+      await cancelarVenta(venta.id).expect(200);
+      const devolucion = await devolucionDe(venta.id);
+
+      const rebota = await anular(negocio.token, devolucion?.id ?? "", {
+        reason: "Me equivoqué",
+      }).expect(409);
+
+      expect(mensaje(rebota)).toBe(
+        "Una devolución de venta no se anula: su venta ya está cancelada.",
+      );
+      expect(await esperado(negocio.token)).toBe(200);
+      await cerrarTurno(negocio.token, 200).expect(200);
     });
   });
 

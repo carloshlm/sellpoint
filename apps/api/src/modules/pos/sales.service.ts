@@ -879,6 +879,16 @@ export class SalesService {
     const enEfectivo = venta.payments.find((p) => p.method === "cash")?.amount ?? null;
     const turno =
       enEfectivo === null ? null : await this.tomarTurnoDeLaVenta(tx, user, venta.cashboxSessionId);
+    // Con el turno de la venta ya cerrado, su cuadre no se toca: el efectivo
+    // sale del turno ABIERTO de quien cancela, que es de donde sale el dinero
+    // (2026-12-17). Se toma aquí, después del turno de la venta y antes de la
+    // venta: nadie toma un turno cerrado después de uno abierto, así que el
+    // orden no se cruza con el cierre ni con los movimientos. Sin turno
+    // abierto, 409. Una venta ya cancelada no lo pide: sigue a su 409 de siempre.
+    const turnoQueDevuelve =
+      turno?.status === "closed" && venta.status === "completed"
+        ? await this.tomarTurnoAbiertoDeQuienCancela(tx, user)
+        : null;
 
     const tomadas = await tx.sale.updateMany({
       where: { id: saleId, tenantId: user.tenantId, status: "completed" },
@@ -894,6 +904,24 @@ export class SalesService {
     }
     if (turno?.status === "open" && enEfectivo !== null) {
       await this.assertCajonAlcanza(tx, user, turno, enEfectivo);
+    }
+    if (turnoQueDevuelve !== null && enEfectivo !== null) {
+      // El retiro «Devolución de venta» va primero y el arqueo después: así
+      // el arqueo ya lo cuenta y dice lo que quedaría, con la misma regla (y
+      // el mismo mensaje) que una cancelación con el turno abierto.
+      await tx.cashMovement.create({
+        data: {
+          tenantId: user.tenantId,
+          cashboxSessionId: turnoQueDevuelve.id,
+          type: "out",
+          reason: "sale_refund",
+          amount: enEfectivo,
+          note: venta.folio,
+          saleId: venta.id,
+          createdBy: user.userId,
+        },
+      });
+      await this.assertCajonAlcanza(tx, user, turnoQueDevuelve, enEfectivo);
     }
 
     // El reverso sale de los MOVIMIENTOS asentados, no de las líneas de la
@@ -1086,6 +1114,31 @@ export class SalesService {
     if (!sameLinesAsQuote(deLaCotizacion, deLaVenta)) {
       throw rechazo;
     }
+  }
+
+  /**
+   * El turno abierto de quien cancela, con su fila tomada (`FOR UPDATE`): de
+   * ahí sale el efectivo de una venta cuyo turno ya cerró. Se revisa otra vez
+   * ya con la fila tomada, porque el cierre pudo ganar entre la lectura y el
+   * candado. Sin turno abierto, 409: cada peso devuelto queda en un cajón.
+   */
+  private async tomarTurnoAbiertoDeQuienCancela(
+    tx: Prisma.TransactionClient,
+    user: AuthUser,
+  ): Promise<TurnoDelArqueo> {
+    const sinTurno = new ConflictException({ message: "pos.sale_cancel_needs_open_session" });
+    const abierto = await tx.cashboxSession.findFirst({
+      where: { tenantId: user.tenantId, openedBy: user.userId, status: "open" },
+      select: { id: true },
+    });
+    if (abierto === null) {
+      throw sinTurno;
+    }
+    const turno = await this.tomarTurnoDeLaVenta(tx, user, abierto.id);
+    if (turno.status !== "open") {
+      throw sinTurno;
+    }
+    return turno;
   }
 
   /** La fila del turno de la venta, con `FOR UPDATE`: el cierre y los movimientos la esperan. */
