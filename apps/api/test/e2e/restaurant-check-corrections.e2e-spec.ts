@@ -51,7 +51,10 @@ import { startTestApp } from "./support/start-test-app";
  *    cobrar» con un folio nuevo y el mismo número, se cobra otra vez «tal
  *    cual» y, al cobrar la última, la mesa se cierra;
  *  - con la venta ya anulada en el historial, «Volver a cobrar» solo re-emite;
- *  - el efectivo que no alcanza → 422 del cajón y nada cambia.
+ *  - el efectivo que no alcanza → 422 del cajón y nada cambia;
+ *  - con el turno del cobro ya cerrado: sin turno abierto de quien anula, 409
+ *    `pos.sale_cancel_needs_open_session`; con uno, la «Devolución de venta»
+ *    sale de ese turno.
  *
  * Las carreras van en `restaurant-void-charge-concurrency.e2e-spec.ts`.
  */
@@ -622,6 +625,57 @@ describe("Restaurante: cancelar y anular el cobro cuenta por cuenta (F10-RESTO-C
         { folio: "COT-000002", status: "open" },
       ]);
       expect(await bitacora(r, "restaurant.check.void_charge")).toEqual([]);
+    });
+
+    it("con el turno del cobro ya cerrado: sin turno abierto, 409; con uno, la devolución sale de ese turno", async () => {
+      const r = await restaurante("resto-void-charge-cerrado");
+      const cuenta = await dividida(r, 2);
+      const [primera] = cuenta.checks;
+      if (primera === undefined) throw new Error("Falta la cuenta");
+      const venta = await cobrarFolio(r, primera.folio);
+      await http()
+        .post("/pos/session/close")
+        .set("Authorization", bearer(r.fx.token))
+        .send({ declaredCash: 50 })
+        .expect(200);
+      const antes = await leer(r, cuenta.id);
+      const devolucion = () =>
+        prisma.withTenantContext(r.fx.tenantId, (tx) =>
+          tx.cashMovement.findFirst({
+            where: { saleId: venta.id },
+            select: { type: true, reason: true, amount: true, note: true },
+          }),
+        );
+      const estado = async () =>
+        (
+          await prisma.withTenantContext(r.fx.tenantId, (tx) =>
+            tx.sale.findUniqueOrThrow({ where: { id: venta.id }, select: { status: true } }),
+          )
+        ).status;
+
+      const rebota = await anularCobro(r.fx.token, cuenta.id, primera.id, {
+        reason: "Cobró de más",
+      }).expect(409);
+
+      expect(mensaje(rebota).code).toBe("pos.sale_cancel_needs_open_session");
+      expect(await leer(r, cuenta.id)).toEqual(antes);
+      expect(await estado()).toBe("completed");
+      expect(await devolucion()).toBeNull();
+
+      await http()
+        .post("/pos/session")
+        .set("Authorization", bearer(r.fx.token))
+        .send({ openingCash: 100 })
+        .expect(201);
+      await anularCobro(r.fx.token, cuenta.id, primera.id, { reason: "Cobró de más" }).expect(200);
+
+      expect(await estado()).toBe("canceled");
+      expect(await esperado(r)).toBe(50);
+      const fila = await devolucion();
+      expect(fila).toEqual(
+        expect.objectContaining({ type: "out", reason: "sale_refund", note: venta.folio }),
+      );
+      expect(fila?.amount.toString()).toBe("50");
     });
   });
 });

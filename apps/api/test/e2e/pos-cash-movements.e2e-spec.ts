@@ -728,6 +728,23 @@ describe("Entradas y retiros de efectivo (F10-CASHMOV-02)", () => {
       expect(await devolucionDe(venta.id)).toBeNull();
     });
 
+    it("ya cancelada, de un turno cerrado y sin turno abierto de quien cancela: el 409 de siempre", async () => {
+      const venta = await ventaDeTurnoCerrado();
+      await soltarTurnoDeLaDuena();
+      await abrir(negocio.token, 500).expect(201);
+      await cancelarVenta(venta.id).expect(200);
+      await cerrarTurno(negocio.token, 200).expect(200);
+
+      const rebota = await cancelarVenta(venta.id).expect(409);
+
+      expect(mensaje(rebota)).toBe("Esa venta ya está anulada.");
+      expect(await estadoDe(venta.id)).toBe("canceled");
+      const devoluciones = await prisma.withTenantContext(negocio.tenantId, (tx) =>
+        tx.cashMovement.count({ where: { saleId: venta.id } }),
+      );
+      expect(devoluciones).toBe(1);
+    });
+
     it("en efectivo, con su turno cerrado: el efectivo sale del turno abierto de quien cancela como «Devolución de venta»", async () => {
       const venta = await ventaDeTurnoCerrado();
       const turnoDeLaVenta = () =>

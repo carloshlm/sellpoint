@@ -68,7 +68,8 @@ interface CuentaAPagar {
  * ── Anular el cobro de una cobrada ──────────────────────────────────────
  *
  * Su venta se anula igual que en el historial (`anularParaModulo`: el
- * efectivo sale del esperado del turno y el inventario regresa) y la cuenta
+ * efectivo sale del esperado del turno, o del turno abierto de quien anula si
+ * el del cobro ya cerró, y el inventario regresa) y la cuenta
  * vuelve a «Por cobrar». No se REABRE: una cotización solo tiene una venta,
  * aunque esté anulada (`sales.quote_id` es UNIQUE). Se RE-EMITE: la cuenta
  * vieja queda cancelada con su cotización `loaded` (la de la venta anulada),

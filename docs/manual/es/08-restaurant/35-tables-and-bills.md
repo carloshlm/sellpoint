@@ -290,7 +290,8 @@ y además tiene **Cancelar ventas** ve:
 - **Anular cobro**, para corregir una cuenta que se cobró mal. Escribe el
   **Motivo** (al menos 3 caracteres) y presiona **Anular cobro**: su venta se anula
   como en el historial de ventas (capítulo 8): el efectivo sale de lo esperado
-  del turno y el inventario regresa. La cuenta vuelve a **Por cobrar** con un
+  del turno (si el turno en que se cobró ya cerró, sale de tu turno abierto, y
+  sin turno abierto te pide abrirlo) y el inventario regresa. La cuenta vuelve a **Por cobrar** con un
   folio nuevo y los mismos renglones; el papel que ya imprimiste lleva el folio
   viejo, así que imprímela otra vez si hace falta.
 - **Volver a cobrar**, en lugar de **Anular cobro**, si esa venta ya se anuló
