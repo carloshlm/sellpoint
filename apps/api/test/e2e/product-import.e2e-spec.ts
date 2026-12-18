@@ -28,11 +28,7 @@ describe("Importación de productos (F2-IMPORT)", () => {
       .useClass(NoopMailer)
       .compile();
     app = moduleFixture.createNestApplication<NestExpressApplication>();
-    // `createNestApplication()` no pasa por `main.ts`, así que la config del
-    // body parser hay que repetirla acá — mismo patrón que otros e2e con
-    // `cookieParser`. Sin esto el límite es el default de 100 kB y el test del
-    // archivo grande mediría al parser, no a la regla de negocio.
-    (app as NestExpressApplication).useBodyParser("json", { limit: "6mb" });
+    // Los parsers de body los pone `startTestApp` (los mismos de producción).
     await startTestApp(app);
     prisma = app.get(PrismaService);
   });

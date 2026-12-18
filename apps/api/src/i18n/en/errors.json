@@ -1,3 +1,4 @@
 {
-  "unexpected": "An unexpected error occurred"
+  "unexpected": "An unexpected error occurred",
+  "payload_too_large": "The request is too large. Reduce its size and try again."
 }

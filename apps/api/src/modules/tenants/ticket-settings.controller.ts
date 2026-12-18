@@ -22,8 +22,9 @@ function metaFrom(request: Request) {
  * NEGOCIO: misma llave que «Datos del negocio» (`tenants:manage`).
  *
  * La imagen propia viaja en base64 dentro del JSON (`PUT logo`), como las
- * importaciones: cabe de sobra en el límite de 6 MB del body y no obliga a
- * meter multipart en un API que no lo usa en ningún otro lado.
+ * importaciones: cabe de sobra en el límite de 7 MB de las rutas de archivo
+ * (`FILE_BODY_LIMIT`, solo con sesión; ver `common/http/body-parsers.ts`) y no
+ * obliga a meter multipart en un API que no lo usa en ningún otro lado.
  */
 @ApiTags("tenants")
 @Controller("tenants/me/ticket-settings")

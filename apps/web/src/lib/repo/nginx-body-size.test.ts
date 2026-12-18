@@ -13,16 +13,20 @@ import { join } from "node:path";
  * idioma de la persona.
  *
  * El tope del API se lee de `body-limits.ts`: si sube allá y nadie toca
- * nginx, este test lo dice antes que un cliente.
+ * nginx, este test lo dice antes que un cliente. Desde F10-SEC2-01 el API
+ * tiene dos topes: el general (`JSON_BODY_LIMIT`, chico) y el de las rutas de
+ * archivo (`FILE_BODY_LIMIT`: importaciones y logo). El que cuenta aquí es el
+ * MAYOR, porque esas rutas pasan por `location /api/`. Los bloques de
+ * `/api/auth/` no entran en esta barrera: su tope chico es a propósito.
  */
 const RAIZ = join(__dirname, "../../../../..");
 const CONF_D = join(RAIZ, "infrastructure/nginx/conf.d");
 
-/** El `JSON_BODY_LIMIT` del API, en megabytes. */
+/** El `FILE_BODY_LIMIT` del API (el mayor que acepta), en megabytes. */
 function topeDelApiEnMb(): number {
   const fuente = readFileSync(join(RAIZ, "apps/api/src/common/http/body-limits.ts"), "utf8");
-  const m = /JSON_BODY_LIMIT\s*=\s*"(\d+)mb"/.exec(fuente);
-  if (!m?.[1]) throw new Error("No encontré JSON_BODY_LIMIT en body-limits.ts");
+  const m = /FILE_BODY_LIMIT\s*=\s*"(\d+)mb"/.exec(fuente);
+  if (!m?.[1]) throw new Error("No encontré FILE_BODY_LIMIT en body-limits.ts");
   return Number(m[1]);
 }
 

@@ -8,7 +8,7 @@ import helmet from "helmet";
 import { Logger } from "nestjs-pino";
 import { AppModule } from "./app.module";
 import { exposeApiDocs } from "./common/http/api-docs";
-import { JSON_BODY_LIMIT } from "./common/http/body-limits";
+import { applyBodyParsers } from "./common/http/body-parsers";
 import { resolveCorsOptions } from "./common/http/cors";
 import { Env } from "./config/env.schema";
 
@@ -42,15 +42,10 @@ async function bootstrap() {
   // Cookie de cada request — sin este middleware, POST /auth/refresh y
   // /auth/logout no tienen forma de leerla vía req.cookies.
   app.use(cookieParser());
-  // F2-IMPORT: el límite por default de Express es 100 kB, y la importación de
-  // catálogo manda el CSV como texto en el body (hasta 5 MB por regla de
-  // negocio). Se deja el tope del parser un poco por encima para que el 413
-  // que ve el usuario venga del service —con su mensaje traducido y su
-  // reporte— y no de un error crudo del parser, que salía como 500.
-  //
-  // El costo de subirlo es acotado: el throttler global (100 req/min por IP)
-  // y el `client_max_body_size` de nginx siguen siendo el techo real.
-  app.useBodyParser("json", { limit: JSON_BODY_LIMIT });
+  // F10-SEC2-01: topes de cuerpo por ruta (512 KB general; 7 MB solo en las
+  // rutas de archivo y con sesión válida verificada antes de leer). El porqué
+  // y los valores, en `common/http/body-limits.ts` y `body-parsers.ts`.
+  applyBodyParsers(app);
   // F11-SITE-LEAD-06: CORS por RUTA (delegate de `cors`, sin hacks). La
   // aplicación conserva su trato de siempre; los dos endpoints del sitio
   // público van sin credenciales y solo con POST/OPTIONS. El porqué, en

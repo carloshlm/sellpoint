@@ -1,3 +1,4 @@
 {
-  "unexpected": "Ocurrió un error inesperado"
+  "unexpected": "Ocurrió un error inesperado",
+  "payload_too_large": "El envío es demasiado grande. Reduce su tamaño e inténtalo de nuevo."
 }
