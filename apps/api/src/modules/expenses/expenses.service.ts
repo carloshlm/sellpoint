@@ -516,8 +516,10 @@ export class ExpensesService {
         tx.expense.findMany({
           where,
           include: INCLUDE,
-          // Del más reciente al más viejo; desempate por id.
-          orderBy: [{ expenseDate: "desc" }, { id: "desc" }],
+          // Del más reciente al más viejo; los del mismo día, del último
+          // capturado al primero (el id es aleatorio: solo desempata un lote
+          // capturado en la misma transacción).
+          orderBy: [{ expenseDate: "desc" }, { createdAt: "desc" }, { id: "desc" }],
           skip: (query.page - 1) * query.pageSize,
           take: query.pageSize,
         }),
@@ -543,7 +545,7 @@ export class ExpensesService {
       const filas = await tx.expense.findMany({
         where,
         include: INCLUDE,
-        orderBy: [{ expenseDate: "desc" }, { id: "desc" }],
+        orderBy: [{ expenseDate: "desc" }, { createdAt: "desc" }, { id: "desc" }],
       });
       const nombres = await this.nombresPorCodigo(
         tx,

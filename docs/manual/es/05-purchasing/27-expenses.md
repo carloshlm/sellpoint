@@ -15,7 +15,8 @@ La mercancía que compras para revender no va aquí: va en **Compras** (capítul
 
 En el menú **Gastos › Gastos** está el listado, con un resumen arriba que suma
 lo que tengas filtrado: el total, el impuesto, lo **Pendiente de pago**, lo
-**Pagado** y cuánto va en cada categoría.
+**Pagado** y cuánto va en cada categoría. Los gastos van del día más reciente al
+más viejo, y los del mismo día, del último que registraste al primero.
 
 ![El listado de gastos con su resumen](screen:expenses-list)
 

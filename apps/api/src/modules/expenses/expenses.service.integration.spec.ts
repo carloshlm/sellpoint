@@ -363,6 +363,32 @@ describe("ExpensesService (F9-EXP-05/06)", () => {
       expect([...fechas].sort().reverse()).toEqual(fechas);
     });
 
+    /**
+     * Visto al grabar el tutorial (2026-12-16): los gastos del mismo día no
+     * salían en el orden en que se capturaron. El desempate era el id, que es
+     * aleatorio; ahora es la hora de captura, del más reciente al más viejo,
+     * igual en la lista que en el archivo.
+     */
+    it("los del mismo día salen del último capturado al primero, en la lista y en el archivo", async () => {
+      const capturados: string[] = [];
+      for (let i = 0; i < 6; i++) {
+        const gasto = await service.create(
+          user,
+          SCOPE,
+          { ...base(), expenseDate: "2026-01-07" },
+          META,
+        );
+        capturados.push(gasto.id);
+      }
+      const filtro = { from: "2026-01-07", to: "2026-01-07" };
+
+      const lista = await service.list(user, SCOPE, { ...filtro, page: 1, pageSize: 20 });
+      const archivo = await service.all(user, SCOPE, { ...filtro, page: 1, pageSize: 20 });
+
+      expect(lista.rows.map((r) => r.id)).toEqual([...capturados].reverse());
+      expect(archivo.map((r) => r.id)).toEqual([...capturados].reverse());
+    });
+
     it("el alcance acota: un scope sin el almacén no ve nada", async () => {
       const lista = await service.list(
         user,
