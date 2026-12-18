@@ -514,6 +514,20 @@ Ejemplos:
   - **Verificar:** la migración sobre una copia de la base de producción; en sandbox, una venta de un método, una de varios, una con propina y un cierre de turno.
   - **Depende de:** F10-SPLITPAY-5 en producción.
 
+### Módulo F10-TZADMIN — el backoffice ve las fechas del cliente en la zona del cliente (anotado el 2026-12-18)
+
+> Hoy las pantallas formatean los instantes con `formatBusinessDate` y la zona de la SESIÓN
+> (`useAuthStore → user.tenant.timezone`). En el expediente del backoffice (`/admin/tenants/:id`)
+> la sesión es la del negocio del administrador, así que el reporte de turnos, el de ventas y el de
+> renglones de un cliente en otra zona salen con la hora del backoffice. `AdminTenantScope`
+> (`apps/web/src/lib/admin/scope.tsx`) ya lleva la moneda del negocio mirado, pero no su zona.
+> Carlos: «yo pienso que los reportes si deberían ir con la zona del negocio y no verla con la zona
+> del backoffice».
+
+- [ ] **F10-TZADMIN-01** — La zona del negocio mirado en el alcance del backoffice
+  - **Salida:** `AdminTenantScope` gana `timezone` (como `currency`) y un `useScopedTimezone()` que devuelve la del negocio mirado, o la propia fuera del backoffice. Lo usan las pantallas que el expediente muestra (reportes, dashboard) en lugar de leer la sesión.
+  - **Verificar:** una prueba por pantalla del expediente con el administrador en una zona y el cliente en otra; el día que muestra coincide con el filtro Desde/Hasta que corta el API para ese negocio.
+
 ### Módulo F11-SITE — lo que queda del sitio público
 
 > El sitio está publicado desde el 2026-09-19 y el módulo completo está en
