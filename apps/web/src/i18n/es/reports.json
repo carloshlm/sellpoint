@@ -182,6 +182,8 @@
     "status": "Turnos",
     "closed": "Cerrados",
     "open": "Abiertos",
+    "emptyClosed": "No hay cierres con estos filtros. Si un turno sigue abierto, míralo en «Abiertos».",
+    "showOpen": "Ver turnos abiertos",
     "detailTitle": "Ventas del turno",
     "noSales": "Este turno no tuvo ventas.",
     "folio": "Folio",

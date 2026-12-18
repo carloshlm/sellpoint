@@ -1499,6 +1499,41 @@ describe("Pantallas de reporte (F5-STK-04 / F5-SALES-03)", () => {
       );
     });
 
+    it("sin cierres con los filtros, avisa que un turno abierto está en «Abiertos» y el botón los muestra", async () => {
+      mocked.getShiftsReport.mockResolvedValue({ rows: [], total: 0, page: 1, pageSize: 20 });
+      await renderRuta("/reports/shifts");
+      const user = userEvent.setup();
+
+      expect(
+        await screen.findByText(
+          "No hay cierres con estos filtros. Si un turno sigue abierto, míralo en «Abiertos».",
+        ),
+      ).toBeInTheDocument();
+      expect(screen.queryByText("No hay datos que mostrar con estos filtros.")).toBeNull();
+
+      await user.click(screen.getByRole("button", { name: "Ver turnos abiertos" }));
+
+      await waitFor(() =>
+        expect(mocked.getShiftsReport).toHaveBeenLastCalledWith(
+          expect.objectContaining({ status: "open" }),
+        ),
+      );
+      expect(screen.getByLabelText(/turnos/i)).toHaveValue("open");
+    });
+
+    it("con «Abiertos» y nada que mostrar, dice el aviso de siempre y no ofrece el botón", async () => {
+      mocked.getShiftsReport.mockResolvedValue({ rows: [], total: 0, page: 1, pageSize: 20 });
+      await renderRuta("/reports/shifts");
+      const user = userEvent.setup();
+
+      await user.selectOptions(await screen.findByLabelText(/turnos/i), "open");
+
+      expect(
+        await screen.findByText("No hay datos que mostrar con estos filtros."),
+      ).toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: "Ver turnos abiertos" })).toBeNull();
+    });
+
     it("el empleado y el estado viajan al API", async () => {
       await renderRuta("/reports/shifts", ["reports:read", "users:read"]);
       await screen.findByText("Faltaron diez pesos");

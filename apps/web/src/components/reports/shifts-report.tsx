@@ -339,6 +339,25 @@ export function ShiftsReport({
         isPending={isPending}
         error={error === null ? null : (error?.message ?? null)}
         onQueryChange={(query: ReportQuery) => setPage(query.page)}
+        // Abre en «Cerrados» de hoy: con el turno todavía abierto la lista sale
+        // vacía, y sin pista nadie adivinaba que está en «Abiertos». Buscando
+        // por folio el estado no filtra, así que ahí el aviso no aplica.
+        {...(estado === "closed" &&
+          buscado === "" && {
+            empty: (
+              <div className="flex flex-col items-start gap-2 text-muted-foreground text-sm">
+                <p>{t("reports.shifts.emptyClosed")}</p>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => alFiltrar(() => setEstado("open"))}
+                >
+                  {t("reports.shifts.showOpen")}
+                </Button>
+              </div>
+            ),
+          })}
         onExport={() =>
           void (negocioAjeno === null
             ? downloadShiftsReport(filtros)

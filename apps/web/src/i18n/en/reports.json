@@ -182,6 +182,8 @@
     "status": "Shifts",
     "closed": "Closed",
     "open": "Open",
+    "emptyClosed": "No closed shifts match these filters. If a shift is still open, see it under “Open”.",
+    "showOpen": "Show open shifts",
     "detailTitle": "Sales in this shift",
     "noSales": "This shift had no sales.",
     "folio": "Folio",

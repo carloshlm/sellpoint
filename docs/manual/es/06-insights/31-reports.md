@@ -269,9 +269,12 @@ efectivo** van al final.
 
 El reporte abre con los turnos **Cerrados** de hoy. Cambia las fechas para ver
 días anteriores, elige un **Empleado** para ver solo los suyos o elige
-**Abiertos** en **Turnos** para ver los que siguen en curso. Si tienes el folio
-de un turno, escríbelo en **Buscar folio**: lo busca en todas las fechas,
-abiertos y cerrados. El cierre de turno se explica en el capítulo 5.
+**Abiertos** en **Turnos** para ver los que siguen en curso. Si no hay cierres
+con los filtros, el reporte dice «No hay cierres con estos filtros. Si un turno
+sigue abierto, míralo en «Abiertos».» y el botón **Ver turnos abiertos** cambia
+a **Abiertos**. Si tienes el folio de un turno, escríbelo en **Buscar folio**:
+lo busca en todas las fechas, abiertos y cerrados. El cierre de turno se
+explica en el capítulo 5.
 
 Para encontrar los turnos que no cuadraron, usa **Diferencia**: **Con
 faltante** deja los que cerraron con menos dinero del calculado, **Con

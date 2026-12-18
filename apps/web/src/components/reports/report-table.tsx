@@ -6,7 +6,7 @@ import {
   useTable,
 } from "@tanstack/react-table";
 import { ArrowDown, ArrowUp, ArrowUpDown, Download } from "lucide-react";
-import { isValidElement, useMemo } from "react";
+import { isValidElement, type ReactNode, useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 import { Paginator } from "@/components/ui/paginator";
@@ -61,6 +61,11 @@ export interface ReportTableProps {
   onQueryChange: (query: ReportQuery) => void;
   /** Sin él no se pinta el botón: no todo reporte se baja. */
   onExport?: () => void;
+  /**
+   * Lo que se pinta cuando no hay filas, en lugar del aviso genérico: un
+   * reporte puede decir por qué está vacío y cómo ver lo que se busca.
+   */
+  empty?: ReactNode;
 }
 
 export function ReportTable({
@@ -75,6 +80,7 @@ export function ReportTable({
   error = null,
   onQueryChange,
   onExport,
+  empty,
 }: ReportTableProps) {
   const { t } = useTranslation();
 
@@ -137,7 +143,7 @@ export function ReportTable({
       ) : isPending ? (
         <TableSkeleton columns={columns.length} />
       ) : rows.length === 0 ? (
-        <p className="text-muted-foreground text-sm">{t("reports.table.empty")}</p>
+        (empty ?? <p className="text-muted-foreground text-sm">{t("reports.table.empty")}</p>)
       ) : (
         <ScrollableTable>
           <table className="w-full text-sm">
