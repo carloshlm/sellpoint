@@ -162,6 +162,15 @@ async function renderDashboard(
   );
 }
 
+// Las gráficas del panel se cargan con `lazy` y traen recharts: importarlas
+// tarda 1–2 s en jsdom. Se precargan una vez aquí; aun así, la primera
+// gráfica que se pinta en el archivo tarda cerca de un segundo más (falló
+// así en el CI el 2026-12-18), y su `findBy` espera con más margen.
+beforeAll(async () => {
+  await import("@/components/dashboard/sales-charts");
+  await import("@/components/dashboard/payment-donut");
+}, 30_000);
+
 beforeEach(() => {
   for (const fn of Object.values(mocked)) {
     fn.mockReset();
@@ -183,7 +192,11 @@ describe("Los widgets del panel (F5-DASH-11..15)", () => {
     await renderDashboard();
 
     expect(
-      await screen.findByRole("img", { name: "Ventas: mes actual vs anterior" }),
+      await screen.findByRole(
+        "img",
+        { name: "Ventas: mes actual vs anterior" },
+        { timeout: 5_000 },
+      ),
     ).toBeInTheDocument();
     expect(screen.getByRole("img", { name: "Ventas de hoy por hora" })).toBeInTheDocument();
 
@@ -196,7 +209,7 @@ describe("Los widgets del panel (F5-DASH-11..15)", () => {
     await waitFor(() => {
       expect(screen.getByText("Sin datos del período")).toBeInTheDocument();
     });
-  });
+  }, 15_000);
 
   it("el filtro de período re-pide tops y pagos con el período elegido", async () => {
     const user = userEvent.setup();
