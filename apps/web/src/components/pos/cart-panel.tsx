@@ -31,7 +31,15 @@ import {
  * sin «Vaciar carrito» (lo hace «Soltar la cotización», en el aviso de la
  * izquierda).
  */
-export function CartPanel() {
+export function CartPanel({
+  discountCents = 0,
+}: {
+  /**
+   * El descuento válido del cobro abierto, en centavos. El total del carrito
+   * lo resta para decir lo mismo que el cobro. Fuera del cobro es 0.
+   */
+  discountCents?: number;
+} = {}) {
   const { t } = useTranslation();
   const lines = useCartStore((s) => s.lines);
   const [seleccionada, setSeleccionada] = useState<string | null>(null);
@@ -111,7 +119,7 @@ export function CartPanel() {
         />
       )}
 
-      <Totals lines={lines} />
+      <Totals lines={lines} discountCents={discountCents} />
 
       {activa !== null && (
         <>
@@ -362,13 +370,22 @@ function CartLineRow({
  * 0.86× lo que suman los renglones confundiría en el mostrador). `excluded`:
  * Subtotal, una fila por componente y el TOTAL con el impuesto sumado.
  */
-function Totals({ lines }: { lines: CartLine[] }) {
+function Totals({ lines, discountCents }: { lines: CartLine[]; discountCents: number }) {
   const { t } = useTranslation();
   const locale = useAuthStore((s) => s.user?.locale ?? "es");
   const currency = (useAuthStore((s) => s.user?.tenant.currency) ?? "MXN") as Currency;
   const mode = useAuthStore((s) => s.user?.tenant.taxMode ?? "included");
-  const impuestos = impuestosDelCarrito(lines, mode);
-  const total = totalDelCarrito(lines, mode);
+  // Las mismas funciones y el mismo descuento que el cobro: los dos totales
+  // salen de la misma cuenta, no de dos que se parecen.
+  const impuestos = impuestosDelCarrito(lines, mode, discountCents);
+  const total = totalDelCarrito(lines, mode, discountCents);
+  const lineaDescuento =
+    discountCents > 0 ? (
+      <p className="flex justify-between text-sm" data-testid="cart-discount">
+        <span>{t("pos.discount.line")}</span>
+        <span className="tabular-nums">−{formatMoney(discountCents / 100, currency, locale)}</span>
+      </p>
+    ) : null;
 
   if (mode === "excluded") {
     return (
@@ -379,6 +396,7 @@ function Totals({ lines }: { lines: CartLine[] }) {
             {formatMoney(subtotalDelCarrito(lines), currency, locale)}
           </span>
         </p>
+        {lineaDescuento}
         {impuestos.byComponent.map((c) => (
           <p
             key={`${c.code}|${c.rate}`}
@@ -401,6 +419,17 @@ function Totals({ lines }: { lines: CartLine[] }) {
 
   return (
     <div className="flex flex-col gap-1 border-t pt-2">
+      {/* Con descuento, el subtotal arriba para que se vea de dónde se resta,
+          igual que en el cobro. Sin descuento sobra: sería el mismo total. */}
+      {lineaDescuento && (
+        <p className="flex justify-between text-sm">
+          <span>{t("pos.cart.subtotal")}</span>
+          <span className="tabular-nums" data-testid="cart-subtotal">
+            {formatMoney(subtotalDelCarrito(lines), currency, locale)}
+          </span>
+        </p>
+      )}
+      {lineaDescuento}
       <p className="flex justify-between font-semibold text-lg">
         <span>{t("pos.cart.total")}</span>
         <span className="tabular-nums" data-testid="cart-total">

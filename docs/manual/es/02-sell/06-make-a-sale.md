@@ -282,7 +282,8 @@ cual.
    conoce. Se ve con puntos.
 4. Si quieres, anota el **Motivo (opcional)**, por ejemplo «Cliente frecuente».
 
-El cobro muestra el **Subtotal**, el **Descuento** y el **Total** nuevo. Si el
+El cobro y el carrito de la derecha muestran el **Subtotal**, el **Descuento**
+y el **Total** nuevo. Si el
 negocio fijó un tope, debajo lo dice (por ejemplo, **Tope del negocio: 15 % del
 subtotal**) y no acepta más.
 **Quitar descuento** lo deshace. El código se revisa al cobrar: si no es el

@@ -93,6 +93,9 @@ export function SaleScreen({
   const escaneosPendientes = useCartStore((s) => s.pendingScans);
   const cotizacionDelCarrito = useCartStore((s) => s.quoteId);
   const [cobrando, setCobrando] = useState(false);
+  // El descuento del cobro, para que el carrito de la derecha diga el mismo
+  // total. Vive aquí porque el cobro y el carrito son hermanos.
+  const [descuentoCobro, setDescuentoCobro] = useState(0);
   const [ultima, setUltima] = useState<ClosedSale | null>(null);
   /**
    * El regreso que pidió el enlace, atado a la cotización que se volcó: solo
@@ -238,15 +241,20 @@ export function SaleScreen({
         <div className="flex min-w-0 flex-col gap-4">
           {cobrando ? (
             <CheckoutPanel
+              onDiscountChange={setDescuentoCobro}
               onDone={(venta) => {
                 setUltima(venta);
                 setCobrando(false);
+                setDescuentoCobro(0);
                 if (regreso !== null && regreso.quoteId === cotizacionAlCobrar.current) {
                   setVolver(regreso.target);
                   setRegreso(null);
                 }
               }}
-              onCancel={() => setCobrando(false)}
+              onCancel={() => {
+                setCobrando(false);
+                setDescuentoCobro(0);
+              }}
             />
           ) : (
             <CartSearch
@@ -259,7 +267,7 @@ export function SaleScreen({
         </div>
 
         <div className="flex min-w-0 flex-col gap-4">
-          <CartPanel />
+          <CartPanel discountCents={cobrando ? descuentoCobro : 0} />
 
           {!cobrando && (
             <Button

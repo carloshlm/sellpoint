@@ -1239,6 +1239,69 @@ describe("Cobrar (F4-UI-01 / F4-UI-02)", () => {
       expect(screen.getByTestId("checkout-change")).toHaveTextContent("30.00");
     });
 
+    /**
+     * Visto al grabar el tutorial de descuentos (2026-12-16): el cobro decía
+     * $450.00 y el carrito de la derecha seguía en $500.00, y el cajero no
+     * sabía cuál cobrar.
+     */
+    it("con el descuento puesto, el carrito de la derecha también lo resta", async () => {
+      const panel = within(await conCarrito(conPin()));
+      await userEvent.click(panel.getByRole("button", { name: "Aplicar descuento" }));
+      await userEvent.type(panel.getByLabelText("Descuento"), "5");
+      await userEvent.type(panel.getByLabelText("Código de autorización"), "1234");
+
+      expect(screen.getByTestId("checkout-total")).toHaveTextContent("20.00");
+      expect(screen.getByTestId("cart-discount")).toHaveTextContent(/Descuento.*−.*5\.00/);
+      expect(screen.getByTestId("cart-total")).toHaveTextContent("20.00");
+    });
+
+    it("un descuento que no vale (más que el subtotal) tampoco se resta en el carrito", async () => {
+      const panel = within(await conCarrito(conPin()));
+      await userEvent.click(panel.getByRole("button", { name: "Aplicar descuento" }));
+      await userEvent.type(panel.getByLabelText("Descuento"), "30");
+      await userEvent.type(panel.getByLabelText("Código de autorización"), "1234");
+
+      expect(screen.queryByTestId("cart-discount")).not.toBeInTheDocument();
+      expect(screen.getByTestId("cart-total")).toHaveTextContent("25.00");
+    });
+
+    it("al cancelar el cobro, el carrito vuelve al total sin descuento", async () => {
+      const panel = within(await conCarrito(conPin()));
+      await userEvent.click(panel.getByRole("button", { name: "Aplicar descuento" }));
+      await userEvent.type(panel.getByLabelText("Descuento"), "5");
+      await userEvent.type(panel.getByLabelText("Código de autorización"), "1234");
+      expect(screen.getByTestId("cart-total")).toHaveTextContent("20.00");
+
+      await userEvent.click(panel.getByRole("button", { name: "Cancelar" }));
+
+      expect(screen.queryByTestId("checkout-panel")).not.toBeInTheDocument();
+      expect(screen.queryByTestId("cart-discount")).not.toBeInTheDocument();
+      expect(screen.getByTestId("cart-total")).toHaveTextContent("25.00");
+    });
+
+    it("con el impuesto aparte, el carrito resta el descuento antes de sumar el impuesto, igual que el cobro", async () => {
+      const GST_PST: posApi.LookupItemTax = {
+        groupCode: "GST_PST",
+        components: [
+          { code: "GST", name: "GST 5%", rate: "5" },
+          { code: "PST", name: "PST 7%", rate: "7" },
+        ],
+      };
+      await renderPos(conPin({ taxMode: "excluded", currency: "CAD" }));
+      useCartStore.getState().add({ ...AGUA, tax: GST_PST }, { quantity: "8" }); // 100.00
+      await userEvent.click(await screen.findByRole("button", { name: "Cobrar" }));
+      const panel = within(await screen.findByTestId("checkout-panel"));
+      await userEvent.click(panel.getByRole("button", { name: "Aplicar descuento" }));
+      await userEvent.type(panel.getByLabelText("Descuento"), "10");
+      await userEvent.type(panel.getByLabelText("Código de autorización"), "1234");
+
+      expect(screen.getByTestId("cart-subtotal")).toHaveTextContent("100.00");
+      expect(screen.getByTestId("cart-discount")).toHaveTextContent(/−.*10\.00/);
+      // (100 − 10) × 1.12
+      expect(screen.getByTestId("checkout-total")).toHaveTextContent("100.80");
+      expect(screen.getByTestId("cart-total")).toHaveTextContent("100.80");
+    });
+
     it("más que el subtotal se marca, no baja el total y no deja cobrar", async () => {
       const panel = within(await conCarrito(conPin()));
       await userEvent.click(panel.getByRole("button", { name: "Aplicar descuento" }));

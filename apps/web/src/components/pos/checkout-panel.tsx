@@ -92,9 +92,14 @@ export type ClosedSale = Pick<Sale, "id" | "folio" | "annotations">;
 interface CheckoutPanelProps {
   onDone: (venta: ClosedSale) => void;
   onCancel: () => void;
+  /**
+   * El descuento válido, en centavos, cada vez que cambia: el carrito de la
+   * derecha lo resta para que los dos digan el mismo total.
+   */
+  onDiscountChange?: (cents: number) => void;
 }
 
-export function CheckoutPanel({ onDone, onCancel }: CheckoutPanelProps) {
+export function CheckoutPanel({ onDone, onCancel, onDiscountChange }: CheckoutPanelProps) {
   const { t } = useTranslation();
   const locale = useAuthStore((s) => s.user?.locale ?? "es");
   const currency = (useAuthStore((s) => s.user?.tenant.currency) ?? "MXN") as Currency;
@@ -207,6 +212,12 @@ export function CheckoutPanel({ onDone, onCancel }: CheckoutPanelProps) {
   // Lo que se resta del ticket: solo un descuento válido. El servidor lo
   // prorratea entre las líneas con la misma función que el carrito.
   const descuentoAplicado = conDescuento && errorDescuento === undefined ? descuentoCents : 0;
+  // El carrito de la derecha calcula su propio total: sin este aviso seguía
+  // en $500.00 mientras el cobro decía $450.00 (tutorial de descuentos,
+  // 2026-12-16).
+  useEffect(() => {
+    onDiscountChange?.(descuentoAplicado);
+  }, [descuentoAplicado, onDiscountChange]);
   // Un importe mal tecleado («5,5», más que el subtotal) o sin código NO se
   // descarta en silencio: bloquea Cobrar hasta que se corrija o se quite.
   const bloqueaDescuento =
