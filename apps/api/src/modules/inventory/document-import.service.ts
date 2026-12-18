@@ -15,9 +15,11 @@ import {
   columnIndexes,
   parseSpreadsheet,
   type SpreadsheetFormat,
+  SpreadsheetLimitError,
   serializeSpreadsheet,
 } from "../../common/spreadsheet/spreadsheet";
 import { parseSpreadsheetDate } from "../../common/spreadsheet/spreadsheet-date";
+import { limitMessageKey } from "../../common/spreadsheet/spreadsheet-limits";
 import { Prisma } from "../../generated/prisma/client";
 import { PrismaService } from "../../infrastructure/prisma/prisma.service";
 import type { AuthUser } from "../auth/types/auth-user";
@@ -132,7 +134,10 @@ export class DocumentImportService {
     let rows: string[][];
     try {
       rows = await parseSpreadsheet(input.file, input.format);
-    } catch {
+    } catch (error) {
+      if (error instanceof SpreadsheetLimitError) {
+        throw new BadRequestException({ message: limitMessageKey(error) });
+      }
       throw new BadRequestException({ message: "inventory.import_unreadable" });
     }
     if (rows.length < 2) {

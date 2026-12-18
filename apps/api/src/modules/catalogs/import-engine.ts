@@ -2,7 +2,13 @@ import { BadRequestException, PayloadTooLargeException } from "@nestjs/common";
 import type { Locale } from "@sellpoint/shared";
 import type { I18nService } from "nestjs-i18n";
 import { canonicalHeader } from "../../common/spreadsheet/import-headers";
-import { columnIndexes, parseSpreadsheet } from "../../common/spreadsheet/spreadsheet";
+import {
+  columnIndexes,
+  parseSpreadsheet,
+  SpreadsheetLimitError,
+} from "../../common/spreadsheet/spreadsheet";
+import { limitMessageKey } from "../../common/spreadsheet/spreadsheet-limits";
+
 import type { Prisma } from "../../generated/prisma/client";
 import { deriveFieldKey } from "./field-key";
 import type { FieldDefinition } from "./validate-attributes";
@@ -78,7 +84,10 @@ export async function readImportWorkbook(
   let rows: string[][];
   try {
     rows = await parseSpreadsheet(content, "xlsx");
-  } catch {
+  } catch (error) {
+    if (error instanceof SpreadsheetLimitError) {
+      throw new BadRequestException({ message: limitMessageKey(error) });
+    }
     throw new BadRequestException({ message: options.messages.unreadable });
   }
   if (rows.length < 2) {

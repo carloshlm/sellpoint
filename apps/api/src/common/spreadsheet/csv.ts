@@ -25,7 +25,15 @@ export const UTF8_BOM = "﻿";
  * un nombre de producto con una coma — y ahí corrompe el archivo entero en
  * silencio.
  */
-export function parseCsv(input: string): string[][] {
+export function parseCsv(
+  input: string,
+  /**
+   * Opcional: se llama con cada renglón recién leído y dice si cuenta (false =
+   * en blanco). Puede lanzar para cortar el parseo apenas se pasa un tope, sin
+   * armar antes todo el archivo (F10-SEC2-03).
+   */
+  guard?: (cells: readonly string[]) => boolean,
+): string[][] {
   const text = input.startsWith(UTF8_BOM) ? input.slice(1) : input;
   const rows: string[][] = [];
   let row: string[] = [];
@@ -57,7 +65,9 @@ export function parseCsv(input: string): string[][] {
       field = "";
     } else if (char === "\n") {
       row.push(field);
-      rows.push(row);
+      if (guard?.(row) !== false) {
+        rows.push(row);
+      }
       row = [];
       field = "";
     } else if (char !== "\r") {
@@ -68,7 +78,9 @@ export function parseCsv(input: string): string[][] {
   // Última fila sin salto de línea final.
   if (field.length > 0 || row.length > 0) {
     row.push(field);
-    rows.push(row);
+    if (guard?.(row) !== false) {
+      rows.push(row);
+    }
   }
 
   return rows.filter((line) => line.some((cell) => cell.trim().length > 0));

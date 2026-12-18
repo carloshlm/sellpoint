@@ -56,7 +56,8 @@ Aplica al ticket de venta y a la cotización.
 
 1. **Logotipo.** Elige uno de los dibujos listos (Comida, Cafetería, Farmacia,
    Tienda, Consultorio o Taller), o presiona **Subir imagen** para usar el tuyo:
-   PNG, JPG o WebP de hasta 2 MB. Se guarda en escala de grises y al tamaño del
+   PNG, JPG o WebP de hasta 2 MB y de hasta 16 megapíxeles (por ejemplo,
+   4000 × 4000 puntos). Se guarda en escala de grises y al tamaño del
    ticket, porque así lo imprime una impresora térmica.
 2. **Qué se imprime.** Marca los datos que quieres en el papel: el nombre del
    negocio, el RFC, la dirección, el teléfono y el nombre de la sucursal. Los

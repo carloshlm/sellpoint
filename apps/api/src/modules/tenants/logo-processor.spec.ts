@@ -96,4 +96,51 @@ describe("processTicketLogo (F4-TICKETCFG-03)", () => {
       .toBuffer();
     await expect(processTicketLogo(puntito)).rejects.toMatchObject({ reason: "too_small" });
   });
+
+  /** F10-SEC2-03 — tope de contenido: megapíxeles y formatos. */
+  it("un PNG de más de 16 megapíxeles rebota como too_many_pixels, rápido y aunque pese pocos KB", async () => {
+    const enorme = await sharp({
+      create: { width: 5000, height: 4000, channels: 3, background: "#336699" },
+    })
+      .png({ compressionLevel: 9 })
+      .toBuffer();
+    expect(enorme.byteLength).toBeLessThan(TICKET_LOGO_MAX_INPUT_BYTES);
+    const inicio = performance.now();
+    await expect(processTicketLogo(enorme)).rejects.toMatchObject({ reason: "too_many_pixels" });
+    expect(performance.now() - inicio).toBeLessThan(1000);
+  });
+
+  it("exactamente 16 megapíxeles todavía se aceptan", async () => {
+    const justo = await sharp({
+      create: { width: 4000, height: 4000, channels: 3, background: "#336699" },
+    })
+      .png({ compressionLevel: 9 })
+      .toBuffer();
+    const { width, height } = await processTicketLogo(justo);
+    expect(width).toBeLessThanOrEqual(TICKET_LOGO_MAX_WIDTH);
+    expect(height).toBeLessThanOrEqual(TICKET_LOGO_MAX_HEIGHT);
+  });
+
+  it("un GIF rebota como unsupported_format", async () => {
+    const gif = await sharp({
+      create: { width: 100, height: 100, channels: 3, background: "#336699" },
+    })
+      .gif()
+      .toBuffer();
+    await expect(processTicketLogo(gif)).rejects.toMatchObject({ reason: "unsupported_format" });
+  });
+
+  it("PNG, JPEG y WebP siguen entrando", async () => {
+    const base = sharp({
+      create: { width: 200, height: 100, channels: 3, background: "#336699" },
+    });
+    for (const buffer of [
+      await base.clone().png().toBuffer(),
+      await base.clone().jpeg().toBuffer(),
+      await base.clone().webp().toBuffer(),
+    ]) {
+      const { png } = await processTicketLogo(buffer);
+      expect(png.byteLength).toBeGreaterThan(0);
+    }
+  });
 });

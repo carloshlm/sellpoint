@@ -163,6 +163,31 @@ describe("Configuración del ticket (F4-TICKETCFG-04)", () => {
     expect((await pesoEnBase()).bytes).toBeNull();
   });
 
+  it("F10-SEC2-03: un PNG de más de 16 megapíxeles y un GIF rebotan con su mensaje, rápido, y el logo no cambia", async () => {
+    const antes = await pesoEnBase();
+    const enorme = await sharp({
+      create: { width: 5000, height: 4000, channels: 3, background: "#336699" },
+    })
+      .png({ compressionLevel: 9 })
+      .toBuffer();
+    const inicio = performance.now();
+    const pixeles = await subir(negocio.token, enorme).set("Accept-Language", "es").expect(422);
+    expect(performance.now() - inicio).toBeLessThan(1000);
+    expect(pixeles.body.message).toBe(
+      "La imagen es demasiado grande en píxeles: sube una de menos de 16 megapíxeles (por ejemplo, 4000 × 4000)",
+    );
+
+    const gif = await sharp({
+      create: { width: 100, height: 100, channels: 3, background: "#336699" },
+    })
+      .gif()
+      .toBuffer();
+    const formato = await subir(negocio.token, gif).set("Accept-Language", "es").expect(422);
+    expect(formato.body.message).toBe("Solo se aceptan imágenes PNG, JPG o WebP");
+
+    expect(await pesoEnBase()).toEqual(antes);
+  });
+
   it("sin tenants:manage no se lee ni se cambia", async () => {
     await get(viewerToken).expect(403);
     await put(viewerToken, { showTaxId: true }).expect(403);

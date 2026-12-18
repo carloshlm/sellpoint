@@ -6,7 +6,12 @@ import {
 } from "@sellpoint/shared";
 import sharp from "sharp";
 
-export type LogoRejectedReason = "not_image" | "too_large" | "too_small";
+export type LogoRejectedReason =
+  | "not_image"
+  | "too_large"
+  | "too_small"
+  | "too_many_pixels"
+  | "unsupported_format";
 
 /** Por qué no se aceptó la imagen; el controller lo traduce a un 422 con clave. */
 export class LogoRejected extends Error {
@@ -23,6 +28,16 @@ export interface ProcessedLogo {
 
 /** Menos de esto no es un logotipo, es un punto. */
 const MIN_SIDE = 16;
+
+/**
+ * F10-SEC2-03 — el peso del archivo no dice cuánta memoria cuesta abrirlo: un PNG
+ * de pocos KB puede declarar dimensiones enormes. 16 megapíxeles sobran para
+ * un logotipo que termina en 384×160, y se pasan a sharp como `limitInputPixels`
+ * en cada llamada para que ni él reserve más.
+ */
+const MAX_INPUT_PIXELS = 16_000_000;
+/** Solo estos formatos; sharp lee muchos más (GIF, TIFF, SVG, HEIF…) y no hace falta ninguno. */
+const ACCEPTED_FORMATS: readonly string[] = ["png", "jpeg", "webp"];
 
 /**
  * F4-TICKETCFG-03 — de una foto cualquiera al logotipo que la térmica puede
@@ -51,18 +66,27 @@ export async function processTicketLogo(input: Buffer): Promise<ProcessedLogo> {
 
   let meta: sharp.Metadata;
   try {
-    meta = await sharp(input, { failOn: "error" }).metadata();
-  } catch {
+    meta = await sharp(input, { failOn: "error", limitInputPixels: MAX_INPUT_PIXELS }).metadata();
+  } catch (error) {
+    if (error instanceof Error && /pixel limit/i.test(error.message)) {
+      throw new LogoRejected("too_many_pixels");
+    }
     throw new LogoRejected("not_image");
   }
   if (meta.width === undefined || meta.height === undefined) {
     throw new LogoRejected("not_image");
   }
+  if (meta.format === undefined || !ACCEPTED_FORMATS.includes(meta.format)) {
+    throw new LogoRejected("unsupported_format");
+  }
+  if (meta.width * meta.height > MAX_INPUT_PIXELS) {
+    throw new LogoRejected("too_many_pixels");
+  }
   if (meta.width < MIN_SIDE || meta.height < MIN_SIDE) {
     throw new LogoRejected("too_small");
   }
 
-  const base = sharp(input)
+  const base = sharp(input, { limitInputPixels: MAX_INPUT_PIXELS })
     .rotate()
     .flatten({ background: "#ffffff" })
     .resize({

@@ -121,7 +121,10 @@ Sin esa casilla, la importación es **todo o nada**: si alguna fila tiene error,
 no se importa ninguna.
 
 El archivo puede pesar hasta 5 MB en productos y hasta 2 MB en las demás
-pantallas.
+pantallas. Además, tiene que tener **hasta 10,000 renglones de datos** (sin
+contar el encabezado) y **hasta 100 columnas**. Si el archivo se pasa de
+alguno de esos límites, SellPointy lo rechaza al instante y te dice cuál fue;
+divide la planilla en partes y súbelas una por una.
 
 ## Exportar
 

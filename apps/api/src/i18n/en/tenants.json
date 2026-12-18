@@ -20,5 +20,7 @@
   "tax_group_in_use": "It cannot be deleted: {count} items use it. Deactivate it or change their tax.",
   "tax_group_is_default": "It is the default tax: pick another one before deleting it.",
   "invalid_discount_code": "The authorization code must be 4 to 8 digits.",
-  "invalid_discount_percent": "The limit must be a percentage between 0 and 100 with up to 2 decimals."
+  "invalid_discount_percent": "The limit must be a percentage between 0 and 100 with up to 2 decimals.",
+  "ticket_logo_too_many_pixels": "The image has too many pixels: upload one under 16 megapixels (for example, 4000 × 4000)",
+  "ticket_logo_unsupported_format": "Only PNG, JPG or WebP images are accepted"
 }

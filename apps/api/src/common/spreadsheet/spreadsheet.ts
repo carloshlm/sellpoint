@@ -2,6 +2,18 @@ import { PassThrough } from "node:stream";
 import { setImmediate as yieldToEventLoop } from "node:timers/promises";
 import ExcelJS from "exceljs";
 import { parseCsv, toCsv } from "./csv";
+import {
+  assertColumnWithinLimit,
+  assertZipWithinBudget,
+  createRowGuard,
+} from "./spreadsheet-limits";
+
+export {
+  SPREADSHEET_MAX_COLUMNS,
+  SPREADSHEET_MAX_DATA_ROWS,
+  SPREADSHEET_MAX_UNCOMPRESSED_BYTES,
+  SpreadsheetLimitError,
+} from "./spreadsheet-limits";
 
 /**
  * Capa de planillas de la importación (F2-IMPORT, ampliado el 2026-08-16 a
@@ -72,20 +84,31 @@ export function columnIndexes(header: readonly string[], columns: readonly strin
   return header.flatMap((name, index) => (wanted.has(name) ? [index] : []));
 }
 
+/**
+ * Lee la planilla con los topes de contenido de F10-SEC2-03 (renglones,
+ * columnas y tamaño descomprimido); al pasarse lanza `SpreadsheetLimitError`.
+ */
 export async function parseSpreadsheet(
   content: string,
   format: SpreadsheetFormat,
 ): Promise<string[][]> {
   if (format === "csv") {
-    return parseCsv(content);
+    return parseCsv(content, createRowGuard());
   }
+
+  const file = Buffer.from(content, "base64");
+  // Antes de que exceljs toque nada: un zip pequeño puede inflarse a cientos de MB.
+  assertZipWithinBudget(file);
 
   const workbook = new ExcelJS.Workbook();
   // exceljs declara `interface Buffer extends ArrayBuffer` en el scope GLOBAL y
   // eso choca con el `Buffer` de @types/node. El cast es al tipo que el propio
   // método pide, no un `any`: si la firma cambia, esto vuelve a fallar.
   type XlsxInput = Parameters<typeof workbook.xlsx.load>[0];
-  await workbook.xlsx.load(Buffer.from(content, "base64") as unknown as XlsxInput);
+  // Las validaciones de datos no se cargan: no cambian ningún valor, y exceljs
+  // las expande celda por celda (una lista desplegable sobre «A1:CV50000» son
+  // cinco millones de entradas y agotaba la memoria con un archivo de pocos KB).
+  await workbook.xlsx.load(file as unknown as XlsxInput, { ignoreNodes: ["dataValidations"] });
 
   // La PRIMERA hoja, sea cual sea su nombre: quien exporta desde Excel a veces
   // la renombra, y fallar por eso sería hostil.
@@ -94,18 +117,26 @@ export async function parseSpreadsheet(
     return [];
   }
 
+  const accept = createRowGuard();
   const rows: string[][] = [];
   sheet.eachRow((row) => {
+    // Solo las celdas CON valor: una hoja con formato en columnas lejanas no se
+    // recorre hueco por hueco ni se rechaza por eso. La fila mide hasta su
+    // última celda con valor.
     const cells: string[] = [];
-    // `row.values` es 1-based y su índice 0 viene vacío — de ahí el slice.
-    const values = Array.isArray(row.values) ? row.values.slice(1) : [];
-    for (const value of values) {
-      cells.push(cellToString(resolveFormula(sheet, row, value)));
+    row.eachCell({ includeEmpty: false }, (cell, column) => {
+      assertColumnWithinLimit(column);
+      while (cells.length < column - 1) {
+        cells.push("");
+      }
+      cells[column - 1] = cellToString(resolveFormula(sheet, row, cell.value));
+    });
+    if (accept(cells)) {
+      rows.push(cells);
     }
-    rows.push(cells);
   });
 
-  return rows.filter((line) => line.some((cell) => cell.trim().length > 0));
+  return rows;
 }
 
 export async function serializeSpreadsheet(
