@@ -191,6 +191,17 @@ describe("Cotización (F4-QUOTE-03 / F4-QUOTE-04)", () => {
     expectRowActionsColumn(screen.getByRole("button", { name: "Reimprimir" }));
   });
 
+  // Carlos (2026-09-02): un instante se ve en la hora del NEGOCIO, no en la del
+  // navegador (16:00 UTC = 01:00 del 22 en Tokio, UTC+9 sin horario de verano).
+  it("la fecha y hora de la cotización salen en la zona del negocio, no en la del navegador", async () => {
+    mocked.listQuotes.mockResolvedValue({ rows: [cotizacion()], total: 1, page: 1, pageSize: 20 });
+    await renderRuta("/pos/quotes", ["pos:quote"], {
+      tenant: buildTenantBlock({ id: "t1", name: "Demo", timezone: "Asia/Tokyo" }),
+    });
+
+    expect(await screen.findByText("22/8/26 1:00")).toBeInTheDocument();
+  });
+
   it("la lista dice de dónde vino una cotización emitida por un módulo", async () => {
     mocked.listQuotes.mockResolvedValue({
       rows: [

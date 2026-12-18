@@ -13,6 +13,7 @@ import { Paginator } from "@/components/ui/paginator";
 import { ScrollableTable } from "@/components/ui/scrollable-table";
 import { TableSkeleton } from "@/components/ui/table-skeleton";
 import { resolveUiLocale } from "@/lib/accept-language";
+import { formatBusinessDate } from "@/lib/inventory/format-date";
 import { downloadKardex } from "@/lib/inventory/kardex-api";
 import { useKardex } from "@/lib/inventory/kardex-hooks";
 import { useAuthStore } from "@/stores/auth.store";
@@ -99,11 +100,7 @@ export function KardexTab({ productId, tracksLots, isComposite, baseUnit }: Kard
     return <p className="text-muted-foreground text-sm">{t("inventory.kardex.compositeHint")}</p>;
   }
 
-  const fecha = (iso: string) =>
-    new Intl.DateTimeFormat(resolveUiLocale(i18n), {
-      dateStyle: "short",
-      timeStyle: "short",
-    }).format(new Date(iso));
+  const fecha = (iso: string) => formatBusinessDate(iso, resolveUiLocale(i18n), timeZone, true);
 
   return (
     <div className="flex flex-col gap-4">

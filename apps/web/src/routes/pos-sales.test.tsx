@@ -39,11 +39,11 @@ vi.mock("../lib/pos/api", () => ({
 
 const mocked = vi.mocked(posApi);
 
-const demoUser = (permissions: string[]): AuthUser =>
+const demoUser = (permissions: string[], timezone?: string): AuthUser =>
   buildAuthUser({
     email: "cajero@demo.test",
     permissions,
-    tenant: buildTenantBlock({ id: "t1", name: "Demo" }),
+    tenant: buildTenantBlock({ id: "t1", name: "Demo", ...(timezone ? { timezone } : {}) }),
   });
 
 const venta = (overrides: Partial<posApi.SaleRow> = {}): posApi.SaleRow => ({
@@ -76,8 +76,8 @@ const pagina = (rows: posApi.SaleRow[], total = rows.length): posApi.SalesPage =
   pageSize: 20,
 });
 
-async function renderRuta(path: string, permissions: string[]) {
-  useAuthStore.getState().setAuth("jwt", demoUser(permissions));
+async function renderRuta(path: string, permissions: string[], timezone?: string) {
+  useAuthStore.getState().setAuth("jwt", demoUser(permissions, timezone));
   const router = createRouter({
     routeTree,
     history: createMemoryHistory({ initialEntries: [path] }),
@@ -147,6 +147,15 @@ describe("Historial de ventas (F4-UI-03)", () => {
       expect(await screen.findByText("VTA-000001")).toBeInTheDocument();
       expect(screen.getByText("Ana Pérez")).toBeInTheDocument();
       expect(screen.getByText("$100.00")).toBeInTheDocument();
+    });
+
+    // Carlos (2026-09-02): un instante se ve en la hora del NEGOCIO, no en la del
+    // navegador. 16:00 UTC son las 01:00 del 22 en Tokio (UTC+9, sin horario de
+    // verano): distinta de la del CI (UTC) y de la de cualquier Mac de América.
+    it("la fecha y hora de la venta salen en la zona del negocio, no en la del navegador", async () => {
+      await renderRuta("/pos/sales", ["pos:view"], "Asia/Tokyo");
+
+      expect(await screen.findByText("22/8/26 1:00")).toBeInTheDocument();
     });
 
     /**

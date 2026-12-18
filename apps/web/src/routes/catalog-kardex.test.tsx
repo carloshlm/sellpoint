@@ -13,6 +13,7 @@ import { StockTab } from "@/components/inventory/stock-tab";
 import type { StockRow } from "@/lib/inventory/kardex-api";
 import { buildAuthUser } from "@/test/auth-fixture";
 import { SUBSCRIPTION_PLUS } from "@/test/subscription-fixture";
+import { buildTenantBlock } from "@/test/tenant-fixture";
 import { buildWarehouse } from "@/test/warehouse-fixture";
 import { createI18n } from "../i18n";
 import type { KardexRow, StockSummary } from "../lib/inventory/kardex-api";
@@ -44,9 +45,11 @@ const mocked = vi.mocked(kardexApi);
 const demoUser = (
   permissions: string[],
   features: Partial<typeof SUBSCRIPTION_PLUS.features> = {},
+  timezone?: string,
 ): AuthUser =>
   buildAuthUser({
     permissions,
+    ...(timezone ? { tenant: buildTenantBlock({ timezone }) } : {}),
     subscription: {
       ...SUBSCRIPTION_PLUS,
       features: { ...SUBSCRIPTION_PLUS.features, ...features },
@@ -97,8 +100,9 @@ function renderTab(
   node: React.ReactNode,
   permissions: string[] = ["inventory:read"],
   features: Partial<typeof SUBSCRIPTION_PLUS.features> = {},
+  timezone?: string,
 ) {
-  useAuthStore.getState().setAuth("jwt-demo", demoUser(permissions, features));
+  useAuthStore.getState().setAuth("jwt-demo", demoUser(permissions, features, timezone));
   const rootRoute = createRootRoute({ component: () => <>{node}</> });
   const router = createRouter({
     routeTree: rootRoute,
@@ -149,6 +153,26 @@ describe("Tab Kardex (F3-KARDEX-02)", () => {
     expect(within(fila).getByText("50")).toBeInTheDocument();
     expect(within(fila).getByTestId("balance-after")).toHaveTextContent("50");
     expect(within(fila).getByText("María López")).toBeInTheDocument();
+  });
+
+  // Carlos (2026-09-02): un instante se ve en la hora del NEGOCIO, no en la del
+  // navegador (16:00 UTC = 01:00 del 22 en Tokio, UTC+9 sin horario de verano).
+  it("la fecha y hora del movimiento salen en la zona del negocio, no en la del navegador", async () => {
+    mocked.getKardex.mockResolvedValue({
+      rows: [movimiento({ createdAt: "2026-08-21T16:00:00.000Z" })],
+      total: 1,
+      page: 1,
+      pageSize: 50,
+      isComposite: false,
+    });
+    renderTab(
+      <KardexTab productId="p1" tracksLots={false} isComposite={false} baseUnit="unit" />,
+      ["inventory:read"],
+      {},
+      "Asia/Tokyo",
+    );
+
+    expect(await screen.findByText("22/8/26 1:00")).toBeInTheDocument();
   });
 
   it("el folio enlaza al documento", async () => {
@@ -402,6 +426,26 @@ describe("Tab Stock por sucursal (F3-KARDEX-05)", () => {
     expect(await screen.findByRole("status")).toHaveTextContent("Cargando…");
     await waitFor(() => expect(screen.queryByRole("status")).not.toBeInTheDocument());
     expect(document.querySelector('[aria-busy="true"]')).toBeNull();
+  });
+
+  // Carlos (2026-09-02): la fecha del último movimiento es la del NEGOCIO
+  // (16:00 UTC del 21 ya es el 22 en Tokio).
+  it("la fecha de la última actualización sale en la zona del negocio, sin hora", async () => {
+    mocked.getStock.mockResolvedValue(
+      resumen({
+        rows: [
+          {
+            warehouseId: "w1",
+            name: "Central",
+            quantity: "50",
+            updatedAt: "2026-08-21T16:00:00.000Z",
+          },
+        ],
+      }),
+    );
+    renderTab(<StockTab productId="p1" />, ["inventory:read"], {}, "Asia/Tokyo");
+
+    expect(await screen.findByText("22/8/26")).toBeInTheDocument();
   });
 
   it("lista las sucursales, incluidas las que están en cero", async () => {

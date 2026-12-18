@@ -21,7 +21,7 @@ import { Label } from "@/components/ui/label";
 import { SuccessNotice } from "@/components/ui/success-notice";
 import { usePermissions } from "@/lib/auth/permissions";
 import { usePlan } from "@/lib/billing/use-plan";
-import { businessToday, formatCalendarDate } from "@/lib/inventory/format-date";
+import { businessToday, formatBusinessDate, formatCalendarDate } from "@/lib/inventory/format-date";
 import type { PurchaseOrder, UpdatePurchaseOrderInput } from "@/lib/purchase-orders/api";
 import { printPurchaseOrder } from "@/lib/purchase-orders/api";
 import {
@@ -67,7 +67,8 @@ export function PurchaseOrderDetail({ order }: { order: PurchaseOrder }) {
   const { canWrite } = usePlan();
   const locale = useAuthStore((s) => s.user?.locale ?? "es");
   const currency = (useAuthStore((s) => s.user?.tenant.currency) ?? "MXN") as Currency;
-  const hoy = businessToday(useAuthStore((s) => s.user?.tenant.timezone));
+  const timeZone = useAuthStore((s) => s.user?.tenant.timezone);
+  const hoy = businessToday(timeZone);
   // F9-COSTMODE-04: la opción que coincide con el ajuste del negocio se marca.
   const costTaxMode = useAuthStore((s) => s.user?.tenant.costTaxMode ?? "excluded");
   const etiquetaDeModo = (modo: PurchaseOrder["taxMode"]) =>
@@ -122,10 +123,7 @@ export function PurchaseOrderDetail({ order }: { order: PurchaseOrder }) {
   });
 
   const dinero = (valor: string) => formatMoney(Number(valor), currency, locale);
-  const fecha = (iso: string) =>
-    new Intl.DateTimeFormat(i18n.language, { dateStyle: "short", timeStyle: "short" }).format(
-      new Date(iso),
-    );
+  const fecha = (iso: string) => formatBusinessDate(iso, i18n.language, timeZone, true);
   const cortas = order.lines.filter((l) => !l.closedShort && Number(l.pending) > 0).length;
 
   return (

@@ -11,6 +11,7 @@ import {
 } from "@/components/reports/sales-filters";
 import { Button } from "@/components/ui/button";
 import { useAdminTenantScope, useScopedCurrency } from "@/lib/admin/scope";
+import { formatBusinessDate } from "@/lib/inventory/format-date";
 import {
   downloadSalesLinesReport,
   type SalesLineKind,
@@ -54,6 +55,7 @@ export function SalesLinesReport({
 }) {
   const { t, i18n } = useTranslation();
   const locale = useAuthStore((s) => s.user?.locale ?? "es") as Locale;
+  const timeZone = useAuthStore((s) => s.user?.tenant.timezone);
   const currency = useScopedCurrency();
   // Desde el expediente del backoffice, como Ventas: la consulta y el archivo
   // van al negocio mirado y el filtro de almacén no aplica (sería el del admin).
@@ -103,10 +105,7 @@ export function SalesLinesReport({
 
   const dinero = (valor: string) => formatMoney(Number(valor), currency, locale);
   const filas = (data?.rows ?? []).map((linea) => ({
-    createdAt: new Intl.DateTimeFormat(i18n.language, {
-      dateStyle: "short",
-      timeStyle: "short",
-    }).format(new Date(linea.createdAt)),
+    createdAt: formatBusinessDate(linea.createdAt, i18n.language, timeZone, true),
     folio: <span className="whitespace-nowrap">{linea.folio}</span>,
     sellerName: linea.seller.name,
     warehouseName: linea.warehouse.name,

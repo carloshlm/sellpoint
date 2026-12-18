@@ -84,8 +84,14 @@ const demoUser = (permissions: string[]): AuthUser =>
     subscription: { ...SUBSCRIPTION_PLUS, modules: ["purchases"] },
   });
 
-async function renderFicha(permissions: string[]) {
-  useAuthStore.getState().setAuth("jwt-demo", demoUser(permissions));
+async function renderFicha(permissions: string[], timezone?: string) {
+  const usuario = demoUser(permissions);
+  useAuthStore
+    .getState()
+    .setAuth(
+      "jwt-demo",
+      timezone ? { ...usuario, tenant: { ...usuario.tenant, timezone } } : usuario,
+    );
   const router = createRouter({
     routeTree,
     history: createMemoryHistory({ initialEntries: ["/purchase-orders/po1"] }),
@@ -214,6 +220,21 @@ describe("Órdenes de compra — la ficha (F9-PO-12/13)", () => {
    * El impuesto del total se llama «IVA 16%»: pegarle «(16%)» decía la tasa
    * dos veces. Solo va entre paréntesis cuando el nombre no la trae.
    */
+  // Carlos (2026-09-02): un instante se ve en la hora del NEGOCIO, no en la del
+  // navegador (16:00 UTC = 01:00 del 22 en Tokio, UTC+9 sin horario de verano).
+  it("la fecha y hora de la anulación salen en la zona del negocio, no en la del navegador", async () => {
+    mocked.getPurchaseOrder.mockResolvedValue(
+      buildPurchaseOrder({
+        status: "canceled",
+        canceledAt: "2026-08-21T16:00:00.000Z",
+        cancelReason: "duplicada",
+      }),
+    );
+    await renderFicha(["purchases:read"], "Asia/Tokyo");
+
+    expect(await screen.findByTestId("order-canceled")).toHaveTextContent("22/8/26 1:00");
+  });
+
   it("el impuesto del total no repite la tasa que su nombre ya dice", async () => {
     await renderFicha(GESTOR);
     const totales = screen.getByTestId("purchase-order-totals");

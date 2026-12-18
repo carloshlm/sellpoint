@@ -20,7 +20,7 @@ import { Label } from "@/components/ui/label";
 import { SuccessNotice } from "@/components/ui/success-notice";
 import { usePermissions } from "@/lib/auth/permissions";
 import { usePlan } from "@/lib/billing/use-plan";
-import { businessToday } from "@/lib/inventory/format-date";
+import { businessToday, formatBusinessDate } from "@/lib/inventory/format-date";
 import type { Purchase, UpdatePurchaseInput } from "@/lib/purchases/api";
 import { printPurchase } from "@/lib/purchases/api";
 import {
@@ -124,10 +124,7 @@ export function PurchaseDetail({ purchase }: { purchase: Purchase }) {
   });
 
   const dinero = (valor: string) => formatMoney(Number(valor), currency, locale);
-  const fecha = (iso: string) =>
-    new Intl.DateTimeFormat(i18n.language, { dateStyle: "short", timeStyle: "short" }).format(
-      new Date(iso),
-    );
+  const fecha = (iso: string) => formatBusinessDate(iso, i18n.language, timeZone, true);
 
   return (
     <div className="flex flex-col gap-4" data-testid="purchase-detail">

@@ -115,6 +115,8 @@ perfil** › **Preferencias** (capítulo 4).
    obligatorio salvo la colonia. En Canadá y Estados Unidos, la provincia o el
    estado decide tus impuestos de venta.
 6. **Zona horaria**: la de tu negocio. En México hay cuatro para elegir.
+   SellPointy muestra la hora de las ventas, los turnos y los reportes en esta
+   zona, aunque los mires desde otro lugar.
 7. **Moneda operacional**: te proponemos la de tu país. Si necesitas una que no
    está en la lista, escríbenos a contact@sellpointy.com.
 8. Presiona **Continuar**.

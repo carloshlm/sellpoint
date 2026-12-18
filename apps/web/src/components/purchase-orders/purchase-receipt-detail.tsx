@@ -22,7 +22,7 @@ import type { ApiError } from "@/lib/api";
 import { usePermissions } from "@/lib/auth/permissions";
 import { usePlan } from "@/lib/billing/use-plan";
 import { describeLineIssues, type LineIssue, lineIssuesOf } from "@/lib/field-errors";
-import { businessToday } from "@/lib/inventory/format-date";
+import { businessToday, formatBusinessDate } from "@/lib/inventory/format-date";
 import type { PurchaseReceipt, PurchaseReceiptLineInput } from "@/lib/purchase-orders/api";
 import {
   useCancelPurchaseReceipt,
@@ -93,7 +93,8 @@ export function PurchaseReceiptDetail({ receipt }: { receipt: PurchaseReceipt })
   const { t, i18n } = useTranslation();
   const { has } = usePermissions();
   const { canWrite } = usePlan();
-  const hoy = businessToday(useAuthStore((s) => s.user?.tenant.timezone));
+  const timeZone = useAuthStore((s) => s.user?.tenant.timezone);
+  const hoy = businessToday(timeZone);
   const borrador = receipt.status === "draft";
   const puedeEditar = has("purchases:manage") && canWrite;
   const facturada = receipt.purchase !== null && receipt.purchase.status !== "canceled";
@@ -159,10 +160,7 @@ export function PurchaseReceiptDetail({ receipt }: { receipt: PurchaseReceipt })
     setLineas((previas) => previas.map((l, i) => (i === index ? { ...l, ...campos } : l)));
   const cambiar = (index: number, campo: keyof LineaEditable, valor: string) =>
     cambiarCampos(index, { [campo]: valor });
-  const fecha = (iso: string) =>
-    new Intl.DateTimeFormat(i18n.language, { dateStyle: "short", timeStyle: "short" }).format(
-      new Date(iso),
-    );
+  const fecha = (iso: string) => formatBusinessDate(iso, i18n.language, timeZone, true);
 
   /** Lo que LLEGÓ obedece la presentación de la línea: media pieza no llega. */
   // Vacía también es error: viajaba como `0` y rebotaba sin nombre de línea.

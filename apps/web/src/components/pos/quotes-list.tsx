@@ -12,6 +12,7 @@ import { ROW_ACTIONS_CELL, RowAction, RowActionsTh } from "@/components/ui/row-a
 import { ScrollableTable } from "@/components/ui/scrollable-table";
 import { TABLE_HEAD_ROW, TABLE_ROW_HOVER } from "@/components/ui/table";
 import { TableSkeleton } from "@/components/ui/table-skeleton";
+import { formatBusinessDate } from "@/lib/inventory/format-date";
 import { moduleNameKey } from "@/lib/modules/nav";
 import type { QuoteOrigin, QuoteRow } from "@/lib/pos/api";
 import { useCancelQuote, useQuotes } from "@/lib/pos/hooks";
@@ -181,6 +182,7 @@ function QuoteRowView({
   uiLocale: string;
 }) {
   const { t } = useTranslation();
+  const timeZone = useAuthStore((s) => s.user?.tenant.timezone);
   const cancelar = useCancelQuote();
   const [cancelando, setCancelando] = useState(false);
   const nombreDelModulo =
@@ -204,9 +206,7 @@ function QuoteRowView({
           )}
         </td>
         <td className="p-2 tabular-nums">
-          {new Intl.DateTimeFormat(uiLocale, { dateStyle: "short", timeStyle: "short" }).format(
-            new Date(cotizacion.createdAt),
-          )}
+          {formatBusinessDate(cotizacion.createdAt, uiLocale, timeZone, true)}
         </td>
         <td className="p-2">{cotizacion.author.name}</td>
         <td className="p-2 text-right tabular-nums">

@@ -11,6 +11,7 @@ import { ScrollableTable } from "@/components/ui/scrollable-table";
 import { TABLE_HEAD_ROW, TABLE_ROW_HOVER } from "@/components/ui/table";
 import { TableSkeleton } from "@/components/ui/table-skeleton";
 import { usePermissions } from "@/lib/auth/permissions";
+import { formatBusinessDate } from "@/lib/inventory/format-date";
 import type { SaleRow } from "@/lib/pos/api";
 import { useCancelSale, useSaleChannels, useSales } from "@/lib/pos/hooks";
 import { paymentMethodKey } from "@/lib/pos/payment-label";
@@ -226,6 +227,7 @@ function SaleRowView({
   conCanales: boolean;
 }) {
   const { t } = useTranslation();
+  const timeZone = useAuthStore((s) => s.user?.tenant.timezone);
   const [anulando, setAnulando] = useState(false);
   const [motivo, setMotivo] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -245,12 +247,10 @@ function SaleRowView({
         </td>
         <td className="p-2 tabular-nums">
           {/* `createdAt` es un INSTANTE, no una fecha de calendario: se muestra
-              en la hora local de quien mira. La distinción está documentada en
-              `format-date.ts` y acá aplica el otro lado de la regla. */}
-          {new Intl.DateTimeFormat(uiLocale, {
-            dateStyle: "short",
-            timeStyle: "short",
-          }).format(new Date(venta.createdAt))}
+              en la zona del NEGOCIO, no en la del navegador, para que el día
+              coincida con el filtro Desde/Hasta del API (Carlos, 2026-09-02;
+              ver `format-date.ts`). */}
+          {formatBusinessDate(venta.createdAt, uiLocale, timeZone, true)}
         </td>
         <td className="p-2">{venta.seller.name}</td>
         <td className="p-2">

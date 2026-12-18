@@ -9,6 +9,7 @@ import {
   useSalesFilters,
 } from "@/components/reports/sales-filters";
 import { useAdminTenantScope, useScopedCurrency } from "@/lib/admin/scope";
+import { formatBusinessDate } from "@/lib/inventory/format-date";
 import { useSaleChannels } from "@/lib/pos/hooks";
 import { paymentMethodKey } from "@/lib/pos/payment-label";
 import { downloadSalesReport, type SalesReportRow } from "@/lib/reports/api";
@@ -27,6 +28,7 @@ import { useAuthStore } from "@/stores/auth.store";
 export function SalesReport({ initialFilters }: { initialFilters?: SalesFiltersInitial } = {}) {
   const { t, i18n } = useTranslation();
   const locale = useAuthStore((s) => s.user?.locale ?? "es");
+  const timeZone = useAuthStore((s) => s.user?.tenant.timezone);
   const currency = useScopedCurrency();
   // F9-ADMIN-11: desde el expediente del backoffice, el archivo y la consulta
   // van al negocio mirado; el filtro de almacén no aplica (sería el del admin).
@@ -76,10 +78,7 @@ export function SalesReport({ initialFilters }: { initialFilters?: SalesFiltersI
     // Vacío y no un guion: la celda vacía ya significa «no hay dato», y esta
     // tabla se copia y pega a una hoja de cálculo.
     barcode: venta.barcode ?? "",
-    createdAt: new Intl.DateTimeFormat(i18n.language, {
-      dateStyle: "short",
-      timeStyle: "short",
-    }).format(new Date(venta.createdAt)),
+    createdAt: formatBusinessDate(venta.createdAt, i18n.language, timeZone, true),
     sellerName: venta.seller.name,
     warehouseName: venta.warehouse.name,
     statusLabel:

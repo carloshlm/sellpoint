@@ -9,9 +9,10 @@ import { TableSkeleton } from "@/components/ui/table-skeleton";
 import { resolveUiLocale } from "@/lib/accept-language";
 import { usePermissions } from "@/lib/auth/permissions";
 import { usePlan } from "@/lib/billing/use-plan";
-import { formatCalendarDate } from "@/lib/inventory/format-date";
+import { formatBusinessDate, formatCalendarDate } from "@/lib/inventory/format-date";
 import type { StockLotRow, StockRow } from "@/lib/inventory/kardex-api";
 import { useInTransit, useStock } from "@/lib/inventory/kardex-hooks";
+import { useAuthStore } from "@/stores/auth.store";
 import { LotEditor } from "./lot-editor";
 
 /**
@@ -48,6 +49,7 @@ const claveDeRenglon = (warehouseId: string, lot: StockLotRow) =>
 export function StockTab({ productId }: { productId: string }) {
   const { t, i18n } = useTranslation();
   const { has } = usePermissions();
+  const timeZone = useAuthStore((s) => s.user?.tenant.timezone);
   const { data, isPending } = useStock(productId);
   const { data: transito } = useInTransit(productId);
   const [editando, setEditando] = useState<string | null>(null);
@@ -127,9 +129,7 @@ export function StockTab({ productId }: { productId: string }) {
                     {/* `null` no es una fecha vieja: nunca se movió nada acá. */}
                     {row.updatedAt === null
                       ? t("inventory.kardex.stockNever")
-                      : new Intl.DateTimeFormat(resolveUiLocale(i18n), {
-                          dateStyle: "short",
-                        }).format(new Date(row.updatedAt))}
+                      : formatBusinessDate(row.updatedAt, resolveUiLocale(i18n), timeZone)}
                   </td>
                 </tr>
                 {/* Sin código ni caducidad que corregir: no es un lote, es lo

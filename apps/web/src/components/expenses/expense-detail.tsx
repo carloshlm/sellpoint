@@ -12,7 +12,7 @@ import { usePermissions } from "@/lib/auth/permissions";
 import { usePlan } from "@/lib/billing/use-plan";
 import type { Expense } from "@/lib/expenses/api";
 import { useCancelExpense, usePayExpense } from "@/lib/expenses/hooks";
-import { formatCalendarDate } from "@/lib/inventory/format-date";
+import { formatBusinessDate, formatCalendarDate } from "@/lib/inventory/format-date";
 import { useSession } from "@/lib/pos/hooks";
 import { useAuthStore } from "@/stores/auth.store";
 
@@ -27,13 +27,11 @@ export function ExpenseDetail({ expense, onEdit }: { expense: Expense; onEdit: (
   const { has } = usePermissions();
   const { canWrite } = usePlan();
   const locale = useAuthStore((s) => s.user?.locale ?? "es");
+  const timeZone = useAuthStore((s) => s.user?.tenant.timezone);
   const currency = (useAuthStore((s) => s.user?.tenant.currency) ?? "MXN") as Currency;
   const dinero = (v: string) => formatMoney(Number(v), currency, locale);
   const fecha = (iso: string) => formatCalendarDate(iso, i18n.language);
-  const instante = (iso: string) =>
-    new Intl.DateTimeFormat(i18n.language, { dateStyle: "short", timeStyle: "short" }).format(
-      new Date(iso),
-    );
+  const instante = (iso: string) => formatBusinessDate(iso, i18n.language, timeZone, true);
 
   const anulado = expense.status === "canceled";
   const pagado = expense.paymentStatus === "paid";

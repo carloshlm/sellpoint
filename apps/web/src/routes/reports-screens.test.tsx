@@ -632,6 +632,17 @@ describe("Pantallas de reporte (F5-STK-04 / F5-SALES-03)", () => {
       expect(screen.getByText("Ana Pérez")).toBeInTheDocument();
     });
 
+    // Carlos (2026-09-02): un instante se ve en la hora del NEGOCIO, no en la del
+    // navegador (16:00 UTC = 01:00 del 22 en Tokio, UTC+9 sin horario de verano).
+    it("la fecha y hora de la venta salen en la zona del negocio, no en la del navegador", async () => {
+      await renderRuta("/reports/sales", ["reports:read"], {
+        tenant: buildTenantBlock({ id: "t1", name: "Demo", timezone: "Asia/Tokyo" }),
+      });
+
+      // La fila de prueba es del 24/8 a las 16:00 UTC.
+      expect(await screen.findByText("25/8/26 1:00")).toBeInTheDocument();
+    });
+
     it("el código de barras es columna, como en el historial", async () => {
       await renderRuta("/reports/sales");
 
@@ -769,6 +780,15 @@ describe("Pantallas de reporte (F5-STK-04 / F5-SALES-03)", () => {
       expect(within(fila).getByText(cantidad)).toBeInTheDocument();
       expect(within(fila).getByText("Ana Pérez")).toBeInTheDocument();
       expect(within(fila).getByText("Central")).toBeInTheDocument();
+    });
+
+    it("la fecha y hora de la línea salen en la zona del negocio, no en la del navegador", async () => {
+      await renderRuta(path, ["reports:read"], {
+        tenant: buildTenantBlock({ id: "t1", name: "Demo", timezone: "Asia/Tokyo" }),
+      });
+
+      // La línea de prueba es del 24/8 a las 16:00 UTC; en productos hay dos.
+      expect((await screen.findAllByText("25/8/26 1:00")).length).toBeGreaterThan(0);
     });
 
     it("el dinero va a la derecha y con cifras de ancho fijo; el pie suma Impuesto y Total", async () => {

@@ -64,8 +64,14 @@ const demoUser = (permissions: string[]): AuthUser =>
     subscription: { ...SUBSCRIPTION_PLUS, modules: ["purchases"] },
   });
 
-async function renderFicha(permissions: string[]) {
-  useAuthStore.getState().setAuth("jwt-demo", demoUser(permissions));
+async function renderFicha(permissions: string[], timezone?: string) {
+  const usuario = demoUser(permissions);
+  useAuthStore
+    .getState()
+    .setAuth(
+      "jwt-demo",
+      timezone ? { ...usuario, tenant: { ...usuario.tenant, timezone } } : usuario,
+    );
   const router = createRouter({
     routeTree,
     history: createMemoryHistory({ initialEntries: ["/purchases/p1"] }),
@@ -401,6 +407,21 @@ describe("Compras — la ficha (F9-PURCH-11)", () => {
     const anulada = await screen.findByTestId("purchase-canceled");
     expect(anulada).toHaveTextContent("duplicada");
     expect(anulada).toHaveFocus();
+  });
+
+  // Carlos (2026-09-02): un instante se ve en la hora del NEGOCIO, no en la del
+  // navegador (16:00 UTC = 01:00 del 22 en Tokio, UTC+9 sin horario de verano).
+  it("la fecha y hora de la anulación salen en la zona del negocio, no en la del navegador", async () => {
+    mocked.getPurchase.mockResolvedValue(
+      buildPurchase({
+        status: "canceled",
+        canceledAt: "2026-08-21T16:00:00.000Z",
+        cancelReason: "duplicada",
+      }),
+    );
+    await renderFicha(["purchases:read"], "Asia/Tokyo");
+
+    expect(await screen.findByTestId("purchase-canceled")).toHaveTextContent("22/8/26 1:00");
   });
 
   it("anular pide el motivo antes de dejar anular", async () => {

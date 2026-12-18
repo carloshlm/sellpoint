@@ -86,8 +86,14 @@ const gasto = (over: Partial<expensesApi.Expense> = {}): expensesApi.Expense => 
   ...over,
 });
 
-async function renderEn(path: string, permissions: string[]) {
-  useAuthStore.getState().setAuth("jwt-demo", demoUser(permissions));
+async function renderEn(path: string, permissions: string[], timezone?: string) {
+  const usuario = demoUser(permissions);
+  useAuthStore
+    .getState()
+    .setAuth(
+      "jwt-demo",
+      timezone ? { ...usuario, tenant: { ...usuario.tenant, timezone } } : usuario,
+    );
   const router = createRouter({
     routeTree,
     history: createMemoryHistory({ initialEntries: [path] }),
@@ -296,6 +302,22 @@ describe("Gastos — listado (F9-EXP-13)", () => {
     const ficha = await screen.findByTestId("expense-detail");
     expect(within(ficha).getByText(/IVA 16%/)).toBeInTheDocument();
     expect(within(ficha).queryByText(/VAT16/)).not.toBeInTheDocument();
+  });
+
+  // Carlos (2026-09-02): un instante se ve en la hora del NEGOCIO, no en la del
+  // navegador (16:00 UTC = 01:00 del 22 en Tokio, UTC+9 sin horario de verano).
+  it("la fecha y hora de la anulación salen en la zona del negocio, no en la del navegador", async () => {
+    mocked.getExpense.mockResolvedValue(
+      gasto({
+        status: "canceled",
+        canceledAt: "2026-08-21T16:00:00.000Z",
+        cancelReason: "duplicado",
+      }),
+    );
+    await renderEn("/expenses/g1", ["expenses:read"], "Asia/Tokyo");
+
+    const ficha = await screen.findByTestId("expense-detail");
+    expect(await within(ficha).findByText(/22\/8\/26 1:00/)).toBeInTheDocument();
   });
 
   it("la ficha ofrece «Anular» solo con expenses:cancel, y pide el motivo", async () => {

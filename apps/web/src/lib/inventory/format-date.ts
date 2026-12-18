@@ -10,8 +10,8 @@
  * mercancía buena o vender una vencida. Por eso se fuerza `timeZone: "UTC"`,
  * que devuelve el día tal como se guardó.
  *
- * NO usar esto para `createdAt` ni `confirmedAt`: esos SÍ son instantes, y
- * mostrarlos en la hora local del usuario es lo correcto.
+ * NO usar esto para `createdAt` ni `confirmedAt`: esos SÍ son instantes y van
+ * con `formatBusinessDate`, en la hora del negocio.
  */
 export function formatCalendarDate(iso: string, locale: string): string {
   return new Intl.DateTimeFormat(locale, {

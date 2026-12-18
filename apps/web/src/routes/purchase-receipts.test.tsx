@@ -53,8 +53,14 @@ const demoUser = (permissions: string[]): AuthUser =>
     subscription: { ...SUBSCRIPTION_PLUS, modules: ["purchases"] },
   });
 
-async function renderRecepcion(permissions: string[]) {
-  useAuthStore.getState().setAuth("jwt-demo", demoUser(permissions));
+async function renderRecepcion(permissions: string[], timezone?: string) {
+  const usuario = demoUser(permissions);
+  useAuthStore
+    .getState()
+    .setAuth(
+      "jwt-demo",
+      timezone ? { ...usuario, tenant: { ...usuario.tenant, timezone } } : usuario,
+    );
   const router = createRouter({
     routeTree,
     history: createMemoryHistory({ initialEntries: ["/purchase-orders/po1/receipts/rcp1"] }),
@@ -256,6 +262,21 @@ describe("Recepción de una orden (F9-PO-13)", () => {
     await user.click(within(dialogo).getByRole("button", { name: "Confirmar recepción" }));
     await waitFor(() => expect(mocked.confirmPurchaseReceipt).toHaveBeenCalledWith("po1", "rcp1"));
     useAuthStore.getState().clearAuth();
+  });
+
+  // Carlos (2026-09-02): un instante se ve en la hora del NEGOCIO, no en la del
+  // navegador (16:00 UTC = 01:00 del 22 en Tokio, UTC+9 sin horario de verano).
+  it("la fecha y hora de la anulación salen en la zona del negocio, no en la del navegador", async () => {
+    mocked.getPurchaseReceipt.mockResolvedValue(
+      buildPurchaseReceipt({
+        status: "canceled",
+        canceledAt: "2026-08-21T16:00:00.000Z",
+        cancelReason: "duplicada",
+      }),
+    );
+    await renderRecepcion(GESTOR, "Asia/Tokyo");
+
+    expect(await screen.findByTestId("receipt-canceled")).toHaveTextContent("22/8/26 1:00");
   });
 
   it("facturada: sin «Anular» y con el aviso de en qué compra", async () => {
