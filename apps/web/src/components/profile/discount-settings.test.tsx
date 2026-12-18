@@ -121,6 +121,30 @@ describe("Descuentos en caja en Mi perfil (F4-DISC)", () => {
     expect(mockedUpdate).not.toHaveBeenCalled();
   });
 
+  /**
+   * Visto al grabar el tutorial (2026-12-16): «Los códigos no coinciden» salía
+   * en rojo apenas se escribía el primer código, antes de tocar la repetición.
+   * El aviso espera a que la repetición ya no pueda coincidir, o a que se
+   * deje el campo a medias; el botón sigue bloqueado mientras tanto.
+   */
+  it("el aviso de que no coinciden espera a que se escriba la repetición", async () => {
+    const user = userEvent.setup();
+    renderCard(demoUser(["tenants:manage"]));
+
+    await user.type(screen.getByLabelText("Código de autorización (4 a 8 dígitos)"), "1234");
+    expect(screen.queryByText("Los códigos no coinciden")).toBeNull();
+    expect(screen.getByRole("button", { name: "Guardar" })).toBeDisabled();
+
+    // A medio escribir todavía puede coincidir: sin aviso.
+    await user.type(screen.getByLabelText("Repite el código"), "12");
+    expect(screen.queryByText("Los códigos no coinciden")).toBeNull();
+    expect(screen.getByRole("button", { name: "Guardar" })).toBeDisabled();
+
+    // Dejarla a medias sí avisa: el botón bloqueado ya tiene su porqué.
+    await user.tab();
+    expect(screen.getByText("Los códigos no coinciden")).toBeInTheDocument();
+  });
+
   it("un código corto se marca y las letras no entran", async () => {
     const user = userEvent.setup();
     renderCard(demoUser(["tenants:manage"]));

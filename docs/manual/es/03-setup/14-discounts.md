@@ -15,7 +15,8 @@ El código se define en **Mi perfil**, en la tarjeta **Descuentos en caja**.
 
 1. Escribe el **Código de autorización**, de 4 a 8 dígitos. Si ya tenías uno,
    el campo se llama **Nuevo código** y el que escribas reemplaza al anterior.
-2. Repítelo en **Repite el código**.
+2. Repítelo en **Repite el código**. Si no es igual, abajo dice **Los códigos no
+   coinciden** y no puedes guardar.
 3. Si quieres, pon un **Tope por ticket**: el porcentaje máximo del subtotal que se
    puede descontar. Vacío, no hay tope.
 4. Presiona **Guardar**.

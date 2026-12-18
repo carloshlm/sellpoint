@@ -31,6 +31,7 @@ export function DiscountSettings({ user }: { user: AuthUser }) {
   const update = useUpdateMyTenant();
   const [code, setCode] = useState("");
   const [confirm, setConfirm] = useState("");
+  const [confirmLeft, setConfirmLeft] = useState(false);
   const [percent, setPercent] = useState(user.tenant.discountMaxPercent ?? "");
   const [saved, setSaved] = useState<"saved" | "removed" | null>(null);
   const [apiError, setApiError] = useState<string | null>(null);
@@ -41,7 +42,15 @@ export function DiscountSettings({ user }: { user: AuthUser }) {
 
   const setAt = user.tenant.discountCodeSetAt;
   const errorCode = code !== "" && !isDiscountCode(code) ? k("codeInvalid") : undefined;
-  const errorConfirm = code !== "" && confirm !== code ? k("codeMismatch") : undefined;
+  // Sin repetición, o con una a medio escribir, el botón sigue bloqueado pero
+  // el aviso espera (visto al grabar el tutorial: salía en rojo antes de
+  // tocar el campo). Avisa cuando ya no puede coincidir o cuando se deja a
+  // medias.
+  const codesMatch = code === "" || confirm === code;
+  const errorConfirm =
+    !codesMatch && confirm !== "" && (confirmLeft || !code.startsWith(confirm))
+      ? k("codeMismatch")
+      : undefined;
   const errorTope = numberFieldError(percent, TOPE);
   const errorPercent = errorTope ? numberFieldMessage(errorTope, t) : undefined;
   const topeActual =
@@ -49,11 +58,7 @@ export function DiscountSettings({ user }: { user: AuthUser }) {
   const topeNuevo = percent.trim() === "" ? null : Number(percent);
   const cambiaTope = topeNuevo !== topeActual;
   const puedeGuardar =
-    (code !== "" || cambiaTope) &&
-    !errorCode &&
-    !errorConfirm &&
-    !errorPercent &&
-    !update.isPending;
+    (code !== "" || cambiaTope) && !errorCode && codesMatch && !errorPercent && !update.isPending;
 
   // Mismo criterio que Datos del negocio: sin red se explica; lo demás lo
   // dice el API ya traducido.
@@ -73,6 +78,7 @@ export function DiscountSettings({ user }: { user: AuthUser }) {
         setSaved("saved");
         setCode("");
         setConfirm("");
+        setConfirmLeft(false);
       },
       onError: falla,
     });
@@ -150,6 +156,7 @@ export function DiscountSettings({ user }: { user: AuthUser }) {
               maxLength={8}
               value={confirm}
               onChange={(e) => setConfirm(e.target.value.replace(/\D/g, ""))}
+              onBlur={() => setConfirmLeft(true)}
               error={errorConfirm}
             />
             <NumberField
