@@ -358,7 +358,8 @@ Ejemplos:
 - [ ] **F10-SEC2-05** — **Si Redis se detiene, se sigue vendiendo**. **Verificar:** con Redis apagado en local, una venta se cobra en menos de 2 s y el log avisa. **1–2 h**
 - [ ] **F10-SEC2-06** — **Los sitios PHP, en su propia red, y Redis con contraseña**. **Verificar:** desde el contenedor de PHP no responden ni Redis ni Postgres. **2–3 h**
 - [ ] **F10-SEC2-07** — **Subir a producción pide una aprobación en GitHub**, con una llave distinta por ambiente, `main` protegida y las acciones fijadas por SHA. *(Parte es de Carlos: los ajustes de GitHub y su verificación en dos pasos)*. **Verificar:** un push sin aprobar no llega a producción. **3–4 h**
-- [ ] **F10-SEC2-08** — **La web viaja comprimida** (`gzip` en nginx para el app y el sitio). Es la mejora de velocidad más barata de la lista. **Verificar:** `content-encoding: gzip` en el JavaScript principal. **0.5 h**
+- [x] **F10-SEC2-08** — **La web viaja comprimida** (`gzip` en nginx para el app y el sitio). Es la mejora de velocidad más barata de la lista. **Verificar:** `content-encoding: gzip` en el JavaScript principal. **0.5 h**
+  - **Hecha el 2026-12-18:** el sitio ya iba comprimido; faltaba el app. `web.Dockerfile` deja un `.gz` junto a cada archivo de texto del build y `docker/nginx.conf` lo entrega con `gzip_static` (con `gzip_http_version 1.0`, porque sin él no comprime lo que llega en HTTP/1.0). El JavaScript principal baja de 259 KB a 80 KB. Lo vigila `infrastructure/scripts/web-gzip.test.sh` en el CI.
 
 **Después:**
 

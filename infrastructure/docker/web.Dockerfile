@@ -29,6 +29,14 @@ ENV VITE_APP_VERSION=${VITE_APP_VERSION} VITE_APP_BUILD=${VITE_APP_BUILD}
 
 RUN pnpm --filter web build
 
+# F10-SEC2-08: la app viaja comprimida. Cada archivo de texto del build queda
+# con su .gz al lado (máxima compresión, una sola vez al construir); nginx lo
+# entrega con gzip_static sin gastar procesador por petición, y el original se
+# queda para el navegador que no acepta gzip. Los menores de 1 KB no ganan nada.
+RUN find apps/web/dist -type f \( -name '*.js' -o -name '*.css' -o -name '*.html' \
+      -o -name '*.svg' -o -name '*.json' -o -name '*.webmanifest' -o -name '*.wasm' \) \
+      -size +1k -exec gzip -9 -k {} +
+
 # --- Runtime: nginx sirviendo el build estático ---
 # F6-SUPPLY-02: la variante UNPRIVILEGED corre como usuario nginx (101) sin
 # root en ningún proceso — a cambio escucha en 8080 (los puertos <1024 piden
