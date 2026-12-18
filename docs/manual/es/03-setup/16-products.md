@@ -124,7 +124,9 @@ Todo producto nace con una presentación, la de su unidad base (en el agua, la
    abajo dice «Sin precio, se usa solo para compras.»: se guarda con **Se
    vende** sin marcar. Es lo que quieres para las bolsas del queso, que compras
    en empaque y vendes por kilo.
-4. Presiona **Agregar**.
+4. Presiona **Agregar**. Si escaneas el código de barras antes de escribir el
+   precio, el Enter del lector no la guarda: te lleva a **Precio**. Para
+   guardarla sin precio, presiona **Agregar**.
 
 ![Las presentaciones del agua](screen:product-presentations)
 

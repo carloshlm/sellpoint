@@ -532,3 +532,65 @@ describe("PresentationsTab — sin precio, solo para compras", () => {
     );
   });
 });
+
+/**
+ * Visto al grabar el tutorial «Vende por peso y por caja» (2026-12-16): en el
+ * alta, «Código de barras» va antes que «Precio», y el Enter con que termina
+ * cada escaneo enviaba el formulario. La presentación quedaba guardada sin
+ * precio —solo para compras— sin que nadie lo hubiera decidido.
+ */
+describe("PresentationsTab — el Enter del lector en «Código de barras»", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  async function abrirAlta(user: ReturnType<typeof userEvent.setup>) {
+    renderTab("unit");
+    await user.click(screen.getByRole("button", { name: "Agregar presentación" }));
+    await user.type(screen.getByLabelText("Nombre"), "Caja con 12");
+    await user.type(screen.getByLabelText("Equivalencia"), "12");
+  }
+
+  it("sin precio, escanear NO guarda: el cursor pasa a «Precio» y el código se queda", async () => {
+    const user = userEvent.setup();
+    await abrirAlta(user);
+
+    await user.type(screen.getByLabelText("Código de barras"), "2000000003023{Enter}");
+
+    expect(create).not.toHaveBeenCalled();
+    expect(screen.getByLabelText("Precio")).toHaveFocus();
+    expect(screen.getByLabelText("Código de barras")).toHaveValue("2000000003023");
+  });
+
+  it("después de escanear, el precio y su Enter la guardan con los dos datos", async () => {
+    const user = userEvent.setup();
+    await abrirAlta(user);
+
+    await user.type(screen.getByLabelText("Código de barras"), "2000000003023{Enter}");
+    await user.keyboard("150{Enter}");
+
+    expect(create).toHaveBeenCalledTimes(1);
+    expect(create.mock.calls[0]?.[0]).toEqual({
+      name: "Caja con 12",
+      factor: 12,
+      barcode: "2000000003023",
+      price: 150,
+    });
+  });
+
+  it("con el precio ya puesto, el Enter del lector la guarda al momento, como antes", async () => {
+    const user = userEvent.setup();
+    await abrirAlta(user);
+    await user.type(screen.getByLabelText("Precio"), "150");
+
+    await user.type(screen.getByLabelText("Código de barras"), "2000000003023{Enter}");
+
+    expect(create).toHaveBeenCalledTimes(1);
+    expect(create.mock.calls[0]?.[0]).toEqual({
+      name: "Caja con 12",
+      factor: 12,
+      barcode: "2000000003023",
+      price: 150,
+    });
+  });
+});

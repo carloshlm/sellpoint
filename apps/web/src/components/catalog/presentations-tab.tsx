@@ -470,6 +470,18 @@ function NewPresentationRow({
       className="flex flex-wrap items-end gap-2 rounded-md border border-border p-3"
       onSubmit={(event) => {
         event.preventDefault();
+        // Cada escaneo termina en Enter, y «Código de barras» va antes que
+        // «Precio»: ese Enter guardaba la presentación sin precio —solo para
+        // compras— sin que nadie lo decidiera (tutorial «Vende por peso y por
+        // caja», 2026-12-16). Sin precio, el Enter de ese campo lleva al precio.
+        // Se decide aquí y no en un `onKeyDown`: en Android el lector llega
+        // como tecla 229 y solo el envío del formulario se entera (ver el
+        // escáner de la carga rápida). El clic en «Agregar» sí guarda sin
+        // precio, como antes.
+        if (price === "" && document.activeElement?.id === "new-presentation-barcode") {
+          document.getElementById("new-presentation-price")?.focus();
+          return;
+        }
         createPresentation.mutate(
           {
             name,
