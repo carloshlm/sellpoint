@@ -827,9 +827,10 @@ export function QuickCatalogTable({ owner }: { owner: string }) {
         <ConfirmDialog
           data-testid="quick-confirm-add"
           title={t("products.quick.confirmAdd.title")}
+          // Cada cantidad con su propio plural: con uno solo, «1 producto nuevo».
           body={t("products.quick.confirmAdd.body", {
-            count: lines.length,
-            created: porCrear,
+            lines: t("products.quick.confirmAdd.lines", { count: lines.length }),
+            created: t("products.quick.confirmAdd.created", { count: porCrear }),
             updated: lines.length - porCrear,
           })}
           confirmLabel={t("products.quick.confirmAdd.confirm")}

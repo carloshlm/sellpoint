@@ -179,8 +179,11 @@
     "discarded_other": "{{count}} lines were discarded.",
     "confirmAdd": {
       "title": "Add these products?",
-      "body": "1 line: {{created}} new products and {{updated}} with an updated price. Undoing it later means deleting them one by one.",
-      "body_other": "{{count}} lines: {{created}} new products and {{updated}} with an updated price. Undoing it later means deleting them one by one.",
+      "body": "{{lines}}: {{created}} and {{updated}} with an updated price. Undoing it later means deleting them one by one.",
+      "lines": "1 line",
+      "lines_other": "{{count}} lines",
+      "created": "1 new product",
+      "created_other": "{{count}} new products",
       "confirm": "Add them"
     },
     "confirmDiscard": {

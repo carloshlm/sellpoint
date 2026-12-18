@@ -725,9 +725,29 @@ describe("Carga rápida de catálogo (F10-QUICKCAT)", () => {
     await user.click(screen.getByRole("button", { name: /Dar de alta/ }));
 
     const dialogo = await screen.findByTestId("quick-confirm-add");
-    expect(dialogo).toHaveTextContent("1 productos nuevos");
-    expect(dialogo).toHaveTextContent("1 con precio actualizado");
+    // Cada cantidad lleva su propio plural: «1 producto nuevo», nunca «1 productos».
+    expect(dialogo).toHaveTextContent("2 líneas: 1 producto nuevo y 1 con precio actualizado.");
+    expect(dialogo).not.toHaveTextContent("1 productos nuevos");
     expect(mocked.quickAddProducts).not.toHaveBeenCalled();
+  });
+
+  it("con dos productos nuevos en una lista de dos, el plural va en las dos cantidades", async () => {
+    mocked.lookupBarcode
+      .mockResolvedValueOnce(enCatalogoGlobal("7501055300013", "Nuevo uno"))
+      .mockResolvedValueOnce(enCatalogoGlobal("7501055300020", "Nuevo dos"));
+    const user = await abrir();
+    await escanear(user, "7501055300013");
+    await screen.findByDisplayValue("Nuevo uno");
+    await escanear(user, "7501055300020");
+    await screen.findByDisplayValue("Nuevo dos");
+    const precios = screen.getAllByLabelText("Precio de venta");
+    await user.type(precios[0] as HTMLElement, "10");
+    await user.type(precios[1] as HTMLElement, "12");
+
+    await user.click(screen.getByRole("button", { name: /Dar de alta/ }));
+
+    const dialogo = await screen.findByTestId("quick-confirm-add");
+    expect(dialogo).toHaveTextContent("2 líneas: 2 productos nuevos y 0 con precio actualizado.");
   });
 
   it("el aviso de alta se enfoca solo: es el autoscroll hasta el resultado", async () => {

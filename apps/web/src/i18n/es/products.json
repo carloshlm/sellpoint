@@ -179,8 +179,11 @@
     "discarded_other": "Se descartaron {{count}} líneas.",
     "confirmAdd": {
       "title": "¿Dar de alta estos productos?",
-      "body": "1 línea: {{created}} productos nuevos y {{updated}} con precio actualizado. Deshacerlo después es borrarlos uno por uno.",
-      "body_other": "{{count}} líneas: {{created}} productos nuevos y {{updated}} con precio actualizado. Deshacerlo después es borrarlos uno por uno.",
+      "body": "{{lines}}: {{created}} y {{updated}} con precio actualizado. Deshacerlo después es borrarlos uno por uno.",
+      "lines": "1 línea",
+      "lines_other": "{{count}} líneas",
+      "created": "1 producto nuevo",
+      "created_other": "{{count}} productos nuevos",
       "confirm": "Dar de alta"
     },
     "confirmDiscard": {
