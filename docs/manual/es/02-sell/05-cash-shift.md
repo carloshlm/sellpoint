@@ -112,7 +112,8 @@ presiona **Cerrar**.
 
 - **El código.** Es el mismo de los descuentos y comparte su límite: después de
   cinco códigos equivocados, los descuentos y los retiros se te bloquean 15
-  minutos. Si tu negocio no tiene código, el retiro no lo pide y queda
+  minutos. Si el código no es el correcto, el aviso se quita en cuanto lo
+  corriges. Si tu negocio no tiene código, el retiro no lo pide y queda
   registrado quién lo hizo. Una entrada nunca pide código.
 - **No por debajo de cero.** Un retiro no puede sacar más efectivo del que debe
   haber en tu cajón. Si tecleas 10,000 en lugar de 1,000, SellPointy no lo

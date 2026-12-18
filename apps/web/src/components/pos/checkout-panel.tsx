@@ -452,7 +452,13 @@ export function CheckoutPanel({ onDone, onCancel, onDiscountChange }: CheckoutPa
                   autoComplete="one-time-code"
                   maxLength={8}
                   value={codigo}
-                  onChange={(e) => setCodigo(e.target.value.replace(/\D/g, ""))}
+                  onChange={(e) => {
+                    setCodigo(e.target.value.replace(/\D/g, ""));
+                    // El aviso es del intento que falló (p. ej. el código
+                    // equivocado): corregir el código lo quita, como cambiar
+                    // de método.
+                    setError(null);
+                  }}
                   error={errorCodigo}
                   hint={t("pos.discount.codeHint")}
                 />

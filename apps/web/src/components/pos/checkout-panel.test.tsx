@@ -800,3 +800,42 @@ describe("pagar con varios métodos (F10-SPLITPAY)", () => {
     });
   });
 });
+
+/**
+ * Visto al grabar el tutorial (2026-12-16): con un código equivocado, el aviso
+ * rojo del cobro seguía ahí mientras el cajero escribía el bueno. El aviso es
+ * del intento que falló: corregir el código lo quita, como cambiar de método.
+ */
+describe("el aviso del código equivocado en el cobro", () => {
+  it("se quita en cuanto se corrige el código", async () => {
+    useAuthStore.getState().setAuth(
+      "jwt",
+      buildAuthUser({
+        permissions: ["pos:sell"],
+        tenant: buildTenantBlock({ id: "t1", discountCodeSetAt: "2026-09-09T15:00:00.000Z" }),
+      }),
+    );
+    mocked.createSale.mockRejectedValue({
+      statusCode: 403,
+      error: "Forbidden",
+      message: "El código de autorización no es correcto.",
+    });
+    const user = userEvent.setup();
+    const panel = await renderCobro();
+
+    await user.click(within(panel).getByRole("button", { name: "Aplicar descuento" }));
+    await user.type(within(panel).getByLabelText("Descuento"), "5");
+    const codigo = within(panel).getByLabelText("Código de autorización");
+    await user.type(codigo, "1111");
+    await user.click(within(panel).getByRole("button", { name: "Tarjeta" }));
+    await user.click(within(panel).getByRole("button", { name: "Cobrar" }));
+    expect(
+      await within(panel).findByText("El código de autorización no es correcto."),
+    ).toBeInTheDocument();
+
+    await user.clear(codigo);
+    await user.type(codigo, "1");
+
+    expect(within(panel).queryByText("El código de autorización no es correcto.")).toBeNull();
+  });
+});

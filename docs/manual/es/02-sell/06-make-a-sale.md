@@ -288,5 +288,6 @@ y el **Total** nuevo. Si el
 negocio fijó un tope, debajo lo dice (por ejemplo, **Tope del negocio: 15 % del
 subtotal**) y no acepta más.
 **Quitar descuento** lo deshace. El código se revisa al cobrar: si no es el
-correcto, dice **El código de autorización no es correcto.**, y después de
-cinco intentos fallidos los descuentos se te bloquean 15 minutos.
+correcto, dice **El código de autorización no es correcto.**; el aviso se quita
+en cuanto corriges el código. Después de cinco intentos fallidos, los descuentos
+se te bloquean 15 minutos.

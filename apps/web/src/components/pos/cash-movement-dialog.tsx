@@ -457,7 +457,12 @@ function CashMovementForm({ onClose }: { onClose: () => void }) {
             autoComplete="one-time-code"
             maxLength={8}
             value={codigo}
-            onChange={(event) => setCodigo(event.target.value.replace(/\D/g, ""))}
+            onChange={(event) => {
+              setCodigo(event.target.value.replace(/\D/g, ""));
+              // El aviso es del intento que falló (p. ej. el código
+              // equivocado): corregir el código lo quita.
+              setError(null);
+            }}
             error={errorCodigo}
             hint={t("pos.discount.codeHint")}
           />
@@ -660,7 +665,10 @@ function MovementRow({ movimiento }: { movimiento: CashMovement }) {
               autoComplete="one-time-code"
               maxLength={8}
               value={codigo}
-              onChange={(event) => setCodigo(event.target.value.replace(/\D/g, ""))}
+              onChange={(event) => {
+                setCodigo(event.target.value.replace(/\D/g, ""));
+                setError(null);
+              }}
               error={
                 codigo !== "" && !isDiscountCode(codigo) ? t("pos.discount.codeInvalid") : undefined
               }

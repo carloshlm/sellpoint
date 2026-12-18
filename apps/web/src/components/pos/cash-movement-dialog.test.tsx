@@ -301,6 +301,35 @@ describe("el diálogo de entradas y retiros", () => {
     );
   });
 
+  /**
+   * Visto al grabar el tutorial (2026-12-16): el aviso del código equivocado
+   * seguía ahí mientras se escribía el bueno. Corregir el código lo quita.
+   */
+  it("el aviso del código equivocado se quita en cuanto se corrige el código", async () => {
+    mocked.createCashMovement.mockRejectedValue({
+      statusCode: 403,
+      error: "Forbidden",
+      message: "El código de autorización no es correcto.",
+    });
+    const user = montar(<SessionBar session={TURNO} />);
+    const dialogo = await abrirDialogo(user);
+
+    await user.click(within(dialogo).getByRole("button", { name: "Retiro" }));
+    await user.type(within(dialogo).getByLabelText("Importe"), "500");
+    await user.selectOptions(within(dialogo).getByLabelText("Motivo"), "A la caja fuerte");
+    const codigo = within(dialogo).getByLabelText("Código de autorización");
+    await user.type(codigo, "1111");
+    await user.click(within(dialogo).getByRole("button", { name: "Registrar retiro" }));
+    expect(
+      await within(dialogo).findByText("El código de autorización no es correcto."),
+    ).toBeInTheDocument();
+
+    await user.clear(codigo);
+    await user.type(codigo, "1");
+
+    expect(within(dialogo).queryByText("El código de autorización no es correcto.")).toBeNull();
+  });
+
   it("registrar un retiro desde el cierre refresca el arqueo y la lista", async () => {
     mocked.createCashMovement.mockResolvedValue(movimiento());
     const user = montar(<CloseSession session={TURNO} />, null);
@@ -457,6 +486,34 @@ describe("la lista de movimientos y anular", () => {
         { reason: "No era cambio", code: "1234" },
       ]),
     );
+  });
+
+  it("al anular, el aviso del código equivocado se quita en cuanto se corrige el código", async () => {
+    mocked.listCashMovements.mockResolvedValue({ movements: [ENTRADA, RETIRO] });
+    mocked.cancelCashMovement.mockRejectedValue({
+      statusCode: 403,
+      error: "Forbidden",
+      message: "El código de autorización no es correcto.",
+    });
+    const user = montar(<SessionBar session={TURNO} />);
+    const dialogo = await abrirDialogo(user);
+    const lista = await within(dialogo).findByRole("list", { name: "Movimientos del turno" });
+    const entrada = within(lista).getAllByRole("listitem")[0] as HTMLElement;
+
+    await user.click(within(entrada).getByRole("button", { name: "Anular" }));
+    const confirmar = within(dialogo).getByRole("alertdialog");
+    await user.type(within(confirmar).getByLabelText("Por qué se anula"), "No era cambio");
+    const codigo = within(confirmar).getByLabelText("Código de autorización");
+    await user.type(codigo, "1111");
+    await user.click(within(confirmar).getByRole("button", { name: "Anular el movimiento" }));
+    expect(
+      await within(confirmar).findByText("El código de autorización no es correcto."),
+    ).toBeInTheDocument();
+
+    await user.clear(codigo);
+    await user.type(codigo, "1");
+
+    expect(within(confirmar).queryByText("El código de autorización no es correcto.")).toBeNull();
   });
 
   it("sin código configurado, anular una entrada solo pide el motivo", async () => {
