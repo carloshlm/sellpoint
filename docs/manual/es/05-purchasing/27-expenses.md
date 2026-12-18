@@ -60,7 +60,7 @@ no hay nada que elegir.
 En **Pago** eliges una de dos cosas:
 
 - **Ya se pagó**: elige **Efectivo**, **Tarjeta** o **Transferencia**. Puedes
-  anotar la **Cuenta de caja o banco** de donde salió («BBVA», «Caja chica»).
+  anotar la **Cuenta de caja o banco** de donde salió («Cuenta principal», «Caja chica»).
   Si fue en efectivo y tienes un turno de caja abierto, en **Caja de origen**
   puedes indicar que salió de ese cajón: se resta del efectivo que el turno
   espera al cerrar (capítulo 10, «Gastos pagados desde el cajón»).
@@ -122,7 +122,7 @@ Papelería y otras). Son las que se ofrecen al registrar un gasto y en el filtro
 **Categoría** del listado.
 
 Marca **Se puede pagar desde la caja** en las que tu cajero puede pagar con el
-efectivo de su turno, por ejemplo el hielo o el garrafón: el cajero podrá
+efectivo de su turno, por ejemplo **Limpieza** o **Papelería**: el cajero podrá
 pagarla con efectivo de su turno y queda registrada como gasto (capítulo 10).
 Ninguna nace marcada.
 

@@ -36,6 +36,6 @@ teclea el código. Si el código no es el correcto, o si el descuento pasa del t
 la caja no lo acepta. Cómo se hace paso a paso está en el capítulo 6, «Hacer una
 venta».
 
-Después de cinco códigos equivocados, la caja deja de aceptar el código durante
-15 minutos, para los descuentos, los retiros y los gastos desde la caja: los intentos
-se cuentan juntos.
+Después de cinco códigos equivocados, SellPointy deja de aceptarle el código a
+esa persona durante 15 minutos, para sus descuentos, retiros y gastos desde la
+caja: sus intentos se cuentan juntos. Las demás personas lo siguen usando.

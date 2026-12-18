@@ -78,7 +78,7 @@ roles, por ejemplo **Retiro del dueño** solo para el Administrador:
 
 - En un **Retiro**, los motivos de retiro van en **Categorías de retiro** y,
   abajo, en **Tus gastos**, las cosas que puedes pagar con el efectivo de tu
-  cajón, por ejemplo **Hielo**. Al elegir uno, el botón dice **Registrar
+  cajón, por ejemplo **Limpieza**. Al elegir uno, el botón dice **Registrar
   gasto** (capítulo 10).
 - En una **Entrada**, los motivos de entrada van en **Categorías de entrada**,
   por ejemplo **Fondo para cambio** o **Abono de un cliente**. La entrada sigue
@@ -106,7 +106,7 @@ Abajo, en **Movimientos del turno**, ves lo que se registró en tu turno, del m�
 nuevo al más viejo: el tipo, el motivo, el importe con su signo, la nota, la
 hora y quién lo registró. Una entrada o un retiro con una categoría dice el
 nombre de la categoría, y un gasto se ve como **Gasto**, con su categoría, su
-importe y su folio, por ejemplo «Gasto · Hielo · −$80.00». Así, en la lista solo
+importe y su folio, por ejemplo «Gasto · Limpieza · −$80.00». Así, en la lista solo
 hay tres etiquetas: **Entrada**, **Retiro** y **Gasto**. Cuando terminas,
 presiona **Cerrar**.
 

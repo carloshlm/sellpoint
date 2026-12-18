@@ -31,24 +31,24 @@ renglón: **Gastos en efectivo** y **Retiros de efectivo**.
 
 Quien administra el negocio decide qué puedes pagar tú: en **Gastos ›
 Categorías** marca **Se puede pagar desde la caja** en esas categorías, por
-ejemplo **Hielo** o **Garrafón**, y puede dejar alguna solo para ciertos roles
+ejemplo **Limpieza** o **Papelería**, y puede dejar alguna solo para ciertos roles
 (capítulo 27). Con eso, el gasto lo registras tú, sin salir de la venta:
 
 1. En la barra de arriba de la pantalla de venta, presiona **Efectivo**.
 2. Elige **Retiro**.
 3. En **Motivo**, en el grupo **Tus gastos**, elige lo que pagaste, por ejemplo
-   **Hielo**. Debajo dice: «Queda registrado como gasto: baja la utilidad.». Con
+   **Limpieza**. Debajo dice: «Queda registrado como gasto: baja la utilidad.». Con
    un motivo de **Categorías de retiro**, como **A la caja fuerte**, dice «Solo
    saca efectivo del cajón: no cambia la utilidad.»: un retiro no es un gasto.
 4. Escribe el **Importe** que salió del cajón y, si quieres, una **Nota
-   (opcional)**, por ejemplo «Dos bolsas de 5 kg». Sin nota, el gasto se describe
+   (opcional)**, por ejemplo «Cloro y jabón». Sin nota, el gasto se describe
    con el nombre de la categoría.
 5. Si tu negocio tiene código de autorización, escribe el **Código de
    autorización**, igual que en un retiro (capítulo 14).
 6. Presiona **Registrar gasto**.
 
 El gasto queda registrado como pagado en efectivo desde tu turno, con su folio
-(`GAS-000001`): aparece en **Movimientos del turno** como «Gasto · Hielo ·
+(`GAS-000001`): aparece en **Movimientos del turno** como «Gasto · Limpieza ·
 −$80.00» y en los gastos del negocio. El importe es lo que salió del cajón, sin
 impuesto aparte. Como un retiro, un gasto no puede sacar más efectivo del que
 debe haber en tu cajón.

@@ -40,9 +40,18 @@ ingrediente y se pierde el 10% al limpiarlo, escribe 10: cada venta descuenta
 Debajo de la tabla, SellPointy te dice:
 
 - **Costo estimado**: la suma del costo de los componentes, sin impuesto. Te
-  sirve para ponerle un precio que deje utilidad.
+  sirve para ponerle un precio que deje utilidad. De cada componente usa el
+  costo promedio de lo que has comprado; si todavía no lo has comprado, el
+  **Costo** de su presentación.
 - **Alcanza para**: cuántas unidades puedes armar con las existencias de hoy.
 - **Limitado por**: el componente que se acabaría primero.
+
+El resumen se calcula con la composición guardada: si cambias un renglón,
+presiona **Guardar composición** para verlo al día.
+
+El **Costo estimado** no se guarda en el producto ni pasa a la venta. Para que
+tus reportes calculen la utilidad de cada venta del compuesto, escribe ese
+importe en el **Costo** de su presentación (capítulo 16).
 
 La pestaña **Stock por sucursal** de un compuesto también muestra cuántos se
 pueden armar con lo que hay.

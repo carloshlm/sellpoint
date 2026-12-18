@@ -48,7 +48,7 @@ aquí el mensaje que ves, o el problema, y lo que hay que hacer.
 |---|---|
 | No pudimos abrir el ticket. Puedes reimprimirlo desde el historial. | La venta sí quedó cobrada. Reimprime el ticket desde **Historial** (capítulo 7). Si pasa siempre, revisa que el navegador no esté bloqueando ventanas emergentes de SellPointy. |
 | El ticket sale en otra impresora | En el cuadro de impresión, elige tu impresora de tickets, o déjala como predeterminada en tu computadora (apéndice C). |
-| El ticket sale cortado o muy angosto | El ticket es para rollo de 58 mm. Revisa en el cuadro de impresión que esté elegida tu impresora de tickets y su tamaño de papel (apéndice C). |
+| El ticket sale cortado o muy angosto | El ticket sale al ancho que elegiste en **Ancho del papel de esta computadora** (58 u 80 mm, capítulo 4): revisa que sea el de tu rollo. Revisa también en el cuadro de impresión que esté elegida tu impresora de tickets y su tamaño de papel (apéndice C). |
 
 ## Inventario
 
