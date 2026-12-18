@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { OnboardingGate } from "@/components/auth/onboarding-gate";
 import { PermissionGate } from "@/components/auth/permission-gate";
@@ -19,6 +19,23 @@ import { QuoteBuilder } from "@/components/pos/quote-builder";
 function NewQuoteContent() {
   const { t } = useTranslation();
   const [generada, setGenerada] = useState<{ id: string; folio: string } | null>(null);
+  const avisoRef = useRef<HTMLDivElement>(null);
+
+  // Visto al grabar el tutorial (2026-12-16): con el teclado en pantalla
+  // abierto, el aviso con el folio salía arriba, fuera de la vista. En una
+  // tableta tocar «Generar cotización» no le quita el foco a la nota, así que
+  // el campo lo suelta aquí (el teclado se cierra) y el aviso entra a la
+  // vista. `scrollIntoView` va con `?.`: jsdom no lo implementa.
+  useEffect(() => {
+    if (generada === null) {
+      return;
+    }
+    const enfocado = document.activeElement;
+    if (enfocado instanceof HTMLInputElement || enfocado instanceof HTMLTextAreaElement) {
+      enfocado.blur();
+    }
+    avisoRef.current?.scrollIntoView?.({ behavior: "smooth", block: "center" });
+  }, [generada]);
 
   return (
     <div className="flex flex-col gap-4">
@@ -26,6 +43,7 @@ function NewQuoteContent() {
 
       {generada !== null && (
         <div
+          ref={avisoRef}
           className="flex flex-wrap items-center gap-3 rounded-md bg-primary/10 px-3 py-2"
           data-testid="quote-done"
         >

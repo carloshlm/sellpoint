@@ -655,6 +655,47 @@ describe("Cotización (F4-QUOTE-03 / F4-QUOTE-04)", () => {
       expect(mocked.createQuote.mock.calls[1]?.[0]).not.toHaveProperty("note");
     });
 
+    /**
+     * Visto al grabar el tutorial (2026-12-16): con el teclado en pantalla
+     * abierto (el foco en la nota), el aviso con el folio salía arriba, fuera
+     * de la vista. En una tableta tocar el botón no le quita el foco al campo:
+     * por eso el clic va sin mover el foco. Generada la cotización, el campo
+     * suelta el foco (el teclado se cierra) y el aviso entra a la vista.
+     */
+    it("generada la cotización, el teclado se cierra y el aviso con el folio entra a la vista", async () => {
+      const scroll = vi.fn();
+      const original = HTMLElement.prototype.scrollIntoView;
+      HTMLElement.prototype.scrollIntoView = scroll;
+      try {
+        mocked.createQuote.mockResolvedValue({
+          id: "quote-1",
+          folio: "COT-000007",
+          warehouseId: "w1",
+          status: "open",
+          total: "30.00",
+          note: "Pasa el jueves",
+          createdAt: "2026-08-21T16:00:00.000Z",
+          lines: [],
+          sourceModule: null,
+        });
+        await renderRuta("/pos/quotes/new", ["pos:quote"]);
+        await screen.findByTestId("quote-builder");
+        useCartStore.getState().add(AGUA, { quantity: "2" });
+        const nota = screen.getByLabelText("Nota (opcional)");
+        await userEvent.type(nota, "Pasa el jueves");
+        expect(nota).toHaveFocus();
+
+        fireEvent.click(await screen.findByRole("button", { name: "Generar cotización" }));
+
+        const aviso = await screen.findByTestId("quote-done");
+        await waitFor(() => expect(nota).not.toHaveFocus());
+        expect(scroll).toHaveBeenCalled();
+        expect(scroll.mock.contexts.at(-1)).toBe(aviso);
+      } finally {
+        HTMLElement.prototype.scrollIntoView = original;
+      }
+    });
+
     it("si el servidor rechaza la cotización, la nota se queda para volver a intentar", async () => {
       mocked.createQuote.mockRejectedValue({
         statusCode: 422,
