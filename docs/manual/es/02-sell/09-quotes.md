@@ -27,7 +27,8 @@ aparece en el menú con un candado.
 ![Una cotización antes de generarla: dos cajas de agua y el envío](screen:quote-new)
 
 Aparece **Cotización COT-000003 generada.** y el papel se imprime solo, igual
-que el ticket; el botón **Imprimir ticket** lo repite.
+que el ticket; el botón **Imprimir ticket** lo repite. El carrito y la nota
+quedan vacíos, listos para la siguiente cotización.
 
 ## El papel de la cotización
 

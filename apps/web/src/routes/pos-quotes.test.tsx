@@ -611,6 +611,56 @@ describe("Cotización (F4-QUOTE-03 / F4-QUOTE-04)", () => {
       await waitFor(() => expect(useCartStore.getState().lines).toHaveLength(0));
     });
 
+    /**
+     * Visto al grabar el tutorial de cotizaciones (2026-12-16): la nota se
+     * quedaba escrita con el carrito ya vacío, y la cotización del siguiente
+     * cliente salía con la nota del anterior.
+     */
+    it("generada la cotización, la nota se borra y la siguiente sale sin ella", async () => {
+      mocked.createQuote.mockResolvedValue({
+        id: "quote-1",
+        folio: "COT-000007",
+        warehouseId: "w1",
+        status: "open",
+        total: "30.00",
+        note: "Pasa el jueves",
+        createdAt: "2026-08-21T16:00:00.000Z",
+        lines: [],
+        sourceModule: null,
+      });
+      await renderRuta("/pos/quotes/new", ["pos:quote"]);
+      await screen.findByTestId("quote-builder");
+      useCartStore.getState().add(AGUA, { quantity: "2" });
+      await userEvent.type(screen.getByLabelText("Nota (opcional)"), "Pasa el jueves");
+      await userEvent.click(await screen.findByRole("button", { name: "Generar cotización" }));
+
+      await waitFor(() => expect(mocked.createQuote).toHaveBeenCalledTimes(1));
+      expect(mocked.createQuote.mock.calls[0]?.[0]?.note).toBe("Pasa el jueves");
+      await waitFor(() => expect(screen.getByLabelText("Nota (opcional)")).toHaveValue(""));
+
+      useCartStore.getState().add(AGUA, { quantity: "1" });
+      await userEvent.click(await screen.findByRole("button", { name: "Generar cotización" }));
+      await waitFor(() => expect(mocked.createQuote).toHaveBeenCalledTimes(2));
+      expect(mocked.createQuote.mock.calls[1]?.[0]).not.toHaveProperty("note");
+    });
+
+    it("si el servidor rechaza la cotización, la nota se queda para volver a intentar", async () => {
+      mocked.createQuote.mockRejectedValue({
+        statusCode: 422,
+        message: "«AGUA» no tiene existencia vendible en este almacén.",
+        error: "Unprocessable Entity",
+        code: "pos.product_not_available",
+      });
+      await renderRuta("/pos/quotes/new", ["pos:quote"]);
+      await screen.findByTestId("quote-builder");
+      useCartStore.getState().add(AGUA, { quantity: "2" });
+      await userEvent.type(screen.getByLabelText("Nota (opcional)"), "Pasa el jueves");
+      await userEvent.click(await screen.findByRole("button", { name: "Generar cotización" }));
+
+      expect(await screen.findByText(/no tiene existencia vendible/)).toBeInTheDocument();
+      expect(screen.getByLabelText("Nota (opcional)")).toHaveValue("Pasa el jueves");
+    });
+
     it("un rechazo del servidor se pinta, no deja el botón muerto", async () => {
       mocked.createQuote.mockRejectedValue({
         statusCode: 422,

@@ -120,7 +120,11 @@ export function QuoteBuilder({
                     // El carrito se vacía igual que tras cobrar: un carrito que
                     // sobrevive a la cotización terminaría cobrado por segunda
                     // vez desde la pantalla de venta, ya sin vínculo al folio.
+                    // La nota se va con él: es del cliente de ESTA cotización
+                    // y la del siguiente saldría con ella (visto en el tutorial
+                    // de cotizaciones, 2026-12-16).
                     clear();
+                    setNota("");
                     onDone({ id: cotizacion.id, folio: cotizacion.folio });
                   },
                   // El error del server NUNCA se traga — lección del confirm
