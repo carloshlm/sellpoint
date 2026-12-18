@@ -314,6 +314,11 @@ export interface ShiftSaleRow {
   total: string;
   /** F10-SPLITPAY — cómo se pagó; opcional: un API anterior no lo manda. */
   payments?: { method: string; amount: string }[];
+  /**
+   * Cancelada después del cierre (2026-12-17): sigue en los totales del
+   * turno, así que no se tacha. Opcional: un API anterior no lo manda.
+   */
+  canceledAfterClose?: boolean;
 }
 
 export interface ShiftDetail extends ShiftRow {

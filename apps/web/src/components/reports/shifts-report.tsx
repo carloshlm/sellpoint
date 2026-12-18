@@ -433,9 +433,21 @@ function ShiftSales({
         {sales.map((venta) => (
           <TableRow
             key={venta.id}
-            className={venta.status === "canceled" ? "text-muted-foreground line-through" : ""}
+            className={
+              venta.status === "canceled" && venta.canceledAfterClose !== true
+                ? "text-muted-foreground line-through"
+                : ""
+            }
           >
-            <TableCell className="px-2 font-mono">{venta.folio}</TableCell>
+            <TableCell className="px-2">
+              <span className="font-mono">{venta.folio}</span>
+              {/* Sigue en los totales del turno: no se tacha, lo dice. */}
+              {venta.status === "canceled" && venta.canceledAfterClose === true && (
+                <span className="block text-muted-foreground text-xs">
+                  {t("reports.shifts.canceledAfterClose")}
+                </span>
+              )}
+            </TableCell>
             <TableCell className="px-2">{fecha(venta.createdAt)}</TableCell>
             <TableCell className="px-2">{venta.seller.name}</TableCell>
             <TableCell className="px-2">{t(paymentMethodKey(venta))}</TableCell>
@@ -504,7 +516,9 @@ function ShiftMovements({
                     {anulado && (
                       <Badge variant="destructive">{t("pos.cashMovement.canceled")}</Badge>
                     )}
-                    {!entrada && !movimiento.authorized && (
+                    {/* Una «Devolución de venta» no la eligió el cajero: viene
+                        de una cancelación, que pide su permiso, no el código. */}
+                    {!entrada && !movimiento.authorized && movimiento.reason !== "sale_refund" && (
                       <Badge title={t("reports.shifts.noCodeTitle")}>
                         {t("reports.shifts.noCode")}
                       </Badge>

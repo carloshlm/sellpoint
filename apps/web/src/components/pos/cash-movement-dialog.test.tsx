@@ -523,6 +523,23 @@ describe("la lista de movimientos y anular", () => {
     expect(anulado).toHaveTextContent("Anuló Ana Pérez: Se registró dos veces");
     expect(within(anulado).queryByRole("button", { name: "Anular" })).not.toBeInTheDocument();
   });
+
+  // 2026-12-17: cancelar una venta en efectivo de un turno ya cerrado saca el
+  // efectivo de este turno como «Devolución de venta», con el folio en la nota.
+  // No se anula a mano (el API lo rechaza), así que no ofrece «Anular».
+  it("una «Devolución de venta» dice su motivo y su folio, y no ofrece «Anular»", async () => {
+    mocked.listCashMovements.mockResolvedValue({
+      movements: [{ ...RETIRO, reason: "sale_refund", amount: "14.00", note: "VTA-000483" }],
+    });
+    const user = montar(<SessionBar session={TURNO} />);
+    const dialogo = await abrirDialogo(user);
+    const lista = await within(dialogo).findByRole("list", { name: "Movimientos del turno" });
+    const devolucion = within(lista).getByRole("listitem");
+
+    expect(devolucion).toHaveTextContent("Devolución de venta");
+    expect(devolucion).toHaveTextContent("VTA-000483");
+    expect(within(devolucion).queryByRole("button", { name: "Anular" })).not.toBeInTheDocument();
+  });
 });
 
 /**

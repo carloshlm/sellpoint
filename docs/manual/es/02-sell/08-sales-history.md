@@ -62,6 +62,14 @@ Cuando una venta se cancela:
   llevaste efectivo a la caja fuerte y no alcanza, la venta no se cancela y el
   aviso dice cuánto hay. Registra primero una **entrada** de efectivo
   (capítulo 5) y después se puede cancelar.
+- Si se cobró en **efectivo** y su turno **ya cerró**, ese cierre no cambia: se
+  queda con el cuadre con el que cerró, y en el reporte de cierres la venta dice
+  **Cancelada después del cierre** (capítulo 31). El dinero sale del turno
+  abierto de quien cancela, como un retiro **Devolución de venta** con el folio
+  de la venta en la nota (capítulo 5). Por eso, quien cancela necesita tener su
+  turno abierto; si no, el aviso dice **Abre tu turno para devolver el efectivo
+  de esta venta: el turno en que se cobró ya está cerrado.** Si en su cajón no
+  alcanza, pasa lo mismo que con un turno abierto.
 - Si se cobró con **varios métodos**, de tu cajón solo sale su parte en
   efectivo: en la venta de $258.50 del capítulo 6, pagada con **Efectivo
   $58.50 · Tarjeta $200.00**, el efectivo esperado baja $58.50. Lo que se pagó

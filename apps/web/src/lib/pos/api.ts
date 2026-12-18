@@ -147,7 +147,17 @@ export async function closeSession(input: {
 /** `in` mete efectivo al cajón; `out` lo saca. Ninguno de los dos es una venta ni un gasto. */
 export type CashMovementType = "in" | "out";
 
-export type CashMovementReason = "change_fund" | "safe" | "bank_deposit" | "owner" | "other";
+/**
+ * `sale_refund` («Devolución de venta», 2026-12-17) no se elige en la caja: lo
+ * escribe el API al cancelar una venta en efectivo de un turno ya cerrado.
+ */
+export type CashMovementReason =
+  | "change_fund"
+  | "safe"
+  | "bank_deposit"
+  | "owner"
+  | "other"
+  | "sale_refund";
 
 /** Un movimiento del turno, como lo devuelve el API (contrato L5 de F10-CASHMOV). */
 export interface CashMovement {

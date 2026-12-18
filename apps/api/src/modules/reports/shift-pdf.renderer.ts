@@ -329,9 +329,15 @@ export function buildShiftCloseDefinition(input: PdfShiftCloseInput, t: Translat
                     const anulado = movimiento.status === "canceled";
                     const marca = anulado ? { decoration: "lineThrough", color: GRIS } : {};
                     // La entrada nunca pide código: «Sin código» es solo del retiro.
+                    // Tampoco la «Devolución de venta»: viene de una cancelación,
+                    // que pide su permiso, no el código (2026-12-17).
+                    const sinCodigo =
+                      movimiento.type === "out" &&
+                      !movimiento.authorized &&
+                      movimiento.reason !== "sale_refund";
                     const marcas = [
                       ...(anulado ? [k("movementCanceled")] : []),
-                      ...(movimiento.type === "out" && !movimiento.authorized ? [k("noCode")] : []),
+                      ...(sinCodigo ? [k("noCode")] : []),
                     ];
                     return [
                       { text: cuando(movimiento.createdAt), ...marca },

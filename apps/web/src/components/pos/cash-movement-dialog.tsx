@@ -605,9 +605,10 @@ function MovementRow({ movimiento }: { movimiento: CashMovement }) {
           >
             {importe}
           </span>
-          {/* Un movimiento anulado ya no se anula: el API lo rechaza y el
+          {/* Un movimiento anulado ya no se anula, ni una «Devolución de
+              venta» (su venta ya está cancelada): el API lo rechaza y el
               botón mentiría. */}
-          {!anulado && (
+          {!anulado && movimiento.reason !== "sale_refund" && (
             <RowAction intent="delete" onClick={abrirAnulacion}>
               {t("pos.cashMovement.cancel")}
             </RowAction>

@@ -189,6 +189,7 @@
     "seller": "Sold by",
     "method": "Payment",
     "total": "Total",
+    "canceledAfterClose": "Canceled after closing",
     "close": "Close detail",
     "cashExpenses": "Cash expenses",
     "openingCash": "Opening cash",

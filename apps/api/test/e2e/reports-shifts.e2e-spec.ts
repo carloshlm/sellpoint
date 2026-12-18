@@ -713,6 +713,8 @@ describe("Reporte de cierres de turno (F5-SHIFT)", () => {
     );
     expect(papelAbierto).toContain("Devolución de venta");
     expect(papelAbierto).toContain(venta.folio);
+    // No la eligió el cajero: viene de una cancelación, que pide su permiso.
+    expect(papelAbierto).not.toContain("Sin código");
   });
 
   it("sin reports:read → 403", async () => {

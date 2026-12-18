@@ -248,11 +248,18 @@ la **Nota**, quién lo **Registró** y el **Importe**. Uno anulado sale tachado 
 marcado **Anulado**, con quién lo anuló y por qué. Un retiro que pasó sin el
 código de autorización del negocio lleva la marca **Sin código**; si tu negocio
 no tiene código (capítulo 14), todos los retiros la llevan. Las entradas nunca
-piden código.
+piden código, y una **Devolución de venta** tampoco lleva la marca: no la eligió
+el cajero, sale de cancelar una venta (capítulo 8).
+
+Una venta cancelada sale tachada. Si se canceló después de cerrar el turno, no
+se tacha y dice **Cancelada después del cierre**: al cerrar sí estaba, así que
+sigue en el arqueo de ese turno, y su efectivo salió del turno de quien la
+canceló como una **Devolución de venta**.
 
 Presiona **PDF** para descargar el cierre del turno en tamaño carta: arriba
 el arqueo y abajo las ventas, los gastos del cajón y las entradas y retiros de
-efectivo, con los anulados tachados y los retiros **Sin código** marcados. En
+efectivo, con los anulados tachados y los retiros **Sin código** marcados. Una
+venta cancelada después del cierre dice **Cancelada después del cierre**. En
 el arqueo, cada forma de pago dice en cuántas ventas se usó: una venta con
 varios métodos cuenta en cada una de las suyas. En las ventas, esa venta dice
 **Varios métodos**. El Excel trae las mismas columnas y, además, quién abrió el

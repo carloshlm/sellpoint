@@ -248,7 +248,8 @@
         "safe": "A la caja fuerte",
         "bank_deposit": "Depósito al banco",
         "owner": "Retiro del dueño",
-        "other": "Otro"
+        "other": "Otro",
+        "sale_refund": "Devolución de venta"
       }
     },
     "groupWithdrawals": "Categorías de retiro",

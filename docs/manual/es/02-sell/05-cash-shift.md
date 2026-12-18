@@ -119,6 +119,11 @@ presiona **Cerrar**.
   registra y te dice cuánto efectivo hay. Lo mismo al cancelar una venta en
   efectivo de tu turno: su dinero sale de tu cajón (capítulo 8). De una venta
   con varios métodos, solo sale su parte en efectivo.
+- **La devolución de una venta.** Cuando se cancela una venta en efectivo de un
+  turno que ya cerró, su dinero sale del turno abierto de quien la cancela:
+  aparece en su lista como un **Retiro** con el motivo **Devolución de venta** y
+  el folio de la venta en la nota, y baja su efectivo esperado (capítulo 8). Ese
+  retiro no se anula, porque su venta ya está cancelada.
 - **Un retiro no es un gasto.** El dinero que llevas a la caja fuerte o al banco
   sigue siendo del negocio: no aparece en los gastos ni baja la utilidad. Si con
   dinero del cajón se le paga algo a alguien, eso sí es un gasto: regístralo

@@ -1787,6 +1787,61 @@ describe("Pantallas de reporte (F5-STK-04 / F5-SALES-03)", () => {
       expect(aLaCaja).toHaveTextContent("A la caja fuerte");
     });
 
+    // 2026-12-17: una venta cancelada DESPUÉS del cierre sigue en los totales
+    // del turno, así que no se tacha y lo dice; una cancelada antes, sí se
+    // tacha. Su efectivo salió del turno abierto como «Devolución de venta».
+    it("una venta cancelada después del cierre no se tacha y lo dice; su devolución dice «Devolución de venta»", async () => {
+      mocked.getShiftDetail.mockResolvedValue({
+        ...turno(),
+        sales: [
+          {
+            id: "s1",
+            folio: "VTA-000001",
+            createdAt: "2026-09-06T15:00:00.000Z",
+            seller: { id: "u2", name: "Luis Cajero" },
+            paymentMethod: "cash",
+            status: "canceled",
+            total: "100.00",
+            canceledAfterClose: true,
+          },
+          {
+            id: "s2",
+            folio: "VTA-000002",
+            createdAt: "2026-09-06T15:30:00.000Z",
+            seller: { id: "u2", name: "Luis Cajero" },
+            paymentMethod: "cash",
+            status: "canceled",
+            total: "50.00",
+            canceledAfterClose: false,
+          },
+        ],
+        movements: [
+          movimiento({
+            id: "m1",
+            reason: "sale_refund",
+            amount: "14.00",
+            note: "VTA-000483",
+            authorized: false,
+          }),
+        ],
+      });
+
+      const detalle = await abrirDetalle();
+
+      const despues = within(detalle).getByText("VTA-000001").closest("tr");
+      expect(despues).not.toHaveClass("line-through");
+      expect(despues).toHaveTextContent("Cancelada después del cierre");
+      const antes = within(detalle).getByText("VTA-000002").closest("tr");
+      expect(antes).toHaveClass("line-through");
+      expect(antes).not.toHaveTextContent("Cancelada después del cierre");
+      const tabla = within(detalle).getByRole("table", { name: "Entradas y retiros de efectivo" });
+      const [devolucion] = within(tabla).getAllByRole("row").slice(1);
+      expect(devolucion).toHaveTextContent("Devolución de venta");
+      expect(devolucion).toHaveTextContent("VTA-000483");
+      // No la eligió el cajero: viene de una cancelación, que pide su permiso.
+      expect(devolucion).not.toHaveTextContent("Sin código");
+    });
+
     /** Abre el detalle del único turno de la lista y lo devuelve ya cargado. */
     async function abrirDetalle() {
       await renderRuta("/reports/shifts");
