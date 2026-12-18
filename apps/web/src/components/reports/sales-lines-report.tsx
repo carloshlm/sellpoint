@@ -10,7 +10,7 @@ import {
   useSalesFilters,
 } from "@/components/reports/sales-filters";
 import { Button } from "@/components/ui/button";
-import { useAdminTenantScope, useScopedCurrency } from "@/lib/admin/scope";
+import { useAdminTenantScope, useScopedCurrency, useScopedTimezone } from "@/lib/admin/scope";
 import { formatBusinessDate } from "@/lib/inventory/format-date";
 import {
   downloadSalesLinesReport,
@@ -55,7 +55,7 @@ export function SalesLinesReport({
 }) {
   const { t, i18n } = useTranslation();
   const locale = useAuthStore((s) => s.user?.locale ?? "es") as Locale;
-  const timeZone = useAuthStore((s) => s.user?.tenant.timezone);
+  const timeZone = useScopedTimezone();
   const currency = useScopedCurrency();
   // Desde el expediente del backoffice, como Ventas: la consulta y el archivo
   // van al negocio mirado y el filtro de almacén no aplica (sería el del admin).

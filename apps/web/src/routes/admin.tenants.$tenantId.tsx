@@ -84,6 +84,7 @@ function TenantDetailContent() {
         <AdminTenantScopeProvider
           tenantId={tenantId}
           currency={overview.tenant.currency as Currency}
+          timezone={overview.tenant.timezone}
         >
           {tab === "overview" && (
             <>

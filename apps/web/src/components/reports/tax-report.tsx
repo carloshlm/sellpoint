@@ -5,7 +5,7 @@ import { DateRangeFilter, type RangoDeFechas } from "@/components/common/date-ra
 import { WarehouseSelect } from "@/components/inventory/warehouse-select";
 import { ReportHeading } from "@/components/reports/report-heading";
 import { ReportTable } from "@/components/reports/report-table";
-import { useAdminTenantScope, useScopedCurrency } from "@/lib/admin/scope";
+import { useAdminTenantScope, useScopedCurrency, useScopedTimezone } from "@/lib/admin/scope";
 import { downloadTaxReport, type TaxReportQuery } from "@/lib/reports/api";
 import { useTaxReport } from "@/lib/reports/hooks";
 import { useAuthStore } from "@/stores/auth.store";
@@ -19,7 +19,7 @@ import { useAuthStore } from "@/stores/auth.store";
 export function TaxReport() {
   const { t } = useTranslation();
   const locale = useAuthStore((s) => s.user?.locale ?? "es");
-  const timeZone = useAuthStore((s) => s.user?.tenant.timezone);
+  const timeZone = useScopedTimezone();
   const currency = useScopedCurrency();
   const { reportsPath, tenantId: negocioAjeno } = useAdminTenantScope();
 

@@ -4,9 +4,8 @@ import { useTranslation } from "react-i18next";
 import { z } from "zod";
 import { DateRangeFilter, type RangoDeFechas } from "@/components/common/date-range-filter";
 import { WarehouseSelect } from "@/components/inventory/warehouse-select";
-import { useAdminTenantScope } from "@/lib/admin/scope";
+import { useAdminTenantScope, useScopedTimezone } from "@/lib/admin/scope";
 import type { SalesReportQuery } from "@/lib/reports/api";
-import { useAuthStore } from "@/stores/auth.store";
 
 type Estado = "todas" | "completed" | "canceled";
 
@@ -24,7 +23,7 @@ type Estado = "todas" | "completed" | "canceled";
  * queda, para ver todas las fechas.
  */
 function useRangoInicial(): RangoDeFechas {
-  const timeZone = useAuthStore((s) => s.user?.tenant.timezone);
+  const timeZone = useScopedTimezone();
   const { tenantId: negocioAjeno } = useAdminTenantScope();
   if (negocioAjeno !== null) {
     return { from: "", to: "" };

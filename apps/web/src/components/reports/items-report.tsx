@@ -17,7 +17,7 @@ import {
   useSalesFilters,
   validateSalesLinesSearch,
 } from "@/components/reports/sales-filters";
-import { useAdminTenantScope, useScopedCurrency } from "@/lib/admin/scope";
+import { useAdminTenantScope, useScopedCurrency, useScopedTimezone } from "@/lib/admin/scope";
 import {
   downloadItemsReport,
   type ItemsReportQuery,
@@ -76,7 +76,7 @@ export function validateItemsReportSearch(search: Record<string, unknown>): Item
  * fecha, como en sus hermanos: `useSalesFilters` lo deja vacío.
  */
 function useMesEnCurso(): { from?: string; to?: string } {
-  const timeZone = useAuthStore((s) => s.user?.tenant.timezone);
+  const timeZone = useScopedTimezone();
   const { tenantId: negocioAjeno } = useAdminTenantScope();
   if (negocioAjeno !== null) {
     return {};

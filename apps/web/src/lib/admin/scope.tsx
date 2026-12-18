@@ -31,6 +31,11 @@ export interface AdminTenantScope {
   forcePermission: boolean;
   /** La moneda del negocio que se mira (la del admin no sirve para sus números). */
   currency: Currency | null;
+  /**
+   * F10-TZADMIN-01 — la zona horaria del negocio que se mira: sus horas se leen
+   * en su reloj, que es el mismo con que el API corta su Desde/Hasta.
+   */
+  timezone: string | null;
 }
 
 const DEFAULT_SCOPE: AdminTenantScope = {
@@ -39,6 +44,7 @@ const DEFAULT_SCOPE: AdminTenantScope = {
   tenantId: null,
   forcePermission: false,
   currency: null,
+  timezone: null,
 };
 
 const AdminTenantScopeContext = createContext<AdminTenantScope>(DEFAULT_SCOPE);
@@ -46,10 +52,12 @@ const AdminTenantScopeContext = createContext<AdminTenantScope>(DEFAULT_SCOPE);
 export function AdminTenantScopeProvider({
   tenantId,
   currency,
+  timezone,
   children,
 }: {
   tenantId: string;
   currency: Currency;
+  timezone: string;
   children: ReactNode;
 }) {
   return (
@@ -60,6 +68,7 @@ export function AdminTenantScopeProvider({
         tenantId,
         forcePermission: true,
         currency,
+        timezone,
       }}
     >
       {children}
@@ -76,4 +85,17 @@ export function useScopedCurrency(): Currency {
   const { currency } = useAdminTenantScope();
   const propia = useAuthStore((s) => s.user?.tenant.currency);
   return (currency ?? propia ?? "MXN") as Currency;
+}
+
+/**
+ * F10-TZADMIN-01 — la zona con la que se leen las horas: la del negocio mirado,
+ * o la propia. Carlos (2026-12-18): «yo pienso que los reportes si deberían ir
+ * con la zona del negocio y no verla con la zona del backoffice». Puede ser
+ * `undefined` (sesión sin negocio): cada pantalla decide su respaldo, como
+ * hacía con la de la sesión.
+ */
+export function useScopedTimezone(): string | undefined {
+  const { timezone } = useAdminTenantScope();
+  const propia = useAuthStore((s) => s.user?.tenant.timezone);
+  return timezone ?? propia;
 }

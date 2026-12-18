@@ -1139,3 +1139,139 @@ describe("el dashboard del cliente no cambia (no-regresión)", () => {
     expect(mockedControl).toHaveBeenCalledWith("month");
   });
 });
+
+/**
+ * F10-TZADMIN-01 — Carlos (2026-12-18): «yo pienso que los reportes si
+ * deberían ir con la zona del negocio y no verla con la zona del backoffice».
+ * El admin tiene su negocio en CDMX y el cliente está en Toronto: el mismo
+ * instante de las 05:30 UTC es el 18 a las 0:30 para el cliente y el 17 a las
+ * 23:30 para el admin. El expediente lo muestra con la hora del cliente, que
+ * es la misma con la que el API corta su filtro Desde/Hasta.
+ */
+describe("el expediente muestra las horas en la zona del negocio mirado (F10-TZADMIN-01)", () => {
+  const INSTANTE = "2026-12-18T05:30:00.000Z";
+  const HORA_DEL_CLIENTE = /18\/12\/26,? 0?0:30/;
+  const HORA_DEL_ADMIN = "23:30";
+
+  beforeEach(() => {
+    mockedOverview.mockResolvedValue({
+      ...overview,
+      tenant: { ...overview.tenant, timezone: "America/Toronto" },
+    });
+  });
+
+  /** La premisa de cada prueba: la sesión del admin vive en otra zona. */
+  function adminEnCdmx() {
+    expect(useAuthStore.getState().user?.tenant.timezone).toBe("America/Mexico_City");
+  }
+
+  it("Ventas", async () => {
+    mockedSales.mockResolvedValue({
+      rows: [
+        {
+          id: "s1",
+          folio: "VTA-000042",
+          barcode: null,
+          createdAt: INSTANTE,
+          status: "completed",
+          paymentMethod: "cash",
+          total: "100.00",
+          taxTotal: "0.00",
+          warehouseId: "w1",
+          warehouse: { id: "w1", name: "Central" },
+          seller: { id: "u2", name: "Luis Cajero" },
+        },
+      ],
+      totals: [],
+      total: 1,
+      page: 1,
+      pageSize: 20,
+    });
+    await renderEn("/admin/tenants/t1?tab=reports");
+    adminEnCdmx();
+    const reporte = await screen.findByTestId("sales-report");
+    const fila = (await within(reporte).findAllByText("VTA-000042"))[0]?.closest("tr");
+
+    expect(fila).toHaveTextContent(HORA_DEL_CLIENTE);
+    expect(fila).not.toHaveTextContent(HORA_DEL_ADMIN);
+  });
+
+  it("Ventas por producto", async () => {
+    mockedSalesLines.mockResolvedValue({
+      rows: [
+        {
+          id: "l1",
+          saleId: "s1",
+          folio: "VTA-000042",
+          createdAt: INSTANTE,
+          warehouseId: "w1",
+          warehouse: { id: "w1", name: "Central" },
+          seller: { id: "u2", name: "Luis Cajero" },
+          code: "QUESO-001",
+          barcode: null,
+          name: "Queso Oaxaca",
+          quantity: "1",
+          baseUnit: "kg",
+          presentation: null,
+          unitPrice: "100.00",
+          taxAmount: "0.00",
+          lineTotal: "100.00",
+        },
+      ],
+      totals: null,
+      total: 1,
+      page: 1,
+      pageSize: 20,
+    });
+    await renderEn("/admin/tenants/t1?tab=reports");
+    adminEnCdmx();
+    const pestana = await screen.findByTestId("tenant-reports");
+    await userEvent
+      .setup()
+      .click(within(pestana).getByRole("tab", { name: "Ventas por producto" }));
+    const reporte = await within(pestana).findByTestId("sales-by-product-report");
+    const fila = (await within(reporte).findAllByText("Queso Oaxaca"))[0]?.closest("tr");
+
+    expect(fila).toHaveTextContent(HORA_DEL_CLIENTE);
+    expect(fila).not.toHaveTextContent(HORA_DEL_ADMIN);
+  });
+
+  it("Cierres de turno", async () => {
+    mockedShifts.mockResolvedValue({
+      rows: [
+        {
+          id: "cs1",
+          folio: "TUR-000007",
+          status: "closed",
+          warehouse: { id: "w1", name: "Central" },
+          openedBy: { id: "u2", name: "Luis Cajero" },
+          openedAt: "2026-12-17T14:00:00.000Z",
+          closedBy: { id: "u2", name: "Luis Cajero" },
+          closedAt: INSTANTE,
+          salesCount: 0,
+          totals: [],
+          openingCash: "0",
+          cashExpenses: { total: "0", count: 0 },
+          calculatedCash: "0.00",
+          declaredCash: "0.00",
+          cashDifference: "0.00",
+          closingNote: null,
+          cashIn: "0",
+          cashOut: "0",
+        },
+      ],
+      total: 1,
+      page: 1,
+      pageSize: 20,
+    });
+    await renderEn("/admin/tenants/t1?tab=reports");
+    adminEnCdmx();
+    const pestana = await screen.findByTestId("tenant-reports");
+    await userEvent.setup().click(within(pestana).getByRole("tab", { name: "Cierres de turno" }));
+    const reporte = await within(pestana).findByTestId("shifts-report");
+    const fila = (await within(reporte).findAllByText("TUR-000007"))[0]?.closest("tr");
+
+    expect(fila).toHaveTextContent(HORA_DEL_CLIENTE);
+    expect(fila).not.toHaveTextContent(HORA_DEL_ADMIN);
+  });
+});

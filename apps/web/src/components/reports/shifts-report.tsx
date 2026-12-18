@@ -17,7 +17,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { useAdminTenantScope, useScopedCurrency } from "@/lib/admin/scope";
+import { useAdminTenantScope, useScopedCurrency, useScopedTimezone } from "@/lib/admin/scope";
 import { usePermissions } from "@/lib/auth/permissions";
 import { paymentMethodKey } from "@/lib/pos/payment-label";
 import { listUsers } from "@/lib/rbac/api";
@@ -64,7 +64,7 @@ export function ShiftsReport({
   const { t, i18n } = useTranslation();
   const prefijoFolio = useFolioPrefix("cashbox_session");
   const locale = useAuthStore((s) => s.user?.locale ?? "es");
-  const timeZone = useAuthStore((s) => s.user?.tenant.timezone);
+  const timeZone = useScopedTimezone();
   const currency = useScopedCurrency();
   const { has } = usePermissions();
   const { reportsPath, tenantId: negocioAjeno } = useAdminTenantScope();

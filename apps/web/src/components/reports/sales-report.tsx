@@ -8,7 +8,7 @@ import {
   type SalesFiltersInitial,
   useSalesFilters,
 } from "@/components/reports/sales-filters";
-import { useAdminTenantScope, useScopedCurrency } from "@/lib/admin/scope";
+import { useAdminTenantScope, useScopedCurrency, useScopedTimezone } from "@/lib/admin/scope";
 import { formatBusinessDate } from "@/lib/inventory/format-date";
 import { useSaleChannels } from "@/lib/pos/hooks";
 import { paymentMethodKey } from "@/lib/pos/payment-label";
@@ -28,7 +28,7 @@ import { useAuthStore } from "@/stores/auth.store";
 export function SalesReport({ initialFilters }: { initialFilters?: SalesFiltersInitial } = {}) {
   const { t, i18n } = useTranslation();
   const locale = useAuthStore((s) => s.user?.locale ?? "es");
-  const timeZone = useAuthStore((s) => s.user?.tenant.timezone);
+  const timeZone = useScopedTimezone();
   const currency = useScopedCurrency();
   // F9-ADMIN-11: desde el expediente del backoffice, el archivo y la consulta
   // van al negocio mirado; el filtro de almacén no aplica (sería el del admin).

@@ -54,7 +54,7 @@ for (const { nombre, Respaldo, id } of RESPALDOS) {
     it("en el expediente del backoffice, que fuerza el permiso, sí lo pinta", () => {
       conPermisos([]);
       renderRespaldo(
-        <AdminTenantScopeProvider tenantId="tenant-ajeno" currency="MXN">
+        <AdminTenantScopeProvider tenantId="tenant-ajeno" currency="MXN" timezone="America/Toronto">
           <Respaldo />
         </AdminTenantScopeProvider>,
       );

@@ -524,9 +524,10 @@ Ejemplos:
 > Carlos: «yo pienso que los reportes si deberían ir con la zona del negocio y no verla con la zona
 > del backoffice».
 
-- [ ] **F10-TZADMIN-01** — La zona del negocio mirado en el alcance del backoffice
+- [x] **F10-TZADMIN-01** — La zona del negocio mirado en el alcance del backoffice
   - **Salida:** `AdminTenantScope` gana `timezone` (como `currency`) y un `useScopedTimezone()` que devuelve la del negocio mirado, o la propia fuera del backoffice. Lo usan las pantallas que el expediente muestra (reportes, dashboard) en lugar de leer la sesión.
   - **Verificar:** una prueba por pantalla del expediente con el administrador en una zona y el cliente en otra; el día que muestra coincide con el filtro Desde/Hasta que corta el API para ese negocio.
+  - **Hecha el 2026-12-18:** Ventas, Ventas por producto y por servicio, y Cierres de turno (con su detalle) muestran la hora del cliente; Impuestos, Artículos y el aviso del panel también toman `useScopedTimezone()`, aunque en el backoffice no calculan «hoy». Pruebas en `routes/admin-tenants.test.tsx` con el administrador en CDMX y el cliente en Toronto.
 
 ### Módulo F11-SITE — lo que queda del sitio público
 

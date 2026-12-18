@@ -5,7 +5,7 @@ import { useTranslation } from "react-i18next";
 import type { SalesLinesFiltersInitial } from "@/components/reports/sales-filters";
 import type { ShiftsFiltersInitial } from "@/components/reports/shifts-report";
 import { Button } from "@/components/ui/button";
-import { useAdminTenantScope, useScopedCurrency } from "@/lib/admin/scope";
+import { useAdminTenantScope, useScopedCurrency, useScopedTimezone } from "@/lib/admin/scope";
 import { usePermissions } from "@/lib/auth/permissions";
 import { usePlan } from "@/lib/billing/use-plan";
 import type { DashboardProducts } from "@/lib/dashboard/api";
@@ -97,9 +97,7 @@ function AlertsBlock() {
   const currency = useScopedCurrency();
   const locale = useAuthStore((s) => s.user?.locale ?? "es");
   // Sin zona del negocio, la del navegador (como el «hoy» de los reportes).
-  const zona =
-    useAuthStore((s) => s.user?.tenant.timezone) ??
-    Intl.DateTimeFormat().resolvedOptions().timeZone;
+  const zona = useScopedTimezone() ?? Intl.DateTimeFormat().resolvedOptions().timeZone;
   const [desplegado, setDesplegado] = useState(false);
   const puedeVerDinero = forcePermission || has("reports:read");
   const puedeVerStock = forcePermission || has("inventory:read");
