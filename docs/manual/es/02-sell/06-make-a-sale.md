@@ -255,9 +255,10 @@ porcentajes son **15 %**, **18 %** y **20 %**.
   billete de $100, el **Cambio con propina** es $15.65. Si no alcanza para las
   dos, dice cuánto falta, por ejemplo **Faltan $14.35 para la propina**, y
   **Cobrar** se deshabilita.
-- Si cambias de método de pago, la propina que elegiste se borra; también al
-  abrir **Pagar con varios métodos**. Dentro de la lista no se borra: si la
-  eliges antes de escribir los importes, se queda y pasa a la tarjeta (o a la
+- Si cambias de método de pago, o abres o cierras **Pagar con varios
+  métodos**, la propina que elegiste se queda y pasa al nuevo método (si la
+  cuenta se paga en efectivo, en efectivo). Dentro de la lista también: si la
+  eliges antes de escribir los importes, pasa a la tarjeta (o a la
   transferencia) en cuanto escribes su importe.
 
 **Aparta la propina del cajón.** Cuando la propina es en efectivo, SellPointy te

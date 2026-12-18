@@ -28,8 +28,8 @@ import { moneyInputError } from "@/lib/money";
  *   el mismo método se muestra el total que cobra la terminal.
  * - «Con cuánto paga la propina» es opcional y NO viaja: solo calcula el cambio.
  *
- * El panel la monta con `key={method}`: cambiar el método de pago borra la
- * propina elegida.
+ * Cambiar `method` no borra la propina elegida: se queda y pasa al método
+ * nuevo (con la cuenta en efectivo, en efectivo).
  *
  * F10-SPLITPAY — con varios métodos, `method` es el método con el que iría la
  * propina fuera del efectivo (tarjeta antes que transferencia), y las cuentas

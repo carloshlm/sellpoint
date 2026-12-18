@@ -621,15 +621,13 @@ export function CheckoutPanel({ onDone, onCancel, onDiscountChange }: CheckoutPa
         </div>
       )}
 
-      {/* F10-TIPS-REG: la propina viaja en el cobro. `key={method}`: cambiar el
-          método de pago la vuelve a empezar (la borra). */}
+      {/* F10-TIPS-REG: la propina viaja en el cobro. Sin `key`: cambiar el
+          método de pago, o abrir y cerrar «varios métodos», no la borra; la
+          propina elegida se queda y pasa al método nuevo (con la cuenta en
+          efectivo, en efectivo). Antes se borraba, y el cajero que elegía la
+          propina antes que el método la perdía sin darse cuenta. */}
       {conCalculadora && (
         <TipCalculator
-          // F10-SPLITPAY: abrir o cerrar «varios métodos» también la vuelve a
-          // empezar. Dentro de la lista no: escribir el importe de Tarjeta
-          // cambia el método con el que iría la propina, y la propina elegida
-          // se queda y pasa a ese método.
-          key={varios ? "varios" : method}
           method={metodoDeLaPropina}
           totalCents={totalCents}
           {...(varios && {
