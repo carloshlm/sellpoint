@@ -159,7 +159,7 @@ SellPointy no está certificado conforme a la NOM-024-SSA3-2012.
 |---|---|
 | Frecuencia | Cada noche a las 03:15 de la Ciudad de México (09:15 UTC), por cron en el servidor |
 | Qué se respalda | La base de producción completa (`pg_dump`) y los `.env` de producción y del sandbox |
-| Cifrado | Con `age`, antes de salir del servidor. La llave pública está en el servidor y la privada la guarda Carlos fuera de él |
+| Cifrado | Con `age`, antes de salir del servidor. Desde el 2026-12-18 la llave es **poscuántica** (ML-KEM-768 con X25519): un respaldo robado hoy no se podrá abrir con una computadora cuántica en el futuro. La llave pública está en el servidor y la privada la guarda Carlos fuera de él |
 | Destino | Cloudflare R2, en un bucket propio y con un token limitado a ese bucket |
 | Historia | 14 días; de los `.env` solo se guarda la última versión |
 | Si algo falla | Un respaldo vacío no se sube, y cualquier fallo manda un correo que dice en qué paso ocurrió. Si falta la llave, el respaldo sube sin cifrar y también avisa por correo |

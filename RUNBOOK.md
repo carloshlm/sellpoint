@@ -189,9 +189,12 @@ RCLONE_CONFIG=~/.config/rclone/rclone.conf \
 # 2. Parar la API: nadie escribe durante la restauración
 docker stop sellpoint-api
 
-# 3. Descifrar. La llave privada entra en un archivo temporal y sale al final
+# 3. Descifrar. La llave privada entra en un archivo temporal y sale al final.
+#    Desde el 2026-12-18 los respaldos usan la llave poscuántica (AGE-SECRET-KEY-PQ-1…);
+#    los de antes, la clásica (AGE-SECRET-KEY-1…). La poscuántica necesita age 1.3 o más
+#    nuevo: /home/deploy/bin/age ya es la 1.3.1 (la 1.2.1 quedó en age-1.2.1).
 install -m 600 /dev/null /tmp/restore/age.key       # archivo vacío, legible solo por deploy
-nano /tmp/restore/age.key                           # pega la llave privada (AGE-SECRET-KEY-…) y guarda
+nano /tmp/restore/age.key                           # pega la llave privada y guarda
 /home/deploy/bin/age -d -i /tmp/restore/age.key < /tmp/restore/<dump>.age > /tmp/restore/<dump>
 
 # 4. Restaurar por stdin, conservando los dueños (los roles existen en ambos clusters;
@@ -221,8 +224,8 @@ respaldo sube sin cifrar y manda un correo avisando. En ese caso sáltate el pas
 
 ⚠️ **no ensayado.** Los `.env` de los dos ambientes viajan cada noche a
 `r2:sellpoint-backups/env/sellpoint.env.age` y `env/sellpoint-sandbox.env.age` (solo la última versión).
-Se bajan con el mismo `rclone copy` y se descifran con el mismo `age -d`. El archivo real lleva permisos
-600 y dueño `deploy`.
+Se bajan con el mismo `rclone copy` y se descifran con el mismo `age -d`, con la llave poscuántica (se
+reescriben cada noche). El archivo real lleva permisos 600 y dueño `deploy`.
 
 ---
 
@@ -341,7 +344,7 @@ Ningún valor secreto vive en este documento ni en el repo: aquí solo dice **d�
 | GHCR desde el servidor | Bajar imágenes | Token de GitHub de solo lectura, con `docker login` en el servidor (2026-08-06). ⚠️ Su vencimiento no consta en el repo: revísalo en GitHub | Carlos |
 | Servidor (SSH) | Operar | `/home/deploy/.ssh/authorized_keys`: la llave personal de Carlos y `sellpoint-ci` | Carlos |
 | `/opt/sellpoint/.env` y `/opt/sellpoint-sandbox/.env` | Secretos de cada ambiente | En el servidor (600, `deploy`), con copia cifrada en R2 (§4) | Carlos |
-| Llave privada de `age` | Descifrar respaldos | Gestor de contraseñas de Carlos; la pública, en `/opt/sellpoint/age-recipient.txt` | Carlos |
+| Llave privada de `age` | Descifrar respaldos | Dos, en el gestor de contraseñas de Carlos: la **poscuántica** (`AGE-SECRET-KEY-PQ-1…`), para los respaldos desde el 2026-12-18 y los `.env`, y la **clásica**, para los anteriores (con 14 días de historia, deja de hacer falta desde el 2027-01-02). La pública vigente está en `/opt/sellpoint/age-recipient.txt` y la clásica, en `age-recipient.txt.clasica-2026-12-18` | Carlos |
 | Vultr | El VPS | Panel de Vultr (alertas de ancho de banda, caídas y facturas por correo) | Carlos |
 | Cloudflare | DNS y R2 | Panel de Cloudflare; el token de R2 solo ve el bucket `sellpoint-backups` (por eso `rclone lsd r2:` da 403 y `rclone lsd r2:sellpoint-backups` funciona) | Carlos |
 | Resend | Correo transaccional y alertas | `RESEND_API_KEY` en el `.env`; dominio `sellpointy.com` con SPF y DKIM, DMARC en `p=none` | Carlos |

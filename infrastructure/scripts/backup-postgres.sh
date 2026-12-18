@@ -19,7 +19,9 @@
 # 2. Parar el api del ambiente destino (nadie escribe durante el restore):
 #      docker stop <container-api>
 # 3. DESCIFRAR (F6-BACKUPS-02: los dumps en R2 van cifrados con age; la
-#    clave privada la guarda Carlos FUERA del server):
+#    clave privada la guarda Carlos FUERA del server). Desde el 2026-12-18 la
+#    clave es poscuántica (ML-KEM-768 + X25519) y pide age 1.3 o más nuevo;
+#    los dumps anteriores se abren con la clave clásica (ver RUNBOOK.md):
 #      age -d -i <archivo-con-la-clave-privada> < <dump>.age > <dump>
 # 4. Restaurar POR STDIN, conservando owners (los roles sellpoint/sellpoint_app
 #    existen en ambos clusters; sus passwords NO viajan en el dump):
@@ -35,6 +37,9 @@ COMPOSE_FILE="/opt/sellpoint/docker-compose.prod.yml"
 # una sesión de login — un `rclone` a secas fallaría con "command not found"
 # silenciosamente en cada corrida nocturna.
 RCLONE="/home/deploy/bin/rclone"
+# age 1.3 o más nuevo: la clave pública es poscuántica (age1pq1…) desde el
+# 2026-12-18 y la 1.2 no la entiende. En el server es la 1.3.1; la 1.2.1 quedó
+# en /home/deploy/bin/age-1.2.1.
 AGE="/home/deploy/bin/age"
 BUCKET="r2:sellpoint-backups"
 RETENTION_DAYS="14"
