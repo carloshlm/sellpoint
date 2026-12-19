@@ -21,6 +21,27 @@ export const DEFAULT_POOL_MAX_CONNECTIONS = 20;
  */
 export const TRANSACTION_MAX_WAIT_MS = 5_000;
 
+/**
+ * F10-SEC2-16 (2026-12-19): la base de datos corta sola lo que se queda
+ * colgado. Cada conexión del API arranca con tres topes, que Postgres aplica
+ * aunque el API ya no esté esperando:
+ *
+ * - Una consulta: 15 s. Las transacciones del API ya se rinden a los 10 s
+ *   (`withTenantContext`); esto corta también lo que corre fuera de ellas.
+ * - La espera de un candado: 5 s. Una venta que espera más que eso por una
+ *   fila bloqueada responde error en lugar de formar una fila detrás.
+ * - Una transacción abierta sin hacer nada: 15 s. Si el API se cae a la mitad,
+ *   Postgres la cierra y suelta sus candados.
+ *
+ * Solo aplican a las conexiones del API: las migraciones y el respaldo usan
+ * las suyas y no llevan topes.
+ */
+export const SESSION_TIMEOUTS_MS = {
+  statement_timeout: 15_000,
+  lock_timeout: 5_000,
+  idle_in_transaction_session_timeout: 15_000,
+} as const;
+
 @Injectable()
 export class PrismaService extends PrismaClient implements OnModuleInit, OnModuleDestroy {
   constructor(configService: ConfigService<Env, true>) {
@@ -31,6 +52,7 @@ export class PrismaService extends PrismaClient implements OnModuleInit, OnModul
         // default del esquema: sin el respaldo, pg volvería a sus 10.
         max:
           configService.get("DATABASE_POOL_MAX", { infer: true }) ?? DEFAULT_POOL_MAX_CONNECTIONS,
+        ...SESSION_TIMEOUTS_MS,
       }),
       transactionOptions: { maxWait: TRANSACTION_MAX_WAIT_MS },
     });

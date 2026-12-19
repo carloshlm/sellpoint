@@ -208,3 +208,45 @@ describe("PrismaService — el pool aguanta una ráfaga de transacciones", () =>
     await prisma.onModuleDestroy();
   }, 20_000);
 });
+
+/**
+ * F10-SEC2-16 — la base de datos corta sola lo que se queda colgado. Cada
+ * conexión del API arranca con tres topes: una consulta, la espera de un
+ * candado y una transacción abierta sin hacer nada. Sin ellos, una consulta
+ * atorada retiene su conexión (y sus candados) hasta que alguien la mate.
+ */
+describe("PrismaService — topes de la sesión (F10-SEC2-16)", () => {
+  let prisma: PrismaService;
+
+  beforeAll(async () => {
+    prisma = new PrismaService(
+      new ConfigService<Env, true>({ DATABASE_URL: process.env.DATABASE_URL }),
+    );
+    await prisma.onModuleInit();
+  });
+
+  afterAll(async () => {
+    await prisma.onModuleDestroy();
+  });
+
+  it("cada conexión trae los tres topes", async () => {
+    const [{ consulta, candado, inactiva }] = await prisma.$queryRaw<
+      { consulta: string; candado: string; inactiva: string }[]
+    >`SELECT current_setting('statement_timeout') AS consulta,
+             current_setting('lock_timeout') AS candado,
+             current_setting('idle_in_transaction_session_timeout') AS inactiva`;
+
+    expect({ consulta, candado, inactiva }).toEqual({
+      consulta: "15s",
+      candado: "5s",
+      inactiva: "15s",
+    });
+  });
+
+  it("una consulta lenta a propósito se cancela a los 15 s", async () => {
+    const inicio = Date.now();
+
+    await expect(prisma.$queryRaw`SELECT pg_sleep(20)`).rejects.toThrow(/statement timeout/);
+    expect(Date.now() - inicio).toBeLessThan(17_000);
+  }, 30_000);
+});
