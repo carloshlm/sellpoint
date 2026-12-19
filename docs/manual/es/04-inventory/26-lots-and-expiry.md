@@ -28,8 +28,9 @@ marca con error si el producto es nuevo o todavía no llevaba lote.
   cada línea (capítulo 23, «Entradas y salidas»). Lo mismo al recibir una
   orden de compra (capítulo 29, «Órdenes de compra y recepciones»). La
   caducidad lleva el año completo, entre 2000 y 2099, y no puede ser de antes
-  de hoy, porque no se recibe mercancía caducada (con **Editar lote** sí puedes
-  poner una fecha pasada, para corregir un lote que de verdad caducó).
+  de hoy, porque no se recibe mercancía caducada (con **Editar lote** y
+  **Asignar lote** sí puedes poner una fecha pasada, para un lote que de verdad
+  caducó).
 - **Al vender o dar salida**, SellPointy descuenta primero lo que no tiene lote
   (por ejemplo, lo que ya tenías cuando encendiste el control por lote) y
   después el lote que vence antes. No tienes que elegirlo: la salida te muestra
@@ -51,7 +52,8 @@ cada sucursal con su cantidad y su caducidad.
 
 - **Sin lote** es lo que la sucursal tiene sin un lote asignado, por ejemplo lo
   que ya había cuando encendiste los lotes. Va antes que los lotes porque la
-  venta lo toma primero. No tiene caducidad y no se edita.
+  venta lo toma primero. No tiene caducidad, pero con **Asignar lote** puedes
+  ponerle una (sección siguiente).
 - **Se descuenta primero** marca lo que va a salir en la próxima venta: el
   renglón **Sin lote** si lo hay y, si no, el lote que vence antes y todavía no
   está vencido: un lote vencido nunca lleva esta marca.
@@ -59,6 +61,34 @@ cada sucursal con su cantidad y su caducidad.
 - **Editar lote** corrige el código o la caducidad si se capturaron mal. Cuidado:
   la caducidad decide qué lote sale primero, así que cambiarla puede cambiar de
   qué partida sale la próxima venta.
+
+## Ponerle lote a lo que entró sin lote
+
+Si encendiste los lotes en un producto que ya tenía existencias, esas piezas
+quedan en el renglón **Sin lote**. Para ponerles su lote y su caducidad:
+
+1. En la ficha del producto, abre **Stock por sucursal**.
+2. En el renglón **Sin lote** de la sucursal, toca **Asignar lote**.
+3. Escribe el **Código de lote**, la **Caducidad** y la **Cantidad**. La
+   cantidad empieza con todo lo que hay sin lote.
+4. Si esas piezas son de varios lotes, cambia la cantidad y toca **Agregar otro
+   lote**: el renglón nuevo propone lo que falta por asignar.
+5. Toca **Guardar**.
+
+Qué debes saber:
+
+- El total de la sucursal no cambia: solo le pones lote a piezas que ya tienes.
+  Por eso no puedes asignar más de lo que hay sin lote; lo que no asignes se
+  queda en **Sin lote**.
+- Si escribes el código de un lote que ya existe, las piezas se suman a ese lote
+  y se trae su caducidad. Un lote tiene una sola caducidad: si escribes otra,
+  SellPointy no lo guarda y te explica por qué.
+- Puedes poner una caducidad pasada, para piezas que de verdad caducaron.
+  SellPointy te pregunta antes de guardar, porque esas piezas quedan vencidas y
+  la venta ya no las toma.
+- La asignación queda en el kardex con el motivo **Asignación de lote**, y en
+  **Movimientos › Entradas** con su folio.
+- Pide el mismo permiso que registrar entradas y salidas.
 
 ## Próximos a vencer
 
@@ -117,7 +147,8 @@ Lo que cambia:
   existencias en lotes), pero volver a encenderla pide Plus.
 - Corregir un lote es de Plus: en **Stock por sucursal**, **Editar lote**
   aparece apagado y, debajo de la tabla, el aviso «Corregir el código o la
-  caducidad de un lote es de un plan superior».
+  caducidad de un lote es de un plan superior». Lo mismo con **Asignar lote**,
+  con el aviso «Ponerle lote a lo que entró sin lote es de un plan superior».
 - **Próximos a vencer** aparece con candado.
 - Si vuelves a subir tu plantilla de productos, el SI de los que ya llevan lote
   no marca error.

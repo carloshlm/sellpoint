@@ -35,6 +35,7 @@ vi.mock("../lib/inventory/kardex-api", () => ({
   getStock: vi.fn(),
   getInTransit: vi.fn(),
   updateLot: vi.fn(),
+  assignLots: vi.fn(),
   downloadKardex: vi.fn(),
 }));
 vi.mock("../lib/warehouses/api", () => ({ listWarehouses: vi.fn() }));
@@ -123,6 +124,7 @@ beforeEach(() => {
   mocked.getStock.mockReset();
   mocked.getInTransit.mockReset();
   mocked.updateLot.mockReset();
+  mocked.assignLots.mockReset();
   vi.mocked(warehousesApi.listWarehouses).mockReset();
   vi.mocked(warehousesApi.listWarehouses).mockResolvedValue([
     buildWarehouse(),
@@ -1148,5 +1150,175 @@ describe("la cantidad y su presentación", () => {
 
     expect(await screen.findByText(/^\+36$/)).toBeInTheDocument();
     expect(screen.getByText("3 Caja ×12")).toBeInTheDocument();
+  });
+});
+
+/**
+ * Las piezas que entraron ANTES de prender el control por lote quedan como
+ * «Sin lote», y no había forma de ponerles su lote (un cliente, 2026-12-19).
+ * «Asignar lote» las reparte en uno o varios lotes, cada uno con su código,
+ * su caducidad y su cantidad, sin cambiar el total.
+ */
+describe("Asignar lote a lo que quedó sin lote", () => {
+  const conSinLote = () =>
+    resumen({
+      rows: [
+        {
+          warehouseId: "w1",
+          name: "Central",
+          quantity: "13",
+          updatedAt: "2026-10-31T10:00:00.000Z",
+          unlottedQuantity: "9",
+          lots: [
+            {
+              lotId: "l1",
+              lotCode: "L-4",
+              expiresAt: "2037-05-01",
+              location: "",
+              quantity: "4",
+              expired: false,
+              expiringSoon: false,
+            },
+          ],
+        },
+      ],
+      total: "13",
+    });
+
+  const sinLote = async () => (await screen.findByText("Sin lote")).closest("tr") as HTMLElement;
+
+  /** Abre el formulario y devuelve sus renglones de lote. */
+  async function abrir(user: ReturnType<typeof userEvent.setup>) {
+    await user.click(within(await sinLote()).getByRole("button", { name: /asignar lote/i }));
+    return () => screen.getAllByTestId("assign-lot-row");
+  }
+
+  it("sin `inventory:movement` no ofrece asignar", async () => {
+    mocked.getStock.mockResolvedValue(conSinLote());
+    renderTab(<StockTab productId="p1" />, ["inventory:read"]);
+
+    expect(within(await sinLote()).queryByRole("button", { name: /asignar lote/i })).toBeNull();
+  });
+
+  it("sin `lots` en el plan, «Asignar lote» se ve apagado y el aviso dice por qué", async () => {
+    mocked.getStock.mockResolvedValue(conSinLote());
+    renderTab(<StockTab productId="p1" />, ["inventory:read", "inventory:movement"], {
+      lots: false,
+    });
+
+    const boton = within(await sinLote()).getByRole("button", { name: /asignar lote/i });
+    expect(boton).toBeDisabled();
+    expect(boton).toHaveAttribute("title", expect.stringMatching(/plan superior/));
+  });
+
+  it("reparte lo sin lote en dos lotes y manda código, caducidad y cantidad de cada uno", async () => {
+    mocked.getStock.mockResolvedValue(conSinLote());
+    mocked.assignLots.mockResolvedValue({ document: { id: "d1", folio: "ENT-000050" } });
+    const user = renderTab(<StockTab productId="p1" />, ["inventory:read", "inventory:movement"]);
+
+    const renglones = await abrir(user);
+    // Arranca con UN renglón que se lleva todo lo que hay sin lote.
+    expect(renglones()).toHaveLength(1);
+    const primero = within(renglones()[0] as HTMLElement);
+    expect(primero.getByLabelText(/cantidad/i)).toHaveValue(9);
+
+    await user.type(primero.getByLabelText(/código de lote/i), "a-1");
+    await user.type(primero.getByLabelText(/caducidad/i), "2038-03-01");
+    await user.clear(primero.getByLabelText(/cantidad/i));
+    await user.type(primero.getByLabelText(/cantidad/i), "5");
+
+    await user.click(screen.getByRole("button", { name: /agregar otro lote/i }));
+    const segundo = within(renglones()[1] as HTMLElement);
+    // El nuevo renglón propone lo que falta por asignar.
+    expect(segundo.getByLabelText(/cantidad/i)).toHaveValue(4);
+    await user.type(segundo.getByLabelText(/código de lote/i), "B-2");
+    await user.type(segundo.getByLabelText(/caducidad/i), "2038-06-01");
+
+    await user.click(screen.getByRole("button", { name: /^guardar$/i }));
+
+    await waitFor(() => {
+      expect(mocked.assignLots).toHaveBeenCalledWith("p1", {
+        warehouseId: "w1",
+        lots: [
+          { lotCode: "A-1", expiresAt: "2038-03-01", quantity: 5 },
+          { lotCode: "B-2", expiresAt: "2038-06-01", quantity: 4 },
+        ],
+      });
+    });
+    // Caducidades por venir: nada que advertir.
+    expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+  });
+
+  it("no deja guardar más de lo que hay sin lote", async () => {
+    mocked.getStock.mockResolvedValue(conSinLote());
+    const user = renderTab(<StockTab productId="p1" />, ["inventory:read", "inventory:movement"]);
+
+    const renglones = await abrir(user);
+    const primero = within(renglones()[0] as HTMLElement);
+    await user.type(primero.getByLabelText(/código de lote/i), "A-1");
+    await user.type(primero.getByLabelText(/caducidad/i), "2038-03-01");
+    await user.clear(primero.getByLabelText(/cantidad/i));
+    await user.type(primero.getByLabelText(/cantidad/i), "10");
+
+    expect(screen.getByText(/solo hay 9 sin lote/i)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /^guardar$/i })).toBeDisabled();
+  });
+
+  it("un código que ya existe trae su caducidad", async () => {
+    mocked.getStock.mockResolvedValue(conSinLote());
+    const user = renderTab(<StockTab productId="p1" />, ["inventory:read", "inventory:movement"]);
+
+    const renglones = await abrir(user);
+    const primero = within(renglones()[0] as HTMLElement);
+    await user.type(primero.getByLabelText(/código de lote/i), "l-4");
+
+    expect(primero.getByLabelText(/caducidad/i)).toHaveValue("2037-05-01");
+  });
+
+  /**
+   * Como «Editar lote», una fecha pasada se acepta (Carlos, 2026-12-19), pero
+   * se pregunta: esas piezas quedan caducadas y la venta ya no las toma.
+   */
+  it("una caducidad pasada pregunta antes de guardar", async () => {
+    mocked.getStock.mockResolvedValue(conSinLote());
+    mocked.assignLots.mockResolvedValue({ document: { id: "d1", folio: "ENT-000051" } });
+    const user = renderTab(<StockTab productId="p1" />, ["inventory:read", "inventory:movement"]);
+
+    const renglones = await abrir(user);
+    const primero = within(renglones()[0] as HTMLElement);
+    await user.type(primero.getByLabelText(/código de lote/i), "VIEJO");
+    await user.type(primero.getByLabelText(/caducidad/i), "2020-01-15");
+    await user.click(screen.getByRole("button", { name: /^guardar$/i }));
+
+    const dialogo = await screen.findByRole("alertdialog");
+    expect(within(dialogo).getByText(/ya caducó/i)).toBeInTheDocument();
+    expect(mocked.assignLots).not.toHaveBeenCalled();
+
+    await user.click(within(dialogo).getByRole("button", { name: /asignar de todos modos/i }));
+    await waitFor(() => {
+      expect(mocked.assignLots).toHaveBeenCalledWith("p1", {
+        warehouseId: "w1",
+        lots: [{ lotCode: "VIEJO", expiresAt: "2020-01-15", quantity: 9 }],
+      });
+    });
+  });
+
+  it("el error del API se explica sobre el formulario", async () => {
+    mocked.getStock.mockResolvedValue(conSinLote());
+    mocked.assignLots.mockRejectedValue({
+      statusCode: 409,
+      code: "inventory.lot_expiry_mismatch",
+      message: "El lote «L-4» ya existe con otra fecha de caducidad.",
+    });
+    const user = renderTab(<StockTab productId="p1" />, ["inventory:read", "inventory:movement"]);
+
+    const renglones = await abrir(user);
+    const primero = within(renglones()[0] as HTMLElement);
+    await user.type(primero.getByLabelText(/código de lote/i), "L-4");
+    await user.clear(primero.getByLabelText(/caducidad/i));
+    await user.type(primero.getByLabelText(/caducidad/i), "2039-01-01");
+    await user.click(screen.getByRole("button", { name: /^guardar$/i }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(/otra fecha de caducidad/i);
   });
 });

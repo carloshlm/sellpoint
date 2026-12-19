@@ -32,7 +32,8 @@ Abajo está el **Total** de todas tus sucursales. Dos avisos pueden aparecer ah�
 Si el producto se controla por lote, debajo de cada sucursal ves sus lotes con
 su caducidad (capítulo 26, «Lotes y próximos a vencer»). Lo que la sucursal
 tiene sin lote, como lo que ya había antes de encender los lotes, aparece en su
-propio renglón, **Sin lote**.
+propio renglón, **Sin lote**. Con **Asignar lote** le pones código y caducidad
+a esas piezas (capítulo 26).
 
 Los botones **Registrar entrada** y **Registrar salida** te llevan a las
 pantallas del capítulo 23, «Entradas y salidas».

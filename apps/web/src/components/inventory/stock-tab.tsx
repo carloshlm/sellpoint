@@ -13,6 +13,7 @@ import { formatBusinessDate, formatCalendarDate } from "@/lib/inventory/format-d
 import type { StockLotRow, StockRow } from "@/lib/inventory/kardex-api";
 import { useInTransit, useStock } from "@/lib/inventory/kardex-hooks";
 import { useAuthStore } from "@/stores/auth.store";
+import { LotAssigner } from "./lot-assigner";
 import { LotEditor } from "./lot-editor";
 
 /**
@@ -96,6 +97,7 @@ export function StockTab({ productId }: { productId: string }) {
 
   const enTransito = transito?.rows.find((row) => row.productId === productId);
   const hayLotes = data.rows.some((row) => (row.lots ?? []).length > 0);
+  const haySinLote = data.rows.some((row) => typeof row.unlottedQuantity === "string");
 
   return (
     <div className="flex flex-col gap-4">
@@ -133,7 +135,9 @@ export function StockTab({ productId }: { productId: string }) {
                   </td>
                 </tr>
                 {/* Sin código ni caducidad que corregir: no es un lote, es lo
-                    que todavía no tiene uno. */}
+                    que todavía no tiene uno. Lo que sí se puede es PONÉRSELO
+                    (Carlos, 2026-12-19): las piezas que entraron antes de
+                    prender el control por lote. */}
                 {typeof row.unlottedQuantity === "string" && (
                   <tr className="border-b border-dashed last:border-0 text-xs">
                     <td className="py-1 pl-6">
@@ -143,9 +147,39 @@ export function StockTab({ productId }: { productId: string }) {
                       </Badge>
                     </td>
                     <td className="py-1">{formatQuantity(row.unlottedQuantity, data.baseUnit)}</td>
-                    <td className="py-1 text-muted-foreground">—</td>
+                    <td className="py-1 text-muted-foreground">
+                      —
+                      {puedeEditar && (
+                        <button
+                          type="button"
+                          disabled={!lotesEnPlan}
+                          title={lotesEnPlan ? undefined : t("inventory.kardex.assignLotNotInPlan")}
+                          onClick={() => {
+                            const clave = `${row.warehouseId}|sin-lote`;
+                            setEditando(editando === clave ? null : clave);
+                          }}
+                          className="ml-2 underline disabled:cursor-not-allowed disabled:opacity-50"
+                        >
+                          {t("inventory.kardex.assignLot")}
+                        </button>
+                      )}
+                    </td>
                   </tr>
                 )}
+                {typeof row.unlottedQuantity === "string" &&
+                  editando === `${row.warehouseId}|sin-lote` && (
+                    <tr>
+                      <td colSpan={3} className="py-2">
+                        <LotAssigner
+                          productId={productId}
+                          warehouseId={row.warehouseId}
+                          unlotted={Number(row.unlottedQuantity)}
+                          knownLots={data.rows.flatMap((r) => r.lots ?? [])}
+                          onClose={() => setEditando(null)}
+                        />
+                      </td>
+                    </tr>
+                  )}
                 {(row.lots ?? []).map((lot, index, lots) => {
                   const clave = claveDeRenglon(row.warehouseId, lot);
                   return (
@@ -265,6 +299,9 @@ export function StockTab({ productId }: { productId: string }) {
           en cada renglón. Un botón gris sin explicación se lee como un bug. */}
       {puedeEditar && !lotesEnPlan && hayLotes && (
         <p className="text-muted-foreground text-xs">{t("inventory.kardex.editLotNotInPlan")}</p>
+      )}
+      {puedeEditar && !lotesEnPlan && haySinLote && (
+        <p className="text-muted-foreground text-xs">{t("inventory.kardex.assignLotNotInPlan")}</p>
       )}
       {has("inventory:movement") && (
         <div className="flex gap-2">

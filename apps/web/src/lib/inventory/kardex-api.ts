@@ -149,6 +149,29 @@ export async function updateLot(
   return data;
 }
 
+/** Un lote de una asignación: código, caducidad y cuánto lleva, en unidad base. */
+export interface AssignLotInput {
+  lotCode: string;
+  expiresAt: string;
+  quantity: number;
+}
+
+/**
+ * Le pone lote a lo que quedó «Sin lote» en una sucursal: lo que entró antes
+ * de prender el control por lote. El total no cambia; el kardex lo cuenta con
+ * el motivo «Asignación de lote».
+ */
+export async function assignLots(
+  productId: string,
+  input: { warehouseId: string; lots: AssignLotInput[] },
+): Promise<{ document: { id: string; folio: string } }> {
+  const { data } = await api.post<{ document: { id: string; folio: string } }>(
+    `/products/${productId}/lots/assign`,
+    input,
+  );
+  return data;
+}
+
 /**
  * F5-KDX-02 — el kardex en Excel, con los filtros que están puestos.
  *
