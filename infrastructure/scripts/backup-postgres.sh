@@ -31,26 +31,28 @@
 # OJO: --clean deja el destino como ESPEJO del dump — todo lo previo se pierde.
 set -euo pipefail
 
-COMPOSE_FILE="/opt/sellpoint/docker-compose.prod.yml"
+# Cada ruta se puede cambiar por variable de entorno SOLO para la prueba del
+# script (backup-postgres.test.sh); el cron no define ninguna.
+COMPOSE_FILE="${COMPOSE_FILE:-/opt/sellpoint/docker-compose.prod.yml}"
 # Ruta absoluta a propósito: el binario es estático (batch 3, sin sudo en el
 # server) instalado en /home/deploy/bin/rclone, y cron NO carga el PATH de
 # una sesión de login — un `rclone` a secas fallaría con "command not found"
 # silenciosamente en cada corrida nocturna.
-RCLONE="/home/deploy/bin/rclone"
+RCLONE="${RCLONE:-/home/deploy/bin/rclone}"
 # age 1.3 o más nuevo: la clave pública es poscuántica (age1pq1…) desde el
 # 2026-12-18 y la 1.2 no la entiende. En el server es la 1.3.1; la 1.2.1 quedó
 # en /home/deploy/bin/age-1.2.1.
-AGE="/home/deploy/bin/age"
+AGE="${AGE:-/home/deploy/bin/age}"
 BUCKET="r2:sellpoint-backups"
 RETENTION_DAYS="14"
 # F6-BACKUPS-02: la clave PÚBLICA de age (la privada vive con Carlos, fuera
-# del server). Si el archivo no existe, el backup sube SIN cifrar y lo avisa
-# — degradarse es mejor que no respaldar.
-AGE_RECIPIENT_FILE="/opt/sellpoint/age-recipient.txt"
-ENV_FILE="/opt/sellpoint/.env"
+# del server). F10-SEC2-13: si falta la clave o el binario, el respaldo NO se
+# sube: un dump sin cifrar en R2 es la base entera para quien lo baje.
+AGE_RECIPIENT_FILE="${AGE_RECIPIENT_FILE:-/opt/sellpoint/age-recipient.txt}"
+ENV_FILE="${ENV_FILE:-/opt/sellpoint/.env}"
 TIMESTAMP="$(date -u +%Y%m%d-%H%M)"
 DUMP_NAME="sellpoint-${TIMESTAMP}.dump"
-DUMP_PATH="/tmp/${DUMP_NAME}"
+DUMP_PATH="${DUMP_DIR:-/tmp}/${DUMP_NAME}"
 
 log() { printf '\n[%s] %s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$1"; }
 
@@ -118,19 +120,20 @@ log "Dump generado OK (${DUMP_SIZE} bytes)."
 # ---------------------------------------------------------------------------
 # 2b. Cifrado (F6-BACKUPS-02): age con la clave pública del server; nadie
 #     sin la privada (que vive con Carlos) puede leer un dump robado de R2.
-#     CPU una vez al día — despreciable. Sin recipient: sube sin cifrar y
-#     lo avisa por correo (degradación visible, nunca silenciosa).
+#     CPU una vez al día — despreciable.
+#     F10-SEC2-13 (2026-12-19): sin clave o sin binario, el respaldo de hoy NO
+#     se sube y el correo lo avisa. Antes subía sin cifrar: «degradarse» era
+#     dejar la base entera legible en R2 para quien tuviera el token.
 # ---------------------------------------------------------------------------
 PASO="cifrado age"
-UPLOAD_PATH="${DUMP_PATH}"
-if [ -f "${AGE_RECIPIENT_FILE}" ] && [ -x "${AGE}" ]; then
-  "${AGE}" -R "${AGE_RECIPIENT_FILE}" -o "${DUMP_PATH}.age" "${DUMP_PATH}"
-  UPLOAD_PATH="${DUMP_PATH}.age"
-  log "Dump cifrado OK ($(stat -c%s "${UPLOAD_PATH}") bytes)."
-else
-  log "AVISO: sin ${AGE_RECIPIENT_FILE} o sin binario age — subiendo SIN cifrar."
-  alertar "AVISO: el backup de hoy se subió SIN CIFRAR (falta la clave age o el binario en el server)."
+if [ ! -f "${AGE_RECIPIENT_FILE}" ] || [ ! -x "${AGE}" ]; then
+  log "ERROR: sin ${AGE_RECIPIENT_FILE} o sin binario age — el respaldo NO se sube sin cifrar."
+  alertar "El backup nocturno NO se subió: falta la clave age (${AGE_RECIPIENT_FILE}) o el binario (${AGE}) en el server, y un respaldo sin cifrar no sale del server. Sin backup de hoy hasta que se corrija."
+  exit 1
 fi
+"${AGE}" -R "${AGE_RECIPIENT_FILE}" -o "${DUMP_PATH}.age" "${DUMP_PATH}"
+UPLOAD_PATH="${DUMP_PATH}.age"
+log "Dump cifrado OK ($(stat -c%s "${UPLOAD_PATH}" 2>/dev/null || stat -f%z "${UPLOAD_PATH}") bytes)."
 
 # ---------------------------------------------------------------------------
 # 3. Subida a R2 vía rclone (binario estático, soporte nativo S3-compatible).

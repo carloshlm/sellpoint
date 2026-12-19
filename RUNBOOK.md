@@ -217,8 +217,10 @@ Haz lo equivalente: entra y abre una venta o un producto que sepas que existía 
 **Consejo:** si hay tiempo, restaura primero en el **sandbox** y verifica ahí. Es exactamente lo que se
 ensayó, y no toca producción. El costo es que el sandbox queda como copia de producción.
 
-**Si el respaldo no tiene `.age`:** si falta la llave pública (`/opt/sellpoint/age-recipient.txt`), el
-respaldo sube sin cifrar y manda un correo avisando. En ese caso sáltate el paso 3.
+**Si el respaldo no tiene `.age`:** es de antes del 2026-12-19, cuando un respaldo sin la llave pública
+(`/opt/sellpoint/age-recipient.txt`) o sin el binario de age subía sin cifrar. En ese caso sáltate el
+paso 3. Desde F10-SEC2-13, sin llave o sin age el respaldo de ese día no se sube y llega un correo que
+lo avisa.
 
 ### Recuperar un `.env`
 

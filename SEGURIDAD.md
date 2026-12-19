@@ -166,7 +166,7 @@ SellPointy no está certificado conforme a la NOM-024-SSA3-2012.
 | Cifrado | Con `age`, antes de salir del servidor. Desde el 2026-12-18 la llave es **poscuántica** (ML-KEM-768 con X25519): un respaldo robado hoy no se podrá abrir con una computadora cuántica en el futuro. La llave pública está en el servidor y la privada la guarda Carlos fuera de él |
 | Destino | Cloudflare R2, en un bucket propio y con un token limitado a ese bucket |
 | Historia | 14 días; de los `.env` solo se guarda la última versión |
-| Si algo falla | Un respaldo vacío no se sube, y cualquier fallo manda un correo que dice en qué paso ocurrió. Si falta la llave, el respaldo sube sin cifrar y también avisa por correo |
+| Si algo falla | Un respaldo vacío no se sube, y cualquier fallo manda un correo que dice en qué paso ocurrió. Si falta la llave o el programa que cifra, el respaldo no se sube: un respaldo sin cifrar no sale del servidor, y el correo lo avisa |
 
 (Fuente: `infra/scripts/backup-postgres.sh`; F6-BACKUPS-01 y 02, F6-SECRETS-01; Bitácora 2026-08-27.)
 
