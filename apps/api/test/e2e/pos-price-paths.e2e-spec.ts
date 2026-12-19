@@ -167,8 +167,9 @@ describe("ningún camino baja el total sin el código y el tope (F10-SEC2-04)", 
   });
 
   it("un servicio con decimales se cobra solo si así viene cotizado, y en esa cantidad exacta", async () => {
-    // El restaurante cotiza por dentro con hasta cuatro decimales y la caja
-    // cobra esa cotización: aquí se simula ajustando la línea en la base.
+    // Una cuenta del restaurante pedida con decimales antes del 2026-12-19
+    // (desde entonces pide servicios en enteros) llega a la caja así, y la
+    // caja cobra esa cotización: aquí se simula ajustando la línea en la base.
     const creada = await cotizar({ lines: [{ serviceId: servicioId, quantity: 1 }] }).expect(201);
     const quote = creada.body as { id: string; lines: { id: string }[] };
     const quoteLineId = quote.lines[0]?.id as string;

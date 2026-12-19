@@ -648,8 +648,9 @@ export class QuotesService {
   ): Promise<LineaResuelta[]> {
     const resueltas = await this.resolverLineasParaModulo(tx, user, warehouseId, lines);
     // F10-SEC2-04: la cotización que arma la caja lleva los servicios en
-    // enteros, como la venta. Los módulos que cotizan por dentro (restaurante,
-    // consultorio) siguen sus propias reglas de cantidad.
+    // enteros, como la venta. Los módulos que cotizan por dentro siguen sus
+    // propias reglas de cantidad: el restaurante revisa los servicios al pedir
+    // (order-lines.service.ts) y el consultorio, las suyas.
     for (const [i, linea] of resueltas.entries()) {
       if (linea.kind === "service") {
         assertServiceWholeUnits(linea.description, (lines[i] as QuoteLineDto).quantity, i);

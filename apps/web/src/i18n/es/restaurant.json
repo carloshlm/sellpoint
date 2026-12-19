@@ -176,6 +176,7 @@
       "less": "Uno menos",
       "more": "Uno más",
       "quantityInvalid": "Escribe una cantidad mayor a cero.",
+      "quantityWhole": "Un servicio se pide en unidades enteras.",
       "presentation": "Presentación",
       "seatLabel": "Para quién",
       "note": "Nota para la cocina",

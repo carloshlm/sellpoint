@@ -532,4 +532,102 @@ describe("OrderLinesService: pedir una ronda (F9-RESTO-10)", () => {
       expect(corregido.seats[0]?.lines[0]?.quantity).toBe("3");
     });
   });
+
+  /**
+   * Un servicio se pide en ENTEROS, como en la caja (Carlos, 2026-12-19). El
+   * Mesero y el Cajero piden; con 0.0001 de un servicio de $150 la cuenta se
+   * cobraba casi gratis. Lo que ya estaba pedido con decimales se sigue
+   * cobrando tal cual: solo una cantidad NUEVA tiene que ser entera.
+   */
+  describe("servicios en enteros (como la caja)", () => {
+    const corregir = (en: Salon, orderId: string, lineId: string, cambios: unknown) =>
+      lines.update(en.duena, TODAS, orderId, lineId, updateOrderLineSchema.parse(cambios));
+
+    const conDescorche = async () => {
+      const otro = await negocioConSalon(prisma);
+      const servicioId = await servicio(prisma, otro, { name: "Descorche", price: 150 });
+      const queso = await producto(prisma, otro, {
+        name: "Queso",
+        price: 200,
+        baseUnit: "kg",
+        stock: 10,
+      });
+      const cuenta = await orders.open(otro.duena, TODAS, { tableId: otro.mesas[0], guests: 2 });
+      return { otro, servicioId, queso, cuenta };
+    };
+
+    it("una ronda con 0.5 de un servicio → 422 pos.integer_only_service y no se guarda nada", async () => {
+      const { otro, servicioId, queso, cuenta } = await conDescorche();
+
+      await expect(
+        pedir(
+          cuenta.id,
+          {
+            lines: [
+              { productId: queso.productId, quantity: 0.25 },
+              { serviceId: servicioId, quantity: 0.5 },
+            ],
+          },
+          otro,
+        ),
+      ).rejects.toMatchObject({
+        status: 422,
+        response: {
+          message: "pos.integer_only_service",
+          args: { serviceName: "Descorche", lineIndex: 1 },
+        },
+      });
+      const guardados = await prisma.withTenantContext(otro.tenantId, (tx) =>
+        tx.restaurantOrderLine.count({ where: { orderId: cuenta.id } }),
+      );
+      expect(guardados).toBe(0);
+
+      // En enteros pasa, y el producto a granel sigue admitiendo decimales.
+      const detalle = await pedir(
+        cuenta.id,
+        {
+          lines: [
+            { productId: queso.productId, quantity: 0.25 },
+            { serviceId: servicioId, quantity: 2 },
+          ],
+        },
+        otro,
+      );
+      expect(detalle.seats.flatMap((g) => g.lines.map((l) => l.quantity))).toEqual(["0.25", "2"]);
+    });
+
+    it("corregir la cantidad de un servicio a 1.5 → 422; a 3, sí", async () => {
+      const { otro, servicioId, cuenta } = await conDescorche();
+      const detalle = await pedir(
+        cuenta.id,
+        { lines: [{ serviceId: servicioId, quantity: 1 }] },
+        otro,
+      );
+      const renglon = detalle.seats[0]?.lines[0]?.id as string;
+
+      await expect(corregir(otro, cuenta.id, renglon, { quantity: 1.5 })).rejects.toMatchObject({
+        status: 422,
+        response: { message: "pos.integer_only_service", args: { serviceName: "Descorche" } },
+      });
+      const corregido = await corregir(otro, cuenta.id, renglon, { quantity: 3 });
+      expect(corregido.seats[0]?.lines[0]?.quantity).toBe("3");
+    });
+
+    it("un servicio que ya estaba pedido con decimales conserva su cantidad al cambiarle la nota", async () => {
+      const { otro, servicioId, cuenta } = await conDescorche();
+      const detalle = await pedir(
+        cuenta.id,
+        { lines: [{ serviceId: servicioId, quantity: 1 }] },
+        otro,
+      );
+      const renglon = detalle.seats[0]?.lines[0]?.id as string;
+      // Como quedó un renglón pedido antes de esta regla.
+      await prisma.withTenantContext(otro.tenantId, (tx) =>
+        tx.restaurantOrderLine.update({ where: { id: renglon }, data: { quantity: 0.5 } }),
+      );
+
+      const corregido = await corregir(otro, cuenta.id, renglon, { note: "Sin hielo" });
+      expect(corregido.seats[0]?.lines[0]).toMatchObject({ quantity: "0.5", note: "Sin hielo" });
+    });
+  });
 });

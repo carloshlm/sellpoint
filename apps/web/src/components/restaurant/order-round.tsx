@@ -71,6 +71,20 @@ export function cantidadValida(texto: string): number | null {
   return texto.trim() !== "" && numero > 0 && hasValidQuantityScale(numero) ? numero : null;
 }
 
+/**
+ * Un servicio se pide en ENTEROS, como en la caja (Carlos, 2026-12-19): no
+ * tiene media unidad. El API lo revisa igual; aquí se avisa antes de mandar.
+ */
+export function cantidadDeServicioValida(texto: string): number | null {
+  const numero = cantidadValida(texto);
+  return numero !== null && Number.isInteger(numero) ? numero : null;
+}
+
+/** La cantidad de un renglón de la ronda: entera si es un servicio. */
+function cantidadDelBorrador(b: { kind: "product" | "service"; quantity: string }): number | null {
+  return b.kind === "service" ? cantidadDeServicioValida(b.quantity) : cantidadValida(b.quantity);
+}
+
 /** Sube o baja de uno en uno; nunca por debajo de uno. */
 function paso(texto: string, delta: number): string {
   const actual = cantidadValida(texto) ?? 0;
@@ -139,13 +153,13 @@ export function OrderRound({
   const enviar = (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const malos = new Set(
-      borradores.filter((b) => cantidadValida(b.quantity) === null).map((b) => b.key),
+      borradores.filter((b) => cantidadDelBorrador(b) === null).map((b) => b.key),
     );
     setInvalidos(malos);
     if (borradores.length === 0 || malos.size > 0) return;
 
     const lines = borradores.map((b): RestaurantOrderLineInput => {
-      const quantity = cantidadValida(b.quantity) as number;
+      const quantity = cantidadDelBorrador(b) as number;
       const nota = b.note.trim();
       return {
         ...(b.kind === "service"
@@ -289,6 +303,7 @@ export function OrderRound({
                     <div className="grid gap-3 sm:grid-cols-2">
                       <QuantityStepper
                         value={b.quantity}
+                        wholeOnly={b.kind === "service"}
                         invalid={invalidos.has(b.key)}
                         onChange={(quantity) => cambiar(b.key, { quantity })}
                       />
@@ -374,10 +389,13 @@ function precioDe(item: Pedible): string | null {
 /** La cantidad con «−» y «+» a un lado, para pedir con una mano. También corrige un renglón. */
 export function QuantityStepper({
   value,
+  wholeOnly = false,
   invalid,
   onChange,
 }: {
   value: string;
+  /** Un servicio: sin punto en el teclado y con su propio aviso. */
+  wholeOnly?: boolean;
   invalid: boolean;
   onChange: (value: string) => void;
 }) {
@@ -400,7 +418,7 @@ export function QuantityStepper({
         <Input
           id={id}
           name="quantity"
-          inputMode="decimal"
+          inputMode={wholeOnly ? "numeric" : "decimal"}
           autoComplete="off"
           className="h-10 w-20 text-center tabular-nums"
           value={value}
@@ -420,7 +438,9 @@ export function QuantityStepper({
       </div>
       {invalid && (
         <p id={errorId} role="alert" className="text-destructive text-xs">
-          {t("restaurant.order.round.quantityInvalid")}
+          {wholeOnly && cantidadValida(value) !== null
+            ? t("restaurant.order.round.quantityWhole")
+            : t("restaurant.order.round.quantityInvalid")}
         </p>
       )}
     </div>

@@ -155,13 +155,20 @@ function LineEditForm({
   const submit = (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const cantidad = cantidadValida(quantity);
-    if (cantidad === null) {
+    // Un servicio se corrige en enteros (Carlos, 2026-12-19), pero solo se
+    // revisa la cantidad que CAMBIA: uno que quedó pedido con decimales antes
+    // de la regla conserva la suya al cambiar la nota o la persona.
+    const cambiaCantidad = cantidad !== Number(line.quantity);
+    if (
+      cantidad === null ||
+      (line.kind === "service" && cambiaCantidad && !Number.isInteger(cantidad))
+    ) {
       setCantidadMala(true);
       return;
     }
     const nota = note.trim();
     const input: RestaurantOrderLineUpdate = {
-      ...(cantidad !== Number(line.quantity) && { quantity: cantidad }),
+      ...(cambiaCantidad && { quantity: cantidad }),
       ...(bySeat && seat !== line.seat && { seat }),
       ...(nota !== (line.note ?? "") && { note: nota === "" ? null : nota }),
     };
@@ -191,6 +198,7 @@ function LineEditForm({
       <div className="grid gap-3 sm:grid-cols-2">
         <QuantityStepper
           value={quantity}
+          wholeOnly={line.kind === "service"}
           invalid={cantidadMala}
           onChange={(valor) => {
             setQuantity(valor);

@@ -12,6 +12,7 @@ import type { AuthUser } from "../auth/types/auth-user";
 import { EntitlementsService } from "../billing/entitlements.service";
 import type { QuoteLineDto } from "../pos/dto/quote.dto";
 import { QuotesService } from "../pos/quotes.service";
+import { assertServiceWholeUnits } from "../pos/service-quantity";
 import { allowNegativeStock } from "../pos/stock-policy";
 import { assertAlcanza } from "./committed-stock";
 import type { OrderRoundDto, ReasonDto, UpdateOrderLineDto } from "./dto/orders.dto";
@@ -95,6 +96,17 @@ export class OrderLinesService {
           quantity: (dto.lines[i] as RestaurantOrderLineInput).quantity,
         })),
       );
+      // Un servicio se pide en enteros, con la regla y el mensaje de la caja
+      // (Carlos, 2026-12-19).
+      for (const [i, r] of resueltas.entries()) {
+        if (r.serviceId !== null) {
+          assertServiceWholeUnits(
+            r.description,
+            (dto.lines[i] as RestaurantOrderLineInput).quantity,
+            i,
+          );
+        }
+      }
       if (!allowNegative) {
         await assertAlcanza(
           tx,
@@ -163,6 +175,12 @@ export class OrderLinesService {
         !Number.isInteger(dto.quantity)
       ) {
         throw piezaEntera(renglon.presentation.name);
+      }
+      // Solo una cantidad NUEVA tiene que ser entera: un servicio que quedó
+      // pedido con decimales antes de la regla conserva la suya si solo se
+      // cambia la nota o la persona.
+      if (dto.quantity !== undefined && renglon.serviceId !== null) {
+        assertServiceWholeUnits(renglon.description, dto.quantity);
       }
       const cantidad = dto.quantity === undefined ? undefined : new Prisma.Decimal(dto.quantity);
       const sube = cantidad?.greaterThan(renglon.quantity) === true;
@@ -241,6 +259,8 @@ async function renglonEditable(tx: Tx, tenantId: string, orderId: string, lineId
     select: {
       id: true,
       productId: true,
+      serviceId: true,
+      description: true,
       quantity: true,
       voidedAt: true,
       presentation: { select: { factor: true, name: true, allowFractionalInput: true } },

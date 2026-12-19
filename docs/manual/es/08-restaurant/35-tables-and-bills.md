@@ -120,7 +120,7 @@ pide la mesa se arma en una ronda y se agrega de una vez:
 3. En cada renglón de la ronda cambias la **Cantidad** (con **−** y **+**),
    la **Presentación** si el producto tiene más de una, **Para quién** y la
    **Nota para la cocina** («sin cebolla», «bien cocido»). **Quitar** lo saca
-   de la ronda.
+   de la ronda. Un servicio se pide en unidades enteras, como en la caja.
 4. Cuando la mesa termine de pedir, presiona **Agregar a la cuenta**.
 
 ![Una ronda para la Mesa 3](screen:restaurant-order-round)
@@ -141,7 +141,7 @@ Debajo de cada renglón pendiente están **Corregir** y **Anular**:
 
 - **Corregir** cambia la **Cantidad**, **Para quién** y la **Nota para la
   cocina**. Presiona **Guardar**. Si subes la cantidad, se vuelve a revisar
-  que alcance.
+  que alcance. La cantidad de un servicio va en unidades enteras.
 - **Anular** quita el renglón de lo que se cobra: escribe el **Motivo** y
   presiona **Anular renglón**. El renglón se queda en la cuenta, tachado y con
   su motivo, para que se sepa qué pasó.

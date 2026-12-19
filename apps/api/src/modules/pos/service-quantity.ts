@@ -12,23 +12,30 @@ import type { Prisma } from "../../generated/prisma/client";
  * en un producto. El día que un servicio se cobre por fracción, la respuesta
  * es un campo SUYO, como `allowFractionalInput` en las presentaciones.
  *
- * La excepción es lo que ya viene cotizado: el restaurante y el consultorio
- * cotizan por dentro con sus propias reglas (el restaurante admite hasta
- * cuatro decimales), y la caja cobra esa cotización tal cual. Una fracción
- * pasa solo si es la cantidad EXACTA de la línea cotizada (`quoted`); la
- * caja no puede inventar una nueva.
+ * El restaurante pide con la misma regla desde el 2026-12-19 (Carlos): el
+ * Mesero y el Cajero piden, y con 0.0001 de un servicio la cuenta se cobraba
+ * casi gratis.
+ *
+ * La excepción es lo que ya viene cotizado: el consultorio cotiza por dentro
+ * con sus propias reglas, y una cuenta del restaurante pudo quedar pedida con
+ * decimales antes de esa fecha. La caja cobra esa cotización tal cual: una
+ * fracción pasa solo si es la cantidad EXACTA de la línea cotizada
+ * (`quoted`); la caja no puede inventar una nueva.
+ *
+ * `lineIndex` va cuando la cantidad viene de una lista (la venta, la ronda);
+ * al corregir un solo renglón no hay índice que señalar.
  */
 export function assertServiceWholeUnits(
   serviceName: string,
   quantity: number,
-  lineIndex: number,
+  lineIndex?: number,
   quoted?: Prisma.Decimal,
 ): void {
   const esLaCotizada = quoted?.equals(quantity) === true;
   if (!Number.isInteger(quantity) && !esLaCotizada) {
     throw new UnprocessableEntityException({
       message: "pos.integer_only_service",
-      args: { serviceName, lineIndex },
+      args: { serviceName, ...(lineIndex !== undefined && { lineIndex }) },
     });
   }
 }

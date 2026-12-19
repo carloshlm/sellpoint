@@ -162,6 +162,55 @@ describe("corregir un renglón (F9-RESTO-24)", () => {
     );
   });
 
+  /**
+   * Un servicio se corrige en enteros (Carlos, 2026-12-19), pero uno que
+   * quedó pedido con decimales antes de la regla conserva su cantidad: solo
+   * se revisa la cantidad que se cambia.
+   */
+  it("un servicio pedido con decimales cambia su nota sin tocar la cantidad, y no acepta una cantidad nueva con decimales", async () => {
+    mocked.getRestaurantOrder.mockResolvedValue(
+      buildOrderDetail({
+        seats: [
+          buildSeatGroup(
+            1,
+            [
+              buildOrderLine({
+                id: "l9",
+                kind: "service",
+                productId: null,
+                serviceId: "s-desc",
+                presentationId: null,
+                description: "Descorche",
+                quantity: "0.5",
+              }),
+            ],
+            "75.00",
+          ),
+        ],
+      }),
+    );
+    const u = userEvent.setup();
+    await renderCuenta();
+
+    await u.click(renglon("l9").getByRole("button", { name: "Corregir" }));
+    const form = within(screen.getByRole("form", { name: "Corregir Descorche" }));
+    await u.clear(form.getByLabelText("Cantidad"));
+    await u.type(form.getByLabelText("Cantidad"), "1.5");
+    await u.click(form.getByRole("button", { name: "Guardar" }));
+    expect(await form.findByText("Un servicio se pide en unidades enteras.")).toBeInTheDocument();
+    expect(mocked.updateRestaurantOrderLine).not.toHaveBeenCalled();
+
+    await u.clear(form.getByLabelText("Cantidad"));
+    await u.type(form.getByLabelText("Cantidad"), "0.5");
+    await u.type(form.getByLabelText("Nota para la cocina"), "En la barra");
+    await u.click(form.getByRole("button", { name: "Guardar" }));
+    await waitFor(() =>
+      expect(mocked.updateRestaurantOrderLine).toHaveBeenCalledWith("o-1", "l9", {
+        note: "En la barra",
+      }),
+    );
+  });
+
   it("borrar la nota la quita (`note: null`) y no manda lo que no cambió", async () => {
     const u = userEvent.setup();
     mocked.getRestaurantOrder.mockResolvedValue(

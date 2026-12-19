@@ -176,6 +176,7 @@
       "less": "One less",
       "more": "One more",
       "quantityInvalid": "Enter a quantity greater than zero.",
+      "quantityWhole": "A service is ordered in whole units.",
       "presentation": "Presentation",
       "seatLabel": "For",
       "note": "Note for the kitchen",

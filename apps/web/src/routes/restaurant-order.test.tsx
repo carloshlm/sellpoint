@@ -361,6 +361,23 @@ describe("la cuenta de una mesa: pedir (F9-RESTO-23)", () => {
     );
   });
 
+  /** Como en la caja (Carlos, 2026-12-19): un servicio no tiene media unidad. */
+  it("un servicio no se pide con decimales: avisa y no manda la ronda", async () => {
+    const u = userEvent.setup();
+    await renderCuenta();
+
+    await agregar(u, "desc", /Descorche/);
+    const borrador = within(within(panelPedir()).getByTestId("restaurant-draft-line"));
+    await u.clear(borrador.getByLabelText("Cantidad"));
+    await u.type(borrador.getByLabelText("Cantidad"), "0.5");
+    await u.click(within(panelPedir()).getByRole("button", { name: "Agregar a la cuenta" }));
+
+    expect(
+      await borrador.findByText("Un servicio se pide en unidades enteras."),
+    ).toBeInTheDocument();
+    expect(mocked.addRestaurantOrderRound).not.toHaveBeenCalled();
+  });
+
   it("si ya no alcanza, el aviso del API nombra el componente y la ronda no se pierde", async () => {
     const u = userEvent.setup();
     const sinQueso: ApiError = {
