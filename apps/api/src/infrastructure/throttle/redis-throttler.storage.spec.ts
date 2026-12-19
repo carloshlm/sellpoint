@@ -1,3 +1,4 @@
+import { Logger } from "@nestjs/common";
 import { RedisThrottlerStorage } from "./redis-throttler.storage";
 
 describe("RedisThrottlerStorage", () => {
@@ -90,5 +91,36 @@ describe("RedisThrottlerStorage", () => {
     expect(script).toMatch(/current == 1/);
     expect(script).toMatch(/PEXPIRE/i);
     expect(script).toMatch(/PTTL/i);
+  });
+
+  describe("si Redis no responde (F10-SEC2-05)", () => {
+    afterEach(() => jest.restoreAllMocks());
+
+    it("la petición pasa sin contarse y el registro avisa como mucho una vez por minuto", async () => {
+      const redis = { eval: jest.fn().mockRejectedValue(new Error("Connection is closed.")) };
+      const storage = new RedisThrottlerStorage(redis as never);
+      const aviso = jest.spyOn(Logger.prototype, "warn").mockImplementation(() => undefined);
+      const ahora = jest.spyOn(Date, "now").mockReturnValue(1_000_000);
+
+      const pedir = () =>
+        storage.increment("throttle:global:1.2.3.4", 60_000, 100, 60_000, "global");
+
+      await expect(pedir()).resolves.toEqual({
+        totalHits: 0,
+        timeToExpire: 0,
+        isBlocked: false,
+        timeToBlockExpire: 0,
+      });
+      ahora.mockReturnValue(1_059_999);
+      await expect(pedir()).resolves.toMatchObject({ isBlocked: false });
+      expect(aviso).toHaveBeenCalledTimes(1);
+      expect(aviso).toHaveBeenCalledWith(
+        expect.stringMatching(/^Redis inalcanzable, el límite de peticiones queda en pausa/),
+      );
+
+      ahora.mockReturnValue(1_060_000);
+      await expect(pedir()).resolves.toMatchObject({ isBlocked: false });
+      expect(aviso).toHaveBeenCalledTimes(2);
+    });
   });
 });

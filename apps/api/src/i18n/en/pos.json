@@ -53,6 +53,7 @@
   "discount_invalid_amount": "The discount must be a positive amount with up to 2 decimals.",
   "discount_code_invalid": "The authorization code is not correct.",
   "discount_code_locked": "Too many attempts with the authorization code. Wait 15 minutes.",
+  "authorization_code_unavailable": "The authorization code couldn't be checked. Try again in a moment.",
   "discount_not_configured": "This business has no discount authorization code. The administrator sets it in My profile.",
   "discount_exceeds_subtotal": "The discount cannot exceed the subtotal.",
   "discount_exceeds_limit": "The discount exceeds the business limit ({max}% of the subtotal).",

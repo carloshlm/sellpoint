@@ -53,6 +53,7 @@
   "discount_invalid_amount": "El descuento debe ser un monto positivo con hasta 2 decimales.",
   "discount_code_invalid": "El código de autorización no es correcto.",
   "discount_code_locked": "Demasiados intentos con el código de autorización. Espera 15 minutos.",
+  "authorization_code_unavailable": "No se pudo revisar el código de autorización. Intenta de nuevo en un momento.",
   "discount_not_configured": "Este negocio no tiene código de autorización de descuentos. El administrador lo define en Mi perfil.",
   "discount_exceeds_subtotal": "El descuento no puede ser mayor que el subtotal.",
   "discount_exceeds_limit": "El descuento supera el tope del negocio ({max} % del subtotal).",

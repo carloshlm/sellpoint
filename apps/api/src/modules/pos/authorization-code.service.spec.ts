@@ -41,7 +41,19 @@ describe("AuthorizationCodeService (F4-DISC, F10-CASHMOV-02)", () => {
 
     expect(hasher.verify).toHaveBeenCalledWith("hash-del-negocio", "1234");
     expect(redis.del).toHaveBeenCalledWith(LLAVE);
-    expect(redis.incr).not.toHaveBeenCalled();
+  });
+
+  it("cada intento se cuenta antes de comparar el código, también el bueno", async () => {
+    hasher.verify.mockResolvedValue(true);
+
+    await expect(verificar("1234")).resolves.toBeUndefined();
+
+    expect(redis.incr).toHaveBeenCalledWith(LLAVE);
+    expect(redis.expire).toHaveBeenCalledWith(LLAVE, 15 * 60);
+    const [contar = 0] = redis.expire.mock.invocationCallOrder;
+    const [comparar = 0] = hasher.verify.mock.invocationCallOrder;
+    expect(contar).toBeGreaterThan(0);
+    expect(contar).toBeLessThan(comparar);
   });
 
   it("el código equivocado es 403, suma un intento de quince minutos y avisa en el log", async () => {
@@ -72,6 +84,9 @@ describe("AuthorizationCodeService (F4-DISC, F10-CASHMOV-02)", () => {
 
     expect(hasher.verify).not.toHaveBeenCalled();
     expect(redis.del).not.toHaveBeenCalled();
+    // El candado no se alarga con cada intento: vence quince minutos después
+    // del último código equivocado.
+    expect(redis.incr).not.toHaveBeenCalled();
   });
 
   it("con cuatro intentos todavía verifica", async () => {
@@ -79,5 +94,47 @@ describe("AuthorizationCodeService (F4-DISC, F10-CASHMOV-02)", () => {
     hasher.verify.mockResolvedValue(true);
 
     await expect(verificar("1234")).resolves.toBeUndefined();
+  });
+  describe("si Redis no responde (F10-SEC2-05)", () => {
+    const caido = new Error("Stream isn't writeable and enableOfflineQueue options is false");
+
+    it("sin la cuenta de intentos el código no se revisa: 503 y ni se compara", async () => {
+      redis.get.mockRejectedValue(caido);
+
+      await expect(verificar("1234")).rejects.toMatchObject({
+        status: 503,
+        response: { message: "pos.authorization_code_unavailable" },
+      });
+      expect(hasher.verify).not.toHaveBeenCalled();
+      expect(logger.warn).toHaveBeenCalledTimes(1);
+    });
+
+    it.each([
+      ["equivocado", false],
+      ["bueno", true],
+    ])(
+      "si Redis deja leer pero no anotar el intento, el código %s ni se compara: 503",
+      async (_caso, valido) => {
+        redis.get.mockResolvedValue("0");
+        redis.incr.mockRejectedValue(
+          new Error("MISCONF Redis is configured to save RDB snapshots"),
+        );
+        hasher.verify.mockResolvedValue(valido);
+
+        await expect(verificar("0000")).rejects.toMatchObject({
+          status: 503,
+          response: { message: "pos.authorization_code_unavailable" },
+        });
+        expect(hasher.verify).not.toHaveBeenCalled();
+        expect(logger.warn).toHaveBeenCalledTimes(1);
+      },
+    );
+
+    it("si Redis se cae al borrar la cuenta, el acierto vale igual", async () => {
+      hasher.verify.mockResolvedValue(true);
+      redis.del.mockRejectedValue(caido);
+
+      await expect(verificar("1234")).resolves.toBeUndefined();
+    });
   });
 });

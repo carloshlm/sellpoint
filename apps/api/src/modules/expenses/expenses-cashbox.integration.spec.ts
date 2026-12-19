@@ -7,6 +7,7 @@ import type { Env } from "../../config/env.schema";
 import { Prisma } from "../../generated/prisma/client";
 import { Argon2Hasher } from "../../infrastructure/crypto/argon2.hasher";
 import { PrismaService } from "../../infrastructure/prisma/prisma.service";
+import { createRedisClient } from "../../infrastructure/redis/redis.module";
 import { AuditService } from "../audit/audit.service";
 import type { AuthUser } from "../auth/types/auth-user";
 import { AuthorizationCodeService } from "../pos/authorization-code.service";
@@ -351,6 +352,36 @@ describe("Pagar desde la caja (F10-CASHREASON-04)", () => {
     expect(a.id).toBe(b.id);
     expect(await gastos(negocio.tenantId)).toHaveLength(2);
     expect(await esperado(cajero)).toBe("340");
+  });
+
+  it("si Redis no responde, el pago se registra igual, sin la llave contra el doble clic (F10-SEC2-05)", async () => {
+    const negocio = await negocioNuevo();
+    const { cajero } = await cajeroConTurno(negocio, 500);
+    // El cliente de producción apuntando a un puerto sin nadie: Redis detenido.
+    const caido = createRedisClient("redis://127.0.0.1:1");
+    const codigo = new AuthorizationCodeService(hasher, caido);
+    const sinRedis = new ExpensesService(
+      prisma,
+      new AuditService(),
+      cashbox,
+      new CashDrawerGuardService(prisma, cashbox, codigo),
+      caido,
+      movimientos,
+    );
+    try {
+      const inicio = Date.now();
+      const pago = await sinRedis.createFromCashbox(
+        cajero,
+        { amount: 80, categoryId: negocio.hielo },
+        randomUUID(),
+        META,
+      );
+      expect(Date.now() - inicio).toBeLessThan(2000);
+      expect(pago).toMatchObject({ amount: "80", status: "active" });
+      expect(await esperado(cajero)).toBe("420");
+    } finally {
+      caido.disconnect();
+    }
   });
 
   it("sin turno abierto es 409 pos.no_session y no escribe nada", async () => {

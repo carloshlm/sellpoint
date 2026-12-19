@@ -1,4 +1,4 @@
-import { Inject, Injectable } from "@nestjs/common";
+import { Inject, Injectable, Logger } from "@nestjs/common";
 import type { ThrottlerStorage } from "@nestjs/throttler";
 import { Redis } from "ioredis";
 import { REDIS_CLIENT } from "../redis/redis.module";
@@ -42,8 +42,14 @@ return { current, pttl }
  * debe expirar. Esta clase NO decide el nombre de la key (eso lo arma el
  * guard como `throttle:{name}:{tracker}`) — la usa tal cual la recibe.
  */
+/** Cada cuánto se repite el aviso de que el límite de peticiones está en pausa. */
+const AVISO_CADA_MS = 60_000;
+
 @Injectable()
 export class RedisThrottlerStorage implements ThrottlerStorage {
+  private readonly logger = new Logger(RedisThrottlerStorage.name);
+  private ultimoAviso = 0;
+
   constructor(@Inject(REDIS_CLIENT) private readonly redis: Redis) {}
 
   async increment(
@@ -53,10 +59,25 @@ export class RedisThrottlerStorage implements ThrottlerStorage {
     _blockDuration: number,
     _throttlerName: string,
   ): Promise<ThrottlerRecord> {
-    const [totalHits, pttl] = (await this.redis.eval(INCREMENT_SCRIPT, 1, key, ttl)) as [
-      number,
-      number,
-    ];
+    // F10-SEC2-05: este conteo corre en CADA petición, también al cobrar. Si
+    // Redis no responde, la petición pasa sin contarse: frenar a quien abusa
+    // no vale más que dejar de vender. El aviso sale como mucho una vez por
+    // minuto, para no llenar el registro mientras dura la caída.
+    let respuesta: [number, number];
+    try {
+      respuesta = (await this.redis.eval(INCREMENT_SCRIPT, 1, key, ttl)) as [number, number];
+    } catch (error) {
+      if (Date.now() - this.ultimoAviso >= AVISO_CADA_MS) {
+        this.ultimoAviso = Date.now();
+        this.logger.warn(
+          `Redis inalcanzable, el límite de peticiones queda en pausa (fail-open): ${
+            error instanceof Error ? error.message : String(error)
+          }`,
+        );
+      }
+      return { totalHits: 0, timeToExpire: 0, isBlocked: false, timeToBlockExpire: 0 };
+    }
+    const [totalHits, pttl] = respuesta;
 
     const timeToExpire = Math.ceil(pttl / 1000);
     const isBlocked = totalHits > limit;

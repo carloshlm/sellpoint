@@ -883,17 +883,29 @@ export class ExpensesService {
   private async tomarLlave(llave: string): Promise<string | null> {
     const limite = Date.now() + ESPERA_DE_LA_PRIMERA_MS;
     for (;;) {
-      const tomada = await this.redis.set(
-        llave,
-        EN_CURSO,
-        "EX",
-        CASHBOX_PAYMENT_IDEMPOTENCY_SECONDS,
-        "NX",
-      );
+      // F10-SEC2-05: sin Redis no hay llave que tomar, y el pago sigue sin la
+      // protección contra el doble clic. Detener el pago sería dejar a la caja
+      // sin registrar un gasto que ya salió del cajón. Si el negocio pide el
+      // código de autorización para pagar desde la caja, ese paso sí espera a
+      // que Redis vuelva (503): aquí solo sigue el pago que no lo pide.
+      let tomada: string | null;
+      let valor: string | null;
+      try {
+        tomada = await this.redis.set(
+          llave,
+          EN_CURSO,
+          "EX",
+          CASHBOX_PAYMENT_IDEMPOTENCY_SECONDS,
+          "NX",
+        );
+        valor = tomada === "OK" ? null : await this.redis.get(llave);
+      } catch (fallo) {
+        this.logger.warn({ fallo, llave }, "expenses.cashbox_idempotency_unavailable");
+        return null;
+      }
       if (tomada === "OK") {
         return null;
       }
-      const valor = await this.redis.get(llave);
       if (valor !== null && valor !== EN_CURSO) {
         return valor;
       }
