@@ -84,10 +84,14 @@ export class TransfersController {
     @Body(new ZodValidationPipe(cancelTransferSchema, "inventory.invalid_body"))
     dto: z.infer<typeof cancelTransferSchema>,
     @Req() request: Request,
+    @CurrentUserScope() scope: UserScope,
   ) {
-    return this.transfers.cancel(user, id, dto.reason, {
-      ip: request.ip,
-      userAgent: request.headers["user-agent"],
-    });
+    return this.transfers.cancel(
+      user,
+      id,
+      dto.reason,
+      { ip: request.ip, userAgent: request.headers["user-agent"] },
+      scope,
+    );
   }
 }

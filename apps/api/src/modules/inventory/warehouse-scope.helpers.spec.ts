@@ -1,6 +1,10 @@
-import { ForbiddenException } from "@nestjs/common";
+import { ForbiddenException, NotFoundException } from "@nestjs/common";
 import type { UserScope } from "../../infrastructure/warehouse-scope/request-warehouse-scope";
-import { assertWarehouseInScope, warehouseScopeWhere } from "./warehouse-scope.helpers";
+import {
+  assertRecordInScope,
+  assertWarehouseInScope,
+  warehouseScopeWhere,
+} from "./warehouse-scope.helpers";
 
 /**
  * F3-CORE-03 — el alcance por almacén, primer consumidor real de
@@ -60,6 +64,43 @@ describe("alcance por almacén (F3-CORE-03)", () => {
 
     it("con la lista vacía devuelve un filtro que no matchea nada", () => {
       expect(warehouseScopeWhere({ warehouseIds: [] })).toEqual({ id: { in: [] } });
+    });
+  });
+
+  // F10-SEC2-09 — un registro abierto por su id, fuera del alcance, responde
+  // igual que uno que no existe.
+  describe("assertRecordInScope", () => {
+    const NO_EXISTE = "pos.sale_not_found";
+
+    it("sin scope (llamada interna) o con `all` deja pasar", () => {
+      expect(() => assertRecordInScope(undefined, B, NO_EXISTE)).not.toThrow();
+      expect(() => assertRecordInScope({ warehouseIds: "all" }, B, NO_EXISTE)).not.toThrow();
+    });
+
+    it("deja pasar lo de sus sucursales y responde 404 con la clave del recurso en lo ajeno", () => {
+      const scope: UserScope = { warehouseIds: [A] };
+      expect(() => assertRecordInScope(scope, A, NO_EXISTE)).not.toThrow();
+      expect(() => assertRecordInScope(scope, B, NO_EXISTE)).toThrow(NotFoundException);
+      try {
+        assertRecordInScope(scope, B, NO_EXISTE);
+      } catch (e) {
+        expect((e as NotFoundException).getResponse()).toEqual({ message: NO_EXISTE });
+      }
+    });
+
+    it("con varias sucursales basta una en el alcance; las nulas no cuentan", () => {
+      const scope: UserScope = { warehouseIds: [A] };
+      expect(() => assertRecordInScope(scope, [B, A], NO_EXISTE)).not.toThrow();
+      expect(() => assertRecordInScope(scope, [B, null], NO_EXISTE)).toThrow(NotFoundException);
+      expect(() => assertRecordInScope(scope, [null, undefined], NO_EXISTE)).toThrow(
+        NotFoundException,
+      );
+    });
+
+    it("con la lista vacía frena todo: `[]` no es `all`", () => {
+      expect(() => assertRecordInScope({ warehouseIds: [] }, A, NO_EXISTE)).toThrow(
+        NotFoundException,
+      );
     });
   });
 });

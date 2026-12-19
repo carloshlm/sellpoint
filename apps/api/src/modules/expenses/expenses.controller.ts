@@ -104,8 +104,12 @@ export class ExpensesController {
 
   @Get(":id")
   @RequirePermissions("expenses:read")
-  get(@UuidParam("id") id: string, @CurrentUser() user: AuthUser) {
-    return this.expenses.get(user, id);
+  get(
+    @UuidParam("id") id: string,
+    @CurrentUser() user: AuthUser,
+    @CurrentUserScope() scope: UserScope,
+  ) {
+    return this.expenses.get(user, id, scope);
   }
 
   @Post()
@@ -127,9 +131,10 @@ export class ExpensesController {
     @Body(new ZodValidationPipe(updateExpenseSchema, "expenses.invalid_body"))
     dto: UpdateExpenseDto,
     @CurrentUser() user: AuthUser,
+    @CurrentUserScope() scope: UserScope,
     @Req() request: Request,
   ) {
-    return this.expenses.update(user, id, dto, metaFrom(request));
+    return this.expenses.update(user, id, dto, metaFrom(request), scope);
   }
 
   @Post(":id/pay")
@@ -154,8 +159,9 @@ export class ExpensesController {
     @Body(new ZodValidationPipe(cancelExpenseSchema, "expenses.invalid_body"))
     dto: CancelExpenseDto,
     @CurrentUser() user: AuthUser,
+    @CurrentUserScope() scope: UserScope,
     @Req() request: Request,
   ) {
-    return this.expenses.cancel(user, id, dto, metaFrom(request));
+    return this.expenses.cancel(user, id, dto, metaFrom(request), scope);
   }
 }

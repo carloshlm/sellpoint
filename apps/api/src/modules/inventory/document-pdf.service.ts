@@ -5,12 +5,14 @@ import PdfPrinter from "pdfmake";
 import type { TDocumentDefinitions } from "pdfmake/interfaces";
 import { Prisma } from "../../generated/prisma/client";
 import { PrismaService } from "../../infrastructure/prisma/prisma.service";
+import type { UserScope } from "../../infrastructure/warehouse-scope/request-warehouse-scope";
 import type { AuthUser } from "../auth/types/auth-user";
 import {
   buildDocumentDefinition,
   type PdfDocumentInput,
   type PdfRow,
 } from "./document-pdf.renderer";
+import { assertRecordInScope } from "./warehouse-scope.helpers";
 
 /**
  * Las fuentes estándar de PDF (Helvetica y familia) vienen dentro de todo
@@ -178,8 +180,9 @@ export class DocumentPdfService {
     user: AuthUser,
     documentId: string,
     t: (key: string) => string,
+    scope?: UserScope,
   ): Promise<{ body: Buffer; filename: string }> {
-    const { input, folio } = await this.load(user, documentId);
+    const { input, folio } = await this.load(user, documentId, undefined, scope);
 
     const definition = buildDocumentDefinition(input, t) as unknown as TDocumentDefinitions;
     const pdf = this.printer.createPdfKitDocument(definition);
@@ -205,6 +208,7 @@ export class DocumentPdfService {
     user: AuthUser,
     documentId: string,
     draftMessage = "inventory.pdf_draft",
+    scope?: UserScope,
   ): Promise<{ input: PdfDocumentInput; folio: string }> {
     return this.prisma.withTenantContext(user.tenantId, async (tx) => {
       const document = await tx.inventoryDocument.findFirst({
@@ -234,6 +238,8 @@ export class DocumentPdfService {
       if (document === null) {
         throw new NotFoundException({ message: "inventory.document_not_found" });
       }
+      // F10-SEC2-09 — el de una sucursal fuera del alcance, como si no existiera.
+      assertRecordInScope(scope, document.warehouseId, "inventory.document_not_found");
       // Un borrador no tiene PDF (Carlos, 2026-09-02): lo que se imprime es lo
       // que pasó, y un borrador todavía no pasó. La marca de agua «BORRADOR» no
       // alcanzaba — el papel igual circulaba.

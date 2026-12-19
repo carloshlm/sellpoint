@@ -460,8 +460,9 @@ export class PosController {
     @Body(new ZodValidationPipe(cancelQuoteSchema, "pos.invalid_body"))
     dto: CancelQuoteDto,
     @CurrentUser() user: AuthUser,
+    @CurrentUserScope() scope: UserScope,
   ) {
-    return this.quotes.cancel(user, id, dto);
+    return this.quotes.cancel(user, id, dto, scope);
   }
 
   /**
@@ -477,7 +478,8 @@ export class PosController {
     @Body(new ZodValidationPipe(cancelSaleSchema, "pos.invalid_body"))
     dto: CancelSaleDto,
     @CurrentUser() user: AuthUser,
+    @CurrentUserScope() scope: UserScope,
   ) {
-    return this.sales.cancel(user, id, dto);
+    return this.sales.cancel(user, id, dto, scope);
   }
 }

@@ -25,7 +25,11 @@ import type { ListDocumentsQueryDto, UpdateDocumentDto } from "./dto/document.dt
 import { nextFolio } from "./folio";
 import { resolveLines } from "./line-resolver";
 import { planLotsFefo } from "./lot-fefo";
-import { assertActiveWarehouse, assertWarehouseInScope } from "./warehouse-scope.helpers";
+import {
+  assertActiveWarehouse,
+  assertRecordInScope,
+  assertWarehouseInScope,
+} from "./warehouse-scope.helpers";
 
 export interface CreateDraftInput {
   type: InventoryDocumentType;
@@ -164,9 +168,14 @@ export class DocumentsService {
    * números y quien audita puede explicar cada uno. Anular un confirmado no
    * existe — eso se corrige registrando otro movimiento.
    */
-  async cancel(user: AuthUser, documentId: string, reason?: string): Promise<InventoryDocument> {
+  async cancel(
+    user: AuthUser,
+    documentId: string,
+    reason?: string,
+    scope?: UserScope,
+  ): Promise<InventoryDocument> {
     return this.prisma.withTenantContext(user.tenantId, (tx) =>
-      this.cancelDraftWithinTx(tx, user.tenantId, user.userId, documentId, reason),
+      this.cancelDraftWithinTx(tx, user.tenantId, user.userId, documentId, reason, scope),
     );
   }
 
@@ -189,8 +198,9 @@ export class DocumentsService {
     userId: string,
     documentId: string,
     reason?: string,
+    scope?: UserScope,
   ): Promise<InventoryDocument> {
-    await this.assertDraft(tx, tenantId, documentId);
+    await this.assertDraft(tx, tenantId, documentId, scope);
 
     return tx.inventoryDocument.update({
       where: { id: documentId },
@@ -215,9 +225,10 @@ export class DocumentsService {
     user: AuthUser,
     documentId: string,
     dto: UpdateDocumentDto,
+    scope?: UserScope,
   ): Promise<InventoryDocument> {
     return this.prisma.withTenantContext(user.tenantId, async (tx) => {
-      const document = await this.assertDraft(tx, user.tenantId, documentId);
+      const document = await this.assertDraft(tx, user.tenantId, documentId, scope);
 
       // En un documento que NACIÓ de un traspaso, DOS campos son derivados y
       // el resto no. El motivo y el otro almacén los fijó `createReceiptDraft`
@@ -420,7 +431,7 @@ export class DocumentsService {
    * Usa la MISMA `resolveLines` que el confirm (en modo `preview`), y esa es
    * toda la garantía de que lo que se ve sea lo que se asienta.
    */
-  async detail(user: AuthUser, documentId: string) {
+  async detail(user: AuthUser, documentId: string, scope?: UserScope) {
     return this.prisma.withTenantContext(user.tenantId, async (tx) => {
       const document = await tx.inventoryDocument.findFirst({
         where: { id: documentId, tenantId: user.tenantId },
@@ -432,6 +443,8 @@ export class DocumentsService {
       if (document === null) {
         throw new NotFoundException({ message: "inventory.document_not_found" });
       }
+      // F10-SEC2-09 — el de una sucursal fuera del alcance, como si no existiera.
+      assertRecordInScope(scope, document.warehouseId, "inventory.document_not_found");
 
       const direction = document.type === "exit" ? "exit" : "entry";
       const esConteo = document.type === "physical_count";
@@ -991,6 +1004,7 @@ export class DocumentsService {
     tx: Prisma.TransactionClient,
     tenantId: string,
     documentId: string,
+    scope?: UserScope,
   ): Promise<InventoryDocument> {
     // `tenantId` en el WHERE **además** de la RLS, que es el molde del resto de
     // los services (ver `warehouses.service.ts`). No es redundancia: la RLS de
@@ -1005,6 +1019,10 @@ export class DocumentsService {
     if (document === null) {
       throw new NotFoundException({ message: "inventory.document_not_found" });
     }
+    // F10-SEC2-09 — fuera del alcance responde igual que si no existiera, y
+    // ANTES del estado: un 409 «no es borrador» confirmaría que existe. Sin
+    // `scope` (otro servicio, como la compra) no se revisa.
+    assertRecordInScope(scope, document.warehouseId, "inventory.document_not_found");
     if (document.status !== "draft") {
       throw new ConflictException({ message: "inventory.document_not_draft" });
     }

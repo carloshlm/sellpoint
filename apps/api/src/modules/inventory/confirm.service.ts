@@ -20,7 +20,7 @@ import { resolveLotsFefo } from "./lot-fefo";
 import { recordMovementAudit } from "./movement-audit";
 import { type LedgerHeader, StockLedgerService } from "./stock-ledger.service";
 import { TransfersService } from "./transfers.service";
-import { assertActiveWarehouse, assertWarehouseInScope } from "./warehouse-scope.helpers";
+import { assertActiveWarehouse } from "./warehouse-scope.helpers";
 
 /**
  * F3-ENTRY-01 / F3-EXIT-01 — el CONFIRM: donde el borrador se vuelve historia.
@@ -56,8 +56,8 @@ export class ConfirmService {
 
   async confirm(user: AuthUser, documentId: string, scope: UserScope) {
     return this.prisma.withTenantContext(user.tenantId, async (tx) => {
-      const document = await this.documents.assertDraft(tx, user.tenantId, documentId);
-      assertWarehouseInScope(scope, document.warehouseId);
+      // F10-SEC2-09 — el alcance lo revisa `assertDraft`: fuera de él, 404.
+      const document = await this.documents.assertDraft(tx, user.tenantId, documentId, scope);
       await assertActiveWarehouse(tx, user.tenantId, document.warehouseId);
 
       // Aprobar un conteo puede reescribir el saldo de todo un almacén de una

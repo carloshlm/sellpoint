@@ -132,8 +132,12 @@ export class DocumentsController {
 
   @Get(":id")
   @RequirePermissions("inventory:read")
-  detail(@CurrentUser() user: AuthUser, @UuidParam("id") id: string) {
-    return this.documents.detail(user, id);
+  detail(
+    @CurrentUser() user: AuthUser,
+    @CurrentUserScope() scope: UserScope,
+    @UuidParam("id") id: string,
+  ) {
+    return this.documents.detail(user, id, scope);
   }
 
   /**
@@ -144,13 +148,17 @@ export class DocumentsController {
   @RequirePermissions("inventory:read")
   async pdf(
     @CurrentUser() user: AuthUser,
+    @CurrentUserScope() scope: UserScope,
     @UuidParam("id") id: string,
     @Req() request: RequestWithLocale,
     @Res() response: Response,
   ) {
     const locale = getLocale(request);
-    const file = await this.pdfService.render(user, id, (key) =>
-      this.i18n.translate(key, { lang: locale }),
+    const file = await this.pdfService.render(
+      user,
+      id,
+      (key) => this.i18n.translate(key, { lang: locale }),
+      scope,
     );
 
     response
@@ -168,13 +176,17 @@ export class DocumentsController {
   @RequirePermissions("inventory:read")
   async xlsx(
     @CurrentUser() user: AuthUser,
+    @CurrentUserScope() scope: UserScope,
     @UuidParam("id") id: string,
     @Req() request: RequestWithLocale,
     @Res() response: Response,
   ) {
     const locale = getLocale(request);
-    const file = await this.spreadsheetService.render(user, id, (key) =>
-      this.i18n.translate(key, { lang: locale }),
+    const file = await this.spreadsheetService.render(
+      user,
+      id,
+      (key) => this.i18n.translate(key, { lang: locale }),
+      scope,
     );
 
     response
@@ -191,8 +203,9 @@ export class DocumentsController {
     @UuidParam("id") id: string,
     @Body(new ZodValidationPipe(updateDocumentSchema, "inventory.invalid_body"))
     dto: UpdateDocumentDto,
+    @CurrentUserScope() scope: UserScope,
   ) {
-    return this.documents.updateHeader(user, id, dto);
+    return this.documents.updateHeader(user, id, dto, scope);
   }
 
   /**
@@ -217,8 +230,9 @@ export class DocumentsController {
     @UuidParam("id") id: string,
     @Body(new ZodValidationPipe(cancelDocumentSchema, "inventory.invalid_body"))
     dto: CancelDocumentDto,
+    @CurrentUserScope() scope: UserScope,
   ) {
-    return this.documents.cancel(user, id, dto.reason);
+    return this.documents.cancel(user, id, dto.reason, scope);
   }
 
   @Post(":id/lines")
@@ -228,8 +242,9 @@ export class DocumentsController {
     @UuidParam("id") id: string,
     @Body(new ZodValidationPipe(upsertDocumentLineSchema, "inventory.invalid_body"))
     dto: UpsertDocumentLineDto,
+    @CurrentUserScope() scope: UserScope,
   ) {
-    return this.lines.add(user, id, dto);
+    return this.lines.add(user, id, dto, scope);
   }
 
   @Patch(":id/lines/:lineId")
@@ -240,8 +255,9 @@ export class DocumentsController {
     @UuidParam("lineId") lineId: string,
     @Body(new ZodValidationPipe(upsertDocumentLineSchema.partial(), "inventory.invalid_body"))
     dto: Partial<UpsertDocumentLineDto>,
+    @CurrentUserScope() scope: UserScope,
   ) {
-    return this.lines.update(user, id, lineId, dto);
+    return this.lines.update(user, id, lineId, dto, scope);
   }
 
   @Delete(":id/lines/:lineId")
@@ -251,8 +267,9 @@ export class DocumentsController {
     @CurrentUser() user: AuthUser,
     @UuidParam("id") id: string,
     @UuidParam("lineId") lineId: string,
+    @CurrentUserScope() scope: UserScope,
   ) {
-    await this.lines.remove(user, id, lineId);
+    await this.lines.remove(user, id, lineId, scope);
   }
 
   /**
@@ -268,8 +285,9 @@ export class DocumentsController {
     @UuidParam("id") id: string,
     @Body(new ZodValidationPipe(importDocumentLinesSchema, "inventory.invalid_body"))
     dto: ImportDocumentLinesDto,
+    @CurrentUserScope() scope: UserScope,
   ) {
-    return this.imports.importLines(user, id, dto);
+    return this.imports.importLines(user, id, dto, scope);
   }
 
   /** Reemplazo masivo: el pegado desde una planilla. */
@@ -281,7 +299,8 @@ export class DocumentsController {
     @UuidParam("id") id: string,
     @Body(new ZodValidationPipe(replaceDocumentLinesSchema, "inventory.invalid_body"))
     dto: ReplaceDocumentLinesDto,
+    @CurrentUserScope() scope: UserScope,
   ) {
-    return this.lines.replace(user, id, dto);
+    return this.lines.replace(user, id, dto, scope);
   }
 }

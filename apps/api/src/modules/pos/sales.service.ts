@@ -20,6 +20,7 @@ import {
 } from "@sellpoint/shared";
 import { Prisma } from "../../generated/prisma/client";
 import { PrismaService } from "../../infrastructure/prisma/prisma.service";
+import type { UserScope } from "../../infrastructure/warehouse-scope/request-warehouse-scope";
 import type { AuthUser } from "../auth/types/auth-user";
 import { EntitlementsService } from "../billing/entitlements.service";
 import { SalesPlanGate } from "../billing/sales-plan.gate";
@@ -30,6 +31,7 @@ import { nextFolio, nextSequenceValue } from "../inventory/folio";
 import type { ResolvedLine } from "../inventory/line-resolver";
 import { resolveLotsFefo } from "../inventory/lot-fefo";
 import { StockLedgerService } from "../inventory/stock-ledger.service";
+import { assertRecordInScope } from "../inventory/warehouse-scope.helpers";
 import { AuthorizationCodeService } from "./authorization-code.service";
 import { CashboxService, type TurnoDelArqueo } from "./cashbox.service";
 import { type ChargeAsIsLine, sameLinesAsQuote } from "./charge-as-is";
@@ -829,8 +831,19 @@ export class SalesService {
    * esperado en negativo. La fila del turno se toma ANTES que la de la venta,
    * en el mismo orden que el cierre y los movimientos.
    */
-  async cancel(user: AuthUser, id: string, dto: CancelSaleDto) {
+  async cancel(user: AuthUser, id: string, dto: CancelSaleDto, scope?: UserScope) {
     return this.prisma.withTenantContext(user.tenantId, async (tx) => {
+      // F10-SEC2-09 — la venta de una sucursal fuera del alcance responde
+      // igual que una que no existe. Ver una venta sigue abierto (el ticket se
+      // reimprime desde cualquier caja); anularla no.
+      const deLaVenta = await tx.sale.findFirst({
+        where: { id, tenantId: user.tenantId },
+        select: { warehouseId: true },
+      });
+      if (deLaVenta === null) {
+        throw new NotFoundException({ message: "pos.sale_not_found" });
+      }
+      assertRecordInScope(scope, deLaVenta.warehouseId, "pos.sale_not_found");
       if ((await this.anularParaModulo(tx, user, id, dto)) === "already_canceled") {
         throw new ConflictException({ message: "pos.sale_already_canceled" });
       }

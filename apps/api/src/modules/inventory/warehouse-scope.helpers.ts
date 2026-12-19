@@ -33,6 +33,35 @@ export function assertWarehouseInScope(scope: UserScope, warehouseId: string): v
 }
 
 /**
+ * F10-SEC2-09 — un registro abierto POR SU ID (una venta que se anula, un
+ * documento, una compra, un gasto) que es de una sucursal fuera del alcance
+ * responde lo MISMO que uno que no existe: 404 con la clave del recurso. Un
+ * 403 confirmaría que el id existe en otra sucursal; el restaurante ya
+ * responde así (`restaurant/scope.ts`).
+ *
+ * Se pasan TODAS las sucursales del registro: basta con que una esté en el
+ * alcance (un traspaso se ve desde el origen o desde el destino). Las nulas se
+ * ignoran. Sin `scope` (llamadas internas entre servicios) no se revisa nada:
+ * quien llama ya decidió.
+ */
+export function assertRecordInScope(
+  scope: UserScope | undefined,
+  warehouseIds: string | ReadonlyArray<string | null | undefined>,
+  notFound: string,
+): void {
+  if (scope === undefined || scope.warehouseIds === "all") {
+    return;
+  }
+  const delRegistro = (typeof warehouseIds === "string" ? [warehouseIds] : warehouseIds).filter(
+    (id): id is string => typeof id === "string",
+  );
+  const permitidas = scope.warehouseIds;
+  if (!delRegistro.some((id) => permitidas.includes(id))) {
+    throw new NotFoundException({ message: notFound });
+  }
+}
+
+/**
  * El `where` de Prisma que acota un listado al alcance del usuario.
  *
  * Con la lista vacía devuelve `{ id: { in: [] } }` y no `{}`: un `where` vacío

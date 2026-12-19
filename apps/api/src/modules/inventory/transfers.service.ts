@@ -17,7 +17,11 @@ import type { UserScope } from "../../infrastructure/warehouse-scope/request-war
 import { AuditService } from "../audit/audit.service";
 import type { AuthUser } from "../auth/types/auth-user";
 import { nextFolio } from "./folio";
-import { assertActiveWarehouse, assertWarehouseInScope } from "./warehouse-scope.helpers";
+import {
+  assertActiveWarehouse,
+  assertRecordInScope,
+  assertWarehouseInScope,
+} from "./warehouse-scope.helpers";
 
 export interface ListTransfersOptions {
   status?: TransferStatus;
@@ -236,12 +240,15 @@ export class TransfersService {
     id: string,
     reason: string,
     meta: { ip?: string; userAgent?: string } = {},
+    scope?: UserScope,
   ) {
     return this.prisma.withTenantContext(user.tenantId, async (tx) => {
       const transfer = await tx.transfer.findFirst({
         where: { id, tenantId: user.tenantId },
         select: {
           id: true,
+          originWarehouseId: true,
+          destinationWarehouseId: true,
           documents: {
             where: { type: "exit" },
             select: { id: true, folio: true },
@@ -253,6 +260,13 @@ export class TransfersService {
       if (transfer === null) {
         throw new NotFoundException({ message: "inventory.transfer_not_found" });
       }
+      // F10-SEC2-09 — se ve (y se cancela) desde el origen o desde el destino;
+      // para quien no tiene ninguna de las dos, no existe.
+      assertRecordInScope(
+        scope,
+        [transfer.originWarehouseId, transfer.destinationWarehouseId],
+        "inventory.transfer_not_found",
+      );
 
       // El MISMO lock lógico de la recepción: solo se cancela lo que sigue en
       // viaje, y `rowCount` decide sin releer.
@@ -513,6 +527,14 @@ export class TransfersService {
       // documento muerto —y el índice único impedía abrir otro—, así que la
       // mercancía quedaba en tránsito sin forma de entrar. Carlos lo pisó con
       // SAL-000002.
+      // F10-SEC2-09 — antes de devolver un borrador que ya existe: para quien
+      // no tiene ni el origen ni el destino, el traspaso no existe.
+      assertRecordInScope(
+        scope,
+        [transfer.originWarehouseId, transfer.destinationWarehouseId],
+        "inventory.transfer_not_found",
+      );
+
       const existente = await tx.inventoryDocument.findFirst({
         where: {
           transferId,

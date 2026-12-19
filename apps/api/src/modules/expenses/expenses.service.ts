@@ -21,6 +21,7 @@ import type { AuthUser } from "../auth/types/auth-user";
 import { nextFolio } from "../inventory/folio";
 import {
   assertActiveWarehouse,
+  assertRecordInScope,
   assertWarehouseInScope,
 } from "../inventory/warehouse-scope.helpers";
 import { CashDrawerGuardService } from "../pos/cash-drawer-guard.service";
@@ -497,9 +498,9 @@ export class ExpensesService {
     });
   }
 
-  async get(user: AuthUser, id: string): Promise<ExpenseSummary> {
+  async get(user: AuthUser, id: string, scope?: UserScope): Promise<ExpenseSummary> {
     return this.prisma.withTenantContext(user.tenantId, async (tx) => {
-      const fila = await this.buscar(tx, user, id);
+      const fila = await this.buscar(tx, user, id, scope);
       return toSummary(fila, await this.nombresPorCodigo(tx, user.tenantId, [fila.taxGroupCode]));
     });
   }
@@ -567,7 +568,14 @@ export class ExpensesService {
     return {
       tenantId: user.tenantId,
       ...(scope.warehouseIds !== "all" && { warehouseId: { in: [...scope.warehouseIds] } }),
-      ...(query.warehouseId !== undefined && { warehouseId: query.warehouseId }),
+      // F10-SEC2-09 — la sucursal pedida NO pisa el alcance: si queda fuera,
+      // el listado sale vacío en vez de mostrar lo de otra sucursal.
+      ...(query.warehouseId !== undefined && {
+        warehouseId:
+          scope.warehouseIds === "all" || scope.warehouseIds.includes(query.warehouseId)
+            ? query.warehouseId
+            : { in: [] },
+      }),
       ...(query.status !== undefined && { status: query.status }),
       ...(query.paymentStatus !== undefined && { paymentStatus: query.paymentStatus }),
       ...(query.paymentMethod !== undefined && { paymentMethod: query.paymentMethod }),
@@ -608,7 +616,7 @@ export class ExpensesService {
     meta: RequestMeta,
   ): Promise<ExpenseSummary> {
     return this.prisma.withTenantContext(user.tenantId, async (tx) => {
-      const actual = await this.buscar(tx, user, id);
+      const actual = await this.buscar(tx, user, id, scope);
       if (actual.status === "canceled") {
         throw new ConflictException({ message: "expenses.already_canceled" });
       }
@@ -666,9 +674,10 @@ export class ExpensesService {
     id: string,
     input: CancelExpenseDto,
     meta: RequestMeta,
+    scope?: UserScope,
   ): Promise<ExpenseSummary> {
     return this.prisma.withTenantContext(user.tenantId, async (tx) => {
-      const actual = await this.buscar(tx, user, id);
+      const actual = await this.buscar(tx, user, id, scope);
       if (actual.cashboxSessionId !== null) {
         const sesion = await tx.cashboxSession.findFirst({
           where: { id: actual.cashboxSessionId, tenantId: user.tenantId },
@@ -717,9 +726,10 @@ export class ExpensesService {
     id: string,
     input: UpdateExpenseDto,
     meta: RequestMeta,
+    scope?: UserScope,
   ): Promise<ExpenseSummary> {
     return this.prisma.withTenantContext(user.tenantId, async (tx) => {
-      const actual = await this.buscar(tx, user, id);
+      const actual = await this.buscar(tx, user, id, scope);
       if (actual.status === "canceled") {
         throw new ConflictException({ message: "expenses.already_canceled" });
       }
@@ -1000,7 +1010,12 @@ export class ExpensesService {
     };
   }
 
-  private async buscar(tx: Prisma.TransactionClient, user: AuthUser, id: string) {
+  private async buscar(
+    tx: Prisma.TransactionClient,
+    user: AuthUser,
+    id: string,
+    scope?: UserScope,
+  ) {
     const fila = await tx.expense.findFirst({
       where: { id, tenantId: user.tenantId },
       include: INCLUDE,
@@ -1008,6 +1023,9 @@ export class ExpensesService {
     if (fila === null) {
       throw new NotFoundException({ message: "expenses.not_found" });
     }
+    // F10-SEC2-09 — el gasto de una sucursal fuera del alcance responde igual
+    // que uno que no existe: al verlo, editarlo, pagarlo o anularlo.
+    assertRecordInScope(scope, fila.warehouseId, "expenses.not_found");
     return fila;
   }
 

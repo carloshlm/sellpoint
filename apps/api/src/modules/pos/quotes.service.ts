@@ -13,6 +13,7 @@ import { EntitlementsService } from "../billing/entitlements.service";
 import { nextFolio } from "../inventory/folio";
 import {
   assertActiveWarehouse,
+  assertRecordInScope,
   assertWarehouseInScope,
 } from "../inventory/warehouse-scope.helpers";
 import { CashboxService } from "./cashbox.service";
@@ -294,12 +295,15 @@ export class QuotesService {
    * Una `loaded` **no se cancela**: ya se convirtió en una venta, y lo que hay
    * que deshacer es esa venta, no el papel que la originó.
    */
-  async cancel(user: AuthUser, id: string, dto: CancelQuoteDto) {
+  async cancel(user: AuthUser, id: string, dto: CancelQuoteDto, scope?: UserScope) {
     return this.prisma.withTenantContext(user.tenantId, async (tx) => {
       const cotizacion = await tx.quote.findFirst({ where: { id, tenantId: user.tenantId } });
       if (cotizacion === null) {
         throw new NotFoundException({ message: "pos.quote_not_found" });
       }
+      // F10-SEC2-09 — la cotización de una sucursal fuera del alcance responde
+      // igual que una que no existe. Verla sigue abierto; anularla no.
+      assertRecordInScope(scope, cotizacion.warehouseId, "pos.quote_not_found");
 
       const tomadas = await tx.quote.updateMany({
         where: { id, tenantId: user.tenantId, status: "open" },

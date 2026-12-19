@@ -2,6 +2,7 @@ import { Injectable } from "@nestjs/common";
 import { unitName } from "@sellpoint/shared";
 import { serializeSpreadsheet } from "../../common/spreadsheet/spreadsheet";
 import { Prisma } from "../../generated/prisma/client";
+import type { UserScope } from "../../infrastructure/warehouse-scope/request-warehouse-scope";
 import type { AuthUser } from "../auth/types/auth-user";
 import type { PdfDocumentInput } from "./document-pdf.renderer";
 import { DocumentPdfService } from "./document-pdf.service";
@@ -103,8 +104,14 @@ export class DocumentSpreadsheetService {
     user: AuthUser,
     documentId: string,
     t: Translate,
+    scope?: UserScope,
   ): Promise<{ body: Buffer; contentType: string; filename: string }> {
-    const { input, folio } = await this.pdf.load(user, documentId, "inventory.spreadsheet_draft");
+    const { input, folio } = await this.pdf.load(
+      user,
+      documentId,
+      "inventory.spreadsheet_draft",
+      scope,
+    );
     const { rows, numericColumns } = spreadsheetRowsFor(input, t);
     return serializeSpreadsheet(rows, "xlsx", {
       sheetName: folio,

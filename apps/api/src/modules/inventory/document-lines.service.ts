@@ -7,6 +7,7 @@ import {
   Prisma,
 } from "../../generated/prisma/client";
 import { PrismaService } from "../../infrastructure/prisma/prisma.service";
+import type { UserScope } from "../../infrastructure/warehouse-scope/request-warehouse-scope";
 import type { AuthUser } from "../auth/types/auth-user";
 import { resolveCountBreakdown } from "./count-breakdown";
 import { DocumentsService } from "./documents.service";
@@ -49,9 +50,10 @@ export class DocumentLinesService {
     user: AuthUser,
     documentId: string,
     dto: UpsertDocumentLineDto,
+    scope?: UserScope,
   ): Promise<InventoryDocumentLine> {
     return this.prisma.withTenantContext(user.tenantId, async (tx) => {
-      const document = await this.documents.assertDraft(tx, user.tenantId, documentId);
+      const document = await this.documents.assertDraft(tx, user.tenantId, documentId, scope);
       assertCaducidadTecleada(document, dto.expiresAt, await hoyDeCaducidad(tx, user.tenantId));
       await assertProductosDelNegocio(tx, user.tenantId, [dto]);
 
@@ -128,9 +130,10 @@ export class DocumentLinesService {
     documentId: string,
     lineId: string,
     dto: Partial<UpsertDocumentLineDto>,
+    scope?: UserScope,
   ): Promise<InventoryDocumentLine> {
     return this.prisma.withTenantContext(user.tenantId, async (tx) => {
-      const document = await this.documents.assertDraft(tx, user.tenantId, documentId);
+      const document = await this.documents.assertDraft(tx, user.tenantId, documentId, scope);
       assertCaducidadTecleada(document, dto.expiresAt, await hoyDeCaducidad(tx, user.tenantId));
 
       const linea = await tx.inventoryDocumentLine.findFirst({ where: { id: lineId, documentId } });
@@ -187,9 +190,14 @@ export class DocumentLinesService {
     return {};
   }
 
-  async remove(user: AuthUser, documentId: string, lineId: string): Promise<void> {
+  async remove(
+    user: AuthUser,
+    documentId: string,
+    lineId: string,
+    scope?: UserScope,
+  ): Promise<void> {
     await this.prisma.withTenantContext(user.tenantId, async (tx) => {
-      await this.documents.assertDraft(tx, user.tenantId, documentId);
+      await this.documents.assertDraft(tx, user.tenantId, documentId, scope);
       await tx.inventoryDocumentLine.deleteMany({ where: { id: lineId, documentId } });
     });
   }
@@ -203,9 +211,10 @@ export class DocumentLinesService {
     user: AuthUser,
     documentId: string,
     dto: ReplaceDocumentLinesDto,
+    scope?: UserScope,
   ): Promise<InventoryDocumentLine[]> {
     return this.prisma.withTenantContext(user.tenantId, async (tx) => {
-      const document = await this.documents.assertDraft(tx, user.tenantId, documentId);
+      const document = await this.documents.assertDraft(tx, user.tenantId, documentId, scope);
       // Antes de borrar: un rechazo deja el borrador como estaba.
       const hoy = await hoyDeCaducidad(tx, user.tenantId);
       dto.lines.forEach((line, index) => {

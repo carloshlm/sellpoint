@@ -22,6 +22,7 @@ import { parseSpreadsheetDate } from "../../common/spreadsheet/spreadsheet-date"
 import { limitMessageKey } from "../../common/spreadsheet/spreadsheet-limits";
 import { Prisma } from "../../generated/prisma/client";
 import { PrismaService } from "../../infrastructure/prisma/prisma.service";
+import type { UserScope } from "../../infrastructure/warehouse-scope/request-warehouse-scope";
 import type { AuthUser } from "../auth/types/auth-user";
 import { DocumentsService } from "./documents.service";
 
@@ -120,6 +121,7 @@ export class DocumentImportService {
     user: AuthUser,
     documentId: string,
     input: { file: string; format: SpreadsheetFormat; mode: "replace" | "append" },
+    scope?: UserScope,
   ): Promise<{ imported: number; withErrors: number; rows: ImportedRow[] }> {
     // Se mide el contenido REAL: en base64 un archivo pesa ~33% más y el
     // límite terminaría siendo otro del que dice ser.
@@ -149,7 +151,7 @@ export class DocumentImportService {
     const body = rows.slice(1).filter((r) => r.some((c) => c.trim() !== ""));
 
     return this.prisma.withTenantContext(user.tenantId, async (tx) => {
-      const document = await this.documents.assertDraft(tx, user.tenantId, documentId);
+      const document = await this.documents.assertDraft(tx, user.tenantId, documentId, scope);
       // La caducidad llega como texto (formato Texto en el Excel): «05/08» es
       // 5 de agosto en México y 8 de mayo en Estados Unidos.
       const { country, timezone } = await tx.tenant.findUniqueOrThrow({
