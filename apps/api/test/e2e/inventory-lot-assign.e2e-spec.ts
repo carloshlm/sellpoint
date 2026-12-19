@@ -264,4 +264,63 @@ describe("Asignar lote a lo que quedó sin lote", () => {
     ).expect(403);
     expect((await stock(productId)).unlottedQuantity).toBe("10");
   });
+
+  /**
+   * Orden de candados (verificación del 2026-12-19): una entrada crea la
+   * cubeta del lote ANTES de bloquear el saldo. Si la asignación bloqueara el
+   * saldo primero y creara la cubeta después, las dos se esperarían una a la
+   * otra (40P01) y la asignación respondería 500. Aquí la entrada se detiene
+   * justo entre esos dos pasos.
+   */
+  it("no se traba con una entrada que crea la cubeta del mismo lote al mismo tiempo", async () => {
+    const productId = await productoQueNacioSinLote(50);
+    const lote = await prisma.withTenantContext(fx.tenantId, (tx) =>
+      tx.productLot.create({
+        data: {
+          tenantId: fx.tenantId,
+          productId,
+          lotCode: "DL",
+          expiresAt: new Date("2038-03-01"),
+        },
+        select: { id: true },
+      }),
+    );
+    let soltar!: () => void;
+    const suelta = new Promise<void>((resolve) => {
+      soltar = resolve;
+    });
+    let avisar!: () => void;
+    const cubetaCreada = new Promise<void>((resolve) => {
+      avisar = resolve;
+    });
+    const entrada = prisma.withTenantContext(fx.tenantId, async (tx) => {
+      // Paso 2 del ledger de una entrada: crea la cubeta (lote, sucursal, '').
+      await tx.$executeRaw`
+        INSERT INTO stock_lots (lot_id, warehouse_id, location, tenant_id, quantity, updated_at)
+        VALUES (${lote.id}::uuid, ${almacen}::uuid, '', ${fx.tenantId}::uuid, 0, now())
+        ON CONFLICT (lot_id, warehouse_id, location) DO NOTHING`;
+      avisar();
+      await suelta;
+      // Paso 3: bloquea el saldo.
+      await tx.$queryRaw`
+        SELECT quantity FROM stock_by_warehouse
+         WHERE product_id = ${productId}::uuid AND warehouse_id = ${almacen}::uuid
+           FOR UPDATE`;
+    });
+
+    await cubetaCreada;
+    const asignacion = asignar(productId, [
+      { lotCode: "DL", expiresAt: "2038-03-01", quantity: 5 },
+    ]).then((res) => res);
+    // Tiempo para que la asignación llegue a esperar a la entrada.
+    await new Promise((resolve) => setTimeout(resolve, 800));
+    soltar();
+
+    await expect(entrada).resolves.toBeUndefined();
+    const res = await asignacion;
+    expect(res.status).toBe(201);
+    const fila = await stock(productId);
+    expect(fila.quantity).toBe("50");
+    expect((fila.lots ?? []).map((l) => [l.lotCode, l.quantity])).toEqual([["DL", "5"]]);
+  });
 });

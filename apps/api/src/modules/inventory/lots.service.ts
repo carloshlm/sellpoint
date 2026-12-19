@@ -375,7 +375,28 @@ export class LotsService {
         select: { id: true, folio: true },
       });
 
-      // 3. Cuánto hay sin lote, con las filas bloqueadas.
+      // 3. Las filas que el ledger va a tocar se CREAN antes de bloquear el
+      //    saldo, en el mismo orden que su paso 2: primero el saldo y luego
+      //    las cubetas. Una entrada del mismo lote crea su cubeta y después
+      //    bloquea el saldo; si aquí se bloqueara el saldo y la cubeta se
+      //    creara después, las dos se esperarían una a la otra (40P01). Lo
+      //    encontró la verificación del 2026-12-19; el mismo patrón que
+      //    `loadUnlottedRemainder` ya sigue con el saldo.
+      await tx.$executeRaw`
+        INSERT INTO stock_by_warehouse (product_id, warehouse_id, tenant_id, quantity, updated_at)
+        VALUES (${productId}::uuid, ${input.warehouseId}::uuid, ${user.tenantId}::uuid, 0, now())
+        ON CONFLICT (product_id, warehouse_id) DO NOTHING`;
+      for (const lotId of new Set(lineas.map((l) => l.lotId))) {
+        if (lotId === undefined) {
+          continue;
+        }
+        await tx.$executeRaw`
+          INSERT INTO stock_lots (lot_id, warehouse_id, location, tenant_id, quantity, updated_at)
+          VALUES (${lotId}::uuid, ${input.warehouseId}::uuid, '', ${user.tenantId}::uuid, 0, now())
+          ON CONFLICT (lot_id, warehouse_id, location) DO NOTHING`;
+      }
+
+      // 4. Cuánto hay sin lote, con las filas bloqueadas.
       const residuos = await loadUnlottedRemainder(
         tx,
         user.tenantId,
@@ -404,7 +425,7 @@ export class LotsService {
         })),
       });
 
-      // 4. Asentar: sale del saldo sin lote (una línea sin `lotId` solo mueve
+      // 5. Asentar: sale del saldo sin lote (una línea sin `lotId` solo mueve
       //    el total) y entra a cada lote (mueve el total y el lote). El total
       //    queda igual; el saldo sin lote baja lo que subieron los lotes.
       const primera = lineas[0] as ExpandedLine;

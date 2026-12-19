@@ -127,4 +127,28 @@ describe("pdfRowsFor", () => {
       presentationName: "Caja ×12",
     });
   });
+
+  /**
+   * La asignación de lote (Carlos, 2026-12-19) asienta una salida sin lote y
+   * una entrada por lote con el mismo folio: el total no cambia. El papel y el
+   * Excel muestran solo los lotes; con la salida, sumaban el doble.
+   */
+  it("una asignación de lote imprime solo los lotes, no la salida sin lote", () => {
+    const rows = pdfRowsFor({
+      type: "entry",
+      status: "confirmed",
+      reasonCode: "lot_assignment",
+      lines: [],
+      movements: [
+        { ...movimiento("exit", "50"), location: "", lot: null },
+        { ...movimiento("entry", "30"), location: "", lot: { lotCode: "PA", expiresAt: null } },
+        { ...movimiento("entry", "20"), location: "", lot: { lotCode: "PB", expiresAt: null } },
+      ],
+    });
+
+    expect(rows.map((r) => [r.lineNo, r.quantityBase, r.lotCode])).toEqual([
+      [1, "30", "PA"],
+      [2, "20", "PB"],
+    ]);
+  });
 });

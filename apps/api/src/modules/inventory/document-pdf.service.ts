@@ -29,6 +29,8 @@ const FONTS = {
 type PdfDocumentSource = {
   type: string;
   status: string;
+  /** Opcional solo para las pruebas: el documento de Prisma siempre lo trae. */
+  reasonCode?: string | null;
   lines: {
     lineNo: number;
     productId: string;
@@ -111,8 +113,15 @@ function teoricoDeConteo(
 
 export function pdfRowsFor(document: PdfDocumentSource): PdfRow[] {
   const esConteo = document.type === "physical_count";
-  if (!esConteo && document.status === "confirmed" && document.movements.length > 0) {
-    return document.movements.map((m, index) => ({
+  // Una asignación de lote asienta la salida del saldo sin lote y la entrada a
+  // cada lote con el mismo folio: el total no cambió. Lo que se imprime son
+  // los lotes; con la salida, el papel y el Excel sumaban el doble.
+  const movimientos =
+    document.reasonCode === "lot_assignment"
+      ? document.movements.filter((m) => m.direction === "entry")
+      : document.movements;
+  if (!esConteo && document.status === "confirmed" && movimientos.length > 0) {
+    return movimientos.map((m, index) => ({
       lineNo: index + 1,
       sku: m.product.sku,
       name: m.product.name,
