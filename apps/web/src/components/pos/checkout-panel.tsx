@@ -33,11 +33,12 @@ import {
 /**
  * F4-UI-02 — el cobro.
  *
- * ── La clave de idempotencia nace al ABRIR, no al hacer clic ────────────
+ * ── La clave de idempotencia vive con el carrito, no con el clic ────────
  *
- * Es la decisión entera de este componente. `Idempotency-Key` se genera una vez
- * cuando el panel se monta y se conserva para todos los intentos de ESA venta.
- * Generarla en el clic sería lo natural de escribir y no serviría para nada:
+ * Es la decisión entera de este componente. `Idempotency-Key` sale de
+ * `checkoutKeyFor` (cart.store): la misma mientras el carrito sea el mismo,
+ * aunque se cierre y se vuelva a abrir el cobro o se recargue la página
+ * (F10-SEC2-14). Generarla en el clic sería lo natural de escribir y no serviría para nada:
  * cada toque traería una clave distinta y el servidor cobraría dos veces, que
  * es exactamente lo que la cabecera vino a evitar.
  *
@@ -178,6 +179,7 @@ export function CheckoutPanel({ onDone, onCancel, onDiscountChange }: CheckoutPa
 
   // F10-SEC2-14: la llave del cobro vive con el carrito, no con este panel.
   const checkoutKeyFor = useCartStore((s) => s.checkoutKeyFor);
+  const forgetCheckoutKey = useCartStore((s) => s.forgetCheckoutKey);
 
   // F4-TAX-17: se cobra el total CON impuesto (en `included` es el mismo
   // subtotal); el vuelto sale de ahí.
@@ -337,6 +339,15 @@ export function CheckoutPanel({ onDone, onCancel, onDiscountChange }: CheckoutPa
       },
       {
         onSuccess: (venta) => {
+          // F10-SEC2-14: si se perdió la respuesta, el cajero revisó el
+          // historial y anuló esa venta, el servidor devuelve la ANULADA para
+          // la misma llave. No es un cobro: se olvida la llave y el siguiente
+          // «Cobrar» registra una venta nueva.
+          if (venta.status === "canceled") {
+            forgetCheckoutKey();
+            setError(t("pos.checkout.previousSaleCanceled"));
+            return;
+          }
           clear();
           onDone({ id: venta.id, folio: venta.folio, annotations: venta.annotations });
         },

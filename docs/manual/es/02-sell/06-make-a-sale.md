@@ -169,7 +169,9 @@ Si la señal se pierde justo al cobrar, el cobro avisa que no sabe si la venta
 quedó registrada. Revísala en el historial de ventas (capítulo 8) antes de
 cambiar el carrito. Si no aparece, presiona **Cobrar** otra vez con el mismo
 carrito: aunque la primera sí haya quedado, no se cobra dos veces, ni siquiera
-si cerraste el cobro o recargaste la página.
+si cerraste el cobro o recargaste la página. Si la venta sí
+aparece y la anulaste, al presionar **Cobrar** la caja te avisa que esa venta
+ya está anulada; presiónalo otra vez para registrar una nueva.
 
 ![El cobro de $243.50 con un descuento autorizado: paga con $300](screen:sale-checkout)
 

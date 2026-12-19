@@ -901,6 +901,35 @@ describe("cobrar con mala señal (F10-SEC2-14)", () => {
     expect(llaveEnviada(1)).not.toBe(llaveEnviada(0));
   });
 
+  it("si la venta que quedó con esa llave ya se anuló, no la da por cobrada y la siguiente lleva otra llave", async () => {
+    // Se pierde la respuesta, el cajero revisa el historial, anula esa venta
+    // y vuelve a cobrar el mismo carrito: el servidor devuelve la anulada.
+    mocked.listSaleChannels.mockResolvedValue([]);
+    mocked.createSale.mockRejectedValueOnce(sinSenal);
+    mocked.createSale.mockResolvedValueOnce({ ...venta(), status: "canceled" });
+    const onDone = vi.fn();
+    const panel = await renderCobro(onDone);
+    await cobrarConTarjeta(panel);
+    await waitFor(() => expect(mocked.createSale).toHaveBeenCalledTimes(1));
+
+    await userEvent.click(within(panel).getByRole("button", { name: "Cobrar" }));
+
+    expect(
+      await within(panel).findByText(
+        "La venta que quedó con este carrito ya está anulada. Toca «Cobrar» otra vez para registrar una nueva.",
+      ),
+    ).toBeInTheDocument();
+    expect(onDone).not.toHaveBeenCalled();
+    expect(useCartStore.getState().lines).not.toHaveLength(0);
+
+    await userEvent.click(within(panel).getByRole("button", { name: "Cobrar" }));
+
+    await waitFor(() => expect(mocked.createSale).toHaveBeenCalledTimes(3));
+    expect(llaveEnviada(1)).toBe(llaveEnviada(0));
+    expect(llaveEnviada(2)).not.toBe(llaveEnviada(0));
+    await waitFor(() => expect(onDone).toHaveBeenCalledTimes(1));
+  });
+
   it("después de cobrar, la siguiente venta lleva otra llave", async () => {
     mocked.listSaleChannels.mockResolvedValue([]);
     const panel = await renderCobro();

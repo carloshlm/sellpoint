@@ -1013,7 +1013,7 @@ describe("Turno de caja (F4-CASHBOX-01)", () => {
         for (const clave of ["a".repeat(121), "clave con espacios", "clave/1"]) {
           const res = await venderCon(token, clave, cuerpo).expect(400);
           expect((res.body as { message: string }).message).toBe(
-            "La llave del cobro no es válida. Cierra el cobro y vuelve a abrirlo.",
+            "La llave del cobro no es válida: debe tener de 1 a 120 letras, números o los signos . _ : -",
           );
         }
         const ventas = await prisma.withTenantContext(tenantId, (tx) => tx.sale.count());

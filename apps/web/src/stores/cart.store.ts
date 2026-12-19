@@ -175,6 +175,12 @@ interface CartState {
    * cambió, ya es otra venta y nace otra llave.
    */
   checkoutKeyFor: (cart: string) => string;
+  /**
+   * Olvida la llave del cobro sin tocar el carrito. Cuando el servidor
+   * devuelve una venta ya ANULADA para esa llave, el siguiente «Cobrar» tiene
+   * que registrar una venta nueva, no repetir la anulada.
+   */
+  forgetCheckoutKey: () => void;
   scanStarted: () => void;
   scanFinished: () => void;
   /**
@@ -297,6 +303,8 @@ export const useCartStore = create<CartState>()(
         set({ checkoutKey: { key, cart } });
         return key;
       },
+
+      forgetCheckoutKey: () => set({ checkoutKey: null }),
 
       scanStarted: () => set((state) => ({ pendingScans: state.pendingScans + 1 })),
 

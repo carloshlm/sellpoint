@@ -12,7 +12,7 @@
   "integer_only_service": "El servicio «{serviceName}» se vende en unidades enteras.",
   "line_amount_rounds_to_zero": "La cantidad de «{description}» es tan pequeña que su importe da $0.00.",
   "concept_quantity_fraction": "Un concepto se cobra en unidades enteras o en la cantidad exacta de la cotización.",
-  "idempotency_key_invalid": "La llave del cobro no es válida. Cierra el cobro y vuelve a abrirlo.",
+  "idempotency_key_invalid": "La llave del cobro no es válida: debe tener de 1 a 120 letras, números o los signos . _ : -",
   "invalid_body": "Revisa los datos del punto de venta.",
   "invalid_query": "Revisa los filtros de la búsqueda.",
   "line_kind_invalid": "Una línea es un producto, un servicio o un concepto: exactamente uno.",

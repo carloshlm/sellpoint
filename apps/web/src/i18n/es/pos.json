@@ -137,6 +137,7 @@
     "change": "Cambio",
     "charge": "Cobrar",
     "done": "Venta {{folio}} cobrada.",
+    "previousSaleCanceled": "La venta que quedó con este carrito ya está anulada. Toca «Cobrar» otra vez para registrar una nueva.",
     "connectionLost": "Se perdió la conexión al cobrar y no sabemos si la venta quedó registrada. Revísala en el historial de ventas antes de cambiar el carrito. Si vuelves a tocar «Cobrar» con este mismo carrito, no se cobrará dos veces.",
     "failed": "No pudimos cobrar la venta.",
     "method": "Cómo paga",
