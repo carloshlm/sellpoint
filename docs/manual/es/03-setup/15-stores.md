@@ -24,8 +24,10 @@ Depende de tu plan, y cuentan solo las sucursales **activas**:
 | Plus | 10 |
 
 Si ya llegaste al límite, al guardar una nueva verás «Tu plan permite hasta N
-sucursales». Para abrir otra, desactiva una que ya no uses o cambia de plan
-(capítulo 34, «Mi plan»).
+sucursales». Lo mismo pasa al **reactivar** una sucursal desactivada y al
+**importar** sucursales nuevas desde Excel: una importación que solo actualiza
+las que ya tienes sí pasa. Para abrir otra, desactiva una que ya no uses o
+cambia de plan (capítulo 34, «Mi plan»).
 
 ## Agregar una sucursal
 

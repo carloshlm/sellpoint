@@ -10,6 +10,7 @@ import { BillingService } from "./billing.service";
 import { BillingCronRegistrar } from "./billing-cron.registrar";
 import { BillingDailyJob } from "./billing-daily.job";
 import { EntitlementsService } from "./entitlements.service";
+import { PlanLimitService } from "./plan-limit.service";
 import { SalesPlanGate } from "./sales-plan.gate";
 import { TenantModulesService } from "./tenant-modules.service";
 
@@ -30,9 +31,16 @@ import { TenantModulesService } from "./tenant-modules.service";
     SalesPlanGate,
     AdminBillingService,
     TenantModulesService,
+    PlanLimitService,
     BillingDailyJob,
     BillingCronRegistrar,
   ],
-  exports: [EntitlementsService, BillingService, SalesPlanGate, TenantModulesService],
+  exports: [
+    EntitlementsService,
+    BillingService,
+    SalesPlanGate,
+    TenantModulesService,
+    PlanLimitService,
+  ],
 })
 export class BillingModule {}

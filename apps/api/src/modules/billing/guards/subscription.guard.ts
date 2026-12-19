@@ -42,6 +42,9 @@ const MUTATING_METHODS = new Set(["POST", "PUT", "PATCH", "DELETE"]);
  *  5. @CheckPlanLimit: cuenta lo existente contra max_* SOLO al crear (un
  *     downgrade jamás suspende usuarios ni borra almacenes). Los invited
  *     ocupan asiento; los suspendidos no. NULL = ilimitado, ni se cuenta.
+ *     Es un aviso temprano: la cuenta que vale la hace `PlanLimitService`
+ *     dentro de la transacción, con candado, también al reactivar e
+ *     importar (F10-SEC2-18).
  */
 @Injectable()
 export class SubscriptionGuard implements CanActivate {

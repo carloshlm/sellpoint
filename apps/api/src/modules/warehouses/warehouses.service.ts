@@ -11,6 +11,7 @@ import type { UserScope } from "../../infrastructure/warehouse-scope/request-war
 import { AuditService } from "../audit/audit.service";
 import type { RequestMeta } from "../auth/auth.service";
 import type { AuthUser } from "../auth/types/auth-user";
+import { PlanLimitService } from "../billing/plan-limit.service";
 import { assertSystemCatalogAttributes } from "../catalogs/attribute-assertions";
 import { warehouseScopeWhere } from "../inventory/warehouse-scope.helpers";
 import { WAREHOUSES_CATALOG_KEY } from "../tenants/role-catalog";
@@ -64,6 +65,7 @@ export class WarehousesService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly auditService: AuditService,
+    private readonly planLimits: PlanLimitService,
   ) {}
 
   /**
@@ -192,6 +194,8 @@ export class WarehousesService {
     meta: RequestMeta,
   ): Promise<WarehouseSummary> {
     return this.prisma.withTenantContext(user.tenantId, async (tx) => {
+      // F10-SEC2-18: el lugar se cuenta aquí, con candado, no solo en el guard.
+      await this.planLimits.assertRoomFor(tx, user.tenantId, "warehouses");
       if (input.attributes !== undefined) {
         await assertSystemCatalogAttributes(tx, user, WAREHOUSES_CATALOG_KEY, input.attributes, {
           invalid: "warehouses.invalid_attributes",
@@ -267,6 +271,11 @@ export class WarehousesService {
       // cierra. Desactivarlo lo saca de los selectores, y el saldo quedaría
       // ahí sin que nadie pudiera sacarlo ni verlo — una pérdida silenciosa.
       // Primero hay que vaciarlo, y el error dice cuánto falta mover.
+      // F10-SEC2-18: una sucursal inactiva no ocupa lugar; al reactivarla, sí.
+      if (input.isActive === true && !current.isActive) {
+        await this.planLimits.assertRoomFor(tx, user.tenantId, "warehouses");
+      }
+
       if (input.isActive === false && current.isActive) {
         const [saldo, enTransito] = await Promise.all([
           tx.stockByWarehouse.aggregate({

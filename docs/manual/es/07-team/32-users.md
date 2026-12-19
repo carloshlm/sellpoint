@@ -104,5 +104,6 @@ responde **No tienes acceso a esta sucursal**.
 Cuentan los usuarios **activos e invitados**; los suspendidos no. Si ya llegaste
 al límite, al crear uno verás **Tu plan permite hasta 3 usuarios. Mejora tu plan
 para invitar más.** (con el número de tu plan). Suspender a alguien libera su
-lugar. Si cambias a un plan con menos usuarios, nadie queda suspendido: el
-límite solo se revisa al invitar.
+lugar, y **reactivarlo** lo vuelve a ocupar: con el plan lleno, verás el mismo
+aviso. Si cambias a un plan con menos usuarios, nadie queda suspendido: el
+límite solo se revisa al invitar o al reactivar.

@@ -17,6 +17,7 @@ import { PrismaService } from "../../infrastructure/prisma/prisma.service";
 import { AuditService } from "../audit/audit.service";
 import type { RequestMeta } from "../auth/auth.service";
 import type { AuthUser } from "../auth/types/auth-user";
+import { PlanLimitService } from "../billing/plan-limit.service";
 import {
   customCells,
   customHeaderLabels,
@@ -97,6 +98,7 @@ export class WarehousesImportService {
     private readonly prisma: PrismaService,
     private readonly auditService: AuditService,
     private readonly i18n: I18nService,
+    private readonly planLimits: PlanLimitService,
   ) {}
 
   async template(
@@ -289,6 +291,8 @@ export class WarehousesImportService {
     }
 
     await this.prisma.withTenantContext(user.tenantId, async (tx) => {
+      // F10-SEC2-18: las sucursales nuevas cuentan contra el plan como un alta.
+      await this.planLimits.assertRoomFor(tx, user.tenantId, "warehouses", created);
       for (const item of importable) {
         const datos = {
           name: item.name,

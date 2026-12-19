@@ -208,6 +208,7 @@ export class AdminTenantsController {
       platformAdminActor(tenantId, admin),
       userId,
       metaFrom(request),
+      { omitPlanLimit: true },
     );
   }
 

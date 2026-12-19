@@ -4,6 +4,7 @@ import type { ClockPort } from "../../infrastructure/clock/clock.port";
 import type { PermEpochService } from "../../infrastructure/redis/perm-epoch.service";
 import type { AuditService } from "../audit/audit.service";
 import type { AuthUser } from "../auth/types/auth-user";
+import type { PlanLimitService } from "../billing/plan-limit.service";
 import type { UserInvitationService } from "./user-invitation.service";
 import { UsersAdminService } from "./users-admin.service";
 
@@ -97,14 +98,19 @@ function buildService() {
     send: jest.fn().mockResolvedValue(undefined),
   } as unknown as UserInvitationService;
 
+  const planLimits = {
+    assertRoomFor: jest.fn().mockResolvedValue(undefined),
+  } as unknown as PlanLimitService;
+
   const service = new UsersAdminService(
     prisma as never,
     auditService,
     permEpochService,
     clock,
     userInvitationService,
+    planLimits,
   );
-  return { service, tx, auditService, permEpochService, userInvitationService };
+  return { service, tx, auditService, permEpochService, userInvitationService, planLimits };
 }
 
 describe("UsersAdminService.create (F1-RBAC-03)", () => {
@@ -583,6 +589,29 @@ describe("UsersAdminService.suspend/reactivate (F1-RBAC-03)", () => {
 
     expect(result.status).toBe("active");
     expect(permEpochService.bumpUserEpoch).not.toHaveBeenCalled();
+  });
+
+  it("reactivate: cuenta el lugar en el plan, salvo desde el backoffice (F10-SEC2-18)", async () => {
+    const { service, tx, planLimits } = buildService();
+    const suspendido = {
+      id: "user-2",
+      email: "x@example.com",
+      firstName: "Bruno",
+      lastName: "Díaz",
+      secondLastName: null,
+      status: "suspended",
+      locale: "es",
+      roles: [],
+    };
+    tx.user.findFirst.mockResolvedValue(suspendido);
+    tx.user.update.mockResolvedValue({ ...suspendido, status: "active" });
+
+    await service.reactivate(ACTOR, "user-2", {});
+    expect(planLimits.assertRoomFor).toHaveBeenCalledWith(tx, ACTOR.tenantId, "users");
+
+    (planLimits.assertRoomFor as jest.Mock).mockClear();
+    await service.reactivate(ACTOR, "user-2", {}, { omitPlanLimit: true });
+    expect(planLimits.assertRoomFor).not.toHaveBeenCalled();
   });
 });
 

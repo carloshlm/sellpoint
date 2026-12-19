@@ -12,6 +12,7 @@ import { PermEpochService } from "../../infrastructure/redis/perm-epoch.service"
 import { AuditService } from "../audit/audit.service";
 import type { RequestMeta } from "../auth/auth.service";
 import type { AuthUser } from "../auth/types/auth-user";
+import { PlanLimitService } from "../billing/plan-limit.service";
 import { assertNoRoleAssignmentEscalation } from "../roles/role-assignment-guard";
 import { assertTenantRetainsAdmin } from "../roles/tenant-admin-guard";
 import type { CreateUserDto } from "./dto/create-user.dto";
@@ -67,6 +68,15 @@ export interface UserDetail {
  * `RolesService` (que impide ACUÑAR un permiso no poseído), por otra
  * puerta: acá nada impedía TOMAR un rol EXISTENTE que ya lo tiene.
  */
+/**
+ * F10-SEC2-18 — el backoffice reactiva usuarios de un negocio sin pasar por el
+ * límite del plan (como antes): soporte puede devolverle el acceso a alguien
+ * aunque el negocio esté lleno. Todo lo que hace el propio negocio lo respeta.
+ */
+export interface PlanLimitOptions {
+  omitPlanLimit?: boolean;
+}
+
 @Injectable()
 export class UsersAdminService {
   constructor(
@@ -75,10 +85,20 @@ export class UsersAdminService {
     private readonly permEpochService: PermEpochService,
     @Inject(CLOCK) private readonly clock: ClockPort,
     private readonly userInvitationService: UserInvitationService,
+    private readonly planLimits: PlanLimitService,
   ) {}
 
-  async create(actor: AuthUser, input: CreateUserDto, meta: RequestMeta): Promise<UserDetail> {
+  async create(
+    actor: AuthUser,
+    input: CreateUserDto,
+    meta: RequestMeta,
+    opciones: PlanLimitOptions = {},
+  ): Promise<UserDetail> {
     const detail = await this.prisma.withTenantContext(actor.tenantId, async (tx) => {
+      // F10-SEC2-18: el lugar se cuenta aquí, con candado, no solo en el guard.
+      if (!opciones.omitPlanLimit) {
+        await this.planLimits.assertRoomFor(tx, actor.tenantId, "users");
+      }
       const roles = await this.resolveRoles(tx, actor.tenantId, input.roleIds);
       // W1b (verify #274 pasada 2): un user nuevo arranca sin roles -> TODO
       // roleIds pedido es "delta agregado".
@@ -411,7 +431,12 @@ export class UsersAdminService {
     return detail;
   }
 
-  async reactivate(actor: AuthUser, userId: string, meta: RequestMeta): Promise<UserDetail> {
+  async reactivate(
+    actor: AuthUser,
+    userId: string,
+    meta: RequestMeta,
+    opciones: PlanLimitOptions = {},
+  ): Promise<UserDetail> {
     return this.prisma.withTenantContext(actor.tenantId, async (tx) => {
       const user = await tx.user.findFirst({
         where: { id: userId, tenantId: actor.tenantId },
@@ -424,6 +449,10 @@ export class UsersAdminService {
 
       if (user.status !== "suspended") {
         throw new ConflictException({ message: "users.not_suspended" });
+      }
+      // F10-SEC2-18: un suspendido no ocupa lugar; al volver, sí.
+      if (!opciones.omitPlanLimit) {
+        await this.planLimits.assertRoomFor(tx, actor.tenantId, "users");
       }
 
       const updated = await tx.user.update({ where: { id: userId }, data: { status: "active" } });
