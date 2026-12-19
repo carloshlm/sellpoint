@@ -176,8 +176,10 @@ es lo más rápido: escaneas, escribes el precio y sigues con el siguiente.
 ![Carga rápida, con un producto nuevo y uno que ya existe](screen:products-quick)
 
 Los códigos nuevos se crean como productos; a los que ya tienes **solo se les
-cambia el precio de venta**. Caben hasta 100 líneas por vez, y puedes volver
-cuando quieras a seguir con los demás. Un código con letras, o con un número
+cambia el precio de venta**. Caben hasta 100 líneas por vez. La lista que
+llevas se guarda en esa computadora, así que puedes salir de la pantalla o
+recargarla y seguir después; al cerrar sesión se borra, para que quien use la
+computadora después no la vea. Un código con letras, o con un número
 equivocado, no agrega línea: la pantalla te dice qué tiene.
 
 Cuando das de alta un producto cuyo código de barras todavía no está en el

@@ -1,6 +1,7 @@
 import { QUICK_ADD_MAX_LINES } from "@sellpoint/shared";
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
+import { useAuthStore } from "./auth.store";
 
 /** En qué estado está una línea del borrador. */
 export type QuickLineStatus =
@@ -190,3 +191,24 @@ export const useQuickCatalogStore = create<QuickCatalogState>()(
     },
   ),
 );
+
+/**
+ * F10-SEC2-24 (2026-12-19): al cerrar sesión, la computadora no guarda ningún
+ * borrador. El sello de dueño descartaba el borrador al entrar con OTRA cuenta,
+ * pero mientras tanto seguía en `localStorage`, legible para quien usara la
+ * computadora después. Misma regla que el carrito (`cart.store.ts`): se vacía
+ * al DEJAR una identidad —logout, sesión muerta o entrar con otra cuenta
+ * encima—, no al renovar el token ni al cambiar el idioma.
+ */
+let identidadDelBorrador = useAuthStore.getState().user?.id ?? null;
+useAuthStore.subscribe((state) => {
+  const actual = state.user?.id ?? null;
+  if (actual === identidadDelBorrador) {
+    return;
+  }
+  const dejaUnaIdentidad = identidadDelBorrador !== null;
+  identidadDelBorrador = actual;
+  if (dejaUnaIdentidad) {
+    useQuickCatalogStore.setState({ owner: null, lines: [] });
+  }
+});
