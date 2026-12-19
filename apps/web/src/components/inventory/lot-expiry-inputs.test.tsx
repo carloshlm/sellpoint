@@ -55,8 +55,19 @@ vi.mock("@/lib/inventory/kardex-api", () => ({
 const mocked = vi.mocked(inventoryApi);
 const mockedKardex = vi.mocked(kardexApi);
 
-/** Hoy con el corte UTC de la caducidad, calculado aparte del código que se prueba. */
-const hoyUtc = () => new Date().toISOString().slice(0, 10);
+/**
+ * Hoy en el día del NEGOCIO, calculado aparte del código que se prueba. La
+ * zona es la del tenant de prueba (`tenant-fixture`, CDMX): de 18:00 a 24:00
+ * de CDMX el día de UTC ya es mañana, y la caducidad se corta con el día del
+ * negocio (2026-12-18).
+ */
+const hoyDelNegocio = () =>
+  new Intl.DateTimeFormat("en-CA", {
+    timeZone: "America/Mexico_City",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(new Date());
 
 const detalleConLote = (overrides: Partial<DocumentDetail> = {}): DocumentDetail => ({
   id: "doc-1",
@@ -185,7 +196,7 @@ describe("la caducidad de una entrada", () => {
   it("el calendario de una entrada de mercancía va de hoy a 2099", async () => {
     const caducidad = await renderDocumento(detalleConLote());
 
-    expect(caducidad).toHaveAttribute("min", hoyUtc());
+    expect(caducidad).toHaveAttribute("min", hoyDelNegocio());
     expect(caducidad).toHaveAttribute("max", "2099-12-31");
   });
 
@@ -199,6 +210,9 @@ describe("la caducidad de una entrada", () => {
 
 describe("la caducidad de una compra o una recepción", () => {
   it("el calendario va de hoy a 2099", () => {
+    // Con sesión: el «hoy» sale de la zona del negocio. Sin ella, el calendario
+    // cae a la zona de la computadora y la prueba dependería de dónde corre.
+    useAuthStore.getState().setAuth("jwt-demo", buildAuthUser());
     conProveedores(
       <table>
         <tbody>
@@ -220,7 +234,7 @@ describe("la caducidad de una compra o una recepción", () => {
     );
 
     const caducidad = screen.getByLabelText("Caducidad");
-    expect(caducidad).toHaveAttribute("min", hoyUtc());
+    expect(caducidad).toHaveAttribute("min", hoyDelNegocio());
     expect(caducidad).toHaveAttribute("max", "2099-12-31");
   });
 });

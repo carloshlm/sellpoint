@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import type { INestApplication } from "@nestjs/common";
 import { Test, type TestingModule } from "@nestjs/testing";
+import { localCalendarDate } from "@sellpoint/shared";
 import request from "supertest";
 import type { App } from "supertest/types";
 import { AppModule } from "../../src/app.module";
@@ -347,9 +348,15 @@ describe("Líneas del borrador (F3-DOC-04)", () => {
      * El día se corre hasta pasar del 12 para que `DD/MM` no se pueda leer
      * como `MM/DD`: así la prueba sigue fijando que manda el día primero.
      */
+    /**
+     * Hoy en el día del NEGOCIO (CDMX), a medianoche UTC: el corte de la
+     * caducidad (2026-12-18). De 18:00 a 24:00 de CDMX el día de UTC ya es
+     * mañana, y un «ayer» de UTC todavía sería hoy para el negocio.
+     */
+    const hoyDelNegocio = () =>
+      new Date(`${localCalendarDate("America/Mexico_City", new Date())}T00:00:00.000Z`);
     const porVenir = (() => {
-      const d = new Date();
-      d.setUTCHours(0, 0, 0, 0);
+      const d = hoyDelNegocio();
       d.setUTCDate(d.getUTCDate() + 45);
       while (d.getUTCDate() <= 12) {
         d.setUTCDate(d.getUTCDate() + 1);
@@ -359,8 +366,7 @@ describe("Líneas del borrador (F3-DOC-04)", () => {
       return { iso, dmy: `${diaDelMes}/${mes}/${anio}` };
     })();
     const ayer = (() => {
-      const d = new Date();
-      d.setUTCHours(0, 0, 0, 0);
+      const d = hoyDelNegocio();
       d.setUTCDate(d.getUTCDate() - 1);
       return d.toISOString().slice(0, 10);
     })();

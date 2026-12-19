@@ -1,4 +1,5 @@
 import { ConfigService } from "@nestjs/config";
+import { localCalendarDate } from "@sellpoint/shared";
 import ExcelJS from "exceljs";
 import type { Env } from "../../config/env.schema";
 import { PrismaService } from "../../infrastructure/prisma/prisma.service";
@@ -51,10 +52,13 @@ describe("LotsService.listExpiring — cuánto vale lo que vence (F10-KPI-09)", 
     locale: "es",
   });
 
-  /** Una fecha a N días de hoy, como la guarda la columna DATE. */
+  /**
+   * Una fecha a N días de hoy, como la guarda la columna DATE. «Hoy» es el
+   * día del NEGOCIO (CDMX, la zona por omisión del tenant), no el de UTC: con
+   * ese día cuenta `daysLeft` (2026-12-18).
+   */
   function enDias(dias: number): Date {
-    const d = new Date();
-    d.setUTCHours(0, 0, 0, 0);
+    const d = new Date(`${localCalendarDate("America/Mexico_City", new Date())}T00:00:00.000Z`);
     d.setUTCDate(d.getUTCDate() + dias);
     return d;
   }

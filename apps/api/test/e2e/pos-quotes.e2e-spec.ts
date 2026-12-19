@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import type { INestApplication } from "@nestjs/common";
 import { Test, type TestingModule } from "@nestjs/testing";
+import { localCalendarDate } from "@sellpoint/shared";
 import sharp from "sharp";
 import request from "supertest";
 import type { App } from "supertest/types";
@@ -233,7 +234,12 @@ describe("Cotización (F4-QUOTE)", () => {
      */
     it("un producto cuyo único stock está VENCIDO no se puede cotizar", async () => {
       const e = await escenario(0);
-      const ayer = new Date();
+      // Ayer en el día del NEGOCIO (CDMX), no en el de UTC: la caducidad se
+      // corta con ese día (2026-12-18), y de 18:00 a 24:00 de CDMX el «ayer»
+      // de UTC todavía es hoy para el negocio: el lote seguiría vigente.
+      const ayer = new Date(
+        `${localCalendarDate("America/Mexico_City", new Date())}T00:00:00.000Z`,
+      );
       ayer.setUTCDate(ayer.getUTCDate() - 1);
 
       await prisma.withTenantContext(e.tenantId, async (tx) => {
