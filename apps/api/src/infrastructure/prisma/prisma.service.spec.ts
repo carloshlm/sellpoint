@@ -230,13 +230,13 @@ describe("PrismaService — topes de la sesión (F10-SEC2-16)", () => {
   });
 
   it("cada conexión trae los tres topes", async () => {
-    const [{ consulta, candado, inactiva }] = await prisma.$queryRaw<
+    const [fila] = await prisma.$queryRaw<
       { consulta: string; candado: string; inactiva: string }[]
     >`SELECT current_setting('statement_timeout') AS consulta,
              current_setting('lock_timeout') AS candado,
              current_setting('idle_in_transaction_session_timeout') AS inactiva`;
 
-    expect({ consulta, candado, inactiva }).toEqual({
+    expect(fila).toEqual({
       consulta: "15s",
       candado: "5s",
       inactiva: "15s",
