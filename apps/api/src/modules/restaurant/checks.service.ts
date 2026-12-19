@@ -11,6 +11,7 @@ import {
   type ModuleKey,
   RESTAURANT_CHECKS_MAX,
   type RestaurantOrderDetail,
+  SALE_LINES_MAX,
 } from "@sellpoint/shared";
 import { Prisma } from "../../generated/prisma/client";
 import { PrismaService } from "../../infrastructure/prisma/prisma.service";
@@ -125,6 +126,15 @@ export class ChecksService {
         throw new UnprocessableEntityException({
           message: "restaurant.too_many_checks",
           args: { max: RESTAURANT_CHECKS_MAX },
+        });
+      }
+      // F10-SEC2: cada cuenta es una cotización que cobra la caja, y la venta
+      // acepta hasta 500 renglones. Una mesa que pasa de ahí se divide en más
+      // cuentas; sin esto, la cuenta nacería y la caja nunca podría cobrarla.
+      if (grupos.some((g) => g.lines.length > SALE_LINES_MAX)) {
+        throw new UnprocessableEntityException({
+          message: "restaurant.check_too_many_lines",
+          args: { max: SALE_LINES_MAX },
         });
       }
 

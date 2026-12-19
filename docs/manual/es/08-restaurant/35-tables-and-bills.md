@@ -223,6 +223,9 @@ y elige cómo se cobra:
   el aviso dice cuántos faltan. Una cuenta a la que no le tocó ningún renglón
   no se pide.
 
+Cada cuenta lleva hasta 500 renglones. Si la mesa pidió más, divídela en varias
+con **Armar las cuentas**.
+
 ![Una cuenta por persona, con lo compartido sumado a una](screen:restaurant-split)
 
 Presiona **Pedir la cuenta**. Cada cuenta sale como una cotización con su

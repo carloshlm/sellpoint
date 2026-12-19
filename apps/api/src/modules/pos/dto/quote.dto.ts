@@ -1,4 +1,4 @@
-import { conceptLineSchema, hasValidQuantityScale } from "@sellpoint/shared";
+import { conceptLineSchema, hasValidQuantityScale, SALE_LINES_MAX } from "@sellpoint/shared";
 import { z } from "zod";
 
 /**
@@ -51,7 +51,10 @@ export const createQuoteSchema = z
      * que el almacén hay que resolverlo por otro lado.
      */
     warehouseId: z.string().uuid().optional(),
-    lines: z.array(quoteLineSchema).min(1, { message: "pos.quote_needs_lines" }),
+    lines: z
+      .array(quoteLineSchema)
+      .min(1, { message: "pos.quote_needs_lines" })
+      .max(SALE_LINES_MAX),
     note: z.string().trim().max(500).optional(),
     /**
      * F10-CHANNEL-05 — el canal de la cuenta («En mesa»). La venta lo hereda

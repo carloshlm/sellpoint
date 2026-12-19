@@ -11,6 +11,7 @@ import type { UserScope } from "../../infrastructure/warehouse-scope/request-war
 import type { AuthUser } from "../auth/types/auth-user";
 import { EntitlementsService } from "../billing/entitlements.service";
 import type { QuoteLineDto } from "../pos/dto/quote.dto";
+import { assertLineAmountNotZero } from "../pos/line-amount";
 import { QuotesService } from "../pos/quotes.service";
 import { assertServiceWholeUnits } from "../pos/service-quantity";
 import { allowNegativeStock } from "../pos/stock-policy";
@@ -96,16 +97,14 @@ export class OrderLinesService {
           quantity: (dto.lines[i] as RestaurantOrderLineInput).quantity,
         })),
       );
-      // Un servicio se pide en enteros, con la regla y el mensaje de la caja
-      // (Carlos, 2026-12-19).
+      // Un servicio se pide en enteros, y ningún renglón con precio redondea
+      // a $0: las reglas y los mensajes de la caja (Carlos, 2026-12-19).
       for (const [i, r] of resueltas.entries()) {
+        const cantidad = (dto.lines[i] as RestaurantOrderLineInput).quantity;
         if (r.serviceId !== null) {
-          assertServiceWholeUnits(
-            r.description,
-            (dto.lines[i] as RestaurantOrderLineInput).quantity,
-            i,
-          );
+          assertServiceWholeUnits(r.description, cantidad, i);
         }
+        assertLineAmountNotZero(r.description, r.unitPrice, cantidad, i);
       }
       if (!allowNegative) {
         await assertAlcanza(
@@ -181,6 +180,9 @@ export class OrderLinesService {
       // cambia la nota o la persona.
       if (dto.quantity !== undefined && renglon.serviceId !== null) {
         assertServiceWholeUnits(renglon.description, dto.quantity);
+      }
+      if (dto.quantity !== undefined) {
+        assertLineAmountNotZero(renglon.description, renglon.unitPrice, dto.quantity);
       }
       const cantidad = dto.quantity === undefined ? undefined : new Prisma.Decimal(dto.quantity);
       const sube = cantidad?.greaterThan(renglon.quantity) === true;
@@ -262,6 +264,7 @@ async function renglonEditable(tx: Tx, tenantId: string, orderId: string, lineId
       serviceId: true,
       description: true,
       quantity: true,
+      unitPrice: true,
       voidedAt: true,
       presentation: { select: { factor: true, name: true, allowFractionalInput: true } },
       check: { select: { canceledAt: true, quote: { select: { status: true } } } },

@@ -1,4 +1,4 @@
-import { medicalOrderKindSchema } from "@sellpoint/shared";
+import { medicalOrderKindSchema, SALE_LINES_MAX } from "@sellpoint/shared";
 import { z } from "zod";
 
 /**
@@ -31,7 +31,9 @@ export const createOrderSchema = z
     diagnosis: texto(500).optional(),
     lines: z
       .array(z.union([lineaReceta, lineaLaboratorio, lineaDiagnostico]))
-      .min(1, { message: "medical_clinic.order_needs_lines" }),
+      .min(1, { message: "medical_clinic.order_needs_lines" })
+      // F10-SEC2: su cotización la cobra la caja, que acepta hasta 500.
+      .max(SALE_LINES_MAX),
   })
   .strict()
   .refine(

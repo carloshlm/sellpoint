@@ -36,6 +36,7 @@ import { type ChargeAsIsLine, sameLinesAsQuote } from "./charge-as-is";
 import { dailyTicketCode } from "./daily-code";
 import type { CreateSaleDto, SaleLineDto } from "./dto/create-sale.dto";
 import type { CancelSaleDto, ListSalesQuery } from "./dto/list-sales.dto";
+import { assertLineAmountNotZero } from "./line-amount";
 import { channelBriefOf, channelsById, toSaleChannelBrief } from "./sale-channels.service";
 import { hooksReadItems, runSaleHooks, SaleHooksRegistry } from "./sale-hooks";
 import { assertHasSalePrice, notSellable } from "./sale-price";
@@ -1331,6 +1332,13 @@ export class SalesService {
             args: { lineIndex: i },
           });
         }
+        assertLineAmountNotZero(
+          cotizada.description,
+          cotizada.unitPrice,
+          line.quantity,
+          i,
+          cotizada.quantity,
+        );
         resueltos.push({
           kind: "concept",
           unitPrice: cotizada.unitPrice,
@@ -1361,13 +1369,17 @@ export class SalesService {
           });
         }
         const origen = origenDe(line, i);
-        assertServiceWholeUnits(
-          servicio.name,
-          line.quantity,
-          i,
+        const servicioCotizado =
           line.quoteLineId === undefined
             ? undefined
-            : lineasCotizadas.get(line.quoteLineId)?.quantity,
+            : lineasCotizadas.get(line.quoteLineId)?.quantity;
+        assertServiceWholeUnits(servicio.name, line.quantity, i, servicioCotizado);
+        assertLineAmountNotZero(
+          servicio.name,
+          servicio.price ?? new Prisma.Decimal(0),
+          line.quantity,
+          i,
+          servicioCotizado,
         );
         resueltos.push({
           kind: "service",
@@ -1440,6 +1452,17 @@ export class SalesService {
           args: { presentationName: presentacion.name, lineIndex: i },
         });
       }
+      // F10-SEC2: con precio, el renglón no puede redondear a $0 (ver
+      // `line-amount.ts`); lo cotizado con esa misma cantidad pasa.
+      assertLineAmountNotZero(
+        producto.name,
+        presentacion.price,
+        line.quantity,
+        i,
+        line.quoteLineId === undefined
+          ? undefined
+          : lineasCotizadas.get(line.quoteLineId)?.quantity,
+      );
 
       resueltos.push({
         kind: "product",

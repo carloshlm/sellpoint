@@ -72,7 +72,8 @@ abajo).
   cantidad son bolsas. Tampoco en una **Bolsa 1 Kg** que diste de alta aparte:
   aunque vale un kilo, es un empaque, y si la escaneas y escribes **2**, vendes
   2 bolsas. En lo que se vende por pieza, y en los servicios, solo van números
-  enteros.
+  enteros. Una cantidad tan pequeña que su importe da $0.00, como una décima de
+  gramo de queso, no se cobra: el aviso te pide una cantidad mayor.
 - **Vaciar el carrito.** **Vaciar carrito** quita todos los productos de una
   vez. Te pide confirmarlo antes de quitarlos.
 

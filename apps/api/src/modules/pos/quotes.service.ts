@@ -22,6 +22,7 @@ import type {
   ListQuotesQuery,
   QuoteLineDto,
 } from "./dto/quote.dto";
+import { assertLineAmountNotZero } from "./line-amount";
 import {
   conDisponibilidad,
   type LookupConceptItem,
@@ -651,10 +652,13 @@ export class QuotesService {
     // enteros, como la venta. Los módulos que cotizan por dentro siguen sus
     // propias reglas de cantidad: el restaurante revisa los servicios al pedir
     // (order-lines.service.ts) y el consultorio, las suyas.
+    // F10-SEC2: y ningún renglón con precio redondea a $0 (`line-amount.ts`).
     for (const [i, linea] of resueltas.entries()) {
+      const cantidad = (lines[i] as QuoteLineDto).quantity;
       if (linea.kind === "service") {
-        assertServiceWholeUnits(linea.description, (lines[i] as QuoteLineDto).quantity, i);
+        assertServiceWholeUnits(linea.description, cantidad, i);
       }
+      assertLineAmountNotZero(linea.description, linea.unitPrice, cantidad, i);
     }
     return resueltas;
   }

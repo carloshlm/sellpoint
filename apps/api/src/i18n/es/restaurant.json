@@ -30,6 +30,7 @@
   "order_has_charges": "Ya se cobró parte de la mesa: cancela las cuentas por cobrar una por una.",
   "no_pending_lines": "No hay nada pendiente de cobrar en esta cuenta.",
   "too_many_checks": "La cuenta se divide en {max} cuentas como mucho.",
+  "check_too_many_lines": "Una cuenta lleva {max} renglones como mucho: divídela en más cuentas.",
   "check_not_found": "Esa cuenta por cobrar no está en esta cuenta.",
   "check_already_charged": "Esa cuenta ya se cobró: para corregirla usa «Anular cobro».",
   "check_not_charged": "Esa cuenta no está cobrada: no hay cobro que anular.",

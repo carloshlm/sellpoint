@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import {
   entitlementsDePruebas,
   impuestoPorOmision,
@@ -340,6 +341,46 @@ describe("ChecksService: pedir la cuenta (F9-RESTO-14)", () => {
     );
     const detalle = await dividir(salon, cuenta.id, { mode: "by_seat" });
     expect(detalle.checks.map((c) => c.folio)).toEqual(["COT-000001", "COT-000002"]);
+  });
+
+  it("una cuenta de más de 500 renglones → 422 restaurant.check_too_many_lines; en dos cuentas, sí", async () => {
+    // La caja cobra cada cuenta como una venta, y la venta acepta hasta 500
+    // renglones (F10-SEC2, 2026-12-19). Una ronda lleva 50 como mucho, así que
+    // la mesa larga se arma copiando un renglón pedido.
+    const salon = await negocioConSalon(prisma);
+    const agua = await producto(prisma, salon, { name: "Agua", price: 35, stock: 1000 });
+    const cuenta = await abrir(salon, salon.mesas[0]);
+    await pedir(salon, cuenta.id, { lines: [{ productId: agua.productId, quantity: 1 }] });
+    await prisma.withTenantContext(salon.tenantId, async (tx) => {
+      const modelo = await tx.restaurantOrderLine.findFirstOrThrow({
+        where: { orderId: cuenta.id },
+      });
+      await tx.restaurantOrderLine.createMany({
+        data: Array.from({ length: 500 }, (_, k) => ({
+          ...modelo,
+          id: randomUUID(),
+          lineNo: modelo.lineNo + k + 1,
+        })),
+      });
+    });
+
+    const error = await rechazo(dividir(salon, cuenta.id, { mode: "single" }));
+    expect(error.status).toBe(422);
+    expect(error.response).toMatchObject({
+      message: "restaurant.check_too_many_lines",
+      args: { max: 500 },
+    });
+    expect(await cotizacionesDe(salon)).toHaveLength(0);
+
+    // Repartida en dos cuentas de 251 y 250, se cobra.
+    const ids = (await renglonesDe(salon, cuenta.id)).map((r) => r.id);
+    expect(ids).toHaveLength(501);
+    await dividir(salon, cuenta.id, {
+      mode: "custom",
+      checks: [{ lineIds: ids.slice(0, 251) }, { lineIds: ids.slice(251) }],
+    });
+    const creadas = await cotizacionesDe(salon);
+    expect(creadas.map((c) => c.lines.length)).toEqual([251, 250]);
   });
 
   it("sin renglones pendientes → 422 restaurant.no_pending_lines", async () => {

@@ -19,6 +19,20 @@ export const POS_LINE_KINDS = ["product", "service", "concept"] as const;
 export type PosLineKind = (typeof POS_LINE_KINDS)[number];
 export const posLineKindSchema = z.enum(POS_LINE_KINDS);
 
+/**
+ * F10-SEC2 (2026-12-19, Carlos) — cuántos renglones lleva como máximo una
+ * venta y cualquier cotización que la caja pueda cobrar: la de la caja, la de
+ * una orden del consultorio y cada cuenta del restaurante.
+ *
+ * Es el mismo tope que ya tienen las compras, las órdenes de compra, las
+ * recepciones y los documentos de inventario. Una cotización grande de
+ * ferretería para una obra llega a un par de cientos de renglones; más de 500
+ * solo los arma una petición propia, y cada renglón es trabajo del servidor
+ * dentro de la transacción del cobro. Va igual en la cotización que en la
+ * venta: si la cotización aceptara más, no se podría cobrar.
+ */
+export const SALE_LINES_MAX = 500;
+
 /** Lo que define a un concepto al cotizarlo: el texto del papel y su precio. */
 export const conceptLineSchema = z.object({
   description: z.string().trim().min(1).max(200),

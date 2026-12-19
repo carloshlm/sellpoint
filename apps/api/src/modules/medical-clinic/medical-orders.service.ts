@@ -12,6 +12,7 @@ import { AuditService } from "../audit/audit.service";
 import type { RequestMeta } from "../auth/auth.service";
 import type { AuthUser } from "../auth/types/auth-user";
 import { nextFolio } from "../inventory/folio";
+import { assertLineAmountNotZero } from "../pos/line-amount";
 import { QuotesService } from "../pos/quotes.service";
 import { contextoFiscal, grupoDe, taxRatesJson } from "../pos/tax-resolver";
 import { armarTotales, type LineaTotalizada } from "../pos/totals";
@@ -165,6 +166,11 @@ export class MedicalOrdersService {
           lineas.map((l) => l.taxGroupId),
         );
         const grupos = lineas.map((l) => grupoDe(fiscal, l.taxGroupId));
+        // F10-SEC2: la caja cobra esta cotización tal cual, así que un
+        // renglón con precio no puede nacer en $0 (`line-amount.ts`).
+        for (const [i, l] of lineas.entries()) {
+          assertLineAmountNotZero(l.description, l.unitPrice, l.quantity, i);
+        }
         const totales = armarTotales(
           lineas.map((l, i) => ({
             unitPrice: l.unitPrice,

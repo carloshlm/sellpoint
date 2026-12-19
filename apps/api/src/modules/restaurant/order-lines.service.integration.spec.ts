@@ -630,4 +630,67 @@ describe("OrderLinesService: pedir una ronda (F9-RESTO-10)", () => {
       expect(corregido.seats[0]?.lines[0]).toMatchObject({ quantity: "0.5", note: "Sin hielo" });
     });
   });
+
+  describe("ningún renglón con precio redondea a $0 (como la caja)", () => {
+    const corregir = (en: Salon, orderId: string, lineId: string, cambios: unknown) =>
+      lines.update(en.duena, TODAS, orderId, lineId, updateOrderLineSchema.parse(cambios));
+
+    // 0.0001 kg de un queso de $40/kg = $0.004, que se redondea a $0.00.
+    const conQuesoBarato = async () => {
+      const otro = await negocioConSalon(prisma);
+      const queso = await producto(prisma, otro, {
+        name: "Queso",
+        price: 40,
+        baseUnit: "kg",
+        stock: 10,
+      });
+      const cuenta = await orders.open(otro.duena, TODAS, { tableId: otro.mesas[0], guests: 2 });
+      return { otro, queso, cuenta };
+    };
+
+    it("una ronda con 0.0001 kg de un queso de $40 → 422 pos.line_amount_rounds_to_zero y no se guarda nada", async () => {
+      const { otro, queso, cuenta } = await conQuesoBarato();
+
+      await expect(
+        pedir(cuenta.id, { lines: [{ productId: queso.productId, quantity: 0.0001 }] }, otro),
+      ).rejects.toMatchObject({
+        status: 422,
+        response: { message: "pos.line_amount_rounds_to_zero", args: { lineIndex: 0 } },
+      });
+      const guardados = await prisma.withTenantContext(otro.tenantId, (tx) =>
+        tx.restaurantOrderLine.count({ where: { orderId: cuenta.id } }),
+      );
+      expect(guardados).toBe(0);
+
+      // 0.0125 kg = $0.50: un importe de verdad, aunque sea chico.
+      const detalle = await pedir(
+        cuenta.id,
+        { lines: [{ productId: queso.productId, quantity: 0.0125 }] },
+        otro,
+      );
+      expect(detalle.seats[0]?.lines[0]?.quantity).toBe("0.0125");
+    });
+
+    it("corregir la cantidad a 0.0001 kg → 422; cambiar solo la nota de un renglón así no", async () => {
+      const { otro, queso, cuenta } = await conQuesoBarato();
+      const detalle = await pedir(
+        cuenta.id,
+        { lines: [{ productId: queso.productId, quantity: 0.5 }] },
+        otro,
+      );
+      const renglon = detalle.seats[0]?.lines[0]?.id as string;
+
+      await expect(corregir(otro, cuenta.id, renglon, { quantity: 0.0001 })).rejects.toMatchObject({
+        status: 422,
+        response: { message: "pos.line_amount_rounds_to_zero" },
+      });
+
+      // Como un renglón pedido antes de esta regla: conserva su cantidad.
+      await prisma.withTenantContext(otro.tenantId, (tx) =>
+        tx.restaurantOrderLine.update({ where: { id: renglon }, data: { quantity: 0.0001 } }),
+      );
+      const corregido = await corregir(otro, cuenta.id, renglon, { note: "Rebanado" });
+      expect(corregido.seats[0]?.lines[0]).toMatchObject({ quantity: "0.0001", note: "Rebanado" });
+    });
+  });
 });

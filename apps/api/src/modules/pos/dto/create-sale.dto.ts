@@ -4,6 +4,7 @@ import {
   isDiscountCode,
   MONEY_MAX,
   PAYMENT_METHODS,
+  SALE_LINES_MAX,
   saleChannelRefSchema,
 } from "@sellpoint/shared";
 import { z } from "zod";
@@ -145,7 +146,8 @@ export const createSaleSchema = z
      * negocio la registre y que no pase de la cuenta lo decide el servicio.
      */
     tip: tipSchema.optional(),
-    lines: z.array(saleLineSchema).min(1, { message: "pos.sale_needs_lines" }),
+    // F10-SEC2: hasta 500 renglones, como la cotización que se cobra con ella.
+    lines: z.array(saleLineSchema).min(1, { message: "pos.sale_needs_lines" }).max(SALE_LINES_MAX),
     /** La cotización que se cargó, si el carrito vino de una (F4-QUOTE-02). */
     quoteId: z.string().uuid().optional(),
     /**

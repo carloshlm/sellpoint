@@ -30,6 +30,7 @@
   "order_has_charges": "Part of the table has already been paid: cancel the unpaid bills one by one.",
   "no_pending_lines": "There's nothing left to bill on this tab.",
   "too_many_checks": "A tab can be split into {max} bills at most.",
+  "check_too_many_lines": "A bill can hold {max} items at most: split it into more bills.",
   "check_not_found": "That bill isn't on this tab.",
   "check_already_charged": "That bill has already been paid: to fix it, use “Void payment”.",
   "check_not_charged": "That bill hasn't been paid: there's no payment to void.",
