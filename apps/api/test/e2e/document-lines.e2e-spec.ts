@@ -7,6 +7,7 @@ import type { App } from "supertest/types";
 import { AppModule } from "../../src/app.module";
 import { MAILER } from "../../src/modules/mail/mailer.port";
 import { NoopMailer } from "../../src/modules/mail/noop.mailer";
+import { bearer, crearProducto, registerTenant } from "./support/billing-scenario";
 import { extractTokenFromLink } from "./support/extract-token-from-link";
 import { startTestApp } from "./support/start-test-app";
 
@@ -809,6 +810,104 @@ describe("Líneas del borrador (F3-DOC-04)", () => {
         expect(body.rows[0]?.errors[0]?.code).toBe("inventory.insufficient_stock");
         expect(Number(body.rows[0]?.available)).toBe(0);
       });
+    });
+  });
+  describe("productos de otro negocio (F10-SEC2-23)", () => {
+    let ajeno: { productId: string; presentationId: string };
+
+    beforeAll(async () => {
+      const otro = await registerTenant(app, "lineas-ajeno");
+      const producto = await crearProducto(app, otro.token);
+      const detalle = await request(app.getHttpServer())
+        .get(`/products/${producto.id}`)
+        .set("Authorization", bearer(otro.token))
+        .expect(200);
+      ajeno = {
+        productId: producto.id,
+        presentationId:
+          (detalle.body as { presentations: { id: string }[] }).presentations[0]?.id ?? "",
+      };
+    });
+
+    const lineasDe = async (id: string) => {
+      const detalle = await request(app.getHttpServer())
+        .get(`/inventory/documents/${id}`)
+        .set(auth())
+        .expect(200);
+      return (detalle.body as { lines: { productId: string; presentationId: string | null }[] })
+        .lines;
+    };
+
+    it("agregar un producto de otro negocio da 404 y no guarda la línea", async () => {
+      const id = await nuevoBorrador();
+
+      const res = await agregar(id, { productId: ajeno.productId, quantity: 1 }).expect(404);
+
+      expect(res.body).toMatchObject({ code: "inventory.product_not_found" });
+      expect(await lineasDe(id)).toHaveLength(0);
+    });
+
+    it("una presentación de otro producto se rechaza con 422", async () => {
+      const id = await nuevoBorrador();
+
+      const res = await agregar(id, {
+        productId,
+        presentationId: ajeno.presentationId,
+        quantity: 1,
+      }).expect(422);
+
+      expect(res.body).toMatchObject({ code: "inventory.presentation_invalid" });
+      expect(await lineasDe(id)).toHaveLength(0);
+    });
+
+    it("el reemplazo masivo con un producto ajeno da 404 y deja el borrador como estaba", async () => {
+      const id = await nuevoBorrador();
+      await agregar(id, { productId, quantity: 2 }).expect(201);
+
+      const res = await request(app.getHttpServer())
+        .put(`/inventory/documents/${id}/lines`)
+        .set(auth())
+        .send({
+          lines: [
+            { productId: otherProductId, quantity: 1 },
+            { productId: ajeno.productId, quantity: 1 },
+          ],
+        })
+        .expect(404);
+
+      expect(res.body).toMatchObject({ code: "inventory.product_not_found" });
+      const lineas = await lineasDe(id);
+      expect(lineas).toHaveLength(1);
+      expect(lineas[0]?.productId).toBe(productId);
+    });
+
+    it("editar una línea con la presentación de otro negocio da 422 y no la cambia", async () => {
+      const id = await nuevoBorrador();
+      const linea = await agregar(id, { productId, presentationId, quantity: 1 }).expect(201);
+      const lineId = (linea.body as { id: string }).id;
+
+      const res = await request(app.getHttpServer())
+        .patch(`/inventory/documents/${id}/lines/${lineId}`)
+        .set(auth())
+        .send({ presentationId: ajeno.presentationId })
+        .expect(422);
+
+      expect(res.body).toMatchObject({ code: "inventory.presentation_invalid" });
+      expect((await lineasDe(id))[0]?.presentationId).toBe(presentationId);
+    });
+
+    it("con productos y presentaciones propios todo sigue igual", async () => {
+      const id = await nuevoBorrador();
+      await agregar(id, { productId, presentationId, quantity: 1 }).expect(201);
+      await request(app.getHttpServer())
+        .put(`/inventory/documents/${id}/lines`)
+        .set(auth())
+        .send({
+          lines: [{ productId, presentationId, quantity: 3 }, { productId: otherProductId }],
+        })
+        .expect(200);
+
+      expect(await lineasDe(id)).toHaveLength(2);
     });
   });
 });

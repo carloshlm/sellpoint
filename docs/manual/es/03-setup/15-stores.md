@@ -51,7 +51,10 @@ Para corregir los datos de una sucursal, presiona **Editar** en su renglón.
   mueve la mercancía a otra sucursal (capítulo 24) o recibe los traspasos antes.
   Si cambias de opinión, **Reactivar** la vuelve a abrir.
 - **Eliminar** la borra para siempre, y solo se puede con una sucursal que
-  **nunca operó**. Si ya tiene movimientos, desactívala.
+  **nunca operó**. Si ya tiene movimientos, desactívala. Tampoco se puede si
+  es la **única sucursal** asignada a alguien de tu equipo, porque sin ella
+  podría ver todas: asígnale otra en su **Alcance por sucursal** antes
+  (capítulo 32).
 
 > Si tienes muchas sucursales que dar de alta, puedes cargarlas todas de una vez
 > con **Importar sucursales**. Cómo se hace está en el capítulo 20, «Importar y

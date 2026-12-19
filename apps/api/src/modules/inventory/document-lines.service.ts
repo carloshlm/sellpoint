@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException } from "@nestjs/common";
+import { Injectable, NotFoundException, UnprocessableEntityException } from "@nestjs/common";
 import { documentRejectsPastExpiry } from "@sellpoint/shared";
 import { hoyDeCaducidad } from "../../common/business-today";
 import {
@@ -53,6 +53,7 @@ export class DocumentLinesService {
     return this.prisma.withTenantContext(user.tenantId, async (tx) => {
       const document = await this.documents.assertDraft(tx, user.tenantId, documentId);
       assertCaducidadTecleada(document, dto.expiresAt, await hoyDeCaducidad(tx, user.tenantId));
+      await assertProductosDelNegocio(tx, user.tenantId, [dto]);
 
       // Sin presentación EXPLÍCITA (undefined, no null), la línea nace con la
       // de factor 1 del producto: matemáticamente neutra (cantidad × 1), pero
@@ -136,6 +137,11 @@ export class DocumentLinesService {
       if (linea === null) {
         throw new NotFoundException({ message: "inventory.document_line_not_found" });
       }
+      if (dto.presentationId) {
+        await assertProductosDelNegocio(tx, user.tenantId, [
+          { productId: linea.productId, presentationId: dto.presentationId },
+        ]);
+      }
 
       return tx.inventoryDocumentLine.update({
         where: { id: lineId },
@@ -205,6 +211,7 @@ export class DocumentLinesService {
       dto.lines.forEach((line, index) => {
         assertCaducidadTecleada(document, line.expiresAt, hoy, { lineIndex: index });
       });
+      await assertProductosDelNegocio(tx, user.tenantId, dto.lines, { conIndice: true });
       // Se validan TODOS antes de borrar: un desglose malo deja el borrador como estaba.
       const desgloses: BreakdownData[] = [];
       for (const line of dto.lines) {
@@ -273,5 +280,59 @@ function assertCaducidadTecleada(
     rejectBefore: documentRejectsPastExpiry(document) ? hoy : null,
     namespace: "inventory",
     args: { ...args, field: "expiresAt" },
+  });
+}
+
+/**
+ * F10-SEC2-23 — el producto y la presentación de cada línea tienen que ser de
+ * este negocio. El autoguardado no valida de fondo (ver arriba), pero un id de
+ * otro negocio no es una línea a medio llenar: dejaría en el borrador un
+ * producto ajeno, con su nombre en la previa y en el PDF.
+ *
+ * Una presentación tiene que ser del producto de SU línea, no solo del negocio.
+ * Que esté activa lo sigue revisando el `confirm`: en un borrador se vale.
+ */
+async function assertProductosDelNegocio(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  lines: ReadonlyArray<{ productId: string; presentationId?: string | null }>,
+  { conIndice = false }: { conIndice?: boolean } = {},
+): Promise<void> {
+  if (lines.length === 0) {
+    return;
+  }
+  const productIds = [...new Set(lines.map((line) => line.productId))];
+  const propios = await tx.product.findMany({
+    where: { id: { in: productIds }, tenantId },
+    select: { id: true },
+  });
+  const idsPropios = new Set(propios.map((product) => product.id));
+
+  const presentationIds = [
+    ...new Set(lines.flatMap((line) => (line.presentationId ? [line.presentationId] : []))),
+  ];
+  const presentaciones =
+    presentationIds.length === 0
+      ? []
+      : await tx.productPresentation.findMany({
+          where: { id: { in: presentationIds }, tenantId },
+          select: { id: true, productId: true },
+        });
+  const productoDe = new Map(presentaciones.map((p) => [p.id, p.productId]));
+
+  lines.forEach((line, lineIndex) => {
+    const donde = conIndice ? { lineIndex } : {};
+    if (!idsPropios.has(line.productId)) {
+      throw new NotFoundException({
+        message: "inventory.product_not_found",
+        args: { ...donde, field: "productId" },
+      });
+    }
+    if (line.presentationId && productoDe.get(line.presentationId) !== line.productId) {
+      throw new UnprocessableEntityException({
+        message: "inventory.presentation_invalid",
+        args: { ...donde, field: "presentationId" },
+      });
+    }
   });
 }

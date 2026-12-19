@@ -17,5 +17,6 @@
   "invalid_region": "Esa provincia o estado no corresponde al país del negocio.",
   "invalid_email": "Ese email no parece válido.",
   "invalid_attributes": "Revisa los campos marcados.",
-  "catalog_missing": "Este negocio no tiene catálogo de sucursales. Contacta a soporte."
+  "catalog_missing": "Este negocio no tiene catálogo de sucursales. Contacta a soporte.",
+  "only_scope_of_user": "Esta sucursal es la única asignada a {users}: sin ella podrían ver todas las sucursales. Asígnales otra antes de eliminarla."
 }

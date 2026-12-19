@@ -17,5 +17,6 @@
   "invalid_region": "That province or state does not belong to the business's country.",
   "invalid_email": "That email doesn't look valid.",
   "invalid_attributes": "Check the highlighted fields.",
-  "catalog_missing": "This business has no store catalog. Contact support."
+  "catalog_missing": "This business has no store catalog. Contact support.",
+  "only_scope_of_user": "This store is the only one assigned to {users}: without it they could see every store. Assign them another one before deleting it."
 }

@@ -220,6 +220,78 @@ describe("Almacenes (F2-WH)", () => {
       expect((list.body as { id: string }[]).some((w) => w.id === id)).toBe(true);
     });
 
+    /**
+     * F10-SEC2-23 — una persona sin sucursales asignadas ve TODAS (el valor
+     * por omisión de F2-SCOPE-01). Borrar su única sucursal le quitaba la fila
+     * de alcance en cascada y, sin que nadie lo decidiera, le abría las demás.
+     */
+    describe("la única sucursal de una persona (F10-SEC2-23)", () => {
+      async function personaConSucursales(token: string, cuantas: number) {
+        const ids: string[] = [];
+        for (let i = 0; i < cuantas; i += 1) {
+          const sucursal = await request(app.getHttpServer())
+            .post("/warehouses")
+            .set("Authorization", bearer(token))
+            .send({ name: `Asignada ${i} ${randomUUID().slice(0, 6)}` })
+            .expect(201);
+          ids.push((sucursal.body as { id: string }).id);
+        }
+        const roles = await request(app.getHttpServer())
+          .get("/roles")
+          .set("Authorization", bearer(token))
+          .expect(200);
+        const consulta = (roles.body as { id: string; systemKey: string | null }[]).find(
+          (r) => r.systemKey === "viewer",
+        );
+        const persona = await request(app.getHttpServer())
+          .post("/users")
+          .set("Authorization", bearer(token))
+          .send({
+            email: `alcance-${randomUUID()}@example.com`,
+            firstName: "Norma",
+            lastName: "Norte",
+            roleIds: [consulta?.id],
+          })
+          .expect(201);
+        await request(app.getHttpServer())
+          .put(`/users/${(persona.body as { id: string }).id}/warehouse-scope`)
+          .set("Authorization", bearer(token))
+          .send({ warehouseIds: ids })
+          .expect(200);
+        return ids;
+      }
+
+      it("borrar la única sucursal asignada a alguien -> 409 y la sucursal sigue", async () => {
+        const token = await registerAndLogin();
+        const [unica] = await personaConSucursales(token, 1);
+
+        const response = await request(app.getHttpServer())
+          .delete(`/warehouses/${unica}`)
+          .set("Authorization", bearer(token))
+          .expect(409);
+        expect(response.body).toMatchObject({
+          code: "warehouses.only_scope_of_user",
+          message: expect.stringContaining("Norma Norte"),
+        });
+
+        const list = await request(app.getHttpServer())
+          .get("/warehouses")
+          .set("Authorization", bearer(token))
+          .expect(200);
+        expect((list.body as { id: string }[]).some((w) => w.id === unica)).toBe(true);
+      });
+
+      it("si la persona tiene otra sucursal asignada, se borra como siempre", async () => {
+        const token = await registerAndLogin();
+        const [primera] = await personaConSucursales(token, 2);
+
+        await request(app.getHttpServer())
+          .delete(`/warehouses/${primera}`)
+          .set("Authorization", bearer(token))
+          .expect(204);
+      });
+    });
+
     it("un id de otro tenant -> 404 (aislamiento, no filtración)", async () => {
       const tokenA = await registerAndLogin();
       const tokenB = await registerAndLogin();

@@ -402,6 +402,34 @@ export class WarehousesService {
         throw new ConflictException({ message: "warehouses.has_history" });
       }
 
+      // F10-SEC2-23: una persona sin sucursales asignadas ve TODAS (el valor
+      // por omisión de F2-SCOPE-01). Si esta es la única que tiene alguien, el
+      // borrado le quitaría su fila de alcance en cascada y le abriría las
+      // demás sin que nadie lo decidiera. Primero hay que asignarle otra.
+      const asignadas = await tx.userWarehouseScope.findMany({
+        where: { warehouseId: id },
+        select: { userId: true, user: { select: { firstName: true, lastName: true } } },
+      });
+      if (asignadas.length > 0) {
+        const porPersona = await tx.userWarehouseScope.groupBy({
+          by: ["userId"],
+          where: { userId: { in: asignadas.map((a) => a.userId) } },
+          _count: { _all: true },
+        });
+        const conUnaSola = new Set(
+          porPersona.filter((p) => p._count._all === 1).map((p) => p.userId),
+        );
+        const personas = asignadas
+          .filter((a) => conUnaSola.has(a.userId))
+          .map((a) => `${a.user.firstName} ${a.user.lastName}`);
+        if (personas.length > 0) {
+          throw new ConflictException({
+            message: "warehouses.only_scope_of_user",
+            args: { users: personas.join(", ") },
+          });
+        }
+      }
+
       await tx.warehouse.delete({ where: { id } });
 
       await this.auditService.record(tx, {
