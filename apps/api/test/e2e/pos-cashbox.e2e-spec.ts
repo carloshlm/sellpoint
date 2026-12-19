@@ -998,6 +998,30 @@ describe("Turno de caja (F4-CASHBOX-01)", () => {
         const ventas = await prisma.withTenantContext(tenantId, (tx) => tx.sale.count());
         expect(ventas).toBe(2);
       });
+
+      /**
+       * F10-SEC2-14 — la llave cabe en su columna y no trae caracteres raros:
+       * una más larga o con espacios es un 400 claro, no un error 500 de la
+       * base, y no cobra nada.
+       */
+      it("una clave demasiado larga o con caracteres raros es un 400 y no cobra", async () => {
+        const { token, tenantId } = await escenario();
+        const { productoId } = await conStock(token, tenantId, 10);
+        await abrir(token).expect(201);
+        const cuerpo = { paymentMethod: "cash", lines: [{ productId: productoId, quantity: 1 }] };
+
+        for (const clave of ["a".repeat(121), "clave con espacios", "clave/1"]) {
+          const res = await venderCon(token, clave, cuerpo).expect(400);
+          expect((res.body as { message: string }).message).toBe(
+            "La llave del cobro no es válida. Cierra el cobro y vuelve a abrirlo.",
+          );
+        }
+        const ventas = await prisma.withTenantContext(tenantId, (tx) => tx.sale.count());
+        expect(ventas).toBe(0);
+
+        // La de 120 sigue siendo válida: es el largo de su columna.
+        await venderCon(token, "a".repeat(120), cuerpo).expect(201);
+      });
     });
 
     /**

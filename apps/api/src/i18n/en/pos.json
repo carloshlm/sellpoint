@@ -12,6 +12,7 @@
   "integer_only_service": "«{serviceName}» is sold in whole units only.",
   "line_amount_rounds_to_zero": "The quantity of «{description}» is so small that its amount comes to $0.00.",
   "concept_quantity_fraction": "A concept is charged in whole units or in the exact quoted quantity.",
+  "idempotency_key_invalid": "The checkout key is invalid. Close the checkout and open it again.",
   "invalid_body": "Check the point of sale details.",
   "invalid_query": "Check the search filters.",
   "line_kind_invalid": "A line is a product, a service or a concept: exactly one.",

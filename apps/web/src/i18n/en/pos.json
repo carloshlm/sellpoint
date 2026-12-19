@@ -137,6 +137,7 @@
     "change": "Change",
     "charge": "Charge",
     "done": "Sale {{folio}} charged.",
+    "connectionLost": "The connection dropped while charging and we don't know if the sale was recorded. Check the sales history before changing the cart. If you tap «Charge» again with this same cart, it won't be charged twice.",
     "failed": "We couldn't complete the sale.",
     "method": "Payment method",
     "missing": "{{amount}} short",

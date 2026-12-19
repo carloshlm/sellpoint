@@ -161,6 +161,20 @@ interface CartState {
    * fila.
    */
   pendingScans: number;
+  /**
+   * F10-SEC2-14 — la llave del cobro (`Idempotency-Key`) y el carrito para el
+   * que nació. Vive con el carrito y no con el panel: si se pierde la
+   * respuesta y el cajero cierra el cobro, vuelve a abrirlo y cobra, viaja la
+   * MISMA llave y el servidor devuelve la venta que ya quedó en vez de
+   * cobrarla dos veces. Se guarda con el carrito (una recarga tampoco la
+   * pierde) y muere con él (`clear`, otra cuenta u otro turno).
+   */
+  checkoutKey: { key: string; cart: string } | null;
+  /**
+   * La llave para cobrar ESTE carrito (`cart`, su huella). Si el carrito
+   * cambió, ya es otra venta y nace otra llave.
+   */
+  checkoutKeyFor: (cart: string) => string;
   scanStarted: () => void;
   scanFinished: () => void;
   /**
@@ -256,12 +270,13 @@ const SIN_CARRITO = {
   channelRef: "",
   errorSku: null,
   lastAdded: null,
+  checkoutKey: null,
 } as const;
 const almacen = createJSONStorage<CartState>(() => localStorage);
 
 export const useCartStore = create<CartState>()(
   persist(
-    (set) => ({
+    (set, get) => ({
       lines: [],
       quoteId: null,
       quoteFolio: null,
@@ -273,6 +288,15 @@ export const useCartStore = create<CartState>()(
       owner: null,
       sessionId: null,
       pendingScans: 0,
+      checkoutKey: null,
+
+      checkoutKeyFor: (cart) => {
+        const actual = get().checkoutKey;
+        if (actual !== null && actual.cart === cart) return actual.key;
+        const key = crypto.randomUUID();
+        set({ checkoutKey: { key, cart } });
+        return key;
+      },
 
       scanStarted: () => set((state) => ({ pendingScans: state.pendingScans + 1 })),
 
@@ -527,6 +551,8 @@ export const useCartStore = create<CartState>()(
           channelRef: state.channelRef,
           owner: state.owner,
           sessionId: state.sessionId,
+          // F10-SEC2-14: recargar a media venta sin respuesta conserva la llave.
+          checkoutKey: state.checkoutKey,
         }) as unknown as CartState,
       migrate: () =>
         ({ lines: [], quoteId: null, owner: null, sessionId: null }) as unknown as CartState,

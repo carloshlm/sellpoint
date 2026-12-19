@@ -165,6 +165,12 @@ querer, la venta se cobra una sola vez. **Cancelar** te regresa a la búsqueda
 sin perder el carrito. Sin internet no se puede cobrar: un aviso arriba de la
 pantalla lo dice, y hay que esperar a que vuelva la conexión.
 
+Si la señal se pierde justo al cobrar, el cobro avisa que no sabe si la venta
+quedó registrada. Revísala en el historial de ventas (capítulo 8) antes de
+cambiar el carrito. Si no aparece, presiona **Cobrar** otra vez con el mismo
+carrito: aunque la primera sí haya quedado, no se cobra dos veces, ni siquiera
+si cerraste el cobro o recargaste la página.
+
 ![El cobro de $243.50 con un descuento autorizado: paga con $300](screen:sale-checkout)
 
 ## El canal de la venta

@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   Body,
   Controller,
   Get,
@@ -38,7 +39,11 @@ import {
   cancelCashMovementSchema,
   createCashMovementSchema,
 } from "./dto/cash-movement.dto";
-import { type CreateSaleDto, createSaleSchema } from "./dto/create-sale.dto";
+import {
+  type CreateSaleDto,
+  createSaleSchema,
+  saleIdempotencyKeySchema,
+} from "./dto/create-sale.dto";
 import {
   type CancelSaleDto,
   cancelSaleSchema,
@@ -305,12 +310,17 @@ export class PosController {
     @Body(new ZodValidationPipe(createSaleSchema, "pos.invalid_body"))
     dto: CreateSaleDto,
     @CurrentUser() user: AuthUser,
-    // La genera el CLIENTE al abrir el modal de cobro. Es OPCIONAL: sin ella
-    // el comportamiento es el de siempre, y con ella un doble tap devuelve la
-    // MISMA venta (200) en vez de cobrar dos veces.
+    // La genera el CLIENTE y vive con el carrito hasta que el cobro tiene
+    // respuesta (F10-SEC2-14). Es OPCIONAL: sin ella el comportamiento es el
+    // de siempre, y con ella un doble tap o un reintento tras perder la señal
+    // devuelve la MISMA venta en vez de cobrar dos veces.
     @Headers("idempotency-key") idempotencyKey?: string,
   ) {
-    return this.sales.create(user, dto, idempotencyKey?.trim() || undefined);
+    const llave = idempotencyKey?.trim() || undefined;
+    if (llave !== undefined && !saleIdempotencyKeySchema.safeParse(llave).success) {
+      throw new BadRequestException({ message: "pos.idempotency_key_invalid" });
+    }
+    return this.sales.create(user, dto, llave);
   }
 
   /**

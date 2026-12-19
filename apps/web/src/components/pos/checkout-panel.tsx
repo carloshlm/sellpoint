@@ -9,7 +9,7 @@ import {
   parseMoneyInput,
   SALE_CHANNEL_REF_MAX,
 } from "@sellpoint/shared";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { MoneyField } from "@/components/form/money-field";
 import { SelectField } from "@/components/form/select-field";
@@ -176,12 +176,8 @@ export function CheckoutPanel({ onDone, onCancel, onDiscountChange }: CheckoutPa
 
   const cobrar = useCreateSale();
 
-  /**
-   * Una sola vez por montaje del panel. `useMemo` con dependencias vacías y no
-   * `useState(() => …)` da lo mismo acá; lo que importa es que NO se recalcule
-   * en cada render ni en cada clic.
-   */
-  const idempotencyKey = useMemo(() => crypto.randomUUID(), []);
+  // F10-SEC2-14: la llave del cobro vive con el carrito, no con este panel.
+  const checkoutKeyFor = useCartStore((s) => s.checkoutKeyFor);
 
   // F4-TAX-17: se cobra el total CON impuesto (en `included` es el mismo
   // subtotal); el vuelto sale de ahí.
@@ -296,6 +292,10 @@ export function CheckoutPanel({ onDone, onCancel, onDiscountChange }: CheckoutPa
   const ejecutar = () => {
     setError(null);
     marcarCulpable(null);
+    const lineas = aLineasDeVenta(lines);
+    // La misma llave mientras el carrito sea el mismo: un doble tap, o cerrar
+    // y reabrir el cobro tras perder la señal, devuelve la venta que ya quedó.
+    const idempotencyKey = checkoutKeyFor(JSON.stringify({ lineas, quoteId }));
     cobrar.mutate(
       {
         input: {
@@ -314,7 +314,7 @@ export function CheckoutPanel({ onDone, onCancel, onDiscountChange }: CheckoutPa
           ...(tipEfectiva !== null && {
             tip: { amount: tipEfectiva.cents / 100, method: tipEfectiva.method },
           }),
-          lines: aLineasDeVenta(lines),
+          lines: lineas,
           ...(quoteId !== null && { quoteId }),
           // F10-CHANNEL-09: el canal solo viaja si el negocio tiene canales y
           // hay uno elegido; el número de pedido, solo con una aplicación.
@@ -341,7 +341,13 @@ export function CheckoutPanel({ onDone, onCancel, onDiscountChange }: CheckoutPa
           onDone({ id: venta.id, folio: venta.folio, annotations: venta.annotations });
         },
         onError: (e: ApiError) => {
-          setError(e.message || t("pos.checkout.failed"));
+          // F10-SEC2-14: sin respuesta no se sabe si la venta quedó. En vez
+          // de «Network Error», qué revisar y que reintentar no la duplica.
+          setError(
+            e.statusCode === 0
+              ? t("pos.checkout.connectionLost")
+              : e.message || t("pos.checkout.failed"),
+          );
           // El renglón culpable. El server lo manda como DATO (`sku`) junto al
           // mensaje traducido, así que el carrito puede señalarlo sin parsear
           // texto — ver `stock-ledger.service.ts`.

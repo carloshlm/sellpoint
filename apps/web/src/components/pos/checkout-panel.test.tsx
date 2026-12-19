@@ -839,3 +839,80 @@ describe("el aviso del código equivocado en el cobro", () => {
     expect(within(panel).queryByText("El código de autorización no es correcto.")).toBeNull();
   });
 });
+
+/**
+ * F10-SEC2-14 — cobrar con mala señal. Si se pierde la respuesta, la caja lo
+ * explica en español y la llave del cobro vive con el carrito: cerrar el panel,
+ * volver a abrirlo y cobrar manda la MISMA llave, y el servidor devuelve la
+ * venta que ya quedó en vez de cobrarla dos veces.
+ */
+describe("cobrar con mala señal (F10-SEC2-14)", () => {
+  const sinSenal = { statusCode: 0, message: "Network Error", error: "Network Error" };
+  const llaveEnviada = (n: number) => mocked.createSale.mock.calls[n]?.[1];
+  const cobrarConTarjeta = async (panel: HTMLElement) => {
+    await userEvent.click(within(panel).getByRole("button", { name: "Tarjeta" }));
+    await userEvent.click(within(panel).getByRole("button", { name: "Cobrar" }));
+  };
+
+  it("si se pierde la respuesta, explica que la venta pudo quedar y cómo reintentar", async () => {
+    mocked.listSaleChannels.mockResolvedValue([]);
+    mocked.createSale.mockRejectedValueOnce(sinSenal);
+    const panel = await renderCobro();
+
+    await cobrarConTarjeta(panel);
+
+    expect(
+      await within(panel).findByText(
+        "Se perdió la conexión al cobrar y no sabemos si la venta quedó registrada. Revísala en el historial de ventas antes de cambiar el carrito. Si vuelves a tocar «Cobrar» con este mismo carrito, no se cobrará dos veces.",
+      ),
+    ).toBeInTheDocument();
+    expect(within(panel).queryByText("Network Error")).toBeNull();
+  });
+
+  it("cerrar y volver a abrir el cobro reintenta con la MISMA llave", async () => {
+    mocked.listSaleChannels.mockResolvedValue([]);
+    mocked.createSale.mockRejectedValueOnce(sinSenal);
+    const panel = await renderCobro();
+    await cobrarConTarjeta(panel);
+    await waitFor(() => expect(mocked.createSale).toHaveBeenCalledTimes(1));
+
+    cleanup();
+    const otraVez = await renderCobro();
+    await cobrarConTarjeta(otraVez);
+
+    await waitFor(() => expect(mocked.createSale).toHaveBeenCalledTimes(2));
+    expect(llaveEnviada(0)).toEqual(expect.any(String));
+    expect(llaveEnviada(1)).toBe(llaveEnviada(0));
+  });
+
+  it("si el carrito cambia, la llave es otra: ya es otra venta", async () => {
+    mocked.listSaleChannels.mockResolvedValue([]);
+    mocked.createSale.mockRejectedValueOnce(sinSenal);
+    const panel = await renderCobro();
+    await cobrarConTarjeta(panel);
+    await waitFor(() => expect(mocked.createSale).toHaveBeenCalledTimes(1));
+
+    cleanup();
+    useCartStore.getState().add(AGUA); // 3 × 12.50
+    const otraVez = await renderCobro();
+    await cobrarConTarjeta(otraVez);
+
+    await waitFor(() => expect(mocked.createSale).toHaveBeenCalledTimes(2));
+    expect(llaveEnviada(1)).not.toBe(llaveEnviada(0));
+  });
+
+  it("después de cobrar, la siguiente venta lleva otra llave", async () => {
+    mocked.listSaleChannels.mockResolvedValue([]);
+    const panel = await renderCobro();
+    await cobrarConTarjeta(panel);
+    await waitFor(() => expect(mocked.createSale).toHaveBeenCalledTimes(1));
+
+    cleanup();
+    useCartStore.getState().add(AGUA, { quantity: "2" }); // el mismo carrito, otra venta
+    const siguiente = await renderCobro();
+    await cobrarConTarjeta(siguiente);
+
+    await waitFor(() => expect(mocked.createSale).toHaveBeenCalledTimes(2));
+    expect(llaveEnviada(1)).not.toBe(llaveEnviada(0));
+  });
+});

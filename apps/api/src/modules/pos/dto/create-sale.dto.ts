@@ -218,6 +218,16 @@ export const createSaleSchema = z
     },
   );
 
+/**
+ * F10-SEC2-14 — la cabecera `Idempotency-Key` del cobro. La caja manda un uuid
+ * que vive con el carrito; aquí se acepta cualquier llave de letras, números y
+ * `_ . : -` para no romper a quien ya manda otra, pero nunca una más larga que
+ * su columna (120): esa llegaba a la base y respondía un 500.
+ */
+export const saleIdempotencyKeySchema = z
+  .string()
+  .regex(/^[A-Za-z0-9_.:-]{1,120}$/, { message: "pos.idempotency_key_invalid" });
+
 export type CreateSaleDto = z.infer<typeof createSaleSchema>;
 export type SaleLineDto = z.infer<typeof saleLineSchema>;
 export type SalePaymentDto = z.infer<typeof paymentSchema>;

@@ -689,17 +689,40 @@ describe("el carrito sobrevive a una recarga", () => {
     expect(recargado.getState().quoteId).toBe("q1");
     // Solo los datos del carrito y su sello: nada de la sesión. F10-CHANNEL-09
     // suma el canal elegido y el número de pedido, que son de ESTA venta;
-    // F9-RESTO-40, el folio de la cotización y si se cobra tal cual.
+    // F9-RESTO-40, el folio de la cotización y si se cobra tal cual;
+    // F10-SEC2-14, la llave del cobro.
     expect(Object.keys(guardado() ?? {}).sort()).toEqual([
       "channelId",
       "channelRef",
       "chargeAsIs",
+      "checkoutKey",
       "lines",
       "owner",
       "quoteFolio",
       "quoteId",
       "sessionId",
     ]);
+  });
+
+  /**
+   * F10-SEC2-14 — la llave del cobro vive con el carrito: una recarga a media
+   * venta sin respuesta la conserva, y muere con el carrito.
+   */
+  it("la llave del cobro sobrevive a una recarga y muere con el carrito", async () => {
+    useCartStore.getState().claim("t1:u1", "s1");
+    useCartStore.getState().add(AGUA);
+    const llave = useCartStore.getState().checkoutKeyFor("huella-1");
+    expect(useCartStore.getState().checkoutKeyFor("huella-1")).toBe(llave);
+
+    const recargado = await recargar();
+    expect(recargado.getState().checkoutKeyFor("huella-1")).toBe(llave);
+    expect(recargado.getState().checkoutKeyFor("huella-2")).not.toBe(llave);
+
+    recargado.getState().clear();
+    expect(recargado.getState().checkoutKey).toBeNull();
+    recargado.getState().checkoutKeyFor("huella-1");
+    recargado.getState().claim("t1:otra-cuenta", "s1");
+    expect(recargado.getState().checkoutKey).toBeNull();
   });
 
   it("recargar no suelta la cotización tal cual: el carrito sigue atado (F9-RESTO-40)", async () => {
