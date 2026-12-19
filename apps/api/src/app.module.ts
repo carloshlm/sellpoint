@@ -30,6 +30,7 @@ import { CatalogsModule } from "./modules/catalogs/catalogs.module";
 import { ExpensesModule } from "./modules/expenses/expenses.module";
 import { InventoryModule } from "./modules/inventory/inventory.module";
 import { MailModule } from "./modules/mail/mail.module";
+import { MaintenanceModule } from "./modules/maintenance/maintenance.module";
 import { MedicalClinicModule } from "./modules/medical-clinic/medical-clinic.module";
 import { PermissionsModule } from "./modules/permissions/permissions.module";
 import { PosModule } from "./modules/pos/pos.module";
@@ -152,6 +153,7 @@ import { WarehousesModule } from "./modules/warehouses/warehouses.module";
     // F11: el sitio público `sellpointy.com` — el formulario de interés, la
     // medición propia y lo que el backoffice ve de ambos.
     SiteModule,
+    MaintenanceModule,
   ],
   controllers: [HealthController, I18nDemoController],
   providers: [

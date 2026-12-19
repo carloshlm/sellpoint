@@ -65,7 +65,21 @@ Docker Compose, con el usuario `deploy`.
 | `/opt/sellpoint/scripts/backup-postgres.sh` | Diario, 09:15 UTC (03:15 en CDMX) | Correo a Carlos que dice en qué paso falló. Log: `/opt/sellpoint/logs/backup.log` |
 | `infrastructure/scripts/renew-certs.sh` | Diario, 04:30 UTC | No hace nada hasta ~30 días antes de que venza un certificado |
 | `infrastructure/scripts/cert-expiry-check.sh` | Semanal | Correo si un certificado está por vencer |
+| `/opt/sellpoint/scripts/disk-usage-check.sh` | Diario, 14:00 UTC (08:00 en CDMX) | Correo si el disco de `/` o de `/opt/sellpoint` llega al 80 %. Log: `/opt/sellpoint/logs/disk-usage.log`. Se instala a mano (abajo) |
+| Limpieza diaria dentro del API (`DATA_RETENTION_ENABLED=true`) | Diario, 04:30 CDMX | Borra sesiones terminadas, enlaces de correo vencidos hace más de 7 días y visitas del sitio de más de 13 meses. Si falla, lo dice el log del API y se reintenta al día siguiente |
 | Monitores de UptimeRobot (fuera del servidor) | Cada 5 min contra `/api/health` de producción y del sandbox | Correo a `carls.hlm@gmail.com` |
+
+Los scripts del servidor **no los copia el pipeline**: `deploy.yml` solo sube `deploy-remote.sh`, los
+compose y la configuración de nginx. Un cambio a `backup-postgres.sh`, `cert-expiry-check.sh` o
+`disk-usage-check.sh` se copia a mano a `/opt/sellpoint/scripts/`, y el crontab también se edita a mano.
+Para el aviso del disco (F10-SEC2-21):
+
+```bash
+scp infrastructure/scripts/disk-usage-check.sh deploy@<servidor>:/opt/sellpoint/scripts/
+ssh deploy@<servidor> 'chmod +x /opt/sellpoint/scripts/disk-usage-check.sh && /opt/sellpoint/scripts/disk-usage-check.sh 1'
+# El umbral 1 manda un correo de prueba. Después, en `crontab -e`:
+# 0 14 * * * /opt/sellpoint/scripts/disk-usage-check.sh >> /opt/sellpoint/logs/disk-usage.log 2>&1
+```
 
 El sandbox **no tiene respaldos**: se recupera volviendo a migrar y sembrar, o restaurándole un respaldo
 de producción (§4).

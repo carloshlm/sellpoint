@@ -1210,7 +1210,7 @@ El helper vive en `packages/shared` para reutilizarse en `apps/api` (PDFs, email
 | Límites | `THROTTLE_ENABLED`, `TRUST_PROXY_HOPS`, `THROTTLE_GLOBAL_*`, `THROTTLE_AUTH_IP_*`, `THROTTLE_AUTH_EMAIL_*` | Los valores por omisión, en SEGURIDAD §2.2 |
 | Correo | `MAIL_DRIVER` (`console`, `resend` o `noop`), `MAIL_FROM`, `RESEND_API_KEY` | |
 | Errores | `SENTRY_DSN` | |
-| Plataforma | `BILLING_ADMIN_EMAILS`, `PLATFORM_NOTIFY_EMAILS`, `BILLING_CRON_ENABLED`, `BILLING_CRON_TZ`, `BILLING_CRON_HOUR`, `SITE_LEADS_RETENTION_ENABLED` | Quién entra al backoffice, a quién se avisa, y los jobs |
+| Plataforma | `BILLING_ADMIN_EMAILS`, `PLATFORM_NOTIFY_EMAILS`, `BILLING_CRON_ENABLED`, `BILLING_CRON_TZ`, `BILLING_CRON_HOUR`, `SITE_LEADS_RETENTION_ENABLED`, `DATA_RETENTION_ENABLED` | Quién entra al backoffice, a quién se avisa, y los jobs |
 | Solo en el servidor | `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB`, `SELLPOINT_APP_PASSWORD`, `GHCR_OWNER`, `IMAGE_TAG`, `NODE_OPTIONS` | Los usa docker compose; `IMAGE_TAG` es la versión que corre |
 
 El idioma y la moneda no son variables: salen del negocio (§ 7).

@@ -97,6 +97,13 @@ const baseEnvSchema = z.object({
     .enum(["true", "false"])
     .default("false")
     .transform((value) => value === "true"),
+  // F10-SEC2-21: la limpieza diaria de lo que ya venció (sesiones, enlaces de
+  // correo y visitas del sitio). Misma regla que la de arriba: BORRA filas,
+  // así que va apagada por default y cada ambiente la prende a propósito.
+  DATA_RETENTION_ENABLED: z
+    .enum(["true", "false"])
+    .default("false")
+    .transform((value) => value === "true"),
 });
 
 export const envSchema = baseEnvSchema.superRefine((config, ctx) => {
