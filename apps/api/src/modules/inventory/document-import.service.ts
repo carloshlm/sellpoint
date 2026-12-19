@@ -235,6 +235,8 @@ export class DocumentImportService {
         // mismo una fecha que se entiende pero no sirve (Carlos, 2026-11-02):
         // un año fuera de 2000–2099, o una ya pasada en una entrada.
         const caducidad = parseSpreadsheetDate(raw[idx("caducidad")] ?? "", diaPrimero);
+        const costo = num(raw[idx("costo_unitario")]);
+        const costoNegativo = costo !== null && costo < 0;
         const problemaCaducidad =
           caducidad.date === null
             ? null
@@ -245,7 +247,10 @@ export class DocumentImportService {
           sku,
           presentationId,
           quantity: num(raw[idx("cantidad")]),
-          unitCost: num(raw[idx("costo_unitario")]),
+          // F10-SEC2-22: un costo negativo se marca en la fila y la línea se
+          // guarda SIN costo, como la caducidad que no sirve: la previa lo
+          // pide antes de confirmar, en vez de bajar el costo promedio.
+          unitCost: costoNegativo ? null : costo,
           // NORMALIZADO, igual que en `lotCodeField()` de los DTOs: esta era
           // la única puerta al API que leía la celda tal cual, y como
           // `product_lots` tiene `@@unique([productId, lotCode])`, «st9» y
@@ -268,7 +273,9 @@ export class DocumentImportService {
                       ? "inventory.expiry_year_out_of_range"
                       : problemaCaducidad === "in_past"
                         ? "inventory.expiry_in_past"
-                        : contadoInvalido(raw[idx("contado")]),
+                        : costoNegativo
+                          ? "inventory.unit_cost_negative"
+                          : contadoInvalido(raw[idx("contado")]),
           ...(empaqueEnConteo && productId !== null
             ? {
                 errorArgs: {

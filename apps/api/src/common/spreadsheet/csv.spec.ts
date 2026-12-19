@@ -55,6 +55,29 @@ describe("CSV de importación (F2-IMPORT)", () => {
       );
     });
 
+    it("una celda que Excel tomaría por fórmula sale como texto (F10-SEC2-22)", () => {
+      // Un cajero escribe «=HYPERLINK(...)» en una nota y el dueño abre el CSV
+      // en Excel: sin el apóstrofo, Excel la ejecuta.
+      expect(toCsv([["=SUM(A1:A9)", "+52 55 1234 5678", "-ojo", "@cmd", "\tTAB"]])).toBe(
+        `${UTF8_BOM}'=SUM(A1:A9),'+52 55 1234 5678,'-ojo,'@cmd,'\tTAB`,
+      );
+      expect(toCsv([['=HYPERLINK("http://x","clic")']])).toBe(
+        `${UTF8_BOM}"'=HYPERLINK(""http://x"",""clic"")"`,
+      );
+    });
+
+    it("los números con signo siguen siendo números", () => {
+      expect(toCsv([["-10.50", "+3", "-0.5", "1234", "texto"]])).toBe(
+        `${UTF8_BOM}-10.50,+3,-0.5,1234,texto`,
+      );
+    });
+
+    it("lo que neutralizó se lee de vuelta sin el apóstrofo", () => {
+      const rows = [["=1+1", "-ojo", "'normal"]];
+
+      expect(parseCsv(toCsv(rows))).toEqual(rows);
+    });
+
     it("lo que escribe se puede volver a leer sin perder nada", () => {
       const rows = [
         ["sku", "nombre"],

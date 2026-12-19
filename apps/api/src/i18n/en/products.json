@@ -61,5 +61,6 @@
   "model_variant_not_found": "One of the selected variants doesn't belong to this model.",
   "model_variant_sku_invalid": "With those values, a variant's internal code would be too long. Shorten the model code or the values.",
   "model_variant_sku_repeated": "Two variants would end up with the same internal code. Change one of the values.",
-  "model_variant_sku_taken": "You already have products with these variants' internal codes: {skus}. Change the model code or those values."
+  "model_variant_sku_taken": "You already have products with these variants' internal codes: {skus}. Change the model code or those values.",
+  "amount_negative": "The amount can't be negative."
 }

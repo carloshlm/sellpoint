@@ -582,6 +582,13 @@ export class ImportService {
           continue;
         }
         const amount = Number(raw);
+        // F10-SEC2-22: la venta rechaza un precio negativo, pero la importación
+        // lo dejaba pasar, y un costo negativo inflaba la utilidad de los
+        // reportes. Servicios y estudios ya lo rechazaban.
+        if (amount < 0) {
+          moneyError = { row: rowNumber, field: column, message: "products.amount_negative" };
+          break;
+        }
         if (!hasValidMoneyScale(amount)) {
           // Se distingue el motivo: decir "2 decimales" cuando lo que no entra
           // es la magnitud manda al usuario a buscar en el lugar equivocado.

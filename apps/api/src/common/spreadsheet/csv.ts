@@ -20,6 +20,27 @@
 export const UTF8_BOM = "﻿";
 
 /**
+ * F10-SEC2-22 — una celda que Excel tomaría por fórmula. Un cajero escribe
+ * «=HYPERLINK(...)» en una nota y el dueño abre el CSV en Excel: sin
+ * neutralizarla, Excel la ejecuta. Se le antepone un apóstrofo, que Excel lee
+ * como «esto es texto». Los apóstrofos de adelante cuentan para que la ida y
+ * vuelta sea exacta: «'=x» sale como «''=x» y se vuelve a leer «'=x».
+ */
+const PARECE_FORMULA = /^'*[=+\-@\t\r]/;
+/** Un número con signo (`-10.50`, `+3`) es un número, no una fórmula. */
+const ES_NUMERO = /^[+-]?(\d+(\.\d+)?|\.\d+)$/;
+const NEUTRALIZADA = /^'+[=+\-@\t\r]/;
+
+function neutralizarFormula(cell: string): string {
+  return PARECE_FORMULA.test(cell) && !ES_NUMERO.test(cell) ? `'${cell}` : cell;
+}
+
+/** Lo contrario de `neutralizarFormula`: quita el apóstrofo que le puso. */
+function quitarNeutralizacion(field: string): string {
+  return NEUTRALIZADA.test(field) ? field.slice(1) : field;
+}
+
+/**
  * Parsea CSV respetando comillas dobles, comas dentro de comillas y saltos de
  * línea dentro de un campo. Un `split(",")` alcanza hasta que alguien escribe
  * un nombre de producto con una coma — y ahí corrompe el archivo entero en
@@ -61,10 +82,10 @@ export function parseCsv(
     if (char === '"') {
       inQuotes = true;
     } else if (char === ",") {
-      row.push(field);
+      row.push(quitarNeutralizacion(field));
       field = "";
     } else if (char === "\n") {
-      row.push(field);
+      row.push(quitarNeutralizacion(field));
       if (guard?.(row) !== false) {
         rows.push(row);
       }
@@ -77,7 +98,7 @@ export function parseCsv(
 
   // Última fila sin salto de línea final.
   if (field.length > 0 || row.length > 0) {
-    row.push(field);
+    row.push(quitarNeutralizacion(field));
     if (guard?.(row) !== false) {
       rows.push(row);
     }
@@ -93,6 +114,7 @@ export function toCsv(rows: readonly (readonly string[])[]): string {
     rows
       .map((row) =>
         row
+          .map(neutralizarFormula)
           .map((cell) => (/[",\n\r]/.test(cell) ? `"${cell.replaceAll('"', '""')}"` : cell))
           .join(","),
       )

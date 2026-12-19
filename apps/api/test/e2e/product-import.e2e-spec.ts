@@ -561,6 +561,27 @@ describe("Importación de productos (F2-IMPORT)", () => {
     });
   });
 
+  it("un precio o un costo negativo falla la fila (F10-SEC2-22)", async () => {
+    // Un costo negativo inflaba la utilidad de los reportes: la venta rechaza
+    // un precio negativo, pero la importación lo dejaba pasar.
+    const { token } = await registerAndLogin();
+
+    const report = await request(app.getHttpServer())
+      .post("/products/import")
+      .set("Authorization", bearer(token))
+      .send({
+        content: "sku,nombre,precio,costo\nNEG-1,Precio negativo,-10,\nNEG-2,Costo negativo,10,-5",
+        dryRun: true,
+      })
+      .expect(200);
+
+    expect(report.body).toMatchObject({ valid: 0, failed: 2 });
+    expect((report.body as { errors: ImportRowError[] }).errors).toEqual([
+      expect.objectContaining({ row: 2, field: "precio", code: "products.amount_negative" }),
+      expect.objectContaining({ row: 3, field: "costo", code: "products.amount_negative" }),
+    ]);
+  });
+
   it("los errores del reporte llegan TRADUCIDOS, no como clave i18n", async () => {
     // El dry-run responde 200: su reporte no pasa por el filtro de excepciones,
     // así que si el service no tradujera, el usuario vería

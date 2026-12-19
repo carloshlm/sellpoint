@@ -89,5 +89,6 @@
       "physical_count": "Stock count",
       "sale": "Sale"
     }
-  }
+  },
+  "unit_cost_negative": "The unit cost can't be negative."
 }

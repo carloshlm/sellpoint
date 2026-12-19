@@ -554,6 +554,25 @@ describe("Líneas del borrador (F3-DOC-04)", () => {
       ).toBeNull();
     });
 
+    it("en una entrada, un costo negativo se marca en su fila y la línea se guarda sin costo (F10-SEC2-22)", async () => {
+      const id = await nuevoBorrador();
+      const res = await importar(id, csv([[sku, "", "3", "-10", "", "", ""]]), "replace").expect(
+        200,
+      );
+
+      expect(res.body).toMatchObject({ imported: 1, withErrors: 1 });
+      expect((res.body as { rows: { error: string | null }[] }).rows[0]?.error).toBe(
+        "inventory.unit_cost_negative",
+      );
+      const detalle = await request(app.getHttpServer())
+        .get(`/inventory/documents/${id}`)
+        .set(auth())
+        .expect(200);
+      expect(
+        (detalle.body as { rows: { unitCost: string | null }[] }).rows[0]?.unitCost,
+      ).toBeNull();
+    });
+
     it("una salida no pide costo unitario: no tiene precio de compra", async () => {
       const res = await request(app.getHttpServer())
         .get("/inventory/documents/template?type=exit&format=csv")

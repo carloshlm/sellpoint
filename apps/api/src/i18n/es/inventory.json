@@ -89,5 +89,6 @@
       "physical_count": "Inventario físico",
       "sale": "Venta"
     }
-  }
+  },
+  "unit_cost_negative": "El costo unitario no puede ser negativo."
 }
