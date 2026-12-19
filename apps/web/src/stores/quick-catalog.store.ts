@@ -2,6 +2,7 @@ import { QUICK_ADD_MAX_LINES } from "@sellpoint/shared";
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
 import { useAuthStore } from "./auth.store";
+import { QUICK_CATALOG_STORAGE_KEY } from "./quick-catalog-draft";
 
 /** En qué estado está una línea del borrador. */
 export type QuickLineStatus =
@@ -156,7 +157,7 @@ export const useQuickCatalogStore = create<QuickCatalogState>()(
       clear: () => set({ lines: [] }),
     }),
     {
-      name: "sellpoint.quickCatalog",
+      name: QUICK_CATALOG_STORAGE_KEY,
       version: VERSION,
       storage: {
         getItem: (name) => {
@@ -199,6 +200,10 @@ export const useQuickCatalogStore = create<QuickCatalogState>()(
  * computadora después. Misma regla que el carrito (`cart.store.ts`): se vacía
  * al DEJAR una identidad —logout, sesión muerta o entrar con otra cuenta
  * encima—, no al renovar el token ni al cambiar el idioma.
+ *
+ * Esto vacía la MEMORIA cuando el store ya está cargado. El disco lo borra
+ * `purgeQuickCatalogDraft` desde la vigilancia de sesión, que carga siempre
+ * (ver `quick-catalog-draft.ts`).
  */
 let identidadDelBorrador = useAuthStore.getState().user?.id ?? null;
 useAuthStore.subscribe((state) => {

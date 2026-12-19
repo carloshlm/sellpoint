@@ -2,6 +2,7 @@ import { useEffect } from "react";
 import { create } from "zustand";
 import { getMe, refreshSession } from "@/lib/auth/api";
 import { useAuthStore } from "@/stores/auth.store";
+import { purgeQuickCatalogDraft } from "@/stores/quick-catalog-draft";
 
 /**
  * Bootstrap de sesión al cargar la app: el access token vive SOLO en memoria
@@ -89,6 +90,10 @@ async function runBootstrap(): Promise<void> {
       // Insistir no la revive, así que se corta acá.
       if (esSesionMuerta(error)) {
         useAuthStore.getState().clearAuth();
+        // F10-SEC2-24: la sesión se acabó entre cargas de página (nadie la
+        // «dejó» en esta), así que el borrador de la anterior se borra aquí.
+        // Un fallo temporal, más abajo, NO lo borra: la sesión puede seguir viva.
+        purgeQuickCatalogDraft();
         useSessionStore.setState({ status: "anonymous" });
         return;
       }

@@ -47,6 +47,32 @@ describe("createQueryClient — la caché muere con la sesión (C1)", () => {
     expect(queryClient.getQueryData(CACHE_KEY)).toBeUndefined();
   });
 
+  it("cerrar sesión borra el borrador de la carga rápida aunque su pantalla no se haya abierto (F10-SEC2-24)", () => {
+    // Este archivo NO importa quick-catalog.store: es lo que pasa en una carga de
+    // página donde nadie abrió la carga rápida (su chunk no se descargó).
+    createQueryClient();
+    useAuthStore.getState().setAuth("jwt-ana", ana);
+    localStorage.setItem(
+      "sellpoint.quickCatalog",
+      JSON.stringify({ state: { owner: "t:ana", lines: [{ key: "x" }] }, version: 0 }),
+    );
+
+    useAuthStore.getState().clearAuth();
+
+    expect(localStorage.getItem("sellpoint.quickCatalog")).toBeNull();
+  });
+
+  it("renovar el token NO borra el borrador de la carga rápida", () => {
+    createQueryClient();
+    useAuthStore.getState().setAuth("jwt-ana", ana);
+    localStorage.setItem("sellpoint.quickCatalog", "{}");
+
+    useAuthStore.getState().setToken("jwt-ana-2");
+
+    expect(localStorage.getItem("sellpoint.quickCatalog")).toBe("{}");
+    localStorage.removeItem("sellpoint.quickCatalog");
+  });
+
   it("si entra OTRO usuario sin logout de por medio, tampoco hereda la caché", () => {
     const queryClient = createQueryClient();
     useAuthStore.getState().setAuth("jwt-ana", ana);

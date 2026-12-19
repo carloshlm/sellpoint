@@ -1,6 +1,7 @@
 import { QueryClient } from "@tanstack/react-query";
 import type { ApiError } from "@/lib/api";
 import { useAuthStore } from "@/stores/auth.store";
+import { purgeQuickCatalogDraft } from "@/stores/quick-catalog-draft";
 
 /**
  * El QueryClient de la app. Es una FACTORY, no un singleton exportado, por dos
@@ -119,6 +120,9 @@ function watchSessionIdentity(queryClient: QueryClient): void {
 
     if (abandonaIdentidad) {
       queryClient.clear();
+      // F10-SEC2-24: el borrador de la carga rápida tampoco sobrevive a la
+      // sesión, aunque su pantalla no se haya abierto en esta carga de página.
+      purgeQuickCatalogDraft();
     }
   });
 }

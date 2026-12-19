@@ -143,6 +143,29 @@ describe("bootstrapSession (bootstrap de sesión tras reload)", () => {
     expect(refreshSessionMock).toHaveBeenCalledTimes(1);
   });
 
+  it("una sesión muerta al recargar borra el borrador de la carga rápida (F10-SEC2-24)", async () => {
+    localStorage.setItem("sellpoint.quickCatalog", "{}");
+    refreshSessionMock.mockRejectedValue({ statusCode: 401, message: "auth.invalid_token" });
+
+    await bootstrapSession();
+
+    expect(localStorage.getItem("sellpoint.quickCatalog")).toBeNull();
+  });
+
+  it("un fallo temporal NO borra el borrador: la sesión puede seguir viva", async () => {
+    vi.useFakeTimers();
+    localStorage.setItem("sellpoint.quickCatalog", "{}");
+    refreshSessionMock.mockRejectedValue({ statusCode: 0, message: "Network Error" });
+
+    const enCurso = bootstrapSession();
+    await vi.runAllTimersAsync();
+    await enCurso;
+
+    expect(localStorage.getItem("sellpoint.quickCatalog")).toBe("{}");
+    localStorage.removeItem("sellpoint.quickCatalog");
+    vi.useRealTimers();
+  });
+
   it("un fallo de RED tampoco borra la sesión", async () => {
     vi.useFakeTimers();
     refreshSessionMock.mockRejectedValue({ statusCode: 0, message: "Network Error" });
