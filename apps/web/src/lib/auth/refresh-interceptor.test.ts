@@ -6,7 +6,11 @@ import axios, {
 } from "axios";
 import { useAuthStore } from "@/stores/auth.store";
 import { buildAuthUser } from "@/test/auth-fixture";
-import { __resetRefreshStateForTests, installRefreshInterceptor } from "./refresh-interceptor";
+import {
+  __resetRefreshStateForTests,
+  __setRefreshRetryDelaysForTests,
+  installRefreshInterceptor,
+} from "./refresh-interceptor";
 
 /** Respuesta con el shape que axios espera de un adaptador. */
 function ok(config: InternalAxiosRequestConfig, data: unknown, status = 200): AxiosResponse {
@@ -35,6 +39,8 @@ function buildHarness(options?: {
   refreshFailStatus?: number;
   refreshDelayMs?: number;
   alwaysUnauthorized?: boolean;
+  /** F10-SEC2-15: cuántos refresh se quedan sin respuesta antes de contestar. */
+  refreshNetworkFailures?: number;
 }) {
   const calls = { refresh: 0, protected: 0 };
   let tokenCounter = 0;
@@ -46,6 +52,10 @@ function buildHarness(options?: {
       calls.refresh += 1;
       if (options?.refreshDelayMs) {
         await new Promise((resolve) => setTimeout(resolve, options.refreshDelayMs));
+      }
+      if (calls.refresh <= (options?.refreshNetworkFailures ?? 0)) {
+        // Sin `response`: así llega a axios una señal que se cayó.
+        return Promise.reject(Object.assign(new Error("Network Error"), { config }));
       }
       if (options?.refreshFails) {
         return fail(config, options.refreshFailStatus ?? 401, "refresh rechazado");
@@ -172,6 +182,44 @@ describe("interceptor de refresh (F1-WEB-AUTH-02)", () => {
     const segundo = buildHarness();
     await expect(segundo.client.get("/roles")).resolves.toMatchObject({ status: 200 });
     expect(segundo.calls.refresh).toBe(1);
+  });
+
+  /**
+   * F10-SEC2-15 — una señal que va y viene no cierra la sesión: si la
+   * renovación se queda sin respuesta, se repite con la misma cookie, y el
+   * servidor la reconoce dentro de 30 s como una respuesta perdida.
+   */
+  describe("renovación sin respuesta (F10-SEC2-15)", () => {
+    beforeEach(() => __setRefreshRetryDelaysForTests([0, 0]));
+    afterEach(() => __setRefreshRetryDelaysForTests(undefined));
+
+    it("si la renovación se queda sin respuesta, la repite y la request sale bien", async () => {
+      const { client, calls } = buildHarness({ refreshNetworkFailures: 1 });
+
+      await expect(client.get("/roles")).resolves.toMatchObject({ status: 200 });
+
+      expect(calls.refresh).toBe(2);
+      expect(useAuthStore.getState().accessToken).toBe("token-nuevo-1");
+      expect(useAuthStore.getState().user).not.toBeNull();
+    });
+
+    it("si nunca contesta, se rinde tras tres intentos y la sesión sigue en pie", async () => {
+      const { client, calls } = buildHarness({ refreshNetworkFailures: 99 });
+
+      await expect(client.get("/roles")).rejects.toBeDefined();
+
+      expect(calls.refresh).toBe(3);
+      expect(useAuthStore.getState().user).not.toBeNull();
+    });
+
+    it("un 401 del refresh no se repite: la sesión sí murió", async () => {
+      const { client, calls } = buildHarness({ refreshFails: true });
+
+      await expect(client.get("/roles")).rejects.toBeDefined();
+
+      expect(calls.refresh).toBe(1);
+      expect(useAuthStore.getState().user).toBeNull();
+    });
   });
 
   it.each([403, 429, 500])(

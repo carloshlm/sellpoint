@@ -41,7 +41,7 @@ function buildService(overrides?: {
   refreshRow?: Record<string, unknown> | null;
   oldestFamilyCreatedAt?: Date | null;
   isFamilyOverCap?: boolean;
-  rotateResult?: boolean;
+  rotateResult?: "rotated" | "grace" | "reused";
   passwordResetTokenRow?: Record<string, unknown> | null;
   activeRefreshTokens?: Record<string, unknown>[];
   tenantRow?: Record<string, unknown>;
@@ -157,7 +157,12 @@ function buildService(overrides?: {
   const refreshTokenService = {
     buildExpiry: jest.fn().mockReturnValue(new Date(NOW.getTime() + 7 * 24 * 60 * 60 * 1000)),
     isFamilyOverCap: jest.fn().mockReturnValue(overrides?.isFamilyOverCap ?? false),
-    markUsedOrRevokeFamily: jest.fn().mockResolvedValue(overrides?.rotateResult ?? true),
+    markUsedOrRevokeFamily: jest.fn().mockResolvedValue(overrides?.rotateResult ?? "rotated"),
+    // F10-SEC2-15: la gracia se decide con el mismo reloj que el servicio real.
+    isWithinReuseGrace: jest.fn(
+      (usedAt: Date | null, revokedAt: Date | null) =>
+        usedAt !== null && revokedAt === null && NOW.getTime() - usedAt.getTime() <= 30_000,
+    ),
     revokeFamily: jest.fn().mockResolvedValue(undefined),
   } as unknown as RefreshTokenService;
 
@@ -723,13 +728,41 @@ describe("AuthService.refresh (AUTH-REQ-05/06/11)", () => {
     });
   });
 
-  it("REUSE (usedAt ya seteado) → revoca TODA la familia, audita reuse_detected, 401 auth.token_reused", async () => {
+  /**
+   * F10-SEC2-15 — un token usado hace 1 s es una respuesta perdida: sigue a la
+   * rotación, que lo reconoce como gracia y emite otro de la misma familia.
+   */
+  it("usedAt dentro de la gracia → no revoca: emite otro token de la misma familia", async () => {
     const refreshRow = {
       id: "rt-1",
       tenantId: "tenant-1",
       userId: "user-1",
       familyId: "family-1",
       usedAt: new Date(NOW.getTime() - 1000),
+      revokedAt: null,
+      expiresAt: new Date(NOW.getTime() + 1000),
+    };
+    const { service, refreshTokenService, auditService } = buildService({
+      refreshRow,
+      userRow: activeUser(),
+      rotateResult: "grace",
+    });
+
+    const result = await service.refresh("raw-cookie", { ip: "1.2.3.4" });
+
+    expect(result.accessToken).toBe("signed-access-token");
+    expect(refreshTokenService.revokeFamily).not.toHaveBeenCalled();
+    expect(auditService.record).not.toHaveBeenCalled();
+  });
+
+  it("REUSE (usedAt ya seteado) → revoca TODA la familia, audita reuse_detected, 401 auth.token_reused", async () => {
+    const refreshRow = {
+      id: "rt-1",
+      tenantId: "tenant-1",
+      userId: "user-1",
+      familyId: "family-1",
+      // Pasada la ventana de gracia de 30 s (F10-SEC2-15).
+      usedAt: new Date(NOW.getTime() - 60_000),
       revokedAt: null,
       expiresAt: new Date(NOW.getTime() + 1000),
     };
@@ -849,7 +882,7 @@ describe("AuthService.refresh (AUTH-REQ-05/06/11)", () => {
     const { service, auditService, tx } = buildService({
       refreshRow,
       userRow: activeUser(),
-      rotateResult: false,
+      rotateResult: "reused",
     });
 
     await expect(service.refresh("raw-cookie", {})).rejects.toMatchObject({

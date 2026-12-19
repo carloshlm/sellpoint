@@ -163,18 +163,46 @@ async function runSingleFlightRefresh(refreshClient: AxiosInstance): Promise<str
   return refreshPromise;
 }
 
+/**
+ * F10-SEC2-15 — cuánto esperar antes de repetir una renovación que se quedó
+ * sin respuesta. Si la respuesta se perdió, el servidor ya rotó el token y la
+ * cookie sigue con el viejo: dentro de 30 s lo reconoce como una respuesta
+ * perdida (no como robo) y emite otro. Los reintentos caben en esa ventana.
+ */
+const REFRESH_NETWORK_RETRY_DELAYS_MS: readonly number[] = [1000, 3000];
+let refreshNetworkRetryDelaysMs = REFRESH_NETWORK_RETRY_DELAYS_MS;
+
+/** Sin `response`: la señal se cayó o el tiempo se agotó, no contestó el servidor. */
+function sinRespuesta(error: unknown): boolean {
+  return (error as { response?: unknown } | null)?.response === undefined;
+}
+
 async function requestNewAccessToken(refreshClient: AxiosInstance): Promise<string> {
-  const { data } = await refreshClient.post<{ accessToken: string; expiresIn: number }>(
-    "/auth/refresh",
-  );
-  // Solo el token: `/auth/refresh` no devuelve el usuario (contrato del
-  // AuthController), por eso `setToken` y no `setAuth` — el `user` del store
-  // se conserva si ya estaba.
-  useAuthStore.getState().setToken(data.accessToken);
-  return data.accessToken;
+  for (let intento = 0; ; intento += 1) {
+    try {
+      const { data } = await refreshClient.post<{ accessToken: string; expiresIn: number }>(
+        "/auth/refresh",
+      );
+      // Solo el token: `/auth/refresh` no devuelve el usuario (contrato del
+      // AuthController), por eso `setToken` y no `setAuth` — el `user` del
+      // store se conserva si ya estaba.
+      useAuthStore.getState().setToken(data.accessToken);
+      return data.accessToken;
+    } catch (error) {
+      // Un 401/403 (sesión muerta) o un 429/5xx no se repiten aquí.
+      const espera = refreshNetworkRetryDelaysMs[intento];
+      if (!sinRespuesta(error) || espera === undefined) throw error;
+      await new Promise((resolve) => setTimeout(resolve, espera));
+    }
+  }
 }
 
 /** Solo para tests: descarta el refresh en vuelo entre casos. */
 export function __resetRefreshStateForTests(): void {
   refreshPromise = null;
+}
+
+/** Solo para tests: esperas de los reintentos (`undefined` vuelve a las reales). */
+export function __setRefreshRetryDelaysForTests(delays: readonly number[] | undefined): void {
+  refreshNetworkRetryDelaysMs = delays ?? REFRESH_NETWORK_RETRY_DELAYS_MS;
 }

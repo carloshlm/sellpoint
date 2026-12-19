@@ -28,6 +28,11 @@ const PASSWORD = "twelve-characters";
  * porque mockea `withTenantContext` como un pasamanos (`fn(tx)`) sin
  * semántica de rollback. Este test pega contra Postgres real — es el
  * único que puede probar la propiedad transaccional que causaba el bug.
+ *
+ * F10-SEC2-15 cambió el caso simultáneo: dentro de 30 s el reuso es una
+ * respuesta perdida o dos pestañas, y las dos siguen dentro. La revocación
+ * de la familia entera con su audit persistido se prueba ahora con el
+ * reuso pasada la ventana de gracia.
  */
 describe("Reuso CONCURRENTE de refresh (e2e, Postgres real) — verify #271 C1", () => {
   let app: INestApplication<App>;
@@ -107,25 +112,50 @@ describe("Reuso CONCURRENTE de refresh (e2e, Postgres real) — verify #271 C1",
     return { tenantId, userId, cookie };
   }
 
-  it("dos POST /auth/refresh simultáneos con el mismo token: familia COMPLETA revocada y audit reuse_detected persistido", async () => {
+  /**
+   * F10-SEC2-15: dos renovaciones simultáneas con el mismo token (dos
+   * pestañas, o un reintento tras perder la respuesta) caen dentro de la
+   * ventana de gracia de 30 s: las dos siguen dentro y la familia NO se
+   * revoca. El que pierde la carrera atómica lo reconoce como gracia.
+   */
+  it("dos POST /auth/refresh simultáneos con el mismo token: los dos siguen dentro, sin revocar", async () => {
     const mailer = app.get<NoopMailer>(MAILER);
-    const { tenantId, userId, cookie } = await registerVerifyAndLogin(mailer);
+    const { userId, cookie } = await registerVerifyAndLogin(mailer);
 
     const [first, second] = await Promise.all([
       request(app.getHttpServer()).post("/auth/refresh").set("Cookie", cookie.header),
       request(app.getHttpServer()).post("/auth/refresh").set("Cookie", cookie.header),
     ]);
 
-    const statuses = [first.status, second.status].sort((a, b) => a - b);
-    expect(statuses).toEqual([200, 401]);
-
-    const loser = first.status === 401 ? first : second;
-    expect(loser.body).toMatchObject({ code: "auth.token_reused" });
-
-    // AD-6: la familia ENTERA queda revocada — incluye el token viejo
-    // (ya usado) y el nuevo emitido por la rotación ganadora.
+    expect([first.status, second.status]).toEqual([200, 200]);
     const familyRows = await prisma.refreshToken.findMany({ where: { userId } });
-    expect(familyRows.length).toBeGreaterThanOrEqual(2);
+    expect(familyRows).toHaveLength(3);
+    expect(familyRows.every((r) => r.revokedAt === null)).toBe(true);
+  });
+
+  it("pasada la gracia, el reuso revoca la familia COMPLETA y el audit reuse_detected persiste", async () => {
+    const mailer = app.get<NoopMailer>(MAILER);
+    const { tenantId, userId, cookie } = await registerVerifyAndLogin(mailer);
+
+    await Promise.all([
+      request(app.getHttpServer()).post("/auth/refresh").set("Cookie", cookie.header),
+      request(app.getHttpServer()).post("/auth/refresh").set("Cookie", cookie.header),
+    ]);
+    await prisma.refreshToken.updateMany({
+      where: { userId, usedAt: { not: null } },
+      data: { usedAt: new Date(Date.now() - 60_000) },
+    });
+
+    const reuse = await request(app.getHttpServer())
+      .post("/auth/refresh")
+      .set("Cookie", cookie.header)
+      .expect(401);
+    expect(reuse.body).toMatchObject({ code: "auth.token_reused" });
+
+    // AD-6: la familia ENTERA queda revocada — el token viejo y los dos que
+    // emitieron las renovaciones simultáneas.
+    const familyRows = await prisma.refreshToken.findMany({ where: { userId } });
+    expect(familyRows).toHaveLength(3);
     const familyId = familyRows[0]?.familyId;
     expect(familyRows.every((r) => r.familyId === familyId)).toBe(true);
     expect(familyRows.every((r) => r.revokedAt !== null)).toBe(true);

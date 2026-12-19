@@ -410,7 +410,10 @@ export class AuthService implements OnModuleInit {
     // AUTH-REQ-06: reuso de un token ya rotado/revocado — robo probable.
     // Revocar la familia entera necesita auditar (audit_logs tiene RLS), por
     // eso SÍ abre contexto acá aunque refresh_tokens no tenga RLS (AD-3).
-    if (row.usedAt !== null || row.revokedAt !== null) {
+    // F10-SEC2-15: un token usado hace menos de 30 s no es robo sino una
+    // respuesta perdida: sigue abajo y la rotación lo reconoce como gracia.
+    const enGracia = this.refreshTokenService.isWithinReuseGrace(row.usedAt, row.revokedAt);
+    if ((row.usedAt !== null || row.revokedAt !== null) && !enGracia) {
       await this.prisma.withTenantContext(row.tenantId, async (tx) => {
         await this.refreshTokenService.revokeFamily(tx, row.familyId);
         await this.auditService.record(tx, {
@@ -438,7 +441,7 @@ export class AuthService implements OnModuleInit {
     // C1 (verify #271): el `withTenantContext` de acá abajo es un
     // `$transaction` de Prisma (AD-1) — un `throw` DENTRO del callback hace
     // ROLLBACK de TODO lo escrito en esa transacción, incluida la
-    // revocación de familia y el audit que las ramas `!rotated`/suspendido
+    // revocación de familia y el audit que las ramas `reused`/suspendido
     // acaban de grabar. Por eso el callback NUNCA throwea: siempre devuelve
     // un `RefreshOutcome` y el `$transaction` comitea sin importar la rama.
     // Recién DESPUÉS de que la promesa resuelve (commit ya hecho) se
@@ -471,13 +474,14 @@ export class AuthService implements OnModuleInit {
           return { kind: "tenant_suspended" };
         }
 
-        const rotated = await this.refreshTokenService.markUsedOrRevokeFamily(
+        const rotation = await this.refreshTokenService.markUsedOrRevokeFamily(
           tx,
           row.id,
           row.familyId,
         );
 
-        if (!rotated) {
+        // `grace` sigue igual que `rotated`: otro token de la misma familia.
+        if (rotation === "reused") {
           await this.auditService.record(tx, {
             tenantId: row.tenantId,
             userId: row.userId,

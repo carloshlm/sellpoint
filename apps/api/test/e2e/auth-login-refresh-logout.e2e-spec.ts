@@ -255,6 +255,52 @@ describe("POST /auth/login + /auth/refresh + /auth/logout (e2e)", () => {
     expect(rowsAfterRotation[1]?.usedAt).toBeNull();
   });
 
+  /**
+   * F10-SEC2-15 — una señal intermitente no cierra la sesión del cajero. Si se
+   * pierde la respuesta de una renovación, la cookie sigue con el token viejo:
+   * repetirla dentro de 30 s emite otro token de la MISMA familia en vez de
+   * revocarla como robo, y la sesión sigue.
+   */
+  it("perder la respuesta de una renovación y repetirla dentro de 30 s sigue dentro", async () => {
+    const user = await registerActiveUser();
+    const loginResponse = await request(app.getHttpServer())
+      .post("/auth/login")
+      .send({ email: user.email, password: PASSWORD })
+      .expect(200);
+    const firstCookie = extractRefreshCookie(loginResponse.headers["set-cookie"] as never);
+
+    // La primera renovación rota el token, pero su respuesta «se pierde».
+    await request(app.getHttpServer())
+      .post("/auth/refresh")
+      .set("Cookie", firstCookie.header)
+      .expect(200);
+
+    const retry = await request(app.getHttpServer())
+      .post("/auth/refresh")
+      .set("Cookie", firstCookie.header)
+      .expect(200);
+    expect(retry.body).toEqual({ accessToken: expect.any(String), expiresIn: expect.any(Number) });
+    const retryCookie = extractRefreshCookie(retry.headers["set-cookie"] as never);
+    expect(retryCookie.raw).not.toBe(firstCookie.raw);
+
+    const rows = await prisma.refreshToken.findMany({ where: { userId: user.userId } });
+    expect(rows).toHaveLength(3);
+    expect(new Set(rows.map((r) => r.familyId)).size).toBe(1);
+    expect(rows.every((r) => r.revokedAt === null)).toBe(true);
+    const reuseAudit = await prisma.withTenantContext(user.tenantId, (tx) =>
+      tx.auditLog.findFirst({
+        where: { action: "auth.refresh.reuse_detected", userId: user.userId },
+      }),
+    );
+    expect(reuseAudit).toBeNull();
+
+    // El token de la respuesta que sí llegó sigue renovando la sesión.
+    await request(app.getHttpServer())
+      .post("/auth/refresh")
+      .set("Cookie", retryCookie.header)
+      .expect(200);
+  });
+
   it("REUSE: reusar un refresh ya rotado revoca TODA la familia y responde 401 auth.token_reused", async () => {
     const user = await registerActiveUser();
     const loginResponse = await request(app.getHttpServer())
@@ -269,8 +315,14 @@ describe("POST /auth/login + /auth/refresh + /auth/logout (e2e)", () => {
       .set("Cookie", firstCookie.header)
       .expect(200);
 
-    // REUSO: el atacante (o una segunda pestaña) intenta usar el token YA
-    // rotado de nuevo.
+    // F10-SEC2-14/15: dentro de 30 s el reuso es una respuesta perdida, no un
+    // robo. Se simula que ya pasó la ventana de gracia.
+    await prisma.refreshToken.updateMany({
+      where: { userId: user.userId, usedAt: { not: null } },
+      data: { usedAt: new Date(Date.now() - 60_000) },
+    });
+
+    // REUSO: el atacante intenta usar el token YA rotado de nuevo.
     const reuseResponse = await request(app.getHttpServer())
       .post("/auth/refresh")
       .set("Cookie", firstCookie.header)

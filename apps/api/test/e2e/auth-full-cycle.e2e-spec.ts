@@ -145,7 +145,13 @@ describe("Ciclo completo de auth: register→verify→login→me→refresh→reu
     expect(rowsAfterRotation[0]?.usedAt).not.toBeNull();
 
     // 6. REUSO: reintentar el token YA rotado → 401 auth.token_reused,
-    // TODA la familia (ambos refresh) queda revocada + audit.
+    // TODA la familia (ambos refresh) queda revocada + audit. Pasada la
+    // ventana de gracia de 30 s (F10-SEC2-15): antes sería una respuesta
+    // perdida, no un robo.
+    await prisma.refreshToken.updateMany({
+      where: { userId, usedAt: { not: null } },
+      data: { usedAt: new Date(Date.now() - 60_000) },
+    });
     const reuseResponse = await request(app.getHttpServer())
       .post("/auth/refresh")
       .set("Cookie", firstCookie.header)
