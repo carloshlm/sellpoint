@@ -24,6 +24,7 @@ import type { AuthUser } from "../auth/types/auth-user";
 import { nextFolio } from "../inventory/folio";
 import {
   assertActiveWarehouse,
+  assertRecordInScope,
   assertWarehouseInScope,
 } from "../inventory/warehouse-scope.helpers";
 import { contextoFiscal, grupoDe } from "../pos/tax-resolver";
@@ -318,9 +319,9 @@ export class PurchaseOrdersService {
     });
   }
 
-  async detail(user: AuthUser, id: string): Promise<PurchaseOrderDetail> {
+  async detail(user: AuthUser, id: string, scope?: UserScope): Promise<PurchaseOrderDetail> {
     return this.prisma.withTenantContext(user.tenantId, async (tx) =>
-      this.detailFrom(tx, await this.buscar(tx, user.tenantId, id)),
+      this.detailFrom(tx, await this.buscar(tx, user.tenantId, id, scope)),
     );
   }
 
@@ -338,7 +339,7 @@ export class PurchaseOrdersService {
     meta: RequestMeta,
   ): Promise<PurchaseOrderDetail> {
     return this.prisma.withTenantContext(user.tenantId, async (tx) => {
-      const actual = await this.buscar(tx, user.tenantId, id);
+      const actual = await this.buscar(tx, user.tenantId, id, scope);
       if (actual.status === "closed" || actual.status === "canceled") {
         throw new ConflictException({ message: "purchase_orders.not_editable" });
       }
@@ -401,9 +402,10 @@ export class PurchaseOrdersService {
     id: string,
     dto: ReplacePurchaseOrderLinesDto,
     meta: RequestMeta,
+    scope?: UserScope,
   ): Promise<PurchaseOrderDetail> {
     return this.prisma.withTenantContext(user.tenantId, async (tx) => {
-      await this.assertDraft(tx, user.tenantId, id);
+      await this.assertDraft(tx, user.tenantId, id, scope);
       const lineas = await this.resolverLineas(tx, user.tenantId, dto.lines);
       await this.recomponer(tx, user.tenantId, id, lineas);
       await this.auditService.record(tx, {
@@ -429,9 +431,14 @@ export class PurchaseOrdersService {
    * ANTES de mover `status`; al revés, la propia transacción vería la orden
    * emitida y Postgres cortaría con `42501`.
    */
-  async issue(user: AuthUser, id: string, meta: RequestMeta): Promise<PurchaseOrderDetail> {
+  async issue(
+    user: AuthUser,
+    id: string,
+    meta: RequestMeta,
+    scope?: UserScope,
+  ): Promise<PurchaseOrderDetail> {
     return this.prisma.withTenantContext(user.tenantId, async (tx) => {
-      const orden = await this.assertDraft(tx, user.tenantId, id);
+      const orden = await this.assertDraft(tx, user.tenantId, id, scope);
       if (orden.lines.length === 0) {
         throw new UnprocessableEntityException({ message: "purchase_orders.needs_lines" });
       }
@@ -467,9 +474,14 @@ export class PurchaseOrdersService {
    * pendiente como cerrada corta y sella. Con una recepción en borrador no se
    * cierra: primero se decide qué pasa con ella.
    */
-  async close(user: AuthUser, id: string, meta: RequestMeta): Promise<PurchaseOrderDetail> {
+  async close(
+    user: AuthUser,
+    id: string,
+    meta: RequestMeta,
+    scope?: UserScope,
+  ): Promise<PurchaseOrderDetail> {
     return this.prisma.withTenantContext(user.tenantId, async (tx) => {
-      const orden = await this.buscar(tx, user.tenantId, id);
+      const orden = await this.buscar(tx, user.tenantId, id, scope);
       if (!(ABIERTAS as readonly string[]).includes(orden.status) && orden.status !== "received") {
         throw new ConflictException({ message: "purchase_orders.not_closable" });
       }
@@ -513,9 +525,10 @@ export class PurchaseOrdersService {
     id: string,
     lineNo: number,
     meta: RequestMeta,
+    scope?: UserScope,
   ): Promise<PurchaseOrderDetail> {
     return this.prisma.withTenantContext(user.tenantId, async (tx) => {
-      const orden = await this.buscar(tx, user.tenantId, id);
+      const orden = await this.buscar(tx, user.tenantId, id, scope);
       if (!(ABIERTAS as readonly string[]).includes(orden.status)) {
         throw new ConflictException({ message: "purchase_orders.not_closable" });
       }
@@ -549,9 +562,10 @@ export class PurchaseOrdersService {
     id: string,
     input: CancelPurchaseOrderDto,
     meta: RequestMeta,
+    scope?: UserScope,
   ): Promise<PurchaseOrderDetail> {
     return this.prisma.withTenantContext(user.tenantId, async (tx) => {
-      const orden = await this.buscar(tx, user.tenantId, id);
+      const orden = await this.buscar(tx, user.tenantId, id, scope);
       if (orden.receipts.some((r) => r.status === "confirmed")) {
         throw new ConflictException({ message: "purchase_orders.has_receipts" });
       }
@@ -603,17 +617,23 @@ export class PurchaseOrdersService {
     return estado;
   }
 
-  /** La orden, o 404. `tenantId` en el WHERE además de la RLS. */
-  async buscar(tx: Prisma.TransactionClient, tenantId: string, id: string) {
+  /**
+   * La orden, o 404. `tenantId` en el WHERE además de la RLS. Con `scope`
+   * (lo que llega del controller), la de una sucursal fuera del alcance es
+   * el MISMO 404 (F10-SEC2-09), y antes que cualquier 409 por su estado, que
+   * también confirmaría que existe. Sin `scope`, una llamada interna.
+   */
+  async buscar(tx: Prisma.TransactionClient, tenantId: string, id: string, scope?: UserScope) {
     const orden = await tx.purchaseOrder.findFirst({ where: { id, tenantId }, include: DETALLE });
     if (orden === null) {
       throw new NotFoundException({ message: "purchase_orders.not_found" });
     }
+    assertRecordInScope(scope, orden.warehouseId, "purchase_orders.not_found");
     return orden;
   }
 
-  async assertDraft(tx: Prisma.TransactionClient, tenantId: string, id: string) {
-    const orden = await this.buscar(tx, tenantId, id);
+  async assertDraft(tx: Prisma.TransactionClient, tenantId: string, id: string, scope?: UserScope) {
+    const orden = await this.buscar(tx, tenantId, id, scope);
     if (orden.status !== "draft") {
       throw new ConflictException({ message: "purchase_orders.not_draft" });
     }
@@ -630,7 +650,14 @@ export class PurchaseOrdersService {
     return {
       tenantId: user.tenantId,
       ...(scope.warehouseIds !== "all" && { warehouseId: { in: [...scope.warehouseIds] } }),
-      ...(query.warehouseId !== undefined && { warehouseId: query.warehouseId }),
+      // F10-SEC2-09 — el filtro por sucursal ACOTA el alcance, no lo pisa: una
+      // sucursal fuera de él devuelve la lista vacía.
+      ...(query.warehouseId !== undefined && {
+        warehouseId:
+          scope.warehouseIds === "all" || scope.warehouseIds.includes(query.warehouseId)
+            ? query.warehouseId
+            : { in: [] },
+      }),
       ...porEstadoDeVista(query.status),
       ...(query.pendingOnly === true && { status: { in: [...ABIERTAS] } }),
       ...(query.pendingInvoice === true && {

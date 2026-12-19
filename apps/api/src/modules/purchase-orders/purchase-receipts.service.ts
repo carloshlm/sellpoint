@@ -9,10 +9,12 @@ import { hoyDeCaducidad, hoyDelNegocio } from "../../common/business-today";
 import { assertQuantityFitsPresentation } from "../../common/quantity-rules";
 import { Prisma } from "../../generated/prisma/client";
 import { PrismaService } from "../../infrastructure/prisma/prisma.service";
+import type { UserScope } from "../../infrastructure/warehouse-scope/request-warehouse-scope";
 import { AuditService } from "../audit/audit.service";
 import type { RequestMeta } from "../auth/auth.service";
 import type { AuthUser } from "../auth/types/auth-user";
 import { nextFolio } from "../inventory/folio";
+import { assertRecordInScope } from "../inventory/warehouse-scope.helpers";
 import { derivesFractionalInput } from "../products/products.service";
 import { aplicarReglasDeLote, assertCaducidadDeEntrada } from "../purchases/lot-rules";
 import type {
@@ -71,7 +73,7 @@ export interface PurchaseReceiptDetail {
 }
 
 const DETALLE = {
-  purchaseOrder: { select: { folio: true, status: true, orderDate: true } },
+  purchaseOrder: { select: { folio: true, status: true, orderDate: true, warehouseId: true } },
   purchase: { select: { id: true, folio: true, status: true } },
   lines: {
     orderBy: { lineNo: "asc" },
@@ -128,9 +130,11 @@ export class PurchaseReceiptsService {
     user: AuthUser,
     orderId: string,
     meta: RequestMeta,
+    scope?: UserScope,
   ): Promise<PurchaseReceiptDetail> {
     return this.prisma.withTenantContext(user.tenantId, async (tx) => {
-      const orden = await this.orders.buscar(tx, user.tenantId, orderId);
+      // F10-SEC2-09 — la orden de otra sucursal es 404, como una que no existe.
+      const orden = await this.orders.buscar(tx, user.tenantId, orderId, scope);
       if (!(RECIBIBLES as readonly string[]).includes(orden.status)) {
         throw new ConflictException({ message: "purchase_orders.not_receivable" });
       }
@@ -182,9 +186,9 @@ export class PurchaseReceiptsService {
     });
   }
 
-  async list(user: AuthUser, orderId: string): Promise<PurchaseReceiptDetail[]> {
+  async list(user: AuthUser, orderId: string, scope?: UserScope): Promise<PurchaseReceiptDetail[]> {
     return this.prisma.withTenantContext(user.tenantId, async (tx) => {
-      await this.orders.buscar(tx, user.tenantId, orderId);
+      await this.orders.buscar(tx, user.tenantId, orderId, scope);
       const filas = await tx.purchaseReceipt.findMany({
         where: { tenantId: user.tenantId, purchaseOrderId: orderId },
         include: DETALLE,
@@ -194,9 +198,9 @@ export class PurchaseReceiptsService {
     });
   }
 
-  async detail(user: AuthUser, orderId: string, receiptId: string) {
+  async detail(user: AuthUser, orderId: string, receiptId: string, scope?: UserScope) {
     return this.prisma.withTenantContext(user.tenantId, async (tx) =>
-      this.detailFrom(await this.buscar(tx, user.tenantId, orderId, receiptId)),
+      this.detailFrom(await this.buscar(tx, user.tenantId, orderId, receiptId, scope)),
     );
   }
 
@@ -206,9 +210,10 @@ export class PurchaseReceiptsService {
     receiptId: string,
     input: UpdatePurchaseReceiptDto,
     meta: RequestMeta,
+    scope?: UserScope,
   ): Promise<PurchaseReceiptDetail> {
     return this.prisma.withTenantContext(user.tenantId, async (tx) => {
-      const recepcion = await this.assertDraft(tx, user.tenantId, orderId, receiptId);
+      const recepcion = await this.assertDraft(tx, user.tenantId, orderId, receiptId, scope);
       if (input.receivedDate !== undefined) {
         // Una recepción es un HECHO: de hoy para atrás, con el hoy del negocio.
         if (input.receivedDate > (await hoyDelNegocio(tx, user.tenantId))) {
@@ -261,9 +266,10 @@ export class PurchaseReceiptsService {
     receiptId: string,
     dto: ReplacePurchaseReceiptLinesDto,
     meta: RequestMeta,
+    scope?: UserScope,
   ): Promise<PurchaseReceiptDetail> {
     return this.prisma.withTenantContext(user.tenantId, async (tx) => {
-      await this.assertDraft(tx, user.tenantId, orderId, receiptId);
+      await this.assertDraft(tx, user.tenantId, orderId, receiptId, scope);
       const orden = await this.orders.buscar(tx, user.tenantId, orderId);
       const porId = new Map(orden.lines.map((l) => [l.id, l]));
       dto.lines.forEach((linea, index) => {
@@ -352,9 +358,10 @@ export class PurchaseReceiptsService {
     orderId: string,
     receiptId: string,
     meta: RequestMeta,
+    scope?: UserScope,
   ): Promise<PurchaseReceiptDetail> {
     return this.prisma.withTenantContext(user.tenantId, async (tx) => {
-      const recepcion = await this.assertDraft(tx, user.tenantId, orderId, receiptId);
+      const recepcion = await this.assertDraft(tx, user.tenantId, orderId, receiptId, scope);
       if (recepcion.lines.length === 0) {
         throw new UnprocessableEntityException({ message: "purchase_orders.receipt_needs_lines" });
       }
@@ -459,9 +466,10 @@ export class PurchaseReceiptsService {
     receiptId: string,
     input: CancelPurchaseReceiptDto,
     meta: RequestMeta,
+    scope?: UserScope,
   ): Promise<PurchaseReceiptDetail> {
     return this.prisma.withTenantContext(user.tenantId, async (tx) => {
-      const recepcion = await this.buscar(tx, user.tenantId, orderId, receiptId);
+      const recepcion = await this.buscar(tx, user.tenantId, orderId, receiptId, scope);
       if (recepcion.status === "canceled") {
         throw new ConflictException({ message: "purchase_orders.receipt_already_canceled" });
       }
@@ -507,7 +515,18 @@ export class PurchaseReceiptsService {
     });
   }
 
-  async buscar(tx: Prisma.TransactionClient, tenantId: string, orderId: string, receiptId: string) {
+  /**
+   * La recepción de ESTA orden, o 404. Con `scope` (lo que llega del
+   * controller), la de una orden de otra sucursal es el MISMO 404, antes que
+   * cualquier 409 por su estado (F10-SEC2-09). Sin `scope`, una llamada interna.
+   */
+  async buscar(
+    tx: Prisma.TransactionClient,
+    tenantId: string,
+    orderId: string,
+    receiptId: string,
+    scope?: UserScope,
+  ) {
     const recepcion = await tx.purchaseReceipt.findFirst({
       where: { id: receiptId, tenantId, purchaseOrderId: orderId },
       include: DETALLE,
@@ -515,6 +534,11 @@ export class PurchaseReceiptsService {
     if (recepcion === null) {
       throw new NotFoundException({ message: "purchase_orders.receipt_not_found" });
     }
+    assertRecordInScope(
+      scope,
+      recepcion.purchaseOrder.warehouseId,
+      "purchase_orders.receipt_not_found",
+    );
     return recepcion;
   }
 
@@ -523,8 +547,9 @@ export class PurchaseReceiptsService {
     tenantId: string,
     orderId: string,
     receiptId: string,
+    scope?: UserScope,
   ) {
-    const recepcion = await this.buscar(tx, tenantId, orderId, receiptId);
+    const recepcion = await this.buscar(tx, tenantId, orderId, receiptId, scope);
     if (recepcion.status !== "draft") {
       throw new ConflictException({ message: "purchase_orders.receipt_not_draft" });
     }

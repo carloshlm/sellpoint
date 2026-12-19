@@ -4,6 +4,7 @@ import PdfPrinter from "pdfmake";
 import type { TDocumentDefinitions } from "pdfmake/interfaces";
 import { FONTS } from "../../common/pdf/pdf-blocks";
 import { PrismaService } from "../../infrastructure/prisma/prisma.service";
+import type { UserScope } from "../../infrastructure/warehouse-scope/request-warehouse-scope";
 import type { AuthUser } from "../auth/types/auth-user";
 import { derivesFractionalInput } from "../products/products.service";
 import { buildPurchaseDefinition } from "./purchase-pdf.renderer";
@@ -28,9 +29,11 @@ export class PurchasePdfService {
     user: AuthUser,
     purchaseId: string,
     t: (key: string) => string,
+    scope?: UserScope,
   ): Promise<{ body: Buffer; filename: string }> {
     const { definition, folio } = await this.prisma.withTenantContext(user.tenantId, async (tx) => {
-      const compra = await this.purchases.buscar(tx, user.tenantId, purchaseId);
+      // F10-SEC2-09 — el papel de otra sucursal es el mismo 404 que el detalle.
+      const compra = await this.purchases.buscar(tx, user.tenantId, purchaseId, scope);
       if (compra.status === "draft") {
         throw new ConflictException({ message: "purchases.draft_has_no_document" });
       }

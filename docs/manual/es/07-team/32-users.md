@@ -91,7 +91,9 @@ Esto se hace al **editar** al usuario, no al crearlo:
 
 Con el alcance puesto, esa persona solo ve los reportes, el inventario y los
 números del panel de sus sucursales. Si intenta operar en otra, SellPointy le
-responde **No tienes acceso a esta sucursal**.
+responde **No tienes acceso a esta sucursal**. Y si abre un enlace a algo de
+otra sucursal (un gasto, una compra, un movimiento de inventario o la anulación
+de una venta), SellPointy lo trata como si no existiera.
 
 ## Cuántos usuarios permite tu plan
 

@@ -24,6 +24,7 @@ import { DocumentsService } from "../inventory/documents.service";
 import { nextFolio } from "../inventory/folio";
 import {
   assertActiveWarehouse,
+  assertRecordInScope,
   assertWarehouseInScope,
 } from "../inventory/warehouse-scope.helpers";
 import { basePresentationIds } from "../products/base-unit";
@@ -363,9 +364,9 @@ export class PurchasesService {
     }
   }
 
-  async detail(user: AuthUser, id: string): Promise<PurchaseDetail> {
+  async detail(user: AuthUser, id: string, scope?: UserScope): Promise<PurchaseDetail> {
     return this.prisma.withTenantContext(user.tenantId, async (tx) => {
-      const compra = await this.buscar(tx, user.tenantId, id);
+      const compra = await this.buscar(tx, user.tenantId, id, scope);
       return this.detailFrom(tx, compra, await this.entradaViva(tx, user.tenantId, id));
     });
   }
@@ -383,7 +384,7 @@ export class PurchasesService {
     meta: RequestMeta,
   ): Promise<PurchaseDetail> {
     return this.prisma.withTenantContext(user.tenantId, async (tx) => {
-      const actual = await this.assertDraft(tx, user.tenantId, id);
+      const actual = await this.assertDraft(tx, user.tenantId, id, scope);
       if (input.warehouseId !== undefined) {
         assertWarehouseInScope(scope, input.warehouseId);
         await assertActiveWarehouse(tx, user.tenantId, input.warehouseId);
@@ -441,9 +442,10 @@ export class PurchasesService {
     id: string,
     input: UpdateReceptionDto,
     meta: RequestMeta,
+    scope?: UserScope,
   ): Promise<PurchaseDetail> {
     return this.prisma.withTenantContext(user.tenantId, async (tx) => {
-      const actual = await this.buscar(tx, user.tenantId, id);
+      const actual = await this.buscar(tx, user.tenantId, id, scope);
       if (actual.status !== "confirmed") {
         throw new ConflictException({ message: "purchases.not_confirmed" });
       }
@@ -488,9 +490,14 @@ export class PurchasesService {
    * hijas va ANTES de mover `status`. Al revés, la propia transacción vería
    * la compra ya confirmada y Postgres cortaría con `42501`.
    */
-  async confirm(user: AuthUser, id: string, meta: RequestMeta): Promise<PurchaseDetail> {
+  async confirm(
+    user: AuthUser,
+    id: string,
+    meta: RequestMeta,
+    scope?: UserScope,
+  ): Promise<PurchaseDetail> {
     return this.prisma.withTenantContext(user.tenantId, async (tx) => {
-      const compra = await this.assertDraft(tx, user.tenantId, id);
+      const compra = await this.assertDraft(tx, user.tenantId, id, scope);
       if (compra.lines.length === 0) {
         throw new UnprocessableEntityException({ message: "purchases.needs_lines" });
       }
@@ -574,9 +581,10 @@ export class PurchasesService {
     id: string,
     input: CancelPurchaseDto,
     meta: RequestMeta,
+    scope?: UserScope,
   ): Promise<PurchaseDetail> {
     return this.prisma.withTenantContext(user.tenantId, async (tx) => {
-      const compra = await this.buscar(tx, user.tenantId, id);
+      const compra = await this.buscar(tx, user.tenantId, id, scope);
       const entrada = await this.entradaViva(tx, user.tenantId, id);
       if (entrada !== null && entrada.status === "confirmed") {
         throw new ConflictException({ message: "purchases.entry_already_confirmed" });
@@ -655,15 +663,16 @@ export class PurchasesService {
     id: string,
   ): Promise<{ id: string; folio: string; status: string }> {
     return this.prisma.withTenantContext(user.tenantId, async (tx) => {
+      // F10-SEC2-09 — la compra (y su alcance) ANTES que la entrada ya pedida:
+      // la de otra sucursal no devuelve ni el folio de su entrada.
+      const compra = await this.buscar(tx, user.tenantId, id, scope);
       const existente = await this.entradaViva(tx, user.tenantId, id);
       if (existente !== null) {
         return existente;
       }
-      const compra = await this.buscar(tx, user.tenantId, id);
       if (compra.status !== "confirmed") {
         throw new ConflictException({ message: "purchases.not_confirmed" });
       }
-      assertWarehouseInScope(scope, compra.warehouseId);
       await assertActiveWarehouse(tx, user.tenantId, compra.warehouseId);
       const { costTaxMode } = await tx.tenant.findUniqueOrThrow({
         where: { id: user.tenantId },
@@ -791,7 +800,14 @@ export class PurchasesService {
     return {
       tenantId: user.tenantId,
       ...(scope.warehouseIds !== "all" && { warehouseId: { in: [...scope.warehouseIds] } }),
-      ...(query.warehouseId !== undefined && { warehouseId: query.warehouseId }),
+      // F10-SEC2-09 — el filtro por sucursal ACOTA el alcance, no lo pisa: una
+      // sucursal fuera de él devuelve la lista vacía.
+      ...(query.warehouseId !== undefined && {
+        warehouseId:
+          scope.warehouseIds === "all" || scope.warehouseIds.includes(query.warehouseId)
+            ? query.warehouseId
+            : { in: [] },
+      }),
       ...porEstado,
       ...(query.supplierId !== undefined && { supplierId: query.supplierId }),
       ...(query.purchaseOrderId !== undefined && { purchaseOrderId: query.purchaseOrderId }),
@@ -858,6 +874,9 @@ export class PurchasesService {
       if (orden === null) {
         throw new NotFoundException({ message: "purchases.order_not_found" });
       }
+      // F10-SEC2-09 — la orden de otra sucursal no existe para quien llama, y
+      // se decide antes de revisar sus recepciones (cada 422 confirmaría el id).
+      assertRecordInScope(scope, orden.warehouseId, "purchases.order_not_found");
       if (orden.receipts.length !== ids.length) {
         throw new UnprocessableEntityException({ message: "purchases.receipt_foreign" });
       }
@@ -871,7 +890,6 @@ export class PurchasesService {
           throw new ConflictException({ message: "purchases.receipt_invoiced" });
         }
       }
-      assertWarehouseInScope(scope, orden.warehouseId);
       await assertActiveWarehouse(tx, user.tenantId, orden.warehouseId);
 
       const porCodigo = await gruposPorCodigo(tx, user.tenantId);
@@ -950,18 +968,24 @@ export class PurchasesService {
     });
   }
 
-  /** La compra, o 404. `tenantId` en el WHERE además de la RLS. */
-  async buscar(tx: Prisma.TransactionClient, tenantId: string, id: string) {
+  /**
+   * La compra, o 404. `tenantId` en el WHERE además de la RLS. Con `scope`
+   * (lo que llega del controller), la de una sucursal fuera del alcance es
+   * el MISMO 404 (F10-SEC2-09), y antes que cualquier 409 por su estado, que
+   * también confirmaría que existe. Sin `scope`, una llamada interna.
+   */
+  async buscar(tx: Prisma.TransactionClient, tenantId: string, id: string, scope?: UserScope) {
     const compra = await tx.purchase.findFirst({ where: { id, tenantId }, include: DETALLE });
     if (compra === null) {
       throw new NotFoundException({ message: "purchases.not_found" });
     }
+    assertRecordInScope(scope, compra.warehouseId, "purchases.not_found");
     return compra;
   }
 
   /** La compra, si sigue siendo un borrador. 409 en cuanto se selló. */
-  async assertDraft(tx: Prisma.TransactionClient, tenantId: string, id: string) {
-    const compra = await this.buscar(tx, tenantId, id);
+  async assertDraft(tx: Prisma.TransactionClient, tenantId: string, id: string, scope?: UserScope) {
+    const compra = await this.buscar(tx, tenantId, id, scope);
     if (compra.status !== "draft") {
       throw new ConflictException({ message: "purchases.not_draft" });
     }

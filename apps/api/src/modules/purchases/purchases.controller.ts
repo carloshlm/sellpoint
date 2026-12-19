@@ -82,12 +82,16 @@ export class PurchasesController {
   async document(
     @UuidParam("id") id: string,
     @CurrentUser() user: AuthUser,
+    @CurrentUserScope() scope: UserScope,
     @Req() request: Request,
     @Res() response: Response,
   ) {
     const lang = getLocale(request as Request & RequestWithLocale);
-    const { body, filename } = await this.pdf.build(user, id, (key) =>
-      this.i18n.translate(key, { lang }),
+    const { body, filename } = await this.pdf.build(
+      user,
+      id,
+      (key) => this.i18n.translate(key, { lang }),
+      scope,
     );
     response
       .header("Content-Type", "application/pdf")
@@ -97,8 +101,12 @@ export class PurchasesController {
 
   @Get(":id")
   @RequirePermissions("purchases:read")
-  detail(@UuidParam("id") id: string, @CurrentUser() user: AuthUser) {
-    return this.purchases.detail(user, id);
+  detail(
+    @UuidParam("id") id: string,
+    @CurrentUser() user: AuthUser,
+    @CurrentUserScope() scope: UserScope,
+  ) {
+    return this.purchases.detail(user, id, scope);
   }
 
   @Post()
@@ -135,9 +143,10 @@ export class PurchasesController {
     @Body(new ZodValidationPipe(updateReceptionSchema, "purchases.invalid_body"))
     dto: UpdateReceptionDto,
     @CurrentUser() user: AuthUser,
+    @CurrentUserScope() scope: UserScope,
     @Req() request: Request,
   ) {
-    return this.purchases.updateReception(user, id, dto, metaFrom(request));
+    return this.purchases.updateReception(user, id, dto, metaFrom(request), scope);
   }
 
   /** Las líneas van en BLOQUE: cada guardado recompone los impuestos. */
@@ -148,9 +157,10 @@ export class PurchasesController {
     @Body(new ZodValidationPipe(replacePurchaseLinesSchema, "purchases.invalid_body"))
     dto: ReplacePurchaseLinesDto,
     @CurrentUser() user: AuthUser,
+    @CurrentUserScope() scope: UserScope,
     @Req() request: Request,
   ) {
-    return this.lines.replaceLines(user, id, dto, metaFrom(request));
+    return this.lines.replaceLines(user, id, dto, metaFrom(request), scope);
   }
 
   @Put(":id/charges")
@@ -160,16 +170,22 @@ export class PurchasesController {
     @Body(new ZodValidationPipe(replacePurchaseChargesSchema, "purchases.invalid_body"))
     dto: ReplacePurchaseChargesDto,
     @CurrentUser() user: AuthUser,
+    @CurrentUserScope() scope: UserScope,
     @Req() request: Request,
   ) {
-    return this.lines.replaceCharges(user, id, dto, metaFrom(request));
+    return this.lines.replaceCharges(user, id, dto, metaFrom(request), scope);
   }
 
   @Post(":id/confirm")
   @HttpCode(200)
   @RequirePermissions("purchases:manage")
-  confirm(@UuidParam("id") id: string, @CurrentUser() user: AuthUser, @Req() request: Request) {
-    return this.purchases.confirm(user, id, metaFrom(request));
+  confirm(
+    @UuidParam("id") id: string,
+    @CurrentUser() user: AuthUser,
+    @CurrentUserScope() scope: UserScope,
+    @Req() request: Request,
+  ) {
+    return this.purchases.confirm(user, id, metaFrom(request), scope);
   }
 
   @Post(":id/cancel")
@@ -180,9 +196,10 @@ export class PurchasesController {
     @Body(new ZodValidationPipe(cancelPurchaseSchema, "purchases.invalid_body"))
     dto: CancelPurchaseDto,
     @CurrentUser() user: AuthUser,
+    @CurrentUserScope() scope: UserScope,
     @Req() request: Request,
   ) {
-    return this.purchases.cancel(user, id, dto, metaFrom(request));
+    return this.purchases.cancel(user, id, dto, metaFrom(request), scope);
   }
 
   /**

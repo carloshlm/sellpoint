@@ -3,6 +3,7 @@ import { hoyDeCaducidad } from "../../common/business-today";
 import { assertQuantityFitsPresentation } from "../../common/quantity-rules";
 import { Prisma } from "../../generated/prisma/client";
 import { PrismaService } from "../../infrastructure/prisma/prisma.service";
+import type { UserScope } from "../../infrastructure/warehouse-scope/request-warehouse-scope";
 import { AuditService } from "../audit/audit.service";
 import type { RequestMeta } from "../auth/auth.service";
 import type { AuthUser } from "../auth/types/auth-user";
@@ -70,9 +71,11 @@ export class PurchaseLinesService {
     id: string,
     dto: ReplacePurchaseLinesDto,
     meta: RequestMeta,
+    scope?: UserScope,
   ): Promise<PurchaseDetail> {
     return this.prisma.withTenantContext(user.tenantId, async (tx) => {
-      const compra = await this.purchases.assertDraft(tx, user.tenantId, id);
+      // F10-SEC2-09 — con `scope`, la compra de otra sucursal es 404.
+      const compra = await this.purchases.assertDraft(tx, user.tenantId, id, scope);
       const lineas = await this.resolverLineas(
         tx,
         user.tenantId,
@@ -100,9 +103,10 @@ export class PurchaseLinesService {
     id: string,
     dto: ReplacePurchaseChargesDto,
     meta: RequestMeta,
+    scope?: UserScope,
   ): Promise<PurchaseDetail> {
     return this.prisma.withTenantContext(user.tenantId, async (tx) => {
-      await this.purchases.assertDraft(tx, user.tenantId, id);
+      await this.purchases.assertDraft(tx, user.tenantId, id, scope);
       const cargos = await this.resolverCargos(tx, user.tenantId, dto.charges);
       await this.recomponer(tx, user.tenantId, id, { cargos });
       await this.auditService.record(tx, {

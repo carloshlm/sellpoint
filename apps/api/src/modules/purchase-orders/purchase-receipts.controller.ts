@@ -3,6 +3,8 @@ import { ApiTags } from "@nestjs/swagger";
 import type { Request } from "express";
 import { UuidParam } from "../../common/http/uuid-param.decorator";
 import { ZodValidationPipe } from "../../common/pipes/zod-validation.pipe";
+import { CurrentUserScope } from "../../infrastructure/warehouse-scope/current-user-scope.decorator";
+import type { UserScope } from "../../infrastructure/warehouse-scope/request-warehouse-scope";
 import { CurrentUser } from "../auth/decorators/current-user.decorator";
 import { RequirePermissions } from "../auth/decorators/require-permissions.decorator";
 import type { AuthUser } from "../auth/types/auth-user";
@@ -39,8 +41,12 @@ export class PurchaseReceiptsController {
 
   @Get()
   @RequirePermissions("purchases:read")
-  list(@UuidParam("orderId") orderId: string, @CurrentUser() user: AuthUser) {
-    return this.receipts.list(user, orderId);
+  list(
+    @UuidParam("orderId") orderId: string,
+    @CurrentUser() user: AuthUser,
+    @CurrentUserScope() scope: UserScope,
+  ) {
+    return this.receipts.list(user, orderId, scope);
   }
 
   @Get(":receiptId")
@@ -49,8 +55,9 @@ export class PurchaseReceiptsController {
     @UuidParam("orderId") orderId: string,
     @UuidParam("receiptId") receiptId: string,
     @CurrentUser() user: AuthUser,
+    @CurrentUserScope() scope: UserScope,
   ) {
-    return this.receipts.detail(user, orderId, receiptId);
+    return this.receipts.detail(user, orderId, receiptId, scope);
   }
 
   /** Nace prellenada con lo pendiente de la orden. */
@@ -59,9 +66,10 @@ export class PurchaseReceiptsController {
   create(
     @UuidParam("orderId") orderId: string,
     @CurrentUser() user: AuthUser,
+    @CurrentUserScope() scope: UserScope,
     @Req() request: Request,
   ) {
-    return this.receipts.createDraft(user, orderId, metaFrom(request));
+    return this.receipts.createDraft(user, orderId, metaFrom(request), scope);
   }
 
   @Patch(":receiptId")
@@ -72,9 +80,10 @@ export class PurchaseReceiptsController {
     @Body(new ZodValidationPipe(updatePurchaseReceiptSchema, "purchase_orders.invalid_body"))
     dto: UpdatePurchaseReceiptDto,
     @CurrentUser() user: AuthUser,
+    @CurrentUserScope() scope: UserScope,
     @Req() request: Request,
   ) {
-    return this.receipts.updateHeader(user, orderId, receiptId, dto, metaFrom(request));
+    return this.receipts.updateHeader(user, orderId, receiptId, dto, metaFrom(request), scope);
   }
 
   @Put(":receiptId/lines")
@@ -85,9 +94,10 @@ export class PurchaseReceiptsController {
     @Body(new ZodValidationPipe(replacePurchaseReceiptLinesSchema, "purchase_orders.invalid_body"))
     dto: ReplacePurchaseReceiptLinesDto,
     @CurrentUser() user: AuthUser,
+    @CurrentUserScope() scope: UserScope,
     @Req() request: Request,
   ) {
-    return this.receipts.replaceLines(user, orderId, receiptId, dto, metaFrom(request));
+    return this.receipts.replaceLines(user, orderId, receiptId, dto, metaFrom(request), scope);
   }
 
   @Post(":receiptId/confirm")
@@ -97,9 +107,10 @@ export class PurchaseReceiptsController {
     @UuidParam("orderId") orderId: string,
     @UuidParam("receiptId") receiptId: string,
     @CurrentUser() user: AuthUser,
+    @CurrentUserScope() scope: UserScope,
     @Req() request: Request,
   ) {
-    return this.receipts.confirm(user, orderId, receiptId, metaFrom(request));
+    return this.receipts.confirm(user, orderId, receiptId, metaFrom(request), scope);
   }
 
   @Post(":receiptId/cancel")
@@ -111,8 +122,9 @@ export class PurchaseReceiptsController {
     @Body(new ZodValidationPipe(cancelPurchaseReceiptSchema, "purchase_orders.invalid_body"))
     dto: CancelPurchaseReceiptDto,
     @CurrentUser() user: AuthUser,
+    @CurrentUserScope() scope: UserScope,
     @Req() request: Request,
   ) {
-    return this.receipts.cancel(user, orderId, receiptId, dto, metaFrom(request));
+    return this.receipts.cancel(user, orderId, receiptId, dto, metaFrom(request), scope);
   }
 }

@@ -86,12 +86,16 @@ export class PurchaseOrdersController {
   async document(
     @UuidParam("id") id: string,
     @CurrentUser() user: AuthUser,
+    @CurrentUserScope() scope: UserScope,
     @Req() request: Request,
     @Res() response: Response,
   ) {
     const lang = getLocale(request as Request & RequestWithLocale);
-    const { body, filename } = await this.pdf.build(user, id, (key) =>
-      this.i18n.translate(key, { lang }),
+    const { body, filename } = await this.pdf.build(
+      user,
+      id,
+      (key) => this.i18n.translate(key, { lang }),
+      scope,
     );
     response
       .header("Content-Type", "application/pdf")
@@ -101,8 +105,12 @@ export class PurchaseOrdersController {
 
   @Get(":id")
   @RequirePermissions("purchases:read")
-  detail(@UuidParam("id") id: string, @CurrentUser() user: AuthUser) {
-    return this.orders.detail(user, id);
+  detail(
+    @UuidParam("id") id: string,
+    @CurrentUser() user: AuthUser,
+    @CurrentUserScope() scope: UserScope,
+  ) {
+    return this.orders.detail(user, id, scope);
   }
 
   @Post()
@@ -137,23 +145,34 @@ export class PurchaseOrdersController {
     @Body(new ZodValidationPipe(replacePurchaseOrderLinesSchema, "purchase_orders.invalid_body"))
     dto: ReplacePurchaseOrderLinesDto,
     @CurrentUser() user: AuthUser,
+    @CurrentUserScope() scope: UserScope,
     @Req() request: Request,
   ) {
-    return this.orders.replaceLines(user, id, dto, metaFrom(request));
+    return this.orders.replaceLines(user, id, dto, metaFrom(request), scope);
   }
 
   @Post(":id/issue")
   @HttpCode(200)
   @RequirePermissions("purchases:manage")
-  issue(@UuidParam("id") id: string, @CurrentUser() user: AuthUser, @Req() request: Request) {
-    return this.orders.issue(user, id, metaFrom(request));
+  issue(
+    @UuidParam("id") id: string,
+    @CurrentUser() user: AuthUser,
+    @CurrentUserScope() scope: UserScope,
+    @Req() request: Request,
+  ) {
+    return this.orders.issue(user, id, metaFrom(request), scope);
   }
 
   @Post(":id/close")
   @HttpCode(200)
   @RequirePermissions("purchases:manage")
-  close(@UuidParam("id") id: string, @CurrentUser() user: AuthUser, @Req() request: Request) {
-    return this.orders.close(user, id, metaFrom(request));
+  close(
+    @UuidParam("id") id: string,
+    @CurrentUser() user: AuthUser,
+    @CurrentUserScope() scope: UserScope,
+    @Req() request: Request,
+  ) {
+    return this.orders.close(user, id, metaFrom(request), scope);
   }
 
   @Post(":id/lines/:lineNo/close-short")
@@ -163,9 +182,10 @@ export class PurchaseOrdersController {
     @UuidParam("id") id: string,
     @Param("lineNo", ParseIntPipe) lineNo: number,
     @CurrentUser() user: AuthUser,
+    @CurrentUserScope() scope: UserScope,
     @Req() request: Request,
   ) {
-    return this.orders.closeLineShort(user, id, lineNo, metaFrom(request));
+    return this.orders.closeLineShort(user, id, lineNo, metaFrom(request), scope);
   }
 
   /**
@@ -195,8 +215,9 @@ export class PurchaseOrdersController {
     @Body(new ZodValidationPipe(cancelPurchaseOrderSchema, "purchase_orders.invalid_body"))
     dto: CancelPurchaseOrderDto,
     @CurrentUser() user: AuthUser,
+    @CurrentUserScope() scope: UserScope,
     @Req() request: Request,
   ) {
-    return this.orders.cancel(user, id, dto, metaFrom(request));
+    return this.orders.cancel(user, id, dto, metaFrom(request), scope);
   }
 }
