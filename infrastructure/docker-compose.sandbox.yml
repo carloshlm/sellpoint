@@ -54,6 +54,10 @@ services:
     mem_limit: 256M
     memswap_limit: 256M
     cpu_shares: 256
+    # F10-SEC2-20: al recrearlo, Docker manda SIGTERM y espera esto antes del
+    # SIGKILL. El API deja de aceptar peticiones, espera hasta 15 s a que
+    # terminen las que están en curso (una venta a medio cobrar) y cierra.
+    stop_grace_period: 20s
     env_file:
       - /opt/sellpoint-sandbox/.env
     environment:
@@ -142,6 +146,11 @@ services:
   migrate:
     image: ghcr.io/carloshlm/sellpoint-migrate:${IMAGE_TAG}
     container_name: sellpoint-sandbox-migrate
+    # F10-SEC2-20: tope de memoria también para el one-shot, que corre con la
+    # API arriba. `prisma migrate deploy` llegó a ~250 MB aplicando TODAS las
+    # migraciones desde cero; 384M deja margen sin dejarlo crecer sin límite.
+    mem_limit: 384M
+    memswap_limit: 384M
     env_file:
       - /opt/sellpoint-sandbox/.env
     depends_on:

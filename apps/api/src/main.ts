@@ -10,6 +10,7 @@ import { AppModule } from "./app.module";
 import { exposeApiDocs } from "./common/http/api-docs";
 import { applyBodyParsers } from "./common/http/body-parsers";
 import { resolveCorsOptions } from "./common/http/cors";
+import { installGracefulShutdown } from "./common/http/graceful-shutdown";
 import { Env } from "./config/env.schema";
 
 async function bootstrap() {
@@ -70,5 +71,11 @@ async function bootstrap() {
   }
 
   await app.listen(process.env.PORT ?? 3000);
+
+  // F10-SEC2-20: un despliegue no corta una venta a la mitad. NO es
+  // `enableShutdownHooks()`: ese desconecta la base ANTES de cerrar el
+  // servidor HTTP. El orden y el porqué, en `common/http/graceful-shutdown.ts`.
+  const logger = app.get(Logger);
+  installGracefulShutdown(app, { log: (message) => logger.log(message, "Shutdown") });
 }
 bootstrap();

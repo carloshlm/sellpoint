@@ -102,7 +102,10 @@ gh run watch <id> --exit-status
 1. Borra imágenes viejas: conserva las **4 más nuevas** de cada repo, y aborta si quedan menos de 3000 MB libres.
 2. Guarda el `IMAGE_TAG` que estaba corriendo y escribe el nuevo en el `.env`.
 3. Baja las imágenes (3 intentos) y **después** migra (3 intentos): así la base no queda adelantada si el pull falla.
-4. `docker compose up -d --remove-orphans`.
+   La migración corre con un tope de 384 MB de memoria.
+4. `docker compose up -d --remove-orphans`. Al recrear el API, Docker le manda SIGTERM: deja de aceptar
+   peticiones, espera hasta 15 s a que terminen las que están en curso (una venta a medio cobrar) y se cierra.
+   Docker espera hasta 20 s (`stop_grace_period`) antes de matarlo.
 5. En producción, valida y recarga nginx (`nginx -t` antes; si falla, sigue sirviendo la configuración vieja).
 6. Prueba de humo: 30 intentos cada 5 s contra `https://<dominio>/api/health`. Si falla, revierte.
 
