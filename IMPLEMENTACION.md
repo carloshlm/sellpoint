@@ -371,21 +371,21 @@ Ejemplos:
 - [ ] **F10-SEC2-10** — **Lo que baja el total de una cuenta o de un turno deja rastro:** cantidades que disminuyen en una mesa, cancelaciones después del cierre y cambios de planes y precios. **Verificar:** cada caso escribe en la bitácora quién, cuándo, antes y después. **5 h**
 - [ ] **F10-SEC2-11** — **Límites de intentos más justos** al entrar, al recuperar la contraseña y al teclear el código de autorización: frenan a quien prueba claves sin dejar fuera al dueño. **Verificar:** pruebas con peticiones simultáneas. **3–4 h**
 - [ ] **F10-SEC2-12** — **Dependencias al día:** las cuatro del API con avisos altos, avisos de Dependabot encendidos y `pnpm audit` en el CI, sin frenar el despliegue. **Verificar:** `pnpm audit --prod` sin avisos altos en el API. **2 h**
-- [ ] **F10-SEC2-13** — **Un respaldo que no se puede cifrar no se sube:** falla y avisa. **Verificar:** prueba del script sin la herramienta de cifrado. **0.5 h**
+- [x] **F10-SEC2-13** — **Un respaldo que no se puede cifrar no se sube:** falla y avisa. **Verificar:** prueba del script sin la herramienta de cifrado. **0.5 h**
 - [ ] **F10-SEC2-14** — **Cobrar con mala señal:** si se pierde la respuesta, la caja lo explica en español, revisa si la venta ya quedó y no puede duplicarla. **Verificar:** cortar la red al cobrar, cerrar el panel y reintentar: una sola venta. **3 h**
 - [ ] **F10-SEC2-15** — **Una señal intermitente no cierra la sesión del cajero**. **Verificar:** perder la respuesta de una renovación y seguir dentro. **2 h**
-- [ ] **F10-SEC2-16** — **La base de datos corta sola lo que se queda colgado** (tiempos máximos de consulta, espera y transacción). **Verificar:** una consulta lenta a propósito se cancela. **0.5 h**
+- [x] **F10-SEC2-16** — **La base de datos corta sola lo que se queda colgado** (tiempos máximos de consulta, espera y transacción). **Verificar:** una consulta lenta a propósito se cancela. **0.5 h**
 - [ ] **F10-SEC2-17** — **El salón del restaurante gasta menos:** el refresco automático de muchos celulares en el mismo wifi no frena a la caja ni llega a su límite. **Verificar:** 40 celulares simulados en local y la caja cobra normal. **3 h**
-- [ ] **F10-SEC2-18** — **Los límites del plan (usuarios y sucursales) cuentan igual al crear, reactivar e importar**. **Verificar:** pruebas de los tres caminos. **2–3 h**
+- [x] **F10-SEC2-18** — **Los límites del plan (usuarios y sucursales) cuentan igual al crear, reactivar e importar**. **Verificar:** pruebas de los tres caminos. **2–3 h**
 - [ ] **F10-SEC2-19** — **Un aviso de cobro que no salió se vuelve a intentar**. **Verificar:** simular un fallo del correo: sale al día siguiente. **1.5 h**
 - [ ] **F10-SEC2-20** — **Despliegues sin cortar una venta a la mitad** y con tope de memoria en las migraciones. **Verificar:** cobrar durante un reinicio local. **1 h**
 - [ ] **F10-SEC2-21** — **Limpieza diaria de lo que ya venció** (sesiones, enlaces de correo, visitas del sitio) y aviso al llegar al 80 % del disco. **Verificar:** el conteo baja; aviso de prueba recibido. **1.5 h**
 
 **Cuando haya tiempo:**
 
-- [ ] **F10-SEC2-22** — Exportar e importar con cuidado: celdas que parecen fórmulas, y precios o costos negativos. **Verificar:** pruebas de ambos casos. **1 h**
-- [ ] **F10-SEC2-23** — Cabos sueltos de sucursales y borradores: borrar la única sucursal de una persona y productos que no son del negocio. **Verificar:** pruebas de ambos casos. **1 h**
-- [ ] **F10-SEC2-24** — Al cerrar sesión, la computadora no guarda ningún borrador. **Verificar:** entrar con otra cuenta y no verlo. **0.5 h**
+- [x] **F10-SEC2-22** — Exportar e importar con cuidado: celdas que parecen fórmulas, y precios o costos negativos. **Verificar:** pruebas de ambos casos. **1 h**
+- [x] **F10-SEC2-23** — Cabos sueltos de sucursales y borradores: borrar la única sucursal de una persona y productos que no son del negocio. **Verificar:** pruebas de ambos casos. **1 h**
+- [x] **F10-SEC2-24** — Al cerrar sesión, la computadora no guarda ningún borrador. **Verificar:** entrar con otra cuenta y no verlo. **0.5 h**
 - [ ] **F10-SEC2-25** — Menos datos de operación en el repositorio público, y dos archivos sueltos fuera de la raíz. **Verificar:** revisión de los `.md` y de los scripts. **2 h**
 - [ ] **F10-SEC2-26** — Velocidad cuando un negocio crezca: índices de búsqueda, un Excel a la vez y menos recargas al volver a la app. **Verificar:** medir con 50 mil ventas sembradas en local. **3 h**
 - [ ] **F10-SEC2-27** — Segunda revisión de lo que quedó fuera: Consultorio y Recepción, entradas y traspasos simultáneos, y el servidor por dentro *(pide acceso de Carlos)*. **Verificar:** informe nuevo en `privado/seguridad/`. **4 h**
