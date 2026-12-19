@@ -722,7 +722,8 @@ Detalle técnico en [ARQUITECTURA.md § 3.4](ARQUITECTURA.md#34-alcance-de-usuar
   2. Escanea código de barras o busca por nombre/SKU/servicio — o teclea un folio
      `COT-…` para cargar una cotización (CU-POS-05)
   3. Sistema agrega al carrito; valida stock contra el almacén del turno
-  4. Ajusta cantidades / aplica descuento por línea o global (si tiene permiso)
+  4. Ajusta cantidades / aplica el descuento del ticket con el código del negocio y dentro
+     de su tope (no hay descuento por línea: F10-SEC2-04)
   5. Click "Cobrar" → selecciona método de pago (efectivo, tarjeta, transferencia);
      al abrirse el modal se genera una `Idempotency-Key`
   6. Sistema ejecuta **transacción atómica**:

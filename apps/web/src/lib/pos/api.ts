@@ -493,9 +493,12 @@ export interface CreateSaleInput {
     /** F4-CONCEPT-08: el concepto se cobra por la línea de su cotización. */
     quoteLineId?: string;
     quantity: number;
-    /** F4-DISC: el descuento del ticket, autorizado con el PIN del negocio. */
-    discount?: { amount: number; code: string; reason?: string };
   }[];
+  /**
+   * F4-DISC: el descuento del ticket, autorizado con el PIN del negocio. Va en
+   * la venta, no en la línea: el API rechaza un descuento por renglón (F10-SEC2-04).
+   */
+  discount?: { amount: number; code: string; reason?: string };
   quoteId?: string;
   /** F10-CHANNEL-09 — el canal elegido en el cobro; sin él, el API usa el por omisión. */
   channelId?: string;
