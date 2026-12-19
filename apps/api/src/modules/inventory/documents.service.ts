@@ -29,6 +29,7 @@ import {
   assertActiveWarehouse,
   assertRecordInScope,
   assertWarehouseInScope,
+  documentReadWarehouses,
 } from "./warehouse-scope.helpers";
 
 export interface CreateDraftInput {
@@ -443,8 +444,9 @@ export class DocumentsService {
       if (document === null) {
         throw new NotFoundException({ message: "inventory.document_not_found" });
       }
-      // F10-SEC2-09 — el de una sucursal fuera del alcance, como si no existiera.
-      assertRecordInScope(scope, document.warehouseId, "inventory.document_not_found");
+      // F10-SEC2-09 — el de una sucursal fuera del alcance, como si no existiera
+      // (el de un traspaso se ve también desde la otra punta).
+      assertRecordInScope(scope, documentReadWarehouses(document), "inventory.document_not_found");
 
       const direction = document.type === "exit" ? "exit" : "entry";
       const esConteo = document.type === "physical_count";

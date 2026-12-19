@@ -33,6 +33,8 @@ describe("El alcance por sucursal al abrir algo por su id (F10-SEC2-09)", () => 
 
   let negocio: TenantFixture;
   let encargado: string;
+  /** Un Encargado limitado a Sur, destino del traspaso de Centro. */
+  let encargadoSur: string;
   let centro: string;
   let norte: string;
   let productId: string;
@@ -81,6 +83,10 @@ describe("El alcance por sucursal al abrir algo por su id (F10-SEC2-09)", () => 
     encargado = await usuarioConRol(app, negocio, "manager", "scope-id-manager");
     await api(negocio.token)
       .put(`/users/${idDe(encargado)}/warehouse-scope`, { warehouseIds: [norte] })
+      .expect(200);
+    encargadoSur = await usuarioConRol(app, negocio, "manager", "scope-id-manager-sur");
+    await api(negocio.token)
+      .put(`/users/${idDe(encargadoSur)}/warehouse-scope`, { warehouseIds: [sur] })
       .expect(200);
 
     // Lo de Centro, hecho por la dueña.
@@ -248,6 +254,20 @@ describe("El alcance por sucursal al abrir algo por su id (F10-SEC2-09)", () => 
       tx.transfer.findUniqueOrThrow({ where: { id: traspasoCentro }, select: { status: true } }),
     );
     expect(traspaso.status).toBe("in_transit");
+  });
+
+  it("la salida de un traspaso de Centro la abre e imprime el destino (Sur), no Norte", async () => {
+    // La pestaña «Por recibir» le enlaza al destino la salida del origen.
+    const detalle = await api(encargadoSur).get(`/transfers/${traspasoCentro}`).expect(200);
+    const salida = (detalle.body as { documentId: string }).documentId;
+    expect(salida).toEqual(expect.any(String));
+
+    await api(encargadoSur).get(`/inventory/documents/${salida}`).expect(200);
+    await api(encargadoSur).get(`/inventory/documents/${salida}/pdf`).expect(200);
+    comoSiNoExistiera(
+      await api(encargado).get(`/inventory/documents/${salida}`),
+      "inventory.document_not_found",
+    );
   });
 
   it("un gasto de Centro no se ve, no se edita ni se anula; queda igual", async () => {

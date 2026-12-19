@@ -12,7 +12,7 @@ import {
   type PdfDocumentInput,
   type PdfRow,
 } from "./document-pdf.renderer";
-import { assertRecordInScope } from "./warehouse-scope.helpers";
+import { assertRecordInScope, documentReadWarehouses } from "./warehouse-scope.helpers";
 
 /**
  * Las fuentes estándar de PDF (Helvetica y familia) vienen dentro de todo
@@ -238,8 +238,9 @@ export class DocumentPdfService {
       if (document === null) {
         throw new NotFoundException({ message: "inventory.document_not_found" });
       }
-      // F10-SEC2-09 — el de una sucursal fuera del alcance, como si no existiera.
-      assertRecordInScope(scope, document.warehouseId, "inventory.document_not_found");
+      // F10-SEC2-09 — el de una sucursal fuera del alcance, como si no existiera
+      // (el de un traspaso se imprime también desde la otra punta).
+      assertRecordInScope(scope, documentReadWarehouses(document), "inventory.document_not_found");
       // Un borrador no tiene PDF (Carlos, 2026-09-02): lo que se imprime es lo
       // que pasó, y un borrador todavía no pasó. La marca de agua «BORRADOR» no
       // alcanzaba — el papel igual circulaba.

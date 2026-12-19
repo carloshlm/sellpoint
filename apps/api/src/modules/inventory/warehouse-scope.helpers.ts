@@ -62,6 +62,22 @@ export function assertRecordInScope(
 }
 
 /**
+ * F10-SEC2-09 — las sucursales desde las que se puede LEER un documento de
+ * inventario: la suya y, si es parte de un traspaso, también la otra punta. La
+ * pestaña «Por recibir» le enlaza al destino la salida del origen (su papel
+ * firmable). Escribir sigue pidiendo la sucursal del documento.
+ */
+export function documentReadWarehouses(document: {
+  warehouseId: string;
+  linkedWarehouseId: string | null;
+  transferId: string | null;
+}): Array<string | null> {
+  return document.transferId === null
+    ? [document.warehouseId]
+    : [document.warehouseId, document.linkedWarehouseId];
+}
+
+/**
  * El `where` de Prisma que acota un listado al alcance del usuario.
  *
  * Con la lista vacía devuelve `{ id: { in: [] } }` y no `{}`: un `where` vacío
