@@ -115,7 +115,7 @@ Reglas que los tests fijan (`billing-*.e2e-spec.ts`, 49 casos):
 | `tenant_subscriptions` | UNA por tenant; estado, ancla, períodos | RLS + bypass |
 | `subscription_payments` | Pagos con SNAPSHOT de plan/precio; se anulan, no se borran | RLS + bypass |
 | `tenant_discounts` | Cupones; UNIQUE parcial: UN activo por tenant | RLS + bypass |
-| `billing_notifications` | Avisos enviados; el UNIQUE es la idempotencia del cron | RLS + bypass |
+| `billing_notifications` | Avisos enviados (`sent_at` en NULL: el correo no salió y se reintenta); el UNIQUE es la idempotencia del cron | RLS + bypass |
 
 **El bypass acotado.** La policy `billing_admin_bypass` (GUC
 `app.billing_admin`) existe SOLO en las 4 tablas de billing y se prende
@@ -389,6 +389,13 @@ mail): `trial-ending` (T-3), `trial-ended`, `payment-due-soon` (T-7 y T-3),
 11) y `payment-received` (lo dispara el registro del pago, no el cron). El
 destinatario es el usuario activo más antiguo con `tenants:manage`. El envío
 es post-commit y best-effort: un SMTP caído jamás revierte una transición.
+
+Un aviso cuyo correo no salió se reintenta (F10-SEC2-19). El aviso nace con
+`sent_at` puesto; si el proveedor no acepta el correo, `sent_at` vuelve a
+`NULL` y el siguiente barrido, antes de los avisos nuevos, lo reclama y lo
+manda otra vez. Los datos (días que faltan) se recalculan ese día, y solo se
+manda si todavía aplica: si el negocio ya pagó, cambió de estado o el plazo
+pasó, se queda pendiente sin mandarse. Lo de hace más de 30 días ni se mira.
 
 ## 7. El enchufe de Stripe (pospuesto, no olvidado)
 

@@ -14,7 +14,7 @@ const AHORA = new Date("2026-09-16T07:00:00.000Z"); // 16-sep 01:00 CDMX
 describe("BillingDailyJob (F7-CRON)", () => {
   let tx: {
     tenantSubscription: { findMany: jest.Mock; updateMany: jest.Mock };
-    billingNotification: { create: jest.Mock };
+    billingNotification: { create: jest.Mock; findMany: jest.Mock; updateMany: jest.Mock };
     user: { findFirst: jest.Mock };
   };
   let prisma: {
@@ -45,7 +45,11 @@ describe("BillingDailyJob (F7-CRON)", () => {
         findMany: jest.fn().mockResolvedValue([]),
         updateMany: jest.fn().mockResolvedValue({ count: 1 }),
       },
-      billingNotification: { create: jest.fn().mockResolvedValue({ id: "notif-1" }) },
+      billingNotification: {
+        create: jest.fn().mockResolvedValue({ id: "notif-1" }),
+        findMany: jest.fn().mockResolvedValue([]),
+        updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+      },
       user: {
         findFirst: jest
           .fn()
@@ -63,7 +67,8 @@ describe("BillingDailyJob (F7-CRON)", () => {
     };
     audit = { record: jest.fn().mockResolvedValue(undefined) };
     entitlements = { invalidate: jest.fn().mockResolvedValue(undefined) };
-    mailer = { send: jest.fn().mockResolvedValue(undefined) };
+    // F10-SEC2-19: `send` dice si el correo salió.
+    mailer = { send: jest.fn().mockResolvedValue(true) };
     job = new BillingDailyJob(
       // biome-ignore lint/suspicious/noExplicitAny: mocks parciales a propósito
       prisma as any,
@@ -205,6 +210,97 @@ describe("BillingDailyJob (F7-CRON)", () => {
       const kinds = tx.billingNotification.create.mock.calls.map((c) => c[0].data.kind);
       expect(kinds).toContain("due_soon_7");
       expect(kinds).toContain("due_soon_3");
+    });
+  });
+
+  /**
+   * F10-SEC2-19 — un aviso que no salió se vuelve a intentar. El aviso nace
+   * marcado como enviado (el UNIQUE sigue siendo el dedup); si el correo no
+   * sale, la marca se quita y el siguiente barrido lo reintenta con los datos
+   * de ESE día, siempre que todavía aplique.
+   */
+  describe("avisos que no salieron (F10-SEC2-19)", () => {
+    const VENCE = new Date("2026-09-19T06:00:00.000Z");
+    const pendiente = (extra: Record<string, unknown> = {}) => ({
+      id: "notif-9",
+      tenantId: TENANT,
+      subscriptionId: "sub-1",
+      kind: "trial_ending",
+      anchorAt: VENCE,
+      sentAt: null,
+      subscription: subRow({ trialEndsAt: VENCE }),
+      ...extra,
+    });
+
+    it("si el correo no sale, el aviso queda pendiente", async () => {
+      tx.tenantSubscription.findMany.mockResolvedValue([subRow({ trialEndsAt: VENCE })]);
+      mailer.send.mockResolvedValue(false);
+
+      await job.sendReminders(AHORA);
+
+      expect(tx.billingNotification.updateMany).toHaveBeenCalledWith({
+        where: { subscriptionId: "sub-1", kind: "trial_ending", anchorAt: VENCE },
+        data: { sentAt: null },
+      });
+    });
+
+    it("si el correo sale, el aviso se queda marcado como enviado", async () => {
+      tx.tenantSubscription.findMany.mockResolvedValue([subRow({ trialEndsAt: VENCE })]);
+
+      await job.sendReminders(AHORA);
+
+      expect(tx.billingNotification.updateMany).not.toHaveBeenCalled();
+    });
+
+    it("el siguiente barrido reintenta el pendiente con los días que quedan HOY", async () => {
+      tx.billingNotification.findMany.mockResolvedValue([pendiente()]);
+
+      await job.retryPendingNotices(AHORA);
+
+      // Lo reclama antes de mandarlo: dos barridos a la vez no lo duplican.
+      expect(tx.billingNotification.updateMany).toHaveBeenCalledWith({
+        where: { id: "notif-9", sentAt: null },
+        data: { sentAt: AHORA },
+      });
+      expect(mailer.send).toHaveBeenCalledWith(
+        expect.objectContaining({
+          to: "owner@acme.test",
+          template: "trial-ending",
+          vars: expect.objectContaining({ deadline: "2026-09-18", daysLeft: "3" }),
+        }),
+      );
+    });
+
+    it("si el reintento tampoco sale, vuelve a quedar pendiente", async () => {
+      tx.billingNotification.findMany.mockResolvedValue([pendiente()]);
+      mailer.send.mockResolvedValue(false);
+
+      await job.retryPendingNotices(AHORA);
+
+      expect(tx.billingNotification.updateMany).toHaveBeenLastCalledWith({
+        where: { id: "notif-9" },
+        data: { sentAt: null },
+      });
+    });
+
+    it("un pendiente que ya no aplica no se manda: el negocio ya pagó o ya venció", async () => {
+      tx.billingNotification.findMany.mockResolvedValue([
+        pendiente({ subscription: subRow({ status: "active", trialEndsAt: VENCE }) }),
+        pendiente({ id: "notif-10", anchorAt: new Date("2026-09-15T06:00:00.000Z") }),
+      ]);
+
+      await job.retryPendingNotices(AHORA);
+
+      expect(mailer.send).not.toHaveBeenCalled();
+      expect(tx.billingNotification.updateMany).not.toHaveBeenCalled();
+    });
+
+    it("run() reintenta los pendientes ANTES de los avisos nuevos del día", async () => {
+      await job.run(AHORA);
+
+      expect(tx.billingNotification.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({ where: expect.objectContaining({ sentAt: null }) }),
+      );
     });
   });
 

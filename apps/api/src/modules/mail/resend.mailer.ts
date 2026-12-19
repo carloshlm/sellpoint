@@ -27,7 +27,7 @@ export class ResendMailer implements MailerPort {
     private readonly configService: ConfigService<Env, true>,
   ) {}
 
-  async send(message: MailMessage): Promise<void> {
+  async send(message: MailMessage): Promise<boolean> {
     const { subject, text, html } = renderMailTemplate(
       this.i18n,
       message.template,
@@ -62,13 +62,16 @@ export class ResendMailer implements MailerPort {
         this.logger.error(
           `Resend respondió ${response.status} al enviar a ${message.to}: ${detail}`,
         );
+        return false;
       }
+      return true;
     } catch (error) {
       this.logger.error(
         `Fallo al enviar mail vía Resend a ${message.to}: ${
           error instanceof Error ? error.message : String(error)
         }`,
       );
+      return false;
     }
   }
 }

@@ -14,7 +14,7 @@ export class ConsoleMailer implements MailerPort {
 
   constructor(private readonly i18n: I18nService) {}
 
-  async send(message: MailMessage): Promise<void> {
+  async send(message: MailMessage): Promise<boolean> {
     const { subject, text } = renderMailTemplate(
       this.i18n,
       message.template,
@@ -27,5 +27,6 @@ export class ConsoleMailer implements MailerPort {
     const replyTo = message.replyTo ? ` reply-to=${message.replyTo}` : "";
 
     this.logger.log(`[mail:console] to=${message.to}${replyTo} subject="${subject}"\n${text}`);
+    return true;
   }
 }

@@ -2,7 +2,8 @@
 // externo se inyecta por token — cero `new ResendClient()` esparcido por el
 // dominio. El envío es SIEMPRE best-effort en F1: quien llama a `send()` lo
 // hace después del commit de la transacción de dominio, con `.catch()` que
-// loguea (la cola con reintentos es F6).
+// loguea. F10-SEC2-19: `send()` dice si salió, y los avisos de cobro lo usan
+// para reintentarse en el siguiente barrido.
 export const MAILER = Symbol("MAILER");
 
 /**
@@ -95,5 +96,10 @@ export interface MailMessage {
 }
 
 export interface MailerPort {
-  send(message: MailMessage): Promise<void>;
+  /**
+   * F10-SEC2-19 — devuelve `true` si el proveedor aceptó el correo y `false`
+   * si no salió (el fallo ya quedó en el registro). NUNCA lanza: quien no
+   * necesita saberlo lo ignora; los avisos de cobro lo usan para reintentar.
+   */
+  send(message: MailMessage): Promise<boolean>;
 }

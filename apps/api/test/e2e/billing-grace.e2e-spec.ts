@@ -181,6 +181,40 @@ describe("Vencimiento, gracia y pago tardío (F7-E2E-03)", () => {
     });
   });
 
+  /**
+   * F10-SEC2-19 — un aviso de cobro que no salió se vuelve a intentar. Se
+   * simula que el correo falla una vez: el aviso queda pendiente y sale en el
+   * siguiente barrido, una sola vez.
+   */
+  describe("un aviso que no salió (F10-SEC2-19)", () => {
+    it("si el correo del impago falla, sale en el siguiente barrido y una sola vez", async () => {
+      const negocio = await negocioVencidoAyer();
+      const mailer = app.get<NoopMailer>(MAILER);
+      const original = mailer.send.bind(mailer);
+      const envio = jest
+        .spyOn(mailer, "send")
+        .mockImplementation((m) => (m.to === negocio.email ? Promise.resolve(false) : original(m)));
+
+      await correrBarrido().expect(201);
+      envio.mockRestore();
+      const deImpago = () =>
+        mailer.sent.filter((m) => m.to === negocio.email && m.template === "payment-past-due");
+      expect(deImpago()).toHaveLength(0);
+      const aviso = () =>
+        prisma.withTenantContext(negocio.tenantId, (tx) =>
+          tx.billingNotification.findFirstOrThrow({ where: { kind: "past_due" } }),
+        );
+      expect((await aviso()).sentAt).toBeNull();
+
+      await correrBarrido().expect(201);
+      await correrBarrido().expect(201);
+
+      expect(deImpago()).toHaveLength(1);
+      expect(deImpago()[0]?.vars).toMatchObject({ planName: "Plus" });
+      expect((await aviso()).sentAt).not.toBeNull();
+    });
+  });
+
   describe("día 11: se acabó la gracia", () => {
     it("con la gracia vencida cae a free y deja de escribir", async () => {
       const negocio = await negocioVencidoAyer();

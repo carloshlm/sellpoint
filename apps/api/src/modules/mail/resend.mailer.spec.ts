@@ -35,12 +35,13 @@ describe("ResendMailer (f1-auth AD-9, rule: nunca rompe el request)", () => {
 
     const mailer = new ResendMailer(fakeI18n(), fakeConfig());
 
-    await mailer.send({
+    const salio = await mailer.send({
       to: "owner@example.com",
       template: "verify-email",
       vars: { link: "https://app.example.com/verify-email?token=abc" },
       locale: "es",
     });
+    expect(salio).toBe(true); // F10-SEC2-19: un 2xx de Resend es «salió»
 
     expect(fetchMock).toHaveBeenCalledTimes(1);
     const [url, init] = fetchMock.mock.calls[0];
@@ -71,7 +72,7 @@ describe("ResendMailer (f1-auth AD-9, rule: nunca rompe el request)", () => {
         vars: { link: "https://app.example.com/verify" },
         locale: "es",
       }),
-    ).resolves.toBeUndefined();
+    ).resolves.toBe(false); // F10-SEC2-19: no lanza, pero dice que no salió
 
     expect(errorSpy).toHaveBeenCalled();
     errorSpy.mockRestore();
@@ -124,7 +125,7 @@ describe("ResendMailer (f1-auth AD-9, rule: nunca rompe el request)", () => {
         vars: { link: "https://app.example.com/verify" },
         locale: "es",
       }),
-    ).resolves.toBeUndefined();
+    ).resolves.toBe(false); // F10-SEC2-19: no lanza, pero dice que no salió
 
     expect(errorSpy).toHaveBeenCalledWith(expect.stringContaining("403"));
     errorSpy.mockRestore();

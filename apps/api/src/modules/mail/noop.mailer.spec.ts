@@ -10,7 +10,7 @@ describe("NoopMailer", () => {
       locale: "es" as const,
     };
 
-    await expect(mailer.send(message)).resolves.toBeUndefined();
+    await expect(mailer.send(message)).resolves.toBe(true);
     expect(mailer.sent).toEqual([message]);
   });
 

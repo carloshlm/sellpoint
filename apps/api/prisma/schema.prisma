@@ -2297,8 +2297,10 @@ model BillingNotification {
   kind           String @db.VarChar(32)
 
   // El vencimiento del que habla el aviso: lo que lo hace único.
-  anchorAt DateTime @map("anchor_at") @db.Timestamptz(6)
-  sentAt   DateTime @default(now()) @map("sent_at") @db.Timestamptz(6)
+  anchorAt DateTime  @map("anchor_at") @db.Timestamptz(6)
+  // F10-SEC2-19: nace marcado (el cron lo reclama al insertarlo); `null` =
+  // el correo no salió y el siguiente barrido lo reintenta.
+  sentAt   DateTime? @default(now()) @map("sent_at") @db.Timestamptz(6)
 
   tenant       Tenant             @relation(fields: [tenantId], references: [id])
   subscription TenantSubscription @relation(fields: [subscriptionId], references: [id], onDelete: Restrict)

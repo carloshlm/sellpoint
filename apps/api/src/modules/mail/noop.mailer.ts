@@ -11,7 +11,8 @@ import type { MailerPort, MailMessage } from "./mailer.port";
 export class NoopMailer implements MailerPort {
   readonly sent: MailMessage[] = [];
 
-  async send(message: MailMessage): Promise<void> {
+  async send(message: MailMessage): Promise<boolean> {
     this.sent.push(message);
+    return true;
   }
 }
