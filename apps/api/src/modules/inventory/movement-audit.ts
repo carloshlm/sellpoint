@@ -16,6 +16,9 @@ export const INVENTORY_AUDIT_ACTIONS = [
   "inventory.transfer_receive",
   "inventory.transfer_cancel",
   "inventory.physical_count_approve",
+  // Ponerle lote a lo que quedó «Sin lote»: no entra ni sale mercancía, se
+  // etiqueta la que ya estaba.
+  "inventory.lot_assign",
 ] as const;
 
 export type InventoryAuditAction = (typeof INVENTORY_AUDIT_ACTIONS)[number];

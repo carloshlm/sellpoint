@@ -1,4 +1,9 @@
-import { ConflictException, Injectable, NotFoundException } from "@nestjs/common";
+import {
+  ConflictException,
+  Injectable,
+  NotFoundException,
+  UnprocessableEntityException,
+} from "@nestjs/common";
 import { hoyDeCaducidad } from "../../common/business-today";
 import { Prisma } from "../../generated/prisma/client";
 import { PrismaService } from "../../infrastructure/prisma/prisma.service";
@@ -6,8 +11,15 @@ import type { UserScope } from "../../infrastructure/warehouse-scope/request-war
 import { AuditService } from "../audit/audit.service";
 import type { AuthUser } from "../auth/types/auth-user";
 import { WeightedCostService } from "../cost/weighted-cost.service";
+import type { ExpandedLine } from "./composition-expander";
+import { loadUnlottedRemainder } from "./count-buckets";
+import { DocumentsService } from "./documents.service";
+import { nextFolio } from "./folio";
+import { resolveLines } from "./line-resolver";
 import { assertLotExpiry } from "./lot-expiry";
-import { assertWarehouseInScope } from "./warehouse-scope.helpers";
+import { recordMovementAudit } from "./movement-audit";
+import { StockLedgerService } from "./stock-ledger.service";
+import { assertActiveWarehouse, assertWarehouseInScope } from "./warehouse-scope.helpers";
 
 export interface LotStockRow {
   warehouseId: string;
@@ -54,6 +66,13 @@ export function canReadCost(user: AuthUser): boolean {
   return user.permissions?.includes("reports:read") ?? false;
 }
 
+/** Un lote de una asignación, ya validado y normalizado por el controller. */
+export interface AssignLotInput {
+  lotCode: string;
+  expiresAt: string;
+  quantity: number;
+}
+
 export interface ListLotsOptions {
   withStock?: boolean;
   warehouseId?: string;
@@ -80,6 +99,8 @@ export class LotsService {
     private readonly prisma: PrismaService,
     private readonly auditService: AuditService,
     private readonly weightedCost: WeightedCostService,
+    private readonly ledger: StockLedgerService,
+    private readonly documents: DocumentsService,
   ) {}
 
   async listProductLots(
@@ -286,6 +307,162 @@ export class LotsService {
       });
 
       return { ...actualizado, expiresAt: fecha(actualizado.expiresAt) };
+    });
+  }
+
+  /**
+   * Le pone lote a lo que quedó «Sin lote» en una sucursal.
+   *
+   * Ese saldo es lo que entró ANTES de prender el control por lote: no tiene
+   * fila propia, es `stock_by_warehouse − Σ stock_lots`, y por eso no había
+   * nada que editar en la ficha (un cliente, 2026-12-19). La asignación lo
+   * reparte en uno o varios lotes sin cambiar el total:
+   *
+   *  · Un documento de ENTRADA con motivo `lot_assignment`, confirmado en la
+   *    misma operación. Sus líneas son los lotes; en el ledger van DOS pasos
+   *    con el mismo folio —salida del saldo sin lote y entrada a cada lote—,
+   *    igual que el conteo asienta la diferencia como salida y entrada. El
+   *    kardex queda contando de dónde salieron las piezas de cada lote.
+   *  · Los lotes se resuelven con `resolveLines`, el mismo camino de las
+   *    entradas: un código nuevo crea el lote (con caducidad obligatoria), uno
+   *    que ya existe se usa, y si trae otra caducidad es un 409. La fecha
+   *    PASADA se acepta, como en «Editar lote» (Carlos, 2026-12-19: «contempla
+   *    lo que es editar el lote que también permite editar la fecha de
+   *    caducidad»): son piezas que ya están en el anaquel, y etiquetarlas
+   *    caducadas es justo lo que hace que la venta se las salte.
+   *  · El saldo sin lote se relee con `loadUnlottedRemainder(lock = true)`,
+   *    que bloquea en el MISMO orden que el ledger y que la venta: una venta
+   *    simultánea espera y relee lo que la asignación dejó, así que nadie se
+   *    lleva las mismas piezas dos veces.
+   */
+  async assignUnlotted(
+    user: AuthUser,
+    scope: UserScope,
+    productId: string,
+    input: { warehouseId: string; lots: AssignLotInput[] },
+    meta: { ip?: string; userAgent?: string } = {},
+  ) {
+    assertWarehouseInScope(scope, input.warehouseId);
+
+    return this.prisma.withTenantContext(user.tenantId, async (tx) => {
+      await assertActiveWarehouse(tx, user.tenantId, input.warehouseId);
+
+      // 1. Los lotes, por el camino de las entradas. Crea los que no existen
+      //    dentro de esta transacción: si algo de abajo falla, se deshacen.
+      const lineas = await resolveLines(
+        tx,
+        user.tenantId,
+        input.lots.map((lote) => ({
+          productId,
+          quantity: lote.quantity,
+          lotCode: lote.lotCode,
+          expiresAt: lote.expiresAt,
+        })),
+        { direction: "entry", reasonCode: "lot_assignment", rejectPastExpiry: false },
+      );
+
+      // 2. El folio antes de los candados de stock, como cualquier borrador.
+      const folio = await nextFolio(tx, user.tenantId, "entry");
+      const documento = await tx.inventoryDocument.create({
+        data: {
+          tenantId: user.tenantId,
+          folio,
+          type: "entry",
+          warehouseId: input.warehouseId,
+          reasonCode: "lot_assignment",
+          createdBy: user.userId,
+        },
+        select: { id: true, folio: true },
+      });
+
+      // 3. Cuánto hay sin lote, con las filas bloqueadas.
+      const residuos = await loadUnlottedRemainder(
+        tx,
+        user.tenantId,
+        input.warehouseId,
+        [productId],
+        true,
+      );
+      const sinLote = residuos.get(productId) ?? new Prisma.Decimal(0);
+      const total = lineas.reduce((suma, l) => suma.plus(l.quantityBase), new Prisma.Decimal(0));
+      if (total.greaterThan(sinLote)) {
+        throw new UnprocessableEntityException({
+          message: "inventory.lot_assign_exceeds_unlotted",
+          args: { available: Prisma.Decimal.max(sinLote, 0).toString() },
+        });
+      }
+
+      await tx.inventoryDocumentLine.createMany({
+        data: input.lots.map((lote, index) => ({
+          tenantId: user.tenantId,
+          documentId: documento.id,
+          lineNo: index + 1,
+          productId,
+          quantity: lote.quantity,
+          lotCode: lote.lotCode,
+          expiresAt: new Date(lote.expiresAt),
+        })),
+      });
+
+      // 4. Asentar: sale del saldo sin lote (una línea sin `lotId` solo mueve
+      //    el total) y entra a cada lote (mueve el total y el lote). El total
+      //    queda igual; el saldo sin lote baja lo que subieron los lotes.
+      const primera = lineas[0] as ExpandedLine;
+      const salida: ExpandedLine = {
+        lineIndex: 0,
+        productId,
+        sku: primera.sku,
+        presentationId: null,
+        quantityBase: total,
+        quantityInput: total,
+        unitCost: null,
+        expand: false,
+      };
+      const header = { documentId: documento.id };
+      const base = {
+        tenantId: user.tenantId,
+        userId: user.userId,
+        reasonCode: "lot_assignment" as const,
+        warehouseId: input.warehouseId,
+        header,
+      };
+      await this.ledger.apply(tx, { ...base, direction: "exit", lines: [salida] });
+      const entrada = await this.ledger.apply(tx, { ...base, direction: "entry", lines: lineas });
+
+      const saldo = entrada.stock.find((s) => s.productId === productId)?.quantity ?? "0";
+      await recordMovementAudit(tx, this.auditService, {
+        user,
+        action: "inventory.lot_assign",
+        documentId: documento.id,
+        folio: documento.folio,
+        warehouseId: input.warehouseId,
+        reasonCode: "lot_assignment",
+        lines: lineas.map((l) => ({
+          productId,
+          quantity: l.quantityBase.toString(),
+          balanceAfter: saldo,
+          lotId: l.lotId ?? null,
+        })),
+        ip: meta.ip,
+        userAgent: meta.userAgent,
+      });
+
+      const confirmado = await this.documents.markConfirmed(
+        tx,
+        user.tenantId,
+        documento.id,
+        user.userId,
+      );
+
+      return {
+        document: {
+          id: confirmado.id,
+          folio: confirmado.folio,
+          type: confirmado.type,
+          status: confirmado.status,
+        },
+        lots: entrada.lots,
+      };
     });
   }
 

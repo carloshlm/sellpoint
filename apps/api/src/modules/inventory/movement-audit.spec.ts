@@ -81,6 +81,7 @@ describe("recordMovementAudit (F3-CORE-07)", () => {
       "inventory.transfer_receive",
       "inventory.transfer_cancel",
       "inventory.physical_count_approve",
+      "inventory.lot_assign",
     ]);
   });
 });

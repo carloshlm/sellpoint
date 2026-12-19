@@ -14,7 +14,8 @@
     "loss": "Merma",
     "consumption": "Consumo",
     "expired": "Caducado",
-    "physical_count": "Inventario físico"
+    "physical_count": "Inventario físico",
+    "lot_assignment": "Asignación de lote"
   },
   "warehouse": "Sucursal",
   "origin": "Sucursal origen",

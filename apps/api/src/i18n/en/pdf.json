@@ -14,7 +14,8 @@
     "loss": "Loss",
     "consumption": "Consumption",
     "expired": "Expired",
-    "physical_count": "Physical count"
+    "physical_count": "Physical count",
+    "lot_assignment": "Lot assignment"
   },
   "warehouse": "Store",
   "origin": "Origin store",

@@ -971,6 +971,7 @@ enum MovementReason {
   consumption
   expired
   physical_count
+  lot_assignment
 }
 
 /// EL LIBRO MAYOR del inventario: cada fila es un hecho que ya pasó.

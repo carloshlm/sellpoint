@@ -286,6 +286,7 @@ export const MOVEMENT_REASONS = [
   "consumption",
   "expired",
   "physical_count",
+  "lot_assignment",
 ] as const;
 export type MovementReason = (typeof MOVEMENT_REASONS)[number];
 
@@ -296,10 +297,30 @@ export type MovementReason = (typeof MOVEMENT_REASONS)[number];
  *
  * `transfer` y `physical_count` van en las DOS: el traspaso sale del origen y
  * entra al destino; el conteo saca el teórico y mete lo contado.
+ *
+ * `lot_assignment` también: ponerle lote a lo que quedó «Sin lote» saca esas
+ * piezas del saldo sin lote y las mete al lote, con el total igual.
  */
 export const REASONS_BY_DIRECTION: Record<MovementDirection, readonly MovementReason[]> = {
-  entry: ["invoice", "adjustment", "transfer", "customer_return", "sale_return", "physical_count"],
-  exit: ["adjustment", "transfer", "sale", "loss", "consumption", "expired", "physical_count"],
+  entry: [
+    "invoice",
+    "adjustment",
+    "transfer",
+    "customer_return",
+    "sale_return",
+    "physical_count",
+    "lot_assignment",
+  ],
+  exit: [
+    "adjustment",
+    "transfer",
+    "sale",
+    "loss",
+    "consumption",
+    "expired",
+    "physical_count",
+    "lot_assignment",
+  ],
 };
 
 /**
@@ -391,6 +412,9 @@ export const REASON_RULES: Record<MovementReason, ReasonRules> = {
   sale: NADA,
   sale_return: NADA,
   physical_count: NADA,
+  // Lo emite «Asignar lote» en «Stock por sucursal»: nadie lo elige en un
+  // formulario de entrada o salida.
+  lot_assignment: NADA,
 };
 
 export const TRANSFER_STATUSES = ["in_transit", "completed", "canceled"] as const;

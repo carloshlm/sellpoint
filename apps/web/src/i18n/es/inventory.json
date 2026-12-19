@@ -28,7 +28,8 @@
     "loss": "Merma o pérdida",
     "consumption": "Consumo interno",
     "expired": "Caducado",
-    "physical_count": "Inventario físico"
+    "physical_count": "Inventario físico",
+    "lot_assignment": "Asignación de lote"
   },
   "documentType": {
     "entry": "Entrada",

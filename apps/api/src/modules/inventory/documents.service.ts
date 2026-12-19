@@ -788,13 +788,20 @@ export class DocumentsService {
         //
         // Las líneas SIN contar no mueven nada: quien contaba no llegó a esa
         // fila, y omitir no es contar cero.
+        //
+        // Una ASIGNACIÓN DE LOTE tampoco suma: etiqueta piezas que ya estaban
+        // (salen del saldo sin lote y entran al lote), así que el total del
+        // producto queda igual. Con la fórmula de entrada, asignar 30 y 20 a
+        // un saldo de 50 mostraba que subía a 80 y a 100.
         const delta = esConteo
           ? line.counted === null
             ? new Prisma.Decimal(0)
             : new Prisma.Decimal(line.counted.toString()).minus(
                 teoricoPorLinea.get(line.lineNo) ?? new Prisma.Decimal(0),
               )
-          : (res?.quantityBase ?? new Prisma.Decimal(0)).mul(signo);
+          : document.reasonCode === "lot_assignment"
+            ? new Prisma.Decimal(0)
+            : (res?.quantityBase ?? new Prisma.Decimal(0)).mul(signo);
         const despues = antes === null ? null : antes.plus(delta);
         if (despues !== null) {
           acumulado.set(line.productId, despues);

@@ -16,7 +16,8 @@ export type MovementReason =
   | "loss"
   | "consumption"
   | "expired"
-  | "physical_count";
+  | "physical_count"
+  | "lot_assignment";
 
 export interface DocumentSummary {
   id: string;

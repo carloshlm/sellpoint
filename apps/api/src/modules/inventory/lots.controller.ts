@@ -1,6 +1,6 @@
-import { Body, Controller, Get, Patch, Query, Req, Res } from "@nestjs/common";
+import { Body, Controller, Get, Patch, Post, Query, Req, Res } from "@nestjs/common";
 import { ApiTags } from "@nestjs/swagger";
-import { normalizeLotCode } from "@sellpoint/shared";
+import { hasValidQuantityScale, normalizeLotCode, QUANTITY_MAX } from "@sellpoint/shared";
 import type { Request, Response } from "express";
 import { z } from "zod";
 import { UuidParam } from "../../common/http/uuid-param.decorator";
@@ -57,6 +57,53 @@ const updateLotSchema = z.object({
   lotCode: lotCodeField().optional(),
   expiresAt: z.iso.date().nullish(),
 });
+
+/** Cuántos lotes caben en una asignación: una caja que llegó mezclada, no un catálogo. */
+const MAX_LOTS_PER_ASSIGNMENT = 20;
+
+/**
+ * Asignar lote a lo que quedó «Sin lote». Cada renglón es un lote: su código,
+ * su caducidad y cuántas piezas lo llevan, en unidad base. La caducidad es
+ * OBLIGATORIA: un lote nuevo no nace sin ella (la misma regla de las
+ * entradas), y en uno que ya existe tiene que coincidir con la suya.
+ *
+ * El mismo código dos veces es un 400 y no una suma callada: quien lo
+ * escribió dos veces probablemente quiso escribir dos lotes distintos.
+ */
+const assignLotsSchema = z
+  .object({
+    warehouseId: z.uuid(),
+    lots: z
+      .array(
+        z
+          .object({
+            lotCode: lotCodeField(),
+            expiresAt: z.iso.date(),
+            quantity: z
+              .number()
+              .positive({ message: "inventory.quantity_must_be_positive" })
+              .max(QUANTITY_MAX, { message: "inventory.quantity_too_large" })
+              .refine(hasValidQuantityScale, { message: "inventory.quantity_too_many_decimals" }),
+          })
+          .strict(),
+      )
+      .min(1)
+      .max(MAX_LOTS_PER_ASSIGNMENT),
+  })
+  .strict()
+  .superRefine((value, ctx) => {
+    const vistos = new Set<string>();
+    value.lots.forEach((lote, index) => {
+      if (vistos.has(lote.lotCode)) {
+        ctx.addIssue({
+          code: "custom",
+          message: "inventory.lot_assign_duplicate_code",
+          path: ["lots", index, "lotCode"],
+        });
+      }
+      vistos.add(lote.lotCode);
+    });
+  });
 
 @ApiTags("inventory")
 @Controller()
@@ -148,6 +195,30 @@ export class LotsController {
     @Req() request: Request,
   ) {
     return this.lots.updateLot(user, id, lotId, dto, {
+      ip: request.ip,
+      userAgent: request.headers["user-agent"],
+    });
+  }
+
+  /**
+   * Le pone lote a las piezas que quedaron «Sin lote» en una sucursal: las
+   * que entraron antes de prender el control por lote. El total no cambia; el
+   * kardex lo cuenta con el motivo «Asignación de lote». Mismo permiso y mismo
+   * plan que editar un lote: también decide de qué partida sale la próxima
+   * venta.
+   */
+  @RequiresFeature("lots")
+  @Post("products/:id/lots/assign")
+  @RequirePermissions("inventory:movement")
+  assignUnlotted(
+    @CurrentUser() user: AuthUser,
+    @CurrentUserScope() scope: UserScope,
+    @UuidParam("id") id: string,
+    @Body(new ZodValidationPipe(assignLotsSchema, "inventory.invalid_body"))
+    dto: z.infer<typeof assignLotsSchema>,
+    @Req() request: Request,
+  ) {
+    return this.lots.assignUnlotted(user, scope, id, dto, {
       ip: request.ip,
       userAgent: request.headers["user-agent"],
     });

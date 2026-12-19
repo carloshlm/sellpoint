@@ -1,0 +1,267 @@
+import type { INestApplication } from "@nestjs/common";
+import { Test, type TestingModule } from "@nestjs/testing";
+import request from "supertest";
+import type { App } from "supertest/types";
+import { AppModule } from "../../src/app.module";
+import { PrismaService } from "../../src/infrastructure/prisma/prisma.service";
+import { MAILER } from "../../src/modules/mail/mailer.port";
+import { NoopMailer } from "../../src/modules/mail/noop.mailer";
+import {
+  almacenInicial,
+  bearer,
+  cargarStock,
+  crearProducto,
+  registerTenant,
+  type TenantFixture,
+} from "./support/billing-scenario";
+import { usuarioConRol } from "./support/medical-clinic-scenario";
+import { startTestApp } from "./support/start-test-app";
+
+/**
+ * Asignar lote a lo que quedó «Sin lote».
+ *
+ * El caso del cliente: un producto nace SIN control por lote, recibe
+ * mercancía y después se le prende el control. Esas piezas quedan como saldo
+ * sin lote (`stock_by_warehouse − Σ stock_lots`), que no tiene fila propia y
+ * por eso no se podía editar. La asignación las etiqueta con su lote y su
+ * caducidad sin cambiar el total del almacén.
+ */
+interface StockRow {
+  warehouseId: string;
+  quantity: string;
+  unlottedQuantity?: string | null;
+  lots?: { lotCode: string; expiresAt: string | null; quantity: string }[];
+}
+
+interface KardexRow {
+  direction: "entry" | "exit";
+  reasonCode: string;
+  quantity: string;
+  lot: { lotCode: string } | null;
+  document: { id: string; folio: string; type: string; status: string };
+}
+
+describe("Asignar lote a lo que quedó sin lote", () => {
+  let app: INestApplication<App>;
+  let prisma: PrismaService;
+  let fx: TenantFixture;
+  let almacen: string;
+  const http = () => request(app.getHttpServer());
+
+  const asignar = (productId: string, lots: unknown[], token = fx.token) =>
+    http()
+      .post(`/products/${productId}/lots/assign`)
+      .set("Authorization", bearer(token))
+      .send({ warehouseId: almacen, lots });
+
+  /** El producto del cliente: entra sin lote y después se le prende el control. */
+  async function productoQueNacioSinLote(cantidad: number): Promise<string> {
+    const { id } = await crearProducto(app, fx.token);
+    await cargarStock(app, fx.token, almacen, id, cantidad);
+    await http()
+      .patch(`/products/${id}`)
+      .set("Authorization", bearer(fx.token))
+      .send({ tracksLots: true })
+      .expect(200);
+    return id;
+  }
+
+  async function stock(productId: string): Promise<StockRow> {
+    const res = await http()
+      .get(`/products/${productId}/stock`)
+      .set("Authorization", bearer(fx.token))
+      .expect(200);
+    const fila = (res.body as { rows: StockRow[] }).rows.find((r) => r.warehouseId === almacen);
+    if (!fila) {
+      throw new Error("el almacén no salió en el stock del producto");
+    }
+    return fila;
+  }
+
+  async function kardex(productId: string): Promise<KardexRow[]> {
+    const res = await http()
+      .get(`/products/${productId}/kardex`)
+      .query({ warehouseId: almacen })
+      .set("Authorization", bearer(fx.token))
+      .expect(200);
+    return (res.body as { rows: KardexRow[] }).rows;
+  }
+
+  const documentos = () =>
+    prisma.withTenantContext(fx.tenantId, (tx) => tx.inventoryDocument.count());
+
+  beforeAll(async () => {
+    const moduleRef: TestingModule = await Test.createTestingModule({ imports: [AppModule] })
+      .overrideProvider(MAILER)
+      .useValue(new NoopMailer())
+      .compile();
+    app = moduleRef.createNestApplication<INestApplication<App>>();
+    await startTestApp(app);
+    prisma = app.get(PrismaService);
+    fx = await registerTenant(app, "lot-assign");
+    almacen = await almacenInicial(prisma, fx.tenantId);
+  });
+
+  afterAll(async () => {
+    await app.close();
+  });
+
+  it("reparte lo sin lote en dos lotes sin cambiar el total, y el kardex lo cuenta con un solo folio", async () => {
+    const productId = await productoQueNacioSinLote(50);
+    expect((await stock(productId)).unlottedQuantity).toBe("50");
+
+    const res = await asignar(productId, [
+      { lotCode: "l-a1", expiresAt: "2038-03-01", quantity: 30 },
+      { lotCode: "L-B2", expiresAt: "2038-06-01", quantity: 20 },
+    ]).expect(201);
+    const { document } = res.body as { document: { id: string; folio: string } };
+
+    const fila = await stock(productId);
+    expect(fila.quantity).toBe("50");
+    expect(fila.unlottedQuantity).toBeNull();
+    expect(
+      (fila.lots ?? []).map((l) => [l.lotCode, l.expiresAt?.slice(0, 10), l.quantity]),
+    ).toEqual([
+      ["L-A1", "2038-03-01", "30"],
+      ["L-B2", "2038-06-01", "20"],
+    ]);
+
+    const asignacion = (await kardex(productId)).filter((r) => r.reasonCode === "lot_assignment");
+    expect(
+      asignacion
+        .map((r) => [r.direction, r.lot?.lotCode ?? null, Number(r.quantity), r.document.folio])
+        .sort(),
+    ).toEqual(
+      [
+        ["entry", "L-A1", 30, document.folio],
+        ["entry", "L-B2", 20, document.folio],
+        ["exit", null, 50, document.folio],
+      ].sort(),
+    );
+
+    const guardado = await prisma.withTenantContext(fx.tenantId, (tx) =>
+      tx.inventoryDocument.findUniqueOrThrow({
+        where: { id: document.id },
+        select: { type: true, status: true, reasonCode: true, _count: { select: { lines: true } } },
+      }),
+    );
+    expect(guardado).toEqual({
+      type: "entry",
+      status: "confirmed",
+      reasonCode: "lot_assignment",
+      _count: { lines: 2 },
+    });
+
+    // El detalle del documento no dice que el saldo subió: el total sigue en 50.
+    const detalle = await http()
+      .get(`/inventory/documents/${document.id}`)
+      .set("Authorization", bearer(fx.token))
+      .expect(200);
+    const lineas = (detalle.body as { rows: { stockBefore: string; stockAfter: string }[] }).rows;
+    expect(lineas.map((l) => [Number(l.stockBefore), Number(l.stockAfter)])).toEqual([
+      [50, 50],
+      [50, 50],
+    ]);
+  });
+
+  it("asigna solo una parte: lo demás sigue sin lote", async () => {
+    const productId = await productoQueNacioSinLote(50);
+
+    await asignar(productId, [
+      { lotCode: "PARCIAL", expiresAt: "2038-03-01", quantity: 10 },
+    ]).expect(201);
+
+    const fila = await stock(productId);
+    expect(fila.quantity).toBe("50");
+    expect(fila.unlottedQuantity).toBe("40");
+    expect((fila.lots ?? []).map((l) => [l.lotCode, l.quantity])).toEqual([["PARCIAL", "10"]]);
+  });
+
+  it("no asigna más de lo que hay sin lote: 422 y nada cambia", async () => {
+    const productId = await productoQueNacioSinLote(50);
+    const antes = await documentos();
+
+    const res = await asignar(productId, [
+      { lotCode: "UNO", expiresAt: "2038-03-01", quantity: 30 },
+      { lotCode: "DOS", expiresAt: "2038-03-01", quantity: 21 },
+    ]).expect(422);
+    expect(res.body).toMatchObject({ code: "inventory.lot_assign_exceeds_unlotted" });
+
+    expect(await documentos()).toBe(antes);
+    const fila = await stock(productId);
+    expect(fila.unlottedQuantity).toBe("50");
+    expect(fila.lots).toEqual([]);
+  });
+
+  it("un código que ya existe suma a ese lote; con otra caducidad, 409 y nada cambia", async () => {
+    const productId = await productoQueNacioSinLote(50);
+    await asignar(productId, [{ lotCode: "MISMO", expiresAt: "2038-03-01", quantity: 5 }]).expect(
+      201,
+    );
+
+    await asignar(productId, [{ lotCode: "mismo", expiresAt: "2038-03-01", quantity: 10 }]).expect(
+      201,
+    );
+    let fila = await stock(productId);
+    expect((fila.lots ?? []).map((l) => [l.lotCode, l.quantity])).toEqual([["MISMO", "15"]]);
+    expect(fila.unlottedQuantity).toBe("35");
+
+    const antes = await documentos();
+    const res = await asignar(productId, [
+      { lotCode: "MISMO", expiresAt: "2039-01-01", quantity: 5 },
+    ]).expect(409);
+    expect(res.body).toMatchObject({ code: "inventory.lot_expiry_mismatch" });
+    expect(await documentos()).toBe(antes);
+    fila = await stock(productId);
+    expect(
+      (fila.lots ?? []).map((l) => [l.lotCode, l.expiresAt?.slice(0, 10), l.quantity]),
+    ).toEqual([["MISMO", "2038-03-01", "15"]]);
+  });
+
+  it("acepta una caducidad pasada, igual que «Editar lote»", async () => {
+    const productId = await productoQueNacioSinLote(8);
+
+    await asignar(productId, [{ lotCode: "VIEJO", expiresAt: "2026-01-15", quantity: 8 }]).expect(
+      201,
+    );
+
+    const fila = await stock(productId);
+    expect(fila.lots).toEqual([
+      expect.objectContaining({ lotCode: "VIEJO", quantity: "8", expired: true }),
+    ]);
+  });
+
+  it("el mismo código dos veces en una asignación: 400 y nada cambia", async () => {
+    const productId = await productoQueNacioSinLote(20);
+    const antes = await documentos();
+
+    await asignar(productId, [
+      { lotCode: "REPE", expiresAt: "2038-03-01", quantity: 5 },
+      { lotCode: "repe", expiresAt: "2038-03-01", quantity: 5 },
+    ]).expect(400);
+
+    expect(await documentos()).toBe(antes);
+  });
+
+  it("un producto sin control por lote: 422", async () => {
+    const { id } = await crearProducto(app, fx.token);
+    await cargarStock(app, fx.token, almacen, id, 10);
+
+    const res = await asignar(id, [
+      { lotCode: "NOPE", expiresAt: "2038-03-01", quantity: 5 },
+    ]).expect(422);
+    expect(res.body).toMatchObject({ code: "inventory.lot_not_tracked" });
+  });
+
+  it("el Cajero de fábrica, que no registra movimientos: 403", async () => {
+    const productId = await productoQueNacioSinLote(10);
+    const cajero = await usuarioConRol(app, fx, "seller", "cajero-lote");
+
+    await asignar(
+      productId,
+      [{ lotCode: "CAJA", expiresAt: "2038-03-01", quantity: 5 }],
+      cajero,
+    ).expect(403);
+    expect((await stock(productId)).unlottedQuantity).toBe("10");
+  });
+});

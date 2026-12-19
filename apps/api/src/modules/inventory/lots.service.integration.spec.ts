@@ -6,9 +6,11 @@ import { PrismaService } from "../../infrastructure/prisma/prisma.service";
 import { AuditService } from "../audit/audit.service";
 import type { AuthUser } from "../auth/types/auth-user";
 import { WeightedCostService } from "../cost/weighted-cost.service";
+import { DocumentsService } from "./documents.service";
 import { InventoryExportService } from "./inventory-export.service";
 import type { KardexService } from "./kardex.service";
 import { LotsService } from "./lots.service";
+import { StockLedgerService } from "./stock-ledger.service";
 
 /**
  * Integration (Postgres REAL) — F10-KPI-09: cuánto vale lo que vence.
@@ -68,7 +70,15 @@ describe("LotsService.listExpiring — cuánto vale lo que vence (F10-KPI-09)", 
       new ConfigService<Env, true>({ DATABASE_URL: process.env.DATABASE_URL }),
     );
     await prisma.onModuleInit();
-    lots = new LotsService(prisma, new AuditService(), new WeightedCostService(prisma));
+    // Esta prueba solo lee lotes por vencer: la asignación (ledger y documentos)
+    // no se usa aquí.
+    lots = new LotsService(
+      prisma,
+      new AuditService(),
+      new WeightedCostService(prisma),
+      {} as StockLedgerService,
+      {} as DocumentsService,
+    );
     exportaciones = new InventoryExportService(lots, {} as KardexService);
 
     stamp = Date.now();

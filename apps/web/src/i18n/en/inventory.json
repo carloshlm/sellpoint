@@ -28,7 +28,8 @@
     "loss": "Loss or damage",
     "consumption": "Internal consumption",
     "expired": "Expired",
-    "physical_count": "Stock count"
+    "physical_count": "Stock count",
+    "lot_assignment": "Lot assignment"
   },
   "documentType": {
     "entry": "Entry",
