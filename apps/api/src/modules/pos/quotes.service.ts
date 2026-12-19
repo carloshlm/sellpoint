@@ -30,6 +30,7 @@ import {
 } from "./lookup.strategies";
 import { channelBriefOf, findAvailableChannel } from "./sale-channels.service";
 import { assertHasSalePrice, notSellable } from "./sale-price";
+import { assertServiceWholeUnits } from "./service-quantity";
 import { allowNegativeStock } from "./stock-policy";
 import { hideStockFromItem } from "./stock-visibility";
 import { contextoFiscal, grupoDe, snapshotDeTasas, taxRatesJson } from "./tax-resolver";
@@ -639,13 +640,22 @@ export class QuotesService {
    * descuenta lo caducado, así que la misma consulta que alimenta al buscador
    * cierra la regla acá sin duplicar el criterio.
    */
-  private resolverLineas(
+  private async resolverLineas(
     tx: Prisma.TransactionClient,
     user: AuthUser,
     warehouseId: string,
     lines: QuoteLineDto[],
   ): Promise<LineaResuelta[]> {
-    return this.resolverLineasParaModulo(tx, user, warehouseId, lines);
+    const resueltas = await this.resolverLineasParaModulo(tx, user, warehouseId, lines);
+    // F10-SEC2-04: la cotización que arma la caja lleva los servicios en
+    // enteros, como la venta. Los módulos que cotizan por dentro (restaurante,
+    // consultorio) siguen sus propias reglas de cantidad.
+    for (const [i, linea] of resueltas.entries()) {
+      if (linea.kind === "service") {
+        assertServiceWholeUnits(linea.description, (lines[i] as QuoteLineDto).quantity, i);
+      }
+    }
+    return resueltas;
   }
 
   /**

@@ -40,6 +40,7 @@ import { channelBriefOf, channelsById, toSaleChannelBrief } from "./sale-channel
 import { hooksReadItems, runSaleHooks, SaleHooksRegistry } from "./sale-hooks";
 import { assertHasSalePrice, notSellable } from "./sale-price";
 import { buildSalesWhere } from "./sales-where";
+import { assertServiceWholeUnits } from "./service-quantity";
 import { allowNegativeStock } from "./stock-policy";
 import { contextoFiscal, grupoCongelado, grupoDe, snapshotDeTasas } from "./tax-resolver";
 import { armarTotales, type GrupoResuelto, type LineaTotalizada } from "./totals";
@@ -334,9 +335,9 @@ export class SalesService {
             return {
               unitPrice: precio.unitPrice,
               quantity: new Prisma.Decimal(line.quantity),
-              discount: new Prisma.Decimal(line.discount ?? 0).plus(
-                new Prisma.Decimal(partesCents[i] ?? 0).dividedBy(100),
-              ),
+              // Solo la parte del descuento del ticket (F10-SEC2-04): ya no
+              // hay descuento por renglón.
+              discount: new Prisma.Decimal(partesCents[i] ?? 0).dividedBy(100),
               grupo:
                 precio.kind === "concept" ? precio.taxFrozen : grupoDe(fiscal, precio.taxGroupId),
             };
@@ -512,9 +513,7 @@ export class SalesService {
               create: dto.lines.map((line, i) => {
                 const precio = precios[i] as PrecioResuelto;
                 const cantidad = new Prisma.Decimal(line.quantity);
-                const desc = new Prisma.Decimal(line.discount ?? 0).plus(
-                  new Prisma.Decimal(partesCents[i] ?? 0).dividedBy(100),
-                );
+                const desc = new Prisma.Decimal(partesCents[i] ?? 0).dividedBy(100);
                 // El costo viaja en la MISMA unidad que unitPrice. Fuente
                 // PRIMERA: el catálogo (presentación o servicio — el número
                 // que el dueño ve y edita; Carlos, 2026-09-01). De red, el
@@ -1069,9 +1068,7 @@ export class SalesService {
     canales: CanalesDelCobro,
   ): Promise<void> {
     const rechazo = new UnprocessableEntityException({ message: "pos.quote_charge_as_is" });
-    const conDescuento =
-      dto.discount !== undefined || dto.lines.some((line) => (line.discount ?? 0) > 0);
-    if (conDescuento) {
+    if (dto.discount !== undefined) {
       throw rechazo;
     }
     const heredado = canales.quote ?? canales.fallback;
@@ -1322,6 +1319,18 @@ export class SalesService {
             args: { lineIndex: i },
           });
         }
+        // F10-SEC2-04: menos piezas enteras se cobran, pero una fracción solo
+        // si es la cantidad exacta cotizada. Si no, cobrar 0.01 de un concepto
+        // de $300 sería otro descuento sin código ni tope.
+        if (
+          !Number.isInteger(line.quantity) &&
+          !new Prisma.Decimal(line.quantity).equals(cotizada.quantity)
+        ) {
+          throw new UnprocessableEntityException({
+            message: "pos.concept_quantity_fraction",
+            args: { lineIndex: i },
+          });
+        }
         resueltos.push({
           kind: "concept",
           unitPrice: cotizada.unitPrice,
@@ -1343,7 +1352,7 @@ export class SalesService {
       if (line.serviceId !== undefined) {
         const servicio = await tx.service.findFirst({
           where: { id: line.serviceId, tenantId: user.tenantId, isActive: true },
-          select: { code: true, price: true, cost: true, taxGroupId: true },
+          select: { code: true, name: true, price: true, cost: true, taxGroupId: true },
         });
         if (servicio === null) {
           throw new UnprocessableEntityException({
@@ -1351,10 +1360,19 @@ export class SalesService {
             args: { lineIndex: i },
           });
         }
+        const origen = origenDe(line, i);
+        assertServiceWholeUnits(
+          servicio.name,
+          line.quantity,
+          i,
+          line.quoteLineId === undefined
+            ? undefined
+            : lineasCotizadas.get(line.quoteLineId)?.quantity,
+        );
         resueltos.push({
           kind: "service",
           ...sinConcepto,
-          ...origenDe(line, i),
+          ...origen,
           unitPrice: servicio.price ?? new Prisma.Decimal(0),
           catalogCost: servicio.cost,
           quantityBase: new Prisma.Decimal(line.quantity),

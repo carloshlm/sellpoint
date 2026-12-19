@@ -943,7 +943,7 @@ describe("Cotización (F4-QUOTE)", () => {
         await nadaGuardado(t, antes);
       });
 
-      it("con descuento, del renglón o del ticket → 422", async () => {
+      it("con descuento: el del ticket → 422; el del renglón, 400 desde el esquema", async () => {
         const t = await cotizacionTalCual();
         const antes = await movimientosDe(t);
         const [doble, flete, sencillo] = t.renglones;
@@ -953,10 +953,11 @@ describe("Cotización (F4-QUOTE)", () => {
           .send({ discountCode: "1234" })
           .expect(200);
 
-        const delRenglon = await cobrar(t, {
+        // El del renglón ni siquiera pasa del esquema (F10-SEC2-04): ninguna
+        // venta lo acepta, con cotización o sin ella.
+        await cobrar(t, {
           lines: [{ ...doble, discount: 1 }, flete, sencillo],
-        }).expect(422);
-        esElRechazo(delRenglon.body);
+        }).expect(400);
         const delTicket = await cobrar(t, {
           lines: t.renglones,
           discount: { amount: 5, code: "1234" },

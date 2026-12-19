@@ -272,7 +272,7 @@ describe("Ventas por producto y por servicio", () => {
       paymentMethod: "cash",
       lines: [
         { productId: ids.agua, presentationId: ids.caja, quantity: 1 },
-        { productId: ids.agua, presentationId: ids.pieza, quantity: 3, discount: 6 },
+        { productId: ids.agua, presentationId: ids.pieza, quantity: 3 },
         { productId: ids.libro, quantity: 1 },
         { serviceId: ids.envio, quantity: 1 },
       ],
@@ -361,7 +361,8 @@ describe("Ventas por producto y por servicio", () => {
           "17.93",
           "130.00",
         ],
-        // Tres piezas de $12 menos $6 de descuento de línea.
+        // Tres piezas de $12. Ya no lleva descuento de línea (F10-SEC2-04): la
+        // venta lo rechaza, y el descuento lo cubre la segunda venta, del ticket.
         [
           v1,
           expect.any(String),
@@ -372,8 +373,8 @@ describe("Ventas por producto y por servicio", () => {
           "3",
           "Pieza",
           "12.00",
-          "4.14",
-          "30.00",
+          "4.96",
+          "36.00",
         ],
         [
           v1,
@@ -412,7 +413,7 @@ describe("Ventas por producto y por servicio", () => {
 
     it("el pie suma Impuesto y Total del periodo, sin las anuladas", async () => {
       const { totals } = await pagina("/reports/sales-by-product");
-      expect(totals).toEqual({ tax: "25.05", total: "331.60" });
+      expect(totals).toEqual({ tax: "25.87", total: "337.60" });
     });
 
     it("una venta anulada no aparece: ni en los renglones, ni en el pie, ni en el Excel", async () => {

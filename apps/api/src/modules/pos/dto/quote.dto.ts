@@ -1,4 +1,4 @@
-import { conceptLineSchema } from "@sellpoint/shared";
+import { conceptLineSchema, hasValidQuantityScale } from "@sellpoint/shared";
 import { z } from "zod";
 
 /**
@@ -22,7 +22,16 @@ const quoteLineSchema = z
      */
     concept: conceptLineSchema.optional(),
     presentationId: z.string().uuid().optional(),
-    quantity: z.coerce.number().positive({ message: "pos.quantity_positive" }),
+    /**
+     * F10-SEC2-04: mayor que cero, con hasta cuatro decimales y hasta
+     * `QUANTITY_MAX`, como el inventario y el restaurante. Sin escala, 0.00001
+     * de algo se guardaba como 0.0000 y una cantidad cualquiera bajaba el
+     * cobro sin pasar por el código del descuento.
+     */
+    quantity: z.coerce
+      .number()
+      .positive({ message: "pos.quantity_positive" })
+      .refine(hasValidQuantityScale, { message: "pos.invalid_quantity" }),
   })
   .strict()
   .refine(

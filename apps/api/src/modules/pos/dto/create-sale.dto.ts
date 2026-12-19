@@ -1,5 +1,6 @@
 import {
   hasValidMoneyScale,
+  hasValidQuantityScale,
   isDiscountCode,
   MONEY_MAX,
   PAYMENT_METHODS,
@@ -12,8 +13,13 @@ import { z } from "zod";
  *
  * El precio lo pone el servidor leyendo el catálogo. Si viajara en el POST,
  * alterarlo sería cambiar lo que se cobra — y no habría forma de distinguir un
- * descuento legítimo de una manipulación. El descuento sí viaja, porque es una
- * decisión de quien vende y queda registrada como tal.
+ * descuento legítimo de una manipulación.
+ *
+ * Tampoco viaja un descuento por renglón (F10-SEC2-04, 2026-12-19): el único
+ * descuento de una venta es el del ticket, que pasa por el código y el tope
+ * del negocio y se prorratea en el servidor. El del renglón se restaba
+ * directo, sin código ni tope, y la pantalla nunca lo usó: con `.strict()`,
+ * mandarlo es un 400.
  */
 const saleLineSchema = z
   .object({
@@ -33,8 +39,16 @@ const saleLineSchema = z
      * catálogo: el rastro no decide cuánto se cobra.
      */
     quoteLineId: z.string().uuid().optional(),
-    quantity: z.coerce.number().positive({ message: "pos.quantity_positive" }),
-    discount: z.coerce.number().min(0).optional(),
+    /**
+     * F10-SEC2-04: mayor que cero, con hasta cuatro decimales y hasta
+     * `QUANTITY_MAX`, como el inventario y el restaurante. Sin escala, 0.00001
+     * de algo se guardaba como 0.0000 y una cantidad cualquiera bajaba el
+     * cobro sin pasar por el código del descuento.
+     */
+    quantity: z.coerce
+      .number()
+      .positive({ message: "pos.quantity_positive" })
+      .refine(hasValidQuantityScale, { message: "pos.invalid_quantity" }),
   })
   .strict()
   .refine(
