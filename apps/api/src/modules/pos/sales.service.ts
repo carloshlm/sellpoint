@@ -21,6 +21,7 @@ import {
 import { Prisma } from "../../generated/prisma/client";
 import { PrismaService } from "../../infrastructure/prisma/prisma.service";
 import type { UserScope } from "../../infrastructure/warehouse-scope/request-warehouse-scope";
+import { AuditService } from "../audit/audit.service";
 import type { AuthUser } from "../auth/types/auth-user";
 import { EntitlementsService } from "../billing/entitlements.service";
 import { SalesPlanGate } from "../billing/sales-plan.gate";
@@ -154,6 +155,7 @@ export class SalesService {
     private readonly weightedCost: WeightedCostService,
     private readonly authorizationCode: AuthorizationCodeService,
     private readonly saleHooks: SaleHooksRegistry,
+    private readonly auditService: AuditService,
   ) {}
 
   private readonly logger = new Logger(SalesService.name);
@@ -917,6 +919,40 @@ export class SalesService {
     if (tomadas.count !== 1) {
       return "already_canceled";
     }
+    // Sin efectivo no se tomó el turno; su estado se lee solo para la bitácora.
+    const estadoDelTurno =
+      turno?.status ??
+      (
+        await tx.cashboxSession.findFirst({
+          where: { id: venta.cashboxSessionId, tenantId: user.tenantId },
+          select: { status: true },
+        })
+      )?.status ??
+      null;
+    // F10-SEC2-10 — toda anulación deja rastro en la bitácora: quién (el
+    // usuario), cuándo (la fecha de la fila), antes y después. Va aquí, en la
+    // función común, para que también lo deje la corrección de una cuenta del
+    // restaurante. `afterShiftClose` marca la que llega con el turno cerrado.
+    await this.auditService.record(tx, {
+      tenantId: user.tenantId,
+      userId: user.userId,
+      action: "pos.sale_canceled",
+      resourceType: "sale",
+      resourceId: venta.id,
+      before: {
+        status: venta.status,
+        folio: venta.folio,
+        total: venta.total.toFixed(2),
+        cashboxSessionId: venta.cashboxSessionId,
+      },
+      after: {
+        status: "canceled",
+        reason: dto.reason,
+        afterShiftClose: estadoDelTurno === "closed",
+        cashRefund: enEfectivo === null ? null : enEfectivo.toFixed(2),
+        refundSessionId: turnoQueDevuelve?.id ?? null,
+      },
+    });
     if (turno?.status === "open" && enEfectivo !== null) {
       await this.assertCajonAlcanza(tx, user, turno, enEfectivo);
     }

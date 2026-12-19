@@ -19,7 +19,12 @@ describe("AdminBillingService", () => {
     tenantDiscount: { findFirst: jest.Mock; findMany: jest.Mock };
     tenantModule: { findMany: jest.Mock };
     stockByWarehouse: { findMany: jest.Mock };
-    plan: { findUniqueOrThrow: jest.Mock; findMany: jest.Mock; update: jest.Mock };
+    plan: {
+      findUniqueOrThrow: jest.Mock;
+      findMany: jest.Mock;
+      update: jest.Mock;
+      findUnique: jest.Mock;
+    };
     planPrice: { upsert: jest.Mock };
   };
   let prisma: {
@@ -30,6 +35,7 @@ describe("AdminBillingService", () => {
     tenant: { findMany: jest.Mock; findUnique: jest.Mock };
   };
   let service: AdminBillingService;
+  let auditService: { record: jest.Mock };
 
   beforeEach(() => {
     tx = {
@@ -42,7 +48,12 @@ describe("AdminBillingService", () => {
       },
       tenantModule: { findMany: jest.fn().mockResolvedValue([]) },
       stockByWarehouse: { findMany: jest.fn().mockResolvedValue([]) },
-      plan: { findUniqueOrThrow: jest.fn(), findMany: jest.fn(), update: jest.fn() },
+      plan: {
+        findUniqueOrThrow: jest.fn(),
+        findMany: jest.fn(),
+        update: jest.fn(),
+        findUnique: jest.fn(),
+      },
       planPrice: { upsert: jest.fn() },
     };
     prisma = {
@@ -61,8 +72,9 @@ describe("AdminBillingService", () => {
         findUnique: jest.fn().mockResolvedValue({ timezone: "America/Mexico_City" }),
       },
     };
+    auditService = { record: jest.fn().mockResolvedValue(undefined) };
     // biome-ignore lint/suspicious/noExplicitAny: mocks parciales a propósito
-    service = new AdminBillingService(prisma as any);
+    service = new AdminBillingService(prisma as any, auditService as any);
   });
 
   describe("listTenants (F7-ADMIN-02)", () => {
@@ -301,23 +313,94 @@ describe("AdminBillingService", () => {
   });
 
   describe("updatePlan (F7-ADMIN-05)", () => {
+    const OPERADOR = { userId: "op-1", tenantId: TENANT_A } as never;
+    const planPlus = (maxUsers: number, priceMonthly: string) => ({
+      id: "plan-plus",
+      code: "plus",
+      name: "Plus",
+      description: null,
+      isActive: true,
+      maxUsers,
+      maxWarehouses: 10,
+      dailySalesLimit: null,
+      features: { pos: true },
+      prices: [
+        {
+          country: "MX",
+          currency: "MXN",
+          priceMonthly: { toFixed: () => priceMonthly },
+          priceYearly: { toFixed: () => `${Number(priceMonthly) * 10}.00` },
+        },
+      ],
+    });
+
+    beforeEach(() => {
+      tx.plan.findUnique.mockResolvedValue(planPlus(20, "499.00"));
+      tx.plan.update.mockResolvedValue({ id: "plan-plus", code: "plus" });
+      tx.plan.findUniqueOrThrow.mockResolvedValue(planPlus(25, "549.00"));
+    });
+
     it("valida las features con el schema estricto: un typo revienta, no se guarda", async () => {
       await expect(
-        service.updatePlan("plus", { features: { pos: true, lotes: true } }),
+        service.updatePlan("plus", { features: { pos: true, lotes: true } }, OPERADOR),
       ).rejects.toThrow();
-      expect(prisma.plan.update).not.toHaveBeenCalled();
+      expect(tx.plan.update).not.toHaveBeenCalled();
+    });
+
+    it("un plan que no existe da 404 y no escribe nada", async () => {
+      tx.plan.findUnique.mockResolvedValue(null);
+
+      await expect(service.updatePlan("nada", { maxUsers: 2 }, OPERADOR)).rejects.toMatchObject({
+        response: { message: "billing.plan_not_found" },
+      });
+      expect(tx.plan.update).not.toHaveBeenCalled();
+      expect(auditService.record).not.toHaveBeenCalled();
+    });
+
+    it("deja en la bitácora del operador quién, antes y después (F10-SEC2-10)", async () => {
+      await service.updatePlan(
+        "plus",
+        { maxUsers: 25, prices: [{ country: "MX", currency: "MXN", priceMonthly: "549.00" }] },
+        OPERADOR,
+        { ip: "1.2.3.4" },
+      );
+
+      expect(prisma.withTenantContext).toHaveBeenCalledWith(TENANT_A, expect.any(Function));
+      expect(auditService.record).toHaveBeenCalledWith(
+        tx,
+        expect.objectContaining({
+          tenantId: TENANT_A,
+          userId: "op-1",
+          action: "billing.plan_updated",
+          resourceType: "plan",
+          resourceId: "plan-plus",
+          ip: "1.2.3.4",
+          before: expect.objectContaining({
+            maxUsers: 20,
+            prices: [expect.objectContaining({ country: "MX", priceMonthly: "499.00" })],
+          }),
+          after: expect.objectContaining({
+            maxUsers: 25,
+            prices: [expect.objectContaining({ country: "MX", priceMonthly: "549.00" })],
+          }),
+        }),
+      );
     });
 
     it("actualiza límites y upsertea precios con el anual = mensual × 10 (el CHECK manda)", async () => {
-      await service.updatePlan("plus", {
-        maxUsers: 25,
-        prices: [{ country: "MX", currency: "MXN", priceMonthly: "549.00" }],
-      });
+      await service.updatePlan(
+        "plus",
+        {
+          maxUsers: 25,
+          prices: [{ country: "MX", currency: "MXN", priceMonthly: "549.00" }],
+        },
+        OPERADOR,
+      );
 
-      expect(prisma.plan.update).toHaveBeenCalledWith(
+      expect(tx.plan.update).toHaveBeenCalledWith(
         expect.objectContaining({ where: { code: "plus" }, data: { maxUsers: 25 } }),
       );
-      expect(prisma.planPrice.upsert).toHaveBeenCalledWith(
+      expect(tx.planPrice.upsert).toHaveBeenCalledWith(
         expect.objectContaining({
           create: expect.objectContaining({ priceMonthly: "549.00", priceYearly: "5490.00" }),
           update: expect.objectContaining({ priceMonthly: "549.00", priceYearly: "5490.00" }),

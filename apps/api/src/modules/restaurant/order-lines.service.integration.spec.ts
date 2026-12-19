@@ -74,7 +74,12 @@ describe("OrderLinesService: pedir una ronda (F9-RESTO-10)", () => {
   beforeAll(async () => {
     prisma = await prismaDePruebas();
     orders = new OrdersService(prisma, entitlementsDePruebas(), new AuditService());
-    lines = new OrderLinesService(prisma, quotesDePruebas(prisma), entitlementsDePruebas());
+    lines = new OrderLinesService(
+      prisma,
+      quotesDePruebas(prisma),
+      entitlementsDePruebas(),
+      new AuditService(),
+    );
     salon = await negocioConSalon(prisma);
     tacos = await producto(prisma, salon, { name: "Tacos", price: 89.5, stock: 100 });
     agua = await producto(prisma, salon, { name: "Agua", price: 35, stock: 100 });
@@ -315,6 +320,45 @@ describe("OrderLinesService: pedir una ronda (F9-RESTO-10)", () => {
       await expect(corregir(otro, cuenta.id, primero, { quantity: 0.5 })).resolves.toMatchObject({
         estimatedTotal: "135.00",
       });
+    });
+
+    // F10-SEC2-10 — lo que baja el total de una cuenta deja rastro.
+    it("bajar una cantidad deja en la bitácora quién, antes y después; subirla o cambiar la nota, no", async () => {
+      const { otro, cuenta, primero } = await cuentaConTacos();
+      const bitacora = () =>
+        prisma.withTenantContext(otro.tenantId, (tx) =>
+          tx.auditLog.findMany({
+            where: { action: "restaurant.line_quantity_decreased", resourceId: primero },
+            select: {
+              userId: true,
+              resourceType: true,
+              before: true,
+              after: true,
+              createdAt: true,
+            },
+          }),
+        );
+
+      await corregir(otro, cuenta.id, primero, { quantity: 1 });
+      const filas = await bitacora();
+      expect(filas).toEqual([
+        {
+          userId: otro.duena.userId,
+          resourceType: "restaurant_order_line",
+          before: {
+            orderId: cuenta.id,
+            description: "Tacos — Pieza",
+            unitPrice: "90.00",
+            quantity: "2",
+          },
+          after: { quantity: "1" },
+          createdAt: expect.any(Date),
+        },
+      ]);
+
+      await corregir(otro, cuenta.id, primero, { quantity: 3 });
+      await corregir(otro, cuenta.id, primero, { note: "sin salsa" });
+      expect(await bitacora()).toHaveLength(1);
     });
 
     it("anular sin motivo → 422; con motivo deja quién, cuándo y por qué, sale del estimado y libera lo comprometido", async () => {

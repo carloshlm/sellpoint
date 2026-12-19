@@ -7,6 +7,7 @@ import {
   Patch,
   Post,
   Query,
+  Req,
   UseGuards,
 } from "@nestjs/common";
 import {
@@ -15,6 +16,7 @@ import {
   type ModuleKey,
   moduleKeySchema,
 } from "@sellpoint/shared";
+import type { Request } from "express";
 import { UuidParam } from "../../common/http/uuid-param.decorator";
 import { ZodValidationPipe } from "../../common/pipes/zod-validation.pipe";
 import { CurrentUser } from "../auth/decorators/current-user.decorator";
@@ -49,6 +51,11 @@ import {
   TenantModulesService,
   type VariantsSwitchResult,
 } from "./tenant-modules.service";
+
+/** Lo que la bitácora guarda de la petición: desde dónde se hizo el cambio. */
+function metaFrom(request: Request) {
+  return { ip: request.ip, userAgent: request.headers["user-agent"] };
+}
 
 /**
  * F7-ADMIN — el backoffice del dueño de la plataforma.
@@ -269,7 +276,9 @@ export class AdminBillingController {
   updatePlan(
     @Param("code") code: string,
     @Body(new ZodValidationPipe(updatePlanSchema, "billing.invalid_body")) dto: UpdatePlanDto,
+    @CurrentUser() user: AuthUser,
+    @Req() request: Request,
   ) {
-    return this.adminBilling.updatePlan(code, dto);
+    return this.adminBilling.updatePlan(code, dto, user, metaFrom(request));
   }
 }

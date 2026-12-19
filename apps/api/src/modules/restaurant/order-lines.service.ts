@@ -8,6 +8,7 @@ import type { RestaurantOrderDetail, RestaurantOrderLineInput } from "@sellpoint
 import { Prisma } from "../../generated/prisma/client";
 import { PrismaService } from "../../infrastructure/prisma/prisma.service";
 import type { UserScope } from "../../infrastructure/warehouse-scope/request-warehouse-scope";
+import { AuditService } from "../audit/audit.service";
 import type { AuthUser } from "../auth/types/auth-user";
 import { EntitlementsService } from "../billing/entitlements.service";
 import type { QuoteLineDto } from "../pos/dto/quote.dto";
@@ -67,6 +68,7 @@ export class OrderLinesService {
     private readonly prisma: PrismaService,
     private readonly quotes: QuotesService,
     private readonly entitlements: EntitlementsService,
+    private readonly auditService: AuditService,
   ) {}
 
   async addRound(
@@ -199,6 +201,25 @@ export class OrderLinesService {
           ],
           [renglon.id],
         );
+      }
+      // F10-SEC2-10 — bajar una cantidad baja el total de la cuenta: deja
+      // rastro en la bitácora (quién, cuándo, antes y después). Subirla o
+      // cambiar la nota o la persona no lo necesita.
+      if (cantidad?.lessThan(renglon.quantity) === true) {
+        await this.auditService.record(tx, {
+          tenantId: user.tenantId,
+          userId: user.userId,
+          action: "restaurant.line_quantity_decreased",
+          resourceType: "restaurant_order_line",
+          resourceId: renglon.id,
+          before: {
+            orderId: cuenta.id,
+            description: renglon.description,
+            unitPrice: renglon.unitPrice.toFixed(2),
+            quantity: renglon.quantity.toString(),
+          },
+          after: { quantity: cantidad.toString() },
+        });
       }
       await tx.restaurantOrderLine.update({
         where: { id: renglon.id },

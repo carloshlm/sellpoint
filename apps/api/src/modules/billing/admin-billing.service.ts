@@ -13,7 +13,10 @@ import {
   scaledInteger,
   toBusinessType,
 } from "@sellpoint/shared";
+import type { Prisma } from "../../generated/prisma/client";
 import { PrismaService } from "../../infrastructure/prisma/prisma.service";
+import { AuditService } from "../audit/audit.service";
+import type { AuthUser } from "../auth/types/auth-user";
 
 export interface AdminTenantRow {
   tenantId: string;
@@ -104,7 +107,10 @@ function centsToText(cents: number): string {
  */
 @Injectable()
 export class AdminBillingService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly auditService: AuditService,
+  ) {}
 
   async listTenants(filter: { businessType?: BusinessTypeFilter } = {}) {
     const { subs, pagosVigentes, modulos } = await this.prisma.withBillingAdminContext(
@@ -397,43 +403,103 @@ export class AdminBillingService {
    * ese plan expiran con su TTL (≤ 5 min): no hay invalidación por plan a
    * propósito — un DEL masivo exigiría indexar tenants por plan en Redis y
    * ese peso no paga con este tamaño.
+   *
+   * F10-SEC2-10: cambiar un plan toca a TODOS los clientes que lo tienen, así
+   * que deja rastro en la bitácora del negocio del operador, como el borrado
+   * de un negocio: quién, cuándo, antes y después. El plan y sus precios se
+   * escriben en la MISMA transacción: un precio que falla ya no deja el plan
+   * cambiado a medias.
    */
-  async updatePlan(code: string, input: UpdatePlanInput) {
+  async updatePlan(
+    code: string,
+    input: UpdatePlanInput,
+    actor: AuthUser,
+    meta: { ip?: string; userAgent?: string } = {},
+  ) {
     const features =
       input.features === undefined ? undefined : planFeaturesSchema.parse(input.features);
 
-    const plan = await this.prisma.plan.update({
-      where: { code },
-      data: {
-        ...(input.name !== undefined ? { name: input.name } : {}),
-        ...(input.description !== undefined ? { description: input.description } : {}),
-        ...(input.isActive !== undefined ? { isActive: input.isActive } : {}),
-        ...(input.maxUsers !== undefined ? { maxUsers: input.maxUsers } : {}),
-        ...(input.maxWarehouses !== undefined ? { maxWarehouses: input.maxWarehouses } : {}),
-        ...(input.dailySalesLimit !== undefined ? { dailySalesLimit: input.dailySalesLimit } : {}),
-        ...(features !== undefined ? { features: features as PlanFeatures } : {}),
-      },
-    });
+    return this.prisma.withTenantContext(actor.tenantId, async (tx) => {
+      const antes = await tx.plan.findUnique({ where: { code }, include: { prices: true } });
+      if (antes === null) {
+        throw new NotFoundException({ message: "billing.plan_not_found" });
+      }
 
-    for (const price of input.prices ?? []) {
-      const yearly = centsToText(scaledInteger(price.priceMonthly, 2) * 10);
-      await this.prisma.planPrice.upsert({
-        where: { planId_country: { planId: plan.id, country: price.country } },
-        create: {
-          planId: plan.id,
-          country: price.country,
-          currency: price.currency,
-          priceMonthly: price.priceMonthly,
-          priceYearly: yearly,
-        },
-        update: {
-          currency: price.currency,
-          priceMonthly: price.priceMonthly,
-          priceYearly: yearly,
+      const plan = await tx.plan.update({
+        where: { code },
+        data: {
+          ...(input.name !== undefined ? { name: input.name } : {}),
+          ...(input.description !== undefined ? { description: input.description } : {}),
+          ...(input.isActive !== undefined ? { isActive: input.isActive } : {}),
+          ...(input.maxUsers !== undefined ? { maxUsers: input.maxUsers } : {}),
+          ...(input.maxWarehouses !== undefined ? { maxWarehouses: input.maxWarehouses } : {}),
+          ...(input.dailySalesLimit !== undefined
+            ? { dailySalesLimit: input.dailySalesLimit }
+            : {}),
+          ...(features !== undefined ? { features: features as PlanFeatures } : {}),
         },
       });
-    }
 
-    return plan;
+      for (const price of input.prices ?? []) {
+        const yearly = centsToText(scaledInteger(price.priceMonthly, 2) * 10);
+        await tx.planPrice.upsert({
+          where: { planId_country: { planId: plan.id, country: price.country } },
+          create: {
+            planId: plan.id,
+            country: price.country,
+            currency: price.currency,
+            priceMonthly: price.priceMonthly,
+            priceYearly: yearly,
+          },
+          update: {
+            currency: price.currency,
+            priceMonthly: price.priceMonthly,
+            priceYearly: yearly,
+          },
+        });
+      }
+
+      const despues = await tx.plan.findUniqueOrThrow({
+        where: { id: plan.id },
+        include: { prices: true },
+      });
+      await this.auditService.record(tx, {
+        tenantId: actor.tenantId,
+        userId: actor.userId,
+        action: "billing.plan_updated",
+        resourceType: "plan",
+        resourceId: plan.id,
+        before: fotoDelPlan(antes),
+        after: fotoDelPlan(despues),
+        ip: meta.ip,
+        userAgent: meta.userAgent,
+      });
+
+      return plan;
+    });
   }
+}
+
+type PlanConPrecios = Prisma.PlanGetPayload<{ include: { prices: true } }>;
+
+/** Lo que importa de un plan para la bitácora: límites, flags y precios por país. */
+function fotoDelPlan(plan: PlanConPrecios): Prisma.InputJsonObject {
+  return {
+    code: plan.code,
+    name: plan.name,
+    description: plan.description,
+    isActive: plan.isActive,
+    maxUsers: plan.maxUsers,
+    maxWarehouses: plan.maxWarehouses,
+    dailySalesLimit: plan.dailySalesLimit,
+    features: plan.features as Prisma.InputJsonValue,
+    prices: [...plan.prices]
+      .sort((a, b) => a.country.localeCompare(b.country))
+      .map((price) => ({
+        country: price.country,
+        currency: price.currency,
+        priceMonthly: price.priceMonthly.toFixed(2),
+        priceYearly: price.priceYearly.toFixed(2),
+      })),
+  };
 }

@@ -125,7 +125,7 @@ describe("ChecksService: pedir la cuenta (F9-RESTO-14)", () => {
     const quotes = quotesDePruebas(prisma);
     settings = new RestaurantSettingsService(prisma, audit);
     orders = new OrdersService(prisma, entitlementsDePruebas(), audit);
-    lines = new OrderLinesService(prisma, quotes, entitlementsDePruebas());
+    lines = new OrderLinesService(prisma, quotes, entitlementsDePruebas(), new AuditService());
     checks = new ChecksService(prisma, quotes, settings, entitlementsDePruebas(), audit);
   });
 

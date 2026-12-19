@@ -176,7 +176,7 @@ describe("restaurant_sold_items y el historial de cuentas (F9-RESTO-18)", () => 
     const audit = new AuditService();
     const quotes = quotesDePruebas(prisma);
     orders = new OrdersService(prisma, entitlementsDePruebas(), audit);
-    lines = new OrderLinesService(prisma, quotes, entitlementsDePruebas());
+    lines = new OrderLinesService(prisma, quotes, entitlementsDePruebas(), new AuditService());
     checks = new ChecksService(
       prisma,
       quotes,

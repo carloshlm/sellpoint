@@ -109,7 +109,12 @@ describe("JoinTablesService: unir mesas (F9-RESTO-36)", () => {
     prisma = await prismaDePruebas();
     const audit = new AuditService();
     orders = new OrdersService(prisma, entitlementsDePruebas(), audit);
-    lines = new OrderLinesService(prisma, quotesDePruebas(prisma), entitlementsDePruebas());
+    lines = new OrderLinesService(
+      prisma,
+      quotesDePruebas(prisma),
+      entitlementsDePruebas(),
+      new AuditService(),
+    );
     joins = new JoinTablesService(prisma, entitlementsDePruebas(), audit, i18n);
     tables = new TablesService(prisma, new TableOccupancyService());
   });

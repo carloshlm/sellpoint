@@ -80,7 +80,12 @@ describe("lo comprometido en cuentas abiertas (F9-RESTO-11)", () => {
   beforeAll(async () => {
     prisma = await prismaDePruebas();
     orders = new OrdersService(prisma, entitlementsDePruebas(), new AuditService());
-    lines = new OrderLinesService(prisma, quotesDePruebas(prisma), entitlementsDePruebas());
+    lines = new OrderLinesService(
+      prisma,
+      quotesDePruebas(prisma),
+      entitlementsDePruebas(),
+      new AuditService(),
+    );
   });
 
   afterAll(async () => {
