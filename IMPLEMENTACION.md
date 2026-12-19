@@ -367,8 +367,8 @@ Ejemplos:
 
 **Después:**
 
-- [ ] **F10-SEC2-09** — **El alcance por sucursal se revisa en cada operación, también al abrir algo por su identificador:** ventas primero; después gastos, compras e inventario. El módulo de Restaurante ya lo hace y sirve de modelo. **Verificar:** un Encargado de Norte recibe 404 en lo de Centro. **5–7 h**
-- [ ] **F10-SEC2-10** — **Lo que baja el total de una cuenta o de un turno deja rastro:** cantidades que disminuyen en una mesa, cancelaciones después del cierre y cambios de planes y precios. **Verificar:** cada caso escribe en la bitácora quién, cuándo, antes y después. **5 h**
+- [x] **F10-SEC2-09** — **El alcance por sucursal se revisa en cada operación, también al abrir algo por su identificador:** ventas primero; después gastos, compras e inventario. El módulo de Restaurante ya lo hace y sirve de modelo. **Verificar:** un Encargado de Norte recibe 404 en lo de Centro. **5–7 h**
+- [x] **F10-SEC2-10** — **Lo que baja el total de una cuenta o de un turno deja rastro:** cantidades que disminuyen en una mesa, cancelaciones después del cierre y cambios de planes y precios. **Verificar:** cada caso escribe en la bitácora quién, cuándo, antes y después. **5 h**
 - [ ] **F10-SEC2-11** — **Límites de intentos más justos** al entrar, al recuperar la contraseña y al teclear el código de autorización: frenan a quien prueba claves sin dejar fuera al dueño. **Verificar:** pruebas con peticiones simultáneas. **3–4 h**
 - [ ] **F10-SEC2-12** — **Dependencias al día:** las cuatro del API con avisos altos, avisos de Dependabot encendidos y `pnpm audit` en el CI, sin frenar el despliegue. **Verificar:** `pnpm audit --prod` sin avisos altos en el API. **2 h**
 - [x] **F10-SEC2-13** — **Un respaldo que no se puede cifrar no se sube:** falla y avisa. **Verificar:** prueba del script sin la herramienta de cifrado. **0.5 h**
