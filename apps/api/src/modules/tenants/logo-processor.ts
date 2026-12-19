@@ -32,7 +32,7 @@ const MIN_SIDE = 16;
 /**
  * F10-SEC2-03 — el peso del archivo no dice cuánta memoria cuesta abrirlo: un PNG
  * de pocos KB puede declarar dimensiones enormes. 16 megapíxeles sobran para
- * un logotipo que termina en 384×160, y se pasan a sharp como `limitInputPixels`
+ * un logotipo que termina en 635×160, y se pasan a sharp como `limitInputPixels`
  * en cada llamada para que ni él reserve más.
  */
 const MAX_INPUT_PIXELS = 16_000_000;
@@ -51,8 +51,10 @@ const ACCEPTED_FORMATS: readonly string[] = ["png", "jpeg", "webp"];
  *     una térmica se imprime NEGRA (no hay «nada», hay papel sin tinta que
  *     el driver decide), y un PNG con fondo transparente saldría como un
  *     bloque oscuro.
- *  3. `resize` dentro de 384×160 sin agrandar: 58 mm a 203 dpi son 384
- *     puntos, y un logotipo más alto le roba el papel al número del turno.
+ *  3. `resize` dentro de 635×160 sin agrandar: la proporción del espacio que
+ *     el logotipo ocupa en el papel (70 % del ancho útil y 12 mm de alto en
+ *     80 mm, ver ticket-settings de shared). 160 de alto sobran: en 80 mm son
+ *     ~96 puntos de impresora.
  *  4. `grayscale` + `normalise`: el gris es lo único que el papel entiende y
  *     el normalizado estira el contraste de una foto lavada.
  *  5. PNG de paleta corta: 16 grises pesan una fracción de 256 y en la

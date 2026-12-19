@@ -710,6 +710,40 @@ describe("buildTicketDefinition (F4-TICKET-01)", () => {
         )[0]?.width ?? 0;
       expect(ancho("80mm")).toBeGreaterThan(ancho("58mm"));
     });
+
+    /**
+     * 2026-12-19, pedido de Carlos: la imagen propia ocupa hasta el 70 % del
+     * ancho útil y hasta 12 mm de alto en papel de 80 mm (7.8 mm en 58 mm).
+     * El renderer convierte con 2.83 puntos por milímetro.
+     */
+    it("una imagen propia cabe en 47.6 × 12 mm en 80 mm y en 30.8 × 7.8 mm en 58 mm", () => {
+      const cajaMm = (w: "58mm" | "80mm") => {
+        const nodo = (
+          buildTicketDefinition(
+            { ...base, width: w, logo: { dataUrl: "data:image/png;base64,AAAA" } },
+            t,
+          ).content as { fit?: [number, number] }[]
+        )[0];
+        const [ancho, alto] = nodo?.fit ?? [0, 0];
+        return { ancho: ancho / 2.83, alto: alto / 2.83 };
+      };
+      const ochenta = cajaMm("80mm");
+      expect(ochenta.ancho).toBeCloseTo(47.6, 1);
+      expect(ochenta.alto).toBeCloseTo(12, 1);
+      const cincuentaYOcho = cajaMm("58mm");
+      expect(cincuentaYOcho.ancho).toBeCloseTo(30.8, 1);
+      expect(cincuentaYOcho.alto).toBeCloseTo(7.8, 1);
+    });
+
+    it("los dibujos de fábrica siguen al 40 % del ancho útil: 17.6 mm en 58 mm y 27.2 mm en 80 mm", () => {
+      const anchoMm = (w: "58mm" | "80mm") =>
+        ((
+          buildTicketDefinition({ ...base, width: w, logo: { svg: TICKET_LOGO_SVG.pharmacy } }, t)
+            .content as { width: number }[]
+        )[0]?.width ?? 0) / 2.83;
+      expect(Math.abs(anchoMm("58mm") - 17.6)).toBeLessThan(0.2);
+      expect(Math.abs(anchoMm("80mm") - 27.2)).toBeLessThan(0.2);
+    });
   });
 });
 

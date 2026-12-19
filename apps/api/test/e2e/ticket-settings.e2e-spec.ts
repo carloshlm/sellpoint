@@ -1,6 +1,10 @@
 import type { INestApplication } from "@nestjs/common";
 import { Test, type TestingModule } from "@nestjs/testing";
-import { TICKET_LOGO_MAX_STORED_BYTES } from "@sellpoint/shared";
+import {
+  TICKET_LOGO_MAX_HEIGHT,
+  TICKET_LOGO_MAX_STORED_BYTES,
+  TICKET_LOGO_MAX_WIDTH,
+} from "@sellpoint/shared";
 import sharp from "sharp";
 import request from "supertest";
 import type { App } from "supertest/types";
@@ -127,8 +131,8 @@ describe("Configuración del ticket (F4-TICKETCFG-04)", () => {
     const png = Buffer.from(dataUrl.slice("data:image/png;base64,".length), "base64");
     expect(png.byteLength).toBeLessThanOrEqual(TICKET_LOGO_MAX_STORED_BYTES);
     const meta = await sharp(png).metadata();
-    expect(meta.width).toBeLessThanOrEqual(384);
-    expect(meta.height).toBeLessThanOrEqual(160);
+    expect(meta.width).toBeLessThanOrEqual(TICKET_LOGO_MAX_WIDTH);
+    expect(meta.height).toBeLessThanOrEqual(TICKET_LOGO_MAX_HEIGHT);
     const primero = await pesoEnBase();
     expect(primero.filas).toBe(1);
     expect(primero.bytes).toBe(png.byteLength);

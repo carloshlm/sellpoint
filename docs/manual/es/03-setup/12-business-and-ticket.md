@@ -58,7 +58,11 @@ Aplica al ticket de venta y a la cotización.
    Tienda, Consultorio o Taller), o presiona **Subir imagen** para usar el tuyo:
    PNG, JPG o WebP de hasta 2 MB y de hasta 16 megapíxeles (por ejemplo,
    4000 × 4000 puntos). Se guarda en escala de grises y al tamaño del
-   ticket, porque así lo imprime una impresora térmica.
+   ticket, porque así lo imprime una impresora térmica. En el papel, tu imagen
+   ocupa hasta 47.6 × 12 mm en 80 mm y hasta 30.8 × 7.8 mm en 58 mm. Se ve
+   mejor un logotipo horizontal, en negro y con letras gruesas: una imagen de
+   635 × 160 puntos llena justo ese espacio. Una cuadrada sale más chica,
+   porque la limita el alto.
 2. **Qué se imprime.** Marca los datos que quieres en el papel: el nombre del
    negocio, el RFC, la dirección, el teléfono y el nombre de la sucursal. Los
    datos en sí se editan en **Datos del negocio**; aquí solo decides si salen.

@@ -1,4 +1,4 @@
-import { TICKET_LOGO_SVG } from "@sellpoint/shared";
+import { TICKET_LOGO_MAX_HEIGHT, TICKET_LOGO_MAX_WIDTH, TICKET_LOGO_SVG } from "@sellpoint/shared";
 import sharp from "sharp";
 import { TicketSettingsService } from "./ticket-settings.service";
 
@@ -116,8 +116,8 @@ describe("TicketSettingsService (F4-TICKETCFG-04)", () => {
     expect(update.logoKind).toBe("custom");
     expect(update.logoPreset).toBeNull();
     expect(Buffer.isBuffer(update.logoPng)).toBe(true);
-    expect(update.logoWidth).toBeLessThanOrEqual(384);
-    expect(update.logoHeight).toBeLessThanOrEqual(160);
+    expect(update.logoWidth).toBeLessThanOrEqual(TICKET_LOGO_MAX_WIDTH);
+    expect(update.logoHeight).toBeLessThanOrEqual(TICKET_LOGO_MAX_HEIGHT);
     expect(res.logo).toEqual({ kind: "custom" });
     expect(res.logoDataUrl?.startsWith("data:image/png;base64,")).toBe(true);
     // El binario nunca viaja a la auditoría.

@@ -110,6 +110,30 @@ describe("processTicketLogo (F4-TICKETCFG-03)", () => {
     expect(performance.now() - inicio).toBeLessThan(1000);
   });
 
+  /**
+   * 2026-12-19 — el logotipo del ticket se ensanchó (70 % del ancho útil y
+   * 12 mm de alto en 80 mm): un logotipo horizontal de 635 × 160 se guarda
+   * COMPLETO, sin reducirlo al ancho viejo de 384.
+   */
+  it("un logotipo horizontal de 1270 × 320 se guarda en 635 × 160, sin perder alto", async () => {
+    const entrada = await fotoAColor(1270, 320);
+    const { png, width, height } = await processTicketLogo(entrada);
+    expect({ width, height }).toEqual({ width: 635, height: 160 });
+    expect(png.byteLength).toBeLessThanOrEqual(TICKET_LOGO_MAX_STORED_BYTES);
+    const meta = await sharp(png).metadata();
+    expect({ width: meta.width, height: meta.height }).toEqual({ width: 635, height: 160 });
+  });
+
+  it("un logotipo de 384 × 160 (o de esa proporción) se sigue guardando en 384 × 160", async () => {
+    for (const [w, h] of [
+      [384, 160],
+      [768, 320],
+    ] as const) {
+      const { width, height } = await processTicketLogo(await fotoAColor(w, h));
+      expect({ width, height }).toEqual({ width: 384, height: 160 });
+    }
+  });
+
   it("exactamente 16 megapíxeles todavía se aceptan", async () => {
     const justo = await sharp({
       create: { width: 4000, height: 4000, channels: 3, background: "#336699" },

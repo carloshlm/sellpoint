@@ -71,10 +71,23 @@ export const DEFAULT_TICKET_SETTINGS: TicketSettings = {
 
 /** Lo que se acepta subir: hasta 2 MB. Lo que se guarda: lo que sale del procesador. */
 export const TICKET_LOGO_MAX_INPUT_BYTES = 2 * 1024 * 1024;
-/** 58 mm a 203 dpi son 384 puntos; el papel de 80 mm lo escala pdfmake. */
-export const TICKET_LOGO_MAX_WIDTH = 384;
+/**
+ * Cuánto ocupa en el PAPEL una imagen propia, como fracción del ancho útil
+ * del ticket (2026-12-19, pedido de Carlos): hasta el 70 % de ancho y hasta
+ * 12 mm de alto en papel de 80 mm (68 mm útiles), que en 58 mm (44 mm útiles)
+ * son 30.8 × 7.8 mm. El ancho no gasta papel; el alto sí, por eso apenas creció.
+ */
+export const TICKET_LOGO_PRINT_WIDTH = 0.7;
+export const TICKET_LOGO_PRINT_HEIGHT = 12 / 68;
 /** Un logotipo más alto que esto le roba el papel al número del turno. */
 export const TICKET_LOGO_MAX_HEIGHT = 160;
+/**
+ * El ancho que se guarda sale de la misma proporción que el espacio en el
+ * papel (≈ 3.97 a 1): 635 × 160 llena justo ese espacio sin desperdiciar píxeles.
+ */
+export const TICKET_LOGO_MAX_WIDTH = Math.round(
+  (TICKET_LOGO_MAX_HEIGHT * TICKET_LOGO_PRINT_WIDTH) / TICKET_LOGO_PRINT_HEIGHT,
+);
 /** Lo que cabe en la fila: un PNG gris de paleta corta pesa mucho menos. */
 export const TICKET_LOGO_MAX_STORED_BYTES = 64 * 1024;
 export const TICKET_FOOTER_MAX = 160;
