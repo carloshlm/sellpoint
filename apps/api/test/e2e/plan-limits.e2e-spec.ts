@@ -9,7 +9,12 @@ import { PrismaService } from "../../src/infrastructure/prisma/prisma.service";
 import { EntitlementsService } from "../../src/modules/billing/entitlements.service";
 import { MAILER } from "../../src/modules/mail/mailer.port";
 import { NoopMailer } from "../../src/modules/mail/noop.mailer";
-import { bearer, registerTenant, type TenantFixture } from "./support/billing-scenario";
+import {
+  bearer,
+  makePlatformAdmin,
+  registerTenant,
+  type TenantFixture,
+} from "./support/billing-scenario";
 import { startTestApp } from "./support/start-test-app";
 
 /**
@@ -152,6 +157,25 @@ describe("Límites del plan al crear, reactivar e importar (F10-SEC2-18)", () =>
 
       await suspender(negocio, otro);
       await reactivar(negocio, suspendido).expect(200);
+
+      expect(await statusDe(negocio, suspendido)).toBe("active");
+    });
+
+    it("el backoffice sí reactiva aunque el plan esté lleno, como antes", async () => {
+      const admin = await registerTenant(app, "lim-admin");
+      await makePlatformAdmin(app, prisma, admin);
+      const negocio = await registerTenant(app, "lim-react-bo");
+      const viewer = await rolViewer(negocio);
+      await usuario(negocio, viewer);
+      await usuario(negocio, viewer);
+      const suspendido = await usuario(negocio, viewer);
+      await suspender(negocio, suspendido);
+      await bajarA(negocio, "basic");
+
+      await request(app.getHttpServer())
+        .post(`/admin/tenants/${negocio.tenantId}/users/${suspendido}/reactivate`)
+        .set("Authorization", bearer(admin.token))
+        .expect(200);
 
       expect(await statusDe(negocio, suspendido)).toBe("active");
     });
