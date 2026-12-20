@@ -81,4 +81,19 @@ describe("DTOs de Recepción (F9-RECEP-05)", () => {
     }
     expect(listTurnsQuerySchema.parse({ date: "2024-02-29" }).date).toBe("2024-02-29");
   });
+
+  /**
+   * Lo de antes no cambia: una fecha mal ESCRITA (no un día que no existe)
+   * sigue respondiendo con la clave de siempre, `reception.invalid_query`.
+   * Solo el día inexistente estrena `reception.invalid_date`.
+   */
+  it("una fecha mal escrita conserva su clave de siempre", () => {
+    for (const date of ["hoy", "2026/01/01", "2026-1-1", ""]) {
+      const res = listTurnsQuerySchema.safeParse({ date });
+      expect(res.success).toBe(false);
+      const issues = JSON.stringify(res.error?.issues);
+      expect(issues).toContain("reception.invalid_query");
+      expect(issues).not.toContain("reception.invalid_date");
+    }
+  });
 });

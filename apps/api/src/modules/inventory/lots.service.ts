@@ -322,9 +322,11 @@ export class LotsService {
    * sucursal responde lo mismo que lo que no existe, 404.
    *
    * Un lote es del PRODUCTO y puede vivir en varias sucursales, así que basta
-   * con que tenga una cubeta (una fila de `stock_lots`, con o sin saldo) en
-   * alguna del alcance: es la misma fila que el listado de lotes le muestra a
-   * esa persona. Un lote sin saldo en ninguna parte no es de ninguna sucursal
+   * con que tenga existencias (saldo distinto de cero) en alguna sucursal del
+   * alcance. Las cubetas en CERO no cuentan: el ledger deja la fila cuando un
+   * lote se agota en una sucursal, y contarla dejaba a alguien de Norte
+   * cambiarle la caducidad a un lote que solo existe en Centro (verificador
+   * del lote 6). Un lote sin saldo en ninguna parte no es de ninguna sucursal
    * todavía (recién creado o agotado en todas), y corregirlo no le cambia la
    * venta a nadie: se permite. El saldo puede ser negativo (F7-DB-07), por
    * eso «sin saldo» es «en cero», no «menor o igual a cero».
@@ -342,12 +344,13 @@ export class LotsService {
       where: { lotId, tenantId },
       select: { warehouseId: true, quantity: true },
     });
-    if (cubetas.every((cubeta) => cubeta.quantity.isZero())) {
+    const conSaldo = cubetas.filter((cubeta) => !cubeta.quantity.isZero());
+    if (conSaldo.length === 0) {
       return;
     }
     assertRecordInScope(
       scope,
-      cubetas.map((cubeta) => cubeta.warehouseId),
+      conSaldo.map((cubeta) => cubeta.warehouseId),
       "inventory.lot_not_found",
     );
   }
