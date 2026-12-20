@@ -46,3 +46,14 @@ updates:
       timezone: "America/Mexico_City"
     commit-message:
       prefix: "ci"
+  # F10-SEC2-25: las imágenes base de infrastructure/docker van fijadas por
+  # digest; esto propone el digest nuevo para que no se queden viejas.
+  - package-ecosystem: "docker"
+    directory: "/infrastructure/docker"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+      time: "09:00"
+      timezone: "America/Mexico_City"
+    commit-message:
+      prefix: "chore"

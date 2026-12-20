@@ -91,7 +91,7 @@ sellpointy.com/es-mx/terminos
 **El pie:** las mismas anclas, Privacidad, Términos, el selector de país e idioma,
 el correo de contacto y «© 2026 SellPointy».
 
-> **⚠️ POR CONFIRMAR — el correo de contacto público.** `carls.hlm@gmail.com` es
+> **⚠️ POR CONFIRMAR — el correo de contacto público.** El correo personal de Carlos es
 > personal y recibe los avisos del formulario, pero **no debería ser el que se
 > publica**: lo cosechan los robots y un Gmail le resta seriedad a un producto
 > que cobra. Propuesta: `hola@sellpointy.com` (o `hello@`) reenviado a tu Gmail.

@@ -10,6 +10,10 @@
 add_header X-Content-Type-Options "nosniff" always;
 add_header X-Frame-Options "SAMEORIGIN" always;
 add_header Referrer-Policy "strict-origin-when-cross-origin" always;
+# HSTS sin `includeSubDomains`, a propósito (revisado en F10-SEC2-25): este
+# snippet lo incluyen también laradoc.com y berrinchitosdent.com, y sus
+# subdominios no todos viven en este servidor ni con HTTPS. Con la directiva,
+# un navegador se negaría a abrir cualquiera que solo sirva HTTP.
 add_header Strict-Transport-Security "max-age=31536000" always;
 # F6-EDGE-01: capacidades del navegador que NINGÚN sitio de este server usa,
 # apagadas. camera=(self) y NO camera=(): el escáner de códigos del POS usa

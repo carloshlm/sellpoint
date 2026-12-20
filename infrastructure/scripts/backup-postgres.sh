@@ -111,7 +111,7 @@ alertar() {
 PASO="arranque"
 on_error() {
   log "ERROR en el paso: ${PASO}"
-  alertar "El backup nocturno de Postgres FALLÓ en el paso: ${PASO}. Revisa /opt/sellpoint/logs/backup.log en el server (ssh deploy@216.238.73.144). Sin backup de hoy hasta que se corrija."
+  alertar "El backup nocturno de Postgres FALLÓ en el paso: ${PASO}. Revisa /opt/sellpoint/logs/backup.log en el server (ssh sellpoint-prod). Sin backup de hoy hasta que se corrija."
 }
 trap on_error ERR
 

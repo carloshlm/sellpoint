@@ -66,7 +66,7 @@ log "Instalando authorized_keys de deploy…"
 DEPLOY_HOME="/home/deploy"
 mkdir -p "${DEPLOY_HOME}/.ssh"
 
-CARLOS_PUBKEY="ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAICwEQH6ZWUXMmFoTXsBb3l9U0OVcLlNiKbrpFSt95F3Y carlos@quotanda.com"
+CARLOS_PUBKEY="ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAICwEQH6ZWUXMmFoTXsBb3l9U0OVcLlNiKbrpFSt95F3Y carlos-macbook"
 DEPLOY_AUTOMATION_PUBKEY="ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFuQn9XucBS4giUa8azgsxisFhgeL6Dw8wXoQnlv8qY2 sellpoint-automation"
 CI_PUBKEY="ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAILVsa17RDsz0nZmKtIyHR1FQdauJ5xnrxWJoKEXGnNsY sellpoint-ci"
 

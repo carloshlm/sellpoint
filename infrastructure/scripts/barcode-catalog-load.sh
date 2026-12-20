@@ -47,7 +47,7 @@ trap 'rm -rf "${TRABAJO}"' EXIT
 # Mismos nombres que usa deploy-remote.sh. El sandbox tiene su propio
 # contenedor de Postgres; prod usa el histórico `sellpoint-postgres`.
 # El host SSH es el MISMO para los dos ambientes remotos: sandbox y producción
-# comparten servidor (216.238.73.144) y se distinguen por contenedor y base.
+# comparten servidor y se distinguen por contenedor y base.
 # El alias `sellpoint-prod` y la llave viven en ~/.ssh/config.
 case "${AMBIENTE}" in
   local)   SSH_HOST=""                CONTENEDOR="sellpoint-postgres"         BASE="sellpoint_dev" ;;

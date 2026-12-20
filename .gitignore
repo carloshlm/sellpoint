@@ -54,3 +54,8 @@ Thumbs.db
 
 # Manual de usuario: el web compilado para las capturas (apps/manual)
 apps/manual/.cache/
+
+# F10-SEC2-25: artefactos sueltos de QA (tickets en PNG o en base64). Van en
+# .playwright-mcp/ o tmp/, nunca en la raíz del repo público.
+/ticket-*.png
+/*.b64

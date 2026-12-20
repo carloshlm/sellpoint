@@ -24,11 +24,25 @@ solo él tiene, ningún procedimiento de este documento se puede ejecutar.
 | La llave privada de `age` | Descifrar los respaldos | Carlos, en su gestor de contraseñas, fuera del servidor (SEGURIDAD §3). **Sin ella nadie puede leer un respaldo** |
 | Acceso a GitHub (`carloshlm/sellpoint`) | Ver y relanzar despliegues | Carlos (cuenta con segundo factor y passkey desde el 2026-09-25; sus códigos de recuperación, guardados por él fuera del repo) |
 
-Con eso, desde tu máquina:
+Con eso, desde tu máquina, con el alias `sellpoint-prod` en tu `~/.ssh/config` (la dirección del
+servidor no se publica en el repo: está en el panel de Vultr y en los secretos de GitHub):
+
+```
+Host sellpoint-prod
+  HostName <la IP del servidor, del panel de Vultr>
+  User deploy
+  IdentityFile ~/.ssh/<tu llave>
+```
 
 ```bash
-ssh deploy@216.238.73.144
+ssh sellpoint-prod
 ```
+
+La primera vez, comprueba que la huella que te muestra `ssh` sea la de
+[infrastructure/ssh/host-key.sha256](./infrastructure/ssh/host-key.sha256). Los despliegues solo
+confían en el servidor si su llave tiene esa huella (F10-SEC2-25): si el servidor se reconstruye, su
+llave cambia y hay que actualizar ese archivo con `ssh-keyscan -t ed25519 <servidor> | ssh-keygen -lf -`
+antes de desplegar.
 
 (Es la IP del VPS; `app.sellpointy.com` resuelve a ella porque el DNS de Cloudflare está en gris, sin proxy.)
 
@@ -67,7 +81,7 @@ Docker Compose, con el usuario `deploy`.
 | `infrastructure/scripts/cert-expiry-check.sh` | Semanal | Correo si un certificado está por vencer |
 | `/opt/sellpoint/scripts/disk-usage-check.sh` | Diario, 14:00 UTC (08:00 en CDMX) | Correo si el disco de `/` o de `/opt/sellpoint` llega al 80 %. Log: `/opt/sellpoint/logs/disk-usage.log`. Se instala a mano (abajo) |
 | Limpieza diaria dentro del API (`DATA_RETENTION_ENABLED=true`) | Diario, 04:30 CDMX | Borra sesiones terminadas, enlaces de correo vencidos hace más de 7 días y visitas del sitio de más de 13 meses. Si falla, lo dice el log del API y se reintenta al día siguiente |
-| Monitores de UptimeRobot (fuera del servidor) | Cada 5 min contra `/api/health` de producción y del sandbox | Correo a `carls.hlm@gmail.com` |
+| Monitores de UptimeRobot (fuera del servidor) | Cada 5 min contra `/api/health` de producción y del sandbox | Correo personal de Carlos |
 
 Los scripts del servidor **no los copia el pipeline**: `deploy.yml` solo sube `deploy-remote.sh`, los
 compose y la configuración de nginx. Un cambio a `backup-postgres.sh`, `cert-expiry-check.sh` o
@@ -139,7 +153,7 @@ Es lo mismo que hace el script, escrito para una persona. Sirve cuando la versi�
 humo pero tiene un error de negocio.
 
 ```bash
-ssh deploy@216.238.73.144
+ssh sellpoint-prod
 cd /opt/sellpoint
 grep '^IMAGE_TAG=' .env                    # la versión que corre hoy
 docker images ghcr.io/carloshlm/sellpoint-api --format '{{.Tag}}  {{.CreatedAt}}'   # las que hay en disco
@@ -160,7 +174,7 @@ La respuesta de `/api/health` trae `version` y `build`: confirma que es la que q
 ### 3.3 El sitio público
 
 ```bash
-ssh deploy@216.238.73.144
+ssh sellpoint-prod
 SITE_ROOT=/opt/sites/sellpointy.com bash /opt/sellpoint/scripts/site-deploy-remote.sh --rollback
 ```
 
@@ -192,7 +206,7 @@ Todo en el servidor, como `deploy`. El ejemplo restaura **producción**; para el
 `sellpoint_prod` → `sellpoint_sandbox`.
 
 ```bash
-ssh deploy@216.238.73.144
+ssh sellpoint-prod
 
 # 0. Solo si restauras encima de producción: respaldar el estado actual primero
 bash /opt/sellpoint/scripts/backup-postgres.sh
@@ -370,18 +384,18 @@ Ningún valor secreto vive en este documento ni en el repo: aquí solo dice **d�
 | Cloudflare | DNS y R2 | Panel de Cloudflare; el token de R2 solo ve el bucket `sellpoint-backups` (por eso `rclone lsd r2:` da 403 y `rclone lsd r2:sellpoint-backups` funciona) | Carlos |
 | Resend | Correo transaccional y alertas | `RESEND_API_KEY` en el `.env`; dominio `sellpointy.com` con SPF y DKIM, DMARC en `p=none` | Carlos |
 | Sentry | Errores | `SENTRY_DSN` en el `.env` (API) y `VITE_SENTRY_DSN` horneado en el build (web) | Carlos |
-| UptimeRobot | Monitores | Cuenta de Carlos; avisa a `carls.hlm@gmail.com` | Carlos |
+| UptimeRobot | Monitores | Cuenta de Carlos; avisa al correo personal de Carlos | Carlos |
 | Registrador de `sellpointy.com` | El dominio | ⚠️ **Por confirmar**: no consta en el repo | Carlos |
 | Backoffice de la plataforma | Operar cobros y negocios | La marca en la base más el correo en `BILLING_ADMIN_EMAILS` (SEGURIDAD §2.3) | Carlos |
 
-**Correos de contacto:** alertas a `carls.hlm@gmail.com`; privacidad, `privacy@sellpointy.com`.
+**Correos de contacto:** alertas al correo personal de Carlos (`ALERT_EMAIL` en el `.env` del servidor); privacidad, `privacy@sellpointy.com`.
 
 ---
 
 ## 10. Si trabajas con el asistente (Claude)
 
 - **Un push bloqueado por el clasificador del modo automático lo hace Carlos.** El asistente no debe buscar otra ruta para empujar.
-- Para entrar al servidor, el asistente usa la forma literal `ssh deploy@216.238.73.144 …`, no el alias de `~/.ssh/config`: sus permisos están atados a esa cadena.
+- Para entrar al servidor, el asistente usa el alias `sellpoint-prod` de `~/.ssh/config`, y solo con la autorización de Carlos para esa operación.
 - Tiene dos usuarios de prueba en la app: uno normal en producción y uno **administrador de plataforma** en el sandbox. El backoffice se prueba en el sandbox, no en producción. Sus contraseñas viven fuera del repo, en la carpeta de credenciales de Carlos.
 
 ---

@@ -20,7 +20,7 @@
 # es un SAN del mismo cert, no un lineage propio.
 #
 # Variables de entorno opcionales:
-#   DEPLOY_HOST (default 216.238.73.144)
+#   DEPLOY_HOST (default sellpoint-prod: el alias de ~/.ssh/config)
 #   DEPLOY_USER (default deploy)
 #
 # Al terminar, el certificado existe en el server pero el vhost TLS
@@ -36,7 +36,7 @@ CERTBOT_DOMAIN_ARGS=(-d "${DOMAIN}")
 for extra in "$@"; do
   CERTBOT_DOMAIN_ARGS+=(-d "${extra}")
 done
-DEPLOY_HOST="${DEPLOY_HOST:-216.238.73.144}"
+DEPLOY_HOST="${DEPLOY_HOST:-sellpoint-prod}"
 DEPLOY_USER="${DEPLOY_USER:-deploy}"
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"

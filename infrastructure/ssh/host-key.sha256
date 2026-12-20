@@ -1,0 +1,9 @@
+# F10-SEC2-25 — huella SHA-256 de la llave ed25519 del servidor de SellPointy
+# (producción y sandbox viven en el mismo servidor). Los despliegues solo
+# confían en el servidor si la llave que presenta tiene esta huella: ver
+# infrastructure/scripts/pin-host-key.sh.
+#
+# La huella no es secreta (cualquiera la puede leer del servidor) y no revela
+# su dirección. Si el servidor se reconstruye, su llave cambia y el despliegue
+# falla hasta actualizar esta línea (RUNBOOK.md, §0).
+SHA256:GpDJF7a0iiIt5J0BKZDmydNBA11Iq8SK450LpePhJBU

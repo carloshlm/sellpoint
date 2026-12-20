@@ -206,7 +206,9 @@ jobs:
           mkdir -p ~/.ssh
           echo "${{ secrets.DEPLOY_SSH_KEY }}" > ~/.ssh/deploy_key
           chmod 600 ~/.ssh/deploy_key
-          ssh-keyscan -H "${{ secrets.DEPLOY_HOST }}" >> ~/.ssh/known_hosts
+          # F10-SEC2-25: solo se confía en el servidor si su llave tiene la
+          # huella fijada en el repo (antes se aceptaba cualquier llave).
+          bash infrastructure/scripts/pin-host-key.sh "${{ secrets.DEPLOY_HOST }}" infrastructure/ssh/host-key.sha256
 
       - name: copiar compose y script al server
         run: |
@@ -241,7 +243,9 @@ jobs:
           mkdir -p ~/.ssh
           echo "${{ secrets.DEPLOY_SSH_KEY }}" > ~/.ssh/deploy_key
           chmod 600 ~/.ssh/deploy_key
-          ssh-keyscan -H "${{ secrets.DEPLOY_HOST }}" >> ~/.ssh/known_hosts
+          # F10-SEC2-25: solo se confía en el servidor si su llave tiene la
+          # huella fijada en el repo (antes se aceptaba cualquier llave).
+          bash infrastructure/scripts/pin-host-key.sh "${{ secrets.DEPLOY_HOST }}" infrastructure/ssh/host-key.sha256
 
       - name: copiar compose, nginx y php-fpm al server
         run: |

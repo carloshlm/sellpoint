@@ -43,9 +43,9 @@ if [ -z "${ALERTAS}" ]; then
   exit 0
 fi
 
-MENSAJE="Certificados TLS por vencer en sellpoint-prod (216.238.73.144):$(printf '%b' "${ALERTAS}")
+MENSAJE="Certificados TLS por vencer en sellpoint-prod:$(printf '%b' "${ALERTAS}")
 
-Renovación manual: ssh deploy@216.238.73.144 y correr /opt/sellpoint/scripts/renew-certs.sh
+Renovación manual: ssh sellpoint-prod y correr /opt/sellpoint/scripts/renew-certs.sh
 Log de renovaciones: /opt/sellpoint/logs/certbot-renew.log"
 
 printf 'ALERTA:%b\n' "${ALERTAS}"

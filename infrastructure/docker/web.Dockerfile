@@ -1,7 +1,10 @@
 # Contexto de build: raíz del monorepo
 # docker build -f infrastructure/docker/web.Dockerfile .
 
-FROM node:22-alpine AS build
+# F10-SEC2-25: la imagen base va fijada por digest, como la de php-fpm: una
+# imagen que cambia sola bajo el mismo tag es un cambio que nadie revisó.
+# Dependabot (ecosistema docker) propone el digest nuevo cada semana.
+FROM node:22-alpine@sha256:83d923b3c7447fd998cbada9d918d67f64efc7375a104f4ce681f0e8cd496400 AS build
 ENV COREPACK_ENABLE_DOWNLOAD_PROMPT=0
 RUN corepack enable
 WORKDIR /repo
@@ -41,7 +44,7 @@ RUN find apps/web/dist -type f \( -name '*.js' -o -name '*.css' -o -name '*.html
 # F6-SUPPLY-02: la variante UNPRIVILEGED corre como usuario nginx (101) sin
 # root en ningún proceso — a cambio escucha en 8080 (los puertos <1024 piden
 # privilegio). Los vhosts del edge apuntan a web:8080/sandbox-web:8080.
-FROM nginxinc/nginx-unprivileged:alpine AS runtime
+FROM nginxinc/nginx-unprivileged:alpine@sha256:b5047b9b76845eac124358373c6852377c52e4b05834a47647e955dd91cb8f1e AS runtime
 COPY infrastructure/docker/nginx.conf /etc/nginx/conf.d/default.conf
 COPY --from=build /repo/apps/web/dist /usr/share/nginx/html
 EXPOSE 8080
