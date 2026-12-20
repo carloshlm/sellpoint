@@ -89,15 +89,11 @@ export function SalesLinesReport({
   // esas fechas no haya ventas. Un API anterior no lo manda; ahí, el del primero.
   const articulo = data?.item?.name ?? data?.rows[0]?.name ?? null;
 
-  const codigos: ReportColumn[] =
-    kind === "product"
-      ? [
-          // Los DOS códigos (Carlos, 2026-11-02): hay productos sin código de
-          // barras y el interno los identifica igual.
-          { key: "code", header: t("products.form.sku") },
-          { key: "barcode", header: t("reports.sales.barcode") },
-        ]
-      : [{ key: "code", header: t("services.form.code") }];
+  // Solo el código interno, que todo producto tiene: el de barras no se pinta
+  // en pantalla, pero el Excel lo sigue trayendo (Carlos, 2026-12-20).
+  const codigos: ReportColumn[] = [
+    { key: "code", header: t(kind === "product" ? "products.form.sku" : "services.form.code") },
+  ];
 
   const columnas: ReportColumn[] = [
     { key: "createdAt", header: t("reports.sales.date") },
@@ -121,7 +117,6 @@ export function SalesLinesReport({
     // Vacío y no un guion, como el código de barras de Ventas: la celda vacía
     // ya significa «no hay dato».
     code: linea.code ?? "",
-    barcode: linea.barcode ?? "",
     name: linea.name,
     // Como la imprime el ticket: «1 Caja ×12 (12 piezas)», y un servicio, que
     // no tiene unidad, con el número solo. El espacio entre palabras va más

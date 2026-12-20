@@ -88,11 +88,17 @@ moverte.
 
 ![El reporte de ventas](screen:reports-sales)
 
-Una venta por renglón: su **Folio**, la **Fecha**, quién la cobró (**Vendió**),
-la **Sucursal**, el **Estado**, la forma de **Pago**, el **Descuento**, el
-**Total** y el **Motivo**. Con **Estado** puedes ver **Todas**, solo las
-**Cobrada** o solo las **Cancelada**. Una venta pagada con varios métodos
-(capítulo 6) dice **Varios métodos** en **Pago**.
+Una venta por renglón: su **Folio**, el **Código de barras** del ticket, la
+**Fecha**, quién la cobró (**Vendió**), la **Sucursal**, el **Estado**, la forma
+de **Pago**, el **Descuento**, el **Total** y el **Motivo**. Con **Estado** puedes
+ver **Todas**, solo las **Cobrada** o solo las **Cancelada**. Una venta pagada con
+varios métodos (capítulo 6) dice **Varios métodos** en **Pago**.
+
+Para encontrar un ticket, escribe su folio o su código de barras en **Folio o
+código**, completo o solo un pedazo, igual que en el historial de ventas. La
+búsqueda se suma a los demás filtros, también a las fechas: si el ticket es de
+otro día, ajusta **Desde** o presiona **Limpiar fechas**. El Excel baja lo
+mismo que muestra la tabla.
 
 El **Descuento** es todo lo que se descontó en esa venta: lo de cada producto y
 lo del ticket completo. Si la venta no tuvo descuento, la celda queda vacía. El
@@ -134,11 +140,10 @@ archivo sigue funcionando.
 ![El reporte de ventas por producto](screen:reports-sales-by-product)
 
 **Ventas por producto** muestra cada línea de cada ticket: la **Fecha**, el
-**Folio**, quién la cobró (**Vendió**), la **Sucursal**, el **Código interno** y
-el **Código de barras** del producto, el **Producto**, la **Cantidad**, el
-**Precio unitario**, el **Impuesto** y el **Total** de esa línea. Si el producto
-no tiene código de barras, esa columna queda vacía. La **Cantidad** se lee como
-en el ticket: si se vendió en caja, dice cuántas cajas y cuántas piezas trae.
+**Folio**, quién la cobró (**Vendió**), la **Sucursal**, el **Código interno**
+del producto, el **Producto**, la **Cantidad**, el **Precio unitario**, el
+**Impuesto** y el **Total** de esa línea. La **Cantidad** se lee como en el
+ticket: si se vendió en caja, dice cuántas cajas y cuántas piezas trae.
 
 El **Total** es lo que cobró esa línea, ya con su descuento y con la parte que
 le tocó del descuento del ticket. Por eso los productos y los servicios de un
@@ -147,14 +152,16 @@ ticket, juntos, suman lo que se cobró en él.
 ![El reporte de ventas por servicio](screen:reports-sales-by-service)
 
 **Ventas por servicio** es el mismo reporte para los servicios: lleva el
-**Código** del servicio y la columna **Servicio** en lugar de los dos códigos y
-del **Producto**.
+**Código** del servicio y la columna **Servicio** en lugar del **Código
+interno** y del **Producto**.
 
 Los dos muestran **solo las ventas cobradas**: una venta cancelada no aparece.
 Por eso no tienen el filtro de **Estado**; sus filtros son **Sucursal**,
 **Desde** y **Hasta**, y abren con lo vendido hoy. Al pie verás el **Impuesto** y
 el **Total** de todo el periodo filtrado. El Excel trae las mismas columnas que
-la pantalla, sin columna de estado.
+la pantalla, sin columna de estado; el de productos suma además el **Código de
+barras** de cada producto, que en la pantalla no aparece. Si el producto no
+tiene código de barras, esa celda queda vacía.
 
 Para ver las ventas de un artículo, escribe su nombre o su código en **Buscar
 producto** (en el de servicios, **Buscar servicio**), completo o solo un pedazo:

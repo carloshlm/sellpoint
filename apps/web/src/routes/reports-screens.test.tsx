@@ -656,6 +656,31 @@ describe("Pantallas de reporte (F5-STK-04 / F5-SALES-03)", () => {
       expect(await screen.findByText("202608240001")).toBeInTheDocument();
     });
 
+    it("«Folio o código» busca como en el Historial: viaja al API y al Excel; vacío no se manda (Carlos, 2026-12-20)", async () => {
+      await renderRuta("/reports/sales");
+      await screen.findByText("VTA-000001");
+      const user = userEvent.setup();
+      const campo = screen.getByLabelText("Folio o código");
+
+      await user.type(campo, "  20260824 ");
+      await waitFor(() =>
+        expect(mocked.getSalesReport).toHaveBeenLastCalledWith(
+          expect.objectContaining({ folio: "20260824", page: 1 }),
+        ),
+      );
+      await user.click(screen.getByRole("button", { name: /exportar/i }));
+      await waitFor(() =>
+        expect(mocked.downloadSalesReport).toHaveBeenCalledWith(
+          expect.objectContaining({ folio: "20260824" }),
+        ),
+      );
+
+      await user.clear(campo);
+      await waitFor(() =>
+        expect(mocked.getSalesReport.mock.lastCall?.[0]).not.toHaveProperty("folio"),
+      );
+    });
+
     /**
      * Los totales del período van al PIE y son del período entero, no de la
      * página: un pie que solo sumara lo visible sería un número inútil.
@@ -736,8 +761,9 @@ describe("Pantallas de reporte (F5-STK-04 / F5-SALES-03)", () => {
         "Folio",
         "Vendió",
         "Sucursal",
+        // Sin «Código de barras»: en pantalla no se pinta, el Excel sí lo trae
+        // (Carlos, 2026-12-20).
         "Código interno",
-        "Código de barras",
         "Producto",
         "Cantidad",
         "Precio unitario",
@@ -1090,7 +1116,7 @@ describe("Pantallas de reporte (F5-STK-04 / F5-SALES-03)", () => {
   });
 
   describe("ventas por producto: los detalles de la línea", () => {
-    it("una línea sin código de barras deja la celda vacía y el folio va solo, sin marca", async () => {
+    it("el folio va solo, sin marca, y el código de barras no se pinta en pantalla", async () => {
       await renderRuta("/reports/sales-by-product");
       const libro = (await screen.findByText("Libro de cuentos")).closest("tr") as HTMLElement;
 
@@ -1099,11 +1125,12 @@ describe("Pantallas de reporte (F5-STK-04 / F5-SALES-03)", () => {
       // líneas son de ventas cobradas, así que no hay marca de anulada.
       expect(celdas[1]).toHaveTextContent(/^VTA-000002$/);
       expect(within(libro).getByText("VTA-000002")).toHaveClass("whitespace-nowrap");
-      // Quinta y sexta columnas: Código interno y Código de barras.
+      // Quinta columna, el Código interno; la sexta ya es el Producto: el código
+      // de barras no se pinta en pantalla, solo en el Excel (Carlos, 2026-12-20).
       expect(celdas[4]).toHaveTextContent("LIBRO-001");
-      expect(celdas[5]).toHaveTextContent(/^$/);
+      expect(celdas[5]).toHaveTextContent("Libro de cuentos");
       const agua = screen.getByText("Agua mineral").closest("tr") as HTMLElement;
-      expect(within(agua).getByText("7501234567890")).toBeInTheDocument();
+      expect(within(agua).queryByText("7501234567890")).not.toBeInTheDocument();
     });
   });
 

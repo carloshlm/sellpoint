@@ -102,7 +102,8 @@
     "channel": "Canal",
     "channelAll": "Todos",
     "channelNone": "Sin canal",
-    "channelTotals": "Por canal"
+    "channelTotals": "Por canal",
+    "searchFolio": "Folio o código"
   },
   "salesLines": {
     "product": "Producto",

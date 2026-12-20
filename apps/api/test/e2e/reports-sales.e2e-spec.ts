@@ -672,6 +672,17 @@ describe("Reporte de ventas (F5-SALES)", () => {
       expect(rows).toHaveLength(2);
     });
 
+    it("el export respeta el buscador de folio o código, como la pantalla (Carlos, 2026-12-20)", async () => {
+      const response = await descargar(
+        `/reports/sales/export?folio=${barcodeCentral.slice(0, 7)}`,
+      ).expect(200);
+      const { rows } = await celdas(response.body as Buffer);
+
+      // Encabezado + la venta de ese código.
+      expect(rows).toHaveLength(2);
+      expect(rows[1]?.join("|")).toContain(folioCentral);
+    });
+
     /**
      * F10-KPI-11 — el diferencial del archivo: las diez columnas de hoy salen
      * iguales y en su lugar (esta parte pasa igual contra el código anterior);

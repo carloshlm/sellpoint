@@ -102,7 +102,8 @@
     "channel": "Channel",
     "channelAll": "All",
     "channelNone": "No channel",
-    "channelTotals": "By channel"
+    "channelTotals": "By channel",
+    "searchFolio": "Receipt number or code"
   },
   "salesLines": {
     "product": "Product",

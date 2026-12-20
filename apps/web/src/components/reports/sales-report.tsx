@@ -14,6 +14,8 @@ import { useSaleChannels } from "@/lib/pos/hooks";
 import { paymentMethodKey } from "@/lib/pos/payment-label";
 import { downloadSalesReport, type SalesReportRow } from "@/lib/reports/api";
 import { useSalesReport } from "@/lib/reports/hooks";
+import { useFolioPrefix } from "@/lib/tenant/folio-prefix";
+import { useDebouncedValue } from "@/lib/use-debounced-value";
 import { useAuthStore } from "@/stores/auth.store";
 
 /**
@@ -50,7 +52,16 @@ export function SalesReport({ initialFilters }: { initialFilters?: SalesFiltersI
   const [sortBy, setSortBy] = useState<string | undefined>(undefined);
   const [sortDir, setSortDir] = useState<"asc" | "desc" | undefined>(undefined);
 
-  const { data, isPending, error } = useSalesReport({ ...filtros, page, pageSize: 20 });
+  // Carlos (2026-12-20): «Folio o código», como el Historial del punto de
+  // venta: el folio o el código de barras del ticket, completo o un pedazo. Se
+  // suma a los demás filtros, también a las fechas. Vacío no se manda.
+  const prefijoFolio = useFolioPrefix("sale");
+  const [busqueda, setBusqueda] = useState("");
+  const buscado = useDebouncedValue(busqueda.trim());
+  // Lo mismo para la tabla y para el Excel: exportar baja lo que se ve.
+  const consulta = { ...filtros, ...(buscado !== "" && { folio: buscado }) };
+
+  const { data, isPending, error } = useSalesReport({ ...consulta, page, pageSize: 20 });
   const conCanales =
     (canales?.length ?? 0) > 0 ||
     (data?.channelTotals ?? []).some((fila) => fila.channel !== null) ||
@@ -105,6 +116,24 @@ export function SalesReport({ initialFilters }: { initialFilters?: SalesFiltersI
         showWarehouse={negocioAjeno === null}
         {...barra}
         channels={canales ?? []}
+        leading={
+          <label htmlFor="sales-report-folio" className="flex flex-col gap-1 text-sm">
+            <span className="text-muted-foreground">{t("reports.sales.searchFolio")}</span>
+            <input
+              id="sales-report-folio"
+              type="search"
+              // El API acepta hasta 32 caracteres: más no le llega.
+              maxLength={32}
+              className="h-9 w-64 max-w-full rounded-md border border-input bg-background px-2 text-sm"
+              value={busqueda}
+              placeholder={`${prefijoFolio}-000001 · 202608240045`}
+              onChange={(e) => {
+                setBusqueda(e.target.value);
+                setPage(1);
+              }}
+            />
+          </label>
+        }
       />
 
       <ReportTable
@@ -124,8 +153,8 @@ export function SalesReport({ initialFilters }: { initialFilters?: SalesFiltersI
         }}
         onExport={() =>
           void (negocioAjeno === null
-            ? downloadSalesReport(filtros)
-            : downloadSalesReport(filtros, "xlsx", reportsPath))
+            ? downloadSalesReport(consulta)
+            : downloadSalesReport(consulta, "xlsx", reportsPath))
         }
       />
 
