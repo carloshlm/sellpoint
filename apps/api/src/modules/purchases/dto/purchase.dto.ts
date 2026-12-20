@@ -102,7 +102,8 @@ export const cancelPurchaseSchema = z
 const filtrosDeCompras = z.object({
   /** Folio, factura del proveedor, notas o nombre del proveedor. */
   query: z.string().trim().min(1).max(120).optional(),
-  folio: z.string().trim().min(1).max(20).optional(),
+  /** El folio de la compra o la factura del proveedor (una factura llega a 120 caracteres). */
+  folio: z.string().trim().min(1).max(120).optional(),
   /** Los estados de VISTA: `stocked` y `confirmed` son excluyentes (ya entró / aún no). */
   status: z.enum(PURCHASE_VIEW_STATUSES).optional(),
   supplierId: idField().optional(),

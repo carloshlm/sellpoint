@@ -2,7 +2,7 @@
   "list": {
     "title": "Compras",
     "new": "Nueva compra",
-    "folio": "Folio",
+    "folio": "Folio o factura",
     "status": "Estado",
     "statusAll": "Todas",
     "supplier": "Proveedor",

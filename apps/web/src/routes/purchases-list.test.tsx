@@ -165,7 +165,7 @@ describe("Compras — listado (F9-PURCH-10/13)", () => {
     await renderEn("/purchases", ["purchases:read"]);
     await screen.findByTestId("purchase-p1");
     const user = userEvent.setup();
-    await user.type(screen.getByLabelText("Folio"), "COM-000002");
+    await user.type(screen.getByLabelText("Folio o factura"), "COM-000002");
     await waitFor(() =>
       expect(mocked.listPurchases).toHaveBeenLastCalledWith(
         expect.objectContaining({ folio: "COM-000002", page: 1 }),

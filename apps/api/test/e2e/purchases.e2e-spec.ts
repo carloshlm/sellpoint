@@ -262,6 +262,49 @@ describe("Compras (F9-PURCH)", () => {
       await api(negocio.token).get("/purchases?from=2026-01-06&to=2026-01-05").expect(400);
     });
 
+    it("el buscador de folio también encuentra la compra por la factura del proveedor (Carlos, 2026-12-20)", async () => {
+      const conFactura = await nuevaCompra();
+      await api(negocio.token)
+        .patch(`/purchases/${conFactura.id}`, { supplierInvoice: "A9012954694" })
+        .expect(200);
+      // Una factura más larga que cualquier folio: antes el filtro rebotaba con 400.
+      const facturaLarga = await nuevaCompra();
+      await api(negocio.token)
+        .patch(`/purchases/${facturaLarga.id}`, {
+          supplierInvoice: "CFDI-2026-000123-ABCDEFGHIJKLMN",
+        })
+        .expect(200);
+      const ids = (body: unknown) => (body as { rows: { id: string }[] }).rows.map((r) => r.id);
+
+      const exacta = await api(negocio.token).get("/purchases?folio=A9012954694").expect(200);
+      expect(ids(exacta.body)).toEqual([conFactura.id]);
+      expect((exacta.body as { summary: { count: number } }).summary.count).toBe(1);
+
+      // Un pedazo de la factura, en minúsculas, también la encuentra.
+      const pedazo = await api(negocio.token).get("/purchases?folio=a901295").expect(200);
+      expect(ids(pedazo.body)).toEqual([conFactura.id]);
+
+      const larga = await api(negocio.token)
+        .get(`/purchases?folio=${encodeURIComponent("CFDI-2026-000123-ABCDEFGHIJKLMN")}`)
+        .expect(200);
+      expect(ids(larga.body)).toEqual([facturaLarga.id]);
+
+      // El folio de la compra se sigue encontrando como siempre.
+      const porFolio = await api(negocio.token)
+        .get(`/purchases?folio=${conFactura.folio}`)
+        .expect(200);
+      expect(ids(porFolio.body)).toEqual([conFactura.id]);
+
+      // La búsqueda libre (`query`) comparte el filtro y sigue igual; junto con el
+      // folio, las dos se cumplen a la vez.
+      const libre = await api(negocio.token).get("/purchases?query=A9012954694").expect(200);
+      expect(ids(libre.body)).toEqual([conFactura.id]);
+      const ambas = await api(negocio.token)
+        .get(`/purchases?folio=A9012954694&query=${facturaLarga.folio}`)
+        .expect(200);
+      expect((ambas.body as { total: number }).total).toBe(0);
+    });
+
     it("el total declarado descuadra sin bloquear, y se ve en el detalle", async () => {
       const compra = await nuevaCompra();
       const conPapel = await api(negocio.token)

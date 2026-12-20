@@ -13,8 +13,9 @@ Están en el menú **Compras › Compras**. Cada compra lleva su folio (`COM-000
 
 ![El listado de compras](screen:purchases-list)
 
-Arriba se filtran por folio, **Estado**, **Proveedor** y fechas, y se ve cuántas
-compras hay y el total del rango. Los estados son:
+Arriba se filtran por **Folio o factura**, **Estado**, **Proveedor** y fechas, y se ve
+cuántas compras hay y el total del rango. En **Folio o factura** puedes escribir el folio de
+la compra (`COM-000001`) o el número de factura de tu proveedor, completo o solo un pedazo. Los estados son:
 
 | Estado | Qué significa |
 |---|---|

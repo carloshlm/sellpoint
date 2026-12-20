@@ -805,6 +805,31 @@ export class PurchasesService {
           : query.status !== undefined
             ? { status: query.status }
             : {};
+    const insensible = "insensitive" as const;
+    // Cada búsqueda es su propio OR, y entre ellas van con AND: con dos claves
+    // `OR` en el mismo objeto, la segunda pisaría a la primera.
+    const busquedas: Prisma.PurchaseWhereInput[] = [];
+    if (query.folio !== undefined) {
+      // El campo «Folio o factura» del listado: quien tiene el papel del
+      // proveedor en la mano teclea SU número, no el folio que puso SellPointy
+      // (Carlos, 2026-12-20).
+      busquedas.push({
+        OR: [
+          { folio: { contains: query.folio, mode: insensible } },
+          { supplierInvoice: { contains: query.folio, mode: insensible } },
+        ],
+      });
+    }
+    if (texto) {
+      busquedas.push({
+        OR: [
+          { folio: { contains: texto, mode: insensible } },
+          { supplierInvoice: { contains: texto, mode: insensible } },
+          { notes: { contains: texto, mode: insensible } },
+          { supplier: { name: { contains: texto, mode: insensible } } },
+        ],
+      });
+    }
     return {
       tenantId: user.tenantId,
       ...(scope.warehouseIds !== "all" && { warehouseId: { in: [...scope.warehouseIds] } }),
@@ -819,9 +844,6 @@ export class PurchasesService {
       ...porEstado,
       ...(query.supplierId !== undefined && { supplierId: query.supplierId }),
       ...(query.purchaseOrderId !== undefined && { purchaseOrderId: query.purchaseOrderId }),
-      ...(query.folio !== undefined && {
-        folio: { contains: query.folio, mode: "insensitive" as const },
-      }),
       // DATE con DATE: `purchase_date` es un día del calendario y un
       // `YYYY-MM-DD` parseado en UTC es exactamente ese día. Con
       // `startOfDayUtc` el rango se correría un día en cualquier negocio al
@@ -832,16 +854,7 @@ export class PurchasesService {
           ...(query.to !== undefined && { lte: new Date(query.to) }),
         },
       }),
-      ...(texto
-        ? {
-            OR: [
-              { folio: { contains: texto, mode: "insensitive" as const } },
-              { supplierInvoice: { contains: texto, mode: "insensitive" as const } },
-              { notes: { contains: texto, mode: "insensitive" as const } },
-              { supplier: { name: { contains: texto, mode: "insensitive" as const } } },
-            ],
-          }
-        : {}),
+      ...(busquedas.length > 0 && { AND: busquedas }),
     };
   }
 
