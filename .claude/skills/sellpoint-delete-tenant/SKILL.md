@@ -39,7 +39,7 @@ en `subscription_payments` (`status = 'recorded'`, `amount > 0`, `method <> 'cou
 - Los dos guiones de purga lo avisan en el ENSAYO, con nombre y fecha, y abortan.
 
 Lo que el código NO sabe y esta skill sí: un negocio de OTRA persona que nunca pagó (la cuenta
-del amigo de Carlos). Para el sistema es borrable a los 30 días; para nosotros es Ruta B.
+de un conocido de Carlos). Para el sistema es borrable a los 30 días; para nosotros es Ruta B.
 
 **Un pago de prueba tiene salida legítima:** se ANULA desde el backoffice (en los pagos del
 negocio, botón «Anular»: pide la razón y la deja en la bitácora). El pago anulado no cuenta y el negocio vuelve a ser borrable. Nunca se
@@ -110,7 +110,7 @@ WHERE t.name = 'NOMBRE EXACTO';
 | Carlos confirma que es SUYO (prueba interna) y `pagos_reales = 0` | **Pruebas** → Ruta A |
 | Tiene `pagos_reales > 0` y el pago fue de verdad | **Cliente real** → Ruta B, aunque diga «prueba» en el nombre |
 | Tiene `pagos_reales > 0` pero Carlos confirma que ese pago lo registró ÉL como prueba | Se anula el pago en el backoffice y pasa a **Pruebas** → Ruta A |
-| Es de OTRA persona, aunque esté en prueba (ej.: «Who Cut the Cheese», del amigo de Carlos) | **Cliente real** → Ruta B |
+| Es de OTRA persona, aunque esté en prueba (el correo de sus usuarios no es de Carlos) | **Cliente real** → Ruta B |
 | `sellpoint_sandbox`, `sellpoint_dev` o `sellpoint_test` | **Pruebas** → Ruta A |
 | Cualquier duda | **Cliente real** → Ruta B |
 
