@@ -50,15 +50,42 @@ Log de renovaciones: /opt/sellpoint/logs/certbot-renew.log"
 
 printf 'ALERTA:%b\n' "${ALERTAS}"
 
+ENV_FILE=.env
+# Lee una variable del .env como la lee Docker: sin \r y sin las comillas que
+# la envuelven. En el servidor MAIL_FROM es «"SellPointy <…>"»: con las
+# comillas pegadas, el JSON del correo salía roto y Resend lo rechazaba.
+env_value() {
+  local valor
+  valor="$(grep "^$1=" "${ENV_FILE}" 2>/dev/null | tail -n 1 | cut -d= -f2- | tr -d '\r')"
+  case "${valor}" in
+    \"*\") valor="${valor#\"}" && valor="${valor%\"}" ;;
+    \'*\') valor="${valor#\'}" && valor="${valor%\'}" ;;
+  esac
+  printf '%s' "${valor}"
+}
+
+# El cuerpo del correo para Resend, armado entero por Python: así ningún
+# carácter del remitente, del asunto o del texto puede romper el JSON.
+cuerpo_correo() {
+  CORREO_FROM="$1" CORREO_TO="$2" CORREO_SUBJECT="$3" CORREO_TEXT="$4" python3 -c '
+import json, os
+print(json.dumps({
+    "from": os.environ["CORREO_FROM"],
+    "to": [os.environ["CORREO_TO"]],
+    "subject": os.environ["CORREO_SUBJECT"],
+    "text": os.environ["CORREO_TEXT"],
+}))'
+}
+
 # Credenciales: solo del .env del server, nunca hardcodeadas.
-RESEND_API_KEY="$(grep '^RESEND_API_KEY=' .env 2>/dev/null | cut -d= -f2-)"
+RESEND_API_KEY="$(env_value RESEND_API_KEY)"
 # El remitente sale del MISMO MAIL_FROM que usa la app, no hardcodeado: el
 # dominio verificado en Resend es `system.laradoc.com`, y tenerlo escrito acá
 # como `laradoc.com` hizo que la primera alerta real muriera con
 # `403 domain is not verified` (2026-08-14). Si algún día cambia el dominio
 # de envío, cambia en un solo lugar.
-MAIL_FROM="$(grep '^MAIL_FROM=' .env 2>/dev/null | cut -d= -f2-)"
-ALERT_EMAIL="$(grep '^ALERT_EMAIL=' .env 2>/dev/null | cut -d= -f2-)"
+MAIL_FROM="$(env_value MAIL_FROM)"
+ALERT_EMAIL="$(env_value ALERT_EMAIL)"
 
 if [ -z "${RESEND_API_KEY}" ] || [ -z "${ALERT_EMAIL}" ] || [ -z "${MAIL_FROM}" ]; then
   echo "AVISO: RESEND_API_KEY, ALERT_EMAIL o MAIL_FROM ausentes en .env — alerta solo por log"
@@ -69,8 +96,7 @@ HTTP_CODE="$(curl -s -o /tmp/resend-alert-response.json -w '%{http_code}' \
   -X POST https://api.resend.com/emails \
   -H "Authorization: Bearer ${RESEND_API_KEY}" \
   -H "Content-Type: application/json" \
-  -d "$(printf '{"from":"%s","to":["%s"],"subject":"[sellpoint-prod] Certificados TLS por vencer","text":%s}' \
-       "${MAIL_FROM}" "${ALERT_EMAIL}" "$(printf '%s' "${MENSAJE}" | python3 -c 'import json,sys; print(json.dumps(sys.stdin.read()))' 2>/dev/null || printf '"%s"' "${MENSAJE}")")")"
+  -d "$(cuerpo_correo "${MAIL_FROM}" "${ALERT_EMAIL}" "[sellpoint-prod] Certificados TLS por vencer" "${MENSAJE}")")"
 
 if [ "${HTTP_CODE}" = "200" ]; then
   echo "Email de alerta enviado a ${ALERT_EMAIL}"

@@ -28,6 +28,9 @@ FALSO
 cat >"$TMP/bin/curl" <<FALSO
 #!/usr/bin/env bash
 echo "\$*" >>"$TMP/curl.log"
+while [ "\$#" -gt 0 ]; do
+  if [ "\$1" = "-d" ]; then printf '%s' "\$2" >"$TMP/body.json"; shift 2; else shift; fi
+done
 printf '200'
 FALSO
 chmod +x "$TMP/bin/"*
@@ -35,12 +38,28 @@ chmod +x "$TMP/bin/"*
 printf 'RESEND_API_KEY=re_prueba\nMAIL_FROM=avisos@example.com\nALERT_EMAIL=dueno@example.com\n' \
   >"$TMP/env-completo"
 printf 'MAIL_FROM=avisos@example.com\n' >"$TMP/env-sin-llave"
+# Como el .env real del servidor: el remitente entre comillas y con nombre.
+printf 'RESEND_API_KEY=re_prueba\nMAIL_FROM="SellPointy <avisos@example.com>"\nALERT_EMAIL=dueno@example.com\n' \
+  >"$TMP/env-con-comillas"
+
+# El cuerpo del correo es JSON válido, con el remitente y el porcentaje.
+revisar_cuerpo() {
+  local caso="$1" remitente="$2"
+  python3 - "$TMP/body.json" "$remitente" <<'PY' || fallo "$caso: el cuerpo del correo no es JSON válido o el remitente no es «${remitente}»"
+import json, sys
+cuerpo = json.load(open(sys.argv[1]))
+assert cuerpo["from"] == sys.argv[2], cuerpo["from"]
+assert cuerpo["to"] == ["dueno@example.com"], cuerpo["to"]
+assert "% usado" in cuerpo["text"], cuerpo["text"]
+PY
+}
 
 # Corre el script con un uso de disco, un .env y un umbral opcional.
 correr() {
   local uso="$1" env="$2"
   shift 2
   : >"$TMP/curl.log"
+  rm -f "$TMP/body.json"
   set +e
   PATH="$TMP/bin:$PATH" USO_FALSO="$uso" ENV_FILE="$env" \
     bash "$SCRIPT" "$@" >"$TMP/salida.log" 2>&1
@@ -64,6 +83,7 @@ grep -q "api.resend.com" "$TMP/curl.log" || fallo "80 %: no salió el correo"
 grep -q "80 %" "$TMP/curl.log" || fallo "80 %: el correo no dice el porcentaje"
 grep -q "dueno@example.com" "$TMP/curl.log" || fallo "80 %: el correo no va a ALERT_EMAIL"
 grep -q "ALERTA" "$TMP/salida.log" || fallo "80 %: el registro no dice ALERTA"
+revisar_cuerpo "80 %" "avisos@example.com"
 
 # 3. El umbral se puede bajar por argumento, para probar el aviso de verdad.
 codigo=0
@@ -77,7 +97,12 @@ correr 95 "$TMP/env-sin-llave" || codigo=$?
 [ ! -s "$TMP/curl.log" ] || fallo "sin llave: intentó mandar el correo"
 grep -q "solo por log" "$TMP/salida.log" || fallo "sin llave: el registro no lo dice"
 
-# 5. Un umbral que no es número se rechaza.
+# 5. El remitente del .env viene entre comillas, como en el servidor.
+codigo=0
+correr 90 "$TMP/env-con-comillas" || codigo=$?
+revisar_cuerpo "remitente con comillas" "SellPointy <avisos@example.com>"
+
+# 6. Un umbral que no es número se rechaza.
 codigo=0
 correr 50 "$TMP/env-completo" ochenta || codigo=$?
 [ "$codigo" -ne 0 ] || fallo "umbral inválido: terminó en 0"

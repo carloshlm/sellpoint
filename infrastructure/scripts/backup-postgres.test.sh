@@ -28,10 +28,14 @@ cat >"$TMP/bin/rclone" <<FALSO
 #!/usr/bin/env bash
 echo "\$*" >>"$TMP/rclone.log"
 FALSO
-# curl: el único curl del script es el correo de aviso.
+# curl: el único curl del script es el correo de aviso. Guarda el cuerpo
+# (-d) aparte para revisar que sea JSON válido.
 cat >"$TMP/bin/curl" <<FALSO
 #!/usr/bin/env bash
 echo "\$*" >>"$TMP/curl.log"
+while [ "\$#" -gt 0 ]; do
+  if [ "\$1" = "-d" ]; then printf '%s' "\$2" >"$TMP/body.json"; shift 2; else shift; fi
+done
 FALSO
 # age: «cifra» copiando, con -o <salida> <entrada> al final.
 cat >"$TMP/bin/age" <<'FALSO'
@@ -45,6 +49,21 @@ chmod +x "$TMP/bin/"*
 
 printf 'RESEND_API_KEY=re_prueba\nMAIL_FROM=backups@example.com\nALERT_EMAIL=dueno@example.com\n' >"$TMP/env"
 echo "age1pq1clavepublicadeprueba" >"$TMP/recipient.txt"
+# Como el .env real del servidor: el remitente entre comillas y con nombre.
+printf 'RESEND_API_KEY=re_prueba\nMAIL_FROM="SellPointy <avisos@example.com>"\nALERT_EMAIL=dueno@example.com\n' \
+  >"$TMP/env-con-comillas"
+ENV_ACTUAL="$TMP/env"
+
+# El cuerpo del correo es JSON válido y lleva el remitente esperado.
+revisar_cuerpo() {
+  local caso="$1" remitente="$2"
+  python3 - "$TMP/body.json" "$remitente" <<'PY' || fallo "$caso: el cuerpo del correo no es JSON válido o el remitente no es «${remitente}»"
+import json, sys
+cuerpo = json.load(open(sys.argv[1]))
+assert cuerpo["from"] == sys.argv[2], cuerpo["from"]
+assert cuerpo["to"] == ["dueno@example.com"], cuerpo["to"]
+PY
+}
 
 # Corre el script con una clave y un binario dados. Devuelve su código de
 # salida sin cortar la prueba.
@@ -52,10 +71,11 @@ correr() {
   local age="$1" recipient="$2"
   : >"$TMP/rclone.log"
   : >"$TMP/curl.log"
+  rm -f "$TMP/body.json"
   mkdir -p "$TMP/dumps"
   set +e
   PATH="$TMP/bin:$PATH" COMPOSE_FILE="$TMP/compose.yml" RCLONE="$TMP/bin/rclone" \
-    AGE="$age" AGE_RECIPIENT_FILE="$recipient" ENV_FILE="$TMP/env" DUMP_DIR="$TMP/dumps" \
+    AGE="$age" AGE_RECIPIENT_FILE="$recipient" ENV_FILE="$ENV_ACTUAL" DUMP_DIR="$TMP/dumps" \
     bash "$SCRIPT" >"$TMP/salida.log" 2>&1
   local codigo=$?
   set -e
@@ -78,6 +98,7 @@ revisar_sin_subir() {
 codigo=0
 correr "$TMP/bin/no-existe" "$TMP/recipient.txt" || codigo=$?
 revisar_sin_subir "sin binario" "$codigo"
+revisar_cuerpo "sin binario" "SellPointy Backups <backups@example.com>"
 
 # 2. Sin la clave pública.
 codigo=0
@@ -93,6 +114,15 @@ if grep -qE "^copy .*\.dump r2:" "$TMP/rclone.log"; then
   fallo "con cifrado: subió el dump sin cifrar"
 fi
 [ ! -s "$TMP/curl.log" ] || fallo "con cifrado: mandó un correo de aviso sin motivo"
+
+# 4. El remitente del .env viene entre comillas y con nombre, como en el
+#    servidor: el correo sale con JSON válido y ese mismo remitente.
+ENV_ACTUAL="$TMP/env-con-comillas"
+codigo=0
+correr "$TMP/bin/age" "$TMP/no-existe.txt" || codigo=$?
+revisar_sin_subir "remitente con comillas" "$codigo"
+revisar_cuerpo "remitente con comillas" "SellPointy <avisos@example.com>"
+ENV_ACTUAL="$TMP/env"
 
 if [ "$FALLOS" -gt 0 ]; then
   echo "backup-postgres.test.sh: $FALLOS fallos" >&2

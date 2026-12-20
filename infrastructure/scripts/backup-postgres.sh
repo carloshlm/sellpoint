@@ -60,21 +60,52 @@ log() { printf '\n[%s] %s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$1"; }
 # Mismo patrón (y mismas credenciales del .env) que cert-expiry-check.sh.
 # Fail-mode benigno: sin credenciales, la alerta queda solo en el log del
 # cron — jamás rompe el backup por no poder avisar.
+# Lee una variable del .env como la lee Docker: sin \r y sin las comillas que
+# la envuelven. En el servidor MAIL_FROM es «"SellPointy <…>"»: con las
+# comillas pegadas, el JSON del correo salía roto y Resend lo rechazaba.
+env_value() {
+  local valor
+  valor="$(grep "^$1=" "${ENV_FILE}" 2>/dev/null | tail -n 1 | cut -d= -f2- | tr -d '\r')"
+  case "${valor}" in
+    \"*\") valor="${valor#\"}" && valor="${valor%\"}" ;;
+    \'*\') valor="${valor#\'}" && valor="${valor%\'}" ;;
+  esac
+  printf '%s' "${valor}"
+}
+
+# El cuerpo del correo para Resend, armado entero por Python: así ningún
+# carácter del remitente, del asunto o del texto puede romper el JSON.
+cuerpo_correo() {
+  CORREO_FROM="$1" CORREO_TO="$2" CORREO_SUBJECT="$3" CORREO_TEXT="$4" python3 -c '
+import json, os
+print(json.dumps({
+    "from": os.environ["CORREO_FROM"],
+    "to": [os.environ["CORREO_TO"]],
+    "subject": os.environ["CORREO_SUBJECT"],
+    "text": os.environ["CORREO_TEXT"],
+}))'
+}
+
 alertar() {
   local mensaje="$1"
   local api_key from to
-  api_key="$(grep '^RESEND_API_KEY=' "${ENV_FILE}" 2>/dev/null | cut -d= -f2-)"
-  from="$(grep '^MAIL_FROM=' "${ENV_FILE}" 2>/dev/null | cut -d= -f2-)"
-  to="$(grep '^ALERT_EMAIL=' "${ENV_FILE}" 2>/dev/null | cut -d= -f2-)"
+  api_key="$(env_value RESEND_API_KEY)"
+  from="$(env_value MAIL_FROM)"
+  to="$(env_value ALERT_EMAIL)"
   if [ -z "${api_key}" ] || [ -z "${from}" ] || [ -z "${to}" ]; then
     log "AVISO: sin credenciales de alerta en .env — el fallo queda solo en este log"
     return 0
   fi
+  # Un MAIL_FROM que ya trae nombre («SellPointy <…>») va tal cual; una
+  # dirección sola se presenta como «SellPointy Backups».
+  case "${from}" in
+    *"<"*) ;;
+    *) from="SellPointy Backups <${from}>" ;;
+  esac
   curl -s -o /dev/null -X POST https://api.resend.com/emails \
     -H "Authorization: Bearer ${api_key}" \
     -H "Content-Type: application/json" \
-    -d "$(printf '{"from":"SellPointy Backups <%s>","to":["%s"],"subject":"FALLO el backup nocturno de Postgres","text":%s}' \
-         "${from}" "${to}" "$(printf '%s' "${mensaje}" | python3 -c 'import json,sys; print(json.dumps(sys.stdin.read()))')")" || true
+    -d "$(cuerpo_correo "${from}" "${to}" "FALLO el backup nocturno de Postgres" "${mensaje}")" || true
 }
 
 PASO="arranque"
