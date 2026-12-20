@@ -141,8 +141,9 @@ docker exec -i sellpoint-postgres psql -U sellpoint -d sellpoint_prod \
 #    (mismo comando con -v modo=borrar)
 
 # 5. Opcional: las claves derivadas en Redis (caducan solas)
-docker exec sellpoint-redis redis-cli --scan --pattern 'entitlements:*' \
-  | xargs -r docker exec -i sellpoint-redis redis-cli DEL
+# (Redis pide contraseña desde F10-SEC2-06: el contenedor la tiene en su ambiente)
+docker exec sellpoint-redis sh -c 'export REDISCLI_AUTH="$REDIS_PASSWORD"; \
+  redis-cli --scan --pattern "entitlements:*" | xargs -r redis-cli DEL'
 ```
 
 Carlos pega la salida del ensayo y Claude la revisa ANTES del paso 4. El guion aborta sin

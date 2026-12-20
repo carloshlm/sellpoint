@@ -59,6 +59,8 @@ jobs:
       # los cruza; sin la variable, en el CI falla en vez de saltarse.
       # F10-SEC2-11: auth-case levanta nginx:alpine con los vhosts del repo (el
       # runner trae Docker) para ver que /api/Auth/… muere en el borde.
+      # F10-SEC2-06: compose-isolation lee el compose resuelto: php-fpm solo en
+      # su red y Redis con contraseña.
       - name: test de los scripts de release y de la CSP (GHCR, CHANGELOG, disco, Sentry)
         env:
           VITE_SENTRY_DSN: ${{ vars.VITE_SENTRY_DSN }}
@@ -71,6 +73,7 @@ jobs:
           bash infrastructure/scripts/web-gzip.test.sh
           bash infrastructure/scripts/api-body-limits.test.sh
           bash infrastructure/scripts/auth-case.test.sh
+          bash infrastructure/scripts/compose-isolation.test.sh
           bash infrastructure/scripts/backup-postgres.test.sh
           bash infrastructure/scripts/disk-usage-check.test.sh
           bash infrastructure/scripts/audit-api.test.sh

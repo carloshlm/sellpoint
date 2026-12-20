@@ -260,7 +260,7 @@ Todo en el servidor, desde `/opt/sellpoint` (o `/opt/sellpoint-sandbox`).
 | Logs de los respaldos | `tail -n 50 /opt/sellpoint/logs/backup.log` |
 | Disco | `df -h /` y `docker system df` |
 | La base (como administrador) | `docker exec -it sellpoint-postgres psql -U sellpoint -d sellpoint_prod` |
-| Redis | `docker exec -it sellpoint-redis redis-cli` |
+| Redis | `docker exec -it sellpoint-redis sh -c 'REDISCLI_AUTH="$REDIS_PASSWORD" redis-cli'` (pide contraseña desde F10-SEC2-06; el contenedor la tiene en su ambiente) |
 
 - **Los logs viven en Docker**, no en archivos del host: cada contenedor rota a 10 MB × 3 archivos. No hay logs centralizados.
 - **Ojo con `psql -U sellpoint`:** es el superusuario y **se salta el RLS**, así que ves las filas de todos los negocios. La app se conecta como `sellpoint_app`, que sí está sujeto al RLS. Consulta con cuidado y no escribas a mano: para borrar un negocio de pruebas hay un procedimiento (§8).

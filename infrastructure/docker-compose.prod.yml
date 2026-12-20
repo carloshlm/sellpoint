@@ -72,6 +72,8 @@ services:
       # segundos, una sola vez) — misma excepción documentada que `logging:`.
       - sellpoint
       - sandbox-edge
+      # F10-SEC2-06: la red de los sitios PHP, para llegar a php-fpm.
+      - sites
 
   web:
     image: ghcr.io/carloshlm/sellpoint-web:${IMAGE_TAG}
@@ -188,14 +190,23 @@ services:
     # D8) se escribe SIN TTL y queda inevictable por construcción — jamás
     # allkeys-lru, eso lo haría evictable. --appendonly yes se mantiene:
     # perder el epoch en un restart re-validaría tokens ya revocados.
-    command: ["redis-server", "--appendonly", "yes", "--maxmemory", "64mb", "--maxmemory-policy", "volatile-ttl"]
+    # F10-SEC2-06: Redis pide contraseña. Sale de REDIS_PASSWORD en el .env del
+    # servidor (el compose lo lee para interpolar); si falta, el compose no
+    # arranca en vez de levantar un Redis abierto. La misma contraseña va en
+    # REDIS_URL del API. Redis reescribe el título de su proceso al arrancar,
+    # así que el argumento no queda a la vista en `ps`.
+    command: ["redis-server", "--appendonly", "yes", "--maxmemory", "64mb", "--maxmemory-policy", "volatile-ttl", "--requirepass", "${REDIS_PASSWORD:?falta REDIS_PASSWORD en el .env (F10-SEC2-06)}"]
+    environment:
+      # Para el healthcheck y los scripts que usan redis-cli (REDISCLI_AUTH).
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?falta REDIS_PASSWORD en el .env (F10-SEC2-06)}
     mem_limit: 96M
     memswap_limit: 96M
     cpu_shares: 512
     volumes:
       - redis_data:/data
     healthcheck:
-      test: ["CMD", "redis-cli", "ping"]
+      # Se autentica con REDISCLI_AUTH (no queda en la línea de comandos).
+      test: ["CMD-SHELL", "REDISCLI_AUTH=\"$$REDIS_PASSWORD\" redis-cli ping | grep -q PONG"]
       interval: 5s
       timeout: 3s
       retries: 10
@@ -239,7 +250,11 @@ services:
       # pools, cada una con su open_basedir propio).
       - ./php-fpm/pool.d:/usr/local/etc/php-fpm.d:ro
     networks:
-      - sellpoint
+      # F10-SEC2-06: SOLO su red. Ahí únicamente está nginx-edge, que le pasa
+      # las peticiones: desde php-fpm ni Redis, ni Postgres, ni el API existen
+      # (su nombre no resuelve). Los sitios PHP no usan la base de SellPointy
+      # (revisado en el servidor el 2026-12-19). Salir a internet sí puede.
+      - sites
 
   # One-shot: `docker compose run --rm migrate` — nunca se levanta con `up -d`.
   migrate:
@@ -272,6 +287,9 @@ services:
 
 networks:
   sellpoint:
+    driver: bridge
+  # F10-SEC2-06: los sitios PHP y nginx-edge, nadie más.
+  sites:
     driver: bridge
   # EXTERNA: la crea deploy-remote.sh idempotente — ningún stack es su dueño,
   # así el `down` del sandbox jamás rompe el `up -d` de producción.

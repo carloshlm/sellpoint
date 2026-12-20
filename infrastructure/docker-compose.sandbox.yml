@@ -128,14 +128,23 @@ services:
     container_name: sellpoint-sandbox-redis
     restart: unless-stopped
     logging: *log-rotado
-    command: ["redis-server", "--appendonly", "yes", "--maxmemory", "16mb", "--maxmemory-policy", "volatile-ttl"]
+    # F10-SEC2-06: Redis pide contraseña. Sale de REDIS_PASSWORD en el .env del
+    # servidor (el compose lo lee para interpolar); si falta, el compose no
+    # arranca en vez de levantar un Redis abierto. La misma contraseña va en
+    # REDIS_URL del API del sandbox. Redis reescribe el título de su proceso al
+    # arrancar, así que el argumento no queda a la vista en `ps`.
+    command: ["redis-server", "--appendonly", "yes", "--maxmemory", "16mb", "--maxmemory-policy", "volatile-ttl", "--requirepass", "${REDIS_PASSWORD:?falta REDIS_PASSWORD en el .env (F10-SEC2-06)}"]
+    environment:
+      # Para el healthcheck y los scripts que usan redis-cli (REDISCLI_AUTH).
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?falta REDIS_PASSWORD en el .env (F10-SEC2-06)}
     mem_limit: 48M
     memswap_limit: 48M
     cpu_shares: 128
     volumes:
       - redis_data:/data
     healthcheck:
-      test: ["CMD", "redis-cli", "ping"]
+      # Se autentica con REDISCLI_AUTH (no queda en la línea de comandos).
+      test: ["CMD-SHELL", "REDISCLI_AUTH=\"$$REDIS_PASSWORD\" redis-cli ping | grep -q PONG"]
       interval: 5s
       timeout: 3s
       retries: 10
