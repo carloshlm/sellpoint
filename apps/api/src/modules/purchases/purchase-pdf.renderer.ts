@@ -16,6 +16,32 @@ import {
   type Translate,
 } from "../../common/pdf/pdf-blocks";
 
+/**
+ * `lightHorizontalLines` de pdfmake, pero con 2.5 pt de relleno por lado en vez
+ * de 8. Con lotes la tabla lleva 11 columnas y, con 8 pt, el puro relleno se
+ * comía 160 de los 532 pt útiles de la hoja carta: la columna de caducidad se
+ * salía del papel (Carlos, 2026-12-20).
+ */
+const TABLA_COMPACTA = {
+  hLineWidth: (i: number, node: { table: { body: unknown[]; headerRows?: number } }) =>
+    i === 0 || i === node.table.body.length ? 0 : i === node.table.headerRows ? 2 : 1,
+  vLineWidth: () => 0,
+  hLineColor: (i: number) => (i === 1 ? "black" : "#aaa"),
+  paddingLeft: (i: number) => (i === 0 ? 0 : 2.5),
+  paddingRight: (i: number, node: { table: { widths?: unknown[] } }) =>
+    i === (node.table.widths?.length ?? 0) - 1 ? 0 : 2.5,
+};
+
+/**
+ * Anchos FIJOS para todo menos el producto («*»): con «auto», cada columna toma
+ * el ancho de su texto más largo y la suma podía pasarse de la hoja. Cada ancho
+ * alcanza para la palabra más larga de su encabezado (en español y en inglés) y
+ * para su dato típico: un código de barras de 13 dígitos, un importe de miles,
+ * una fecha AAAA-MM-DD.
+ */
+const ANCHOS_SIN_LOTES = [12, 58, "*", 52, 40, 44, 44, 40, 50];
+const ANCHOS_CON_LOTES = [12, 58, "*", 48, 36, 40, 40, 36, 44, 46, 46];
+
 export interface PdfPurchaseLine {
   lineNo: number;
   sku: string;
@@ -201,12 +227,10 @@ export function buildPurchaseDefinition(input: PdfPurchaseInput, t: Translate) {
       {
         table: {
           headerRows: 1,
-          widths: conLotes
-            ? [14, "auto", "*", "auto", "auto", "auto", "auto", "auto", "auto", "auto", "auto"]
-            : [14, "auto", "*", "auto", "auto", "auto", "auto", "auto", "auto"],
+          widths: conLotes ? ANCHOS_CON_LOTES : ANCHOS_SIN_LOTES,
           body: [encabezadoTabla, ...cuerpo],
         },
-        layout: "lightHorizontalLines",
+        layout: TABLA_COMPACTA,
         fontSize: 8,
       },
       ...(charges.length > 0

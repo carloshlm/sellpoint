@@ -233,4 +233,51 @@ describe("buildPurchaseDefinition (F9-PURCH-09)", () => {
     ).not.toContain("priceVariance");
     expect(papel(base)).not.toContain("pdf.purchase.order");
   });
+
+  /**
+   * Lo que ocupa la tabla de productos SIN la columna del producto («*»): los
+   * anchos fijos más el relleno que el diseño deja a cada lado de cada celda.
+   * Con una columna «auto» no se puede saber de antemano y puede salirse de la hoja.
+   */
+  function anchoSinProducto(input: PdfPurchaseInput): number {
+    const definicion = buildPurchaseDefinition(input, t) as { content: unknown[] };
+    const nodo = definicion.content.find(
+      (n) => (n as { table?: { headerRows?: number } }).table?.headerRows === 1,
+    ) as {
+      table: { widths: (number | string)[] };
+      layout: {
+        paddingLeft: (i: number, node: unknown) => number;
+        paddingRight: (i: number, node: unknown) => number;
+      };
+    };
+    const { widths } = nodo.table;
+    expect(widths.filter((w) => w === "*")).toHaveLength(1);
+    expect(widths.every((w) => w === "*" || typeof w === "number")).toBe(true);
+    const fijos = widths.reduce<number>((suma, w) => suma + (typeof w === "number" ? w : 0), 0);
+    const relleno = widths.reduce<number>(
+      (suma, _w, i) => suma + nodo.layout.paddingLeft(i, nodo) + nodo.layout.paddingRight(i, nodo),
+      0,
+    );
+    return fijos + relleno;
+  }
+
+  it("con lotes, la tabla cabe en la hoja carta y la caducidad no se sale del papel (Carlos, 2026-12-20)", () => {
+    // Hoja carta: 612 pt menos 40 de margen por lado. Al producto le quedan al
+    // menos 70 pt, el ancho que tenía en el papel que Carlos imprimió.
+    const anchoUtil = 612 - 40 - 40;
+    const conLote: PdfPurchaseInput = {
+      ...base,
+      lines: [
+        {
+          ...(base.lines[0] as PdfPurchaseInput["lines"][number]),
+          sku: "7501842952890",
+          lotCode: "GSR503526",
+          expiresAt: "2031-08-01",
+        },
+      ],
+    };
+    expect(anchoSinProducto(conLote)).toBeLessThanOrEqual(anchoUtil - 70);
+    // Sin lotes sobra todavía más espacio.
+    expect(anchoSinProducto(base)).toBeLessThanOrEqual(anchoUtil - 70);
+  });
 });
