@@ -19,7 +19,16 @@ import { purgeQuickCatalogDraft } from "@/stores/quick-catalog-draft";
 export function createQueryClient(): QueryClient {
   const queryClient = new QueryClient({
     defaultOptions: {
-      queries: { retry: shouldRetryQuery },
+      queries: {
+        retry: shouldRetryQuery,
+        // F10-SEC2-26 (S4-18): React Query vuelve a pedir por omisión TODO lo
+        // montado cada vez que la app regresa a la vista; en un celular barato
+        // eso es una ráfaga de peticiones por cada desbloqueo. Por omisión ya
+        // no: solo lo declara la consulta donde un dato viejo puede acabar en
+        // un error de dinero o de caja (el turno, su arqueo, el salón y la
+        // cuenta de una mesa; ver sus hooks).
+        refetchOnWindowFocus: false,
+      },
     },
   });
 

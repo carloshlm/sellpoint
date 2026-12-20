@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { focusManager, QueryObserver } from "@tanstack/react-query";
 import type { AuthUser } from "@/stores/auth.store";
 import { useAuthStore } from "@/stores/auth.store";
 import { buildAuthUser } from "@/test/auth-fixture";
@@ -203,5 +204,51 @@ describe("createQueryClient — política de reintentos (W5)", () => {
     expect(
       await contarIntentos({ statusCode: 0, message: "Network Error", error: "Network Error" }),
     ).toBe(2);
+  });
+});
+
+/**
+ * F10-SEC2-26 (S4-18) — cada vuelta a la app en un celular barato volvía a
+ * pedir TODO lo que estuviera montado. El cliente ya no lo hace por omisión;
+ * solo lo pide la consulta que lo declara (el turno de caja, su arqueo, el
+ * salón y la cuenta de una mesa: ver sus hooks).
+ */
+describe("createQueryClient — volver a la app (F10-SEC2-26)", () => {
+  afterEach(() => {
+    focusManager.setFocused(undefined);
+  });
+
+  async function pedidosAlVolver(refetchOnWindowFocus?: boolean): Promise<number> {
+    const queryClient = createQueryClient();
+    // `mount()` es lo que hace QueryClientProvider: suscribe el cliente al foco.
+    queryClient.mount();
+    let pedidos = 0;
+    const observer = new QueryObserver(queryClient, {
+      queryKey: ["probe-focus", Math.random()],
+      queryFn: () => {
+        pedidos += 1;
+        return Promise.resolve(pedidos);
+      },
+      ...(refetchOnWindowFocus !== undefined && { refetchOnWindowFocus }),
+    });
+    const unsubscribe = observer.subscribe(() => {});
+    await vi.waitFor(() => expect(observer.getCurrentResult().status).toBe("success"));
+
+    // La app se va al fondo y vuelve.
+    focusManager.setFocused(false);
+    focusManager.setFocused(true);
+    await new Promise((resolve) => setTimeout(resolve, 20));
+
+    unsubscribe();
+    queryClient.unmount();
+    return pedidos;
+  }
+
+  it("al volver a la app no vuelve a pedir lo que ya tiene", async () => {
+    expect(await pedidosAlVolver()).toBe(1);
+  });
+
+  it("la consulta que lo declara sí se pone al día al volver", async () => {
+    expect(await pedidosAlVolver(true)).toBe(2);
   });
 });

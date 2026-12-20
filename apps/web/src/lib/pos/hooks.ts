@@ -61,6 +61,10 @@ export function useSession(enabled = true) {
     queryKey: POS_SESSION_KEY,
     queryFn: getSession,
     enabled,
+    // F10-SEC2-26: el cliente ya no vuelve a pedir al regresar a la app, el
+    // turno sí. Si se cerró en otro equipo mientras el celular estaba
+    // bloqueado, la cajera seguiría viendo la caja abierta.
+    refetchOnWindowFocus: true,
   });
 }
 
@@ -77,6 +81,9 @@ export function useSessionTotals(enabled: boolean) {
     queryKey: POS_SESSION_TOTALS_KEY,
     queryFn: getSessionTotals,
     enabled,
+    // F10-SEC2-26: el cierre compara el efectivo contado contra este
+    // esperado; con uno viejo, la diferencia del corte sale mal.
+    refetchOnWindowFocus: true,
   });
 }
 

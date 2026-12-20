@@ -98,10 +98,14 @@ export function useRestaurantTables(
     enabled: options.enabled ?? true,
     refetchInterval: options.refetchInterval,
     // F10-SEC2-17: con la pantalla fuera de la vista (otra pestaña, el
-    // celular bloqueado) no se sondea; al volver, React Query lo pide solo.
-    // Es el valor por omisión: va escrito para que nadie lo prenda sin ver
-    // que cada celular del local suma peticiones a la misma IP que la caja.
+    // celular bloqueado) no se sondea. Es el valor por omisión: va escrito
+    // para que nadie lo prenda sin ver que cada celular del local suma
+    // peticiones a la misma IP que la caja.
     refetchIntervalInBackground: false,
+    // Al volver a la vista lo pide enseguida: el cliente ya no lo hace por
+    // omisión (F10-SEC2-26) y un salón viejo deja abrir una segunda cuenta
+    // en una mesa ocupada o no ver que otra ya se cobró.
+    refetchOnWindowFocus: true,
     placeholderData: (previous) => previous,
   });
 }
@@ -205,6 +209,9 @@ export function useRestaurantOrder(orderId: string, options: { refetchInterval?:
     refetchInterval: options.refetchInterval,
     // F10-SEC2-17: igual que el salón, nada mientras la pantalla no se ve.
     refetchIntervalInBackground: false,
+    // F10-SEC2-26: y al volver, enseguida: con la cuenta vieja se cobraría
+    // otro total (el sondeo de 15 s tardaría en ponerla al día).
+    refetchOnWindowFocus: true,
   });
 }
 
