@@ -74,6 +74,7 @@ jobs:
           bash infrastructure/scripts/api-body-limits.test.sh
           bash infrastructure/scripts/auth-case.test.sh
           bash infrastructure/scripts/compose-isolation.test.sh
+          bash infrastructure/scripts/compose-hardening.test.sh
           bash infrastructure/scripts/pin-host-key.test.sh
           bash infrastructure/scripts/backup-postgres.test.sh
           bash infrastructure/scripts/disk-usage-check.test.sh

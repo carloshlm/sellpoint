@@ -27,8 +27,15 @@ x-logging: &log-rotado
 
 services:
   nginx-edge:
-    image: nginx:alpine
+    image: nginx:1.31.11-alpine@sha256:25a0ee122bb000ec1286aa01f6dd34c8e01fb1a2c730e723398c513093cdc2c8
     container_name: sellpoint-nginx-edge
+    # F10-SEC2-30: sin privilegios nuevos, sin capacidades de más y con tope
+    # de procesos. nginx arranca como root solo para abrir el 80 y el 443,
+    # crear su caché (chown) y pasar los workers al usuario nginx.
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    cap_add: [CHOWN, SETUID, SETGID, NET_BIND_SERVICE]
+    pids_limit: 100
     restart: unless-stopped
     logging: *log-rotado
     # Gobierno de recursos (D5 del proposal vps-multidominio): topes de
@@ -78,6 +85,10 @@ services:
   web:
     image: ghcr.io/carloshlm/sellpoint-web:${IMAGE_TAG}
     container_name: sellpoint-web
+    # F10-SEC2-30: corre como usuario 101 y escucha en 8080: ninguna capacidad.
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    pids_limit: 100
     restart: unless-stopped
     logging: *log-rotado
     mem_limit: 24M
@@ -88,6 +99,11 @@ services:
   api:
     image: ghcr.io/carloshlm/sellpoint-api:${IMAGE_TAG}
     container_name: sellpoint-api
+    # F10-SEC2-30: corre como `node` en el 3000: ninguna capacidad. Tope de
+    # procesos e hilos: en reposo usa unos 14.
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    pids_limit: 200
     restart: unless-stopped
     logging: *log-rotado
     # 512M: 256 de heap (NODE_OPTIONS en .env) + young gen + buffers nativos +
@@ -118,8 +134,15 @@ services:
       - sellpoint
 
   postgres:
-    image: postgres:16-alpine
+    image: postgres:16.16-alpine@sha256:e7642ac3e515e24afb33f63eb6a21f3326e4c0ae6110129f5ef206ee48502c93
     container_name: sellpoint-postgres
+    # F10-SEC2-30: el entrypoint arranca como root para ajustar los permisos de
+    # los datos y pasar a `postgres`. Tope de procesos: uno por conexión
+    # (max_connections) más los de fondo y el pg_dump del respaldo.
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    cap_add: [CHOWN, DAC_OVERRIDE, FOWNER, SETUID, SETGID]
+    pids_limit: 200
     restart: unless-stopped
     logging: *log-rotado
     # Bind EXPLÍCITO a 127.0.0.1: el puerto queda accesible solo desde el
@@ -181,8 +204,14 @@ services:
       - sellpoint
 
   redis:
-    image: redis:7-alpine
+    image: redis:7.4.12-alpine@sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe
     container_name: sellpoint-redis
+    # F10-SEC2-30: el entrypoint arranca como root, recorre /data (appendonlydir
+    # es 0700 de redis), corrige dueños si hace falta y pasa a `redis`.
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    cap_add: [CHOWN, DAC_READ_SEARCH, SETUID, SETGID]
+    pids_limit: 100
     restart: unless-stopped
     logging: *log-rotado
     # maxmemory + volatile-ttl: solo evicta claves CON TTL. Los contadores de
@@ -230,6 +259,12 @@ services:
       dockerfile: php-fpm.Dockerfile
     image: sellpoint-php-fpm:local
     container_name: sellpoint-php-fpm
+    # F10-SEC2-30: el proceso maestro es root solo para pasar cada pool a su
+    # usuario (laradoc, berrinchitos).
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    cap_add: [SETUID, SETGID]
+    pids_limit: 100
     restart: unless-stopped
     logging: *log-rotado
     # 160M: 5 children x ~25 MB (pm=ondemand, cero children en idle — solo
@@ -260,6 +295,10 @@ services:
   migrate:
     image: ghcr.io/carloshlm/sellpoint-migrate:${IMAGE_TAG}
     container_name: sellpoint-migrate
+    # F10-SEC2-30: corre como `node` y solo lee el esquema: ninguna capacidad.
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    pids_limit: 100
     # F10-SEC2-20: tope de memoria también para el one-shot, que corre con la
     # API arriba. `prisma migrate deploy` llegó a ~250 MB aplicando TODAS las
     # migraciones desde cero; 384M deja margen sin dejarlo crecer sin límite.
@@ -277,8 +316,14 @@ services:
 
   # One-shot: emisión/renovación de certificados (`docker compose run --rm certbot ...`).
   certbot:
-    image: certbot/certbot
+    image: certbot/certbot:v5.12.1@sha256:413b8d8eecba42541b89c2e0fa9bcc858ac110447371a7f4fd79b789283344dc
     container_name: sellpoint-certbot
+    # F10-SEC2-30: sin privilegios nuevos y con tope de procesos. Conserva sus
+    # capacidades: corre como root, escribe certificados y llaves, y si la
+    # renovación fallara por un permiso nadie se enteraría hasta el aviso de
+    # vencimiento.
+    security_opt: ["no-new-privileges:true"]
+    pids_limit: 100
     volumes:
       - certbot_webroot:/var/www/certbot
       - letsencrypt:/etc/letsencrypt

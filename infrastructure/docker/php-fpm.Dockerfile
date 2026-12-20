@@ -18,6 +18,24 @@ RUN set -eux; \
     apk del --no-network .build-deps; \
     php -m | grep -q pdo_pgsql
 
+# Un usuario y un directorio temporal por sitio (F10-SEC2-30). Antes los dos
+# pools corrían como `www-data` y compartían `/tmp`: si un sitio se
+# comprometía, podía leer y escribir lo que el otro dejara ahí y mandarle
+# señales a sus procesos. Cada directorio es 0700 de su dueño, así que un
+# sitio no puede ni listar el del otro (y su `open_basedir` tampoco lo deja).
+#
+# Los dos usuarios quedan además en el grupo `www-data`: así siguen leyendo
+# el código de su sitio igual que antes, sean cuales sean los permisos con
+# que se copió a /opt/sites. Ese código se monta solo lectura.
+RUN set -eux; \
+    for sitio in laradoc:1101:laradoc.com berrinchitos:1102:berrinchitosdent.com; do \
+      usuario="${sitio%%:*}"; resto="${sitio#*:}"; uid="${resto%%:*}"; dominio="${resto#*:}"; \
+      addgroup -S -g "$uid" "$usuario"; \
+      adduser -S -D -H -h /nonexistent -s /sbin/nologin -u "$uid" -G "$usuario" "$usuario"; \
+      addgroup "$usuario" www-data; \
+      install -d -o "$usuario" -g "$usuario" -m 0700 "/var/lib/php-sites/$dominio"; \
+    done
+
 # Sin CMD/ENTRYPOINT propios: se hereda el de la imagen base (php-fpm en
 # foreground). El hardening (php.ini) y las pools se montan desde el compose
 # como bind-mounts read-only — no se hornean acá, así cambiarlos no exige

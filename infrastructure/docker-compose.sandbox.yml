@@ -36,6 +36,10 @@ services:
   sandbox-web:
     image: ghcr.io/carloshlm/sellpoint-web:${IMAGE_TAG}
     container_name: sellpoint-sandbox-web
+    # F10-SEC2-30: corre como usuario 101 y escucha en 8080: ninguna capacidad.
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    pids_limit: 100
     restart: unless-stopped
     logging: *log-rotado
     mem_limit: 16M
@@ -47,6 +51,11 @@ services:
   sandbox-api:
     image: ghcr.io/carloshlm/sellpoint-api:${IMAGE_TAG}
     container_name: sellpoint-sandbox-api
+    # F10-SEC2-30: corre como `node` en el 3000: ninguna capacidad. Tope de
+    # procesos e hilos: en reposo usa unos 14.
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    pids_limit: 200
     restart: unless-stopped
     logging: *log-rotado
     # 256M con heap de 128 (NODE_OPTIONS en el .env del sandbox). memswap =
@@ -81,8 +90,15 @@ services:
       - edge
 
   postgres:
-    image: postgres:16-alpine
+    image: postgres:16.16-alpine@sha256:e7642ac3e515e24afb33f63eb6a21f3326e4c0ae6110129f5ef206ee48502c93
     container_name: sellpoint-sandbox-postgres
+    # F10-SEC2-30: el entrypoint arranca como root para ajustar los permisos de
+    # los datos y pasar a `postgres`. Tope de procesos: uno por conexión
+    # (max_connections) más los de fondo y el pg_dump del respaldo.
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    cap_add: [CHOWN, DAC_OVERRIDE, FOWNER, SETUID, SETGID]
+    pids_limit: 200
     restart: unless-stopped
     logging: *log-rotado
     # SIN ports (ni 127.0.0.1): la inspección de la DB sandbox se hace con
@@ -124,8 +140,14 @@ services:
       - sandbox
 
   redis:
-    image: redis:7-alpine
+    image: redis:7.4.12-alpine@sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe
     container_name: sellpoint-sandbox-redis
+    # F10-SEC2-30: el entrypoint arranca como root, recorre /data (appendonlydir
+    # es 0700 de redis), corrige dueños si hace falta y pasa a `redis`.
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    cap_add: [CHOWN, DAC_READ_SEARCH, SETUID, SETGID]
+    pids_limit: 100
     restart: unless-stopped
     logging: *log-rotado
     # F10-SEC2-06: Redis pide contraseña. Sale de REDIS_PASSWORD en el .env del
@@ -155,6 +177,10 @@ services:
   migrate:
     image: ghcr.io/carloshlm/sellpoint-migrate:${IMAGE_TAG}
     container_name: sellpoint-sandbox-migrate
+    # F10-SEC2-30: corre como `node` y solo lee el esquema: ninguna capacidad.
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    pids_limit: 100
     # F10-SEC2-20: tope de memoria también para el one-shot, que corre con la
     # API arriba. `prisma migrate deploy` llegó a ~250 MB aplicando TODAS las
     # migraciones desde cero; 384M deja margen sin dejarlo crecer sin límite.

@@ -57,3 +57,25 @@ updates:
       timezone: "America/Mexico_City"
     commit-message:
       prefix: "chore"
+
+  # F10-SEC2-30: nginx, Postgres, Redis y certbot van fijados por digest en los
+  # compose de infrastructure/; esto propone la versión nueva en vez de que se
+  # queden viejos. Las mayores de Postgres y Redis no se proponen: cambiar de
+  # mayor exige migrar los datos a mano, no basta con aceptar un PR. Las
+  # imágenes propias (GHCR y php-fpm) no salen de un registro público.
+  - package-ecosystem: "docker-compose"
+    directory: "/infrastructure"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+      time: "09:00"
+      timezone: "America/Mexico_City"
+    ignore:
+      - dependency-name: "postgres"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "redis"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "ghcr.io/carloshlm/*"
+      - dependency-name: "sellpoint-php-fpm"
+    commit-message:
+      prefix: "chore"
