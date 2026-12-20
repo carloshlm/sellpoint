@@ -24,3 +24,24 @@ overrides:
   # cross-env) y prisma (vía foreground-child). 7.1.2: el mismo autor y las
   # mismas dependencias que 7.0.6; la 8.0.0 es otra versión mayor.
   "cross-spawn@<7.1.0": "7.1.2"
+  # F10-SEC2-12 (2026-12-19): avisos altos de `pnpm audit --prod` en el API.
+  # Cada una sube SOLO dentro de su versión mayor, salvo deepmerge-ts (abajo).
+  # multer y body-parser los trae express 5 por @nestjs/platform-express 11; la
+  # 12 ya los pide arreglados, pero es otra versión mayor de Nest.
+  "multer@<2.5.0": "^2.5.0"
+  "body-parser@>=2 <2.4.0": "^2.4.0"
+  # js-yaml lo trae @nestjs/swagger.
+  "js-yaml@>=5 <5.4.1": "^5.4.1"
+  # exceljs 4.4.0 (la última) trae unzipper 0.10 y archiver con brace-expansion
+  # viejo. unzipper 0.12 lee igual los .xlsx: lo cubren las e2e de importación.
+  "unzipper@<0.12.5": "^0.12.5"
+  "brace-expansion@>=1 <1.1.21": "^1.1.21"
+  "brace-expansion@>=2 <2.1.7": "^2.1.7"
+  # Los trae el CLI de prisma 7.9 (también en la imagen de migrate).
+  # deepmerge-ts 8 es la que ya usa prisma 7.10.
+  "mysql2@<3.23.1": "^3.23.1"
+  "effect@>=3 <3.22.1": "^3.22.1"
+  "fast-uri@>=3 <3.1.9": "^3.1.9"
+  "find-my-way@>=9 <9.6.1": "^9.6.1"
+  "source-map-js@<1.2.2": "^1.2.2"
+  "deepmerge-ts@<8": "^8.0.2"

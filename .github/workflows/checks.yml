@@ -40,6 +40,15 @@ jobs:
       - name: lint (biome)
         run: pnpm lint
 
+      # F10-SEC2-12: avisos altos o críticos en las dependencias de producción
+      # del API. Informativo, como trivy: un aviso nuevo marca el paso y deja
+      # una advertencia en el resumen del run, pero no frena el despliegue.
+      - name: pnpm audit del api (informativo)
+        continue-on-error: true
+        run: |
+          pnpm audit --prod --json > "$RUNNER_TEMP/audit.json" || true
+          python3 infrastructure/scripts/audit-api.py "$RUNNER_TEMP/audit.json"
+
       # F6-RELEASE-02: el script de retención de GHCR se prueba con un `gh`
       # falso (fixture con fechas e ids que no ordenan igual): sin esto, un
       # cleanup que deja de borrar vuelve a pasar en verde sin que nadie lo vea.
@@ -60,6 +69,7 @@ jobs:
           bash infrastructure/scripts/api-body-limits.test.sh
           bash infrastructure/scripts/backup-postgres.test.sh
           bash infrastructure/scripts/disk-usage-check.test.sh
+          bash infrastructure/scripts/audit-api.test.sh
 
       # F6-TYPECHECK-TESTS. `pnpm build` NO chequea los tests: `tsconfig.build`
       # los excluye y los runners transpilan sin tipos (vitest usa esbuild,
