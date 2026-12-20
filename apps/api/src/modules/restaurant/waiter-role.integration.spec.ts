@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { BUSINESS_TYPE_TRAITS } from "@sellpoint/shared";
+import { replayScopedToTenants } from "../../../test/support/scoped-migration";
 import { type Prisma, PrismaClient } from "../../generated/prisma/client";
 
 const MIGRATION = join(
@@ -33,9 +34,10 @@ type Foto = Record<string, FotoRol[]>;
  *  - correrla dos veces crea el rol una sola vez y deja una sola nota en la bitácora.
  *
  * Mismo molde que `restaurant-permissions.integration.spec.ts`: el replay
- * corre con el rol admin DENTRO de una transacción que se revierte, porque sus
- * INSERT recorren toda la base de pruebas. La parte DDL (el CHECK ampliado) ya
- * la aplicó `migrate deploy` y se comprueba contra el catálogo de Postgres.
+ * corre con el rol admin DENTRO de una transacción que se revierte, y solo ve
+ * los negocios de esta prueba y sus roles (`replayScopedToTenants`). La parte
+ * DDL (el CHECK ampliado) ya la aplicó `migrate deploy` y se comprueba contra
+ * el catálogo de Postgres.
  */
 describe("el rol de fábrica «Mesero», por migración (F10-TIPS-REG S13)", () => {
   let admin: PrismaClient;
@@ -61,11 +63,13 @@ describe("el rol de fábrica «Mesero», por migración (F10-TIPS-REG S13)", () 
   let bitacoraSegunda: number;
   let cheque: string;
 
-  const replay = async (tx: Prisma.TransactionClient) => {
-    for (const sentencia of deDatos) {
-      await tx.$executeRawUnsafe(sentencia);
-    }
-  };
+  /** Solo ve los negocios de esta prueba y sus roles (`replayScopedToTenants`). */
+  const replay = (tx: Prisma.TransactionClient) =>
+    replayScopedToTenants(tx, Object.values(negocios), ["tenants", "roles"], async () => {
+      for (const sentencia of deDatos) {
+        await tx.$executeRawUnsafe(sentencia);
+      }
+    });
 
   const foto = async (tx: Prisma.TransactionClient): Promise<Foto> => {
     const resultado: Foto = {};
@@ -132,9 +136,10 @@ describe("el rol de fábrica «Mesero», por migración (F10-TIPS-REG S13)", () 
     if (!url) throw new Error("Falta DATABASE_URL_ADMIN para replayar la migración");
     admin = new PrismaClient({ adapter: new PrismaPg({ connectionString: url }) });
 
-    // Roles SIN clave a propósito: los de clave admin/manager/seller/viewer los
-    // recorren las migraciones de permisos de otros specs (restaurant-permissions),
-    // y un negocio que se purga a media corrida les rompería la FK.
+    // Roles SIN clave: se pusieron así cuando el replay de restaurant-permissions
+    // recorría toda la base y un negocio purgado a media corrida le rompía la FK.
+    // Desde `replayScopedToTenants` ya no hace falta, pero la prueba no depende
+    // de las claves y se dejan como están.
     const fabrica = [
       { name: "Administrador", systemKey: null },
       { name: "Cajero", systemKey: null },

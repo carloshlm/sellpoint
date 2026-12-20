@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { ConfigService } from "@nestjs/config";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { dueInstant, localCalendarDate } from "@sellpoint/shared";
+import { replayScopedToTenants } from "../../../test/support/scoped-migration";
 import type { Env } from "../../config/env.schema";
 import { PrismaClient } from "../../generated/prisma/client";
 import { PrismaService } from "../../infrastructure/prisma/prisma.service";
@@ -28,9 +29,20 @@ describe("backfill de suscripciones para tenants anteriores a F7", () => {
   let admin: PrismaClient;
   let sinSuscripcion: string;
   let conSuscripcion: string;
+  /** Un negocio que NO es de esta prueba: el replay no lo ve (`replayScopedToTenants`). */
+  let ajeno: string;
   let planFreeId: string;
   const stamp = Date.now();
   const sql = readFileSync(MIGRATION, "utf8");
+  /** La migración tal cual, pero viendo solo los dos negocios de esta prueba. */
+  const replay = () =>
+    admin.$transaction(
+      (tx) =>
+        replayScopedToTenants(tx, [sinSuscripcion, conSuscripcion], ["tenants"], async () => {
+          await tx.$executeRawUnsafe(sql);
+        }),
+      { maxWait: 30_000, timeout: 120_000 },
+    );
 
   beforeAll(async () => {
     prisma = new PrismaService(
@@ -48,6 +60,7 @@ describe("backfill de suscripciones para tenants anteriores a F7", () => {
       })
     ).id;
     conSuscripcion = (await prisma.tenant.create({ data: { name: `Free ${stamp}` } })).id;
+    ajeno = (await prisma.tenant.create({ data: { name: `Ajeno ${stamp}` } })).id;
     await prisma.withTenantContext(conSuscripcion, async (tx) => {
       await tx.tenantSubscription.create({
         data: { tenantId: conSuscripcion, planId: planFreeId, status: "free" },
@@ -56,12 +69,13 @@ describe("backfill de suscripciones para tenants anteriores a F7", () => {
   });
 
   afterAll(async () => {
+    await admin.tenant.delete({ where: { id: ajeno } });
     await admin.$disconnect();
     await prisma.onModuleDestroy();
   });
 
   it("al tenant sin fila le da el trial Plus de 14 días, al arranque del día 15 local", async () => {
-    await admin.$executeRawUnsafe(sql);
+    await replay();
 
     const sub = await prisma.withTenantContext(sinSuscripcion, (tx) =>
       tx.tenantSubscription.findUniqueOrThrow({
@@ -78,8 +92,8 @@ describe("backfill de suscripciones para tenants anteriores a F7", () => {
   });
 
   it("no toca al tenant que ya tenía fila, y correr dos veces no duplica nada", async () => {
-    await admin.$executeRawUnsafe(sql);
-    await admin.$executeRawUnsafe(sql);
+    await replay();
+    await replay();
 
     const libre = await prisma.withTenantContext(conSuscripcion, (tx) =>
       tx.tenantSubscription.findUniqueOrThrow({ where: { tenantId: conSuscripcion } }),
@@ -91,5 +105,14 @@ describe("backfill de suscripciones para tenants anteriores a F7", () => {
       tx.tenantSubscription.count({ where: { tenantId: sinSuscripcion } }),
     );
     expect(filas).toBe(1);
+  });
+
+  it("el replay solo ve los negocios de esta prueba: uno ajeno sin suscripción queda igual (CI, 2026-12-20)", async () => {
+    await replay();
+
+    const filas = await prisma.withTenantContext(ajeno, (tx) =>
+      tx.tenantSubscription.count({ where: { tenantId: ajeno } }),
+    );
+    expect(filas).toBe(0);
   });
 });

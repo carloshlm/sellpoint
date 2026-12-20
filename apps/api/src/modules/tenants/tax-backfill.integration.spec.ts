@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { ConfigService } from "@nestjs/config";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { buildTaxBackfillSql } from "../../../prisma/tax-backfill-sql";
+import { replayScopedToTenants } from "../../../test/support/scoped-migration";
 import type { Env } from "../../config/env.schema";
 import { PrismaClient } from "../../generated/prisma/client";
 import { PrismaService } from "../../infrastructure/prisma/prisma.service";
@@ -35,11 +36,17 @@ describe("backfill de impuestos para los negocios existentes (F4-TAX-05)", () =>
     .filter((s) => s.length > 0 && !s.split("\n").every((l) => l.startsWith("--")));
   const tenants: Record<string, string> = {};
 
-  const replay = async () => {
-    for (const sentencia of sentencias) {
-      await admin.$executeRawUnsafe(sentencia);
-    }
-  };
+  /** La migración tal cual, pero viendo solo los negocios de esta prueba (`replayScopedToTenants`). */
+  const replay = () =>
+    admin.$transaction(
+      (tx) =>
+        replayScopedToTenants(tx, Object.values(tenants), ["tenants"], async () => {
+          for (const sentencia of sentencias) {
+            await tx.$executeRawUnsafe(sentencia);
+          }
+        }),
+      { maxWait: 30_000, timeout: 120_000 },
+    );
   const grupos = (tenantId: string) =>
     prisma.withTenantContext(tenantId, (tx) =>
       tx.taxGroup.findMany({

@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { PrismaPg } from "@prisma/adapter-pg";
+import { replayScopedToTenants } from "../../../test/support/scoped-migration";
 import { type Prisma, PrismaClient } from "../../generated/prisma/client";
 
 const MIGRATION = join(
@@ -28,9 +29,9 @@ const RESTAURANTE = ["restaurant:attend", "restaurant:manage", "restaurant:read"
  *  - correrla dos veces no duplica ni cambia nada.
  *
  * El replay corre con el rol admin (salta RLS) DENTRO de una transacción que
- * se revierte al final: sus INSERT recorren toda la base de pruebas, y un spec
- * en paralelo no debe ver permisos nuevos a medio camino (el molde es
- * `roles-schema.integration.spec.ts`).
+ * se revierte al final, y solo ve los roles del negocio de esta prueba
+ * (`replayScopedToTenants`): así no toca ni espera a los negocios que otros
+ * specs crean y borran en paralelo.
  */
 describe("los permisos del Restaurante, por migración (F9-RESTO-03)", () => {
   let admin: PrismaClient;
@@ -56,11 +57,13 @@ describe("los permisos del Restaurante, por migración (F9-RESTO-03)", () => {
   let filasSegunda: number;
   let catalogo: { code: string; module: string }[];
 
-  const replay = async (tx: Prisma.TransactionClient) => {
-    for (const sentencia of sentencias) {
-      await tx.$executeRawUnsafe(sentencia);
-    }
-  };
+  /** Solo ve los roles del negocio de esta prueba (`replayScopedToTenants`). */
+  const replay = (tx: Prisma.TransactionClient) =>
+    replayScopedToTenants(tx, [tenantId], ["roles"], async () => {
+      for (const sentencia of sentencias) {
+        await tx.$executeRawUnsafe(sentencia);
+      }
+    });
 
   const foto = async (tx: Prisma.TransactionClient): Promise<Foto> => {
     const filas = await tx.rolePermission.findMany({
