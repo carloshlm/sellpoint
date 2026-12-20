@@ -188,13 +188,14 @@ falla (`site.yml`, `if: failure()`).
 
 Es el procedimiento del encabezado de `infrastructure/scripts/backup-postgres.sh`, ensayado el
 2026-08-27 contra el sandbox (F6-DRILL-01) y verificado con el cifrado ese mismo día (F6-BACKUPS-02).
+El 2026-12-20 se volvió a ensayar en local con la llave poscuántica (ver «Ensayo local» al final de esta sección).
 
 **Lo que hay en el respaldo:** cada noche, un `pg_dump` completo de `sellpoint_prod`, cifrado con `age`
 antes de salir del servidor, en Cloudflare R2 (`r2:sellpoint-backups`), con 14 días de historia. Los
 nombres son `sellpoint-AAAAMMDD-HHMM.dump.age`. Además, los dos `.env` cifrados en `env/`.
 
-**Tiempos medidos:** la restauración tardó **19 s de máquina** con una base de 388 KB (no se ha vuelto a
-medir); se pierde lo escrito desde el último respaldo, **hasta 24 h** (RPO).
+**Tiempos medidos:** la restauración tardó **6 s** con un respaldo de 24 MB (ensayo local del 2026-12-20);
+el 2026-08-27 fueron 19 s con 388 KB. Se pierde lo escrito desde el último respaldo, **hasta 24 h** (RPO).
 
 **⚠️ `--clean` deja la base destino como espejo del respaldo: todo lo que tenía se pierde.** Si vas a
 restaurar encima de producción, primero respalda lo que hay (paso 0).
@@ -247,6 +248,25 @@ Haz lo equivalente: entra y abre una venta o un producto que sepas que existía 
 
 **Consejo:** si hay tiempo, restaura primero en el **sandbox** y verifica ahí. Es exactamente lo que se
 ensayó, y no toca producción. El costo es que el sandbox queda como copia de producción.
+
+### Ensayo local (sin tocar el servidor)
+
+Sirve para comprobar que un respaldo abre y está completo. Se ensayó el 2026-12-20 con un respaldo
+de 24 MB: restauró en 6 s y sin errores.
+
+1. Baja el `.dump.age` de R2 (paso 1 de arriba, y luego `scp` a tu máquina).
+2. Descífralo con `age -d` (1.3 o más nuevo) en una carpeta que solo tu usuario pueda abrir.
+3. Levanta un Postgres de la MISMA versión que producción (la imagen fijada en
+   `infrastructure/docker-compose.prod.yml`), con `POSTGRES_USER=sellpoint` y `POSTGRES_DB=sellpoint_prod`.
+4. **Antes de restaurar, crea los roles** `sellpoint_app` y `sellpoint_auth` (`CREATE ROLE … NOLOGIN`).
+   El respaldo no trae roles, porque son del cluster, y sin ellos fallan los permisos y las políticas.
+5. Restaura con `pg_restore -U sellpoint -d sellpoint_prod < <dump>`. Debe salir con código 0 y sin errores.
+6. Comprueba lo que importa:
+   - el número de migraciones aplicadas y la última coinciden con `apps/api/prisma/migrations`;
+   - las tablas, las políticas y las tablas con RLS coinciden con una base migrada desde cero;
+   - están los negocios que existían a la hora del respaldo, con sus ventas, y la última venta es
+     de poco antes de esa hora.
+7. Borra la copia descifrada y el contenedor (`docker rm -f -v`).
 
 **Si el respaldo no tiene `.age`:** es de antes del 2026-12-19, cuando un respaldo sin la llave pública
 (`/opt/sellpoint/age-recipient.txt`) o sin el binario de age subía sin cifrar. En ese caso sáltate el

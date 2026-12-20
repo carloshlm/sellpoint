@@ -38,7 +38,7 @@ ubicado en la Ciudad de México (Aviso P5).
 | ¿Cómo se entra? | Cada persona entra con su propio usuario, un correo verificado y una contraseña de al menos 12 caracteres. La contraseña se guarda de forma irreversible, hay límites de intentos y las sesiones caducan. |
 | ¿Quién puede hacer qué? | Lo decide el dueño del negocio con roles y permisos, y puede limitar a cada persona a ciertas sucursales. |
 | ¿La información viaja protegida? | Sí, siempre por HTTPS. |
-| ¿Y si se pierde el servidor? | Cada noche se hace un respaldo cifrado que se guarda fuera del servidor, con 14 días de historia. La restauración se ensayó el 2026-08-27 y tardó 19 segundos con la base de entonces. |
+| ¿Y si se pierde el servidor? | Cada noche se hace un respaldo cifrado que se guarda fuera del servidor, con 14 días de historia. La restauración se ensayó el 2026-08-27 (19 segundos con la base de entonces) y otra vez el 2026-12-20, con la llave poscuántica: 6 segundos con un respaldo de 24 MB. |
 | ¿Queda rastro de lo que se hace? | Sí. Las acciones importantes quedan en una bitácora: quién, qué, cuándo y desde dónde. |
 | ¿Quién administra el servidor? | Solo Carlos. Se entra con llave SSH, sin contraseñas y sin acceso de administrador (`root`). |
 
@@ -186,11 +186,11 @@ SellPointy no está certificado conforme a la NOM-024-SSA3-2012.
 
 (Fuente: `infra/scripts/backup-postgres.sh`; F6-BACKUPS-01 y 02, F6-SECRETS-01; Bitácora 2026-08-27.)
 
-**Tiempos medidos** en el ensayo de restauración (F6-DRILL-01, Bitácora 2026-08-27):
+**Tiempos medidos** en los ensayos de restauración (F6-DRILL-01, Bitácora 2026-08-27, y ensayo local del 2026-12-20):
 
 | Métrica | Valor | Nota |
 |---|---|---|
-| RTO: cuánto tarda la restauración | 19 s de máquina | Medido con una base de 388 KB; no se ha vuelto a medir |
+| RTO: cuánto tarda la restauración | 6 s de máquina | Medido el 2026-12-20 con un respaldo de 24 MB, en un Postgres local de la misma versión; el 2026-08-27 fueron 19 s con 388 KB |
 | RPO: cuántos datos se pueden perder | Hasta 24 h | La edad del último respaldo; en el ensayo fueron 7 h 38 min |
 
 **Cómo se probó.** Se bajó un respaldo real de R2, se descifró y se restauró en el sandbox, que vive
@@ -261,7 +261,6 @@ expedientes.
 | Cifrado por campo | Con acceso a la base (solo Carlos), los datos, incluidos los de salud, se leen en claro |
 | DMARC en modo de rechazo | Con `p=none`, un correo que suplante a `sellpointy.com` no se bloquea |
 | Reinicio periódico del servidor | Las actualizaciones automáticas de seguridad del sistema operativo están activas (verificado el 2026-12-19), pero un kernel nuevo solo entra con un reinicio, y hoy se hace a mano (el último, el 2026-12-19) |
-| Un nuevo ensayo de restauración | El RTO se midió con una base de 388 KB; la propia tarea pide volver a medirlo cuando la base crezca (F6-DRILL-01) |
 | Revisión externa | Nadie ajeno al proyecto ha revisado estas medidas (ni auditoría ni prueba de penetración) |
 
 ---
