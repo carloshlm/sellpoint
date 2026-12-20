@@ -61,6 +61,10 @@ describe("AdminTenantsService (F9-ADMIN-02)", () => {
           suspendedAt: null,
           suspendedById: null,
           suspendedReason: null,
+          isInternal: false,
+          internalReason: null,
+          internalMarkedAt: null,
+          internalMarkedById: null,
           name: "Acme",
           country: "MX",
           currency: "MXN",
@@ -114,6 +118,10 @@ describe("AdminTenantsService (F9-ADMIN-02)", () => {
       suspendedAt: null,
       suspendedById: null,
       suspendedReason: null,
+      isInternal: false,
+      internalReason: null,
+      internalMarkedAt: null,
+      internalMarkedById: null,
       name: "Fonda",
       country: "MX",
       currency: "MXN",
@@ -136,6 +144,10 @@ describe("AdminTenantsService (F9-ADMIN-02)", () => {
       suspendedAt: null,
       suspendedById: null,
       suspendedReason: null,
+      isInternal: false,
+      internalReason: null,
+      internalMarkedAt: null,
+      internalMarkedById: null,
       name: "Papelería",
       country: "MX",
       currency: "MXN",
@@ -157,6 +169,10 @@ describe("AdminTenantsService (F9-ADMIN-02)", () => {
       suspendedAt: null,
       suspendedById: null,
       suspendedReason: null,
+      isInternal: false,
+      internalReason: null,
+      internalMarkedAt: null,
+      internalMarkedById: null,
       name: "Ferretería",
       country: "MX",
       currency: "MXN",
@@ -222,6 +238,10 @@ describe("AdminTenantsService (F9-ADMIN-02)", () => {
       suspendedAt: new Date("2026-07-26T18:00:00.000Z"),
       suspendedById: "admin-1",
       suspendedReason: "Impago reiterado",
+      isInternal: false,
+      internalReason: null,
+      internalMarkedAt: null,
+      internalMarkedById: null,
     });
     // Quien desactivó vive en el negocio del ADMIN que mira (users tiene RLS):
     // se lee dentro de ese contexto, no con un include sin contexto.
@@ -266,6 +286,10 @@ describe("AdminTenantsService (F9-ADMIN-02)", () => {
       suspendedAt: new Date("2026-07-26T18:00:00.000Z"),
       suspendedById: null,
       suspendedReason: "Baja del cliente",
+      isInternal: false,
+      internalReason: null,
+      internalMarkedAt: null,
+      internalMarkedById: null,
     });
     prisma.$queryRaw.mockResolvedValue([{ anios: 10 }]);
     const { lifecycle } = await service.overview(TENANT, VIEWER);
@@ -284,6 +308,10 @@ describe("AdminTenantsService (F9-ADMIN-02)", () => {
       suspendedAt: null,
       suspendedById: null,
       suspendedReason: null,
+      isInternal: false,
+      internalReason: null,
+      internalMarkedAt: null,
+      internalMarkedById: null,
     });
     prisma.$queryRaw.mockResolvedValue([{ anios: 7 }]);
     const { lifecycle } = await service.overview(TENANT, VIEWER);
@@ -537,6 +565,10 @@ describe("AdminTenantsService — eliminar (F7-LIFECYCLE-05)", () => {
       legalName: null,
       suspendedAt: new Date("2026-09-01T18:00:00.000Z"),
       suspendedReason: "Pruebas",
+      isInternal: false,
+      internalReason: null,
+      internalMarkedAt: null,
+      internalMarkedById: null,
     });
     await expect(service.purge(ADMIN, TENANT, cuerpo, META)).rejects.toMatchObject({
       status: 409,
@@ -551,6 +583,10 @@ describe("AdminTenantsService — eliminar (F7-LIFECYCLE-05)", () => {
       legalName: null,
       suspendedAt: null,
       suspendedReason: null,
+      isInternal: false,
+      internalReason: null,
+      internalMarkedAt: null,
+      internalMarkedById: null,
     });
     await expect(service.purge(ADMIN, TENANT, cuerpo, META)).rejects.toMatchObject({
       status: 409,
@@ -568,6 +604,10 @@ describe("AdminTenantsService — eliminar (F7-LIFECYCLE-05)", () => {
       country: "MX",
       suspendedAt: HACE_40_DIAS,
       suspendedReason: "Baja del cliente",
+      isInternal: false,
+      internalReason: null,
+      internalMarkedAt: null,
+      internalMarkedById: null,
     });
     prisma.$queryRaw.mockResolvedValue([{ anios: 10 }]);
     await expect(service.purge(ADMIN, TENANT, cuerpo, META)).rejects.toMatchObject({
@@ -592,6 +632,10 @@ describe("AdminTenantsService — eliminar (F7-LIFECYCLE-05)", () => {
       country: "US",
       suspendedAt: new Date("2019-09-04T18:00:00.000Z"),
       suspendedReason: "Baja del cliente",
+      isInternal: false,
+      internalReason: null,
+      internalMarkedAt: null,
+      internalMarkedById: null,
     });
     prisma.$queryRaw.mockResolvedValue([{ anios: 7 }]);
     await expect(service.purge(ADMIN, TENANT, cuerpo, META)).resolves.toEqual({

@@ -78,6 +78,13 @@ model Tenant {
   suspendedById      String?   @map("suspended_by") @db.Uuid
   suspendedReason    String?   @map("suspended_reason") @db.VarChar(300)
   suspendedBy        User?     @relation("TenantSuspendedBy", fields: [suspendedById], references: [id], onDelete: SetNull)
+  // Cuenta interna (2026-12-20): sin vencimiento, sin correos de cobro y fuera
+  // del MRR. La suscripción guardada no se toca; ver la migración.
+  isInternal         Boolean   @default(false) @map("is_internal")
+  internalReason     String?   @map("internal_reason") @db.VarChar(300)
+  internalMarkedAt   DateTime? @map("internal_marked_at") @db.Timestamptz(6)
+  internalMarkedById String?   @map("internal_marked_by") @db.Uuid
+  internalMarkedBy   User?     @relation("TenantInternalMarkedBy", fields: [internalMarkedById], references: [id], onDelete: SetNull)
   // F7-POS-03: el toggle "Vender sin existencias". La regla efectiva de la
   // venta es `!plan.stockControl || sellWithoutStock` — en Free/Basic es
   // implícita; en Pro/Plus/Premium la decide el admin (default estricto).
@@ -312,6 +319,7 @@ model User {
   transfersReceived         Transfer[]               @relation("TransferReceivedBy")
   transfersCanceled         Transfer[]               @relation("TransferCanceledBy")
   tenantsSuspended          Tenant[]                 @relation("TenantSuspendedBy")
+  tenantsMarkedInternal     Tenant[]                 @relation("TenantInternalMarkedBy")
   documentsCreated          InventoryDocument[]      @relation("DocumentCreatedBy")
   documentsAuthorized       InventoryDocument[]      @relation("DocumentAuthorizedBy")
   documentsConfirmed        InventoryDocument[]      @relation("DocumentConfirmedBy")

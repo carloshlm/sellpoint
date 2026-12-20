@@ -14,6 +14,8 @@ import { ApiTags } from "@nestjs/swagger";
 import {
   type DeleteTenantInput,
   deleteTenantSchema,
+  type InternalAccountInput,
+  internalAccountSchema,
   type SuspendTenantInput,
   suspendTenantSchema,
 } from "@sellpoint/shared";
@@ -156,6 +158,34 @@ export class AdminTenantsController {
     @Req() request: Request,
   ) {
     return this.tenants.reactivate(admin, tenantId, metaFrom(request));
+  }
+
+  /**
+   * Cuenta interna (2026-12-20): sin vencimiento, sin correos de cobro y fuera
+   * del MRR. Se permite en el propio negocio del administrador.
+   */
+  @Post(":tenantId/internal/mark")
+  @HttpCode(200)
+  markInternal(
+    @UuidParam("tenantId") tenantId: string,
+    @Body(new ZodValidationPipe(internalAccountSchema, "admin.invalid_body"))
+    body: InternalAccountInput,
+    @CurrentUser() admin: AuthUser,
+    @Req() request: Request,
+  ) {
+    return this.tenants.markInternal(admin, tenantId, body, metaFrom(request));
+  }
+
+  @Post(":tenantId/internal/unmark")
+  @HttpCode(200)
+  unmarkInternal(
+    @UuidParam("tenantId") tenantId: string,
+    @Body(new ZodValidationPipe(internalAccountSchema, "admin.invalid_body"))
+    body: InternalAccountInput,
+    @CurrentUser() admin: AuthUser,
+    @Req() request: Request,
+  ) {
+    return this.tenants.unmarkInternal(admin, tenantId, body, metaFrom(request));
   }
 
   /**

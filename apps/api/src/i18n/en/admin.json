@@ -3,6 +3,8 @@
   "cannot_touch_own_tenant": "You cannot deactivate or delete your own business.",
   "tenant_already_suspended": "This business is already deactivated.",
   "tenant_not_suspended": "This business is not deactivated.",
+  "tenant_already_internal": "This business is already an internal account.",
+  "tenant_not_internal": "This business is not an internal account.",
   "tenant_not_deletable": "A business can only be deleted after 30 days deactivated.",
   "tenant_under_retention": "This business is a customer (it has recorded payments): the law requires keeping its data for {years} years after deactivation.",
   "confirm_name_mismatch": "The name does not match the business name.",

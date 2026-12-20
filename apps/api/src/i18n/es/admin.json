@@ -3,6 +3,8 @@
   "cannot_touch_own_tenant": "No puedes desactivar ni eliminar tu propio negocio.",
   "tenant_already_suspended": "Este negocio ya está desactivado.",
   "tenant_not_suspended": "Este negocio no está desactivado.",
+  "tenant_already_internal": "Este negocio ya es una cuenta interna.",
+  "tenant_not_internal": "Este negocio no es una cuenta interna.",
   "tenant_not_deletable": "Un negocio solo se puede eliminar cuando lleva 30 días desactivado.",
   "tenant_under_retention": "Este negocio es cliente (tiene pagos registrados): la ley obliga a conservar sus datos {years} años desde que se desactivó.",
   "confirm_name_mismatch": "El nombre no coincide con el del negocio.",

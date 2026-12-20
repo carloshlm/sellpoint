@@ -131,7 +131,8 @@ export class EntitlementsService {
     return this.prisma.withTenantContext(tenantId, async (tx) => {
       const sub = await tx.tenantSubscription.findUnique({
         where: { tenantId },
-        include: { plan: true },
+        // `tenants` no lleva RLS: la marca de cuenta interna llega en el mismo JOIN.
+        include: { plan: true, tenant: { select: { isInternal: true } } },
       });
 
       if (!sub) {
@@ -142,8 +143,17 @@ export class EntitlementsService {
         return this.toEntitlements(freePlan as PlanRow, "free", null, null, null, null, []);
       }
 
+      // Cuenta interna (2026-12-20): su plan contratado sigue vivo aunque la
+      // fila diga otra cosa, y se informa como activo y SIN fechas: ni banner
+      // de prueba, ni días restantes, ni «venció». La fila no se toca (el CHECK
+      // de la base no admite un `active` sin vencimiento), así que al quitar la
+      // marca el negocio vuelve a lo que de verdad tiene.
+      const interna = sub.tenant.isInternal;
       const planVivo =
-        sub.status === "trialing" || sub.status === "active" || sub.status === "past_due";
+        interna ||
+        sub.status === "trialing" ||
+        sub.status === "active" ||
+        sub.status === "past_due";
       const planEfectivo = planVivo
         ? (sub.plan as PlanRow)
         : ((await tx.plan.findUniqueOrThrow({ where: { code: "free" } })) as PlanRow);
@@ -160,11 +170,11 @@ export class EntitlementsService {
 
       return this.toEntitlements(
         planEfectivo,
-        sub.status,
+        interna ? "active" : sub.status,
         (sub.billingCycle as "monthly" | "yearly" | null) ?? null,
-        sub.trialEndsAt,
-        sub.dueAt,
-        sub.graceEndsAt,
+        interna ? null : sub.trialEndsAt,
+        interna ? null : sub.dueAt,
+        interna ? null : sub.graceEndsAt,
         modules,
       );
     });

@@ -105,6 +105,16 @@ export const suspendTenantSchema = z.object({
 export type SuspendTenantInput = z.infer<typeof suspendTenantSchema>;
 
 /**
+ * Cuenta interna (2026-12-20): poner o quitar la marca exige motivo, con el
+ * mismo largo que desactivar. Deja de cobrarle a un negocio: la bitácora debe
+ * decir por qué.
+ */
+export const internalAccountSchema = z.object({
+  reason: z.string().trim().min(5).max(300),
+});
+export type InternalAccountInput = z.infer<typeof internalAccountSchema>;
+
+/**
  * Eliminar exige la contraseña del PROPIO administrador (se verifica contra
  * su hash, por eso no se recorta) y el nombre exacto del negocio.
  */

@@ -368,6 +368,33 @@ de qué inventariar; un conteo físico (F3) la corrige. `anchorDay` también se
 puede fijar a mano ahí: es palanca de RESCATE, normalmente la fija el primer
 pago y nunca se toca.
 
+### 5.10 Cuenta interna (2026-12-20)
+
+Para los negocios de SellPointy, como el del usuario del backoffice: no vence,
+no recibe correos de cobro y no suma en el MRR. Se pone y se quita desde la
+ficha del negocio (pestaña Resumen, tarjeta «Cuenta interna»), o:
+
+```bash
+curl -s -X POST "$API/admin/tenants/$TENANT/internal/mark" -H "$AUTH" \
+  -d '{"reason": "Negocio del backoffice"}'
+curl -s -X POST "$API/admin/tenants/$TENANT/internal/unmark" -H "$AUTH" \
+  -d '{"reason": "Ya no es nuestro"}'
+```
+
+- El motivo es obligatorio (5 a 300 caracteres) y queda en la bitácora del
+  negocio del administrador (`tenant.marked_internal` / `tenant.unmarked_internal`).
+  A diferencia de desactivar, se permite en el propio negocio.
+- La marca vive en `tenants.is_internal` y **no toca la suscripción**: el CHECK
+  `tenant_subscriptions_status_coherent` no admite un `active` sin `due_at`. La
+  leen tres lugares: `EntitlementsService` (el plan contratado sigue vivo, se
+  informa `active` y sin fechas), el barrido diario (las tres consultas la
+  excluyen, también el reintento de avisos pendientes) y el MRR de `listTenants`.
+- Al quitarla, el negocio vuelve a la suscripción que tenía guardada. Si su
+  prueba o su periodo ya vencieron, el siguiente barrido lo mueve y le avisa
+  como a cualquiera.
+- El plan efectivo es el CONTRATADO: si la fila apunta a `free`, la cuenta
+  interna también es `free`. Para darle más, cambia su plan (§5.9).
+
 ## 6. El cron y los correos
 
 `BillingDailyJob.run(now)` — cinco pasos puros y testeables:

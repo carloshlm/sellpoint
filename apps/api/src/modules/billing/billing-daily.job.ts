@@ -8,6 +8,13 @@ import { EntitlementsService } from "./entitlements.service";
 
 const DIA_MS = 86_400_000;
 
+/**
+ * Cuenta interna (2026-12-20): el barrido no la mueve ni le avisa. Va en las
+ * TRES consultas (las transiciones, los recordatorios y el reintento de avisos
+ * pendientes): un aviso que quedó pendiente antes de la marca tampoco sale.
+ */
+const NO_INTERNA = { isInternal: false } as const;
+
 type SubAfectada = {
   id: string;
   tenantId: string;
@@ -172,6 +179,7 @@ export class BillingDailyJob {
     const proximas = await this.prisma.withBillingAdminContext((tx) =>
       tx.tenantSubscription.findMany({
         where: {
+          tenant: NO_INTERNA,
           OR: [
             { status: "trialing", trialEndsAt: { gt: now, lte: en3d } },
             { status: "active", dueAt: { gt: now, lte: en7d } },
@@ -240,7 +248,11 @@ export class BillingDailyJob {
     const pendientes = await this.prisma.withBillingAdminContext((tx) =>
       tx.billingNotification.findMany({
         // Solo lo reciente: lo de hace más de un mes ya no le sirve a nadie.
-        where: { sentAt: null, anchorAt: { gt: new Date(now.getTime() - 30 * DIA_MS) } },
+        where: {
+          sentAt: null,
+          anchorAt: { gt: new Date(now.getTime() - 30 * DIA_MS) },
+          subscription: { tenant: NO_INTERNA },
+        },
         include: { subscription: { include: { plan: { select: { name: true } } } } },
       }),
     );
@@ -283,7 +295,10 @@ export class BillingDailyJob {
 
   private buscar(where: Prisma.TenantSubscriptionWhereInput): Promise<SubAfectada[]> {
     return this.prisma.withBillingAdminContext((tx) =>
-      tx.tenantSubscription.findMany({ where, include: { plan: { select: { name: true } } } }),
+      tx.tenantSubscription.findMany({
+        where: { ...where, tenant: NO_INTERNA },
+        include: { plan: { select: { name: true } } },
+      }),
     ) as Promise<SubAfectada[]>;
   }
 

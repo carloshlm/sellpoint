@@ -11,6 +11,7 @@ import {
 import {
   type BusinessType,
   type DeleteTenantInput,
+  type InternalAccountInput,
   MODULE_KEYS,
   type ModuleKey,
   type SuspendTenantInput,
@@ -44,6 +45,17 @@ export interface TenantLifecycleView {
   deletable: boolean;
 }
 
+/**
+ * Cuenta interna (2026-12-20): sin vencimiento, sin correos de cobro y fuera
+ * del MRR. `markedBy` vive en el negocio del administrador que la puso.
+ */
+export interface TenantInternalView {
+  isInternal: boolean;
+  reason: string | null;
+  markedAt: string | null;
+  markedBy: { id: string; name: string } | null;
+}
+
 export interface TenantOverview {
   tenant: {
     name: string;
@@ -71,6 +83,7 @@ export interface TenantOverview {
   };
   modules: ModuleKey[];
   lifecycle: TenantLifecycleView;
+  internal: TenantInternalView;
 }
 
 /**
@@ -110,15 +123,33 @@ export class AdminTenantsService {
         suspendedAt: true,
         suspendedById: true,
         suspendedReason: true,
+        isInternal: true,
+        internalReason: true,
+        internalMarkedAt: true,
+        internalMarkedById: true,
       },
     });
     if (!fila) {
       throw new NotFoundException({ message: "billing.tenant_not_found" });
     }
-    const { suspendedAt, suspendedById, suspendedReason, businessType, ...datos } = fila;
+    const {
+      suspendedAt,
+      suspendedById,
+      suspendedReason,
+      businessType,
+      isInternal,
+      internalReason,
+      internalMarkedAt,
+      internalMarkedById,
+      ...datos
+    } = fila;
     const tenant = { ...datos, businessType: toBusinessType(businessType) };
     const lifecycle = await this.lifecycleDe(
       { id: tenantId, country: fila.country, suspendedAt, suspendedById, suspendedReason },
+      viewer,
+    );
+    const internal = await this.internalDe(
+      { isInternal, internalReason, internalMarkedAt, internalMarkedById },
       viewer,
     );
 
@@ -174,6 +205,7 @@ export class AdminTenantsService {
             },
         modules: modulos.map((m) => m.moduleKey).filter((k): k is ModuleKey => conocidas.has(k)),
         lifecycle,
+        internal,
       };
     });
   }
@@ -316,6 +348,100 @@ export class AdminTenantsService {
   }
 
   /**
+   * Cuenta interna (Carlos, 2026-12-20): el negocio deja de vencer, de recibir
+   * correos de cobro y de contar en el MRR. A diferencia de desactivar, SÍ se
+   * puede en el propio negocio: es justo el caso para el que existe (el negocio
+   * donde vive el usuario del backoffice).
+   *
+   * El UPDATE condicional decide entre dos clics a la vez: solo uno cambia la
+   * fila y escribe la bitácora; el otro recibe 409. La bitácora va en el
+   * negocio del actor, como desactivar.
+   */
+  async markInternal(
+    admin: AuthUser,
+    tenantId: string,
+    input: InternalAccountInput,
+    meta: RequestMeta,
+  ): Promise<TenantInternalView> {
+    await this.cargarNegocio(tenantId);
+    const now = this.clock.now();
+    await this.prisma.withTenantContext(tenantId, async (tx) => {
+      const { count } = await tx.tenant.updateMany({
+        where: { id: tenantId, isInternal: false },
+        data: {
+          isInternal: true,
+          internalReason: input.reason,
+          internalMarkedAt: now,
+          internalMarkedById: admin.userId,
+        },
+      });
+      if (count === 0) {
+        throw new ConflictException({ message: "admin.tenant_already_internal" });
+      }
+      await this.auditarComoActor(tx, admin, {
+        action: "tenant.marked_internal",
+        tenantId,
+        before: { isInternal: false },
+        after: { isInternal: true, reason: input.reason, markedAt: now.toISOString() },
+        meta,
+      });
+    });
+    // El plan efectivo se lee de la caché: sin esto, el negocio seguiría
+    // viendo su vencimiento hasta 5 minutos.
+    await this.entitlements.invalidate(tenantId);
+    return this.internalDe(
+      {
+        isInternal: true,
+        internalReason: input.reason,
+        internalMarkedAt: now,
+        internalMarkedById: admin.userId,
+      },
+      admin,
+    );
+  }
+
+  /**
+   * Quitar la marca: el negocio vuelve EXACTAMENTE a la suscripción que tenía
+   * guardada (la marca nunca la tocó). Si su prueba o su periodo ya vencieron,
+   * el siguiente barrido diario lo trata como a cualquiera, con su correo.
+   */
+  async unmarkInternal(
+    admin: AuthUser,
+    tenantId: string,
+    input: InternalAccountInput,
+    meta: RequestMeta,
+  ): Promise<TenantInternalView> {
+    await this.cargarNegocio(tenantId);
+    await this.prisma.withTenantContext(tenantId, async (tx) => {
+      const antes = await tx.tenant.findUnique({
+        where: { id: tenantId },
+        select: { internalReason: true },
+      });
+      const { count } = await tx.tenant.updateMany({
+        where: { id: tenantId, isInternal: true },
+        data: {
+          isInternal: false,
+          internalReason: null,
+          internalMarkedAt: null,
+          internalMarkedById: null,
+        },
+      });
+      if (count === 0) {
+        throw new ConflictException({ message: "admin.tenant_not_internal" });
+      }
+      await this.auditarComoActor(tx, admin, {
+        action: "tenant.unmarked_internal",
+        tenantId,
+        before: { isInternal: true, reason: antes?.internalReason ?? null },
+        after: { isInternal: false, reason: input.reason },
+        meta,
+      });
+    });
+    await this.entitlements.invalidate(tenantId);
+    return { isInternal: false, reason: null, markedAt: null, markedBy: null };
+  }
+
+  /**
    * Eliminar = irreversible. Cuatro candados EN ORDEN, cada uno con su
    * código y cada uno dejando la base intacta:
    *  1. no es el propio negocio;
@@ -444,6 +570,44 @@ export class AdminTenantsService {
       throw new NotFoundException({ message: "billing.tenant_not_found" });
     }
     return negocio;
+  }
+
+  /** El negocio existe (404 si no). Sin el candado del propio negocio de `cargarAjeno`. */
+  private async cargarNegocio(tenantId: string): Promise<void> {
+    const negocio = await this.prisma.tenant.findUnique({
+      where: { id: tenantId },
+      select: { id: true },
+    });
+    if (!negocio) {
+      throw new NotFoundException({ message: "billing.tenant_not_found" });
+    }
+  }
+
+  /** Quién puso la marca vive en el negocio del administrador que mira (`users` tiene RLS). */
+  private async internalDe(
+    fila: {
+      isInternal: boolean;
+      internalReason: string | null;
+      internalMarkedAt: Date | null;
+      internalMarkedById: string | null;
+    },
+    viewer: AuthUser,
+  ): Promise<TenantInternalView> {
+    const quien =
+      fila.internalMarkedById === null
+        ? null
+        : await this.prisma.withTenantContext(viewer.tenantId, (tx) =>
+            tx.user.findUnique({
+              where: { id: fila.internalMarkedById as string },
+              select: { id: true, firstName: true, lastName: true },
+            }),
+          );
+    return {
+      isInternal: fila.isInternal,
+      reason: fila.internalReason,
+      markedAt: fila.internalMarkedAt?.toISOString() ?? null,
+      markedBy: quien ? { id: quien.id, name: shortName(quien) } : null,
+    };
   }
 
   /**

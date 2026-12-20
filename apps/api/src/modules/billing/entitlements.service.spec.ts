@@ -85,6 +85,7 @@ describe("EntitlementsService (F7-CORE-01/02)", () => {
       dueAt: null,
       graceEndsAt: null,
       plan: PLAN_PLUS,
+      tenant: { isInternal: false },
       ...extra,
     });
   };
@@ -146,6 +147,46 @@ describe("EntitlementsService (F7-CORE-01/02)", () => {
       const e = await service.resolve(TENANT);
       expect(e.trialEndsAt).toBe("2026-09-11T06:00:00.000Z");
       expect(e.dueAt).toBeNull();
+    });
+  });
+
+  /**
+   * Cuenta interna (2026-12-20): la fila de la suscripción no se toca, así que
+   * puede decir `free` o traer una prueba vencida. El plan efectivo es el
+   * CONTRATADO, activo y sin fechas: ni banner, ni días, ni «venció».
+   */
+  describe("cuenta interna", () => {
+    it("aunque la fila diga free, usa su plan contratado, con escritura, y sale activa y sin fechas", async () => {
+      conSuscripcion("free", {
+        tenant: { isInternal: true },
+        trialEndsAt: new Date("2026-09-11T06:00:00.000Z"),
+      });
+      const e = await service.resolve(TENANT);
+      expect(e).toMatchObject({
+        planCode: "plus",
+        status: "active",
+        writeAccess: true,
+        trialEndsAt: null,
+        dueAt: null,
+        graceEndsAt: null,
+      });
+    });
+
+    it("con un periodo vencido tampoco informa la fecha", async () => {
+      conSuscripcion("past_due", {
+        tenant: { isInternal: true },
+        dueAt: new Date("2026-11-01T06:00:00.000Z"),
+        graceEndsAt: new Date("2026-11-11T06:00:00.000Z"),
+      });
+      const e = await service.resolve(TENANT);
+      expect(e).toMatchObject({ status: "active", dueAt: null, graceEndsAt: null });
+    });
+
+    it("conserva sus módulos pactados aunque la fila diga free", async () => {
+      conSuscripcion("free", { tenant: { isInternal: true } });
+      tx.tenantModule.findMany.mockResolvedValue([{ moduleKey: "reception" }]);
+      const e = await service.resolve(TENANT);
+      expect(e.modules).toContain("reception");
     });
   });
 

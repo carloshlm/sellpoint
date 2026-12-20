@@ -57,6 +57,11 @@ export interface AdminTenantRow {
    * código guardado que ya no existe también sale como `null`).
    */
   businessType: BusinessType | null;
+  /**
+   * Cuenta interna (2026-12-20): sale en la lista para poder quitarle la
+   * marca, pero no vence, no recibe correos de cobro y no suma en el MRR.
+   */
+  isInternal: boolean;
 }
 
 /**
@@ -128,7 +133,13 @@ export class AdminBillingService {
         });
         const pagosVigentes = await tx.subscriptionPayment.findMany({
           where: { status: "recorded", periodEnd: { gt: new Date() } },
-          select: { amount: true, currency: true, billingCycle: true, periodEnd: true },
+          select: {
+            tenantId: true,
+            amount: true,
+            currency: true,
+            billingCycle: true,
+            periodEnd: true,
+          },
         });
         // F9-MOD-09: los módulos de TODOS los negocios en una query (la quinta
         // tabla del bypass), repartidos en memoria — nunca una consulta por fila.
@@ -167,10 +178,18 @@ export class AdminBillingService {
         createdAt: true,
         suspendedAt: true,
         businessType: true,
+        isInternal: true,
       },
       orderBy: { createdAt: "asc" },
     });
     const subPorTenant = new Map(subs.map((s) => [s.tenantId, s]));
+    // Del MRR salen TODAS las cuentas internas, no solo las del filtro por
+    // tipo de negocio: el MRR nunca se filtró y no empieza ahora.
+    const internas = new Set(
+      (
+        await this.prisma.tenant.findMany({ where: { isInternal: true }, select: { id: true } })
+      ).map((t) => t.id),
+    );
 
     // El plan que el sistema le aplica HOY a quien no tiene suscripción: el
     // mismo `free` del resolver, para que la tabla no mienta sobre lo que el
@@ -205,11 +224,15 @@ export class AdminBillingService {
         lastPaymentAt: sub?.payments[0]?.paidAt ?? null,
         modules: modulosPorTenant.get(tenant.id) ?? [],
         businessType: toBusinessType(tenant.businessType),
+        isInternal: tenant.isInternal,
       };
     });
 
     const mrrCents = new Map<string, number>();
     for (const pago of pagosVigentes) {
+      if (internas.has(pago.tenantId)) {
+        continue;
+      }
       const cents = scaledInteger(String(pago.amount), 2);
       const mensualizado = pago.billingCycle === "yearly" ? cents / 12 : cents;
       mrrCents.set(pago.currency, (mrrCents.get(pago.currency) ?? 0) + mensualizado);
@@ -291,14 +314,15 @@ export class AdminBillingService {
     // `tenants` no lleva RLS: la zona se lee con el cliente base.
     const tenant = await this.prisma.tenant.findUnique({
       where: { id: tenantId },
-      select: { timezone: true },
+      select: { timezone: true, isInternal: true },
     });
     // F10-MANFIX-17: un negocio que no existe es un 404, como en la ficha de
     // `admin-tenants`. El `findUniqueOrThrow` de antes lo volvía un 500.
     if (!tenant) {
       throw new NotFoundException({ message: "billing.tenant_not_found" });
     }
-    const { timezone } = tenant;
+    // `internal` (2026-12-20): «Mi plan» no muestra un vencimiento que no aplica.
+    const { timezone, isInternal: internal } = tenant;
 
     const detalle = await this.prisma.withTenantContext(tenantId, async (tx) => {
       const subscription = await tx.tenantSubscription.findUnique({
@@ -341,7 +365,7 @@ export class AdminBillingService {
     });
 
     if (detalle) {
-      return { ...detalle, timezone };
+      return { ...detalle, timezone, internal };
     }
 
     const plan = await this.prisma.plan.findUniqueOrThrow({ where: { code: "free" } });
@@ -367,6 +391,7 @@ export class AdminBillingService {
       activeDiscount: null,
       modules: [] as ModuleKey[],
       timezone,
+      internal,
     };
   }
 
