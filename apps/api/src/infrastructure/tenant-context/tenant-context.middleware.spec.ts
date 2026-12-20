@@ -30,6 +30,30 @@ describe("TenantContextMiddleware (F1-TENANT-01)", () => {
     logSpy.mockRestore();
   });
 
+  /**
+   * F10-SEC2 lote 6 (S1, r2-2): la query lleva lo que se buscó, y en Recepción
+   * o en el Consultorio eso es el dato personal (un teléfono, el nombre de un
+   * paciente). El log dice la ruta, no la búsqueda.
+   */
+  it("loguea la ruta sin la query string", () => {
+    const logSpy = jest.spyOn(Logger.prototype, "log").mockImplementation();
+    const req = {
+      headers: { authorization: bearerWithTenant(validTenantId) },
+      method: "GET",
+      originalUrl: "/reception/customers?query=%2B525512345678",
+    } as never;
+
+    try {
+      middleware.use(req, {} as never, jest.fn());
+
+      const [message] = logSpy.mock.calls[0] ?? [];
+      expect(String(message)).toContain("method=GET url=/reception/customers");
+      expect(String(message)).not.toContain("525512345678");
+    } finally {
+      logSpy.mockRestore();
+    }
+  });
+
   it("request sin token: no setea tenantId, no loguea, y sigue la cadena", () => {
     const logSpy = jest.spyOn(Logger.prototype, "log").mockImplementation();
     const req = { headers: {}, method: "GET", originalUrl: "/health" } as never;

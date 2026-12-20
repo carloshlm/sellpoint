@@ -1,6 +1,7 @@
 import {
   ArgumentsHost,
   BadRequestException,
+  ConflictException,
   HttpException,
   HttpStatus,
   Logger,
@@ -428,6 +429,233 @@ describe("AllExceptionsFilter", () => {
       filter.catch(new NotFoundException({ message: "products.not_found" }), host);
 
       expect(sentryMock.captureException).not.toHaveBeenCalled();
+    });
+  });
+
+  /**
+   * F10-SEC2 lote 6 (S1, r1-5 y r2-2): el aviso de un 500 dice la ruta, no la
+   * búsqueda. La query lleva lo que se buscó, y en Recepción o en el
+   * Consultorio eso es el dato personal.
+   */
+  it("el aviso de un 500 en el log dice la ruta sin la query string", () => {
+    const error = jest.spyOn(Logger.prototype, "error").mockImplementation(() => undefined);
+    try {
+      filter.catch(
+        new Error("se rompió algo interno"),
+        buildHost({ method: "GET", url: "/reception/customers?query=%2B525512345678" }),
+      );
+
+      expect(error).toHaveBeenCalledTimes(1);
+      const [message] = error.mock.calls[0] ?? [];
+      expect(String(message)).toContain("GET /reception/customers");
+      expect(String(message)).not.toContain("525512345678");
+    } finally {
+      error.mockRestore();
+    }
+  });
+
+  /**
+   * F10-SEC2 lote 6 (S2, r3-8) — las carreras perdidas que ningún servicio
+   * atrapó.
+   *
+   * Dos personas confirman lo mismo a la vez, dos altas chocan en un índice
+   * único, Postgres aborta a una de dos transacciones que se esperaban: la
+   * base se deshace sola y no se pierde nada, pero la persona veía «Error»
+   * (500) y Sentry recibía un aviso de algo que no es un error nuestro. Es un
+   * 409: alguien más cambió esto al mismo tiempo, y reintentar funciona.
+   *
+   * Las formas son las que midió una sonda contra Postgres con Prisma 7 y el
+   * adapter pg: la consulta del modelo llega como P2002 (único), P2034
+   * (40001) o P2039 (el resto); la cruda (`$queryRaw`), siempre como P2010. En
+   * todas, el código de Postgres viaja en `meta.driverAdapterError.cause`.
+   */
+  describe("carreras perdidas: 409 en vez de 500 (F10-SEC2 lote 6)", () => {
+    const prismaError = (
+      code: string,
+      cause: Record<string, unknown>,
+      extraMeta: Record<string, unknown> = { modelName: "InventoryDocument" },
+    ) =>
+      new Prisma.PrismaClientKnownRequestError(
+        `Database error. Code: ${String(cause.originalCode)}`,
+        {
+          code,
+          clientVersion: "7.9.0",
+          meta: { ...extraMeta, driverAdapterError: { name: "DriverAdapterError", cause } },
+        },
+      );
+
+    const uniqueViolation = prismaError("P2002", {
+      originalCode: "23505",
+      originalMessage:
+        'duplicate key value violates unique constraint "inventory_documents_purchase_id_key"',
+      kind: "UniqueConstraintViolation",
+      constraint: { fields: ["purchase_id"] },
+    });
+    const postgresCause = (code: string, message: string) => ({
+      originalCode: code,
+      originalMessage: message,
+      kind: "postgres",
+      code,
+      severity: "ERROR",
+      message,
+    });
+
+    const lostRaces: Array<[string, unknown]> = [
+      ["un duplicado en un índice único (P2002)", uniqueViolation],
+      [
+        "un conflicto de serialización en una consulta del modelo (P2034, 40001)",
+        prismaError("P2034", {
+          originalCode: "40001",
+          originalMessage: "could not serialize access due to concurrent update",
+          kind: "TransactionWriteConflict",
+        }),
+      ],
+      [
+        "un deadlock en una consulta del modelo (P2039, 40P01)",
+        prismaError("P2039", postgresCause("40P01", "deadlock detected")),
+      ],
+      [
+        "un candado que no llegó a tiempo en una consulta del modelo (P2039, 55P03)",
+        prismaError("P2039", postgresCause("55P03", "canceling statement due to lock timeout")),
+      ],
+      [
+        "un deadlock en una consulta cruda (P2010, 40P01)",
+        prismaError("P2010", postgresCause("40P01", "deadlock detected"), {}),
+      ],
+      [
+        "un candado no disponible en una consulta cruda (P2010, 55P03)",
+        prismaError(
+          "P2010",
+          postgresCause("55P03", 'could not obtain lock on row in relation "stock"'),
+          {},
+        ),
+      ],
+      [
+        "un conflicto de serialización en una consulta cruda (P2010, 40001)",
+        prismaError(
+          "P2010",
+          {
+            originalCode: "40001",
+            originalMessage: "could not serialize access due to concurrent update",
+            kind: "TransactionWriteConflict",
+          },
+          {},
+        ),
+      ],
+      [
+        "un duplicado en una consulta cruda (P2010, 23505)",
+        prismaError(
+          "P2010",
+          {
+            originalCode: "23505",
+            originalMessage: "duplicate key value violates unique constraint",
+            kind: "UniqueConstraintViolation",
+          },
+          {},
+        ),
+      ],
+      [
+        "el error del adapter sin envolver (DriverAdapterError, 40P01)",
+        Object.assign(new Error("deadlock detected"), {
+          name: "DriverAdapterError",
+          cause: postgresCause("40P01", "deadlock detected"),
+        }),
+      ],
+      [
+        "el error crudo del driver pg (55P03)",
+        Object.assign(new Error("canceling statement due to lock timeout"), {
+          code: "55P03",
+          severity: "ERROR",
+        }),
+      ],
+    ];
+
+    it.each(lostRaces)("%s responde 409 con el mensaje de reintentar", (_label, exception) => {
+      translateMock.mockImplementation((key: string) =>
+        key === "errors.concurrent_change"
+          ? "Alguien más cambió esto al mismo tiempo. Vuelve a intentarlo."
+          : key,
+      );
+
+      filter.catch(exception, buildHost({ method: "POST", url: "/test", locale: "es" }));
+
+      expect(statusMock).toHaveBeenCalledWith(409);
+      expect(jsonMock).toHaveBeenCalledWith({
+        statusCode: 409,
+        error: "Conflict",
+        message: "Alguien más cambió esto al mismo tiempo. Vuelve a intentarlo.",
+        code: "errors.concurrent_change",
+      });
+    });
+
+    it.each(lostRaces)("%s no va a Sentry: no es un error nuestro", (_label, exception) => {
+      filter.catch(exception, host);
+
+      expect(sentryMock.captureException).not.toHaveBeenCalled();
+    });
+
+    it("deja un aviso en el log con el código, la ruta sin la query y el índice que chocó", () => {
+      const warn = jest.spyOn(Logger.prototype, "warn").mockImplementation(() => undefined);
+      try {
+        filter.catch(
+          uniqueViolation,
+          buildHost({ method: "POST", url: "/purchases/abc/entry-draft?note=Maria" }),
+        );
+
+        expect(warn).toHaveBeenCalledTimes(1);
+        const [message] = warn.mock.calls[0] ?? [];
+        expect(String(message)).toContain("P2002");
+        expect(String(message)).toContain("POST /purchases/abc/entry-draft");
+        expect(String(message)).toContain("inventory_documents_purchase_id_key");
+        expect(String(message)).not.toContain("Maria");
+      } finally {
+        warn.mockRestore();
+      }
+    });
+
+    it("otro error de la base que no es una carrera sigue siendo un 500 nuestro, con Sentry", () => {
+      const foreignKey = prismaError("P2003", {
+        originalCode: "23503",
+        originalMessage: "insert or update violates foreign key constraint",
+        kind: "ForeignKeyConstraintViolation",
+      });
+      const timeout = prismaError(
+        "P2039",
+        postgresCause("57014", "canceling statement due to statement timeout"),
+      );
+
+      for (const exception of [foreignKey, timeout]) {
+        jest.clearAllMocks();
+        filter.catch(exception, host);
+
+        expect(statusMock).toHaveBeenCalledWith(500);
+        expect(sentryMock.captureException).toHaveBeenCalledWith(exception);
+      }
+    });
+
+    it("un error cualquiera con un `code` que coincide pero sin ser de Postgres sigue en 500", () => {
+      const notPostgres = Object.assign(new Error("otra cosa"), { code: "40001" });
+
+      filter.catch(notPostgres, host);
+
+      expect(statusMock).toHaveBeenCalledWith(500);
+      expect(sentryMock.captureException).toHaveBeenCalledWith(notPostgres);
+    });
+
+    it("el 409 que un servicio ya lanza con su propio mensaje no cambia", () => {
+      translateMock.mockImplementation((key: string) =>
+        key === "pos.cashbox_already_open" ? "Ya hay una caja abierta." : key,
+      );
+
+      filter.catch(new ConflictException({ message: "pos.cashbox_already_open" }), host);
+
+      expect(statusMock).toHaveBeenCalledWith(409);
+      expect(jsonMock).toHaveBeenCalledWith({
+        statusCode: 409,
+        error: "Conflict",
+        message: "Ya hay una caja abierta.",
+        code: "pos.cashbox_already_open",
+      });
     });
   });
 });

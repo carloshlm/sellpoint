@@ -1,5 +1,6 @@
 import { Injectable, Logger, type NestMiddleware } from "@nestjs/common";
 import type { NextFunction, Request, Response } from "express";
+import { urlWithoutQuery } from "../../common/logging/url-without-query";
 import { type RequestWithTenant, resolveTenantId } from "./request-tenant";
 
 /**
@@ -30,8 +31,10 @@ export class TenantContextMiddleware implements NestMiddleware {
     req.tenantId = tenantId;
 
     if (tenantId) {
+      // F10-SEC2 lote 6 (S1, r2-2): la ruta sin la query, que lleva lo que se
+      // buscó (ver `common/logging/url-without-query.ts`).
       this.logger.log(
-        `tenant context set: tenantId=${tenantId} method=${req.method} url=${req.originalUrl}`,
+        `tenant context set: tenantId=${tenantId} method=${req.method} url=${urlWithoutQuery(req.originalUrl)}`,
       );
     }
 

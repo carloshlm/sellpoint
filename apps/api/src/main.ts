@@ -11,19 +11,19 @@ import { exposeApiDocs } from "./common/http/api-docs";
 import { applyBodyParsers } from "./common/http/body-parsers";
 import { resolveCorsOptions } from "./common/http/cors";
 import { installGracefulShutdown } from "./common/http/graceful-shutdown";
+import { buildSentryOptions } from "./common/logging/sentry-options";
 import { Env } from "./config/env.schema";
 
 async function bootstrap() {
   // F6-WATCH-02: Sentry SOLO con DSN presente (producción). Solo errores:
   // tracing/profiling apagados — la LEY de la Fase 6 no paga observabilidad
   // de lujo con 2-3 clientes.
+  // F10-SEC2 lote 6: sin el cuerpo, la query ni las cookies de la petición
+  // (ver `common/logging/sentry-options.ts`).
   if (process.env.SENTRY_DSN) {
-    Sentry.init({
-      dsn: process.env.SENTRY_DSN,
-      tracesSampleRate: 0,
-      // F6-RELEASE-04: los errores se agrupan por versión desplegada.
-      release: `sellpoint@${process.env.APP_VERSION ?? "0.0.0"}`,
-    });
+    Sentry.init(
+      buildSentryOptions({ dsn: process.env.SENTRY_DSN, appVersion: process.env.APP_VERSION }),
+    );
   }
 
   const app = await NestFactory.create<NestExpressApplication>(AppModule, { bufferLogs: true });

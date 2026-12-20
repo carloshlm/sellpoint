@@ -2,6 +2,7 @@ import {
   ArgumentsHost,
   BadRequestException,
   Catch,
+  ConflictException,
   ExceptionFilter,
   HttpException,
   HttpStatus,
@@ -11,9 +12,12 @@ import { ThrottlerException } from "@nestjs/throttler";
 import * as Sentry from "@sentry/node";
 import { Request, Response } from "express";
 import { I18nService } from "nestjs-i18n";
+import { Prisma } from "../../generated/prisma/client";
 import { formatCalendarDateArgs } from "../../i18n/calendar-date-args";
 import { getLocale, type RequestWithLocale } from "../../i18n/request-locale";
+import { urlWithoutQuery } from "../logging/url-without-query";
 import { isInvalidUuidInput } from "../prisma/invalid-uuid";
+import { restriccionViolada } from "../prisma/unique-violation";
 
 const STATUS_TEXT: Record<number, string> = Object.fromEntries(
   Object.entries(HttpStatus)
@@ -42,6 +46,64 @@ const I18N_KEY_PATTERN = /^[a-z][a-z0-9_]*\.[a-z][a-z0-9_]*$/;
  * dejaría esa prueba ciega sin que fallara.
  */
 export const UUID_FALLBACK_WARNING = "Un uuid mal formado llegó a Postgres";
+
+/**
+ * F10-SEC2 lote 6 (S2, r3-8) — los códigos de una carrera perdida.
+ *
+ * Prisma los dice con su código en la consulta del modelo: P2002 (un
+ * duplicado en un índice único) y P2034 (el 40001 de Postgres). El resto
+ * llega como P2039 (consulta del modelo) o P2010 (consulta cruda), y lo que
+ * distingue a una carrera es el código de Postgres que viaja en
+ * `meta.driverAdapterError.cause.originalCode`: 23505 (único), 40P01
+ * (deadlock), 40001 (serialización) y 55P03 (candado no disponible, que con
+ * el `lock_timeout` de `PrismaService` es «esperé 5 s y no llegó»). Medido con
+ * una sonda contra Postgres con Prisma 7 y el adapter pg.
+ */
+const LOST_RACE_PRISMA_CODES = new Set(["P2002", "P2034"]);
+const LOST_RACE_POSTGRES_CODES = new Set(["23505", "40P01", "40001", "55P03"]);
+
+/** El comienzo del aviso que deja una carrera perdida en el log. */
+const LOST_RACE_WARNING = "Carrera perdida que nadie atrapó";
+
+/**
+ * El código de la carrera perdida, o `null` si el error no es una.
+ *
+ * Mira las tres formas en que el error puede llegar: envuelto por Prisma (la
+ * de todos los días), el `DriverAdapterError` del adapter sin envolver, y el
+ * error crudo del driver `pg`, que trae `code` y `severity`. El `severity` es
+ * lo que asegura que el `code` es de Postgres y no de otra cosa.
+ */
+function lostRaceCode(exception: unknown): string | null {
+  if (exception instanceof Prisma.PrismaClientKnownRequestError) {
+    if (LOST_RACE_PRISMA_CODES.has(exception.code)) {
+      return exception.code;
+    }
+    return postgresCodeOfDriverError(
+      (exception.meta as { driverAdapterError?: unknown } | undefined)?.driverAdapterError,
+    );
+  }
+
+  if (!(exception instanceof Error)) {
+    return null;
+  }
+  if (exception.name === "DriverAdapterError") {
+    return postgresCodeOfDriverError(exception);
+  }
+  const { code, severity } = exception as Error & { code?: unknown; severity?: unknown };
+  return typeof code === "string" &&
+    typeof severity === "string" &&
+    LOST_RACE_POSTGRES_CODES.has(code)
+    ? code
+    : null;
+}
+
+function postgresCodeOfDriverError(driverError: unknown): string | null {
+  const originalCode = (driverError as { cause?: { originalCode?: unknown } } | undefined)?.cause
+    ?.originalCode;
+  return typeof originalCode === "string" && LOST_RACE_POSTGRES_CODES.has(originalCode)
+    ? originalCode
+    : null;
+}
 
 /**
  * AUTH-REQ-14 / decisión de Carlos (`sdd/f1-auth/decisions-carlos`,
@@ -85,6 +147,24 @@ export class AllExceptionsFilter implements ExceptionFilter {
       return;
     }
 
+    // F10-SEC2 lote 6 (S2, r3-8): una carrera perdida que ningún servicio
+    // atrapó. La transacción ya se deshizo y no se perdió nada; quien llama
+    // necesita saber que alguien más cambió esto al mismo tiempo y que
+    // reintentar funciona. Es un 409 y no va a Sentry: no es un error nuestro.
+    // Lo que cada servicio ya atrapa (por ejemplo, el P2002 con su mensaje
+    // propio) llega acá como `HttpException` y no pasa por aquí. El aviso en
+    // el log lleva el índice que chocó: si un P2002 se repite siempre en el
+    // mismo, no es una carrera sino una validación que falta.
+    const lostRace = lostRaceCode(exception);
+    if (lostRace) {
+      const constraint = restriccionViolada(exception);
+      this.logger.warn(
+        `${LOST_RACE_WARNING} (${lostRace}${constraint ? `, ${constraint}` : ""}) en ${request.method} ${urlWithoutQuery(request.url)}: se respondió 409`,
+      );
+      this.catch(new ConflictException({ message: "errors.concurrent_change" }), host);
+      return;
+    }
+
     const statusCode =
       exception instanceof HttpException ? exception.getStatus() : HttpStatus.INTERNAL_SERVER_ERROR;
 
@@ -105,8 +185,9 @@ export class AllExceptionsFilter implements ExceptionFilter {
           ? { statusCode, message: payload, error }
           : { statusCode, error, ...payload };
     } else {
+      // F10-SEC2 lote 6 (S1): la ruta sin la query, que lleva lo que se buscó.
       this.logger.error(
-        `Unhandled exception en ${request.method} ${request.url}`,
+        `Unhandled exception en ${request.method} ${urlWithoutQuery(request.url)}`,
         exception instanceof Error ? exception.stack : String(exception),
       );
       body = {

@@ -3,5 +3,6 @@
   "payload_too_large": "El envío es demasiado grande. Reduce su tamaño e inténtalo de nuevo.",
   "unsupported_content_encoding": "El envío viene comprimido en un formato que no se puede leer. Mándalo sin comprimir.",
   "unsupported_charset": "El envío viene en una codificación de texto que no se puede leer. Mándalo en UTF-8.",
-  "invalid_request_body": "No se pudo leer el contenido del envío. Revisa el archivo o el formulario y vuelve a intentarlo."
+  "invalid_request_body": "No se pudo leer el contenido del envío. Revisa el archivo o el formulario y vuelve a intentarlo.",
+  "concurrent_change": "Alguien más cambió esto al mismo tiempo. Vuelve a intentarlo."
 }
