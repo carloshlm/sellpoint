@@ -19,8 +19,13 @@ import {
 import { cn } from "@/lib/utils";
 import { GuestsForm } from "./guests-form";
 
-/** Cada cuánto se vuelve a pedir el salón: otro mesero pudo abrir o cerrar una mesa. */
-export const FLOOR_REFRESH_MS = 10_000;
+/**
+ * Cada cuánto se vuelve a pedir el salón: otro mesero pudo abrir o cerrar una
+ * mesa. F10-SEC2-17: 15 s y no 10, porque cada celular del local lo pide por
+ * su cuenta y todos salen por la misma IP que la caja. Con la pantalla fuera de
+ * la vista no se pide (`useRestaurantTables`), y al volver se pide enseguida.
+ */
+export const FLOOR_REFRESH_MS = 15_000;
 
 const BADGE_DEL_ESTADO = {
   free: "success",
@@ -50,7 +55,7 @@ function useNow(ms: number): number {
  *
  * Una tarjeta por mesa con su estado: libre, ocupada (con su folio, cuántos
  * son, cuánto tiempo lleva y el total ESTIMADO) o por cobrar. Se refresca cada
- * 10 s. Tocar una libre pregunta cuántos son y abre la cuenta; tocar una
+ * 15 s (`FLOOR_REFRESH_MS`). Tocar una libre pregunta cuántos son y abre la cuenta; tocar una
  * ocupada entra a ella. Si otro mesero la abrió primero, el API responde 409
  * `restaurant.table_busy` con la cuenta que ya existe, y se entra a esa.
  *

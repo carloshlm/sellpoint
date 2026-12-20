@@ -1,4 +1,14 @@
-import { Body, Controller, Delete, Get, HttpCode, Patch, Post, Query } from "@nestjs/common";
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  HttpCode,
+  Patch,
+  Post,
+  Query,
+  UseInterceptors,
+} from "@nestjs/common";
 import { ApiTags } from "@nestjs/swagger";
 import type {
   RestaurantTable,
@@ -23,6 +33,9 @@ import {
   type UpdateTableDto,
   updateTableSchema,
 } from "./dto/tables.dto";
+import { FloorMemo, floorMemoKey } from "./floor-memo";
+import { InvalidateFloorMemoInterceptor } from "./invalidate-floor-memo.interceptor";
+import { RestaurantPollThrottle } from "./restaurant-poll-throttle";
 import { TablesService } from "./tables.service";
 
 /**
@@ -39,22 +52,35 @@ import { TablesService } from "./tables.service";
  * para OPERAR (abrir una cuenta, F9-RESTO-09), y el menú del web es quien
  * esconde la pantalla (F9-RESTO-32). Un 402 ahí abriría la vitrina de planes
  * a un negocio que ya tiene el módulo en su plan.
+ *
+ * F10-SEC2-17 — el salón es lo que el celular de cada mesero vuelve a pedir
+ * solo: su lectura va en su propio balde del límite por IP
+ * (`RestaurantPollThrottle`) y sale de una memoria de dos segundos por negocio,
+ * alcance y filtros (`FloorMemo`). Lo que se escribe aquí la tira al terminar
+ * (`InvalidateFloorMemoInterceptor`).
  */
 @ApiTags("restaurant")
 @RequiresModule("restaurant")
+@UseInterceptors(InvalidateFloorMemoInterceptor)
 @Controller("restaurant/tables")
 export class TablesController {
-  constructor(private readonly tables: TablesService) {}
+  constructor(
+    private readonly tables: TablesService,
+    private readonly floorMemo: FloorMemo,
+  ) {}
 
   @Get()
   @RequirePermissions("restaurant:read")
+  @RestaurantPollThrottle()
   list(
     @CurrentUser() user: AuthUser,
     @CurrentUserScope() scope: UserScope,
     @Query(new ZodValidationPipe(listTablesQuerySchema, "restaurant.invalid_query"))
     query: ListTablesQuery,
   ): Promise<RestaurantTable[]> {
-    return this.tables.list(user, scope, query);
+    return this.floorMemo.remember(user.tenantId, floorMemoKey(scope, query), () =>
+      this.tables.list(user, scope, query),
+    );
   }
 
   @Post()

@@ -43,7 +43,7 @@ const mocked = vi.mocked(restaurantApi);
 /**
  * F9-RESTO-22 — «Mesas», el salón: una tarjeta por mesa con sus tres estados
  * (libre, ocupada con tiempo y total estimado, por cobrar), el resumen, el
- * refresco cada 10 s, abrir una mesa libre preguntando cuántos son, y entrar
+ * refresco cada 15 s, abrir una mesa libre preguntando cuántos son, y entrar
  * a la cuenta: la de la mesa ocupada, la recién abierta o, si otro mesero
  * ganó (409 `restaurant.table_busy`), la que ya existía.
  */
@@ -167,7 +167,7 @@ describe("Mesas, el salón (F9-RESTO-22)", () => {
     expect(cuentas).toEqual(["2", "1", "1"]);
   });
 
-  it("vuelve a pedir el salón cada 10 segundos: otro mesero pudo abrir una mesa", async () => {
+  it("vuelve a pedir el salón cada 15 segundos: otro mesero pudo abrir una mesa", async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     await renderSalon();
     const antes = mocked.listRestaurantTables.mock.calls.length;
@@ -177,7 +177,7 @@ describe("Mesas, el salón (F9-RESTO-22)", () => {
     await waitFor(() =>
       expect(mocked.listRestaurantTables.mock.calls.length).toBeGreaterThan(antes),
     );
-    expect(FLOOR_REFRESH_MS).toBe(10_000);
+    expect(FLOOR_REFRESH_MS).toBe(15_000);
   });
 
   it("tocar una mesa ocupada entra a su cuenta", async () => {

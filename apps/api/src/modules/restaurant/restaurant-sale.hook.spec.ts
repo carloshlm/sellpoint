@@ -1,6 +1,7 @@
 import type { I18nService } from "nestjs-i18n";
 import type { AuditService } from "../audit/audit.service";
 import type { SaleHookContext, SaleHooksRegistry } from "../pos/sale-hooks";
+import type { FloorMemo } from "./floor-memo";
 import { RestaurantSaleHook } from "./restaurant-sale.hook";
 
 /**
@@ -67,6 +68,7 @@ describe("RestaurantSaleHook: lo que cuesta en cada venta (F9-RESTO-16)", () => 
     { register: jest.fn() } as unknown as SaleHooksRegistry,
     i18n,
     {} as AuditService,
+    { invalidate: jest.fn() } as unknown as FloorMemo,
   );
 
   it("no le pide los renglones a la caja: declara readsItems en false", () => {

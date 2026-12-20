@@ -3,6 +3,7 @@ import { FOLIO_PREFIX_SETS, type Locale, type SaleAnnotation } from "@sellpoint/
 import { I18nService } from "nestjs-i18n";
 import { AuditService } from "../audit/audit.service";
 import { type SaleHook, type SaleHookContext, SaleHooksRegistry } from "../pos/sale-hooks";
+import { FloorMemo } from "./floor-memo";
 import { cerrarCuentaAbierta, saldoDeCuenta } from "./order-balance";
 import { joinedTablesValue, TABLE_LABEL_KEY, tableAnnotationValue } from "./table-label";
 
@@ -65,6 +66,7 @@ export class RestaurantSaleHook implements SaleHook, OnModuleInit {
     private readonly registry: SaleHooksRegistry,
     private readonly i18n: I18nService,
     private readonly auditService: AuditService,
+    private readonly floorMemo: FloorMemo,
   ) {}
 
   onModuleInit(): void {
@@ -101,6 +103,12 @@ export class RestaurantSaleHook implements SaleHook, OnModuleInit {
         args: { warehouse: cobrada.warehouse_name },
       });
     }
+    // F10-SEC2-17: cobrar una cuenta a pagar cambia el salón (por cobrar →
+    // ocupada, o la mesa libre): se tiran sus lecturas guardadas para que la
+    // siguiente lo vea. Corre dentro de la venta, antes de confirmarla: una
+    // lectura que cayera justo en ese instante guardaría lo anterior, y
+    // caduca sola en dos segundos (`FLOOR_MEMO_TTL_MS`).
+    this.floorMemo.invalidate(ctx.tenantId);
 
     // La cotización de ESTA venta ya está `loaded` (la caja la marcó antes de
     // correr los ganchos): sus renglones ya no cuentan como pendientes, y

@@ -1,4 +1,15 @@
-import { Body, Controller, Delete, Get, HttpCode, Patch, Post, Query, Req } from "@nestjs/common";
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  HttpCode,
+  Patch,
+  Post,
+  Query,
+  Req,
+  UseInterceptors,
+} from "@nestjs/common";
 import { ApiTags } from "@nestjs/swagger";
 import type { RestaurantOrderDetail, RestaurantOrderList } from "@sellpoint/shared";
 import type { Request } from "express";
@@ -33,10 +44,12 @@ import {
   type UpdateOrderLineDto,
   updateOrderLineSchema,
 } from "./dto/orders.dto";
+import { InvalidateFloorMemoInterceptor } from "./invalidate-floor-memo.interceptor";
 import { JoinTablesService } from "./join-tables.service";
 import { OrderLinesService } from "./order-lines.service";
 import { OrderLookupService } from "./order-lookup.service";
 import { OrdersService } from "./orders.service";
+import { RestaurantPollThrottle } from "./restaurant-poll-throttle";
 
 /**
  * F9-RESTO-09 a 15, 35 y 36 — la cuenta abierta de una mesa y sus cuentas a pagar.
@@ -51,9 +64,15 @@ import { OrdersService } from "./orders.service";
  * (F10-RESTO-CUENTAS) anula una venta: además pide `pos:cancel`, como el
  * historial de ventas. Buscar para pedir (F10-TIPS-REG) también es
  * `restaurant:attend`: el rol Mesero atiende sin cobrar.
+ *
+ * F10-SEC2-17 — todo lo que se escribe aquí cambia lo que pinta el salón:
+ * al terminar tira su memoria (`InvalidateFloorMemoInterceptor`). Leer la
+ * cuenta, que la pantalla de la cuenta vuelve a pedir sola, va en el balde de
+ * sondeo del límite por IP (`RestaurantPollThrottle`), como el salón.
  */
 @ApiTags("restaurant")
 @RequiresModule("restaurant")
+@UseInterceptors(InvalidateFloorMemoInterceptor)
 @Controller("restaurant/orders")
 export class OrdersController {
   constructor(
@@ -88,6 +107,7 @@ export class OrdersController {
 
   @Get(":id")
   @RequirePermissions("restaurant:read")
+  @RestaurantPollThrottle()
   get(
     @UuidParam("id") id: string,
     @CurrentUser() user: AuthUser,

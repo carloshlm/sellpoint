@@ -6,6 +6,8 @@ import { CheckCorrectionsService } from "./check-corrections.service";
 import { CheckTicketService } from "./check-ticket.service";
 import { ChecksController } from "./checks.controller";
 import { ChecksService } from "./checks.service";
+import { FloorMemo } from "./floor-memo";
+import { InvalidateFloorMemoInterceptor } from "./invalidate-floor-memo.interceptor";
 import { JoinTablesService } from "./join-tables.service";
 import { OrderLinesService } from "./order-lines.service";
 import { OrderLookupService } from "./order-lookup.service";
@@ -54,6 +56,9 @@ import { TablesService } from "./tables.service";
     JoinTablesService,
     // F9-RESTO-16: se registra en el punto de extensión de la venta (ley 31).
     RestaurantSaleHook,
+    // F10-SEC2-17: la memoria de dos segundos del salón y quien la tira al escribir.
+    FloorMemo,
+    InvalidateFloorMemoInterceptor,
   ],
   // F9-RESTO-14 lee el canal de mesa dentro de su propia transacción.
   exports: [RestaurantSettingsService],

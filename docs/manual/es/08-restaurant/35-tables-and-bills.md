@@ -53,7 +53,7 @@ tiene una asignada, le aparece ya elegida.
   Las personas, el tiempo y el total se leen en la tarjeta de la otra mesa.
 
 Arriba, un resumen cuenta las mesas de cada estado. La pantalla se actualiza
-sola cada 10 segundos: si otro mesero abre una mesa, en un momento la ves
+sola cada 15 segundos: si otro mesero abre una mesa, en un momento la ves
 ocupada.
 
 ### Abrir una mesa
@@ -99,7 +99,7 @@ cobra la cuenta. Mientras tanto, lo pedido en las cuentas abiertas de la
 sucursal cuenta como comprometido: una ronda que pida más de lo que queda no
 se agrega.
 
-La pantalla se actualiza sola cada 10 segundos: si otro mesero pide en la
+La pantalla se actualiza sola cada 15 segundos: si otro mesero pide en la
 misma cuenta, en un momento lo ves.
 
 Cuando algo sale bien (agregar una ronda, cambiar de mesa, unir o separar una

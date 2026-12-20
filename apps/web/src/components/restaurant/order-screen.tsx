@@ -39,8 +39,9 @@ import { FLOOR_REFRESH_MS } from "./tables-floor";
  * con lo comprometido en las cuentas abiertas. El total es un ESTIMADO con
  * los precios de hoy: lo que se cobra es lo que diga la caja (invariante 4).
  *
- * Se vuelve a pedir cada 10 s, como el salón: otro mesero pudo pedir en la
- * misma cuenta, o la caja cobrar una de sus cuentas a pagar.
+ * Se vuelve a pedir cada 15 s, como el salón (`FLOOR_REFRESH_MS`): otro
+ * mesero pudo pedir en la misma cuenta, o la caja cobrar una de sus cuentas a
+ * pagar.
  *
  * F9-RESTO-35 — junto a las personas, «Cambiar» (`ChangeGuestsButton`): la
  * cuenta acepta de 1 a 30, aunque la mesa sea para menos. F9-RESTO-36 — con

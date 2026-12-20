@@ -10,11 +10,13 @@ import {
   type Salon,
   TODAS,
 } from "../../../test/support/restaurant-scenario";
+import { SystemClock } from "../../infrastructure/clock/system.clock";
 import type { PrismaService } from "../../infrastructure/prisma/prisma.service";
 import { AuditService } from "../audit/audit.service";
 import { SaleHooksRegistry } from "../pos/sale-hooks";
 import { ChecksService } from "./checks.service";
 import { joinTableSchema, openOrderSchema, orderRoundSchema, splitSchema } from "./dto/orders.dto";
+import { FloorMemo } from "./floor-memo";
 import { JoinTablesService } from "./join-tables.service";
 import { OrderLinesService } from "./order-lines.service";
 import { OrdersService } from "./orders.service";
@@ -68,6 +70,7 @@ describe("RestaurantSaleHook: la venta cierra la cuenta (F9-RESTO-16)", () => {
   let checks: ChecksService;
   let joins: JoinTablesService;
   let hook: RestaurantSaleHook;
+  let floorMemo: FloorMemo;
 
   const META = { ip: "127.0.0.1", userAgent: "jest" };
 
@@ -129,7 +132,8 @@ describe("RestaurantSaleHook: la venta cierra la cuenta (F9-RESTO-16)", () => {
       audit,
     );
     joins = new JoinTablesService(prisma, entitlementsDePruebas(), audit, i18n);
-    hook = new RestaurantSaleHook(new SaleHooksRegistry(), i18n, audit);
+    floorMemo = new FloorMemo(new SystemClock());
+    hook = new RestaurantSaleHook(new SaleHooksRegistry(), i18n, audit, floorMemo);
     salon = await negocioConSalon(prisma);
     menu = {
       tacos: await producto(prisma, salon, { name: "Tacos", price: 90, stock: 100 }),
@@ -195,6 +199,37 @@ describe("RestaurantSaleHook: la venta cierra la cuenta (F9-RESTO-16)", () => {
     expect(await estadoDe(salon, cuenta.id)).toEqual({ status: "open", closedAt: null });
     // Una sola cuenta: el ticket no dice «1 de 1».
     expect(anotaciones.map((a) => a.labelKey)).toEqual(["restaurant.saleAnnotation.table"]);
+  });
+
+  it("cobrar una cuenta de mesa tira las lecturas guardadas del salón de su negocio, y no las de otro (F10-SEC2-17)", async () => {
+    const ventana = await prisma.withTenantContext(salon.tenantId, (tx) =>
+      tx.restaurantTable.create({
+        data: {
+          tenantId: salon.tenantId,
+          warehouseId: salon.centro,
+          name: "Ventana",
+          seats: 4,
+          sortOrder: 20,
+          createdBy: salon.duena.userId,
+        },
+        select: { id: true },
+      }),
+    );
+    const cuenta = await abrir(salon, ventana.id);
+    await pedir(salon, cuenta.id, { lines: [{ productId: menu.tacos.productId, quantity: 1 }] });
+    const [unica] = (await dividir(salon, cuenta.id, { mode: "single" })).checks;
+    const otroNegocio = randomUUID();
+    await floorMemo.remember(salon.tenantId, "salon", async () => "antes del cobro");
+    await floorMemo.remember(otroNegocio, "salon", async () => "del otro negocio");
+
+    await cobrar(salon, unica?.quoteId ?? "");
+
+    await expect(
+      floorMemo.remember(salon.tenantId, "salon", async () => "después del cobro"),
+    ).resolves.toBe("después del cobro");
+    await expect(
+      floorMemo.remember(otroNegocio, "salon", async () => "recalculado sin motivo"),
+    ).resolves.toBe("del otro negocio");
   });
 
   it("una venta de otra sucursal → 409 restaurant.wrong_warehouse y la transacción se deshace", async () => {

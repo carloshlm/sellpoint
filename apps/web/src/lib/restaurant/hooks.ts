@@ -97,6 +97,11 @@ export function useRestaurantTables(
     queryFn: () => listRestaurantTables(params),
     enabled: options.enabled ?? true,
     refetchInterval: options.refetchInterval,
+    // F10-SEC2-17: con la pantalla fuera de la vista (otra pestaña, el
+    // celular bloqueado) no se sondea; al volver, React Query lo pide solo.
+    // Es el valor por omisión: va escrito para que nadie lo prenda sin ver
+    // que cada celular del local suma peticiones a la misma IP que la caja.
+    refetchIntervalInBackground: false,
     placeholderData: (previous) => previous,
   });
 }
@@ -198,6 +203,8 @@ export function useRestaurantOrder(orderId: string, options: { refetchInterval?:
     queryKey: restaurantOrderKey(orderId),
     queryFn: () => getRestaurantOrder(orderId),
     refetchInterval: options.refetchInterval,
+    // F10-SEC2-17: igual que el salón, nada mientras la pantalla no se ve.
+    refetchIntervalInBackground: false,
   });
 }
 
