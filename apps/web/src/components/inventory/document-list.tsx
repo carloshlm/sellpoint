@@ -91,10 +91,10 @@ export function DocumentList({ type }: DocumentListProps) {
   // factura del proveedor) y el API la busca junto con el folio (Carlos,
   // 2026-12-20). Un conteo físico no lleva referencia: su buscador sigue
   // diciendo solo «folio».
-  const etiquetaBuscador =
-    type === "physical_count"
-      ? t("inventory.list.searchFolio")
-      : t("inventory.list.searchFolioOrReference");
+  const conReferencia = type !== "physical_count";
+  const etiquetaBuscador = conReferencia
+    ? t("inventory.list.searchFolioOrReference")
+    : t("inventory.list.searchFolio");
 
   // Debounce: buscar en cada tecla haría seis requests por un folio de seis
   // dígitos, y el usuario vería resultados parpadeando mientras escribe.
@@ -232,6 +232,9 @@ export function DocumentList({ type }: DocumentListProps) {
                 <th className="px-2 py-2 font-medium">{t("inventory.list.status")}</th>
                 <th className="px-2 py-2 font-medium">{t("inventory.warehouse.label")}</th>
                 <th className="px-2 py-2 font-medium">{t("inventory.list.reason")}</th>
+                {conReferencia && (
+                  <th className="px-2 py-2 font-medium">{t("inventory.list.reference")}</th>
+                )}
                 <th className="px-2 py-2 font-medium">{t("inventory.list.date")}</th>
                 <th className="px-2 py-2 font-medium">{t("inventory.list.lines")}</th>
                 <th className="px-2 py-2 font-medium">{t("inventory.list.who")}</th>
@@ -275,6 +278,12 @@ export function DocumentList({ type }: DocumentListProps) {
                   <td className="px-2 py-2">
                     {row.reasonCode === null ? "—" : t(`inventory.reason.${row.reasonCode}`)}
                   </td>
+                  {/* La referencia que busca el buscador (Carlos, 2026-12-20): en una
+                      entrada de compra, la factura del proveedor. Sin ella, a quien
+                      busca «003» le salen varias filas y no sabe cuál es cuál. */}
+                  {conReferencia && (
+                    <td className="max-w-56 break-words px-2 py-2">{row.reference ?? "—"}</td>
+                  )}
                   {/* La fecha del ESTADO (Carlos, 2026-09-02): apertura en borrador,
                       asiento en confirmado, cancelación en cancelado — la misma
                       que filtra Desde/Hasta. El title cuenta las dos. */}

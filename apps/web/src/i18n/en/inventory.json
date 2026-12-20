@@ -58,7 +58,8 @@
     "who": "Recorded by",
     "folio": "Number",
     "status": "Status",
-    "reason": "Reason"
+    "reason": "Reason",
+    "reference": "Reference"
   },
   "placeholder": "This screen ships with its module.",
   "filter": {

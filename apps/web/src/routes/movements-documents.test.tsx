@@ -1,6 +1,6 @@
 import { QueryClientProvider } from "@tanstack/react-query";
 import { createMemoryHistory, createRouter, RouterProvider } from "@tanstack/react-router";
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { I18nextProvider } from "react-i18next";
 import { buildAuthUser } from "@/test/auth-fixture";
@@ -127,6 +127,32 @@ describe("Listado de documentos (F3-DOC-08)", () => {
         expect(mockedList).toHaveBeenCalledWith(expect.objectContaining({ type }));
       });
     });
+  });
+
+  it("Entradas y Salidas muestran la referencia de cada documento; sin referencia, «—» (Carlos, 2026-12-20)", async () => {
+    mockedList.mockResolvedValue({
+      rows: [documento("ENT-000042"), { ...documento("ENT-000043"), reference: null }],
+      total: 2,
+      page: 1,
+      pageSize: 20,
+    });
+    await renderRuta("/movements/entries");
+
+    expect(await screen.findByRole("columnheader", { name: "Referencia" })).toBeInTheDocument();
+    const conReferencia = screen.getByText("ENT-000042").closest("tr") as HTMLElement;
+    expect(within(conReferencia).getByText("F-88213")).toBeInTheDocument();
+    const sinReferencia = screen.getByText("ENT-000043").closest("tr") as HTMLElement;
+    expect(within(sinReferencia).getByText("—")).toBeInTheDocument();
+
+    cleanup();
+    await renderRuta("/movements/exits");
+    expect(await screen.findByRole("columnheader", { name: "Referencia" })).toBeInTheDocument();
+  });
+
+  it("el conteo físico no lleva columna de referencia", async () => {
+    await renderRuta("/movements/counts");
+    await screen.findByText("ENT-000042");
+    expect(screen.queryByRole("columnheader", { name: "Referencia" })).not.toBeInTheDocument();
   });
 
   it("muestra el folio y sus datos", async () => {

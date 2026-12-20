@@ -58,7 +58,8 @@
     "who": "Registró",
     "folio": "Folio",
     "status": "Estado",
-    "reason": "Motivo"
+    "reason": "Motivo",
+    "reference": "Referencia"
   },
   "placeholder": "Esta pantalla llega con su módulo.",
   "filter": {
