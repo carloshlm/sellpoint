@@ -1,7 +1,7 @@
 # SellPoint — Lo terminado del plan de implementación
 
 > Las fases y los módulos ya cerrados de [IMPLEMENTACION.md](./IMPLEMENTACION.md), movidos aquí el
-> 2026-12-06 para que el plan quede con lo pendiente. Cada tarea conserva su código (F0-…, F9-…,
+> 2026-12-06 (F10-SEC2 y F10-TZADMIN, el 2026-12-20) para que el plan quede con lo pendiente. Cada tarea conserva su código (F0-…, F9-…,
 > F10-…) y su texto tal cual. Las pocas que siguen abiertas se quedaron allá, y aquí dejan una flecha.
 > El método, las convenciones y la Bitácora de Decisiones siguen en IMPLEMENTACION.md.
 
@@ -58,6 +58,8 @@
    - [Módulo F9-RESTO — Restaurante: mesas, cuentas abiertas y cuentas separadas (atomizado el 2026-11-27)](#módulo-f9-resto--restaurante-mesas-cuentas-abiertas-y-cuentas-separadas-atomizado-el-2026-11-27)
    - [Módulo F10-BIZTYPE — El tipo de negocio, en el asistente inicial y en Mi perfil (atomizado el 2026-11-27, hecho el 2026-11-28)](#módulo-f10-biztype--el-tipo-de-negocio-en-el-asistente-inicial-y-en-mi-perfil-atomizado-el-2026-11-27-hecho-el-2026-11-28)
    - [Módulo F10-VARIANT — Modelos con tallas y colores para tiendas de ropa (hecho el 2026-12-06, versión 1.9.0)](#módulo-f10-variant--modelos-con-tallas-y-colores-para-tiendas-de-ropa-hecho-el-2026-12-06-versión-190)
+   - [Módulo F10-SEC2 — Seguridad y rendimiento: las mejoras del análisis del 2026-12-04](#módulo-f10-sec2--seguridad-y-rendimiento-las-mejoras-del-análisis-del-2026-12-04)
+   - [Módulo F10-TZADMIN — el backoffice ve las fechas del cliente en la zona del cliente (anotado el 2026-12-18)](#módulo-f10-tzadmin--el-backoffice-ve-las-fechas-del-cliente-en-la-zona-del-cliente-anotado-el-2026-12-18)
    - [Orden de ejecución entre los cuatro módulos](#orden-de-ejecución-entre-los-cuatro-módulos)
    - [Orden de ejecución sugerido](#orden-de-ejecución-sugerido)
 
@@ -7423,6 +7425,78 @@ Cada tarea produce un apartado de `SITIO-WEB-CONTENIDO.md`. Nada de esto se prog
 - ~~la página del giro de ropa en el sitio y su video, cuando el módulo esté en producción~~ *(hecho el 2026-12-08: «Tienda de ropa» en `/es-mx/videos/`, con el corto de Diego y el recorrido)*.
 
 **En producción (2026-12-08):** versión 1.9.0 (b70b3615), a pedido de Carlos («sí, pásalo a producción»).
+
+### Módulo F10-SEC2 — Seguridad y rendimiento: las mejoras del análisis del 2026-12-04
+
+> **Hecho el 2026-12-20**, salvo la 07 y lo del Consultorio de la 30, que siguen en
+> [IMPLEMENTACION.md](./IMPLEMENTACION.md#módulo-f10-sec2--lo-que-queda-de-la-seguridad).
+
+> Carlos (2026-12-04): «hagas un gran análisis de mi proyecto en temas de mejoras de seguridad […] todos los puntos de mejora en seguridad y rendimiento del sistema. […] Cuando detectes las mejoras de seguridad anotalas en @IMPLEMENTACION».
+>
+> Son 27 tareas y ninguna está hecha. **Este repositorio es público:** aquí va el resultado que se busca; la evidencia, los pasos y las mediciones de cada una están en `privado/seguridad/2026-12-04/RESUMEN.md`, fuera de git. Cada tarea cierra actualizando su fila en `SEGURIDAD.md`, como en F10-SEC.
+
+**Primero (unas 16 a 22 h), en este orden:**
+
+- [x] **F10-SEC2-01** — **El API acepta en cada ruta solo el tamaño de datos que esa ruta necesita**, y exige sesión antes de leer un archivo grande. **Verificar:** un envío más grande de lo permitido responde 413 y las demás cajas siguen cobrando. **2–3 h**
+  - **Hecha el 2026-12-18:** cada petición a la API pesa como máximo 512 KB; solo `POST …/import` y el logotipo del ticket aceptan 7 MB, y la sesión se revisa ANTES de leer el cuerpo (`common/http/body-parsers.ts`). Lo que pasa del tope recibe un 413 en JSON (antes salía 500). En nginx, `/api/auth/` acepta 16 KB y todo `/api/` lleva un ritmo amplio por IP (10 r/s, ráfaga de 300), por encima del throttler de la app. Pruebas: `body-limits.e2e-spec.ts` e `infrastructure/scripts/api-body-limits.test.sh` en el CI.
+- [x] **F10-SEC2-02** — **Todo texto que escribe una persona tiene un largo máximo** (nombre, negocio, correo, atributos, notas) y los correos lo muestran tal cual. **Verificar:** un texto más largo responde 400; un nombre con símbolos raros sale igual en el correo. **2–3 h**
+  - **Hecha el 2026-12-18:** máximos en los esquemas del API y `maxLength` en los formularios (`components/form/text-limits.ts`): nombres 100, negocio y razón social 254 (iguales porque el onboarding copia una a la otra), correo 254, contraseña nueva 256, atributos de texto 2,000, notas 500. La clave del throttle por correo no crece con el texto, y un texto de usuario dentro de un correo ya no se interpreta como traducción (`i18n/safe-formatter.ts`). Pruebas: `text-limits.e2e-spec.ts` y unitarias.
+- [x] **F10-SEC2-03** — **Las importaciones de Excel y los logotipos tienen tope de contenido**, no solo de peso del archivo: renglones, columnas y megapíxeles. **Verificar:** un archivo fuera del tope se rechaza con un mensaje claro en menos de un segundo. **3 h**
+  - **Hecha el 2026-12-18:** una importación acepta 10,000 renglones, 100 columnas y 30 MB descomprimidos, revisados ANTES de que exceljs cargue el archivo (`common/spreadsheet/spreadsheet-limits.ts`); un zip ambiguo se rechaza como ilegible y las validaciones de datos no se cargan. El logotipo acepta PNG, JPEG o WebP de hasta 16 megapíxeles. Cada tope tiene su mensaje. 39 de 40 xlsx reales se leen igual que antes (el otro ya fallaba igual). Pendientes en F10-SEC2-28.
+- [x] **F10-SEC2-04** — **Una sola regla para todo descuento en caja:** el código y el tope del negocio valen para cualquier forma de bajar un precio. **Verificar:** pruebas de la venta como Cajero, por cada camino que reduce el total. **2–3 h**
+  - **Hecha el 2026-12-19:** el único descuento de una venta es el del ticket, con el código y el tope del negocio. `POST /pos/sales` ya no acepta descuento por renglón (la pantalla nunca lo mandó; con el esquema estricto es un 400). La cantidad de la venta y de la cotización lleva hasta cuatro decimales y un máximo (`pos.invalid_quantity`), y un servicio se vende y se cotiza en enteros, la regla que la pantalla ya aplicaba desde el 2026-08-24 (`pos.integer_only_service`, `pos/service-quantity.ts`). Lo que ya viene cotizado por un módulo (el restaurante admite decimales) se cobra solo en su cantidad exacta; un concepto, en enteros o en lo cotizado (`pos.concept_quantity_fraction`). Pruebas como Cajero en `test/e2e/pos-price-paths.e2e-spec.ts`. Queda como decisión documentada que el concepto de una cotización lleva precio libre (F4-CONCEPT-03) y lo crea quien tiene `pos:quote`.
+- [x] **F10-SEC2-05** — **Si Redis se detiene, se sigue vendiendo**. **Verificar:** con Redis apagado en local, una venta se cobra en menos de 2 s y el log avisa. **1–2 h**
+- [x] **F10-SEC2-06** — **Los sitios PHP, en su propia red, y Redis con contraseña**. **Verificar:** desde el contenedor de PHP no responden ni Redis ni Postgres. **2–3 h** Hecho el 2026-12-19 (e5e7bfbf): php-fpm solo en la red `sites` con nginx-edge y Redis con contraseña en producción y sandbox; en el servidor, desde php-fpm Redis, Postgres y el API no resuelven ni responden. Queda para proponer: pools de php-fpm con usuario y temporales propios.
+- ⏸️ **F10-SEC2-07** sigue abierta (pendiente por decisión de Carlos, 2026-12-20): está en [IMPLEMENTACION.md](./IMPLEMENTACION.md#módulo-f10-sec2--lo-que-queda-de-la-seguridad).
+- [x] **F10-SEC2-08** — **La web viaja comprimida** (`gzip` en nginx para el app y el sitio). Es la mejora de velocidad más barata de la lista. **Verificar:** `content-encoding: gzip` en el JavaScript principal. **0.5 h**
+  - **Hecha el 2026-12-18:** el sitio ya iba comprimido; faltaba el app. `web.Dockerfile` deja un `.gz` junto a cada archivo de texto del build y `docker/nginx.conf` lo entrega con `gzip_static` (con `gzip_http_version 1.0`, porque sin él no comprime lo que llega en HTTP/1.0). El JavaScript principal baja de 259 KB a 80 KB. Lo vigila `infrastructure/scripts/web-gzip.test.sh` en el CI.
+
+**Después:**
+
+- [x] **F10-SEC2-09** — **El alcance por sucursal se revisa en cada operación, también al abrir algo por su identificador:** ventas primero; después gastos, compras e inventario. El módulo de Restaurante ya lo hace y sirve de modelo. **Verificar:** un Encargado de Norte recibe 404 en lo de Centro. **5–7 h**
+- [x] **F10-SEC2-10** — **Lo que baja el total de una cuenta o de un turno deja rastro:** cantidades que disminuyen en una mesa, cancelaciones después del cierre y cambios de planes y precios. **Verificar:** cada caso escribe en la bitácora quién, cuándo, antes y después. **5 h**
+- [x] **F10-SEC2-11** — **Límites de intentos más justos** al entrar, al recuperar la contraseña y al teclear el código de autorización: frenan a quien prueba claves sin dejar fuera al dueño. **Verificar:** pruebas con peticiones simultáneas. **3–4 h** Hecho el 2026-12-19 (5d69ea57): por correo e IP con tope por correo, recuperar y reenviar con su propio límite, el login correcto devuelve solo su intento, el código de autorización y la purga cuentan en un solo paso de Redis, y nginx da 404 a /api/auth/ con mayúsculas.
+- [x] **F10-SEC2-12** — **Dependencias al día:** las cuatro del API con avisos altos, avisos de Dependabot encendidos y `pnpm audit` en el CI, sin frenar el despliegue. **Verificar:** `pnpm audit --prod` sin avisos altos en el API. **2 h** Hecho el 2026-12-19 (14852645): el API queda sin avisos altos ni críticos, `pnpm audit` informativo en el CI y avisos de Dependabot encendidos.
+- [x] **F10-SEC2-13** — **Un respaldo que no se puede cifrar no se sube:** falla y avisa. **Verificar:** prueba del script sin la herramienta de cifrado. **0.5 h**
+- [x] **F10-SEC2-14** — **Cobrar con mala señal:** si se pierde la respuesta, la caja lo explica en español, revisa si la venta ya quedó y no puede duplicarla. **Verificar:** cortar la red al cobrar, cerrar el panel y reintentar: una sola venta. **3 h**
+- [x] **F10-SEC2-15** — **Una señal intermitente no cierra la sesión del cajero**. **Verificar:** perder la respuesta de una renovación y seguir dentro. **2 h**
+- [x] **F10-SEC2-16** — **La base de datos corta sola lo que se queda colgado** (tiempos máximos de consulta, espera y transacción). **Verificar:** una consulta lenta a propósito se cancela. **0.5 h**
+- [x] **F10-SEC2-17** — **El salón del restaurante gasta menos:** el refresco automático de muchos celulares en el mismo wifi no frena a la caja ni llega a su límite. **Verificar:** 40 celulares simulados en local y la caja cobra normal. **3 h** Hecho el 2026-12-19 (cee6137c): límite propio de 1,000 lecturas por minuto para el salón, memoria de 2 s por negocio y refresco cada 15 s.
+- [x] **F10-SEC2-18** — **Los límites del plan (usuarios y sucursales) cuentan igual al crear, reactivar e importar**. **Verificar:** pruebas de los tres caminos. **2–3 h**
+- [x] **F10-SEC2-19** — **Un aviso de cobro que no salió se vuelve a intentar**. **Verificar:** simular un fallo del correo: sale al día siguiente. **1.5 h**
+- [x] **F10-SEC2-20** — **Despliegues sin cortar una venta a la mitad** y con tope de memoria en las migraciones. **Verificar:** cobrar durante un reinicio local. **1 h**
+- [x] **F10-SEC2-21** — **Limpieza diaria de lo que ya venció** (sesiones, enlaces de correo, visitas del sitio) y aviso al llegar al 80 % del disco. **Verificar:** el conteo baja; aviso de prueba recibido. **1.5 h**
+
+**Cuando haya tiempo:**
+
+- [x] **F10-SEC2-22** — Exportar e importar con cuidado: celdas que parecen fórmulas, y precios o costos negativos. **Verificar:** pruebas de ambos casos. **1 h**
+- [x] **F10-SEC2-23** — Cabos sueltos de sucursales y borradores: borrar la única sucursal de una persona y productos que no son del negocio. **Verificar:** pruebas de ambos casos. **1 h**
+- [x] **F10-SEC2-24** — Al cerrar sesión, la computadora no guarda ningún borrador. **Verificar:** entrar con otra cuenta y no verlo. **0.5 h**
+- [x] **F10-SEC2-25** — Menos datos de operación en el repositorio público, y dos archivos sueltos fuera de la raíz. **Verificar:** revisión de los `.md` y de los scripts. **2 h** Hecho el 2026-12-19 (15b30375): TLS 1.2 solo con ECDHE + AES-GCM/ChaCha20; huella ed25519 del servidor fijada en `infrastructure/ssh/host-key.sha256` y verificada por `pin-host-key.sh` en los tres workflows de despliegue; imágenes base de api y web fijadas por digest con Dependabot docker; la IP del servidor y los correos personales fuera del repo; fuera los dos archivos sueltos. HSTS sin `includeSubDomains` a propósito. Quedan por tag las imágenes del compose (nginx, Postgres, Redis): fijarlas pide leer el digest que corre en producción (va con la 27). S3-13 pasó a la 07.
+- [x] **F10-SEC2-26** — Velocidad cuando un negocio crezca: índices de búsqueda, un Excel a la vez y menos recargas al volver a la app. **Verificar:** medir con 50 mil ventas sembradas en local. **3 h** Hecho el 2026-12-19 (506ad1d8 y el semáforo en 164f488f): medido con 50 mil ventas, lo más lento ~15 ms; sin índices trigram, porque con RLS forzada ILIKE no es LEAKPROOF y Postgres no los usa (tampoco los de F2-DB-04). `refetchOnWindowFocus: false` salvo turno, arqueo, salón y cuenta de mesa. Una hoja de cálculo a la vez por proceso, con fila de 5 s y 503 + `Retry-After`.
+- [x] **F10-SEC2-27** — Segunda revisión de lo que quedó fuera: Consultorio y Recepción, entradas y traspasos simultáneos, y el servidor por dentro *(pide acceso de Carlos)*. **Verificar:** informe nuevo en `privado/seguridad/`. **4 h** *(Hecha 2026-12-19: informe en `privado/seguridad/2026-12-19/`; sus arreglos van en tareas nuevas.)*
+- [x] **F10-SEC2-29** — Arreglos de la segunda revisión, parte 1: datos personales fuera de Sentry y del log del API, choques de la base en 409 en vez de 500, candados en compras, recepciones, documentos y conteos, estudios de la orden médica en enteros, alcance por sucursal al editar un lote, asignación de lote que no reparte dos veces, fechas de turnos que no existen y topes del formulario de clientes. *(Hecha 2026-12-20; detalle en `privado/seguridad/2026-12-19/RESUMEN.md`.)*
+- ⏸️ **F10-SEC2-30** sigue abierta por lo del Consultorio: está en [IMPLEMENTACION.md](./IMPLEMENTACION.md#módulo-f10-sec2--lo-que-queda-de-la-seguridad). Lo que ya está hecho:
+  - [x] Infraestructura (2026-12-20): contenedores con `no-new-privileges`, `cap_drop` y tope de procesos; sitios PHP con usuario y directorio temporal propios; nginx, Postgres, Redis y certbot fijados por digest con Dependabot. Lo vigila `infrastructure/scripts/compose-hardening.test.sh`.
+  - [x] Tareas manuales de Carlos (2026-12-20): llave de Resend propia del sandbox (solo envío, limitada a `sellpointy.com`), la cuenta `linuxuser` bloqueada y vencida y fuera de `sudo`, `lxd` y `adm`, y borrados los 7 respaldos viejos del `.env`.
+- [x] **F10-SEC2-28** — Cabos sueltos de los topes de tamaño (01, 02 y 03): que el borde de nginx trate igual las rutas de acceso escritas con otras mayúsculas; revisar si el tope general del API puede bajar de 512 KB; que la puerta de las rutas de archivo también rechace un token de una sesión ya cerrada; que un formulario urlencoded grande o una codificación desconocida respondan 413/415 y no 500; un tope por celda en las importaciones; y decidir si los conteos y documentos de inventario aceptan más de 10,000 renglones (la plantilla de conteo de un catálogo mayor sale más larga de lo que la importación acepta). Ninguno de estos casos afecta hoy a un negocio real; el detalle está en `privado/seguridad/2026-12-04/`. **Verificar:** cada caso con su prueba. Hecho el 2026-12-19 (164f488f): la puerta de archivos rechaza la sesión cerrada antes de leer; urlencoded grande 413, compresión o charset desconocidos 415, cuerpo ilegible 400; 32,767 caracteres por celda; conteos hasta 25,000 renglones; orden médica con cuatro decimales; el tope general se queda en 512 KB. El caso de mayúsculas ya lo cubría la 11. Abierto para Carlos: un catálogo de más de 25,000 productos exporta una plantilla de conteo que la importación rechaza, y el conteo no se puede partir porque importa en modo reemplazo.
+
+**Ya estaba planeado y sigue siendo importante:** la verificación en dos pasos para dueños y backoffice (F10-MFA) y los respaldos automáticos del servidor (F6-DR-01).
+
+### Módulo F10-TZADMIN — el backoffice ve las fechas del cliente en la zona del cliente (anotado el 2026-12-18)
+
+> Hoy las pantallas formatean los instantes con `formatBusinessDate` y la zona de la SESIÓN
+> (`useAuthStore → user.tenant.timezone`). En el expediente del backoffice (`/admin/tenants/:id`)
+> la sesión es la del negocio del administrador, así que el reporte de turnos, el de ventas y el de
+> renglones de un cliente en otra zona salen con la hora del backoffice. `AdminTenantScope`
+> (`apps/web/src/lib/admin/scope.tsx`) ya lleva la moneda del negocio mirado, pero no su zona.
+> Carlos: «yo pienso que los reportes si deberían ir con la zona del negocio y no verla con la zona
+> del backoffice».
+
+- [x] **F10-TZADMIN-01** — La zona del negocio mirado en el alcance del backoffice
+  - **Salida:** `AdminTenantScope` gana `timezone` (como `currency`) y un `useScopedTimezone()` que devuelve la del negocio mirado, o la propia fuera del backoffice. Lo usan las pantallas que el expediente muestra (reportes, dashboard) en lugar de leer la sesión.
+  - **Verificar:** una prueba por pantalla del expediente con el administrador en una zona y el cliente en otra; el día que muestra coincide con el filtro Desde/Hasta que corta el API para ese negocio.
+  - **Hecha el 2026-12-18:** Ventas, Ventas por producto y por servicio, y Cierres de turno (con su detalle) muestran la hora del cliente; Impuestos, Artículos y el aviso del panel también toman `useScopedTimezone()`, aunque en el backoffice no calculan «hoy». Pruebas en `routes/admin-tenants.test.tsx` con el administrador en CDMX y el cliente en Toronto.
 
 ### Orden de ejecución entre los cuatro módulos
 
