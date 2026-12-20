@@ -99,7 +99,7 @@ jobs:
           echo "build=${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
 
       - name: build y push api (runtime)
-        uses: docker/build-push-action@v6
+        uses: docker/build-push-action@v7
         with:
           context: .
           file: infrastructure/docker/api.Dockerfile
@@ -117,7 +117,7 @@ jobs:
           cache-to: type=gha,mode=max,scope=api-runtime
 
       - name: build y push migrate
-        uses: docker/build-push-action@v6
+        uses: docker/build-push-action@v7
         with:
           context: .
           file: infrastructure/docker/api.Dockerfile
@@ -135,7 +135,7 @@ jobs:
           cache-to: type=gha,mode=max,scope=api-migrate
 
       - name: build y push web
-        uses: docker/build-push-action@v6
+        uses: docker/build-push-action@v7
         with:
           context: .
           file: infrastructure/docker/web.Dockerfile
