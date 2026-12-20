@@ -584,6 +584,10 @@ export class PurchasesService {
     scope?: UserScope,
   ): Promise<PurchaseDetail> {
     return this.prisma.withTenantContext(user.tenantId, async (tx) => {
+      // F10-SEC2-27 (r3-7) — la compra bloqueada ANTES de buscar su entrada:
+      // una entrada que se esté pidiendo en este momento termina primero, y
+      // aquí ya se ve (y se anula con la compra).
+      await this.bloquear(tx, user.tenantId, id);
       const compra = await this.buscar(tx, user.tenantId, id, scope);
       const entrada = await this.entradaViva(tx, user.tenantId, id);
       if (entrada !== null && entrada.status === "confirmed") {
@@ -663,6 +667,10 @@ export class PurchasesService {
     id: string,
   ): Promise<{ id: string; folio: string; status: string }> {
     return this.prisma.withTenantContext(user.tenantId, async (tx) => {
+      // F10-SEC2-27 (r3-7) — el mismo candado que anular: si alguien la está
+      // anulando, se espera y después se lee `canceled` (409); si la anulación
+      // llega después, ya encuentra esta entrada y la anula con la compra.
+      await this.bloquear(tx, user.tenantId, id);
       // F10-SEC2-09 — la compra (y su alcance) ANTES que la entrada ya pedida:
       // la de otra sucursal no devuelve ni el folio de su entrada.
       const compra = await this.buscar(tx, user.tenantId, id, scope);
@@ -858,6 +866,17 @@ export class PurchasesService {
   ): Promise<PurchaseDetail> {
     return this.prisma.withTenantContext(user.tenantId, async (tx) => {
       const ids = [...new Set(receiptIds)];
+      // F10-SEC2-27 (r3-1) — las recepciones se BLOQUEAN antes de leer nada:
+      // dos «Registrar compra de lo recibido» a la vez (o el reintento después
+      // de un timeout) se forman aquí, y la segunda ya ve la compra de la
+      // primera y responde el 409 de siempre. En orden de id, para que dos
+      // compras con recepciones en común no las tomen al revés. Anular la
+      // recepción toma el mismo candado.
+      await tx.$queryRaw`
+        SELECT id FROM purchase_receipts
+         WHERE tenant_id = ${user.tenantId}::uuid AND id = ANY(${ids}::uuid[])
+         ORDER BY id
+           FOR UPDATE`;
       const orden = await tx.purchaseOrder.findFirst({
         where: { id: orderId, tenantId: user.tenantId },
         include: {
@@ -950,10 +969,21 @@ export class PurchasesService {
         select: { id: true },
       });
       await this.lines.recomponer(tx, user.tenantId, creada.id, { lineas: partidas });
-      await tx.purchaseReceipt.updateMany({
-        where: { id: { in: ids }, tenantId: user.tenantId },
+      // La misma condición que se revisó arriba viaja DENTRO del UPDATE: si
+      // alguna recepción ya quedó en otra compra viva, no se pisa y todo se
+      // deshace con el 409. Con el candado de arriba no debería pasar; esto es
+      // la red de atrás.
+      const marcadas = await tx.purchaseReceipt.updateMany({
+        where: {
+          id: { in: ids },
+          tenantId: user.tenantId,
+          OR: [{ purchaseId: null }, { purchase: { status: "canceled" } }],
+        },
         data: { purchaseId: creada.id },
       });
+      if (marcadas.count !== ids.length) {
+        throw new ConflictException({ message: "purchases.receipt_invoiced" });
+      }
       await this.auditService.record(tx, {
         tenantId: user.tenantId,
         userId: user.userId,
@@ -981,6 +1011,17 @@ export class PurchasesService {
     }
     assertRecordInScope(scope, compra.warehouseId, "purchases.not_found");
     return compra;
+  }
+
+  /**
+   * F10-SEC2-27 (r3-7) — bloquea la fila de la compra hasta el commit. Sin
+   * resultado ni 404 propio: quien llama la busca después con `buscar`, que
+   * revisa el alcance y responde el 404. El orden de candados que sigue es
+   * compra → recepciones → su entrada, nunca al revés.
+   */
+  private async bloquear(tx: Prisma.TransactionClient, tenantId: string, id: string) {
+    await tx.$queryRaw`
+      SELECT id FROM purchases WHERE id = ${id}::uuid AND tenant_id = ${tenantId}::uuid FOR UPDATE`;
   }
 
   /** La compra, si sigue siendo un borrador. 409 en cuanto se selló. */

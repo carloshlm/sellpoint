@@ -5,6 +5,7 @@ import { lotExpiryToday } from "@sellpoint/shared";
 import request from "supertest";
 import type { App } from "supertest/types";
 import { AppModule } from "../../src/app.module";
+import type { Prisma } from "../../src/generated/prisma/client";
 import { PrismaService } from "../../src/infrastructure/prisma/prisma.service";
 import { EntitlementsService } from "../../src/modules/billing/entitlements.service";
 import { MAILER } from "../../src/modules/mail/mailer.port";
@@ -956,6 +957,53 @@ describe("Compras (F9-PURCH)", () => {
         .post(`/purchases/${yaRecibida.id}/cancel`, { reason: "tarde" })
         .expect(409);
     });
+
+    /**
+     * F10-SEC2-27 (r3-7) — la entrada se pide y, en el mismo instante, otra
+     * persona anula la compra. Se sostiene el folio de las entradas para que
+     * la petición de la entrada quede a medias, y la anulación llega mientras.
+     */
+    it("anular la compra mientras se pide su entrada no deja viva una entrada de una compra anulada (F10-SEC2-27)", async () => {
+      const compra = await compraLista(120, "excluded");
+      // La serie de folios de entradas tiene que existir para poder sostenerla.
+      await api(negocio.token)
+        .post("/inventory/documents", { type: "entry", warehouseId: almacenId })
+        .expect(201);
+
+      const candado = await sostenerCandado(
+        prisma,
+        negocio.tenantId,
+        (tx) =>
+          tx.$queryRaw`SELECT key FROM tenant_sequences WHERE tenant_id = ${negocio.tenantId}::uuid AND key = 'entry' FOR UPDATE`,
+      );
+      const pedida = enCurso(api(negocio.token).post(`/purchases/${compra.id}/entry-draft`));
+      await esperarEnFila(prisma, candado.pid, 1);
+      const anulacion = enCurso(
+        api(negocio.token).post(`/purchases/${compra.id}/cancel`, { reason: "se canceló" }),
+      );
+      // Sin el candado de la compra, la anulación no espera a nadie y termina
+      // antes de soltar: la prueba no se queda colgada esperándola.
+      await esperarEnFila(prisma, candado.pid, 2, anulacion);
+      await candado.soltar();
+      const [entrada, anulada] = await Promise.all([pedida, anulacion]);
+
+      expect(entrada.status).toBe(201);
+      expect(anulada.status).toBe(200);
+      const entradaId = (entrada.body as { id: string }).id;
+      const enLaBase = await prisma.withTenantContext(negocio.tenantId, async (tx) => ({
+        compra: (await tx.purchase.findUniqueOrThrow({ where: { id: compra.id } })).status,
+        entrada: (await tx.inventoryDocument.findUniqueOrThrow({ where: { id: entradaId } }))
+          .status,
+        vivas: await tx.inventoryDocument.count({
+          where: { sourceRef: compra.id, status: { not: "canceled" } },
+        }),
+      }));
+      expect(enLaBase).toEqual({ compra: "canceled", entrada: "canceled", vivas: 0 });
+      const confirmar = await api(negocio.token)
+        .post(`/inventory/documents/${entradaId}/confirm`)
+        .expect(409);
+      expect(confirmar.body).toMatchObject({ code: "inventory.document_not_draft" });
+    });
   });
 
   describe("el resumen del rango (F9-PURCH-13)", () => {
@@ -1318,3 +1366,84 @@ describe("Compras (F9-PURCH)", () => {
     });
   });
 });
+
+/** La petición, ya en camino: supertest no la manda hasta que alguien la espera. */
+function enCurso(peticion: request.Test): Promise<request.Response> {
+  return peticion.then((respuesta) => respuesta);
+}
+
+/**
+ * F10-SEC2-27 — toma un candado en una transacción aparte y lo sostiene hasta
+ * `soltar()`. `tomar` corre la consulta que bloquea; el `pid` de esa conexión
+ * es el que `esperarEnFila` usa para saber quién está formado detrás.
+ */
+async function sostenerCandado(
+  prisma: PrismaService,
+  tenantId: string,
+  tomar: (tx: Prisma.TransactionClient) => Promise<unknown>,
+): Promise<{ pid: number; soltar: () => Promise<void> }> {
+  let soltar: () => void = () => undefined;
+  const sostenido = new Promise<void>((resolve) => {
+    soltar = resolve;
+  });
+  let avisar: (pid: number) => void = () => undefined;
+  let fallar: (error: unknown) => void = () => undefined;
+  const tomado = new Promise<number>((resolve, reject) => {
+    avisar = resolve;
+    fallar = reject;
+  });
+  const transaccion = prisma.withTenantContext(tenantId, async (tx) => {
+    await tomar(tx);
+    const [fila] = await tx.$queryRaw<{ pid: number }[]>`SELECT pg_backend_pid() AS pid`;
+    avisar(Number(fila?.pid));
+    await sostenido;
+  });
+  transaccion.catch(fallar);
+  const pid = await tomado;
+  return {
+    pid,
+    soltar: async () => {
+      soltar();
+      await transaccion;
+    },
+  };
+}
+
+/**
+ * Espera a que `cuantos` procesos estén formados detrás del candado de `pid`,
+ * directa o indirectamente (el segundo que pide la misma fila espera al
+ * primero). Si `oTermine` termina antes, deja de esperar: es la petición que
+ * no encontró a quién esperar.
+ */
+async function esperarEnFila(
+  prisma: PrismaService,
+  pid: number,
+  cuantos: number,
+  oTermine?: Promise<unknown>,
+): Promise<void> {
+  let terminada = false;
+  oTermine?.then(
+    () => {
+      terminada = true;
+    },
+    () => {
+      terminada = true;
+    },
+  );
+  for (let intento = 0; intento < 100; intento++) {
+    if (terminada) return;
+    const [fila] = await prisma.$queryRaw<{ n: number }[]>`
+      WITH RECURSIVE fila (pid) AS (
+        SELECT a.pid FROM pg_stat_activity a
+         WHERE a.datname = current_database() AND ${pid}::int = ANY (pg_blocking_pids(a.pid))
+        UNION
+        SELECT a.pid FROM pg_stat_activity a
+          JOIN fila f ON f.pid = ANY (pg_blocking_pids(a.pid))
+         WHERE a.datname = current_database()
+      )
+      SELECT count(*)::int AS n FROM fila`;
+    if ((fila?.n ?? 0) >= cuantos) return;
+    await new Promise((resolve) => setTimeout(resolve, 25));
+  }
+  throw new Error(`No se formaron ${cuantos} peticiones detrás del candado`);
+}

@@ -5,6 +5,7 @@ import request from "supertest";
 import type { App } from "supertest/types";
 import { AppModule } from "../../src/app.module";
 import { parseSpreadsheet } from "../../src/common/spreadsheet/spreadsheet";
+import type { Prisma } from "../../src/generated/prisma/client";
 import { PrismaService } from "../../src/infrastructure/prisma/prisma.service";
 import { TokenService } from "../../src/modules/auth/services/token.service";
 import { MAILER } from "../../src/modules/mail/mailer.port";
@@ -912,6 +913,52 @@ describe("Inventario físico (F3-COUNT)", () => {
 
       await crear(token, warehouseId, "entry").expect(201);
     });
+
+    /**
+     * F10-SEC2-27 (r3-5) — dos «Nuevo conteo» en el mismo instante. Se
+     * sostiene el folio de los conteos para que las dos altas lleguen juntas
+     * hasta él después de revisar si ya hay uno abierto.
+     */
+    it("dos altas simultáneas en el mismo almacén abren UN conteo: la otra responde 409", async () => {
+      const { token, tenantId, warehouseId } = await escenario();
+      // La serie de folios de conteos tiene que existir para poder sostenerla.
+      const previo = await crear(token, warehouseId).expect(201);
+      await request(app.getHttpServer())
+        .post(`/inventory/documents/${(previo.body as { id: string }).id}/cancel`)
+        .set("Authorization", bearer(token))
+        .send({ reason: "para tener la serie" })
+        .expect(200);
+
+      const candado = await sostenerCandado(
+        prisma,
+        tenantId,
+        (tx) =>
+          tx.$queryRaw`SELECT key FROM tenant_sequences WHERE tenant_id = ${tenantId}::uuid AND key = 'physical_count' FOR UPDATE`,
+      );
+      const intentos = [crear(token, warehouseId), crear(token, warehouseId)].map(enCurso);
+      await esperarEnFila(prisma, candado.pid, 2);
+      await candado.soltar();
+      const respuestas = await Promise.all(intentos);
+
+      expect(respuestas.map((r) => r.status).sort()).toEqual([201, 409]);
+      const abierto = respuestas.find((r) => r.status === 201)?.body as {
+        id: string;
+        folio: string;
+      };
+      const rechazo = respuestas.find((r) => r.status === 409)?.body as {
+        code: string;
+        message: string;
+      };
+      expect(rechazo).toMatchObject({ code: "inventory.count_already_open" });
+      expect(rechazo.message).toContain(abierto.folio);
+      const borradores = await prisma.withTenantContext(tenantId, (tx) =>
+        tx.inventoryDocument.findMany({
+          where: { warehouseId, type: "physical_count", status: "draft" },
+          select: { id: true },
+        }),
+      );
+      expect(borradores).toEqual([{ id: abierto.id }]);
+    });
   });
 
   describe("F3-COUNT-03 — aprobar mueve el stock", () => {
@@ -1722,3 +1769,84 @@ describe("Inventario físico (F3-COUNT)", () => {
     });
   });
 });
+
+/** La petición, ya en camino: supertest no la manda hasta que alguien la espera. */
+function enCurso(peticion: request.Test): Promise<request.Response> {
+  return peticion.then((respuesta) => respuesta);
+}
+
+/**
+ * F10-SEC2-27 — toma un candado en una transacción aparte y lo sostiene hasta
+ * `soltar()`. `tomar` corre la consulta que bloquea; el `pid` de esa conexión
+ * es el que `esperarEnFila` usa para saber quién está formado detrás.
+ */
+async function sostenerCandado(
+  prisma: PrismaService,
+  tenantId: string,
+  tomar: (tx: Prisma.TransactionClient) => Promise<unknown>,
+): Promise<{ pid: number; soltar: () => Promise<void> }> {
+  let soltar: () => void = () => undefined;
+  const sostenido = new Promise<void>((resolve) => {
+    soltar = resolve;
+  });
+  let avisar: (pid: number) => void = () => undefined;
+  let fallar: (error: unknown) => void = () => undefined;
+  const tomado = new Promise<number>((resolve, reject) => {
+    avisar = resolve;
+    fallar = reject;
+  });
+  const transaccion = prisma.withTenantContext(tenantId, async (tx) => {
+    await tomar(tx);
+    const [fila] = await tx.$queryRaw<{ pid: number }[]>`SELECT pg_backend_pid() AS pid`;
+    avisar(Number(fila?.pid));
+    await sostenido;
+  });
+  transaccion.catch(fallar);
+  const pid = await tomado;
+  return {
+    pid,
+    soltar: async () => {
+      soltar();
+      await transaccion;
+    },
+  };
+}
+
+/**
+ * Espera a que `cuantos` procesos estén formados detrás del candado de `pid`,
+ * directa o indirectamente (el segundo que pide la misma fila espera al
+ * primero). Si `oTermine` termina antes, deja de esperar: es la petición que
+ * no encontró a quién esperar.
+ */
+async function esperarEnFila(
+  prisma: PrismaService,
+  pid: number,
+  cuantos: number,
+  oTermine?: Promise<unknown>,
+): Promise<void> {
+  let terminada = false;
+  oTermine?.then(
+    () => {
+      terminada = true;
+    },
+    () => {
+      terminada = true;
+    },
+  );
+  for (let intento = 0; intento < 100; intento++) {
+    if (terminada) return;
+    const [fila] = await prisma.$queryRaw<{ n: number }[]>`
+      WITH RECURSIVE fila (pid) AS (
+        SELECT a.pid FROM pg_stat_activity a
+         WHERE a.datname = current_database() AND ${pid}::int = ANY (pg_blocking_pids(a.pid))
+        UNION
+        SELECT a.pid FROM pg_stat_activity a
+          JOIN fila f ON f.pid = ANY (pg_blocking_pids(a.pid))
+         WHERE a.datname = current_database()
+      )
+      SELECT count(*)::int AS n FROM fila`;
+    if ((fila?.n ?? 0) >= cuantos) return;
+    await new Promise((resolve) => setTimeout(resolve, 25));
+  }
+  throw new Error(`No se formaron ${cuantos} peticiones detrás del candado`);
+}

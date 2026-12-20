@@ -91,6 +91,19 @@ const DETALLE = {
 type FilaDetallada = Prisma.PurchaseReceiptGetPayload<{ include: typeof DETALLE }>;
 const RECIBIBLES = ["open", "partially_received"] as const;
 
+/**
+ * F10-SEC2-27 (r3-2) — la cabecera de la recepción, TOMADA con `FOR UPDATE`.
+ * Toda mutación de una recepción empieza aquí y lee el estado DESPUÉS: dos
+ * confirmaciones (o dos anulaciones) de la misma recepción se forman, y la
+ * segunda ya ve el estado que dejó la primera. «Registrar compra de lo
+ * recibido» toma el mismo candado. El orden queda recepción → líneas de la
+ * orden → orden, el mismo de `close` (líneas → orden): no abre un ciclo.
+ */
+async function bloquearRecepcion(tx: Prisma.TransactionClient, tenantId: string, id: string) {
+  await tx.$queryRaw`
+    SELECT id FROM purchase_receipts WHERE id = ${id}::uuid AND tenant_id = ${tenantId}::uuid FOR UPDATE`;
+}
+
 /** Las líneas de la orden, TOMADAS con `FOR UPDATE`: nadie más recibe hasta el commit. */
 async function lineasBloqueadas(tx: Prisma.TransactionClient, orderId: string) {
   await tx.$queryRaw`SELECT id FROM purchase_order_lines WHERE purchase_order_id = ${orderId}::uuid FOR UPDATE`;
@@ -432,10 +445,15 @@ export class PurchaseReceiptsService {
         });
       }
       const estado = await this.orders.rederivarEstado(tx, user.tenantId, orderId);
-      await tx.purchaseReceipt.update({
-        where: { id: receiptId },
+      // El sello lleva el estado esperado DENTRO del UPDATE: la red de atrás
+      // del candado de `assertDraft`. Si ya no es borrador, todo se deshace.
+      const selladas = await tx.purchaseReceipt.updateMany({
+        where: { id: receiptId, tenantId: user.tenantId, status: "draft" },
         data: { status: "confirmed", confirmedAt: new Date(), confirmedBy: user.userId },
       });
+      if (selladas.count !== 1) {
+        throw new ConflictException({ message: "purchase_orders.receipt_not_draft" });
+      }
       await this.auditService.record(tx, {
         tenantId: user.tenantId,
         userId: user.userId,
@@ -469,6 +487,10 @@ export class PurchaseReceiptsService {
     scope?: UserScope,
   ): Promise<PurchaseReceiptDetail> {
     return this.prisma.withTenantContext(user.tenantId, async (tx) => {
+      // F10-SEC2-27 (r3-2) — el estado se lee con la recepción ya tomada: la
+      // segunda anulación ve `canceled`, y la que llega mientras se registra
+      // su compra ve la compra.
+      await bloquearRecepcion(tx, user.tenantId, receiptId);
       const recepcion = await this.buscar(tx, user.tenantId, orderId, receiptId, scope);
       if (recepcion.status === "canceled") {
         throw new ConflictException({ message: "purchase_orders.receipt_already_canceled" });
@@ -491,8 +513,10 @@ export class PurchaseReceiptsService {
           await this.orders.rederivarEstado(tx, user.tenantId, orderId);
         }
       }
-      await tx.purchaseReceipt.update({
-        where: { id: receiptId },
+      // El estado que se leyó viaja DENTRO del UPDATE: la red de atrás del
+      // candado de arriba.
+      const anuladas = await tx.purchaseReceipt.updateMany({
+        where: { id: receiptId, tenantId: user.tenantId, status: recepcion.status },
         data: {
           status: "canceled",
           canceledAt: new Date(),
@@ -500,6 +524,9 @@ export class PurchaseReceiptsService {
           cancelReason: input.reason,
         },
       });
+      if (anuladas.count !== 1) {
+        throw new ConflictException({ message: "purchase_orders.receipt_already_canceled" });
+      }
       await this.auditService.record(tx, {
         tenantId: user.tenantId,
         userId: user.userId,
@@ -542,6 +569,13 @@ export class PurchaseReceiptsService {
     return recepcion;
   }
 
+  /**
+   * La recepción, si sigue siendo borrador; 409 si no. La usan solo caminos
+   * que escriben (cabecera, líneas y confirmar), así que BLOQUEA la fila antes
+   * de leer el estado (F10-SEC2-27): las líneas que se guardan mientras otro
+   * confirma esperan y después rebotan, en vez de quedar en el papel con otra
+   * cantidad que la que se sumó a la orden.
+   */
   private async assertDraft(
     tx: Prisma.TransactionClient,
     tenantId: string,
@@ -549,6 +583,7 @@ export class PurchaseReceiptsService {
     receiptId: string,
     scope?: UserScope,
   ) {
+    await bloquearRecepcion(tx, tenantId, receiptId);
     const recepcion = await this.buscar(tx, tenantId, orderId, receiptId, scope);
     if (recepcion.status !== "draft") {
       throw new ConflictException({ message: "purchase_orders.receipt_not_draft" });

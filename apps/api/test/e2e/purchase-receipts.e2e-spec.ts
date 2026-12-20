@@ -5,6 +5,7 @@ import { lotExpiryToday } from "@sellpoint/shared";
 import request from "supertest";
 import type { App } from "supertest/types";
 import { AppModule } from "../../src/app.module";
+import type { Prisma } from "../../src/generated/prisma/client";
 import { PrismaService } from "../../src/infrastructure/prisma/prisma.service";
 import { MAILER } from "../../src/modules/mail/mailer.port";
 import { NoopMailer } from "../../src/modules/mail/noop.mailer";
@@ -545,4 +546,224 @@ describe("Recepciones de una orden de compra (F9-PO-07/08)", () => {
       expect(await estadoDe(orden)).toMatchObject({ status: "partially_received" });
     });
   });
+
+  /**
+   * F10-SEC2-27 (r3-1 y r3-2) — la MISMA recepción en dos peticiones a la vez.
+   *
+   * Cada prueba sostiene, en una transacción aparte, un candado que las dos
+   * peticiones tienen que pasar (las líneas de la orden o el folio de la
+   * compra), espera a que estén formadas detrás y lo suelta: así la carrera
+   * ocurre siempre y no de vez en cuando.
+   */
+  describe("la misma recepción dos veces a la vez (F10-SEC2-27)", () => {
+    const lineasDeLaOrden = (orden: Orden) => (tx: Prisma.TransactionClient) =>
+      tx.$queryRaw`SELECT id FROM purchase_order_lines WHERE purchase_order_id = ${orden.id}::uuid FOR UPDATE`;
+    /** El candado de la serie de folios de compras; la crea si el negocio aún no tiene compras. */
+    const serieDeCompras = async () => {
+      await api(negocio.token)
+        .post("/purchases", { supplierId: proveedorId, purchaseDate: "2026-09-10" })
+        .expect(201);
+      return (tx: Prisma.TransactionClient) =>
+        tx.$queryRaw`SELECT key FROM tenant_sequences WHERE tenant_id = ${negocio.tenantId}::uuid AND key = 'purchase' FOR UPDATE`;
+    };
+    const anular = (orden: Orden, recepcion: Pick<Recepcion, "id">) =>
+      api(negocio.token).post(`/purchase-orders/${orden.id}/receipts/${recepcion.id}/cancel`, {
+        reason: "doble clic",
+      });
+    const facturar = (orden: Orden, recepcion: Pick<Recepcion, "id">) =>
+      api(negocio.token).post(`/purchase-orders/${orden.id}/purchases`, {
+        receiptIds: [recepcion.id],
+      });
+    const recepcionEnLaBase = (receiptId: string) =>
+      prisma.withTenantContext(negocio.tenantId, (tx) =>
+        tx.purchaseReceipt.findUniqueOrThrow({
+          where: { id: receiptId },
+          select: { status: true, purchaseId: true },
+        }),
+      );
+
+    it("confirmar dos veces la recepción de 40 sobre 100 suma 40, no 80: la segunda responde 409", async () => {
+      const orden = await ordenEmitida(100);
+      const recepcion = await recibir(orden, 40, { lotCode: "CARR-01", expiresAt: "2039-01-01" });
+
+      const candado = await sostenerCandado(prisma, negocio.tenantId, lineasDeLaOrden(orden));
+      const intentos = [confirmar(orden, recepcion), confirmar(orden, recepcion)].map(enCurso);
+      await esperarEnFila(prisma, candado.pid, 2);
+      await candado.soltar();
+      const respuestas = await Promise.all(intentos);
+
+      expect(respuestas.map((r) => r.status).sort()).toEqual([200, 409]);
+      expect(respuestas.find((r) => r.status === 409)?.body).toMatchObject({
+        code: "purchase_orders.receipt_not_draft",
+      });
+      expect(await estadoDe(orden)).toMatchObject({
+        status: "partially_received",
+        lines: [expect.objectContaining({ quantityReceived: "40", pending: "60" })],
+      });
+      expect(await recepcionEnLaBase(recepcion.id)).toMatchObject({ status: "confirmed" });
+    });
+
+    it("anular dos veces la recepción de 40 resta 40, no 80: la segunda responde 409", async () => {
+      const orden = await ordenEmitida(100);
+      await confirmar(
+        orden,
+        await recibir(orden, 60, { lotCode: "CARR-02", expiresAt: "2039-01-01" }),
+      ).expect(200);
+      const recepcion = await recibir(orden, 40, { lotCode: "CARR-03", expiresAt: "2039-01-01" });
+      await confirmar(orden, recepcion).expect(200);
+      expect(await estadoDe(orden)).toMatchObject({ status: "received" });
+
+      const candado = await sostenerCandado(prisma, negocio.tenantId, lineasDeLaOrden(orden));
+      const intentos = [anular(orden, recepcion), anular(orden, recepcion)].map(enCurso);
+      await esperarEnFila(prisma, candado.pid, 2);
+      await candado.soltar();
+      const respuestas = await Promise.all(intentos);
+
+      expect(respuestas.map((r) => r.status).sort()).toEqual([200, 409]);
+      expect(respuestas.find((r) => r.status === 409)?.body).toMatchObject({
+        code: "purchase_orders.receipt_already_canceled",
+      });
+      expect(await estadoDe(orden)).toMatchObject({
+        status: "partially_received",
+        lines: [expect.objectContaining({ quantityReceived: "60", pending: "40" })],
+      });
+      expect(await recepcionEnLaBase(recepcion.id)).toMatchObject({ status: "canceled" });
+    });
+
+    it("registrar compra de lo recibido dos veces a la vez crea UNA compra: la segunda responde 409", async () => {
+      const orden = await ordenEmitida(100);
+      const recepcion = await recibir(orden, 100, { lotCode: "CARR-04", expiresAt: "2039-01-01" });
+      await confirmar(orden, recepcion).expect(200);
+
+      const candado = await sostenerCandado(prisma, negocio.tenantId, await serieDeCompras());
+      const intentos = [facturar(orden, recepcion), facturar(orden, recepcion)].map(enCurso);
+      await esperarEnFila(prisma, candado.pid, 2);
+      await candado.soltar();
+      const respuestas = await Promise.all(intentos);
+
+      expect(respuestas.map((r) => r.status).sort()).toEqual([201, 409]);
+      expect(respuestas.find((r) => r.status === 409)?.body).toMatchObject({
+        code: "purchases.receipt_invoiced",
+      });
+      const ganadora = respuestas.find((r) => r.status === 201)?.body as { id: string };
+      const compras = await prisma.withTenantContext(negocio.tenantId, (tx) =>
+        tx.purchase.findMany({ where: { purchaseOrderId: orden.id }, select: { id: true } }),
+      );
+      expect(compras).toEqual([{ id: ganadora.id }]);
+      expect(await recepcionEnLaBase(recepcion.id)).toEqual({
+        status: "confirmed",
+        purchaseId: ganadora.id,
+      });
+    });
+
+    it("anular una recepción mientras se registra su compra: la compra gana y la anulación responde 409", async () => {
+      const orden = await ordenEmitida(100);
+      const recepcion = await recibir(orden, 100, { lotCode: "CARR-05", expiresAt: "2039-01-01" });
+      await confirmar(orden, recepcion).expect(200);
+
+      const candado = await sostenerCandado(prisma, negocio.tenantId, await serieDeCompras());
+      const compra = enCurso(facturar(orden, recepcion));
+      await esperarEnFila(prisma, candado.pid, 1);
+      const anulacion = enCurso(anular(orden, recepcion));
+      // Sin el candado de la recepción, la anulación no espera a nadie y
+      // termina antes de soltar: la prueba no se queda colgada esperándola.
+      await esperarEnFila(prisma, candado.pid, 2, anulacion);
+      await candado.soltar();
+      const [creada, anulada] = await Promise.all([compra, anulacion]);
+
+      expect(creada.status).toBe(201);
+      expect(anulada.status).toBe(409);
+      expect(anulada.body).toMatchObject({ code: "purchase_orders.receipt_invoiced" });
+      expect(await recepcionEnLaBase(recepcion.id)).toEqual({
+        status: "confirmed",
+        purchaseId: (creada.body as { id: string }).id,
+      });
+      // Lo recibido sigue contando y ya está facturado: la anulación no restó nada.
+      expect(await estadoDe(orden)).toMatchObject({
+        status: "invoiced",
+        lines: [expect.objectContaining({ quantityReceived: "100" })],
+      });
+    });
+  });
 });
+
+/** La petición, ya en camino: supertest no la manda hasta que alguien la espera. */
+function enCurso(peticion: request.Test): Promise<request.Response> {
+  return peticion.then((respuesta) => respuesta);
+}
+
+/**
+ * F10-SEC2-27 — toma un candado en una transacción aparte y lo sostiene hasta
+ * `soltar()`. `tomar` corre la consulta que bloquea; el `pid` de esa conexión
+ * es el que `esperarEnFila` usa para saber quién está formado detrás.
+ */
+async function sostenerCandado(
+  prisma: PrismaService,
+  tenantId: string,
+  tomar: (tx: Prisma.TransactionClient) => Promise<unknown>,
+): Promise<{ pid: number; soltar: () => Promise<void> }> {
+  let soltar: () => void = () => undefined;
+  const sostenido = new Promise<void>((resolve) => {
+    soltar = resolve;
+  });
+  let avisar: (pid: number) => void = () => undefined;
+  let fallar: (error: unknown) => void = () => undefined;
+  const tomado = new Promise<number>((resolve, reject) => {
+    avisar = resolve;
+    fallar = reject;
+  });
+  const transaccion = prisma.withTenantContext(tenantId, async (tx) => {
+    await tomar(tx);
+    const [fila] = await tx.$queryRaw<{ pid: number }[]>`SELECT pg_backend_pid() AS pid`;
+    avisar(Number(fila?.pid));
+    await sostenido;
+  });
+  transaccion.catch(fallar);
+  const pid = await tomado;
+  return {
+    pid,
+    soltar: async () => {
+      soltar();
+      await transaccion;
+    },
+  };
+}
+
+/**
+ * Espera a que `cuantos` procesos estén formados detrás del candado de `pid`,
+ * directa o indirectamente (el segundo que pide la misma fila espera al
+ * primero). Si `oTermine` termina antes, deja de esperar: es la petición que
+ * no encontró a quién esperar.
+ */
+async function esperarEnFila(
+  prisma: PrismaService,
+  pid: number,
+  cuantos: number,
+  oTermine?: Promise<unknown>,
+): Promise<void> {
+  let terminada = false;
+  oTermine?.then(
+    () => {
+      terminada = true;
+    },
+    () => {
+      terminada = true;
+    },
+  );
+  for (let intento = 0; intento < 100; intento++) {
+    if (terminada) return;
+    const [fila] = await prisma.$queryRaw<{ n: number }[]>`
+      WITH RECURSIVE fila (pid) AS (
+        SELECT a.pid FROM pg_stat_activity a
+         WHERE a.datname = current_database() AND ${pid}::int = ANY (pg_blocking_pids(a.pid))
+        UNION
+        SELECT a.pid FROM pg_stat_activity a
+          JOIN fila f ON f.pid = ANY (pg_blocking_pids(a.pid))
+         WHERE a.datname = current_database()
+      )
+      SELECT count(*)::int AS n FROM fila`;
+    if ((fila?.n ?? 0) >= cuantos) return;
+    await new Promise((resolve) => setTimeout(resolve, 25));
+  }
+  throw new Error(`No se formaron ${cuantos} peticiones detrás del candado`);
+}

@@ -91,7 +91,15 @@ export class DocumentsService {
       //
       // Entradas y salidas sí conviven: dos personas descargando camiones
       // distintos no se estorban (Carlos, 2026-08-30).
+      //
+      // F10-SEC2-27 (r3-5): revisar y después crear deja una ventana, y dos
+      // «Nuevo conteo» a la vez (o un doble toque) abrían dos. Un candado de
+      // asesoría por negocio y almacén las forma: la segunda revisa cuando la
+      // primera ya hizo commit, ve su borrador y responde el 409. Dura lo que
+      // la transacción y no lo toma nada más; no hace falta migración.
       if (input.type === "physical_count") {
+        const clave = `inventory-count:${user.tenantId}:${input.warehouseId}`;
+        await tx.$queryRaw`SELECT 1 AS ok FROM pg_advisory_xact_lock(hashtextextended(${clave}, 0))`;
         const abierto = await tx.inventoryDocument.findFirst({
           where: {
             tenantId: user.tenantId,
@@ -999,8 +1007,20 @@ export class DocumentsService {
 
   /**
    * Guarda para todo lo que solo se puede hacer sobre un borrador (agregar
-   * líneas, importar un Excel, editar la cabecera). Devuelve el documento para
-   * que el llamador no lo relea.
+   * líneas, importar un Excel, editar la cabecera, anular, confirmar).
+   * Devuelve el documento para que el llamador no lo relea.
+   *
+   * ── Bloquea la fila hasta el commit (F10-SEC2-27, r3-3) ─────────────────
+   *
+   * Solo la usan caminos que ESCRIBEN, y todos la llaman primero. Sin el
+   * candado, un renglón o la cabecera guardados mientras otro confirma
+   * pasaban (el trigger de los renglones lee el estado sin bloquear y veía
+   * `draft`) y quedaban en el documento confirmado sin asentarse. Con él, el
+   * confirm espera a la edición en curso, y la edición que llega durante un
+   * confirm espera y después responde «no es borrador». Orden de candados:
+   * el documento es lo PRIMERO que toma el confirm, y después vienen el
+   * traspaso y los saldos como siempre; quien anula una compra toma la compra
+   * antes que su entrada. Nadie toma el documento después de un saldo.
    */
   async assertDraft(
     tx: Prisma.TransactionClient,
@@ -1014,6 +1034,12 @@ export class DocumentsService {
     // que sin este filtro un usuario de otro tenant podía anular el documento
     // ajeno. Aunque estuviera puesta, apoyarse en UNA sola barrera para el
     // aislamiento es exactamente lo que no queremos.
+    await tx.$queryRaw`
+      SELECT id FROM inventory_documents
+       WHERE id = ${documentId}::uuid AND tenant_id = ${tenantId}::uuid
+         FOR UPDATE`;
+    // Leído DESPUÉS del candado: en READ COMMITTED cada consulta ve lo último
+    // confirmado, así que aquí ya se ve lo que dejó quien lo tenía.
     const document = await tx.inventoryDocument.findFirst({
       where: { id: documentId, tenantId },
     });

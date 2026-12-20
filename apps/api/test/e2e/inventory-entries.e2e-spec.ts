@@ -6,6 +6,7 @@ import ExcelJS from "exceljs";
 import request from "supertest";
 import type { App } from "supertest/types";
 import { AppModule } from "../../src/app.module";
+import type { Prisma } from "../../src/generated/prisma/client";
 import { PrismaService } from "../../src/infrastructure/prisma/prisma.service";
 import { MAILER } from "../../src/modules/mail/mailer.port";
 import { NoopMailer } from "../../src/modules/mail/noop.mailer";
@@ -504,6 +505,55 @@ describe("Confirmar una entrada (F3-ENTRY-01)", () => {
   });
 
   /**
+   * F10-SEC2-27 (r3-3) — el confirm bloquea la fila del documento desde el
+   * principio. Se sostiene el saldo del producto para que el confirm quede a
+   * medias (ya leyó sus renglones), y un renglón nuevo llega mientras: tiene
+   * que esperar y rebotar, no quedar en el papel sin asentarse.
+   */
+  describe("confirmar bloquea el documento (F10-SEC2-27)", () => {
+    it("un renglón que llega durante el confirm espera y responde 409: renglones y movimientos coinciden", async () => {
+      const otro = await request(app.getHttpServer())
+        .post("/products")
+        .set(auth())
+        .send({ sku: `ENT-${randomUUID()}`, price: 10, name: "Galletas" })
+        .expect(201);
+      const otroId = (otro.body as { id: string }).id;
+      // El saldo del producto en el almacén ya existe: es la fila que se sostiene.
+      const inicial = await borrador({ reasonCode: "adjustment", reasonNote: "Saldo inicial" });
+      await agregar(inicial, { productId, quantity: 1 }).expect(201);
+      const antes = saldoDe(await confirmar(inicial).expect(201), productId);
+      const id = await borrador({ reasonCode: "adjustment", reasonNote: "Captura en curso" });
+      await agregar(id, { productId, quantity: 10 }).expect(201);
+
+      const candado = await sostenerCandado(
+        prisma,
+        tenantId,
+        (tx) =>
+          tx.$queryRaw`SELECT product_id FROM stock_by_warehouse WHERE tenant_id = ${tenantId}::uuid AND warehouse_id = ${warehouseId}::uuid AND product_id = ${productId}::uuid FOR UPDATE`,
+      );
+      const confirmacion = enCurso(confirmar(id));
+      await esperarEnFila(prisma, candado.pid, 1);
+      const renglon = enCurso(agregar(id, { productId: otroId, quantity: 35 }));
+      // Sin el candado del documento, el renglón no espera a nadie y termina
+      // antes de soltar: la prueba no se queda colgada esperándolo.
+      await esperarEnFila(prisma, candado.pid, 2, renglon);
+      await candado.soltar();
+      const [confirmado, agregado] = await Promise.all([confirmacion, renglon]);
+
+      expect(confirmado.status).toBe(201);
+      expect(saldoDe(confirmado, productId)).toBe(antes + 10);
+      expect(agregado.status).toBe(409);
+      expect(agregado.body).toMatchObject({ code: "inventory.document_not_draft" });
+      const enLaBase = await prisma.withTenantContext(tenantId, async (tx) => ({
+        renglones: await tx.inventoryDocumentLine.count({ where: { documentId: id } }),
+        movimientos: await tx.stockMovement.count({ where: { documentId: id } }),
+        delOtro: await tx.stockMovement.count({ where: { documentId: id, productId: otroId } }),
+      }));
+      expect(enLaBase).toEqual({ renglones: 1, movimientos: 1, delOtro: 0 });
+    });
+  });
+
+  /**
    * Los lotes por HTTP quedan pendientes de **F3-LOTS-01**: `tracks_lots`
    * existe en la base desde F3-DB-06 pero **ningún endpoint lo setea**
    * todavía, así que un producto creado por API nunca controla lotes y estos
@@ -967,3 +1017,84 @@ describe("Confirmar una entrada (F3-ENTRY-01)", () => {
     });
   });
 });
+
+/** La petición, ya en camino: supertest no la manda hasta que alguien la espera. */
+function enCurso(peticion: request.Test): Promise<request.Response> {
+  return peticion.then((respuesta) => respuesta);
+}
+
+/**
+ * F10-SEC2-27 — toma un candado en una transacción aparte y lo sostiene hasta
+ * `soltar()`. `tomar` corre la consulta que bloquea; el `pid` de esa conexión
+ * es el que `esperarEnFila` usa para saber quién está formado detrás.
+ */
+async function sostenerCandado(
+  prisma: PrismaService,
+  tenantId: string,
+  tomar: (tx: Prisma.TransactionClient) => Promise<unknown>,
+): Promise<{ pid: number; soltar: () => Promise<void> }> {
+  let soltar: () => void = () => undefined;
+  const sostenido = new Promise<void>((resolve) => {
+    soltar = resolve;
+  });
+  let avisar: (pid: number) => void = () => undefined;
+  let fallar: (error: unknown) => void = () => undefined;
+  const tomado = new Promise<number>((resolve, reject) => {
+    avisar = resolve;
+    fallar = reject;
+  });
+  const transaccion = prisma.withTenantContext(tenantId, async (tx) => {
+    await tomar(tx);
+    const [fila] = await tx.$queryRaw<{ pid: number }[]>`SELECT pg_backend_pid() AS pid`;
+    avisar(Number(fila?.pid));
+    await sostenido;
+  });
+  transaccion.catch(fallar);
+  const pid = await tomado;
+  return {
+    pid,
+    soltar: async () => {
+      soltar();
+      await transaccion;
+    },
+  };
+}
+
+/**
+ * Espera a que `cuantos` procesos estén formados detrás del candado de `pid`,
+ * directa o indirectamente (el segundo que pide la misma fila espera al
+ * primero). Si `oTermine` termina antes, deja de esperar: es la petición que
+ * no encontró a quién esperar.
+ */
+async function esperarEnFila(
+  prisma: PrismaService,
+  pid: number,
+  cuantos: number,
+  oTermine?: Promise<unknown>,
+): Promise<void> {
+  let terminada = false;
+  oTermine?.then(
+    () => {
+      terminada = true;
+    },
+    () => {
+      terminada = true;
+    },
+  );
+  for (let intento = 0; intento < 100; intento++) {
+    if (terminada) return;
+    const [fila] = await prisma.$queryRaw<{ n: number }[]>`
+      WITH RECURSIVE fila (pid) AS (
+        SELECT a.pid FROM pg_stat_activity a
+         WHERE a.datname = current_database() AND ${pid}::int = ANY (pg_blocking_pids(a.pid))
+        UNION
+        SELECT a.pid FROM pg_stat_activity a
+          JOIN fila f ON f.pid = ANY (pg_blocking_pids(a.pid))
+         WHERE a.datname = current_database()
+      )
+      SELECT count(*)::int AS n FROM fila`;
+    if ((fila?.n ?? 0) >= cuantos) return;
+    await new Promise((resolve) => setTimeout(resolve, 25));
+  }
+  throw new Error(`No se formaron ${cuantos} peticiones detrás del candado`);
+}

@@ -169,6 +169,59 @@ describe("DocumentsService — ciclo de vida (F3-DOC-03)", () => {
     });
   });
 
+  /**
+   * F10-SEC2-27 (r3-3) — `assertDraft` es la primera línea de todo lo que
+   * escribe en un borrador, el confirm incluido, y bloquea la fila hasta el
+   * commit. Aquí una transacción hace lo que el confirm: revisa el borrador,
+   * se queda a medias (en el confirm real, asentando) y sella.
+   */
+  describe("assertDraft bloquea la fila del documento (F10-SEC2-27)", () => {
+    it("la cabecera que se edita durante un confirm espera y responde 409, sin quedar escrita", async () => {
+      const draft = await service.createDraft(user, { type: "entry", warehouseId });
+      await prisma.withTenantContext(user.tenantId, (tx) =>
+        tx.inventoryDocument.update({ where: { id: draft.id }, data: { reasonCode: "invoice" } }),
+      );
+
+      let soltar: () => void = () => undefined;
+      const sostenido = new Promise<void>((resolve) => {
+        soltar = resolve;
+      });
+      let avisar: (pid: number) => void = () => undefined;
+      const tomado = new Promise<number>((resolve) => {
+        avisar = resolve;
+      });
+      const confirmacion = prisma.withTenantContext(user.tenantId, async (tx) => {
+        await service.assertDraft(tx, user.tenantId, draft.id);
+        const [fila] = await tx.$queryRaw<{ pid: number }[]>`SELECT pg_backend_pid() AS pid`;
+        avisar(Number(fila?.pid));
+        await sostenido;
+        return service.markConfirmed(tx, user.tenantId, draft.id, user.userId);
+      });
+      const pid = await tomado;
+      const edicion = service
+        .updateHeader(user, draft.id, { reasonNote: "editada durante el confirm" })
+        .then(
+          (documento) => ({ ok: true as const, documento }),
+          (error: unknown) => ({ ok: false as const, error }),
+        );
+      // Sin el candado, la edición no espera a nadie y termina antes de soltar.
+      await esperarEnFila(prisma, pid, 1, edicion);
+      soltar();
+
+      expect((await confirmacion).status).toBe("confirmed");
+      const resultado = await edicion;
+      expect(resultado.ok).toBe(false);
+      expect(resultado.ok === false && resultado.error).toMatchObject({
+        status: 409,
+        response: { message: "inventory.document_not_draft" },
+      });
+      const final = await prisma.withTenantContext(user.tenantId, (tx) =>
+        tx.inventoryDocument.findUniqueOrThrow({ where: { id: draft.id } }),
+      );
+      expect(final).toMatchObject({ status: "confirmed", reasonNote: null });
+    });
+  });
+
   describe("cancel", () => {
     it("anular un borrador lo deja anulado CON su folio: la serie no pierde números", async () => {
       const draft = await service.createDraft(user, { type: "exit", warehouseId });
@@ -563,3 +616,41 @@ describe("DocumentsService — ciclo de vida (F3-DOC-03)", () => {
     });
   });
 });
+
+/**
+ * Espera a que `cuantos` procesos estén formados detrás del candado de `pid`,
+ * directa o indirectamente. Si `oTermine` termina antes, deja de esperar: es
+ * la operación que no encontró a quién esperar.
+ */
+async function esperarEnFila(
+  prisma: PrismaService,
+  pid: number,
+  cuantos: number,
+  oTermine?: Promise<unknown>,
+): Promise<void> {
+  let terminada = false;
+  oTermine?.then(
+    () => {
+      terminada = true;
+    },
+    () => {
+      terminada = true;
+    },
+  );
+  for (let intento = 0; intento < 100; intento++) {
+    if (terminada) return;
+    const [fila] = await prisma.$queryRaw<{ n: number }[]>`
+      WITH RECURSIVE fila (pid) AS (
+        SELECT a.pid FROM pg_stat_activity a
+         WHERE a.datname = current_database() AND ${pid}::int = ANY (pg_blocking_pids(a.pid))
+        UNION
+        SELECT a.pid FROM pg_stat_activity a
+          JOIN fila f ON f.pid = ANY (pg_blocking_pids(a.pid))
+         WHERE a.datname = current_database()
+      )
+      SELECT count(*)::int AS n FROM fila`;
+    if ((fila?.n ?? 0) >= cuantos) return;
+    await new Promise((resolve) => setTimeout(resolve, 25));
+  }
+  throw new Error(`No se formaron ${cuantos} operaciones detrás del candado`);
+}
