@@ -87,6 +87,15 @@ export function DocumentList({ type }: DocumentListProps) {
     setPagina(1);
   }, [type, folio, status, warehouseId, rango.from, rango.to]);
 
+  // Entradas y salidas guardan una referencia (en una entrada de compra, la
+  // factura del proveedor) y el API la busca junto con el folio (Carlos,
+  // 2026-12-20). Un conteo físico no lleva referencia: su buscador sigue
+  // diciendo solo «folio».
+  const etiquetaBuscador =
+    type === "physical_count"
+      ? t("inventory.list.searchFolio")
+      : t("inventory.list.searchFolioOrReference");
+
   // Debounce: buscar en cada tecla haría seis requests por un folio de seis
   // dígitos, y el usuario vería resultados parpadeando mientras escribe.
   useEffect(() => {
@@ -159,14 +168,14 @@ export function DocumentList({ type }: DocumentListProps) {
 
       <div className="flex flex-wrap items-end gap-3">
         <label className="flex flex-col gap-1 text-sm">
-          <span className="text-muted-foreground">{t("inventory.list.searchFolio")}</span>
+          <span className="text-muted-foreground">{etiquetaBuscador}</span>
           <input
             id="document-list-folio"
             name="folio"
             type="search"
             value={folioInput}
             onChange={(event) => setFolioInput(event.target.value)}
-            placeholder={t("inventory.list.searchFolio")}
+            placeholder={etiquetaBuscador}
             className="rounded-md border border-input bg-background px-3 py-2 text-sm"
           />
         </label>

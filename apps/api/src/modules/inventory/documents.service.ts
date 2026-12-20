@@ -364,8 +364,19 @@ export class DocumentsService {
       status: { in: statuses },
       ...(query.warehouseId !== undefined && { warehouseId: query.warehouseId }),
       ...(query.createdBy !== undefined && { createdBy: query.createdBy }),
+      // «Folio o referencia» (Carlos, 2026-12-20): la entrada que nace de una
+      // compra guarda en `reference` la factura del proveedor, y quien tiene el
+      // papel en la mano busca por ese número. Va dentro de un `AND` porque el
+      // rango de fechas de abajo ya ocupa la clave `OR`.
       ...(query.folio !== undefined && {
-        folio: { contains: query.folio, mode: "insensitive" as const },
+        AND: [
+          {
+            OR: [
+              { folio: { contains: query.folio, mode: "insensitive" as const } },
+              { reference: { contains: query.folio, mode: "insensitive" as const } },
+            ],
+          },
+        ],
       }),
       // La fecha que filtra es la que la pantalla muestra: la del ESTADO del
       // documento (Carlos, 2026-09-02) — apertura en borrador, asiento en

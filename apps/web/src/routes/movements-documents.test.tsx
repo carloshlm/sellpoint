@@ -218,6 +218,27 @@ describe("Listado de documentos (F3-DOC-08)", () => {
     );
   });
 
+  it("en el conteo físico el buscador sigue diciendo solo «folio»: no lleva referencia", async () => {
+    await renderRuta("/movements/counts");
+    expect(await screen.findByLabelText("Buscar por folio…")).toBeInTheDocument();
+    expect(screen.queryByLabelText("Buscar por folio o referencia…")).not.toBeInTheDocument();
+  });
+
+  it("el buscador dice que también busca por referencia, y la factura viaja en `folio` (Carlos, 2026-12-20)", async () => {
+    const user = userEvent.setup();
+    await renderRuta("/movements/entries");
+    await screen.findByText("ENT-000042");
+
+    await user.type(screen.getByLabelText("Buscar por folio o referencia…"), "A9012954694");
+
+    await waitFor(
+      () => {
+        expect(mockedList).toHaveBeenCalledWith(expect.objectContaining({ folio: "A9012954694" }));
+      },
+      { timeout: 2000 },
+    );
+  });
+
   /**
    * Los anulados no se muestran por defecto: crear un borrador es barato y va
    * a haber anulados vacíos que no tienen por qué ensuciar la vista de todos

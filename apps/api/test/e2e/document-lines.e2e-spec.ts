@@ -705,6 +705,44 @@ describe("Líneas del borrador (F3-DOC-04)", () => {
       expect((porPrefijoMinuscula.body as { rows: unknown[] }).rows.length).toBeGreaterThan(0);
     });
 
+    it("el buscador también encuentra la entrada por su referencia, como la factura del proveedor (Carlos, 2026-12-20)", async () => {
+      const conFactura = await nuevoBorrador("entry");
+      await request(app.getHttpServer())
+        .patch(`/inventory/documents/${conFactura}`)
+        .set(auth())
+        .send({ reference: "A9012954694" })
+        .expect(200);
+      // Una referencia más larga que cualquier folio: antes el filtro rebotaba con 400.
+      const larga = await nuevoBorrador("entry");
+      await request(app.getHttpServer())
+        .patch(`/inventory/documents/${larga}`)
+        .set(auth())
+        .send({ reference: "CFDI-2026-000123-ABCDEFGHIJKLMN" })
+        .expect(200);
+      const ids = (body: unknown) => (body as { rows: { id: string }[] }).rows.map((r) => r.id);
+
+      const exacta = await listar("type=entry&folio=A9012954694").expect(200);
+      expect(ids(exacta.body)).toEqual([conFactura]);
+      // Un pedazo, en minúsculas, también la encuentra.
+      const pedazo = await listar("type=entry&folio=a901295").expect(200);
+      expect(ids(pedazo.body)).toEqual([conFactura]);
+      const porLarga = await listar(
+        `type=entry&folio=${encodeURIComponent("CFDI-2026-000123-ABCDEFGHIJKLMN")}`,
+      ).expect(200);
+      expect(ids(porLarga.body)).toEqual([larga]);
+      // Junto con el rango de fechas (que también es un OR por estado), las dos
+      // condiciones se cumplen a la vez.
+      const hoy = new Date().toISOString().slice(0, 10);
+      const conRango = await listar(
+        `type=entry&folio=A9012954694&from=2020-01-01&to=${hoy}`,
+      ).expect(200);
+      expect(ids(conRango.body)).toEqual([conFactura]);
+      const fueraDeRango = await listar(
+        "type=entry&folio=A9012954694&from=2020-01-01&to=2020-01-02",
+      ).expect(200);
+      expect(ids(fueraDeRango.body)).toEqual([]);
+    });
+
     it("por defecto NO trae los anulados; con el filtro sí", async () => {
       const id = await nuevoBorrador("entry");
       await request(app.getHttpServer())

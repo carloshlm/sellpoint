@@ -129,7 +129,8 @@ export const listDocumentsQuerySchema = z.object({
   status: z.enum(["draft", "confirmed", "canceled"]).optional(),
   warehouseId: idField().optional(),
   createdBy: idField().optional(),
-  folio: z.string().trim().min(1).max(20).optional(),
+  /** El folio del documento o su referencia (la referencia llega a 120 caracteres). */
+  folio: z.string().trim().min(1).max(120).optional(),
   from: z.iso.date().optional(),
   to: z.iso.date().optional(),
   page: z.coerce.number().int().positive().default(1),

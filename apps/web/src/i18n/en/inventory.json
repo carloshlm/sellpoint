@@ -48,6 +48,7 @@
   },
   "list": {
     "searchFolio": "Search by number…",
+    "searchFolioOrReference": "Search by number or reference…",
     "create": "Create",
     "createFailed": "The document could not be created. Try again.",
     "empty": "There are no movements of this type yet.",

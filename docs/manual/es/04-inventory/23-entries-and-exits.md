@@ -15,9 +15,12 @@ Funcionan igual.
 ![El listado de salidas](screen:exits-list)
 
 Cada documento tiene un folio propio: `ENT-000001` para las entradas y
-`SAL-000001` para las salidas. El listado se puede filtrar por folio, por
-**Sucursal** y por fechas, y los botones **Activos**, **Borradores**,
-**Confirmados** y **Cancelados** filtran por estado.
+`SAL-000001` para las salidas. El listado se puede filtrar por folio o
+referencia, por **Sucursal** y por fechas, y los botones **Activos**,
+**Borradores**, **Confirmados** y **Cancelados** filtran por estado. En el
+buscador puedes escribir el folio o la **Referencia** del documento, completa o
+solo un pedazo: una entrada que viene de una compra guarda ahí el número de
+factura del proveedor, así que la encuentras con ese número.
 
 ## Cómo se registra
 

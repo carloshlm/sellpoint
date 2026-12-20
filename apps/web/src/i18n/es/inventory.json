@@ -48,6 +48,7 @@
   },
   "list": {
     "searchFolio": "Buscar por folio…",
+    "searchFolioOrReference": "Buscar por folio o referencia…",
     "create": "Crear",
     "createFailed": "No se pudo crear el documento. Intenta de nuevo.",
     "empty": "Todavía no hay movimientos de este tipo.",
