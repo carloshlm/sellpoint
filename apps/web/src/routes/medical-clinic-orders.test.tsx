@@ -197,6 +197,29 @@ describe("orden de laboratorio (F9-CLINIC-WEB-17)", () => {
     );
   });
 
+  /**
+   * F10-SEC2 lote 6 (r1-2): el API ya rechaza una fracción de estudio. La
+   * pantalla nunca la dejó escribir: el estudio va por 1, sin campo de
+   * cantidad, y el payload no lleva cantidad (el API pone 1).
+   */
+  it("un estudio va por 1 entero: no hay campo para escribir una fracción", async () => {
+    await renderRuta("/medical-clinic/records/r1/orders/lab_order");
+    const user = userEvent.setup();
+    await user.type(await screen.findByLabelText("Buscar estudio de laboratorio"), "b");
+    await user.click(await screen.findByRole("button", { name: /Biometría hemática/ }));
+    const lineas = screen.getByTestId("order-lines");
+    const fila = within(lineas).getAllByRole("row")[1] as HTMLElement;
+    expect(within(fila).queryByRole("spinbutton")).toBeNull();
+    expect(within(fila).getByText("1")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Emitir orden" }));
+    await waitFor(() =>
+      expect(mocked.createOrder).toHaveBeenCalledWith("r1", {
+        kind: "lab_order",
+        lines: [{ labStudyId: "s1" }],
+      }),
+    );
+  });
+
   it("no lista el catálogo sin buscar: se escribe y aparecen los aciertos", async () => {
     await renderRuta("/medical-clinic/records/r1/orders/lab_order");
     await screen.findByRole("heading", { level: 1, name: "Orden de laboratorio" });

@@ -269,7 +269,7 @@ describe("Lotes y ubicaciones (F3-LOTS-02)", () => {
    * resuelve el alcance real.
    */
   describe("alcance por almacén", () => {
-    async function conAlcanceSoloEnNorte() {
+    async function conAlcanceSoloEnNorte(permissions: string[] = ["inventory:read"]) {
       const base = await escenario();
       const tokenService = app.get(TokenService);
 
@@ -284,7 +284,7 @@ describe("Lotes y ubicaciones (F3-LOTS-02)", () => {
       const scopedToken = tokenService.signAccessToken({
         sub: userId,
         tenantId: base.tenantId,
-        permissions: ["inventory:read"],
+        permissions,
         locale: "es",
       });
 
@@ -338,6 +338,68 @@ describe("Lotes y ubicaciones (F3-LOTS-02)", () => {
       // solo se ven 2. Y st10, que vive entero en Central, queda en cero.
       expect(body.find((l) => l.lotCode === "st30")?.totalQuantity).toBe("2");
       expect(body.find((l) => l.lotCode === "st10")?.totalQuantity).toBe("0");
+    });
+
+    /**
+     * F10-SEC2 lote 6 (r3-6) — editar un lote por su id también respeta el
+     * alcance, con el patrón de F10-SEC2-09: lo de otra sucursal responde lo
+     * mismo que lo que no existe. Un lote puede vivir en varias sucursales,
+     * así que basta con una cubeta en el alcance; y uno sin saldo en ninguna
+     * parte no es de nadie todavía, así que se puede corregir.
+     */
+    describe("editar un lote (F10-SEC2 lote 6)", () => {
+      const editar = (token: string, productId: string, lotId: string, body: object) =>
+        request(app.getHttpServer())
+          .patch(`/products/${productId}/lots/${lotId}`)
+          .set("Authorization", bearer(token))
+          .send(body);
+      const loteDe = (tenantId: string, productId: string, lotCode: string) =>
+        prisma.withTenantContext(tenantId, (tx) =>
+          tx.productLot.findFirstOrThrow({
+            where: { productId, lotCode },
+            select: { id: true, lotCode: true, expiresAt: true },
+          }),
+        );
+      const conMovimientos = () => conAlcanceSoloEnNorte(["inventory:read", "inventory:movement"]);
+
+      it("un lote con saldo solo en una sucursal fuera del alcance: 404 y no cambia", async () => {
+        const { scopedToken, tenantId, productId } = await conMovimientos();
+        const antes = await loteDe(tenantId, productId, "st10");
+
+        const res = await editar(scopedToken, productId, antes.id, {
+          expiresAt: "2020-01-01",
+        }).expect(404);
+
+        expect(res.body).toMatchObject({ code: "inventory.lot_not_found" });
+        expect(await loteDe(tenantId, productId, "st10")).toEqual(antes);
+      });
+
+      it("un lote con una cubeta en su sucursal se edita, aunque también viva en otra", async () => {
+        const { scopedToken, tenantId, productId } = await conMovimientos();
+        const lote = await loteDe(tenantId, productId, "st30");
+
+        await editar(scopedToken, productId, lote.id, { expiresAt: "2038-01-01" }).expect(200);
+
+        expect(
+          (await loteDe(tenantId, productId, "st30")).expiresAt?.toISOString().slice(0, 10),
+        ).toBe("2038-01-01");
+      });
+
+      it("un lote sin saldo en ninguna parte se puede corregir", async () => {
+        const { scopedToken, tenantId, productId } = await conMovimientos();
+        const lote = await loteDe(tenantId, productId, "sinFecha");
+
+        await editar(scopedToken, productId, lote.id, { lotCode: "SF-1" }).expect(200);
+
+        expect((await loteDe(tenantId, productId, "SF-1")).id).toBe(lote.id);
+      });
+
+      it("quien ve todas las sucursales edita el lote de cualquiera", async () => {
+        const { token, tenantId, productId } = await escenario();
+        const lote = await loteDe(tenantId, productId, "st10");
+
+        await editar(token, productId, lote.id, { expiresAt: "2038-02-01" }).expect(200);
+      });
     });
   });
 

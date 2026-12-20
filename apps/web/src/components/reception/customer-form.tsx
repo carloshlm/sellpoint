@@ -12,6 +12,7 @@ import { useTranslation } from "react-i18next";
 import { BirthDateField } from "@/components/form/birth-date-field";
 import { PhonePartsField } from "@/components/form/phone-parts-field";
 import { TextField } from "@/components/form/text-field";
+import { TEXT_LIMITS } from "@/components/form/text-limits";
 import {
   type CheckedContact,
   DuplicateContactCard,
@@ -44,6 +45,23 @@ function phonePartsOf(
 }
 
 type Errores = Partial<Record<"firstName" | "lastName" | "birthDate" | "phone" | "email", string>>;
+
+/**
+ * F10-SEC2 lote 6 (r2-5) — los topes de largo de cada campo, los MISMOS del
+ * API (`upsert-customer.dto.ts`): nombres 120, correo 254 y notas 2,000. Se
+ * leen del esquema del formulario, que ya es el espejo del DTO, para no
+ * escribir los números dos veces en el web; el correo no tiene `.max` ahí y
+ * usa el tope común de correo (`TEXT_LIMITS.email`, también 254). El API sigue
+ * rechazando lo de más; el tope en el campo evita que la persona escriba de
+ * más sin enterarse.
+ */
+const LIMITS = {
+  firstName: customerFormSchema.shape.firstName.maxLength ?? undefined,
+  lastName: customerFormSchema.shape.lastName.maxLength ?? undefined,
+  secondLastName: customerFormSchema.shape.secondLastName.maxLength ?? undefined,
+  email: TEXT_LIMITS.email,
+  notes: customerFormSchema.shape.notes.maxLength ?? undefined,
+};
 
 /**
  * F9-RECEP-12 — alta y edición de cliente en el MISMO formulario, discriminado
@@ -231,6 +249,7 @@ export function CustomerForm({
           onChange={(event) => setEmail(event.target.value)}
           onBlur={comprobarCorreo}
           error={errores.email}
+          maxLength={LIMITS.email}
         />
       </div>
       <DuplicateContactCard contact={contacto} excludeId={customer?.id} />
@@ -241,6 +260,7 @@ export function CustomerForm({
           value={firstName}
           onChange={(event) => setFirstName(event.target.value)}
           error={errores.firstName}
+          maxLength={LIMITS.firstName}
           required
         />
         <TextField
@@ -248,6 +268,7 @@ export function CustomerForm({
           value={lastName}
           onChange={(event) => setLastName(event.target.value)}
           error={errores.lastName}
+          maxLength={LIMITS.lastName}
           required
         />
       </div>
@@ -257,6 +278,7 @@ export function CustomerForm({
             label={t("common.name.secondLastName")}
             value={secondLastName}
             onChange={(event) => setSecondLastName(event.target.value)}
+            maxLength={LIMITS.secondLastName}
           />
         )}
         <BirthDateField
@@ -277,6 +299,7 @@ export function CustomerForm({
         label={t("reception.form.notes")}
         value={notes}
         onChange={(event) => setNotes(event.target.value)}
+        maxLength={LIMITS.notes}
       />
       <div className="flex gap-2">
         <Button type="submit" disabled={busy}>

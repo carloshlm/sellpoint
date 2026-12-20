@@ -48,11 +48,11 @@ describe("Asignar lote a lo que quedó sin lote", () => {
   let almacen: string;
   const http = () => request(app.getHttpServer());
 
-  const asignar = (productId: string, lots: unknown[], token = fx.token) =>
+  const asignar = (productId: string, lots: unknown[], token = fx.token, extra: object = {}) =>
     http()
       .post(`/products/${productId}/lots/assign`)
       .set("Authorization", bearer(token))
-      .send({ warehouseId: almacen, lots });
+      .send({ warehouseId: almacen, lots, ...extra });
 
   /** El producto del cliente: entra sin lote y después se le prende el control. */
   async function productoQueNacioSinLote(cantidad: number): Promise<string> {
@@ -175,6 +175,60 @@ describe("Asignar lote a lo que quedó sin lote", () => {
     expect(fila.quantity).toBe("50");
     expect(fila.unlottedQuantity).toBe("40");
     expect((fila.lots ?? []).map((l) => [l.lotCode, l.quantity])).toEqual([["PARCIAL", "10"]]);
+  });
+
+  /**
+   * F10-SEC2 lote 6 (r3-9) — la asignación no guarda llave: si la respuesta
+   * se pierde y la persona la vuelve a mandar, se repartía dos veces (40 en
+   * el lote y 10 sin lote, de 50). El formulario manda lo que mostraba «Sin
+   * lote» y el servidor lo compara con el saldo que ya tiene bloqueado.
+   */
+  it("reintentar con el «Sin lote» que ya cambió: 409, nada cambia y no reparte dos veces", async () => {
+    const productId = await productoQueNacioSinLote(50);
+    const lote = [{ lotCode: "L-7", expiresAt: "2038-03-01", quantity: 20 }];
+
+    await asignar(productId, lote, fx.token, { expectedUnlotted: 50 }).expect(201);
+    const antes = await documentos();
+
+    const res = await asignar(productId, lote, fx.token, { expectedUnlotted: 50 }).expect(409);
+    expect(res.body).toMatchObject({
+      code: "inventory.lot_assign_unlotted_changed",
+      message:
+        "Las piezas sin lote cambiaron mientras asignabas: ahora hay 30. Revisa y vuelve a intentarlo.",
+      // Lo que hay ahora, para que el formulario compare con eso el siguiente intento.
+      unlotted: "30",
+    });
+
+    expect(await documentos()).toBe(antes);
+    const fila = await stock(productId);
+    expect(fila.quantity).toBe("50");
+    expect(fila.unlottedQuantity).toBe("30");
+    expect((fila.lots ?? []).map((l) => [l.lotCode, l.quantity])).toEqual([["L-7", "20"]]);
+  });
+
+  it("con el «Sin lote» al día, también con decimales, la asignación pasa", async () => {
+    // A granel, para que el saldo sin lote lleve decimales.
+    const queso = await http()
+      .post("/products")
+      .set("Authorization", bearer(fx.token))
+      .send({ sku: `QSO-${Date.now()}`, name: "Queso Oaxaca", baseUnit: "kg", price: 185 })
+      .expect(201);
+    const productId = (queso.body as { id: string }).id;
+    await cargarStock(app, fx.token, almacen, productId, 12.5);
+    await http()
+      .patch(`/products/${productId}`)
+      .set("Authorization", bearer(fx.token))
+      .send({ tracksLots: true })
+      .expect(200);
+
+    await asignar(
+      productId,
+      [{ lotCode: "DEC", expiresAt: "2038-03-01", quantity: 2.25 }],
+      fx.token,
+      { expectedUnlotted: 12.5 },
+    ).expect(201);
+
+    expect((await stock(productId)).unlottedQuantity).toBe("10.25");
   });
 
   it("no asigna más de lo que hay sin lote: 422 y nada cambia", async () => {

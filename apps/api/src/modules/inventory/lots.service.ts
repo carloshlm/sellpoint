@@ -19,7 +19,11 @@ import { resolveLines } from "./line-resolver";
 import { assertLotExpiry } from "./lot-expiry";
 import { recordMovementAudit } from "./movement-audit";
 import { StockLedgerService } from "./stock-ledger.service";
-import { assertActiveWarehouse, assertWarehouseInScope } from "./warehouse-scope.helpers";
+import {
+  assertActiveWarehouse,
+  assertRecordInScope,
+  assertWarehouseInScope,
+} from "./warehouse-scope.helpers";
 
 export interface LotStockRow {
   warehouseId: string;
@@ -230,6 +234,7 @@ export class LotsService {
    */
   async updateLot(
     user: AuthUser,
+    scope: UserScope,
     productId: string,
     lotId: string,
     input: { lotCode?: string; expiresAt?: string | null },
@@ -250,6 +255,7 @@ export class LotsService {
       if (lote === null) {
         throw new NotFoundException({ message: "inventory.lot_not_found" });
       }
+      await this.assertLotInScope(tx, user.tenantId, scope, lotId);
 
       if (input.lotCode !== undefined && input.lotCode !== lote.lotCode) {
         const tomado = await tx.productLot.findFirst({
@@ -311,6 +317,42 @@ export class LotsService {
   }
 
   /**
+   * F10-SEC2 lote 6 (r3-6) — editar un lote por su id respeta el alcance, con
+   * el mismo criterio de F10-SEC2-09 (`assertRecordInScope`): lo de otra
+   * sucursal responde lo mismo que lo que no existe, 404.
+   *
+   * Un lote es del PRODUCTO y puede vivir en varias sucursales, así que basta
+   * con que tenga una cubeta (una fila de `stock_lots`, con o sin saldo) en
+   * alguna del alcance: es la misma fila que el listado de lotes le muestra a
+   * esa persona. Un lote sin saldo en ninguna parte no es de ninguna sucursal
+   * todavía (recién creado o agotado en todas), y corregirlo no le cambia la
+   * venta a nadie: se permite. El saldo puede ser negativo (F7-DB-07), por
+   * eso «sin saldo» es «en cero», no «menor o igual a cero».
+   */
+  private async assertLotInScope(
+    tx: Prisma.TransactionClient,
+    tenantId: string,
+    scope: UserScope,
+    lotId: string,
+  ): Promise<void> {
+    if (scope.warehouseIds === "all") {
+      return;
+    }
+    const cubetas = await tx.stockLot.findMany({
+      where: { lotId, tenantId },
+      select: { warehouseId: true, quantity: true },
+    });
+    if (cubetas.every((cubeta) => cubeta.quantity.isZero())) {
+      return;
+    }
+    assertRecordInScope(
+      scope,
+      cubetas.map((cubeta) => cubeta.warehouseId),
+      "inventory.lot_not_found",
+    );
+  }
+
+  /**
    * Le pone lote a lo que quedó «Sin lote» en una sucursal.
    *
    * Ese saldo es lo que entró ANTES de prender el control por lote: no tiene
@@ -339,7 +381,7 @@ export class LotsService {
     user: AuthUser,
     scope: UserScope,
     productId: string,
-    input: { warehouseId: string; lots: AssignLotInput[] },
+    input: { warehouseId: string; lots: AssignLotInput[]; expectedUnlotted?: number },
     meta: { ip?: string; userAgent?: string } = {},
   ) {
     assertWarehouseInScope(scope, input.warehouseId);
@@ -405,6 +447,24 @@ export class LotsService {
         true,
       );
       const sinLote = residuos.get(productId) ?? new Prisma.Decimal(0);
+      // F10-SEC2 lote 6 (r3-9): lo que la pantalla mostraba contra lo que hay
+      // bajo el candado. Si no coincide, otra asignación (o este mismo envío,
+      // reintentado porque se perdió la respuesta), una venta o una entrada
+      // movió el saldo sin lote: se rebota todo antes de repartir nada. Va
+      // antes que el «no cabe» porque explica mejor un reintento.
+      if (
+        input.expectedUnlotted !== undefined &&
+        !sinLote.equals(new Prisma.Decimal(input.expectedUnlotted))
+      ) {
+        // `unlotted` viaja en el cuerpo (los `args` no salen de la traducción)
+        // y va EXACTO, sin el piso en cero del mensaje: el formulario compara
+        // el siguiente intento con esa cantidad.
+        throw new ConflictException({
+          message: "inventory.lot_assign_unlotted_changed",
+          args: { available: Prisma.Decimal.max(sinLote, 0).toString() },
+          unlotted: sinLote.toString(),
+        });
+      }
       const total = lineas.reduce((suma, l) => suma.plus(l.quantityBase), new Prisma.Decimal(0));
       if (total.greaterThan(sinLote)) {
         throw new UnprocessableEntityException({

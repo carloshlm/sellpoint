@@ -86,6 +86,10 @@ Qué debes saber:
 - Puedes poner una caducidad pasada, para piezas que de verdad caducaron.
   SellPointy te pregunta antes de guardar, porque esas piezas quedan vencidas y
   la venta ya no las toma.
+- Si mientras asignabas cambió lo que hay sin lote (otra persona asignó o
+  vendió, o tu primer **Guardar** sí entró aunque no viste la respuesta),
+  SellPointy no lo guarda: te dice cuánto hay ahora para que lo revises y
+  vuelvas a intentarlo.
 - La asignación queda en el kardex con el motivo **Asignación de lote**, y en
   **Movimientos › Entradas** con su folio.
 - Pide el mismo permiso que registrar entradas y salidas.

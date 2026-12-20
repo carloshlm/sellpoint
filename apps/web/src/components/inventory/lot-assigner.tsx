@@ -73,6 +73,15 @@ export function LotAssigner({
   ]);
   const [confirmando, setConfirmando] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  /**
+   * F10-SEC2 lote 6 (r3-9) — lo que «Sin lote» decía cuando la persona abrió
+   * el formulario, y lo que el API compara con su saldo bloqueado. Es una
+   * FOTO y no la prop viva a propósito: si la respuesta de una asignación se
+   * pierde por mala señal, React Query vuelve a pedir el stock al reconectar,
+   * y con la prop viva el reintento mandaría el saldo ya repartido y pasaría
+   * otra vez. Solo cambia cuando el API dice, con un 409, cuánto hay ahora.
+   */
+  const [esperado, setEsperado] = useState(unlotted);
 
   const disponible = toUnits(unlotted);
   const asignado = renglones.reduce((suma, r) => suma + toUnits(Number(r.quantity) || 0), 0);
@@ -89,10 +98,21 @@ export function LotAssigner({
   const cambiar = (key: number, cambio: Partial<Renglon>) =>
     setRenglones((actuales) => actuales.map((r) => (r.key === key ? { ...r, ...cambio } : r)));
 
+  /**
+   * Cambian el stock por lote, el kardex (la asignación es un movimiento) y la
+   * lista de lotes del producto, si nació uno nuevo.
+   */
+  const releer = () => {
+    void queryClient.invalidateQueries({ queryKey: STOCK_QUERY_KEY });
+    void queryClient.invalidateQueries({ queryKey: KARDEX_QUERY_KEY });
+    void queryClient.invalidateQueries({ queryKey: PRODUCT_LOTS_QUERY_KEY });
+  };
+
   const guardar = useMutation({
     mutationFn: () =>
       assignLots(productId, {
         warehouseId,
+        expectedUnlotted: esperado,
         lots: renglones.map((r) => ({
           lotCode: r.lotCode,
           expiresAt: r.expiresAt,
@@ -100,15 +120,20 @@ export function LotAssigner({
         })),
       }),
     onSuccess: () => {
-      // Cambian el stock por lote, el kardex (la asignación es un movimiento)
-      // y la lista de lotes del producto, si nació uno nuevo.
-      void queryClient.invalidateQueries({ queryKey: STOCK_QUERY_KEY });
-      void queryClient.invalidateQueries({ queryKey: KARDEX_QUERY_KEY });
-      void queryClient.invalidateQueries({ queryKey: PRODUCT_LOTS_QUERY_KEY });
+      releer();
       onClose();
     },
-    onError: (apiError: ApiError) => {
+    onError: (apiError: ApiError & { unlotted?: string }) => {
       setConfirmando(false);
+      // «Sin lote» cambió mientras se asignaba: el siguiente intento se compara
+      // con lo que hay ahora, que es lo que la persona va a revisar, y el
+      // stock se vuelve a pedir para que la tabla lo muestre.
+      if (apiError.code === "inventory.lot_assign_unlotted_changed") {
+        if (typeof apiError.unlotted === "string") {
+          setEsperado(Number(apiError.unlotted));
+        }
+        releer();
+      }
       // El API ya explica el rechazo (lote con otra fecha, más de lo que hay
       // sin lote): se muestra tal cual.
       setError(apiError.message || t("inventory.kardex.saveFailed"));

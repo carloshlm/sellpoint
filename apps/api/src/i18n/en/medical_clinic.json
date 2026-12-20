@@ -23,6 +23,7 @@
   "order_needs_lines": "The order needs at least one line.",
   "no_default_warehouse": "You have no assigned store. Ask an administrator to assign one.",
   "study_not_available": "One of the studies is no longer available.",
+  "study_whole_units": "Studies are ordered in whole units only.",
   "import_too_large": "The file is larger than the 2 MB limit",
   "import_unreadable": "We could not read the file. Is it a valid Excel?",
   "import_empty": "The file has no data rows",

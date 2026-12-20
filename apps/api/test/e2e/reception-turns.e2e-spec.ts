@@ -242,4 +242,23 @@ describe("Recepción — turnos (F9-RECEP-15)", () => {
       .set("Authorization", bearer(negocio.token))
       .expect(400);
   });
+
+  /**
+   * F10-SEC2 lote 6 (r2-4): una fecha que no existe es 400 con un mensaje
+   * claro. Antes el mes 13 llegaba a Prisma como fecha inválida (500 y ruido
+   * en Sentry) y el 31 de febrero traía los turnos del 3 de marzo.
+   */
+  it("una fecha que no existe responde 400 y lo dice, no 500 ni otro día", async () => {
+    for (const date of ["2026-13-01", "2026-02-31"]) {
+      const res = await request(app.getHttpServer())
+        .get("/reception/turns")
+        .query({ date })
+        .set("Authorization", bearer(negocio.token))
+        .expect(400);
+      expect(res.body).toMatchObject({
+        code: "reception.invalid_date",
+        message: "Esa fecha no existe. Escríbela como AAAA-MM-DD, con un día real del calendario.",
+      });
+    }
+  });
 });

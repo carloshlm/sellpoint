@@ -67,4 +67,18 @@ describe("DTOs de Recepción (F9-RECEP-05)", () => {
     expect(listTurnsQuerySchema.safeParse({ date: "hoy" }).success).toBe(false);
     expect(listTurnsQuerySchema.parse({}).date).toBeUndefined();
   });
+
+  /**
+   * F10-SEC2 lote 6 (r2-4): la forma `AAAA-MM-DD` no alcanza. `new Date`
+   * vuelve inválido el mes 13 (y Prisma respondía 500) y corre el 31 de
+   * febrero al 3 de marzo (y salían los turnos de otro día sin avisar).
+   */
+  it("una fecha con la forma correcta pero que no existe rebota con su clave", () => {
+    for (const date of ["2026-13-01", "2026-02-31", "2025-02-29", "2026-04-31", "2026-00-10"]) {
+      const res = listTurnsQuerySchema.safeParse({ date });
+      expect(res.success).toBe(false);
+      expect(JSON.stringify(res.error?.issues)).toContain("reception.invalid_date");
+    }
+    expect(listTurnsQuerySchema.parse({ date: "2024-02-29" }).date).toBe("2024-02-29");
+  });
 });

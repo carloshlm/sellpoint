@@ -33,6 +33,7 @@
   "linked_warehouse_required": "The destination store is missing.",
   "lot_assign_exceeds_unlotted": "This branch only has {available} without a lot: you can't assign more than that.",
   "lot_assign_duplicate_code": "The same lot appears twice: combine it into a single row.",
+  "lot_assign_unlotted_changed": "The quantity without a lot changed while you were assigning: there are now {available}. Check it and try again.",
   "lot_code_taken": "This product already has another lot coded «{lotCode}», expiring on {expiresAt}. Within one product each lot needs its own code: that is what tells you which goods expire when and which leave first. Use a different code for this lot.",
   "lot_code_taken_no_expiry": "This product already has another lot coded «{lotCode}» (no expiry date). Within one product each lot needs its own code: that is what tells you which goods expire when and which leave first. Use a different code for this lot.",
   "lot_expiry_mismatch": "Lot \"{lotCode}\" already exists with a different expiry date.",

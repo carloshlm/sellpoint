@@ -15,6 +15,17 @@ const cantidad = z.coerce
   .number()
   .positive({ message: "pos.quantity_positive" })
   .refine(hasValidQuantityScale, { message: "pos.invalid_quantity" });
+/**
+ * F10-SEC2 lote 6 (r1-2) — un estudio de laboratorio o de gabinete se pide en
+ * unidades ENTERAS, como un servicio en la caja (`pos/service-quantity.ts`).
+ * La caja cobra tal cual la fracción que viene cotizada, así que 0.0001 de un
+ * estudio de $1,000 salía en centavos, sin código ni tope. Como es positiva y
+ * entera, la mínima es 1; el máximo es el mismo de `cantidad`. El medicamento
+ * conserva sus decimales: ahí la presentación decide si se parte.
+ */
+const cantidadDeEstudio = cantidad.refine(Number.isInteger, {
+  message: "medical_clinic.study_whole_units",
+});
 const texto = (max: number) => z.string().trim().max(max);
 
 const lineaReceta = z
@@ -26,10 +37,10 @@ const lineaReceta = z
   })
   .strict();
 const lineaLaboratorio = z
-  .object({ labStudyId: z.string().uuid(), quantity: cantidad.default(1) })
+  .object({ labStudyId: z.string().uuid(), quantity: cantidadDeEstudio.default(1) })
   .strict();
 const lineaDiagnostico = z
-  .object({ diagnosticStudyId: z.string().uuid(), quantity: cantidad.default(1) })
+  .object({ diagnosticStudyId: z.string().uuid(), quantity: cantidadDeEstudio.default(1) })
   .strict();
 
 export const createOrderSchema = z

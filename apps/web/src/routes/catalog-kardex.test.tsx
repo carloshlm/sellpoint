@@ -1239,6 +1239,9 @@ describe("Asignar lote a lo que quedó sin lote", () => {
     await waitFor(() => {
       expect(mocked.assignLots).toHaveBeenCalledWith("p1", {
         warehouseId: "w1",
+        // F10-SEC2 lote 6: lo que mostraba «Sin lote», para que un reintento
+        // no reparta dos veces.
+        expectedUnlotted: 9,
         lots: [
           { lotCode: "A-1", expiresAt: "2038-03-01", quantity: 5 },
           { lotCode: "B-2", expiresAt: "2038-06-01", quantity: 4 },
@@ -1298,9 +1301,50 @@ describe("Asignar lote a lo que quedó sin lote", () => {
     await waitFor(() => {
       expect(mocked.assignLots).toHaveBeenCalledWith("p1", {
         warehouseId: "w1",
+        expectedUnlotted: 9,
         lots: [{ lotCode: "VIEJO", expiresAt: "2020-01-15", quantity: 9 }],
       });
     });
+  });
+
+  /**
+   * F10-SEC2 lote 6 (r3-9): si «Sin lote» cambió mientras se asignaba (otra
+   * persona, una venta, o este mismo envío que se reintentó porque se perdió
+   * la respuesta), el API responde 409 con lo que hay ahora. La pantalla lo
+   * explica, vuelve a pedir el stock, y el siguiente intento se compara con
+   * esa cantidad nueva, que es la que la persona ya revisó.
+   */
+  it("si «Sin lote» cambió, explica el 409, vuelve a pedir el stock y el reintento manda lo nuevo", async () => {
+    mocked.getStock.mockResolvedValue(conSinLote());
+    mocked.assignLots.mockRejectedValueOnce({
+      statusCode: 409,
+      code: "inventory.lot_assign_unlotted_changed",
+      message:
+        "Las piezas sin lote cambiaron mientras asignabas: ahora hay 4. Revisa y vuelve a intentarlo.",
+      error: "Conflict",
+      unlotted: "4",
+    });
+    mocked.assignLots.mockResolvedValueOnce({ document: { id: "d1", folio: "ENT-000052" } });
+    const user = renderTab(<StockTab productId="p1" />, ["inventory:read", "inventory:movement"]);
+
+    const renglones = await abrir(user);
+    const primero = within(renglones()[0] as HTMLElement);
+    await user.type(primero.getByLabelText(/código de lote/i), "A-1");
+    await user.type(primero.getByLabelText(/caducidad/i), "2038-03-01");
+    await user.clear(primero.getByLabelText(/cantidad/i));
+    await user.type(primero.getByLabelText(/cantidad/i), "4");
+    const pedidasAntes = mocked.getStock.mock.calls.length;
+    await user.click(screen.getByRole("button", { name: /^guardar$/i }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      /cambiaron mientras asignabas: ahora hay 4/i,
+    );
+    await waitFor(() => expect(mocked.getStock.mock.calls.length).toBeGreaterThan(pedidasAntes));
+
+    await user.click(screen.getByRole("button", { name: /^guardar$/i }));
+    await waitFor(() => expect(mocked.assignLots).toHaveBeenCalledTimes(2));
+    expect(mocked.assignLots.mock.calls[0]?.[1]).toMatchObject({ expectedUnlotted: 9 });
+    expect(mocked.assignLots.mock.calls[1]?.[1]).toMatchObject({ expectedUnlotted: 4 });
   });
 
   it("el error del API se explica sobre el formulario", async () => {

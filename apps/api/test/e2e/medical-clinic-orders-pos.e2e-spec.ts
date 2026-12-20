@@ -440,18 +440,16 @@ describe("Consultorio Médico — órdenes y caja (F9-CLINIC-20)", () => {
     }).expect(201);
   });
 
+  /**
+   * Con un medicamento, que es lo único de la orden que admite fracciones
+   * (F10-SEC2 lote 6): los estudios ya se piden en enteros.
+   */
   it("la cantidad de una orden revisa los cuatro decimales, igual que la venta (F10-SEC2-28)", async () => {
-    await put(negocio.token, "/medical-clinic/settings", { sellsLabStudies: true }).expect(200);
-    const estudio = await post(negocio.token, "/medical-clinic/lab-studies", {
-      code: "ESC",
-      name: "Perfil de escala",
-      price: 100,
-    }).expect(201);
-    const labStudyId = (estudio.body as { id: string }).id;
+    await put(negocio.token, "/medical-clinic/settings", { sellsMedications: true }).expect(200);
     const orden = (quantity: number) =>
       post(negocio.token, `/medical-clinic/records/${recordId}/orders`, {
-        kind: "lab_order",
-        lines: [{ labStudyId, quantity }],
+        kind: "prescription",
+        lines: [{ productId: productoId, quantity }],
       });
     const ordenesDelExpediente = async () =>
       prisma.withTenantContext(negocio.tenantId, (tx) =>
@@ -464,10 +462,73 @@ describe("Consultorio Médico — órdenes y caja (F9-CLINIC-20)", () => {
     await orden(1.00001).expect(400);
     expect(await ordenesDelExpediente()).toBe(antes);
 
+    // El medicamento conserva sus decimales.
     const valida = await orden(1.2345).expect(201);
     expect(Number((valida.body as { lines: { quantity: string }[] }).lines[0]?.quantity)).toBe(
       1.2345,
     );
+  });
+
+  /**
+   * F10-SEC2 lote 6 (r1-2) — un estudio se pide en unidades enteras, como un
+   * servicio en la caja. La caja cobra la fracción que viene cotizada, así
+   * que 0.0001 de un estudio de $1,000 se cobraba en centavos sin código ni
+   * tope. La regla vive en la orden, que es donde nace esa cotización.
+   */
+  it("laboratorio y gabinete se piden en unidades enteras: una fracción es 400 y no nace orden", async () => {
+    await put(negocio.token, "/medical-clinic/settings", {
+      sellsLabStudies: true,
+      sellsDiagnosticStudies: true,
+    }).expect(200);
+    const lab = await post(negocio.token, "/medical-clinic/lab-studies", {
+      code: "ENT-LAB",
+      name: "Perfil tiroideo",
+      price: 1000,
+    }).expect(201);
+    const gabinete = await post(negocio.token, "/medical-clinic/diagnostic-studies", {
+      code: "ENT-GAB",
+      name: "Tomografía de cráneo",
+      price: 5000,
+    }).expect(201);
+    const labStudyId = (lab.body as { id: string }).id;
+    const diagnosticStudyId = (gabinete.body as { id: string }).id;
+    const ordenesDelExpediente = async () =>
+      prisma.withTenantContext(negocio.tenantId, (tx) =>
+        tx.medicalClinicOrder.count({ where: { recordId } }),
+      );
+    const antes = await ordenesDelExpediente();
+
+    const fraccionDeLab = await post(negocio.token, `/medical-clinic/records/${recordId}/orders`, {
+      kind: "lab_order",
+      lines: [{ labStudyId, quantity: 0.0001 }],
+    }).expect(400);
+    expect(fraccionDeLab.body).toMatchObject({
+      code: "medical_clinic.study_whole_units",
+      message: "Los estudios se piden en unidades enteras.",
+    });
+    await post(negocio.token, `/medical-clinic/records/${recordId}/orders`, {
+      kind: "lab_order",
+      lines: [{ labStudyId, quantity: 1.5 }],
+    }).expect(400);
+    const fraccionDeGabinete = await post(
+      negocio.token,
+      `/medical-clinic/records/${recordId}/orders`,
+      { kind: "diagnostic_order", lines: [{ diagnosticStudyId, quantity: 0.01 }] },
+    ).expect(400);
+    expect(fraccionDeGabinete.body).toMatchObject({ code: "medical_clinic.study_whole_units" });
+    expect(await ordenesDelExpediente()).toBe(antes);
+
+    // Los enteros siguen pasando, y sin cantidad el estudio va por 1.
+    const dos = await post(negocio.token, `/medical-clinic/records/${recordId}/orders`, {
+      kind: "lab_order",
+      lines: [{ labStudyId, quantity: 2 }],
+    }).expect(201);
+    expect(Number((dos.body as { lines: { quantity: string }[] }).lines[0]?.quantity)).toBe(2);
+    const uno = await post(negocio.token, `/medical-clinic/records/${recordId}/orders`, {
+      kind: "diagnostic_order",
+      lines: [{ diagnosticStudyId }],
+    }).expect(201);
+    expect(Number((uno.body as { lines: { quantity: string }[] }).lines[0]?.quantity)).toBe(1);
   });
 
   it("un expediente cerrado no emite órdenes; una orden sin líneas ni se intenta", async () => {

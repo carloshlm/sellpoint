@@ -33,6 +33,7 @@
   "linked_warehouse_required": "Falta la sucursal destino.",
   "lot_assign_exceeds_unlotted": "En esta sucursal solo hay {available} sin lote: no se puede asignar más que eso.",
   "lot_assign_duplicate_code": "Un mismo lote aparece dos veces: júntalo en un solo renglón.",
+  "lot_assign_unlotted_changed": "Las piezas sin lote cambiaron mientras asignabas: ahora hay {available}. Revisa y vuelve a intentarlo.",
   "lot_code_taken": "Este producto ya tiene otro lote con el código «{lotCode}», que caduca el {expiresAt}. Dentro de un mismo producto cada lote necesita su propio código: es lo que permite saber qué mercancía caduca cuándo y cuál sale primero. Usa un código distinto para este lote.",
   "lot_code_taken_no_expiry": "Este producto ya tiene otro lote con el código «{lotCode}» (sin fecha de caducidad). Dentro de un mismo producto cada lote necesita su propio código: es lo que permite saber qué mercancía caduca cuándo y cuál sale primero. Usa un código distinto para este lote.",
   "lot_expiry_mismatch": "El lote «{lotCode}» ya existe con otra fecha de caducidad.",

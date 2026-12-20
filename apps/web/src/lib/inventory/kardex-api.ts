@@ -160,10 +160,15 @@ export interface AssignLotInput {
  * Le pone lote a lo que quedó «Sin lote» en una sucursal: lo que entró antes
  * de prender el control por lote. El total no cambia; el kardex lo cuenta con
  * el motivo «Asignación de lote».
+ *
+ * `expectedUnlotted` (F10-SEC2 lote 6) es lo que la pantalla mostraba «Sin
+ * lote», en unidad base: si ya no coincide con lo que hay, el API responde 409
+ * `inventory.lot_assign_unlotted_changed` y trae en `unlotted` lo que hay
+ * ahora. Así un reintento no reparte dos veces.
  */
 export async function assignLots(
   productId: string,
-  input: { warehouseId: string; lots: AssignLotInput[] },
+  input: { warehouseId: string; expectedUnlotted?: number; lots: AssignLotInput[] },
 ): Promise<{ document: { id: string; folio: string } }> {
   const { data } = await api.post<{ document: { id: string; folio: string } }>(
     `/products/${productId}/lots/assign`,

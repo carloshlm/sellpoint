@@ -73,6 +73,19 @@ const MAX_LOTS_PER_ASSIGNMENT = 20;
 const assignLotsSchema = z
   .object({
     warehouseId: z.uuid(),
+    /**
+     * F10-SEC2 lote 6 (r3-9) — lo que la pantalla mostraba «Sin lote» al
+     * asignar, en unidad base. Si ya no coincide con el saldo bloqueado, la
+     * asignación responde 409: así un reintento (la respuesta se perdió y se
+     * volvió a mandar) no reparte dos veces. Es opcional para que un cliente
+     * que todavía no lo manda —una pestaña abierta con el web anterior al
+     * despliegue— siga asignando como antes. Sin piso en cero: el saldo puede
+     * ser negativo (F7-DB-07) y aquí solo se compara.
+     */
+    expectedUnlotted: z
+      .number()
+      .refine(hasValidQuantityScale, { message: "inventory.quantity_too_many_decimals" })
+      .optional(),
     lots: z
       .array(
         z
@@ -182,19 +195,23 @@ export class LotsController {
    * `inventory:movement` y no `inventory:read`: corregir una caducidad
    * REORDENA de qué partida sale la próxima venta. Es una operación de
    * inventario, aunque parezca una edición de catálogo.
+   *
+   * F10-SEC2 lote 6: con el alcance, porque un lote de otra sucursal se abre
+   * por su id y responde lo mismo que uno que no existe (404).
    */
   @RequiresFeature("lots")
   @Patch("products/:id/lots/:lotId")
   @RequirePermissions("inventory:movement")
   updateLot(
     @CurrentUser() user: AuthUser,
+    @CurrentUserScope() scope: UserScope,
     @UuidParam("id") id: string,
     @UuidParam("lotId") lotId: string,
     @Body(new ZodValidationPipe(updateLotSchema, "inventory.invalid_body"))
     dto: z.infer<typeof updateLotSchema>,
     @Req() request: Request,
   ) {
-    return this.lots.updateLot(user, id, lotId, dto, {
+    return this.lots.updateLot(user, scope, id, lotId, dto, {
       ip: request.ip,
       userAgent: request.headers["user-agent"],
     });
