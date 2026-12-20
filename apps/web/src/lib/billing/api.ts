@@ -29,6 +29,11 @@ export async function getPlans(): Promise<PublicPlan[]> {
 
 /** F7-WEB-09 — el detalle del propio negocio (GET /billing/me). */
 export interface MyBilling {
+  /**
+   * Cuenta interna (2026-12-20): no vence, así que «Mi plan» no muestra fecha
+   * de pago. Opcional por si el API todavía no lo manda (despliegue a medias).
+   */
+  internal?: boolean;
   subscription: {
     status: string;
     billingCycle: string | null;
@@ -106,6 +111,8 @@ export interface AdminTenants {
     modules: ModuleKey[];
     /** F10-BIZTYPE-04 — el tipo de negocio, o null si no lo ha elegido. */
     businessType: BusinessType | null;
+    /** Cuenta interna (2026-12-20): no vence ni suma en el MRR. */
+    isInternal: boolean;
     /**
      * Lo que pagaría por CADA plan vendible, con su cupón ya aplicado. Por
      * plan y no solo por el vigente: el formulario deja cambiar de plan, y

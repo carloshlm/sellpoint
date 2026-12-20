@@ -35,6 +35,39 @@ export interface TenantOverview {
   };
   modules: ModuleKey[];
   lifecycle: TenantLifecycleView;
+  internal: TenantInternalView;
+}
+
+/**
+ * Cuenta interna (2026-12-20): sin vencimiento, sin correos de cobro y fuera
+ * del MRR. Espejo de `TenantInternalView` del API.
+ */
+export interface TenantInternalView {
+  isInternal: boolean;
+  reason: string | null;
+  markedAt: string | null;
+  markedBy: { id: string; name: string } | null;
+}
+
+export async function markTenantInternal(
+  tenantId: string,
+  reason: string,
+): Promise<TenantInternalView> {
+  const { data } = await api.post<TenantInternalView>(`/admin/tenants/${tenantId}/internal/mark`, {
+    reason,
+  });
+  return data;
+}
+
+export async function unmarkTenantInternal(
+  tenantId: string,
+  reason: string,
+): Promise<TenantInternalView> {
+  const { data } = await api.post<TenantInternalView>(
+    `/admin/tenants/${tenantId}/internal/unmark`,
+    { reason },
+  );
+  return data;
 }
 
 /**

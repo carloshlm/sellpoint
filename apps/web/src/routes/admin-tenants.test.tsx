@@ -35,6 +35,8 @@ vi.mock("@/lib/admin/api", () => ({
   listTenantUsers: vi.fn(),
   suspendTenantUser: vi.fn(),
   reactivateTenantUser: vi.fn(),
+  markTenantInternal: vi.fn(),
+  unmarkTenantInternal: vi.fn(),
 }));
 vi.mock("@/lib/dashboard/api", async (importOriginal) => ({
   ...(await importOriginal<typeof dashboardApi>()),
@@ -72,6 +74,8 @@ vi.mock("@/lib/warehouses/api", () => ({
 
 const mockedTenants = vi.mocked(billingApi.getAdminTenants);
 const mockedOverview = vi.mocked(adminApi.getTenantOverview);
+const mockedMarkInternal = vi.mocked(adminApi.markTenantInternal);
+const mockedUnmarkInternal = vi.mocked(adminApi.unmarkTenantInternal);
 const mockedUsers = vi.mocked(adminApi.listTenantUsers);
 const mockedSuspend = vi.mocked(adminApi.suspendTenantUser);
 const mockedEnable = vi.mocked(billingApi.enableModule);
@@ -146,6 +150,7 @@ const overview: adminApi.TenantOverview = {
     deletableAt: null,
     deletable: false,
   },
+  internal: { isInternal: false, reason: null, markedAt: null, markedBy: null },
 };
 
 beforeEach(() => {
@@ -167,6 +172,7 @@ beforeEach(() => {
         charges: [],
         suspendedAt: null,
         businessType: "restaurant",
+        isInternal: false,
       },
       {
         tenantId: "t2",
@@ -185,6 +191,7 @@ beforeEach(() => {
         // Desactivado el 1 de agosto a las 10:00 en CDMX (15:00 UTC).
         suspendedAt: "2026-08-01T15:00:00.000Z",
         businessType: null,
+        isInternal: false,
       },
     ],
     mrrByCurrency: {},
@@ -1273,5 +1280,106 @@ describe("el expediente muestra las horas en la zona del negocio mirado (F10-TZA
 
     expect(fila).toHaveTextContent(HORA_DEL_CLIENTE);
     expect(fila).not.toHaveTextContent(HORA_DEL_ADMIN);
+  });
+});
+
+/**
+ * Cuenta interna (Carlos, 2026-12-20): el negocio del backoffice no vence, no
+ * recibe correos de cobro y no cuenta en el MRR. Sale en la lista, con su
+ * etiqueta, para poder quitarle la marca.
+ */
+describe("la cuenta interna en el backoffice (2026-12-20)", () => {
+  it("en el listado dice «Cuenta interna» y no muestra vencimiento", async () => {
+    const listado = await billingApi.getAdminTenants();
+    mockedTenants.mockResolvedValue({
+      ...listado,
+      tenants: listado.tenants.map((fila) =>
+        fila.tenantId === "t1" ? { ...fila, isInternal: true } : fila,
+      ),
+    });
+
+    await renderEn("/admin/tenants");
+
+    const interna = await screen.findByTestId("tenant-row-t1");
+    expect(within(interna).getByText("Cuenta interna")).toBeInTheDocument();
+    expect(within(interna).queryByText("Activo")).not.toBeInTheDocument();
+    expect(within(interna).queryByText(/2026|10\/1|1\/10/)).not.toBeInTheDocument();
+  });
+
+  it("marcarla exige motivo y llama al endpoint del negocio de la URL", async () => {
+    mockedMarkInternal.mockResolvedValue({
+      isInternal: true,
+      reason: "Negocio del backoffice",
+      markedAt: "2026-12-20T18:00:00.000Z",
+      markedBy: { id: "admin-1", name: "Carlos H." },
+    });
+    await renderEn("/admin/tenants/t1?tab=overview");
+    const user = userEvent.setup();
+    const tarjeta = await screen.findByTestId("tenant-internal-card");
+
+    await user.click(within(tarjeta).getByRole("button", { name: "Marcar como cuenta interna" }));
+    const dialogo = await screen.findByTestId("tenant-internal-dialog");
+    const confirmar = within(dialogo).getByRole("button", { name: "Marcar como cuenta interna" });
+    await user.type(within(dialogo).getByLabelText("Motivo"), "abc");
+    expect(confirmar).toBeDisabled();
+    await user.type(within(dialogo).getByLabelText("Motivo"), " del backoffice");
+    await user.click(confirmar);
+
+    await waitFor(() =>
+      expect(mockedMarkInternal).toHaveBeenCalledWith("t1", "abc del backoffice"),
+    );
+  });
+
+  it("marcada: dice desde cuándo, por quién y por qué; el plan no muestra vencimiento y se puede quitar", async () => {
+    mockedOverview.mockResolvedValue({
+      ...overview,
+      internal: {
+        isInternal: true,
+        reason: "Negocio del backoffice",
+        markedAt: "2026-12-20T18:00:00.000Z",
+        markedBy: { id: "admin-1", name: "Carlos H." },
+      },
+    });
+    mockedUnmarkInternal.mockResolvedValue({
+      isInternal: false,
+      reason: null,
+      markedAt: null,
+      markedBy: null,
+    });
+    await renderEn("/admin/tenants/t1?tab=overview");
+    const user = userEvent.setup();
+    const tarjeta = await screen.findByTestId("tenant-internal-card");
+
+    expect(
+      within(tarjeta).getByText(/Cuenta interna desde el .* por Carlos H\./),
+    ).toBeInTheDocument();
+    expect(within(tarjeta).getByText("Motivo: Negocio del backoffice")).toBeInTheDocument();
+    const resumen = screen.getByTestId("tenant-overview");
+    expect(within(resumen).getByText("Plus · Cuenta interna")).toBeInTheDocument();
+
+    await user.click(within(tarjeta).getByRole("button", { name: "Quitar la marca" }));
+    const dialogo = await screen.findByTestId("tenant-internal-dialog");
+    await user.type(within(dialogo).getByLabelText("Motivo"), "Ya no es nuestro");
+    await user.click(within(dialogo).getByRole("button", { name: "Quitar la marca" }));
+
+    await waitFor(() =>
+      expect(mockedUnmarkInternal).toHaveBeenCalledWith("t1", "Ya no es nuestro"),
+    );
+  });
+
+  it("un 409 del API se ve dentro del diálogo", async () => {
+    mockedMarkInternal.mockRejectedValue(
+      Object.assign(new Error("Este negocio ya es una cuenta interna."), { status: 409 }),
+    );
+    await renderEn("/admin/tenants/t1?tab=overview");
+    const user = userEvent.setup();
+    const tarjeta = await screen.findByTestId("tenant-internal-card");
+
+    await user.click(within(tarjeta).getByRole("button", { name: "Marcar como cuenta interna" }));
+    const dialogo = await screen.findByTestId("tenant-internal-dialog");
+    await user.type(within(dialogo).getByLabelText("Motivo"), "Negocio del backoffice");
+    await user.click(within(dialogo).getByRole("button", { name: "Marcar como cuenta interna" }));
+
+    expect(await within(dialogo).findByText(/ya es una cuenta interna/)).toBeInTheDocument();
   });
 });

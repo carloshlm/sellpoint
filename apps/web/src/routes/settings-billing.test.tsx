@@ -416,6 +416,20 @@ describe("Mi plan /settings/billing (F7-WEB-09)", () => {
   });
 
   /**
+   * Cuenta interna (2026-12-20): no vence. Su fila puede traer una fecha de
+   * pago guardada, pero «Mi plan» no la muestra ni dice «próximo pago».
+   */
+  it("una cuenta interna dice «Cuenta interna, sin vencimiento» y no muestra fecha de pago", async () => {
+    mockedMyBilling.mockResolvedValue({ ...billingVacio(), internal: true });
+
+    await renderBilling(["tenants:manage"], { status: "active", daysLeft: null });
+
+    expect(await screen.findByText(/Cuenta interna, sin vencimiento/)).toBeInTheDocument();
+    expect(screen.queryByText(/Próximo pago/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Activ/)).not.toBeInTheDocument();
+  });
+
+  /**
    * F7-CONTACT (Carlos, 2026-09-05): al final de «Mi plan», «Escríbenos para
    * activar tu plan». Menos de 10 caracteres no se manda; al enviar, el
    * agradecimiento queda en pantalla y el campo se vacía.

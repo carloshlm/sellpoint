@@ -17,12 +17,15 @@ import {
   deleteTenant,
   getTenantOverview,
   listTenantUsers,
+  markTenantInternal,
   reactivateTenant,
   reactivateTenantUser,
   suspendTenant,
   suspendTenantUser,
+  type TenantInternalView,
   type TenantLifecycleView,
   type TenantOverview,
+  unmarkTenantInternal,
 } from "./api";
 
 export const ADMIN_TENANT_KEY = ["admin", "tenant"] as const;
@@ -114,6 +117,23 @@ export function useSuspendTenant(tenantId: string) {
   const invalidar = useInvalidateTenant(tenantId);
   return useMutation<TenantLifecycleView, ApiError, string>({
     mutationFn: (reason) => suspendTenant(tenantId, reason),
+    onSuccess: invalidar,
+  });
+}
+
+/** Cuenta interna (2026-12-20): ponerla y quitarla, siempre con motivo. */
+export function useMarkTenantInternal(tenantId: string) {
+  const invalidar = useInvalidateTenant(tenantId);
+  return useMutation<TenantInternalView, ApiError, string>({
+    mutationFn: (reason) => markTenantInternal(tenantId, reason),
+    onSuccess: invalidar,
+  });
+}
+
+export function useUnmarkTenantInternal(tenantId: string) {
+  const invalidar = useInvalidateTenant(tenantId);
+  return useMutation<TenantInternalView, ApiError, string>({
+    mutationFn: (reason) => unmarkTenantInternal(tenantId, reason),
     onSuccess: invalidar,
   });
 }

@@ -390,7 +390,8 @@
         "sent": "¡Gracias por escribirnos! Pronto nos comunicaremos contigo para activar el plan de tu preferencia.",
         "failed": "No pudimos enviar tu mensaje. Inténtalo de nuevo en un momento.",
         "prefill": "Me interesa el plan {{plan}}. ¿Me ayudan a activarlo?"
-      }
+      },
+      "internal": "Cuenta interna, sin vencimiento"
     },
     "admin": {
       "title": "Cobros",
@@ -550,6 +551,22 @@
           "confirmNameLabel": "Escribe el nombre exacto: {{name}}",
           "passwordLabel": "Tu contraseña",
           "confirm": "Eliminar definitivamente"
+        },
+        "internal": {
+          "badge": "Cuenta interna",
+          "title": "Cuenta interna",
+          "intro": "Una cuenta interna no vence, no recibe correos de cobro y no cuenta en el MRR. Es para los negocios de SellPointy, como el del backoffice.",
+          "mark": "Marcar como cuenta interna",
+          "unmark": "Quitar la marca",
+          "markTitle": "Marcar {{name}} como cuenta interna",
+          "markBody": "Dejará de vencer y de recibir correos de cobro, y no contará en el MRR. Queda en la bitácora con tu nombre y el motivo.",
+          "unmarkTitle": "Quitarle la marca a {{name}}",
+          "unmarkBody": "Vuelve a su suscripción de siempre. Si su prueba o su periodo ya vencieron, el cobro del día siguiente lo trata como a cualquier negocio y le manda su correo.",
+          "since": "Cuenta interna desde el {{date}}, por {{name}}",
+          "sinceAnon": "Cuenta interna desde el {{date}}",
+          "reason": "Motivo: {{reason}}",
+          "reasonLabel": "Motivo",
+          "reasonHint": "Entre 5 y 300 caracteres. Queda en la bitácora."
         }
       }
     },

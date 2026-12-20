@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import { z } from "zod";
 import { TenantDangerZone } from "@/components/admin/tenant-danger-zone";
 import { TenantDashboardTab } from "@/components/admin/tenant-dashboard-tab";
+import { TenantInternalCard } from "@/components/admin/tenant-internal-card";
 import { TenantOverviewTab } from "@/components/admin/tenant-overview-tab";
 import { TenantPlanTab } from "@/components/admin/tenant-plan-tab";
 import { TenantReportsTab } from "@/components/admin/tenant-reports-tab";
@@ -89,6 +90,12 @@ function TenantDetailContent() {
           {tab === "overview" && (
             <>
               <TenantOverviewTab overview={overview} />
+              <TenantInternalCard
+                tenantId={tenantId}
+                tenantName={overview.tenant.name}
+                timezone={overview.tenant.timezone}
+                internal={overview.internal}
+              />
               <TenantDangerZone
                 tenantId={tenantId}
                 tenantName={overview.tenant.name}

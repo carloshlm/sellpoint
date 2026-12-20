@@ -147,9 +147,13 @@ function TenantsContent() {
               </TableCell>
               <TableCell>{fila.planName}</TableCell>
               <TableCell className="whitespace-nowrap">
-                {fila.suspendedAt === null
-                  ? t(`common.billing.me.status.${fila.status}`)
-                  : `${k("suspended")} · ${formatBusinessDate(fila.suspendedAt, locale, fila.timezone)}`}
+                {fila.suspendedAt !== null ? (
+                  `${k("suspended")} · ${formatBusinessDate(fila.suspendedAt, locale, fila.timezone)}`
+                ) : fila.isInternal ? (
+                  <Badge>{k("internal.badge")}</Badge>
+                ) : (
+                  t(`common.billing.me.status.${fila.status}`)
+                )}
               </TableCell>
               <TableCell>
                 {fila.modules.length === 0 ? (
@@ -165,7 +169,7 @@ function TenantsContent() {
                 )}
               </TableCell>
               <TableCell className="whitespace-nowrap">
-                {formatDeadline(fila.dueAt, fila.timezone, locale)}
+                {fila.isInternal ? "—" : formatDeadline(fila.dueAt, fila.timezone, locale)}
               </TableCell>
             </TableRow>
           ))}

@@ -390,7 +390,8 @@
         "sent": "Thanks for writing to us! We will contact you soon to activate the plan of your choice.",
         "failed": "We could not send your message. Please try again in a moment.",
         "prefill": "I'm interested in the {{plan}} plan. Can you help me activate it?"
-      }
+      },
+      "internal": "Internal account, no expiration"
     },
     "admin": {
       "title": "Billing",
@@ -550,6 +551,22 @@
           "confirmNameLabel": "Type the exact name: {{name}}",
           "passwordLabel": "Your password",
           "confirm": "Delete permanently"
+        },
+        "internal": {
+          "badge": "Internal account",
+          "title": "Internal account",
+          "intro": "An internal account never expires, gets no billing emails and doesn't count toward MRR. It's for SellPointy's own businesses, like the back-office one.",
+          "mark": "Mark as internal account",
+          "unmark": "Remove the mark",
+          "markTitle": "Mark {{name}} as an internal account",
+          "markBody": "It will stop expiring and getting billing emails, and it won't count toward MRR. The audit log records your name and the reason.",
+          "unmarkTitle": "Remove the mark from {{name}}",
+          "unmarkBody": "It goes back to its usual subscription. If its trial or billing period already ended, the next day's billing run treats it like any other business and sends its email.",
+          "since": "Internal account since {{date}}, by {{name}}",
+          "sinceAnon": "Internal account since {{date}}",
+          "reason": "Reason: {{reason}}",
+          "reasonLabel": "Reason",
+          "reasonHint": "Between 5 and 300 characters. It goes into the audit log."
         }
       }
     },

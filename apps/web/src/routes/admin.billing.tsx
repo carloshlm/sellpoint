@@ -286,9 +286,13 @@ function AdminBilling() {
                   <TableCell>{fila.country ?? "—"}</TableCell>
                   <TableCell>{fila.currency}</TableCell>
                   <TableCell>{fila.planName}</TableCell>
-                  <TableCell>{t(`common.billing.me.status.${fila.status}`)}</TableCell>
+                  <TableCell>
+                    {fila.isInternal
+                      ? t("common.billing.admin.tenants.internal.badge")
+                      : t(`common.billing.me.status.${fila.status}`)}
+                  </TableCell>
                   <TableCell className="whitespace-nowrap">
-                    {vence(fila.dueAt, fila.timezone)}
+                    {fila.isInternal ? "—" : vence(fila.dueAt, fila.timezone)}
                   </TableCell>
                   <TableCell className="whitespace-nowrap">
                     {fecha(fila.lastPaymentAt, fila.timezone)}

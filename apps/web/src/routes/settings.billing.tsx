@@ -88,12 +88,15 @@ function BillingSettings() {
           <p>
             <span className="font-medium">{subscription?.planName ?? "—"}</span>
             {" · "}
-            {t(`common.billing.me.status.${subscription?.status ?? "free"}`)}
+            {data?.internal
+              ? t("common.billing.me.internal")
+              : t(`common.billing.me.status.${subscription?.status ?? "free"}`)}
           </p>
           {subscription?.status === "trialing" && daysLeft !== null ? (
             <p>{t("common.billing.me.trialDays", { count: daysLeft })}</p>
           ) : null}
-          {data?.subscription.dueAt ? (
+          {/* Una cuenta interna no vence: su fecha guardada no aplica (2026-12-20). */}
+          {data?.subscription.dueAt && !data.internal ? (
             <p>
               {/* Llamar "próximo pago" a una fecha que ya pasó es mentirle al
                   cliente sobre su propia situación. */}

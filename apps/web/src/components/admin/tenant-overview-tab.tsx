@@ -56,15 +56,21 @@ export function TenantOverviewTab({ overview }: { overview: TenantOverview }) {
               <dd className="text-sm">
                 {overview.subscription.status === "none"
                   ? k("noSubscription")
-                  : `${overview.subscription.planName ?? overview.subscription.planCode} · ${t(
-                      `common.billing.me.status.${overview.subscription.status}`,
-                    )}`}
+                  : `${overview.subscription.planName ?? overview.subscription.planCode} · ${
+                      // Cuenta interna: su fila guardada puede decir «Prueba» o
+                      // «Gratis», pero no vence (2026-12-20).
+                      overview.internal.isInternal
+                        ? t("common.billing.admin.tenants.internal.badge")
+                        : t(`common.billing.me.status.${overview.subscription.status}`)
+                    }`}
               </dd>
             </div>
             <div>
               <dt className="text-muted-foreground text-xs">{k("dueAt")}</dt>
               <dd className="text-sm">
-                {formatDeadline(overview.subscription.dueAt, overview.tenant.timezone, locale)}
+                {overview.internal.isInternal
+                  ? "—"
+                  : formatDeadline(overview.subscription.dueAt, overview.tenant.timezone, locale)}
               </dd>
             </div>
             <div>
