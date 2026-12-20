@@ -1,4 +1,5 @@
-import { shouldEnableSentry, sinSesiones } from "./sentry";
+import type { ErrorEvent } from "@sentry/react";
+import { scrubBrowserEvent, sentryWebOptions, shouldEnableSentry, sinSesiones } from "./sentry";
 
 /**
  * F6-WATCH-02: Sentry SOLO en producción real. La MISMA imagen del front
@@ -56,5 +57,99 @@ describe("sinSesiones", () => {
       "LinkedErrors",
       "Dedupe",
     ]);
+  });
+});
+
+/**
+ * 2026-12-20 — lo que se busca viaja en la query (`/reception/customers?query=+5255…`,
+ * el nombre de un paciente en el buscador del Consultorio) y ahí lo buscado ES
+ * el dato personal. El API ya no se lo manda a Sentry; el navegador lo mandaba
+ * en la URL de la página, en el Referer y en las migas de navegación y de
+ * peticiones que acompañan cada error.
+ */
+describe("scrubBrowserEvent (lo que sale a Sentry desde el navegador)", () => {
+  const conDatos = (): ErrorEvent => ({
+    type: undefined,
+    message: "Falló la pantalla",
+    request: {
+      url: "https://app.sellpointy.com/reception/customers?query=5512345678#arriba",
+      query_string: "query=5512345678",
+      cookies: { sesion: "secreta" },
+      headers: {
+        Referer: "https://app.sellpointy.com/pos/sales?search=Rosa%20Luna",
+        "User-Agent": "Mozilla/5.0",
+      },
+    },
+    breadcrumbs: [
+      {
+        category: "navigation",
+        data: {
+          from: "/pos/sales?search=Rosa",
+          to: "/reception/customers?query=5512345678#arriba",
+        },
+      },
+      {
+        category: "fetch",
+        type: "http",
+        data: { method: "GET", url: "/api/customers?search=Rosa%20Luna", status_code: 200 },
+      },
+      {
+        category: "xhr",
+        type: "http",
+        data: { method: "POST", url: "https://app.sellpointy.com/api/x?telefono=5512345678" },
+      },
+      { category: "console", level: "info", message: "[barcode-scanner] capabilities" },
+    ],
+  });
+
+  it("la URL de la página sale sin lo que se buscó, y sin cookies, Referer ni query suelta", () => {
+    const { request } = scrubBrowserEvent(conDatos());
+
+    expect(request).toEqual({
+      url: "https://app.sellpointy.com/reception/customers",
+      headers: { "User-Agent": "Mozilla/5.0" },
+    });
+  });
+
+  it("las migas de navegación y de peticiones salen sin la query, con lo demás intacto", () => {
+    const { breadcrumbs } = scrubBrowserEvent(conDatos());
+
+    expect(breadcrumbs).toEqual([
+      { category: "navigation", data: { from: "/pos/sales", to: "/reception/customers" } },
+      {
+        category: "fetch",
+        type: "http",
+        data: { method: "GET", url: "/api/customers", status_code: 200 },
+      },
+      {
+        category: "xhr",
+        type: "http",
+        data: { method: "POST", url: "https://app.sellpointy.com/api/x" },
+      },
+      { category: "console", level: "info", message: "[barcode-scanner] capabilities" },
+    ]);
+  });
+
+  it("lo buscado no sale por ningún lado del evento", () => {
+    const enviado = JSON.stringify(scrubBrowserEvent(conDatos()));
+
+    expect(enviado).not.toContain("5512345678");
+    expect(enviado).not.toContain("Rosa");
+    expect(enviado).not.toContain("secreta");
+  });
+
+  it("un evento sin petición ni migas sale igual", () => {
+    const evento: ErrorEvent = { type: undefined, message: "Sin contexto" };
+
+    expect(scrubBrowserEvent(evento)).toEqual(evento);
+  });
+
+  it("Sentry.init recibe el filtro, sin sesiones y sin trazas", () => {
+    const opciones = sentryWebOptions("https://abc123@o000.ingest.sentry.io/000", "1.10.0");
+
+    expect(opciones.beforeSend).toBe(scrubBrowserEvent);
+    expect(opciones.integrations).toBe(sinSesiones);
+    expect(opciones.tracesSampleRate).toBe(0);
+    expect(opciones.release).toBe("sellpoint@1.10.0");
   });
 });

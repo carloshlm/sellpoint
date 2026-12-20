@@ -15,6 +15,8 @@
  * tarda cada request es peso sin retorno todavía.
  */
 
+import type { Breadcrumb, BrowserOptions, ErrorEvent } from "@sentry/react";
+
 const PRODUCTION_HOSTNAME = "app.sellpointy.com";
 
 export function shouldEnableSentry(hostname: string, dsn: string | undefined): boolean {
@@ -35,6 +37,79 @@ export function sinSesiones<T extends { name: string }>(integraciones: T[]): T[]
   return integraciones.filter((integracion) => integracion.name !== "BrowserSession");
 }
 
+/**
+ * Lo que se busca viaja en la query (`/reception/customers?query=5512345678`,
+ * el nombre de un paciente) y ahí lo buscado ES el dato personal (2026-12-20).
+ * Se corta en el primer `?` o `#`: la ruta basta para saber qué pantalla falló.
+ */
+function urlSinQuery(url: string): string {
+  const corte = url.search(/[?#]/);
+  return corte === -1 ? url : url.slice(0, corte);
+}
+
+/** El Referer repite la URL de la página anterior, con su query; la sesión no sale nunca. */
+const CABECERAS_QUE_NO_SALEN = new Set(["referer", "referrer", "cookie", "authorization"]);
+
+/** Navegación (`from`, `to`) y peticiones `fetch`/`xhr` (`url`) guardan URLs con su query. */
+const CAMPOS_CON_URL = ["url", "from", "to"] as const;
+
+function migaSinQuery(miga: Breadcrumb): Breadcrumb {
+  if (!miga.data) {
+    return miga;
+  }
+  const data = { ...miga.data };
+  for (const campo of CAMPOS_CON_URL) {
+    const valor = data[campo];
+    if (typeof valor === "string") {
+      data[campo] = urlSinQuery(valor);
+    }
+  }
+  return { ...miga, data };
+}
+
+/**
+ * El mismo filtro que el API (`scrubSentryEvent`), más las migas que solo
+ * existen en el navegador (2026-12-20). Antes de esto, cada error llevaba a
+ * Sentry la URL de la página, el Referer y las últimas navegaciones y
+ * peticiones, todas con lo que la persona había buscado.
+ */
+export function scrubBrowserEvent(event: ErrorEvent): ErrorEvent {
+  const limpio: ErrorEvent = { ...event };
+  if (event.request) {
+    const { data: _data, query_string: _query, cookies: _cookies, ...request } = event.request;
+    if (request.url) {
+      request.url = urlSinQuery(request.url);
+    }
+    if (request.headers) {
+      request.headers = Object.fromEntries(
+        Object.entries(request.headers).filter(
+          ([nombre]) => !CABECERAS_QUE_NO_SALEN.has(nombre.toLowerCase()),
+        ),
+      );
+    }
+    limpio.request = request;
+  }
+  if (event.breadcrumbs) {
+    limpio.breadcrumbs = event.breadcrumbs.map(migaSinQuery);
+  }
+  return limpio;
+}
+
+/** Las opciones de `Sentry.init`, aparte para que la prueba vea que el filtro va puesto. */
+export function sentryWebOptions(dsn: string | undefined, version: string): BrowserOptions {
+  return {
+    dsn,
+    // Solo captura de errores: nada de transacciones.
+    tracesSampleRate: 0,
+    // Ni avisos de sesión en cada carga de página: ver `sinSesiones`.
+    integrations: sinSesiones,
+    // F6-RELEASE-04: los errores se agrupan por versión desplegada.
+    release: `sellpoint@${version}`,
+    // Sin lo que se buscó, ni cookies, ni Referer: ver `scrubBrowserEvent`.
+    beforeSend: scrubBrowserEvent,
+  };
+}
+
 export function installSentry(): void {
   const dsn = import.meta.env.VITE_SENTRY_DSN as string | undefined;
   if (!shouldEnableSentry(window.location.hostname, dsn)) {
@@ -42,14 +117,6 @@ export function installSentry(): void {
   }
 
   void import("@sentry/react").then((Sentry) => {
-    Sentry.init({
-      dsn,
-      // Solo captura de errores: nada de transacciones.
-      tracesSampleRate: 0,
-      // Ni avisos de sesión en cada carga de página: ver `sinSesiones`.
-      integrations: sinSesiones,
-      // F6-RELEASE-04: los errores se agrupan por versión desplegada.
-      release: `sellpoint@${import.meta.env.VITE_APP_VERSION ?? "0.0.0"}`,
-    });
+    Sentry.init(sentryWebOptions(dsn, import.meta.env.VITE_APP_VERSION ?? "0.0.0"));
   });
 }
