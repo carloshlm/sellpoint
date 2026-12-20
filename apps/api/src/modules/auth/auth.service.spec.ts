@@ -20,7 +20,7 @@ import type { OneTimeTokenService } from "./services/one-time-token.service";
 import type { RefreshTokenService } from "./services/refresh-token.service";
 import type { TokenService } from "./services/token.service";
 
-type FakeRedis = { set: jest.Mock; del: jest.Mock };
+type FakeRedis = { set: jest.Mock; del: jest.Mock; eval: jest.Mock };
 
 const NOW = new Date("2026-08-12T12:00:00Z");
 
@@ -173,6 +173,7 @@ function buildService(overrides?: {
   const redis: FakeRedis = {
     set: jest.fn().mockResolvedValue("OK"),
     del: jest.fn().mockResolvedValue(1),
+    eval: jest.fn().mockResolvedValue(0),
   };
 
   const entitlements = {
@@ -568,19 +569,31 @@ describe("AuthService.login (AUTH-REQ-03/04 — a prueba de enumeración)", () =
   // W2 del verify de f1-auth, cobrado en producción (2026-08-14): el throttle
   // contaba también los logins EXITOSOS, así que 5 entradas legítimas en 15
   // min dejaban al usuario —y a su oficina detrás del mismo NAT— sin poder
-  // loguearse. Acertar la password prueba que no sos un atacante adivinando.
-  it("un login EXITOSO libera los contadores de throttle de IP y de email", async () => {
+  // loguearse. Acertar la password prueba que no eres un atacante adivinando.
+  //
+  // F10-SEC2-11: pero acertar tampoco borra los fallos de los demás. Se borra
+  // la cuenta de SU correo en esa IP (sus propios errores) y a la IP y al tope
+  // del correo se les devuelve solo el intento que salió bien.
+  it("un login EXITOSO borra la cuenta de su correo en esa IP y devuelve su intento a la IP y al tope del correo", async () => {
     const { service, redis } = await initService({
       userRow: activeUser(),
       permissions: [],
     });
+    const email = loginInput.email.toLowerCase();
 
     await service.login(loginInput, { ip: "1.2.3.4", userAgent: "jest" });
 
-    expect(redis.del).toHaveBeenCalledWith(
+    expect(redis.del).toHaveBeenCalledWith(`throttle:auth-email-ip:1.2.3.4/${email}`);
+    expect(redis.eval).toHaveBeenCalledWith(
+      expect.any(String),
+      2,
       "throttle:auth-ip:1.2.3.4",
-      `throttle:auth-email:${loginInput.email.toLowerCase()}`,
+      `throttle:auth-email:${email}`,
     );
+    // La cuenta de la IP ya no se borra: los fallos de antes siguen contando.
+    for (const llamada of redis.del.mock.calls) {
+      expect(llamada).not.toContain("throttle:auth-ip:1.2.3.4");
+    }
   });
 
   it("un login FALLIDO no libera nada: los intentos malos siguen acumulando", async () => {
@@ -592,14 +605,18 @@ describe("AuthService.login (AUTH-REQ-03/04 — a prueba de enumeración)", () =
     await expect(service.login(loginInput, { ip: "1.2.3.4" })).rejects.toBeDefined();
 
     expect(redis.del).not.toHaveBeenCalled();
+    expect(redis.eval).not.toHaveBeenCalled();
   });
 
-  it("si Redis cae al liberar el throttle, el login NO se rompe (fail-open)", async () => {
+  it.each([
+    ["borrar la cuenta del par", "del"],
+    ["devolver el intento", "eval"],
+  ] as const)("si Redis cae al %s, el login NO se rompe (fail-open)", async (_caso, metodo) => {
     const { service, redis } = await initService({
       userRow: activeUser(),
       permissions: [],
     });
-    (redis.del as jest.Mock).mockRejectedValueOnce(new Error("redis caído"));
+    redis[metodo].mockRejectedValueOnce(new Error("redis caído"));
 
     await expect(
       service.login(loginInput, { ip: "1.2.3.4", userAgent: "jest" }),

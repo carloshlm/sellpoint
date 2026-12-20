@@ -107,6 +107,42 @@ describe("si Redis se detiene, se sigue vendiendo (F10-SEC2-05)", () => {
     expect(sinLimite).toHaveLength(1);
   });
 
+  // F10-SEC2-11: contar el intento del código ahora es un solo script de Redis;
+  // si no corre, el código sigue sin revisarse (503) y la venta no se abre.
+  it("con Redis caído, lo que pide el código de autorización espera (503) en menos de 2 s y no se vende", async () => {
+    const fx = await registerTenant(app, "sin-redis-codigo");
+    const almacen = await almacenInicial(prisma, fx.tenantId);
+    const producto = await crearProducto(app, fx.token, 100);
+    await cargarStock(app, fx.token, almacen, producto.id, 10);
+    await http()
+      .post("/pos/session")
+      .set("Authorization", bearer(fx.token))
+      .send({ warehouseId: almacen, openingCash: 500 })
+      .expect(201);
+    await http()
+      .patch("/tenants/me")
+      .set("Authorization", bearer(fx.token))
+      .send({ discountCode: "4321", discountMaxPercent: 10 })
+      .expect(200);
+
+    const venta = await medir(() =>
+      http()
+        .post("/pos/sales")
+        .set("Authorization", bearer(fx.token))
+        .send({
+          paymentMethod: "cash",
+          lines: [{ productId: producto.id, quantity: 1 }],
+          discount: { amount: 5, code: "4321" },
+        }),
+    );
+
+    expect(venta.resultado.status).toBe(503);
+    expect(venta.resultado.body).toMatchObject({ code: "pos.authorization_code_unavailable" });
+    expect(venta.ms).toBeLessThan(2000);
+    const ventas = await prisma.withTenantContext(fx.tenantId, (tx) => tx.sale.count());
+    expect(ventas).toBe(0);
+  });
+
   it("/health contesta enseguida que Redis está caído, en lugar de quedarse esperando", async () => {
     const salud = await medir(() => http().get("/health"));
 

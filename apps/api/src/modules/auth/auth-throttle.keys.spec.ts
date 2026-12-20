@@ -1,4 +1,28 @@
-import { authEmailThrottleKey, normalizeThrottleEmail } from "./auth-throttle.keys";
+import {
+  authEmailIpThrottleKey,
+  authEmailThrottleKey,
+  authIpThrottleKey,
+  authMailThrottleKey,
+  normalizeThrottleEmail,
+} from "./auth-throttle.keys";
+
+describe("claves del límite de intentos (F10-SEC2-11)", () => {
+  it("cada presupuesto tiene su clave: IP, correo e IP al entrar, correo al entrar y correos enviados", () => {
+    expect(authIpThrottleKey("1.2.3.4")).toBe("throttle:auth-ip:1.2.3.4");
+    expect(authEmailIpThrottleKey("1.2.3.4", "ana@example.com")).toBe(
+      "throttle:auth-email-ip:1.2.3.4/ana@example.com",
+    );
+    expect(authEmailThrottleKey("ana@example.com")).toBe("throttle:auth-email:ana@example.com");
+    expect(authMailThrottleKey("ana@example.com")).toBe("throttle:auth-mail:ana@example.com");
+  });
+
+  it("una IPv6 no se confunde con el correo: la IP va antes de la diagonal, que no lleva", () => {
+    expect(authEmailIpThrottleKey("::1", "a@b.com")).toBe("throttle:auth-email-ip:::1/a@b.com");
+    expect(authEmailIpThrottleKey("::1", "a@b.com")).not.toBe(
+      authEmailIpThrottleKey("::", "1:a@b.com"),
+    );
+  });
+});
 
 describe("normalizeThrottleEmail", () => {
   it("un correo normal se recorta y pasa a minúsculas, igual que siempre", () => {

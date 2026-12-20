@@ -70,7 +70,7 @@ for vhost in app sandbox; do
     continue
   fi
 
-  for cabecera in "= /api/auth/refresh" "/api/auth/"; do
+  for cabecera in "= /api/auth/refresh" "^~ /api/auth/"; do
     if ! texto="$(bloque "$archivo" "$cabecera")"; then
       falla "${vhost}: no encuentro «location ${cabecera}»"
       continue

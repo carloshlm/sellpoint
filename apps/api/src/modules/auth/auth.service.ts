@@ -24,7 +24,9 @@ import { TermsService } from "../legal/terms.service";
 import { MAILER, type MailerPort } from "../mail/mailer.port";
 import { TENANT_SELECT, type TenantBlock, toTenantBlock } from "../tenants/tenant.types";
 import { TenantsService } from "../tenants/tenants.service";
+import { refundAttempt } from "./attempt-counter";
 import {
+  authEmailIpThrottleKey,
   authEmailThrottleKey,
   authIpThrottleKey,
   normalizeThrottleEmail,
@@ -318,9 +320,9 @@ export class AuthService implements OnModuleInit {
     // throttle contaba TODOS los intentos, también los EXITOSOS. Un usuario
     // que acierta su password gastaba presupuesto anti-fuerza-bruta, así que
     // 5 logins legítimos en 15 min lo dejaban afuera — y a toda su oficina
-    // detrás del mismo NAT. Acertar la password DEMUESTRA que no sos un
-    // atacante adivinando: se liberan los dos contadores. Los intentos
-    // FALLIDOS siguen acumulando, que es lo único que el límite debe frenar.
+    // detrás del mismo NAT. Acertar la password DEMUESTRA que no eres un
+    // atacante adivinando: el acierto no gasta. Pero tampoco borra los fallos
+    // de los demás (F10-SEC2-11): ver `clearAuthThrottle`.
     await this.clearAuthThrottle(meta.ip, input.email);
 
     return this.prisma.withTenantContext(tenantId, async (tx) => {
@@ -903,21 +905,32 @@ export class AuthService implements OnModuleInit {
   }
 
   /**
-   * Libera los contadores de throttle tras una autenticación EXITOSA (ver el
-   * comentario en `login`). Fail-open con WARN, mismo criterio que el resto
-   * de lo que toca Redis: si Redis no responde, el peor caso es que el
-   * usuario conserve un contador que expira solo en 15 min — nunca romper un
-   * login que ya fue válido.
+   * Ajusta los contadores de throttle tras una autenticación EXITOSA (ver el
+   * comentario en `login`), sin borrar lo que no es del dueño (F10-SEC2-11):
+   *
+   * - la cuenta de su correo DESDE ESA IP se borra: sus errores de dedo antes
+   *   de acertar son suyos;
+   * - a la IP y al tope del correo solo se les devuelve el intento que salió
+   *   bien. Los fallos de antes siguen contando: entrar a la cuenta propia no
+   *   reinicia el límite de una IP que viene probando correos ajenos, ni el
+   *   de un correo que reciben intentos desde otras IP.
+   *
+   * Fail-open con WARN, mismo criterio que el resto de lo que toca Redis: si
+   * Redis no responde, el peor caso es que el usuario conserve un contador
+   * que expira solo — nunca romper un login que ya fue válido.
    */
   private async clearAuthThrottle(ip: string | undefined, email: string): Promise<void> {
     const normalizedEmail = normalizeThrottleEmail(email);
-    const keys = [
-      authIpThrottleKey(ip),
-      ...(normalizedEmail ? [authEmailThrottleKey(normalizedEmail)] : []),
-    ];
 
     try {
-      await this.redis.del(...keys);
+      if (normalizedEmail) {
+        await this.redis.del(authEmailIpThrottleKey(ip, normalizedEmail));
+      }
+      await refundAttempt(
+        this.redis,
+        authIpThrottleKey(ip),
+        ...(normalizedEmail ? [authEmailThrottleKey(normalizedEmail)] : []),
+      );
     } catch (error) {
       this.logger.warn(
         `Redis inalcanzable al liberar el throttle tras un login exitoso: ${

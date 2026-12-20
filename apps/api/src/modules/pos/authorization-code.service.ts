@@ -10,6 +10,7 @@ import {
 import type { Redis } from "ioredis";
 import { HASHER, type HashPort } from "../../infrastructure/crypto/hash.port";
 import { REDIS_CLIENT } from "../../infrastructure/redis/redis.tokens";
+import { consumeAttempt } from "../auth/attempt-counter";
 import type { AuthUser } from "../auth/types/auth-user";
 
 /** F4-DISC: intentos fallidos del código antes del candado, y cuánto dura. */
@@ -33,7 +34,10 @@ export function authorizationAttemptsKey(tenantId: string, userId: string): stri
  *
  * Es una credencial y se defiende como tal: cinco intentos fallidos seguidos
  * bloquean a la persona quince minutos (429), cada intento se cuenta antes de
- * comparar el código, un código equivocado es 403 y el acierto borra la cuenta. La cuenta es la MISMA para todo lo
+ * comparar el código, un código equivocado es 403 y el acierto borra la
+ * cuenta. Contar y revisar el tope es un solo paso de Redis
+ * (`consumeAttempt`, F10-SEC2-11): de muchas peticiones simultáneas, como
+ * mucho cinco llegan a comparar el código. La cuenta es la MISMA para todo lo
  * que pide el código: equivocarse en un retiro también acerca el candado del
  * descuento, y al revés. Si no, cinco intentos por pantalla serían diez.
  *
@@ -58,37 +62,32 @@ export class AuthorizationCodeService {
     // se podría adivinar probando sin límite. Por eso, si Redis no responde, lo
     // que pide el código espera (503) y todo lo demás de la caja sigue: una
     // venta sin descuento no pasa por aquí.
-    let intentos: number;
+    //
+    // El intento se cuenta ANTES de comparar el código, y en el mismo paso se
+    // revisa el tope (F10-SEC2-11). Si Redis deja leer pero no escribir (disco
+    // lleno, memoria llena), el script falla y tampoco se compara: contar
+    // después del rechazo dejaría probar códigos sin llegar nunca al candado.
+    let cabe: boolean;
     try {
-      intentos = Number((await this.redis.get(llave)) ?? 0);
+      cabe = await consumeAttempt(
+        this.redis,
+        llave,
+        AUTHORIZATION_CODE_MAX_ATTEMPTS,
+        AUTHORIZATION_CODE_LOCK_SECONDS,
+      );
     } catch (error) {
       logger.warn(
-        `Redis inalcanzable, el código de autorización espera a que vuelva: ${
+        `Redis inalcanzable o sin poder anotar el intento, el código de autorización espera a que vuelva: ${
           error instanceof Error ? error.message : String(error)
         }`,
       );
       throw new ServiceUnavailableException({ message: "pos.authorization_code_unavailable" });
     }
-    if (intentos >= AUTHORIZATION_CODE_MAX_ATTEMPTS) {
+    if (!cabe) {
       throw new HttpException(
         { message: "pos.discount_code_locked" },
         HttpStatus.TOO_MANY_REQUESTS,
       );
-    }
-    // El intento se cuenta ANTES de comparar el código. Si Redis deja leer pero
-    // no escribir (disco lleno, memoria llena), contar después del rechazo
-    // dejaría probar códigos sin límite: cada intento fallaría al anotarse y
-    // nunca llegaría al candado. Si no se puede anotar, no se compara: 503.
-    try {
-      await this.redis.incr(llave);
-      await this.redis.expire(llave, AUTHORIZATION_CODE_LOCK_SECONDS);
-    } catch (error) {
-      logger.warn(
-        `Redis no deja anotar el intento, el código de autorización espera a que vuelva: ${
-          error instanceof Error ? error.message : String(error)
-        }`,
-      );
-      throw new ServiceUnavailableException({ message: "pos.authorization_code_unavailable" });
     }
     const valido = await this.hasher.verify(codeHash, code);
     if (!valido) {

@@ -467,7 +467,10 @@ describe("AdminTenantsService — eliminar (F7-LIFECYCLE-05)", () => {
   let prisma: { withTenantContext: Mock; tenant: { findUnique: Mock }; $queryRaw: Mock };
   let audit: { record: Mock };
   let hasher: { verify: Mock };
-  let redis: { get: Mock; incr: Mock; expire: Mock; del: Mock };
+  // F10-SEC2-11: contar el intento es UN script de Redis (`eval`) que responde
+  // 1 si cabe y 0 si ya se llegó al tope (`attempt-counter.spec.ts` prueba
+  // cómo cuenta; `sec2-attempts.e2e-spec.ts`, veinte peticiones a la vez).
+  let redis: { eval: Mock; del: Mock };
   let entitlements: { invalidate: Mock };
   let service: AdminTenantsService;
   const cuerpo = { password: "mi-clave", confirmName: "Acme" };
@@ -499,9 +502,7 @@ describe("AdminTenantsService — eliminar (F7-LIFECYCLE-05)", () => {
     audit = { record: jest.fn() };
     hasher = { verify: jest.fn().mockResolvedValue(true) };
     redis = {
-      get: jest.fn().mockResolvedValue(null),
-      incr: jest.fn().mockResolvedValue(1),
-      expire: jest.fn().mockResolvedValue(1),
+      eval: jest.fn().mockResolvedValue(1),
       del: jest.fn().mockResolvedValue(1),
     };
     entitlements = { invalidate: jest.fn().mockResolvedValue(undefined) };
@@ -607,7 +608,7 @@ describe("AdminTenantsService — eliminar (F7-LIFECYCLE-05)", () => {
     expect(tx.$queryRaw).not.toHaveBeenCalled();
   });
 
-  it("candado 4: la contraseña del ADMIN se verifica contra SU hash; si falla → 401 y cuenta el intento", async () => {
+  it("candado 4: la contraseña del ADMIN se verifica contra SU hash; el intento se cuenta antes y, si falla → 401", async () => {
     hasher.verify.mockResolvedValue(false);
     await expect(service.purge(ADMIN, TENANT, cuerpo, META)).rejects.toMatchObject({
       status: 401,
@@ -619,18 +620,31 @@ describe("AdminTenantsService — eliminar (F7-LIFECYCLE-05)", () => {
       select: { passwordHash: true },
     });
     expect(hasher.verify).toHaveBeenCalledWith("hash-del-admin", "mi-clave");
-    expect(redis.incr).toHaveBeenCalledWith(`throttle:admin-purge:${ADMIN.userId}`);
-    expect(redis.expire).toHaveBeenCalledWith(`throttle:admin-purge:${ADMIN.userId}`, 15 * 60);
+    // Tope 5 por quince minutos, contado ANTES de verificar (F10-SEC2-11).
+    expect(redis.eval).toHaveBeenCalledWith(
+      expect.any(String),
+      1,
+      `throttle:admin-purge:${ADMIN.userId}`,
+      5,
+      15 * 60,
+    );
+    const [contar = 0] = redis.eval.mock.invocationCallOrder;
+    const [verificar = 0] = hasher.verify.mock.invocationCallOrder;
+    expect(contar).toBeGreaterThan(0);
+    expect(contar).toBeLessThan(verificar);
+    expect(redis.del).not.toHaveBeenCalled();
     expect(tx.$queryRaw).not.toHaveBeenCalled();
   });
 
-  it("al quinto fallo → 429 sin verificar nada", async () => {
-    redis.get.mockResolvedValue("5");
+  it("al quinto fallo → 429 sin verificar nada, ni leer el hash", async () => {
+    redis.eval.mockResolvedValue(0);
     await expect(service.purge(ADMIN, TENANT, cuerpo, META)).rejects.toMatchObject({
       status: 429,
       response: { message: "admin.too_many_attempts" },
     });
     expect(hasher.verify).not.toHaveBeenCalled();
+    expect(tx.user.findUnique).not.toHaveBeenCalled();
+    expect(tx.$queryRaw).not.toHaveBeenCalled();
   });
 
   it("camino feliz: purga en el tenant del actor, audita con snapshot y resumen, tira el caché y libera los intentos", async () => {

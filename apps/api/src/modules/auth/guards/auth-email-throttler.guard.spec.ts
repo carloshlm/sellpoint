@@ -120,7 +120,72 @@ describe("AuthEmailThrottlerGuard", () => {
     });
   });
 
-  it("handler=forgotPassword también aplica auth-email", async () => {
+  // F10-SEC2-11: el límite de 10 por hora se cuenta por correo E IP, para que
+  // quien prueba desde otro lado no deje fuera al dueño; arriba de eso, un
+  // tope por correo diez veces más alto frena a quien reparte intentos entre
+  // muchas IP.
+  it("handler=login cuenta por correo e IP (10/h) y por correo con el tope de 100/h", async () => {
+    const { guard, storage } = buildGuard();
+    const context = buildContext({
+      handlerName: "login",
+      ip: "1.2.3.4",
+      body: { email: "alguien@acme.com" },
+    });
+
+    await expect(guard.canActivate(context)).resolves.toBe(true);
+    expect(storage.increment).toHaveBeenCalledTimes(3);
+    expect(storage.increment).toHaveBeenNthCalledWith(
+      2,
+      "throttle:auth-email-ip:1.2.3.4/alguien@acme.com",
+      3_600_000,
+      10,
+      3_600_000,
+      "auth-email-ip",
+    );
+    expect(storage.increment).toHaveBeenNthCalledWith(
+      3,
+      "throttle:auth-email:alguien@acme.com",
+      3_600_000,
+      100,
+      3_600_000,
+      "auth-email",
+    );
+  });
+
+  it("el tope por correo sigue al límite configurado: diez veces THROTTLE_AUTH_EMAIL_LIMIT", async () => {
+    const { guard, storage } = buildGuard({ env: { THROTTLE_AUTH_EMAIL_LIMIT: 3 } });
+    const context = buildContext({ handlerName: "login", body: { email: "a@b.com" } });
+
+    await expect(guard.canActivate(context)).resolves.toBe(true);
+    expect(storage.increment).toHaveBeenCalledWith(
+      "throttle:auth-email:a@b.com",
+      3_600_000,
+      30,
+      3_600_000,
+      "auth-email",
+    );
+  });
+
+  it("handler=login con el par correo-IP bloqueado → 429 y no gasta el tope por correo", async () => {
+    const { guard, storage } = buildGuard({
+      increment: (key) => Promise.resolve({ isBlocked: key.startsWith("throttle:auth-email-ip:") }),
+    });
+    const context = buildContext({ handlerName: "login", body: { email: "a@b.com" } });
+
+    await expect(guard.canActivate(context)).rejects.toMatchObject({
+      status: HttpStatus.TOO_MANY_REQUESTS,
+      response: { message: "auth.too_many_attempts" },
+    });
+    expect(storage.increment).not.toHaveBeenCalledWith(
+      "throttle:auth-email:a@b.com",
+      expect.anything(),
+      expect.anything(),
+      expect.anything(),
+      expect.anything(),
+    );
+  });
+
+  it("handler=forgotPassword usa su propio presupuesto por correo (10/h), aparte del de entrar", async () => {
     const { guard, storage } = buildGuard();
     const context = buildContext({
       handlerName: "forgotPassword",
@@ -128,18 +193,19 @@ describe("AuthEmailThrottlerGuard", () => {
     });
 
     await expect(guard.canActivate(context)).resolves.toBe(true);
+    expect(storage.increment).toHaveBeenCalledTimes(2);
     expect(storage.increment).toHaveBeenCalledWith(
-      "throttle:auth-email:alguien@acme.com",
+      "throttle:auth-mail:alguien@acme.com",
       3_600_000,
       10,
       3_600_000,
-      "auth-email",
+      "auth-mail",
     );
   });
 
   // F10-MANFIX-11: pedir otro correo de verificación manda un correo a un
   // tercero, igual que forgot-password — y comparte su presupuesto por email.
-  it("handler=resendVerification también aplica auth-email, con la MISMA clave que forgot-password", async () => {
+  it("handler=resendVerification usa la MISMA clave que forgot-password", async () => {
     const { guard, storage } = buildGuard();
     const context = buildContext({
       handlerName: "resendVerification",
@@ -147,12 +213,13 @@ describe("AuthEmailThrottlerGuard", () => {
     });
 
     await expect(guard.canActivate(context)).resolves.toBe(true);
+    expect(storage.increment).toHaveBeenCalledTimes(2);
     expect(storage.increment).toHaveBeenCalledWith(
-      "throttle:auth-email:alguien@acme.com",
+      "throttle:auth-mail:alguien@acme.com",
       3_600_000,
       10,
       3_600_000,
-      "auth-email",
+      "auth-mail",
     );
   });
 
@@ -170,6 +237,13 @@ describe("AuthEmailThrottlerGuard", () => {
       expect.any(Number),
       expect.any(Number),
       "auth-email",
+    );
+    expect(storage.increment).toHaveBeenCalledWith(
+      "throttle:auth-email-ip:1.2.3.4/alguien@acme.com",
+      expect.any(Number),
+      expect.any(Number),
+      expect.any(Number),
+      "auth-email-ip",
     );
   });
 
@@ -193,11 +267,23 @@ describe("AuthEmailThrottlerGuard", () => {
   it("Redis caído en el chequeo de email → fail-open, permite la request", async () => {
     const { guard } = buildGuard({
       increment: (key) =>
-        key.startsWith("throttle:auth-email:")
+        key.startsWith("throttle:auth-email")
           ? Promise.reject(new Error("ECONNREFUSED"))
           : Promise.resolve({ isBlocked: false }),
     });
     const context = buildContext({ handlerName: "login", body: { email: "a@b.com" } });
+
+    await expect(guard.canActivate(context)).resolves.toBe(true);
+  });
+
+  it("Redis caído en el chequeo de correos (forgot-password) → fail-open, permite la request", async () => {
+    const { guard } = buildGuard({
+      increment: (key) =>
+        key.startsWith("throttle:auth-mail:")
+          ? Promise.reject(new Error("ECONNREFUSED"))
+          : Promise.resolve({ isBlocked: false }),
+    });
+    const context = buildContext({ handlerName: "forgotPassword", body: { email: "a@b.com" } });
 
     await expect(guard.canActivate(context)).resolves.toBe(true);
   });

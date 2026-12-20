@@ -44,7 +44,8 @@ const MS_PER_DAY = 24 * 60 * 60 * 1000;
 // f1-auth AUTH-REQ-12/U6-02: guard aplicado a NIVEL DE CONTROLLER — cubre
 // todas las rutas de /auth/* con el chequeo de IP (design AD-7: "/auth/*"
 // entero); el guard mismo restringe internamente el chequeo de email a
-// login/forgot-password/resend-verification (EMAIL_TRACKED_HANDLERS).
+// login (`LOGIN_HANDLER`) y a forgot-password/resend-verification
+// (`MAIL_HANDLERS`), cada uno con su presupuesto (F10-SEC2-11).
 @ApiTags("auth")
 @Controller("auth")
 @UseGuards(AuthEmailThrottlerGuard)
@@ -192,7 +193,7 @@ export class AuthController {
   // MISMO body, exista o no la cuenta y esté o no verificada; el trabajo real
   // vive adentro de authService.resendVerification. El nombre del método es
   // el contrato del límite por email en `AuthEmailThrottlerGuard`
-  // (`EMAIL_TRACKED_HANDLERS`): renombrarlo le quita ese límite en silencio, y
+  // (`MAIL_HANDLERS`): renombrarlo le quita ese límite en silencio, y
   // por eso lo vigila `auth-throttling.e2e-spec.ts` pasando por esta ruta.
   @Public()
   @Post("resend-verification")

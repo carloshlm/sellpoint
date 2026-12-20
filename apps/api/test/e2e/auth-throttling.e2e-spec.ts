@@ -6,6 +6,7 @@ import request from "supertest";
 import { AppModule } from "../../src/app.module";
 import { MAILER } from "../../src/modules/mail/mailer.port";
 import { NoopMailer } from "../../src/modules/mail/noop.mailer";
+import { BILLING_TEST_PASSWORD, registerTenant } from "./support/billing-scenario";
 import { startTestApp } from "./support/start-test-app";
 
 const PASSWORD = "twelve-characters";
@@ -105,20 +106,152 @@ describe("Throttling de /auth/* (e2e)", () => {
     expect(fromB.status).toBe(401);
   });
 
-  it("auth-email: el 11º intento con el MISMO email (desde IPs distintas) → 429 auth.too_many_attempts", async () => {
-    const email = uniqueEmail();
+  // ── F10-SEC2-11: LÍMITES QUE FRENAN A QUIEN PRUEBA SIN DEJAR FUERA AL DUEÑO ──
+  //
+  // Antes, los 10 intentos por hora se contaban SOLO por correo: quien supiera
+  // el correo del dueño lo dejaba fuera con diez intentos desde dos o tres IP,
+  // y además entrar, pedir una contraseña nueva y reenviar la verificación
+  // gastaban el mismo presupuesto. Ahora el límite de 10 por hora es por correo
+  // E IP, hay un tope por correo diez veces más alto, y pedir correos (nueva
+  // contraseña y verificación) tiene su propio presupuesto.
+
+  // Un dueño real (registrado y verificado) sin gastar ningún contador.
+  async function ownerWithoutThrottle() {
+    const config = app.get(ConfigService);
+    config.set("THROTTLE_ENABLED", false);
+    try {
+      return await registerTenant(app, "throttle-owner");
+    } finally {
+      config.set("THROTTLE_ENABLED", true);
+    }
+  }
+
+  // Cambia un límite solo durante `fn` (el ConfigService es de toda la app).
+  async function withLimit(key: string, value: number, fn: () => Promise<void>) {
+    const config = app.get(ConfigService);
+    const before = config.get<number>(key) as number;
+    config.set(key, value);
+    try {
+      await fn();
+    } finally {
+      config.set(key, before);
+    }
+  }
+
+  it("aunque alguien falle 10 veces con tu correo desde otras IP, tú entras desde la tuya con tu contraseña", async () => {
+    const owner = await ownerWithoutThrottle();
 
     for (let i = 0; i < 10; i += 1) {
-      const res = await loginAttempt(email, nextFakeIp());
+      const res = await loginAttempt(owner.email, nextFakeIp());
       expect(res.status).toBe(401);
     }
 
-    const blocked = await loginAttempt(email, nextFakeIp());
+    const ownLogin = await loginAttempt(owner.email, nextFakeIp(), BILLING_TEST_PASSWORD);
+    expect(ownLogin.status).toBe(200);
+    expect(ownLogin.body).toMatchObject({ accessToken: expect.any(String) });
+  });
+
+  it("límite por correo e IP: el 11º intento con el mismo correo desde la misma IP → 429", async () => {
+    // El límite por IP (5 cada 15 min) actuaría antes: se sube para ver el del par.
+    await withLimit("THROTTLE_AUTH_IP_LIMIT", 1000, async () => {
+      const email = uniqueEmail();
+      const ip = nextFakeIp();
+
+      for (let i = 0; i < 10; i += 1) {
+        const res = await loginAttempt(email, ip);
+        expect(res.status).toBe(401);
+      }
+
+      const blocked = await loginAttempt(email, ip);
+      expect(blocked.status).toBe(429);
+      expect(blocked.body).toMatchObject({ code: "auth.too_many_attempts" });
+
+      // El mismo correo desde otra IP sigue revisándose.
+      const otherIp = await loginAttempt(email, nextFakeIp());
+      expect(otherIp.status).toBe(401);
+    });
+  });
+
+  it("tope por correo: tras diez veces el límite por correo e IP, desde IPs distintas, el siguiente → 429 venga de donde venga", async () => {
+    // Con 2 por correo e IP el tope queda en 20: el mismo cálculo con menos peticiones.
+    await withLimit("THROTTLE_AUTH_EMAIL_LIMIT", 2, async () => {
+      const email = uniqueEmail();
+
+      for (let i = 0; i < 20; i += 1) {
+        const res = await loginAttempt(email, nextFakeIp());
+        expect(res.status).toBe(401);
+      }
+
+      const blocked = await loginAttempt(email, nextFakeIp());
+      expect(blocked.status).toBe(429);
+      expect(blocked.body).toMatchObject({ code: "auth.too_many_attempts" });
+    });
+  });
+
+  it("los intentos fallidos al entrar no gastan el presupuesto de pedir una contraseña nueva", async () => {
+    const email = uniqueEmail();
+
+    for (let i = 0; i < 10; i += 1) {
+      await loginAttempt(email, nextFakeIp()).then((r) => expect(r.status).toBe(401));
+    }
+
+    await request(app.getHttpServer())
+      .post("/auth/forgot-password")
+      .set("X-Forwarded-For", nextFakeIp())
+      .send({ email })
+      .expect(202);
+  });
+
+  it("pedir correos hasta el límite no impide entrar con la contraseña correcta", async () => {
+    const owner = await ownerWithoutThrottle();
+
+    for (let i = 0; i < 10; i += 1) {
+      const ruta = i % 2 === 0 ? "/auth/forgot-password" : "/auth/resend-verification";
+      await request(app.getHttpServer())
+        .post(ruta)
+        .set("X-Forwarded-For", nextFakeIp())
+        .send({ email: owner.email })
+        .expect(202);
+    }
+
+    const ownLogin = await loginAttempt(owner.email, nextFakeIp(), BILLING_TEST_PASSWORD);
+    expect(ownLogin.status).toBe(200);
+  });
+
+  it("un login correcto solo descuenta su propio intento: los fallos previos de la IP siguen contando", async () => {
+    const owner = await ownerWithoutThrottle();
+    const ip = nextFakeIp();
+
+    for (let i = 0; i < 4; i += 1) {
+      await loginAttempt(uniqueEmail(), ip).then((r) => expect(r.status).toBe(401));
+    }
+    await loginAttempt(owner.email, ip, BILLING_TEST_PASSWORD).then((r) =>
+      expect(r.status).toBe(200),
+    );
+
+    // Van 4 fallos: cabe uno más y el siguiente ya es 429.
+    await loginAttempt(uniqueEmail(), ip).then((r) => expect(r.status).toBe(401));
+    const blocked = await loginAttempt(uniqueEmail(), ip);
     expect(blocked.status).toBe(429);
     expect(blocked.body).toMatchObject({ code: "auth.too_many_attempts" });
   });
 
-  it("forgot-password también cuenta contra auth-email (mismo email, IPs distintas)", async () => {
+  it("entrar bien seis veces seguidas desde la misma IP no bloquea a nadie (los aciertos no gastan)", async () => {
+    const owner = await ownerWithoutThrottle();
+    const ip = nextFakeIp();
+
+    for (let i = 0; i < 6; i += 1) {
+      const res = await loginAttempt(owner.email, ip, BILLING_TEST_PASSWORD);
+      expect(res.status).toBe(200);
+    }
+    // Y la IP conserva su presupuesto completo para equivocarse.
+    for (let i = 0; i < 5; i += 1) {
+      await loginAttempt(uniqueEmail(), ip).then((r) => expect(r.status).toBe(401));
+    }
+    await loginAttempt(uniqueEmail(), ip).then((r) => expect(r.status).toBe(429));
+  });
+
+  it("forgot-password tiene su límite por correo (mismo email, IPs distintas): el 11º → 429", async () => {
     const email = uniqueEmail();
 
     for (let i = 0; i < 10; i += 1) {
@@ -139,12 +272,12 @@ describe("Throttling de /auth/* (e2e)", () => {
   });
 
   // F10-MANFIX-11: pedir otro correo de verificación tiene el MISMO límite que
-  // «olvidé mi contraseña» — no uno parecido: el mismo contador por email. Por
-  // eso se alternan las dos rutas y el 11º intento, sume lo que sume cada una,
-  // es el bloqueado. Esta prueba pasa por el controller de verdad: si alguien
-  // renombra el método, el guard (que lo reconoce por nombre) deja de contar y
-  // esto se pone en rojo.
-  it("resend-verification cuenta contra el MISMO auth-email que forgot-password: juntos, el 11º → 429", async () => {
+  // «olvidé mi contraseña» — no uno parecido: el mismo contador por email (desde
+  // F10-SEC2-11, aparte del de entrar). Por eso se alternan las dos rutas y el
+  // 11º intento, sume lo que sume cada una, es el bloqueado. Esta prueba pasa
+  // por el controller de verdad: si alguien renombra el método, el guard (que
+  // lo reconoce por nombre) deja de contar y esto se pone en rojo.
+  it("resend-verification cuenta contra el MISMO límite por correo que forgot-password: juntos, el 11º → 429", async () => {
     const email = uniqueEmail();
 
     for (let i = 0; i < 10; i += 1) {

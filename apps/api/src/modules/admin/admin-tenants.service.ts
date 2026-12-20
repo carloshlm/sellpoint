@@ -24,6 +24,7 @@ import { HASHER, type HashPort } from "../../infrastructure/crypto/hash.port";
 import { PrismaService } from "../../infrastructure/prisma/prisma.service";
 import { REDIS_CLIENT } from "../../infrastructure/redis/redis.module";
 import { AuditService } from "../audit/audit.service";
+import { consumeAttempt } from "../auth/attempt-counter";
 import type { RequestMeta } from "../auth/auth.service";
 import type { AuthUser } from "../auth/types/auth-user";
 import { EntitlementsService } from "../billing/entitlements.service";
@@ -389,13 +390,17 @@ export class AdminTenantsService {
 
   /**
    * La contraseña del administrador que pide el borrado, contra SU hash,
-   * con cinco fallos por 15 minutos en Redis (misma escala que el throttle
+   * con cinco intentos por 15 minutos en Redis (misma escala que el throttle
    * del login). Acertar libera el contador.
+   *
+   * F10-SEC2-11: el intento se cuenta ANTES de verificar, y en el mismo paso
+   * de Redis se revisa el tope (`consumeAttempt`): de muchas peticiones
+   * simultáneas, como mucho cinco llegan a argon2 y el resto recibe 429.
    */
   private async verificarPasswordDelAdmin(admin: AuthUser, password: string): Promise<void> {
     const key = `throttle:admin-purge:${admin.userId}`;
-    const intentos = Number((await this.redis.get(key)) ?? 0);
-    if (intentos >= PURGE_MAX_ATTEMPTS) {
+    const cabe = await consumeAttempt(this.redis, key, PURGE_MAX_ATTEMPTS, PURGE_ATTEMPTS_WINDOW_S);
+    if (!cabe) {
       throw new HttpException({ message: "admin.too_many_attempts" }, HttpStatus.TOO_MANY_REQUESTS);
     }
     const fila = await this.prisma.withTenantContext(admin.tenantId, (tx) =>
@@ -407,10 +412,6 @@ export class AdminTenantsService {
         ? await this.hasher.verify(fila.passwordHash, password)
         : false;
     if (!valida) {
-      const total = await this.redis.incr(key);
-      if (total === 1) {
-        await this.redis.expire(key, PURGE_ATTEMPTS_WINDOW_S);
-      }
       throw new UnauthorizedException({ message: "admin.password_mismatch" });
     }
     await this.redis.del(key);
