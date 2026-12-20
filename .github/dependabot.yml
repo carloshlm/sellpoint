@@ -58,8 +58,8 @@ updates:
     commit-message:
       prefix: "chore"
 
-  # F10-SEC2-30: nginx, Postgres, Redis y certbot van fijados por digest en los
-  # compose de infrastructure/; esto propone la versión nueva en vez de que se
+  # F10-SEC2-30: nginx, Postgres y Redis van fijados por digest en los compose
+  # de infrastructure/, y certbot por versión; esto propone la nueva en vez de que se
   # queden viejos. Las mayores de Postgres y Redis no se proponen: cambiar de
   # mayor exige migrar los datos a mano, no basta con aceptar un PR. Las
   # imágenes propias (GHCR y php-fpm) no salen de un registro público.

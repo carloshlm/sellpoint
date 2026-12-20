@@ -259,11 +259,14 @@ services:
       dockerfile: php-fpm.Dockerfile
     image: sellpoint-php-fpm:local
     container_name: sellpoint-php-fpm
-    # F10-SEC2-30: el proceso maestro es root solo para pasar cada pool a su
-    # usuario (laradoc, berrinchitos).
+    # F10-SEC2-30: el proceso maestro es root para pasar cada pool a su usuario
+    # (laradoc, berrinchitos) y, con KILL, para mandarles señales a esos
+    # workers, que ya no son de su mismo usuario. Sin KILL los workers ociosos
+    # nunca se recogen y el USR2 de cada despliegue se queda atorado, con los
+    # sitios sin responder (se reprodujo en local).
     security_opt: ["no-new-privileges:true"]
     cap_drop: [ALL]
-    cap_add: [SETUID, SETGID]
+    cap_add: [SETUID, SETGID, KILL]
     pids_limit: 100
     restart: unless-stopped
     logging: *log-rotado
@@ -316,7 +319,12 @@ services:
 
   # One-shot: emisión/renovación de certificados (`docker compose run --rm certbot ...`).
   certbot:
-    image: certbot/certbot:v5.12.1@sha256:413b8d8eecba42541b89c2e0fa9bcc858ac110447371a7f4fd79b789283344dc
+    # Por versión exacta y SIN digest, a diferencia de nginx, Postgres y Redis:
+    # certbot nunca tiene un contenedor vivo, y una imagen que solo tiene
+    # digest puede contar como «dangling» para el `docker image prune` de cada
+    # despliegue. Se la llevaría y la renovación de las 4:30 volvería a
+    # depender de que Docker Hub responda (ver deploy-remote.sh).
+    image: certbot/certbot:v5.12.1
     container_name: sellpoint-certbot
     # F10-SEC2-30: sin privilegios nuevos y con tope de procesos. Conserva sus
     # capacidades: corre como root, escribe certificados y llaves, y si la

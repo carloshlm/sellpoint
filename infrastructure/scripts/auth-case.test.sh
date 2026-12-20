@@ -12,7 +12,8 @@
 #   · `location ~* ^/api/auth/` responde 404 a cualquier otra forma de escribir
 #     la ruta (mayúsculas, %41…), y nunca llega al API.
 #
-# Y lo comprueba en un nginx de verdad (la imagen de producción, nginx:alpine)
+# Y lo comprueba en un nginx de verdad (la imagen de producción, la que fija
+# el compose)
 # con los vhosts del repo y un API y un web de mentira que contestan qué ruta
 # recibieron:
 #
@@ -116,8 +117,11 @@ FALSOS
   # runner y en una Mac con Colima (que solo comparte la carpeta del usuario).
   # La imagen se baja antes, con tres intentos: un tropiezo pasajero de
   # Docker Hub (un 502) no debe frenar el despliegue. Si ya está, no se baja.
+  # La imagen sale del compose de producción (versión y digest), así que sigue
+  # a Dependabot sin tocar esta prueba.
+  imagen_nginx="$(grep -m1 -oE 'nginx:[^ @]+@sha256:[0-9a-f]{64}' "$RAIZ/infrastructure/docker-compose.prod.yml")"
   for intento in 1 2 3; do
-    if docker image inspect nginx:alpine >/dev/null 2>&1 || docker pull -q nginx:alpine >/dev/null 2>&1; then
+    if docker image inspect "$imagen_nginx" >/dev/null 2>&1 || docker pull -q "$imagen_nginx" >/dev/null 2>&1; then
       break
     fi
     if [ "$intento" -lt 3 ]; then
@@ -128,7 +132,7 @@ FALSOS
   docker create --name "$nombre" --network "$red" \
     --network-alias api --network-alias web \
     --network-alias sandbox-api --network-alias sandbox-web \
-    -p 127.0.0.1::443 nginx:alpine \
+    -p 127.0.0.1::443 "$imagen_nginx" \
     sh -c 'rm -f /etc/nginx/conf.d/default.conf && exec nginx -g "daemon off;"' >/dev/null
   docker cp "$tmp/conf.d/." "$nombre:/etc/nginx/conf.d/"
   docker cp "$SNIPPETS" "$nombre:/etc/nginx/snippets"

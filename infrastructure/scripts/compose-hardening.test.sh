@@ -12,8 +12,8 @@
 #     servicio está fija aquí: agregar una capacidad, o un servicio nuevo,
 #     obliga a pasar por esta prueba. certbot es la única excepción a
 #     `cap_drop` (ver su comentario en el compose);
-#   · nginx, Postgres, Redis y certbot van por digest (`imagen:versión@sha256:…`)
-#     y Dependabot propone las versiones nuevas;
+#   · nginx, Postgres y Redis van por digest (`imagen:versión@sha256:…`),
+#     certbot por versión exacta, y Dependabot propone las versiones nuevas;
 #   · cada sitio PHP corre con su propio usuario y su propio directorio
 #     temporal (sin `/tmp` compartido), y `putenv` está deshabilitada.
 #
@@ -133,7 +133,7 @@ for ruta in ("/opt/sellpoint/.env", "/opt/sellpoint-sandbox/.env"):
 open(destino, "w").write(texto)
 PY
     env -u REDIS_PASSWORD IMAGE_TAG=prueba REDIS_PASSWORD=clave-de-prueba \
-      docker compose -f "$copia" --project-directory "$tmp" --profile tools config --format json
+      docker compose -f "$copia" --project-directory "$tmp" --profile '*' config --format json
   }
 
   revisa() {
@@ -148,7 +148,7 @@ POSTGRES = {"CHOWN", "DAC_OVERRIDE", "FOWNER", "SETUID", "SETGID"}
 REDIS = {"CHOWN", "DAC_READ_SEARCH", "SETUID", "SETGID"}
 # Lo que cada servicio puede pedir de vuelta tras `cap_drop: ALL`. None =
 # conserva sus capacidades (certbot). Cada lista se probó arrancando la
-# imagen con solo esas capacidades.
+# imagen con solo esas capacidades y, en php-fpm, también recargándolo.
 CAPACIDADES = {
     "produccion": {
         "nginx-edge": {"CHOWN", "SETUID", "SETGID", "NET_BIND_SERVICE"},
@@ -156,7 +156,7 @@ CAPACIDADES = {
         "api": set(),
         "postgres": POSTGRES,
         "redis": REDIS,
-        "php-fpm": {"SETUID", "SETGID"},
+        "php-fpm": {"SETUID", "SETGID", "KILL"},
         "migrate": set(),
         "certbot": None,
     },
@@ -170,6 +170,9 @@ CAPACIDADES = {
 }[ambiente]
 PROPIAS = ("ghcr.io/carloshlm/", "sellpoint-php-fpm:")
 DIGEST = re.compile(r"^[^@\s]+:[^@\s]+@sha256:[0-9a-f]{64}$")
+# certbot va por versión exacta sin digest: nunca tiene un contenedor vivo y,
+# con solo digest, el `docker image prune` del despliegue se la podría llevar.
+VERSION_EXACTA = re.compile(r"^certbot/certbot:v\d+\.\d+\.\d+$")
 
 def normaliza(lista):
     return {str(c).upper().removeprefix("CAP_") for c in (lista or [])}
@@ -179,8 +182,13 @@ for nombre, servicio in sorted(servicios.items()):
     if nombre not in CAPACIDADES:
         fallas.append(f"{ambiente}: el servicio {nombre} es nuevo; agrega sus capacidades a compose-hardening.test.sh")
         continue
-    if "no-new-privileges:true" not in (servicio.get("security_opt") or []):
+    opciones = servicio.get("security_opt") or []
+    if "no-new-privileges:true" not in opciones:
         fallas.append(f"{ambiente}: {nombre} corre sin no-new-privileges")
+    if any(o.replace("=", ":").endswith(":unconfined") for o in opciones):
+        fallas.append(f"{ambiente}: {nombre} apaga seccomp o AppArmor ({opciones})")
+    if servicio.get("privileged"):
+        fallas.append(f"{ambiente}: {nombre} corre como privileged")
     tope = servicio.get("pids_limit")
     if not isinstance(tope, int) or tope <= 0:
         fallas.append(f"{ambiente}: {nombre} no tiene tope de procesos (pids_limit)")
@@ -194,9 +202,12 @@ for nombre, servicio in sorted(servicios.items()):
         if sobran:
             fallas.append(f"{ambiente}: {nombre} pide capacidades de más: {sorted(sobran)}")
         if faltan:
-            fallas.append(f"{ambiente}: {nombre} no arranca sin {sorted(faltan)} (se probó en local)")
+            fallas.append(f"{ambiente}: {nombre} necesita {sorted(faltan)} para arrancar o manejar sus procesos (se probó en local)")
     imagen = servicio.get("image", "")
-    if not imagen.startswith(PROPIAS) and not DIGEST.match(imagen):
+    if nombre == "certbot":
+        if not VERSION_EXACTA.match(imagen):
+            fallas.append(f"{ambiente}: certbot usa la imagen {imagen!r}; va por versión exacta (vX.Y.Z)")
+    elif not imagen.startswith(PROPIAS) and not DIGEST.match(imagen):
         fallas.append(f"{ambiente}: {nombre} usa la imagen {imagen!r} sin versión fija por digest")
 
 for f in fallas:

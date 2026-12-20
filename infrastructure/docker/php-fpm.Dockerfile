@@ -24,9 +24,9 @@ RUN set -eux; \
 # señales a sus procesos. Cada directorio es 0700 de su dueño, así que un
 # sitio no puede ni listar el del otro (y su `open_basedir` tampoco lo deja).
 #
-# Los dos usuarios quedan además en el grupo `www-data`: así siguen leyendo
-# el código de su sitio igual que antes, sean cuales sean los permisos con
-# que se copió a /opt/sites. Ese código se monta solo lectura.
+# Los dos usuarios quedan además en el grupo `www-data`: si parte del código
+# de un sitio solo lo puede leer ese grupo, lo siguen leyendo igual que antes.
+# Ese código se monta solo lectura desde /opt/sites.
 RUN set -eux; \
     for sitio in laradoc:1101:laradoc.com berrinchitos:1102:berrinchitosdent.com; do \
       usuario="${sitio%%:*}"; resto="${sitio#*:}"; uid="${resto%%:*}"; dominio="${resto#*:}"; \
