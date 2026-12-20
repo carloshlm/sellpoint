@@ -4,7 +4,7 @@
 # F10-SEC2-25: la imagen base va fijada por digest, como la de php-fpm: una
 # imagen que cambia sola bajo el mismo tag es un cambio que nadie revisó.
 # Dependabot (ecosistema docker) propone el digest nuevo cada semana.
-FROM node:22-alpine@sha256:83d923b3c7447fd998cbada9d918d67f64efc7375a104f4ce681f0e8cd496400 AS base
+FROM node:25-alpine@sha256:bdf2cca6fe3dabd014ea60163eca3f0f7015fbd5c7ee1b0e9ccb4ced6eb02ef4 AS base
 ENV COREPACK_ENABLE_DOWNLOAD_PROMPT=0
 RUN corepack enable
 WORKDIR /repo
@@ -28,7 +28,7 @@ RUN pnpm --filter api... build
 RUN pnpm --filter api deploy --prod --legacy /prod/api
 
 # --- Etapa de runtime: imagen mínima solo con dist + deps de producción ---
-FROM node:22-alpine@sha256:83d923b3c7447fd998cbada9d918d67f64efc7375a104f4ce681f0e8cd496400 AS runtime
+FROM node:25-alpine@sha256:bdf2cca6fe3dabd014ea60163eca3f0f7015fbd5c7ee1b0e9ccb4ced6eb02ef4 AS runtime
 ENV NODE_ENV=production
 # F6-RELEASE-04: la versión (package.json raíz) y el build (sha corto) que
 # corren, para /health y Sentry. Default local: 0.0.0 / local.
