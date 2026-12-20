@@ -5,9 +5,10 @@ import { canonicalHeader } from "../../common/spreadsheet/import-headers";
 import {
   columnIndexes,
   parseSpreadsheet,
+  SpreadsheetBusyException,
   SpreadsheetLimitError,
 } from "../../common/spreadsheet/spreadsheet";
-import { limitMessageKey } from "../../common/spreadsheet/spreadsheet-limits";
+import { limitErrorBody } from "../../common/spreadsheet/spreadsheet-limits";
 
 import type { Prisma } from "../../generated/prisma/client";
 import { deriveFieldKey } from "./field-key";
@@ -85,8 +86,11 @@ export async function readImportWorkbook(
   try {
     rows = await parseSpreadsheet(content, "xlsx");
   } catch (error) {
+    if (error instanceof SpreadsheetBusyException) {
+      throw error;
+    }
     if (error instanceof SpreadsheetLimitError) {
-      throw new BadRequestException({ message: limitMessageKey(error) });
+      throw new BadRequestException(limitErrorBody(error));
     }
     throw new BadRequestException({ message: options.messages.unreadable });
   }

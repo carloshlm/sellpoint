@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { gzipSync } from "node:zlib";
 import type { INestApplication } from "@nestjs/common";
 import { Test, type TestingModule } from "@nestjs/testing";
 import sharp from "sharp";
@@ -10,6 +11,7 @@ import { MAILER } from "../../src/modules/mail/mailer.port";
 import { NoopMailer } from "../../src/modules/mail/noop.mailer";
 import {
   almacenInicial,
+  BILLING_TEST_PASSWORD,
   bearer,
   cargarStock,
   crearProducto,
@@ -160,6 +162,138 @@ describe("Topes de tamaño del body (F10-SEC2-01)", () => {
         .put("/tenants/me/ticket-settings/logo")
         .set("Authorization", bearer(negocio.token))
         .send({ content: png.toString("base64") })
+        .expect(200);
+    });
+  });
+
+  describe("la puerta de archivos revisa la sesión revocada (F10-SEC2-28)", () => {
+    it("tras cambiar la contraseña, el token viejo no sube nada: un POST …/import de más de 512 KB responde 401 sin leer el cuerpo", async () => {
+      const otro = await registerTenant(app, "body-limits-revocada");
+      // La época va en segundos, igual que el `iat`: un segundo después, el
+      // cambio de contraseña deja al token viejo ANTES de la época.
+      await new Promise((resolve) => setTimeout(resolve, 1_100));
+      const cambio = await request(app.getHttpServer())
+        .post("/auth/change-password")
+        .set("Authorization", bearer(otro.token))
+        .send({ currentPassword: BILLING_TEST_PASSWORD, newPassword: "otra-contrasena-larga" })
+        .expect(200);
+
+      // Un JSON roto de ~600 KB: si la puerta lo dejara pasar, el parser lo
+      // leería y respondería 400 antes de que el guard de la ruta lo viera.
+      const res = await request(app.getHttpServer())
+        .post("/products/import")
+        .set("Authorization", bearer(otro.token))
+        .set("Content-Type", "application/json")
+        .send(`{${"x".repeat(600 * 1024)}`);
+
+      expect(res.status).toBe(401);
+      expect((res.body as { code: string }).code).toBe("auth.token_stale");
+
+      // La sesión nueva, la del cambio de contraseña, sí sube.
+      const nuevo = (cambio.body as { accessToken: string }).accessToken;
+      await request(app.getHttpServer())
+        .post("/products/import")
+        .set("Authorization", bearer(nuevo))
+        .send({ content: "sku,nombre\nREV-1,Revocada", dryRun: true })
+        .expect(200);
+    });
+  });
+
+  describe("formularios y codificaciones: 413 o 415, nunca 500 (F10-SEC2-28)", () => {
+    it("un formulario urlencoded de más de 100 KB responde 413 con el mensaje de cuerpo grande", async () => {
+      const res = await request(app.getHttpServer())
+        .post("/products")
+        .type("form")
+        .send(`name=${"x".repeat(150 * 1024)}`);
+
+      expect(res.status).toBe(413);
+      expect(res.body).toMatchObject({ statusCode: 413, code: "errors.payload_too_large" });
+    });
+
+    it("un formulario con más de 1,000 campos responde 413", async () => {
+      const campos = Array.from({ length: 1_001 }, (_, i) => `c${i}=1`).join("&");
+      const res = await request(app.getHttpServer()).post("/products").type("form").send(campos);
+
+      expect(res.status).toBe(413);
+      expect((res.body as { code: string }).code).toBe("errors.payload_too_large");
+    });
+
+    it("un Content-Encoding desconocido responde 415 con su mensaje", async () => {
+      const res = await request(app.getHttpServer())
+        .post("/products")
+        .set("Content-Type", "application/json")
+        .set("Content-Encoding", "xyz")
+        .send(JSON.stringify({ sku: "X" }));
+
+      expect(res.status).toBe(415);
+      expect(res.body).toMatchObject({
+        statusCode: 415,
+        code: "errors.unsupported_content_encoding",
+      });
+      expect((res.body as { message: string }).message).not.toMatch(/content encoding/i);
+    });
+
+    it("un charset no soportado responde 415 con su mensaje", async () => {
+      const res = await request(app.getHttpServer())
+        .post("/products")
+        .set("Content-Type", "application/json; charset=latin1")
+        .send(JSON.stringify({ sku: "X" }));
+
+      expect(res.status).toBe(415);
+      expect((res.body as { code: string }).code).toBe("errors.unsupported_charset");
+    });
+
+    it("un formulario anidado de más responde 400 con su mensaje, no 500", async () => {
+      const anidado = `${"a".concat("[b]".repeat(40))}=1`;
+      const res = await request(app.getHttpServer()).post("/products").type("form").send(anidado);
+
+      expect(res.status).toBe(400);
+      expect((res.body as { code: string }).code).toBe("errors.invalid_request_body");
+    });
+
+    it("un cuerpo comprimido roto responde 400 con su mensaje, no 500", async () => {
+      const res = await request(app.getHttpServer())
+        .post("/products")
+        .set("Content-Type", "application/json")
+        .set("Content-Encoding", "gzip")
+        .serialize((cuerpo) => cuerpo)
+        .send(Buffer.from("esto no es gzip"));
+
+      expect(res.status).toBe(400);
+      expect((res.body as { code: string }).code).toBe("errors.invalid_request_body");
+    });
+
+    it("lo de antes sigue igual: un JSON normal, y uno comprimido con gzip, se leen y guardan", async () => {
+      const producto = (sufijo: string) => ({
+        sku: `ENC-${sufijo}-${randomUUID().slice(0, 6)}`,
+        name: "Producto de prueba",
+        baseUnit: "unit",
+        price: 10,
+      });
+
+      await request(app.getHttpServer())
+        .post("/products")
+        .set("Authorization", bearer(negocio.token))
+        .send(producto("JSON"))
+        .expect(201);
+
+      await request(app.getHttpServer())
+        .post("/products")
+        .set("Authorization", bearer(negocio.token))
+        .set("Content-Type", "application/json")
+        .set("Content-Encoding", "gzip")
+        // Sin esto, supertest convierte el Buffer en JSON y el gzip llega roto.
+        .serialize((cuerpo) => cuerpo)
+        .send(gzipSync(JSON.stringify(producto("GZIP"))))
+        .expect(201);
+    });
+
+    it("lo de antes sigue igual: un formulario urlencoded chico se sigue leyendo", async () => {
+      // Si el formulario no se leyera, el login respondería 400 por cuerpo vacío.
+      await request(app.getHttpServer())
+        .post("/auth/login")
+        .type("form")
+        .send(`email=${encodeURIComponent(negocio.email)}&password=${BILLING_TEST_PASSWORD}`)
         .expect(200);
     });
   });

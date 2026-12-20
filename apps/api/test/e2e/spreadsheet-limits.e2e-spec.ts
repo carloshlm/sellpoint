@@ -4,6 +4,10 @@ import request from "supertest";
 import type { App } from "supertest/types";
 import { AppModule } from "../../src/app.module";
 import { serializeSpreadsheet } from "../../src/common/spreadsheet/spreadsheet";
+import {
+  SPREADSHEET_SLOT_WAIT_MS,
+  withSpreadsheetSlot,
+} from "../../src/common/spreadsheet/spreadsheet-slot";
 import { PrismaService } from "../../src/infrastructure/prisma/prisma.service";
 import { MAILER } from "../../src/modules/mail/mailer.port";
 import { NoopMailer } from "../../src/modules/mail/noop.mailer";
@@ -109,5 +113,99 @@ describe("Importación de Excel: topes de contenido (F10-SEC2-03)", () => {
     ]);
     await importarProveedores(normal).expect(200);
     expect((await proveedores()).rows.map((r) => r.name)).toContain("Distribuidora Sur");
+  });
+
+  it("proveedores: una celda de más de 32,767 caracteres → 400 con el mensaje de celda, y no se importa nada (F10-SEC2-28)", async () => {
+    const content = await xlsx([
+      ["codigo", "nombre"],
+      ["", "Proveedor Larguísimo"],
+      ["", "x".repeat(32_768)],
+    ]);
+
+    const res = await importarProveedores(content).expect(400);
+    expect(res.body).toMatchObject({
+      code: "common.import_too_long_cell",
+      message:
+        "Una celda del archivo tiene más de 32,767 caracteres, el máximo de Excel. Acórtala y vuelve a subirlo.",
+    });
+    expect((await proveedores()).rows.map((r) => r.name)).not.toContain("Proveedor Larguísimo");
+  });
+
+  it("productos: 10,001 renglones de datos se siguen rechazando con el tope de 10,000 (F10-SEC2-28)", async () => {
+    const csv = `sku,nombre\n${Array.from({ length: 10_001 }, (_, i) => `P${i},Producto ${i}`).join("\n")}\n`;
+    const res = await importarProductos(csv, "csv").expect(400);
+    expect(res.body).toMatchObject({
+      code: "common.import_too_many_rows",
+      message: "El archivo tiene más de 10,000 renglones. Divídelo en partes más chicas.",
+    });
+  });
+
+  describe("una hoja de cálculo a la vez (F10-SEC2-26)", () => {
+    const descargar = () =>
+      request(app.getHttpServer())
+        .get("/reports/sales/export?format=xlsx")
+        .set("Authorization", bearer(negocio.token))
+        .set("Accept-Language", "es")
+        .buffer(true)
+        .parse((r, cb) => {
+          const chunks: Buffer[] = [];
+          r.on("data", (c: Buffer) => chunks.push(c));
+          r.on("end", () => cb(null, Buffer.concat(chunks)));
+        });
+
+    it("dos exportaciones al mismo tiempo responden las dos, cada una con su Excel completo", async () => {
+      const [una, otra] = await Promise.all([descargar(), descargar()]);
+
+      for (const res of [una, otra]) {
+        expect(res.status).toBe(200);
+        expect(res.headers["content-type"]).toContain("spreadsheetml");
+        // Un xlsx es un zip: empieza con «PK».
+        expect((res.body as Buffer).subarray(0, 2).toString("latin1")).toBe("PK");
+      }
+    });
+
+    it("si la fila no avanza a tiempo, la exportación y la importación responden 503 con su mensaje (no «archivo ilegible»)", async () => {
+      // El archivo se arma ANTES: armarlo también pide el lugar.
+      const contenido = await xlsx([
+        ["codigo", "nombre"],
+        ["", "Proveedor en fila"],
+      ]);
+      // Se ocupa el lugar más tiempo del que se espera en la fila.
+      let soltar: () => void = () => undefined;
+      const ocupado = withSpreadsheetSlot(
+        () =>
+          new Promise<void>((resolve) => {
+            soltar = resolve;
+          }),
+      );
+      try {
+        const inicio = performance.now();
+        const [exportacion, importacion] = await Promise.all([
+          descargar(),
+          importarProveedores(contenido),
+        ]);
+        expect(performance.now() - inicio).toBeGreaterThanOrEqual(SPREADSHEET_SLOT_WAIT_MS - 100);
+
+        expect(importacion.status).toBe(503);
+        expect(importacion.body).toMatchObject({
+          code: "common.spreadsheet_busy",
+          message:
+            "Hay otra hoja de cálculo en proceso. Espera unos segundos y vuelve a intentarlo.",
+        });
+        expect(importacion.headers["retry-after"]).toBe("5");
+        expect(exportacion.status).toBe(503);
+        expect(JSON.parse((exportacion.body as Buffer).toString("utf8"))).toMatchObject({
+          code: "common.spreadsheet_busy",
+        });
+        expect(exportacion.headers["retry-after"]).toBe("5");
+      } finally {
+        soltar();
+        await ocupado;
+      }
+      expect((await proveedores()).rows.map((r) => r.name)).not.toContain("Proveedor en fila");
+
+      // Al soltarse el lugar, todo vuelve a la normalidad.
+      expect((await descargar()).status).toBe(200);
+    }, 30_000);
   });
 });

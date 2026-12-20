@@ -14,11 +14,12 @@ import {
 } from "../../common/spreadsheet/import-headers";
 import {
   parseSpreadsheet,
+  SpreadsheetBusyException,
   type SpreadsheetFormat,
   SpreadsheetLimitError,
   serializeSpreadsheet,
 } from "../../common/spreadsheet/spreadsheet";
-import { limitMessageKey } from "../../common/spreadsheet/spreadsheet-limits";
+import { limitErrorBody } from "../../common/spreadsheet/spreadsheet-limits";
 import { Prisma } from "../../generated/prisma/client";
 import { PrismaService } from "../../infrastructure/prisma/prisma.service";
 import { AuditService } from "../audit/audit.service";
@@ -415,8 +416,11 @@ export class ImportService {
     try {
       rows = await parseSpreadsheet(content, options.format);
     } catch (error) {
+      if (error instanceof SpreadsheetBusyException) {
+        throw error;
+      }
       if (error instanceof SpreadsheetLimitError) {
-        throw new BadRequestException({ message: limitMessageKey(error) });
+        throw new BadRequestException(limitErrorBody(error));
       }
       throw new BadRequestException({ message: "products.import_unreadable" });
     }

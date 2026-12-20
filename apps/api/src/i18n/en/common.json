@@ -3,7 +3,9 @@
   "welcome": "Welcome to SellPointy",
   "too_many_requests": "You're going too fast. Wait a few seconds and try again",
   "invalid_id": "That ID is not valid.",
-  "import_too_many_rows": "The file has more than 10,000 rows. Split it into smaller parts.",
+  "import_too_many_rows": "The file has more than {max} rows. Split it into smaller parts.",
   "import_too_many_columns": "The file has more than 100 columns. Remove the extra ones and upload it again.",
-  "import_too_large_uncompressed": "The file is too large once opened (over 30 MB). Split it into smaller parts."
+  "import_too_large_uncompressed": "The file is too large once opened (over 30 MB). Split it into smaller parts.",
+  "import_too_long_cell": "A cell in the file has more than {max} characters, Excel's maximum. Shorten it and upload the file again.",
+  "spreadsheet_busy": "Another spreadsheet is being processed. Wait a few seconds and try again."
 }

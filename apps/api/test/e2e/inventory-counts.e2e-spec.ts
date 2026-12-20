@@ -1664,4 +1664,61 @@ describe("Inventario físico (F3-COUNT)", () => {
       await aprobar(operario, id).expect(403);
     });
   });
+
+  describe("F10-SEC2-28 — un conteo acepta hasta 25,000 renglones; lo demás sigue en 10,000", () => {
+    async function borrador(token: string, warehouseId: string, type: "physical_count" | "entry") {
+      const creado = await request(app.getHttpServer())
+        .post("/inventory/documents")
+        .set("Authorization", bearer(token))
+        .send({ type, warehouseId })
+        .expect(201);
+      return (creado.body as { id: string }).id;
+    }
+
+    /** Un CSV con `renglones` renglones de datos (un sku que no existe: nada se guarda). */
+    const csvDe = (renglones: number, columna: "contado" | "cantidad") =>
+      `sku,${columna}\n${Array.from({ length: renglones }, (_, i) => `NO-EXISTE-${i},1`).join("\n")}\n`;
+
+    const importar = (token: string, id: string, file: string) =>
+      request(app.getHttpServer())
+        .post(`/inventory/documents/${id}/lines/import`)
+        .set("Authorization", bearer(token))
+        .send({ file, format: "csv", mode: "replace" });
+
+    it("un conteo de 10,001 renglones se acepta y se lee completo", async () => {
+      const { token, warehouseId } = await escenario();
+      const id = await borrador(token, warehouseId, "physical_count");
+
+      const res = await importar(token, id, csvDe(10_001, "contado")).expect(200);
+
+      const cuerpo = res.body as { imported: number; withErrors: number; rows: unknown[] };
+      expect(cuerpo.rows).toHaveLength(10_001);
+      expect(cuerpo.withErrors).toBe(10_001);
+      expect(cuerpo.imported).toBe(0);
+    });
+
+    it("un conteo de 25,001 renglones se rechaza con el tope de los conteos en el mensaje", async () => {
+      const { token, warehouseId } = await escenario();
+      const id = await borrador(token, warehouseId, "physical_count");
+
+      const res = await importar(token, id, csvDe(25_001, "contado")).expect(400);
+
+      expect(res.body).toMatchObject({
+        code: "common.import_too_many_rows",
+        message: "El archivo tiene más de 25,000 renglones. Divídelo en partes más chicas.",
+      });
+    });
+
+    it("una entrada sigue en 10,000: 10,001 renglones se rechazan con el mensaje de siempre", async () => {
+      const { token, warehouseId } = await escenario();
+      const id = await borrador(token, warehouseId, "entry");
+
+      const res = await importar(token, id, csvDe(10_001, "cantidad")).expect(400);
+
+      expect(res.body).toMatchObject({
+        code: "common.import_too_many_rows",
+        message: "El archivo tiene más de 10,000 renglones. Divídelo en partes más chicas.",
+      });
+    });
+  });
 });

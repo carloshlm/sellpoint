@@ -1,6 +1,12 @@
 import { crc32, deflateRawSync, inflateRawSync } from "node:zlib";
 import ExcelJS from "exceljs";
 import { parseSpreadsheet, SpreadsheetLimitError, serializeSpreadsheet } from "./spreadsheet";
+import {
+  assertZipWithinBudget,
+  limitErrorBody,
+  SPREADSHEET_MAX_COUNT_ROWS,
+  SPREADSHEET_MAX_DATA_ROWS,
+} from "./spreadsheet-limits";
 
 /**
  * F10-SEC2-03 — las importaciones tienen tope de CONTENIDO, no solo de peso:
@@ -561,6 +567,212 @@ describe("parseSpreadsheet — topes de contenido (F10-SEC2-03)", () => {
     it("los renglones en blanco no cuentan para el tope", async () => {
       const csv = `a\n${"\n".repeat(20_000)}b\n`;
       expect(await parseSpreadsheet(csv, "csv")).toEqual([["a"], ["b"]]);
+    });
+  });
+
+  describe("tope por celda: 32,767 caracteres, el máximo de Excel (F10-SEC2-28)", () => {
+    const TOPE = 32_767;
+
+    /** Un xlsx real de exceljs con una sola celda (en la hoja compartida de textos). */
+    async function xlsxConCelda(valor: ExcelJS.CellValue): Promise<Buffer> {
+      const workbook = new ExcelJS.Workbook();
+      const sheet = workbook.addWorksheet("Hoja");
+      sheet.addRow(["nombre"]);
+      sheet.getCell(2, 1).value = valor;
+      return Buffer.from(await workbook.xlsx.writeBuffer());
+    }
+
+    /** Un xlsx real con partes cambiadas o agregadas (nombre → XML). */
+    async function xlsxConPartes(cambios: Record<string, string>): Promise<Buffer> {
+      const base = new ExcelJS.Workbook();
+      base.addWorksheet("Hoja").addRow(["x"]);
+      const partes = leerPartes(Buffer.from(await base.xlsx.writeBuffer()));
+      const nombres = new Set(partes.map((p) => p.name));
+      const todas = [
+        ...partes.map((p) =>
+          p.name in cambios ? { name: p.name, data: Buffer.from(cambios[p.name] as string) } : p,
+        ),
+        ...Object.entries(cambios)
+          .filter(([nombre]) => !nombres.has(nombre))
+          .map(([name, xml]) => ({ name, data: Buffer.from(xml) })),
+      ];
+      const z = piezas(todas, 0);
+      return Buffer.concat([
+        z.locales,
+        z.directorio,
+        eocd(z.cuenta, z.directorio.length, z.cdOffset),
+      ]);
+    }
+
+    const hojaConCeldaEnLinea = (texto: string): string =>
+      `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData><row r="1"><c r="A1" t="inlineStr"><is><t>nombre</t></is></c></row><row r="2"><c r="A2" t="inlineStr"><is><t>${texto}</t></is></c></row></sheetData></worksheet>`;
+
+    it("xlsx: una celda de 32,767 caracteres se lee completa", async () => {
+      const archivo = await xlsxConCelda("x".repeat(TOPE));
+      const filas = await parseSpreadsheet(archivo.toString("base64"), "xlsx");
+      expect(filas[1]?.[0]).toHaveLength(TOPE);
+    });
+
+    it("xlsx: una de 32,768 se rechaza por celda, con el tope en el error, en la revisión previa (antes de cargar el archivo)", async () => {
+      const archivo = await xlsxConCelda("x".repeat(TOPE + 1));
+      // La revisión previa sola, sin exceljs: ahí ya se rechaza.
+      expect(() => assertZipWithinBudget(archivo)).toThrow(SpreadsheetLimitError);
+      const { error } = await rechazo(archivo.toString("base64"), "xlsx");
+      expect(error).toMatchObject({ reason: "too_long_cell", limit: TOPE });
+    });
+
+    it("xlsx: una celda que ocupa casi todo el presupuesto de 30 MB se rechaza en menos de 1 s", async () => {
+      const archivo = await xlsxConPartes({
+        "xl/worksheets/sheet1.xml": hojaConCeldaEnLinea("x".repeat(25 * 1024 * 1024)),
+      });
+      const { error, ms } = await rechazo(archivo.toString("base64"), "xlsx");
+      expect(error).toMatchObject({ reason: "too_long_cell", limit: TOPE });
+      expect(ms).toBeLessThan(1000);
+    });
+
+    it("xlsx: el texto con formato por tramos suma sus tramos (20,000 + 12,768 se rechaza)", async () => {
+      const archivo = await xlsxConCelda({
+        richText: [{ text: "a".repeat(20_000) }, { text: "b".repeat(TOPE + 1 - 20_000) }],
+      });
+      expect(() => assertZipWithinBudget(archivo)).toThrow(SpreadsheetLimitError);
+    });
+
+    it("xlsx: una celda en línea (inlineStr) también cuenta, y la de 32,767 se lee", async () => {
+      const largo = await xlsxConPartes({
+        "xl/worksheets/sheet1.xml": hojaConCeldaEnLinea("x".repeat(TOPE + 1)),
+      });
+      expect(() => assertZipWithinBudget(largo)).toThrow(SpreadsheetLimitError);
+
+      const justo = await xlsxConPartes({
+        "xl/worksheets/sheet1.xml": hojaConCeldaEnLinea("x".repeat(TOPE)),
+      });
+      const filas = await parseSpreadsheet(justo.toString("base64"), "xlsx");
+      expect(filas[1]?.[0]).toHaveLength(TOPE);
+    });
+
+    it("xlsx: un acento (dos bytes) y una entidad (&amp;) cuentan como un carácter cada uno", async () => {
+      // 32,765 «ñ» + «&» + «<» = 32,767 caracteres, aunque en bytes sean casi el doble.
+      const justo = await xlsxConPartes({
+        "xl/worksheets/sheet1.xml": hojaConCeldaEnLinea(`${"ñ".repeat(TOPE - 2)}&amp;&lt;`),
+      });
+      expect(() => assertZipWithinBudget(justo)).not.toThrow();
+      const filas = await parseSpreadsheet(justo.toString("base64"), "xlsx");
+      expect(filas[1]?.[0]).toHaveLength(TOPE);
+
+      const largo = await xlsxConPartes({
+        "xl/worksheets/sheet1.xml": hojaConCeldaEnLinea(`${"ñ".repeat(TOPE - 1)}&amp;&lt;`),
+      });
+      expect(() => assertZipWithinBudget(largo)).toThrow(SpreadsheetLimitError);
+    });
+
+    it("xlsx: en la hoja compartida de textos, un escape de Excel (_x000D_) cuenta como un carácter", async () => {
+      const ns = 'xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"';
+      const archivo = await xlsxConPartes({
+        "xl/sharedStrings.xml": `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><sst ${ns} count="2" uniqueCount="2"><si><t>nombre</t></si><si><t>${"x".repeat(TOPE - 1)}_x000D_</t></si></sst>`,
+        "xl/worksheets/sheet1.xml": `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet ${ns}><sheetData><row r="1"><c r="A1" t="s"><v>0</v></c></row><row r="2"><c r="A2" t="s"><v>1</v></c></row></sheetData></worksheet>`,
+      });
+      expect(() => assertZipWithinBudget(archivo)).not.toThrow();
+      const filas = await parseSpreadsheet(archivo.toString("base64"), "xlsx");
+      expect(filas[1]?.[0]).toHaveLength(TOPE);
+      expect(filas[1]?.[0]?.endsWith("\r")).toBe(true);
+    });
+
+    it("xlsx: un texto largo fuera de una celda (otra parte del archivo) no cuenta como celda", async () => {
+      const archivo = await xlsxConPartes({
+        "customXml/item1.xml": `<?xml version="1.0"?><root><t>${"x".repeat(TOPE * 2)}</t><v>${"y".repeat(TOPE * 2)}</v></root>`,
+      });
+      expect(() => assertZipWithinBudget(archivo)).not.toThrow();
+      expect(await parseSpreadsheet(archivo.toString("base64"), "xlsx")).toEqual([["x"]]);
+    });
+
+    it("csv: una celda de 32,767 caracteres se lee y una de 32,768 se rechaza por celda", async () => {
+      const csv = (largo: number) => `nombre,codigo\n"${"x".repeat(largo)}",A1\n`;
+      const filas = await parseSpreadsheet(csv(TOPE), "csv");
+      expect(filas[1]?.[0]).toHaveLength(TOPE);
+
+      const { error, ms } = await rechazo(csv(TOPE + 1), "csv");
+      expect(error).toBeInstanceOf(SpreadsheetLimitError);
+      expect(error).toMatchObject({ reason: "too_long_cell", limit: TOPE });
+      expect(ms).toBeLessThan(1000);
+    });
+  });
+
+  describe("el mensaje de cada tope lleva su número", () => {
+    it("renglones: la clave de siempre, con el tope escrito con separador de miles", () => {
+      expect(limitErrorBody(new SpreadsheetLimitError("too_many_rows", 10_000))).toEqual({
+        message: "common.import_too_many_rows",
+        args: { max: "10,000" },
+      });
+      expect(limitErrorBody(new SpreadsheetLimitError("too_many_rows", 25_000))).toEqual({
+        message: "common.import_too_many_rows",
+        args: { max: "25,000" },
+      });
+    });
+
+    it("celda: su propia clave y el máximo de Excel", () => {
+      expect(limitErrorBody(new SpreadsheetLimitError("too_long_cell", 32_767))).toEqual({
+        message: "common.import_too_long_cell",
+        args: { max: "32,767" },
+      });
+    });
+  });
+
+  describe("renglones por importación: un conteo acepta hasta 25,000 (F10-SEC2-28)", () => {
+    const conteo = { maxDataRows: SPREADSHEET_MAX_COUNT_ROWS };
+
+    it("el tope de los conteos es 25,000 y el de las demás importaciones sigue en 10,000", () => {
+      expect(SPREADSHEET_MAX_COUNT_ROWS).toBe(25_000);
+      expect(SPREADSHEET_MAX_DATA_ROWS).toBe(10_000);
+    });
+
+    it("xlsx: con el tope de conteo, 10,001 renglones se leen y 25,001 se rechazan con el tope 25,000", async () => {
+      const archivo = async (n: number) =>
+        (
+          await serializeSpreadsheet(
+            [["sku", "contado"], ...Array.from({ length: n }, (_, i) => [`S${i}`, "1"])],
+            "xlsx",
+          )
+        ).body.toString("base64");
+
+      expect(await parseSpreadsheet(await archivo(10_001), "xlsx", conteo)).toHaveLength(10_002);
+      expect(await parseSpreadsheet(await archivo(25_000), "xlsx", conteo)).toHaveLength(25_001);
+
+      let error: unknown;
+      try {
+        await parseSpreadsheet(await archivo(25_001), "xlsx", conteo);
+      } catch (e) {
+        error = e;
+      }
+      expect(error).toBeInstanceOf(SpreadsheetLimitError);
+      expect(error).toMatchObject({ reason: "too_many_rows", limit: 25_000 });
+    });
+
+    it("csv: con el tope de conteo, 25,000 renglones de datos se leen y 25,001 se rechazan", async () => {
+      const csv = (n: number) =>
+        `sku,contado\n${Array.from({ length: n }, (_, i) => `S${i},1`).join("\n")}\n`;
+      expect(await parseSpreadsheet(csv(25_000), "csv", conteo)).toHaveLength(25_001);
+      await expect(parseSpreadsheet(csv(25_001), "csv", conteo)).rejects.toMatchObject({
+        reason: "too_many_rows",
+        limit: 25_000,
+      });
+    });
+
+    it("la revisión previa del xlsx reporta el tope que se le pidió (25,000), no el general", async () => {
+      const hoja = Buffer.from(
+        `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData>${"<row/>".repeat(100_001)}</sheetData></worksheet>`,
+      );
+      const archivo = zip([{ name: "xl/worksheets/sheet1.xml", data: hoja }]);
+      expect(() => assertZipWithinBudget(archivo, SPREADSHEET_MAX_COUNT_ROWS)).toThrow(
+        expect.objectContaining({ reason: "too_many_rows", limit: 25_000 }),
+      );
+    });
+
+    it("sin el tope de conteo, lo de antes sigue igual: 10,001 renglones de datos se rechazan con el tope 10,000", async () => {
+      const csv = `sku\n${Array.from({ length: 10_001 }, (_, i) => `S${i}`).join("\n")}\n`;
+      await expect(parseSpreadsheet(csv, "csv")).rejects.toMatchObject({
+        reason: "too_many_rows",
+        limit: 10_000,
+      });
     });
   });
 });

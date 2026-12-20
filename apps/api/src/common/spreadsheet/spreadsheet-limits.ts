@@ -10,15 +10,35 @@ import { inflateRawSync } from "node:zlib";
 
 /** Renglones de DATOS, sin contar el encabezado (los mismos que una exportación). */
 export const SPREADSHEET_MAX_DATA_ROWS = 10_000;
+/**
+ * F10-SEC2-28 — los renglones de DATOS de un conteo de inventario. La
+ * plantilla de conteo sale con un renglón por producto y lote, así que un
+ * catálogo grande la hace más larga que el tope general y la importación la
+ * rechazaba (el catálogo real más grande conocido: 6,489 productos). Medido
+ * con 9 columnas, las de la plantilla: 20,000 renglones ocupan ~55 MB de
+ * memoria y ~0.4 s; 50,000, ~105 MB y ~0.9 s. Con 25,000 cabe con holgura en
+ * el heap de producción (256 MB), y las hojas de cálculo pasan de una en una
+ * (`spreadsheet-slot.ts`). Las demás importaciones siguen en 10,000.
+ */
+export const SPREADSHEET_MAX_COUNT_ROWS = 25_000;
 /** Columnas, contadas hasta la última que trae un valor. */
 export const SPREADSHEET_MAX_COLUMNS = 100;
 /** Lo que puede pesar un .xlsx ya descomprimido, sumadas todas sus partes. */
 export const SPREADSHEET_MAX_UNCOMPRESSED_BYTES = 30 * 1024 * 1024;
+/**
+ * F10-SEC2-28 — caracteres de UNA celda: 32,767, el máximo de Excel. Ninguna
+ * planilla que salga de Excel trae más; sin tope, una sola celda podía ocupar
+ * casi todo el presupuesto de 30 MB (medido: 72 MB de memoria al cargarla).
+ * En un .xlsx se revisa en `assertZipWithinBudget`, antes de cargarlo; en un
+ * CSV, renglón por renglón mientras se lee.
+ */
+export const SPREADSHEET_MAX_CELL_CHARS = 32_767;
 
 export type SpreadsheetLimitReason =
   | "too_many_rows"
   | "too_many_columns"
-  | "too_large_uncompressed";
+  | "too_large_uncompressed"
+  | "too_long_cell";
 
 /** Qué tope se rebasó y cuánto vale; cada llamador lo traduce a su mensaje. */
 export class SpreadsheetLimitError extends Error {
@@ -31,20 +51,39 @@ export class SpreadsheetLimitError extends Error {
 }
 
 /** La clave i18n (en `common.json`) del mensaje de cada tope, la misma para todos los importadores. */
-export function limitMessageKey(error: SpreadsheetLimitError): string {
+function limitMessageKey(error: SpreadsheetLimitError): string {
   return `common.import_${error.reason}`;
 }
 
-const tooManyRows = () => new SpreadsheetLimitError("too_many_rows", SPREADSHEET_MAX_DATA_ROWS);
+/**
+ * El cuerpo del 400 de un tope: su clave y el tope, escrito como lo lee una
+ * persona («25,000»), porque el de renglones cambia según la importación (un
+ * conteo acepta más) y el mensaje tiene que decir el que aplica. Es la única
+ * forma de armar ese mensaje: la clave sola dejaría el `{max}` sin llenar.
+ */
+export function limitErrorBody(error: SpreadsheetLimitError): {
+  message: string;
+  args: { max: string };
+} {
+  return { message: limitMessageKey(error), args: { max: error.limit.toLocaleString("en-US") } };
+}
+
+const tooManyRows = (maxDataRows: number) =>
+  new SpreadsheetLimitError("too_many_rows", maxDataRows);
 const tooManyColumns = () => new SpreadsheetLimitError("too_many_columns", SPREADSHEET_MAX_COLUMNS);
 const tooLarge = () =>
   new SpreadsheetLimitError("too_large_uncompressed", SPREADSHEET_MAX_UNCOMPRESSED_BYTES);
+const tooLongCell = () => new SpreadsheetLimitError("too_long_cell", SPREADSHEET_MAX_CELL_CHARS);
 
 /**
  * Lleva la cuenta de renglones con contenido (el primero es el encabezado) y
- * revisa las columnas de cada uno. Los renglones en blanco no cuentan.
+ * revisa las columnas y el largo de cada celda. Los renglones en blanco no
+ * cuentan. El largo se mide en caracteres de JavaScript, la misma unidad que
+ * usa Excel para su máximo.
  */
-export function createRowGuard(): (cells: readonly string[]) => boolean {
+export function createRowGuard(
+  maxDataRows: number = SPREADSHEET_MAX_DATA_ROWS,
+): (cells: readonly string[]) => boolean {
   let counted = 0;
   return (cells) => {
     let last = cells.length;
@@ -57,9 +96,14 @@ export function createRowGuard(): (cells: readonly string[]) => boolean {
     if (last > SPREADSHEET_MAX_COLUMNS) {
       throw tooManyColumns();
     }
+    for (let index = 0; index < last; index += 1) {
+      if ((cells[index] ?? "").length > SPREADSHEET_MAX_CELL_CHARS) {
+        throw tooLongCell();
+      }
+    }
     counted += 1;
-    if (counted > SPREADSHEET_MAX_DATA_ROWS + 1) {
-      throw tooManyRows();
+    if (counted > maxDataRows + 1) {
+      throw tooManyRows(maxDataRows);
     }
     return true;
   };
@@ -125,6 +169,79 @@ function refAttribute(tag: string): string | null {
   return match ? (match[1] ?? match[2] ?? null) : null;
 }
 
+/** ¿Es un dígito hexadecimal en MAYÚSCULAS? (los escapes `_xHHHH_` que decodifica exceljs). */
+function isUpperHex(byte: number | undefined): boolean {
+  return byte !== undefined && ((byte >= 0x30 && byte <= 0x39) || (byte >= 0x41 && byte <= 0x46));
+}
+
+/**
+ * Caracteres del texto de `xml[start, end)` tal como quedan al cargarlo, sin
+ * armar el string: un acento (varios bytes en UTF-8) cuenta uno, una entidad
+ * (`&amp;`, `&#10;`) cuenta uno, un escape de Excel (`_x000D_`) cuenta uno, y
+ * el retorno de carro no cuenta (el lector de XML lo quita del fin de línea).
+ * Nunca cuenta MÁS que el largo que verá exceljs, así que no rechaza nada que
+ * la revisión exacta de `createRowGuard` aceptaría.
+ */
+function countTextChars(xml: Buffer, start: number, end: number, decodeEntities: boolean): number {
+  let chars = 0;
+  for (let index = start; index < end; index += 1) {
+    const byte = xml[index] as number;
+    // Byte de continuación de UTF-8 (10xxxxxx) o retorno de carro: no es un carácter más.
+    if ((byte & 0xc0) === 0x80 || byte === 0x0d) {
+      continue;
+    }
+    if (decodeEntities && byte === 0x26) {
+      // «&…;»: una entidad es un solo carácter.
+      const semicolon = xml.indexOf(0x3b, index);
+      if (semicolon !== -1 && semicolon < end && semicolon - index <= 12) {
+        index = semicolon;
+      }
+    } else if (
+      byte === 0x5f &&
+      index + 6 < end &&
+      xml[index + 1] === 0x78 &&
+      isUpperHex(xml[index + 2]) &&
+      isUpperHex(xml[index + 3]) &&
+      isUpperHex(xml[index + 4]) &&
+      isUpperHex(xml[index + 5]) &&
+      xml[index + 6] === 0x5f
+    ) {
+      index += 6;
+    }
+    chars += 1;
+  }
+  return chars;
+}
+
+const CDATA_OPEN = Buffer.from("<![CDATA[");
+const CDATA_CLOSE = Buffer.from("]]>");
+
+/**
+ * El texto de un elemento `<t>` o `<v>` cuya etiqueta de apertura termina en
+ * `tagEnd` (el «>»): cuántos caracteres trae y dónde termina (el «<» de su
+ * cierre). Sigue también las secciones CDATA, que exceljs leería igual.
+ */
+function readElementText(xml: Buffer, tagEnd: number): { chars: number; end: number } {
+  let chars = 0;
+  let cursor = tagEnd + 1;
+  for (;;) {
+    const lt = xml.indexOf(0x3c, cursor);
+    const textEnd = lt === -1 ? xml.length : lt;
+    chars += countTextChars(xml, cursor, textEnd, true);
+    if (lt === -1 || !xml.subarray(lt, lt + CDATA_OPEN.length).equals(CDATA_OPEN)) {
+      return { chars, end: textEnd };
+    }
+    const dataStart = lt + CDATA_OPEN.length;
+    const close = xml.indexOf(CDATA_CLOSE, dataStart);
+    const dataEnd = close === -1 ? xml.length : close;
+    chars += countTextChars(xml, dataStart, dataEnd, false);
+    if (close === -1) {
+      return { chars, end: xml.length };
+    }
+    cursor = close + CDATA_CLOSE.length;
+  }
+}
+
 /**
  * Cuenta los elementos `<row>` y `<c>` (con o sin prefijo de espacio de
  * nombres) de una parte, recorriendo los bytes sin armar un string gigante.
@@ -136,9 +253,22 @@ function refAttribute(tag: string): string | null {
  * archivo de pocos KB podía agotar la memoria. (Las validaciones de datos,
  * que exceljs también expande celda por celda, ni se cargan: ver
  * `parseSpreadsheet`.)
+ *
+ * F10-SEC2-28 — mide además el largo de cada celda: el texto de sus `<t>` y
+ * `<v>` desde que abre una celda (`<c>`), un texto de la hoja compartida
+ * (`<si>`) o uno en línea (`<is>`), hasta que abre la siguiente. Los tramos
+ * de un texto con formato (`<si><r><t>…</t></r><r><t>…</t></r></si>`) se
+ * suman. El texto que no está dentro de una celda (un dibujo, un comentario,
+ * otra parte) no cuenta.
  */
-function countSheetElements(xml: Buffer, totals: { rows: number; cells: number }): void {
+function countSheetElements(
+  xml: Buffer,
+  totals: { rows: number; cells: number },
+  maxDataRows: number,
+): void {
   const length = xml.length;
+  // Caracteres de la celda en curso; -1 = fuera de una celda.
+  let cellChars = -1;
   let position = xml.indexOf(0x3c); // «<»
   while (position !== -1) {
     const nameStart = position + 1;
@@ -163,12 +293,37 @@ function countSheetElements(xml: Buffer, totals: { rows: number; cells: number }
     ) {
       totals.rows += 1;
       if (totals.rows > SPREADSHEET_MAX_XML_ROWS) {
-        throw tooManyRows();
+        throw tooManyRows(maxDataRows);
       }
     } else if (nameLength === 1 && xml[localStart] === 0x63) {
       totals.cells += 1;
       if (totals.cells > SPREADSHEET_MAX_XML_CELLS) {
         throw tooLarge();
+      }
+      cellChars = 0;
+    } else if (
+      nameLength === 2 &&
+      ((xml[localStart] === 0x73 && xml[localStart + 1] === 0x69) || // «si»
+        (xml[localStart] === 0x69 && xml[localStart + 1] === 0x73)) // «is»
+    ) {
+      cellChars = 0;
+    } else if (
+      nameLength === 1 &&
+      (xml[localStart] === 0x74 || xml[localStart] === 0x76) && // «t» o «v»
+      cellChars !== -1
+    ) {
+      const tagEnd = xml.indexOf(0x3e, cursor);
+      if (tagEnd === -1) {
+        return;
+      }
+      if (xml[tagEnd - 1] !== 0x2f) {
+        // No es «<t/>»: su texto llega hasta el «<» del cierre.
+        const text = readElementText(xml, tagEnd);
+        cellChars += text.chars;
+        if (cellChars > SPREADSHEET_MAX_CELL_CHARS) {
+          throw tooLongCell();
+        }
+        cursor = text.end;
       }
     } else if (nameLength === 9 && xml.toString("latin1", localStart, cursor) === "mergeCell") {
       const tagEnd = xml.indexOf(0x3e, cursor);
@@ -187,12 +342,12 @@ function countSheetElements(xml: Buffer, totals: { rows: number; cells: number }
  * lanza `SpreadsheetLimitError` si se pasa, ANTES de que exceljs lo cargue.
  * No se fía del tamaño que declara el zip: mide lo que sale de descomprimir, y
  * `maxOutputLength` corta la inflada en cuanto se rebasa lo que queda. En
- * TODAS las partes cuenta además renglones y celdas (ver
- * `SPREADSHEET_MAX_XML_ROWS`), no solo en las que se llaman como hoja: JSZip
- * toma el nombre del encabezado local o del campo Unicode Path, no del
- * directorio central que lee este guard, así que filtrar por nombre dejaba
- * pasar una hoja con otro nombre. Ninguna otra parte de un .xlsx usa
- * elementos llamados `row` o `c`.
+ * TODAS las partes cuenta además renglones, celdas y el largo de cada celda
+ * (ver `SPREADSHEET_MAX_XML_ROWS` y `SPREADSHEET_MAX_CELL_CHARS`), no solo en
+ * las que se llaman como hoja: JSZip toma el nombre del encabezado local o del
+ * campo Unicode Path, no del directorio central que lee este guard, así que
+ * filtrar por nombre dejaba pasar una hoja con otro nombre. Ninguna otra parte
+ * de un .xlsx usa elementos llamados `row` o `c`.
  *
  * El guard y exceljs (JSZip) deben leer EXACTAMENTE el mismo directorio
  * central: si el zip es ambiguo (datos antepuestos o intercalados, ZIP64,
@@ -200,7 +355,11 @@ function countSheetElements(xml: Buffer, totals: { rows: number; cells: number }
  * no como un tope, porque un archivo así puede esconderle a uno de los dos
  * partes enormes. Un .xlsx de importación nunca necesita nada de eso.
  */
-export function assertZipWithinBudget(file: Buffer): void {
+export function assertZipWithinBudget(
+  file: Buffer,
+  /** El tope de renglones de DATOS que se informa si la hoja trae demasiados `<row>`. */
+  maxDataRows: number = SPREADSHEET_MAX_DATA_ROWS,
+): void {
   const EOCD = 0x06054b50;
   const ZIP64_LOCATOR = 0x07064b50;
   const CENTRAL = 0x02014b50;
@@ -295,7 +454,7 @@ export function assertZipWithinBudget(file: Buffer): void {
     if (remaining < 0) {
       throw tooLarge();
     }
-    countSheetElements(content, totals);
+    countSheetElements(content, totals, maxDataRows);
   }
   // JSZip lee entradas hasta que la firma deja de ser la de un directorio central:
   // si sobran, hay más de las declaradas.

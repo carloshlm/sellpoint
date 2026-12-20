@@ -440,6 +440,36 @@ describe("Consultorio Médico — órdenes y caja (F9-CLINIC-20)", () => {
     }).expect(201);
   });
 
+  it("la cantidad de una orden revisa los cuatro decimales, igual que la venta (F10-SEC2-28)", async () => {
+    await put(negocio.token, "/medical-clinic/settings", { sellsLabStudies: true }).expect(200);
+    const estudio = await post(negocio.token, "/medical-clinic/lab-studies", {
+      code: "ESC",
+      name: "Perfil de escala",
+      price: 100,
+    }).expect(201);
+    const labStudyId = (estudio.body as { id: string }).id;
+    const orden = (quantity: number) =>
+      post(negocio.token, `/medical-clinic/records/${recordId}/orders`, {
+        kind: "lab_order",
+        lines: [{ labStudyId, quantity }],
+      });
+    const ordenesDelExpediente = async () =>
+      prisma.withTenantContext(negocio.tenantId, (tx) =>
+        tx.medicalClinicOrder.count({ where: { recordId } }),
+      );
+    const antes = await ordenesDelExpediente();
+
+    // Cinco decimales: antes se guardaba redondeada (o rebotaba por importe en cero).
+    await orden(0.00001).expect(400);
+    await orden(1.00001).expect(400);
+    expect(await ordenesDelExpediente()).toBe(antes);
+
+    const valida = await orden(1.2345).expect(201);
+    expect(Number((valida.body as { lines: { quantity: string }[] }).lines[0]?.quantity)).toBe(
+      1.2345,
+    );
+  });
+
   it("un expediente cerrado no emite órdenes; una orden sin líneas ni se intenta", async () => {
     await post(negocio.token, `/medical-clinic/records/${recordId}/orders`, {
       kind: "lab_order",

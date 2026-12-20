@@ -1,4 +1,7 @@
 {
   "unexpected": "An unexpected error occurred",
-  "payload_too_large": "The request is too large. Reduce its size and try again."
+  "payload_too_large": "The request is too large. Reduce its size and try again.",
+  "unsupported_content_encoding": "The request is compressed in a format that can't be read. Send it uncompressed.",
+  "unsupported_charset": "The request uses a text encoding that can't be read. Send it as UTF-8.",
+  "invalid_request_body": "The request body couldn't be read. Check the file or form and try again."
 }

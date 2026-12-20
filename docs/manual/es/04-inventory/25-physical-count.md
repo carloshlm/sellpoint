@@ -30,6 +30,7 @@ como borrador: nada se ajusta hasta que lo confirmas.
 3. Imprime la hoja o llévala en la tableta, cuenta y escribe lo que encontraste
    en la columna **contado**. Si no hay nada, escribe **0**.
 4. Guarda el archivo, vuelve a SellPointy, presiona **Elegir archivo** y súbelo.
+   La hoja de un conteo puede traer hasta 25,000 renglones de datos.
 
 ![La hoja del conteo](screen:count-sheet)
 

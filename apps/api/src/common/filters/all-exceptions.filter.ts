@@ -133,6 +133,13 @@ export class AllExceptionsFilter implements ExceptionFilter {
 
     body = this.translateIfKey(body, request);
 
+    // F10-SEC2-26: un 503 que sabe cuándo conviene reintentar (por ejemplo, la
+    // fila de hojas de cálculo llena) lo dice en `Retry-After`.
+    const retryAfter = (exception as { retryAfterSeconds?: unknown } | null)?.retryAfterSeconds;
+    if (typeof retryAfter === "number") {
+      response.setHeader("Retry-After", String(retryAfter));
+    }
+
     response.status(statusCode).json(body);
   }
 

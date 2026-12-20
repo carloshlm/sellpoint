@@ -76,3 +76,11 @@ aquí el mensaje que ves, o el problema, y lo que hay que hacer.
 | El reporte tiene … filas y el máximo para descargar es 10000. | Acota los filtros, por ejemplo con un rango de fechas más corto o una sola sucursal, y vuelve a exportar (capítulo 31). |
 | No pudimos generar el archivo. Vuelve a intentarlo. | Falló la descarga. Inténtalo otra vez en un momento. |
 | El panel dice «Aún sin datos de costo» | Ninguna venta del mes tiene costo. Captura el costo de tus productos y servicios; las ventas nuevas ya contarán su utilidad (capítulo 30). |
+
+## Hojas de cálculo
+
+| Problema o mensaje | Qué hacer |
+|---|---|
+| El archivo tiene más de … renglones. Divídelo en partes más chicas. | Una importación acepta hasta 10,000 renglones de datos: divide la planilla y sube las partes una por una (capítulo 20). La hoja de un conteo de inventario acepta hasta 25,000 (capítulo 25). |
+| Una celda del archivo tiene más de 32,767 caracteres, el máximo de Excel. Acórtala y vuelve a subirlo. | Alguna celda trae un texto demasiado largo, casi siempre pegado por error. Búscala, acórtala y vuelve a subir el archivo. |
+| Hay otra hoja de cálculo en proceso. Espera unos segundos y vuelve a intentarlo. | SellPointy arma y lee las hojas de cálculo de una en una para que las cajas no se detengan. Espera unos segundos y vuelve a descargar o a subir el archivo. |

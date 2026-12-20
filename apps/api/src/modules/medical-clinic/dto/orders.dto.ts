@@ -1,12 +1,20 @@
-import { medicalOrderKindSchema, SALE_LINES_MAX } from "@sellpoint/shared";
+import { hasValidQuantityScale, medicalOrderKindSchema, SALE_LINES_MAX } from "@sellpoint/shared";
 import { z } from "zod";
 
 /**
  * F9-CLINIC-14 — el cuerpo de una orden médica. Cada línea es de UN tipo y el
  * tipo tiene que coincidir con el de la orden (la base lo vuelve imposible de
  * otro modo; acá se rebota antes de intentarlo).
+ *
+ * La cantidad (F10-SEC2-28) lleva la misma regla y el mismo mensaje que la de
+ * la venta (`pos/dto/create-sale.dto.ts`): mayor que cero, hasta cuatro
+ * decimales y hasta `QUANTITY_MAX`. La orden se vuelve una cotización que
+ * cobra la caja, y un quinto decimal se guardaba redondeado en silencio.
  */
-const cantidad = z.coerce.number().positive();
+const cantidad = z.coerce
+  .number()
+  .positive({ message: "pos.quantity_positive" })
+  .refine(hasValidQuantityScale, { message: "pos.invalid_quantity" });
 const texto = (max: number) => z.string().trim().max(max);
 
 const lineaReceta = z

@@ -6,14 +6,19 @@ import {
   assertColumnWithinLimit,
   assertZipWithinBudget,
   createRowGuard,
+  SPREADSHEET_MAX_DATA_ROWS,
 } from "./spreadsheet-limits";
+import { withSpreadsheetSlot } from "./spreadsheet-slot";
 
 export {
+  SPREADSHEET_MAX_CELL_CHARS,
   SPREADSHEET_MAX_COLUMNS,
+  SPREADSHEET_MAX_COUNT_ROWS,
   SPREADSHEET_MAX_DATA_ROWS,
   SPREADSHEET_MAX_UNCOMPRESSED_BYTES,
   SpreadsheetLimitError,
 } from "./spreadsheet-limits";
+export { SpreadsheetBusyException } from "./spreadsheet-slot";
 
 /**
  * Capa de planillas de la importación (F2-IMPORT, ampliado el 2026-08-16 a
@@ -84,21 +89,48 @@ export function columnIndexes(header: readonly string[], columns: readonly strin
   return header.flatMap((name, index) => (wanted.has(name) ? [index] : []));
 }
 
+/** Opciones de lectura de una importación. */
+export interface SpreadsheetParseOptions {
+  /**
+   * Renglones de DATOS que acepta esta importación. Por omisión, el tope
+   * general (`SPREADSHEET_MAX_DATA_ROWS`); un conteo de inventario pasa
+   * `SPREADSHEET_MAX_COUNT_ROWS`.
+   */
+  maxDataRows?: number;
+}
+
 /**
- * Lee la planilla con los topes de contenido de F10-SEC2-03 (renglones,
- * columnas y tamaño descomprimido); al pasarse lanza `SpreadsheetLimitError`.
+ * Lee la planilla con los topes de contenido de F10-SEC2-03 y F10-SEC2-28
+ * (renglones, columnas, tamaño descomprimido y largo de cada celda); al
+ * pasarse lanza `SpreadsheetLimitError`.
+ *
+ * Lee de una en una con las demás hojas de cálculo del proceso
+ * (`withSpreadsheetSlot`): si no le toca a tiempo, lanza
+ * `SpreadsheetBusyException` (503), que quien llama tiene que dejar pasar tal
+ * cual, no convertirla en «archivo ilegible».
  */
 export async function parseSpreadsheet(
   content: string,
   format: SpreadsheetFormat,
+  options: SpreadsheetParseOptions = {},
+): Promise<string[][]> {
+  const maxDataRows = options.maxDataRows ?? SPREADSHEET_MAX_DATA_ROWS;
+  return withSpreadsheetSlot(() => readSpreadsheet(content, format, maxDataRows));
+}
+
+async function readSpreadsheet(
+  content: string,
+  format: SpreadsheetFormat,
+  maxDataRows: number,
 ): Promise<string[][]> {
   if (format === "csv") {
-    return parseCsv(content, createRowGuard());
+    return parseCsv(content, createRowGuard(maxDataRows));
   }
 
   const file = Buffer.from(content, "base64");
-  // Antes de que exceljs toque nada: un zip pequeño puede inflarse a cientos de MB.
-  assertZipWithinBudget(file);
+  // Antes de que exceljs toque nada: un zip pequeño puede inflarse a cientos de
+  // MB, y una sola celda puede traer casi todo ese presupuesto.
+  assertZipWithinBudget(file, maxDataRows);
 
   const workbook = new ExcelJS.Workbook();
   // exceljs declara `interface Buffer extends ArrayBuffer` en el scope GLOBAL y
@@ -117,7 +149,7 @@ export async function parseSpreadsheet(
     return [];
   }
 
-  const accept = createRowGuard();
+  const accept = createRowGuard(maxDataRows);
   const rows: string[][] = [];
   sheet.eachRow((row) => {
     // Solo las celdas CON valor: una hoja con formato en columnas lejanas no se
@@ -139,10 +171,24 @@ export async function parseSpreadsheet(
   return rows;
 }
 
+/**
+ * Arma la planilla. Toda exportación pasa por aquí (las de `exportWithLimit` y
+ * las plantillas que salen con el catálogo entero), así que aquí se toma el
+ * turno de `withSpreadsheetSlot`: una hoja de cálculo a la vez por proceso. Si
+ * no le toca a tiempo, lanza `SpreadsheetBusyException` (503).
+ */
 export async function serializeSpreadsheet(
   rows: readonly (readonly string[])[],
   format: SpreadsheetFormat,
   options: SpreadsheetOptions = {},
+): Promise<{ body: Buffer; contentType: string; filename: string }> {
+  return withSpreadsheetSlot(() => writeSpreadsheet(rows, format, options));
+}
+
+async function writeSpreadsheet(
+  rows: readonly (readonly string[])[],
+  format: SpreadsheetFormat,
+  options: SpreadsheetOptions,
 ): Promise<{ body: Buffer; contentType: string; filename: string }> {
   const base = options.filenameBase ?? FILENAME_BASE;
 

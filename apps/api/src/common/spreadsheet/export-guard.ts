@@ -29,6 +29,13 @@ import {
  * la base las trajo y el proceso las sostuvo en memoria — que es exactamente
  * el problema del que el tope viene a proteger. El `COUNT` va primero y el
  * `SELECT` solo ocurre si el resultado cabe.
+ *
+ * ── Una a la vez (F10-SEC2-26) ──────────────────────────────────────────
+ *
+ * El armado del archivo toma su turno en `serializeSpreadsheet`: una hoja de
+ * cálculo a la vez por proceso (`spreadsheet-slot.ts`). El `COUNT` y el
+ * `SELECT` corren fuera del turno, para no ocupar el lugar mientras se espera
+ * a la base. Si el turno no llega a tiempo, la exportación responde 503.
  */
 export const MAX_EXPORT_ROWS = 10_000;
 

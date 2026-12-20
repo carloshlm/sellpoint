@@ -14,12 +14,15 @@ import { canonicalHeader, localizeHeaders } from "../../common/spreadsheet/impor
 import {
   columnIndexes,
   parseSpreadsheet,
+  SPREADSHEET_MAX_COUNT_ROWS,
+  SPREADSHEET_MAX_DATA_ROWS,
+  SpreadsheetBusyException,
   type SpreadsheetFormat,
   SpreadsheetLimitError,
   serializeSpreadsheet,
 } from "../../common/spreadsheet/spreadsheet";
 import { parseSpreadsheetDate } from "../../common/spreadsheet/spreadsheet-date";
-import { limitMessageKey } from "../../common/spreadsheet/spreadsheet-limits";
+import { limitErrorBody } from "../../common/spreadsheet/spreadsheet-limits";
 import { Prisma } from "../../generated/prisma/client";
 import { PrismaService } from "../../infrastructure/prisma/prisma.service";
 import type { UserScope } from "../../infrastructure/warehouse-scope/request-warehouse-scope";
@@ -133,12 +136,29 @@ export class DocumentImportService {
       throw new PayloadTooLargeException({ message: "inventory.count_file_too_large" });
     }
 
+    // F10-SEC2-28: un conteo acepta hasta 25,000 renglones (su plantilla sale
+    // con un renglón por producto y lote); una entrada o una salida, 10,000.
+    // Se pregunta solo el tipo, ANTES de leer el archivo y fuera de la
+    // transacción: leerlo adentro la dejaría abierta mientras espera su turno.
+    // Si el documento no existe, `assertDraft` lo dice más abajo.
+    const tipo = await this.prisma.withTenantContext(user.tenantId, (tx) =>
+      tx.inventoryDocument.findFirst({
+        where: { id: documentId, tenantId: user.tenantId },
+        select: { type: true },
+      }),
+    );
+    const maxDataRows =
+      tipo?.type === "physical_count" ? SPREADSHEET_MAX_COUNT_ROWS : SPREADSHEET_MAX_DATA_ROWS;
+
     let rows: string[][];
     try {
-      rows = await parseSpreadsheet(input.file, input.format);
+      rows = await parseSpreadsheet(input.file, input.format, { maxDataRows });
     } catch (error) {
+      if (error instanceof SpreadsheetBusyException) {
+        throw error;
+      }
       if (error instanceof SpreadsheetLimitError) {
-        throw new BadRequestException({ message: limitMessageKey(error) });
+        throw new BadRequestException(limitErrorBody(error));
       }
       throw new BadRequestException({ message: "inventory.import_unreadable" });
     }

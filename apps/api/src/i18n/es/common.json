@@ -3,7 +3,9 @@
   "welcome": "Bienvenido a SellPointy",
   "too_many_requests": "Vas muy rápido. Espera unos segundos y vuelve a intentarlo",
   "invalid_id": "Ese identificador no es válido.",
-  "import_too_many_rows": "El archivo tiene más de 10,000 renglones. Divídelo en partes más chicas.",
+  "import_too_many_rows": "El archivo tiene más de {max} renglones. Divídelo en partes más chicas.",
   "import_too_many_columns": "El archivo tiene más de 100 columnas. Quita las que sobren y vuelve a subirlo.",
-  "import_too_large_uncompressed": "El archivo es demasiado grande al abrirlo (más de 30 MB). Divídelo en partes más chicas."
+  "import_too_large_uncompressed": "El archivo es demasiado grande al abrirlo (más de 30 MB). Divídelo en partes más chicas.",
+  "import_too_long_cell": "Una celda del archivo tiene más de {max} caracteres, el máximo de Excel. Acórtala y vuelve a subirlo.",
+  "spreadsheet_busy": "Hay otra hoja de cálculo en proceso. Espera unos segundos y vuelve a intentarlo."
 }

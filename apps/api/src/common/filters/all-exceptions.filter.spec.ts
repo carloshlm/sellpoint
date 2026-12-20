@@ -12,6 +12,7 @@ import {
 import { ThrottlerException } from "@nestjs/throttler";
 import type { I18nService } from "nestjs-i18n";
 import { Prisma } from "../../generated/prisma/client";
+import { SpreadsheetBusyException } from "../spreadsheet/spreadsheet-slot";
 import { AllExceptionsFilter, UUID_FALLBACK_WARNING } from "./all-exceptions.filter";
 
 // F6-WATCH-02: el filter reporta a Sentry los 5xx (errores nuestros); los
@@ -103,6 +104,35 @@ describe("AllExceptionsFilter", () => {
         message: "Demasiados intentos. Intenta de nuevo más tarde",
       }),
     );
+  });
+
+  it("F10-SEC2-26: un 503 que sabe cuándo reintentar lo dice en Retry-After", () => {
+    const setHeader = jest.fn();
+    const hostConEncabezados = {
+      switchToHttp: () => ({
+        getResponse: () => ({ status: statusMock, setHeader }),
+        getRequest: () => ({ method: "GET", url: "/test" }),
+      }),
+    } as unknown as ArgumentsHost;
+
+    filter.catch(new SpreadsheetBusyException(), hostConEncabezados);
+
+    expect(statusMock).toHaveBeenCalledWith(503);
+    expect(setHeader).toHaveBeenCalledWith("Retry-After", "5");
+  });
+
+  it("una excepción sin plazo de reintento no pone Retry-After", () => {
+    const setHeader = jest.fn();
+    const hostConEncabezados = {
+      switchToHttp: () => ({
+        getResponse: () => ({ status: statusMock, setHeader }),
+        getRequest: () => ({ method: "GET", url: "/test" }),
+      }),
+    } as unknown as ArgumentsHost;
+
+    filter.catch(new ServiceUnavailableException("x"), hostConEncabezados);
+
+    expect(setHeader).not.toHaveBeenCalled();
   });
 
   it("formatea HttpException con mensaje string libre (no clave i18n) sin tocarlo", () => {

@@ -122,9 +122,16 @@ no se importa ninguna.
 
 El archivo puede pesar hasta 5 MB en productos y hasta 2 MB en las demás
 pantallas. Además, tiene que tener **hasta 10,000 renglones de datos** (sin
-contar el encabezado) y **hasta 100 columnas**. Si el archivo se pasa de
-alguno de esos límites, SellPointy lo rechaza al instante y te dice cuál fue;
-divide la planilla en partes y súbelas una por una.
+contar el encabezado), **hasta 100 columnas** y **hasta 32,767 caracteres en
+cada celda**, el máximo de Excel. Si el archivo se pasa de alguno de esos
+límites, SellPointy lo rechaza al instante y te dice cuál fue: divide la
+planilla en partes y súbelas una por una, o acorta la celda. El conteo de
+inventario es la excepción: su hoja acepta hasta 25,000 renglones (capítulo
+25).
+
+SellPointy arma y lee las hojas de cálculo de una en una, para que las cajas
+no se detengan mientras tanto. Si justo en ese momento está ocupado con otra,
+te pide esperar unos segundos y volver a intentarlo.
 
 ## Exportar
 
