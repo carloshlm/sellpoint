@@ -265,7 +265,9 @@ describe("Pantallas de reporte (F5-STK-04 / F5-SALES-03)", () => {
       await renderRuta("/reports/stock");
 
       expect(await screen.findByText("Café")).toBeInTheDocument();
+      // El código interno va primero (Carlos, 2026-12-20).
       expect(screen.getAllByRole("columnheader").map((th) => th.textContent)).toEqual([
+        "Código interno",
         "Producto",
         "Sucursal",
         "Cantidad",
@@ -275,6 +277,7 @@ describe("Pantallas de reporte (F5-STK-04 / F5-SALES-03)", () => {
         "Precio de venta",
         "Valor a precio de venta",
       ]);
+      expect(screen.getByText("SKU-1")).toBeInTheDocument();
       // Los importes se pintan como MONEDA: el reporte se lee, no se parsea.
       expect(screen.getByText(/\$8\.00/)).toBeInTheDocument();
       expect(screen.getByText(/\$9\.50/)).toBeInTheDocument();
@@ -309,14 +312,14 @@ describe("Pantallas de reporte (F5-STK-04 / F5-SALES-03)", () => {
       const queso = (await screen.findByText("Queso Oaxaca")).closest("tr") as HTMLElement;
       const celdasQueso = within(queso).getAllByRole("cell");
       // Producto, Sucursal, Cantidad, Mínimo, …
-      expect(celdasQueso[2]).toHaveTextContent(/^2\.500 kilogramos$/);
-      expect(celdasQueso[3]).toHaveTextContent(/^1 kilogramo$/);
-      expect(celdasQueso[2]).toHaveClass("text-right");
+      expect(celdasQueso[3]).toHaveTextContent(/^2\.500 kilogramos$/);
+      expect(celdasQueso[4]).toHaveTextContent(/^1 kilogramo$/);
+      expect(celdasQueso[3]).toHaveClass("text-right");
 
       const refresco = screen.getByText("Refresco").closest("tr") as HTMLElement;
       const celdasRefresco = within(refresco).getAllByRole("cell");
-      expect(celdasRefresco[2]).toHaveTextContent(/^12 piezas$/);
-      expect(celdasRefresco[3]).toHaveTextContent(/^0 piezas$/);
+      expect(celdasRefresco[3]).toHaveTextContent(/^12 piezas$/);
+      expect(celdasRefresco[4]).toHaveTextContent(/^0 piezas$/);
     });
 
     it("en inglés la unidad va en inglés: «2.500 kilograms»", async () => {
@@ -330,8 +333,8 @@ describe("Pantallas de reporte (F5-STK-04 / F5-SALES-03)", () => {
 
       const fila = (await screen.findByText("Cheese")).closest("tr") as HTMLElement;
       const celdas = within(fila).getAllByRole("cell");
-      expect(celdas[2]).toHaveTextContent(/^2\.500 kilograms$/);
-      expect(celdas[3]).toHaveTextContent(/^1 kilogram$/);
+      expect(celdas[3]).toHaveTextContent(/^2\.500 kilograms$/);
+      expect(celdas[4]).toHaveTextContent(/^1 kilogram$/);
     });
 
     /**
@@ -499,6 +502,9 @@ describe("Pantallas de reporte (F5-STK-04 / F5-SALES-03)", () => {
       // La ubicación es columna solo en el detalle: sin ella el reporte no
       // dice a qué estante ir.
       expect(await screen.findByRole("columnheader", { name: /ubicación/i })).toBeInTheDocument();
+      // El código interno va primero también en el detalle (Carlos, 2026-12-20).
+      expect(screen.getAllByRole("columnheader")[0]).toHaveTextContent("Código interno");
+      expect(screen.getByText("SKU-2")).toBeInTheDocument();
     });
 
     /**
@@ -534,8 +540,9 @@ describe("Pantallas de reporte (F5-STK-04 / F5-SALES-03)", () => {
 
       const sinLote = (await screen.findByText("Sin lote")).closest("tr") as HTMLElement;
       const celdas = within(sinLote).getAllByRole("cell");
-      // Producto, Sucursal, Lote, Caducidad, Ubicación, Cantidad.
+      // Código interno, Producto, Sucursal, Lote, Caducidad, Ubicación, Cantidad.
       expect(celdas.map((c) => c.textContent)).toEqual([
+        "SKU-2",
         "Con lotes",
         "Central",
         "Sin lote",
@@ -739,6 +746,7 @@ describe("Pantallas de reporte (F5-STK-04 / F5-SALES-03)", () => {
       ],
       nombre: "Agua mineral",
       codigo: "AGUA-001",
+      buscador: "Buscar producto",
       // La cantidad se escribe como en el ticket: la caja y lo que trae.
       cantidad: "1 Caja ×12 (12 piezas)",
     },
@@ -760,10 +768,11 @@ describe("Pantallas de reporte (F5-STK-04 / F5-SALES-03)", () => {
       ],
       nombre: "Envío a domicilio",
       codigo: "ENVIO",
+      buscador: "Buscar servicio",
       // Un servicio no tiene unidad: el número a secas, como en el ticket.
       cantidad: "2",
     },
-  ])("$titulo", ({ kind, path, titulo, columnas, nombre, codigo, cantidad }) => {
+  ])("$titulo", ({ kind, path, titulo, columnas, nombre, codigo, cantidad, buscador }) => {
     it("pide las líneas de su tipo y las pinta con sus columnas, en orden", async () => {
       await renderRuta(path);
 
@@ -880,6 +889,33 @@ describe("Pantallas de reporte (F5-STK-04 / F5-SALES-03)", () => {
       const enviado = mocked.downloadSalesLinesReport.mock.calls[0]?.[1] ?? {};
       expect(enviado).not.toHaveProperty("page");
       expect(enviado).not.toHaveProperty("pageSize");
+    });
+
+    it("el buscador por nombre o código viaja al API y al Excel; vacío no se manda (Carlos, 2026-12-20)", async () => {
+      await renderRuta(path);
+      await screen.findByText(nombre);
+      const user = userEvent.setup();
+      const campo = screen.getByLabelText(buscador);
+
+      await user.type(campo, "  agua ");
+      await waitFor(() =>
+        expect(mocked.getSalesLinesReport).toHaveBeenLastCalledWith(
+          kind,
+          expect.objectContaining({ search: "agua", page: 1 }),
+        ),
+      );
+      await user.click(screen.getByRole("button", { name: /exportar/i }));
+      await waitFor(() =>
+        expect(mocked.downloadSalesLinesReport).toHaveBeenCalledWith(
+          kind,
+          expect.objectContaining({ search: "agua" }),
+        ),
+      );
+
+      await user.clear(campo);
+      await waitFor(() =>
+        expect(mocked.getSalesLinesReport.mock.lastCall?.[1]).not.toHaveProperty("search"),
+      );
     });
 
     it("la Cantidad separa el número de la unidad con un espacio más ancho", async () => {

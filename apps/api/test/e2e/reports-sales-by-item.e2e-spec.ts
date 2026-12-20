@@ -251,6 +251,38 @@ describe("Ventas por producto y por servicio, de un solo artículo (F10-RPT-02)"
     expect(await renglonesDelExcel("/reports/sales-by-product/export")).toHaveLength(3);
   });
 
+  it("`search` encuentra por nombre o código, completo o un pedazo y sin importar mayúsculas (Carlos, 2026-12-20)", async () => {
+    const buscar = (ruta: string, texto: string) =>
+      pagina(`/reports/${ruta}?search=${encodeURIComponent(texto)}`);
+
+    // Por producto: un pedazo del nombre, con otras mayúsculas.
+    const porNombre = await buscar("sales-by-product", "agua MIN");
+    expect(porNombre.total).toBe(2);
+    expect(porNombre.rows.map((f) => f.name)).toEqual(["Agua mineral", "Agua mineral"]);
+    expect(porNombre.totals?.total).toBe("60.00");
+
+    // Por el código interno: «libro-» solo está en el SKU, no en el nombre.
+    const porCodigo = await buscar("sales-by-product", "libro-");
+    expect(porCodigo.rows.map((f) => f.name)).toEqual(["Libro de cuentos"]);
+
+    // Un servicio no entra en «por producto» aunque su nombre coincida.
+    expect((await buscar("sales-by-product", "envío")).total).toBe(0);
+
+    // Por servicio: por nombre y por código.
+    const servicio = await buscar("sales-by-service", "CORTE de");
+    expect(servicio.rows.map((f) => f.name)).toEqual(["Corte de cabello"]);
+    const porClave = await buscar("sales-by-service", "envio-");
+    expect(porClave.rows.map((f) => f.name)).toEqual(["Envío a domicilio"]);
+
+    // Se suma a los demás filtros: el agua no es el libro.
+    const conArticulo = await pagina(`/reports/sales-by-product?search=agua&itemId=${ids.libro}`);
+    expect(conArticulo.total).toBe(0);
+
+    // El Excel baja lo mismo que la pantalla.
+    const excel = await renglonesDelExcel("/reports/sales-by-product/export?search=libro-");
+    expect(excel.map((r) => r[6])).toEqual(["Libro de cuentos"]);
+  });
+
   it.each([
     "/reports/sales-by-product",
     "/reports/sales-by-product/export",

@@ -62,6 +62,11 @@ export type SalesExportQueryDto = z.infer<typeof salesExportQuerySchema>;
  */
 const lineFilters = {
   itemId: idField().optional(),
+  /**
+   * Parcial e insensible a mayúsculas: el nombre o el SKU del producto, o el
+   * nombre o el código del servicio (Carlos, 2026-12-20). Vacío no se manda.
+   */
+  search: z.string().trim().min(1).max(200).optional(),
 };
 
 export const salesLinesQuerySchema = salesReportQuerySchema

@@ -18,6 +18,7 @@ import {
   type SalesLinesQuery,
 } from "@/lib/reports/api";
 import { useSalesLinesReport } from "@/lib/reports/hooks";
+import { useDebouncedValue } from "@/lib/use-debounced-value";
 import { useAuthStore } from "@/stores/auth.store";
 
 /** La tarjeta del hub de cada tipo: de ahí salen el título y la ruta. */
@@ -68,8 +69,16 @@ export function SalesLinesReport({
     initialWarehouseId: initial.warehouseId,
   });
   const [itemId, setItemId] = useState(initial.itemId);
+  // Carlos (2026-12-20): buscar por nombre o código. Va al API, como el de
+  // Stock, porque el reporte pagina en el servidor; vacío no se manda.
+  const [busqueda, setBusqueda] = useState("");
+  const buscado = useDebouncedValue(busqueda.trim());
   // Lo mismo para la tabla y para el Excel: exportar baja lo que se ve.
-  const consulta: SalesLinesQuery = { ...filtros, ...(itemId !== undefined && { itemId }) };
+  const consulta: SalesLinesQuery = {
+    ...filtros,
+    ...(itemId !== undefined && { itemId }),
+    ...(buscado !== "" && { search: buscado }),
+  };
 
   const { data, isPending, error } = useSalesLinesReport(kind, {
     ...consulta,
@@ -134,7 +143,27 @@ export function SalesLinesReport({
     <section className="flex flex-col gap-4" data-testid={TEST_ID[kind]}>
       <ReportHeading title={t(`reports.hub.${HUB[kind]}.title`)} />
 
-      <SalesFilterBar id={`sales-by-${kind}`} showWarehouse={negocioAjeno === null} {...barra} />
+      <SalesFilterBar
+        id={`sales-by-${kind}`}
+        showWarehouse={negocioAjeno === null}
+        {...barra}
+        leading={
+          <label htmlFor={`sales-by-${kind}-search`} className="flex flex-col gap-1 text-sm">
+            <span className="text-muted-foreground">{t(`reports.salesLines.search.${kind}`)}</span>
+            <input
+              id={`sales-by-${kind}-search`}
+              type="search"
+              className="h-9 w-64 max-w-full rounded-md border border-input bg-background px-2 text-sm"
+              value={busqueda}
+              placeholder={t(`reports.salesLines.searchPlaceholder.${kind}`)}
+              onChange={(e) => {
+                setBusqueda(e.target.value);
+                setPage(1);
+              }}
+            />
+          </label>
+        }
+      />
 
       {itemId !== undefined && (
         <div

@@ -71,6 +71,8 @@ export function StockReport({
 
   const columnas = detalle
     ? [
+        // El código interno primero, en los dos modos (Carlos, 2026-12-20).
+        { key: "sku", header: t("products.form.sku") },
         { key: "name", header: t("reports.stock.product") },
         { key: "warehouseName", header: t("reports.stock.warehouse") },
         { key: "lotCode", header: t("reports.stock.lot") },
@@ -79,6 +81,7 @@ export function StockReport({
         { key: "quantity", header: t("reports.stock.quantity"), numeric: true },
       ]
     : [
+        { key: "sku", header: t("products.form.sku") },
         { key: "name", header: t("reports.stock.product") },
         { key: "warehouseName", header: t("reports.stock.warehouse") },
         { key: "quantity", header: t("reports.stock.quantity"), numeric: true },

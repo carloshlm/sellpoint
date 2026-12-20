@@ -216,6 +216,10 @@ export class SalesLinesReportService {
    * `productId` en «por producto» (que además sigue sin servicio, así que un
    * concepto nunca entra) y el `serviceId` en «por servicio». Un id del otro
    * tipo no trae nada.
+   *
+   * Con `search`, solo las líneas cuyo artículo tiene ese texto en el nombre o
+   * en el código (SKU del producto, código del servicio). Se busca en el
+   * catálogo y no en la línea: es el nombre que muestra el reporte.
    */
   private async where(
     user: AuthUser,
@@ -223,12 +227,20 @@ export class SalesLinesReportService {
     query: SalesLinesQueryDto,
     kind: SaleLineKind,
   ): Promise<Prisma.SaleItemWhereInput> {
-    const { itemId, ...filtrosDeVentas } = query;
+    const { itemId, search, ...filtrosDeVentas } = query;
     const ventas = await this.sales.where(user, scope, filtrosDeVentas);
+    const texto = { contains: search, mode: "insensitive" as const };
     const articulo: Prisma.SaleItemWhereInput =
       kind === "service"
-        ? { serviceId: itemId ?? { not: null } }
-        : { serviceId: null, ...(itemId !== undefined && { productId: itemId }) };
+        ? {
+            serviceId: itemId ?? { not: null },
+            ...(search !== undefined && { service: { OR: [{ name: texto }, { code: texto }] } }),
+          }
+        : {
+            serviceId: null,
+            ...(itemId !== undefined && { productId: itemId }),
+            ...(search !== undefined && { product: { OR: [{ name: texto }, { sku: texto }] } }),
+          };
     return {
       tenantId: user.tenantId,
       ...articulo,

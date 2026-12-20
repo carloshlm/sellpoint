@@ -117,6 +117,14 @@
       "product": "Only sales of one product",
       "service": "Only sales of one service",
       "clear": "Clear filter"
+    },
+    "search": {
+      "product": "Search product",
+      "service": "Search service"
+    },
+    "searchPlaceholder": {
+      "product": "Name or internal code",
+      "service": "Name or code"
     }
   },
   "items": {

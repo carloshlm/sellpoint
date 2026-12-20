@@ -156,6 +156,12 @@ Por eso no tienen el filtro de **Estado**; sus filtros son **Sucursal**,
 el **Total** de todo el periodo filtrado. El Excel trae las mismas columnas que
 la pantalla, sin columna de estado.
 
+Para ver las ventas de un artículo, escribe su nombre o su código en **Buscar
+producto** (en el de servicios, **Buscar servicio**), completo o solo un pedazo:
+«agua» encuentra el **Agua mineral**. En los productos busca también por el
+**Código interno**. La tabla, el pie y el Excel traen solo lo que coincide, con
+la **Sucursal** y las fechas que tengas puestas.
+
 ### Las ventas de un solo producto o servicio
 
 Si llegas desde el aviso de un producto que creció, en el panel (capítulo 30),
@@ -295,8 +301,8 @@ y **Tickets**. Es el número que necesitas para tu declaración.
 
 ## Stock por sucursal
 
-Cuánto hay de cada producto en cada sucursal, con su **Mínimo** y cuatro
-importes:
+Cuánto hay de cada producto en cada sucursal, con su **Código interno** en la
+primera columna, su **Mínimo** y cuatro importes:
 
 - **Costo promedio**: lo que te ha costado en promedio, según tus compras.
 - **Costo de catálogo** y **Precio de venta**: los que tiene hoy la ficha del

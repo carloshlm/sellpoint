@@ -186,6 +186,8 @@ export interface SalesLineRow {
 export type SalesLinesQuery = Omit<SalesReportQuery, "status" | "discounted"> & {
   /** F10-RPT-02 — solo las líneas de un producto (o de un servicio, en el de servicios). */
   itemId?: string;
+  /** Nombre o código del artículo, completo o un pedazo (Carlos, 2026-12-20). */
+  search?: string;
 };
 
 export interface SalesLinesPage {

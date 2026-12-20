@@ -117,6 +117,14 @@
       "product": "Solo las ventas de un producto",
       "service": "Solo las ventas de un servicio",
       "clear": "Quitar filtro"
+    },
+    "search": {
+      "product": "Buscar producto",
+      "service": "Buscar servicio"
+    },
+    "searchPlaceholder": {
+      "product": "Nombre o código interno",
+      "service": "Nombre o código"
     }
   },
   "items": {

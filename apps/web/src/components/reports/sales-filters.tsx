@@ -216,6 +216,11 @@ interface SalesFilterBarProps {
   onChannel?: (valor: string) => void;
   onRango: (valor: RangoDeFechas) => void;
   /**
+   * Un filtro propio de la pantalla al INICIO de la barra: el buscador de los
+   * reportes por artículo (Carlos, 2026-12-20), en el mismo lugar que el de Stock.
+   */
+  leading?: ReactNode;
+  /**
    * F10-RPT-04 — los filtros propios de una pantalla, al final de la barra:
    * el Tipo de los reportes por artículo. Así comparten renglón y separación
    * con los de siempre.
@@ -245,12 +250,14 @@ export function SalesFilterBar({
   onEstado,
   onDiscounted,
   onRango,
+  leading,
   children,
 }: SalesFilterBarProps) {
   const { t } = useTranslation();
 
   return (
     <div className="flex flex-wrap items-end gap-3">
+      {leading}
       {showWarehouse && (
         <label htmlFor={`${id}-warehouse`} className="flex min-w-48 flex-col gap-1 text-sm">
           <span className="text-muted-foreground">{t("reports.sales.warehouse")}</span>
