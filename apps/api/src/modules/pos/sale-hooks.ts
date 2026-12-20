@@ -62,6 +62,14 @@ export interface SaleHookContext {
    * (todos declararon `readsItems: false`): la caja no los lee de balde.
    */
   items: SaleHookItem[];
+  /**
+   * Agenda algo para DESPUÉS de que la venta quede confirmada (F10-SEC2-17).
+   * Lo que un gancho hace aquí todavía puede deshacerse; lo que agenda con
+   * esto corre solo si la venta se guardó, y nunca si se deshizo. Para efectos
+   * fuera de la base de datos, como tirar una memoria de lecturas: tirarla
+   * dentro de la venta deja que una lectura de ese instante guarde lo de antes.
+   */
+  afterCommit(task: () => void): void;
 }
 
 /** El puerto. Un módulo vertical lo implementa y se registra en `onModuleInit`. */

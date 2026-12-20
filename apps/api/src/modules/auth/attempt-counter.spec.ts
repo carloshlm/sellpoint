@@ -50,6 +50,33 @@ describe("cuenta de intentos (F10-SEC2-11)", () => {
       expect(vence).toBeLessThanOrEqual(900);
     });
 
+    it("con ventana fija, un intento nuevo no renueva el vencimiento que puso el primero", async () => {
+      const k = llave();
+      await redis.set(k, "2", "EX", 100);
+
+      await expect(consumeAttempt(redis, k, 5, 900, "fixed")).resolves.toBe(true);
+
+      expect(await redis.get(k)).toBe("3");
+      expect(await redis.ttl(k)).toBeLessThanOrEqual(100);
+    });
+
+    it("con ventana fija, el primer intento pone el vencimiento completo", async () => {
+      const k = llave();
+
+      await expect(consumeAttempt(redis, k, 5, 900, "fixed")).resolves.toBe(true);
+
+      expect(await redis.ttl(k)).toBeGreaterThan(800);
+    });
+
+    it("sin decir la ventana, cada intento contado renueva el vencimiento", async () => {
+      const k = llave();
+      await redis.set(k, "2", "EX", 100);
+
+      await expect(consumeAttempt(redis, k, 5, 900)).resolves.toBe(true);
+
+      expect(await redis.ttl(k)).toBeGreaterThan(800);
+    });
+
     it("un intento rechazado no alarga el candado", async () => {
       const k = llave();
       await redis.set(k, "5", "EX", 100);

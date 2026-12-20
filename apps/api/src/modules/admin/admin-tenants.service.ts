@@ -399,7 +399,14 @@ export class AdminTenantsService {
    */
   private async verificarPasswordDelAdmin(admin: AuthUser, password: string): Promise<void> {
     const key = `throttle:admin-purge:${admin.userId}`;
-    const cabe = await consumeAttempt(this.redis, key, PURGE_MAX_ATTEMPTS, PURGE_ATTEMPTS_WINDOW_S);
+    // Ventana fija: los quince minutos corren desde el primer fallo, como antes.
+    const cabe = await consumeAttempt(
+      this.redis,
+      key,
+      PURGE_MAX_ATTEMPTS,
+      PURGE_ATTEMPTS_WINDOW_S,
+      "fixed",
+    );
     if (!cabe) {
       throw new HttpException({ message: "admin.too_many_attempts" }, HttpStatus.TOO_MANY_REQUESTS);
     }

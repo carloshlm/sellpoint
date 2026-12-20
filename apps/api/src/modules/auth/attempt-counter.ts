@@ -13,10 +13,15 @@ import type { Redis } from "ioredis";
  *
  * El script lo hace todo dentro de Redis, que lo corre de una sola vez:
  *
- * - si la cuenta ya llegó al tope, no suma ni alarga el candado (vence
- *   `windowSeconds` después del último intento contado) y rechaza; si por un
- *   corte viejo quedó sin vencimiento, se lo pone;
- * - si no, suma uno y renueva el vencimiento.
+ * - si la cuenta ya llegó al tope, no suma ni alarga el candado y rechaza; si
+ *   por un corte viejo quedó sin vencimiento, se lo pone;
+ * - si no, suma uno y pone el vencimiento según la ventana:
+ *   - `"sliding"` (por omisión): lo renueva en cada intento contado; el
+ *     candado vence `windowSeconds` después del último. Así cuenta el código
+ *     de autorización desde antes de F10-SEC2-11.
+ *   - `"fixed"`: lo pone solo el primer intento; la ventana corre desde el
+ *     primer fallo. Así contaba la contraseña que confirma borrar un negocio,
+ *     y así sigue.
  *
  * Quien llama decide qué hacer si Redis no responde: el código de autorización
  * falla cerrado (503), porque sin cuenta se podría adivinar sin límite.
@@ -29,10 +34,15 @@ if current >= tonumber(ARGV[1]) then
   end
   return 0
 end
-redis.call("INCR", KEYS[1])
-redis.call("EXPIRE", KEYS[1], ARGV[2])
+local total = redis.call("INCR", KEYS[1])
+if ARGV[3] ~= "fixed" or total == 1 or redis.call("TTL", KEYS[1]) == -1 then
+  redis.call("EXPIRE", KEYS[1], ARGV[2])
+end
 return 1
 `;
+
+/** Cómo corre la ventana de una cuenta de intentos (ver el script de arriba). */
+export type AttemptWindow = "sliding" | "fixed";
 
 /**
  * Cuenta un intento en `key`. Devuelve `true` si cabe (ya quedó contado y se
@@ -44,8 +54,12 @@ export async function consumeAttempt(
   key: string,
   maxAttempts: number,
   windowSeconds: number,
+  window: AttemptWindow = "sliding",
 ): Promise<boolean> {
-  const allowed = await redis.eval(CONSUME_ATTEMPT_SCRIPT, 1, key, maxAttempts, windowSeconds);
+  const allowed =
+    window === "fixed"
+      ? await redis.eval(CONSUME_ATTEMPT_SCRIPT, 1, key, maxAttempts, windowSeconds, "fixed")
+      : await redis.eval(CONSUME_ATTEMPT_SCRIPT, 1, key, maxAttempts, windowSeconds);
   return allowed === 1;
 }
 

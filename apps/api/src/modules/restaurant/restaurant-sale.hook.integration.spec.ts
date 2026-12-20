@@ -85,13 +85,21 @@ describe("RestaurantSaleHook: la venta cierra la cuenta (F9-RESTO-16)", () => {
    * Lo que hace la caja al cobrar: la cotización pasa a `loaded` y el gancho
    * corre en la MISMA transacción, con la sucursal del turno.
    */
-  const cobrar = (salon: Salon, quoteId: string, warehouseId = salon.centro) =>
-    prisma.withTenantContext(salon.tenantId, async (tx) => {
+  const cobrar = async (
+    salon: Salon,
+    quoteId: string,
+    warehouseId = salon.centro,
+    // Algo que pasa en la misma venta después del gancho, antes del commit.
+    duranteLaVenta?: () => Promise<unknown>,
+  ) => {
+    // Como la caja: lo agendado corre solo si la venta se confirma.
+    const despuesDelCommit: Array<() => void> = [];
+    const anotaciones = await prisma.withTenantContext(salon.tenantId, async (tx) => {
       await tx.quote.update({
         where: { id: quoteId },
         data: { status: "loaded", loadedAt: new Date() },
       });
-      return hook.afterSale({
+      const propias = await hook.afterSale({
         tx,
         tenantId: salon.tenantId,
         userId: salon.duena.userId,
@@ -104,8 +112,16 @@ describe("RestaurantSaleHook: la venta cierra la cuenta (F9-RESTO-16)", () => {
           quoteId,
         },
         items: [],
+        afterCommit: (task) => despuesDelCommit.push(task),
       });
+      await duranteLaVenta?.();
+      return propias;
     });
+    for (const task of despuesDelCommit) {
+      task();
+    }
+    return anotaciones;
+  };
 
   const estadoDe = (salon: Salon, orderId: string) =>
     prisma.withTenantContext(salon.tenantId, (tx) =>
@@ -230,6 +246,63 @@ describe("RestaurantSaleHook: la venta cierra la cuenta (F9-RESTO-16)", () => {
     await expect(
       floorMemo.remember(otroNegocio, "salon", async () => "recalculado sin motivo"),
     ).resolves.toBe("del otro negocio");
+  });
+
+  it("una lectura del salón que cae mientras se guarda el cobro no se queda con la mesa de antes (F10-SEC2-17)", async () => {
+    const rincon = await prisma.withTenantContext(salon.tenantId, (tx) =>
+      tx.restaurantTable.create({
+        data: {
+          tenantId: salon.tenantId,
+          warehouseId: salon.centro,
+          name: "Rincón",
+          seats: 2,
+          sortOrder: 21,
+          createdBy: salon.duena.userId,
+        },
+        select: { id: true },
+      }),
+    );
+    const cuenta = await abrir(salon, rincon.id);
+    await pedir(salon, cuenta.id, { lines: [{ productId: menu.tacos.productId, quantity: 1 }] });
+    const [unica] = (await dividir(salon, cuenta.id, { mode: "single" })).checks;
+
+    // Otro celular pide el salón justo cuando la caja ya corrió el gancho y
+    // la venta todavía no se confirma: lee lo de antes del cobro.
+    await cobrar(salon, unica?.quoteId ?? "", salon.centro, () =>
+      floorMemo.remember(salon.tenantId, "salon", async () => "leído durante el cobro"),
+    );
+
+    await expect(
+      floorMemo.remember(salon.tenantId, "salon", async () => "después del cobro"),
+    ).resolves.toBe("después del cobro");
+  });
+
+  it("un cobro que se deshace no tira las lecturas guardadas del salón (F10-SEC2-17)", async () => {
+    const jardin = await prisma.withTenantContext(salon.tenantId, (tx) =>
+      tx.restaurantTable.create({
+        data: {
+          tenantId: salon.tenantId,
+          warehouseId: salon.centro,
+          name: "Jardín",
+          seats: 4,
+          sortOrder: 22,
+          createdBy: salon.duena.userId,
+        },
+        select: { id: true },
+      }),
+    );
+    const cuenta = await abrir(salon, jardin.id);
+    await pedir(salon, cuenta.id, { lines: [{ productId: menu.tacos.productId, quantity: 1 }] });
+    const [unica] = (await dividir(salon, cuenta.id, { mode: "single" })).checks;
+    await floorMemo.remember(salon.tenantId, "salon-deshecho", async () => "antes del cobro");
+
+    await expect(cobrar(salon, unica?.quoteId ?? "", salon.norte)).rejects.toMatchObject({
+      status: 409,
+    });
+
+    await expect(
+      floorMemo.remember(salon.tenantId, "salon-deshecho", async () => "recalculado sin motivo"),
+    ).resolves.toBe("antes del cobro");
   });
 
   it("una venta de otra sucursal → 409 restaurant.wrong_warehouse y la transacción se deshace", async () => {

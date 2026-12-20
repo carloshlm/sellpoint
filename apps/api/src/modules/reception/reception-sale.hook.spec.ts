@@ -38,6 +38,7 @@ function contexto(items: SaleHookContext["items"], marcados: string[]) {
     tenantId: TENANT,
     userId: "u-cajero",
     timeZone: "America/Mexico_City",
+    afterCommit: () => {},
     sale: {
       id: "venta-1",
       folio: "VTA-000123",

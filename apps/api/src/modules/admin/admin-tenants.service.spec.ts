@@ -620,13 +620,15 @@ describe("AdminTenantsService — eliminar (F7-LIFECYCLE-05)", () => {
       select: { passwordHash: true },
     });
     expect(hasher.verify).toHaveBeenCalledWith("hash-del-admin", "mi-clave");
-    // Tope 5 por quince minutos, contado ANTES de verificar (F10-SEC2-11).
+    // Tope 5 por quince minutos desde el primer fallo (ventana fija, como
+    // antes), contado ANTES de verificar (F10-SEC2-11).
     expect(redis.eval).toHaveBeenCalledWith(
       expect.any(String),
       1,
       `throttle:admin-purge:${ADMIN.userId}`,
       5,
       15 * 60,
+      "fixed",
     );
     const [contar = 0] = redis.eval.mock.invocationCallOrder;
     const [verificar = 0] = hasher.verify.mock.invocationCallOrder;

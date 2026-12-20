@@ -45,6 +45,7 @@ jobs:
       # una advertencia en el resumen del run, pero no frena el despliegue.
       - name: pnpm audit del api (informativo)
         continue-on-error: true
+        timeout-minutes: 5
         run: |
           pnpm audit --prod --json > "$RUNNER_TEMP/audit.json" || true
           python3 infrastructure/scripts/audit-api.py "$RUNNER_TEMP/audit.json"

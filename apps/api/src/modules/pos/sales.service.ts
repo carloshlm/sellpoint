@@ -284,6 +284,9 @@ export class SalesService {
     const descuentoTicket =
       dto.discount === undefined ? null : await this.autorizarDescuento(user, dto.discount);
 
+    // Lo que los ganchos agendan para después de confirmar la venta (F10-SEC2-17).
+    const despuesDelCommit: Array<() => void> = [];
+
     return this.prisma
       .withTenantContext(user.tenantId, async (tx) => {
         const { canales, cotizacionTalCual } = await this.sostenerTurnoAbierto(
@@ -673,6 +676,7 @@ export class SalesService {
               quoteId: dto.quoteId ?? null,
             },
             items: lineas.map((l) => ({ ...l, quantity: l.quantity.toString() })),
+            afterCommit: (task) => despuesDelCommit.push(task),
           });
           if (anotaciones.length > 0) {
             await tx.sale.update({ where: { id: venta.id }, data: { annotations: anotaciones } });
@@ -689,6 +693,22 @@ export class SalesService {
         });
         // El canal ya se leyó con el turno: no hace falta otra consulta.
         return { ...guardada, channel: canal };
+      })
+      .then((guardada) => {
+        // La venta ya está confirmada: corre lo que agendaron los ganchos. Un
+        // fallo aquí no deshace un cobro que ya quedó: se registra y sigue.
+        for (const task of despuesDelCommit) {
+          try {
+            task();
+          } catch (error) {
+            this.logger.warn(
+              `Falló una tarea de después de confirmar la venta ${guardada.folio}: ${
+                error instanceof Error ? error.message : String(error)
+              }`,
+            );
+          }
+        }
+        return guardada;
       })
       .catch(async (error) => {
         // La CARRERA: dos toques casi simultáneos, ninguno terminado cuando el

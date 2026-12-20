@@ -105,10 +105,10 @@ export class RestaurantSaleHook implements SaleHook, OnModuleInit {
     }
     // F10-SEC2-17: cobrar una cuenta a pagar cambia el salón (por cobrar →
     // ocupada, o la mesa libre): se tiran sus lecturas guardadas para que la
-    // siguiente lo vea. Corre dentro de la venta, antes de confirmarla: una
-    // lectura que cayera justo en ese instante guardaría lo anterior, y
-    // caduca sola en dos segundos (`FLOOR_MEMO_TTL_MS`).
-    this.floorMemo.invalidate(ctx.tenantId);
+    // siguiente lo vea. Se agenda para DESPUÉS de confirmar la venta: tirarlas
+    // aquí, dentro de la venta, dejaría que una lectura de ese instante guarde
+    // la mesa de antes del cobro. Si la venta se deshace, no se tira nada.
+    ctx.afterCommit(() => this.floorMemo.invalidate(ctx.tenantId));
 
     // La cotización de ESTA venta ya está `loaded` (la caja la marcó antes de
     // correr los ganchos): sus renglones ya no cuentan como pendientes, y

@@ -32,7 +32,7 @@ presionarlo para ocultarla.
 | Correo electrónico o contraseña incorrectos | Revisa que el correo esté bien escrito y usa el ojo para revisar la contraseña. Si no la recuerdas, restablécela (lo ves en la siguiente sección). |
 | Revisa tu correo: «Tu cuenta todavía no está verificada» | Abre el correo que te mandamos al crear tu cuenta y presiona **Verificar correo**. Si no lo encuentras, revisa la carpeta de correo no deseado; si tampoco está, o su enlace ya venció, escribe tu correo en esa misma pantalla y presiona **Reenviar el correo** (capítulo 1). |
 | Este negocio está desactivado | Escríbenos a contact@sellpointy.com. |
-| Demasiados intentos | Espera unos minutos y vuelve a intentarlo. Si alguien más se equivoca con tu correo desde otro lugar, eso no te bloquea: tú sigues entrando con tu contraseña. |
+| Demasiados intentos | Espera unos minutos y vuelve a intentarlo. Los errores de otra persona con tu correo desde otro lugar cuentan aparte, así que por lo general tú sigues entrando con tu contraseña. |
 
 ## Si olvidaste tu contraseña
 

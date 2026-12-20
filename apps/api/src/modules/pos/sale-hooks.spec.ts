@@ -22,6 +22,7 @@ const ctx = {
   tenantId: "t-1",
   userId: "u-1",
   timeZone: "America/Mexico_City",
+  afterCommit: () => {},
   sale: {
     id: "s-1",
     folio: "VTA-000001",
