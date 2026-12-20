@@ -158,6 +158,23 @@ describe("Cuenta interna desde el backoffice (2026-12-20)", () => {
     await quitar(admin.tenantId, "Fin de la prueba").expect(200);
   });
 
+  it("dos clics a la vez: uno marca, el otro recibe 409, y la bitácora tiene una sola entrada", async () => {
+    const negocio = await registerTenant(app, "interna-carrera");
+
+    const respuestas = await Promise.all([
+      marcar(negocio.tenantId, "Primer clic"),
+      marcar(negocio.tenantId, "Segundo clic"),
+    ]);
+
+    expect(respuestas.map((r) => r.status).sort()).toEqual([200, 409]);
+    const entradas = await prisma.withTenantContext(admin.tenantId, (tx) =>
+      tx.auditLog.count({
+        where: { action: "tenant.marked_internal", resourceId: negocio.tenantId },
+      }),
+    );
+    expect(entradas).toBe(1);
+  });
+
   it("un negocio sin la marca sale en el listado y en la ficha como cliente", async () => {
     const negocio = await registerTenant(app, "interna-cliente");
 
