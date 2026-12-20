@@ -22,6 +22,16 @@ describe("buildTurnTicketDefinition", () => {
   };
   const textos = (def: unknown) => JSON.stringify(def);
 
+  // 2026-12-20 — la térmica solo tiene negro: un gris claro sale tenue o no sale.
+  it("las líneas del papel van en negro, nunca en gris", () => {
+    const colores = textos(buildTurnTicketDefinition(base, t)).match(
+      /"(?:line|fill)?[cC]olor":"[^"]+"/g,
+    );
+
+    expect(colores).not.toBeNull();
+    expect((colores ?? []).filter((c) => !c.endsWith('"#000000"'))).toEqual([]);
+  });
+
   it("sale del ancho pedido, con alto automático y TODO centrado", () => {
     const def = buildTurnTicketDefinition(base, t) as {
       pageSize: { width: number; height: string };

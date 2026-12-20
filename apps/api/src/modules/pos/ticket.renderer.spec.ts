@@ -749,7 +749,8 @@ describe("buildTicketDefinition (F4-TICKET-01)", () => {
    * 2026-12-20 — una impresora térmica solo tiene puntos negros. El controlador
    * convierte un gris en un patrón de puntos o no lo imprime, y a 6 puntos el
    * lote y la leyenda del IVA salían cortados o tenues en el ticket de un
-   * cliente. Todo lo que se imprime va en negro, y el texto chico a 7 puntos.
+   * cliente. Todo lo que se imprime va en negro; el lote y la leyenda, a 6
+   * puntos para que no saturen el ticket (Carlos eligió ese tamaño).
    */
   describe("la impresora térmica solo imprime negro", () => {
     const conLoteEIva: TicketInput = {
@@ -789,20 +790,20 @@ describe("buildTicketDefinition (F4-TICKET-01)", () => {
       );
     };
 
-    it("el lote sale en negro y a 7 puntos", () => {
+    it("el lote sale en negro y a 6 puntos", () => {
       const nodo = nodoConTexto(buildTicketDefinition(conLoteEIva, t), "ticket.lot: L-8823");
 
       expect(nodo).toBeDefined();
       expect(nodo?.color ?? "#000000").toBe("#000000");
-      expect(nodo?.fontSize).toBe(7);
+      expect(nodo?.fontSize).toBe(6);
     });
 
-    it("la leyenda del IVA sale en negro y a 7 puntos", () => {
+    it("la leyenda del IVA sale en negro y a 6 puntos", () => {
       const nodo = nodoConTexto(buildTicketDefinition(conLoteEIva, t), "A = IVA 16%");
 
       expect(nodo).toBeDefined();
       expect(nodo?.color ?? "#000000").toBe("#000000");
-      expect(nodo?.fontSize).toBe(7);
+      expect(nodo?.fontSize).toBe(6);
     });
 
     it("ningún texto ni línea del ticket ni de la cotización va en gris", () => {

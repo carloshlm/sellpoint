@@ -61,10 +61,11 @@ export function buildTurnTicketDefinition(input: TurnTicketInput, t: Translate) 
   };
 }
 
+/** En negro: una impresora térmica no tiene gris y un gris claro sale tenue (2026-12-20). */
 function linea(ancho: number) {
   return {
     canvas: [
-      { type: "line", x1: 0, y1: 2, x2: ancho, y2: 2, lineWidth: 0.5, lineColor: "#999999" },
+      { type: "line", x1: 0, y1: 2, x2: ancho, y2: 2, lineWidth: 0.5, lineColor: "#000000" },
     ],
     margin: [0, 2, 0, 2],
   };
