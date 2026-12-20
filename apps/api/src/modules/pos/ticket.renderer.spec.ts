@@ -745,6 +745,74 @@ describe("buildTicketDefinition (F4-TICKET-01)", () => {
       expect(Math.abs(anchoMm("80mm") - 27.2)).toBeLessThan(0.2);
     });
   });
+  /**
+   * 2026-12-20 — una impresora térmica solo tiene puntos negros. El controlador
+   * convierte un gris en un patrón de puntos o no lo imprime, y a 6 puntos el
+   * lote y la leyenda del IVA salían cortados o tenues en el ticket de un
+   * cliente. Todo lo que se imprime va en negro, y el texto chico a 7 puntos.
+   */
+  describe("la impresora térmica solo imprime negro", () => {
+    const conLoteEIva: TicketInput = {
+      ...base,
+      rows: [{ ...fila, lotCode: "L-8823", taxGroupCode: "IVA16" }],
+      taxMarks: [{ code: "IVA16", mark: "A", label: "IVA 16%" }],
+    };
+
+    /** Junta cada nodo con `text` exacto, recorriendo todo el docDefinition. */
+    const nodoConTexto = (def: unknown, texto: string): Record<string, unknown> | undefined => {
+      if (Array.isArray(def)) {
+        for (const hijo of def) {
+          const hallado = nodoConTexto(hijo, texto);
+          if (hallado) return hallado;
+        }
+        return undefined;
+      }
+      if (def !== null && typeof def === "object") {
+        const nodo = def as Record<string, unknown>;
+        if (nodo.text === texto) return nodo;
+        for (const valor of Object.values(nodo)) {
+          const hallado = nodoConTexto(valor, texto);
+          if (hallado) return hallado;
+        }
+      }
+      return undefined;
+    };
+
+    /** Todos los valores de `color`, `lineColor` y `fillColor` del docDefinition. */
+    const colores = (def: unknown): string[] => {
+      if (Array.isArray(def)) return def.flatMap(colores);
+      if (def === null || typeof def !== "object") return [];
+      return Object.entries(def as Record<string, unknown>).flatMap(([clave, valor]) =>
+        ["color", "lineColor", "fillColor"].includes(clave) && typeof valor === "string"
+          ? [valor]
+          : colores(valor),
+      );
+    };
+
+    it("el lote sale en negro y a 7 puntos", () => {
+      const nodo = nodoConTexto(buildTicketDefinition(conLoteEIva, t), "ticket.lot: L-8823");
+
+      expect(nodo).toBeDefined();
+      expect(nodo?.color ?? "#000000").toBe("#000000");
+      expect(nodo?.fontSize).toBe(7);
+    });
+
+    it("la leyenda del IVA sale en negro y a 7 puntos", () => {
+      const nodo = nodoConTexto(buildTicketDefinition(conLoteEIva, t), "A = IVA 16%");
+
+      expect(nodo).toBeDefined();
+      expect(nodo?.color ?? "#000000").toBe("#000000");
+      expect(nodo?.fontSize).toBe(7);
+    });
+
+    it("ningún texto ni línea del ticket ni de la cotización va en gris", () => {
+      for (const kind of ["sale", "quote"] as const) {
+        const def = buildTicketDefinition({ ...conLoteEIva, kind }, t);
+
+        expect(colores(def).filter((c) => c.toLowerCase() !== "#000000")).toEqual([]);
+      }
+    });
+  });
 });
 
 /**

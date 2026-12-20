@@ -356,7 +356,9 @@ export function buildTicketDefinition(input: TicketInput, t: Translate) {
         },
         ...(row.lotCode === null
           ? []
-          : [{ text: `${t("ticket.lot")}: ${row.lotCode}`, fontSize: 6, color: "#666666" }]),
+          : // En negro y a 7 puntos, como el resto del texto chico: una térmica
+            // no tiene gris y a 6 puntos el lote salía cortado (2026-12-20).
+            [{ text: `${t("ticket.lot")}: ${row.lotCode}`, fontSize: 7 }]),
       ]),
 
       linea(anchoPt - margen * 2),
@@ -413,11 +415,11 @@ export function buildTicketDefinition(input: TicketInput, t: Translate) {
       // ── La leyenda de las letras (F4-TAXMARK-03) ──────────────────────
       //
       // Bajo el Total y antes del cobro: «A = GST 5% + PST 7%». Son datos del
-      // negocio (el nombre del grupo ya trae la tasa), no copy: sin i18n.
+      // negocio (el nombre del grupo ya trae la tasa), no copy: sin i18n. En
+      // negro y a 7 puntos: en gris, la térmica la imprimía tenue (2026-12-20).
       ...input.taxMarks.map((m) => ({
         text: `${m.mark} = ${m.label}`,
-        fontSize: 6,
-        color: "#666666",
+        fontSize: 7,
       })),
 
       // ── El cobro, solo en la venta ────────────────────────────────────
@@ -516,11 +518,15 @@ export function buildTicketDefinition(input: TicketInput, t: Translate) {
   };
 }
 
-/** Una regla de punto a punto: un `canvas` pesa menos que una fila de guiones. */
+/**
+ * Una regla de punto a punto: un `canvas` pesa menos que una fila de guiones.
+ * Va en negro porque una impresora térmica no tiene gris: un gris claro sale
+ * tenue o no sale (2026-12-20).
+ */
 function linea(ancho: number) {
   return {
     canvas: [
-      { type: "line", x1: 0, y1: 2, x2: ancho, y2: 2, lineWidth: 0.5, lineColor: "#999999" },
+      { type: "line", x1: 0, y1: 2, x2: ancho, y2: 2, lineWidth: 0.5, lineColor: "#000000" },
     ],
     margin: [0, 2, 0, 2],
   };
