@@ -261,7 +261,7 @@ expedientes.
 | Cifrado por campo | Con acceso a la base (solo Carlos), los datos, incluidos los de salud, se leen en claro |
 | Filtro propio en Sentry para el navegador | La API ya lo tiene (2026-12-20). En el navegador, las migas de navegación todavía guardan URLs con lo que se buscó |
 | DMARC en modo de rechazo | Con `p=none`, un correo que suplante a `sellpointy.com` no se bloquea |
-| Actualizaciones automáticas del sistema operativo | No consta en el repositorio que estén configuradas |
+| Reinicio periódico del servidor | Las actualizaciones automáticas de seguridad del sistema operativo están activas (verificado el 2026-12-19), pero un kernel nuevo solo entra con un reinicio, y hoy se hace a mano (el último, el 2026-12-19) |
 | Un nuevo ensayo de restauración | El RTO se midió con una base de 388 KB; la propia tarea pide volver a medirlo cuando la base crezca (F6-DRILL-01) |
 | Revisión externa | Nadie ajeno al proyecto ha revisado estas medidas (ni auditoría ni prueba de penetración) |
 
