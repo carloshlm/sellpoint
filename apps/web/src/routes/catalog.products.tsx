@@ -244,8 +244,11 @@ function ProductsContent() {
       <div className="flex flex-wrap items-end gap-4">
         <div className="flex flex-col gap-1 text-sm">
           <Label htmlFor="product-search">{t("common.form.search")}</Label>
+          {/* `search` y no texto: el navegador le pone la ✕ para borrar, como en
+              los demás buscadores (Carlos, 2026-12-20). */}
           <Input
             id="product-search"
+            type="search"
             value={query}
             placeholder={t("products.searchPlaceholder")}
             onChange={(event) => {
@@ -254,7 +257,9 @@ function ProductsContent() {
             }}
           />
         </div>
-        <div className="flex items-center gap-2">
+        {/* Alto del campo (h-9): con la fila alineada abajo, la casilla queda a
+            media altura del buscador y no pegada al borde (Carlos, 2026-12-20). */}
+        <div className="flex h-9 items-center gap-2">
           <Checkbox
             id="only-composite"
             checked={onlyComposite}

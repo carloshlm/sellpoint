@@ -186,6 +186,21 @@ describe("El total del listado de productos", () => {
     });
     expect(await abrirListado()).toHaveTextContent(/^23 productos$/);
   });
+
+  it("el buscador trae su ✕ para borrar y la casilla de compuestos queda centrada a su lado (Carlos, 2026-12-20)", async () => {
+    mockedProducts.listProducts.mockResolvedValue({
+      total: 1,
+      page: 1,
+      pageSize: 20,
+      items: [{ ...PRODUCT, price: "0.02" }],
+    });
+    await abrirListado();
+
+    // Campo de búsqueda: el navegador le pone la ✕, como en los demás buscadores.
+    expect(screen.getByRole("searchbox", { name: "Buscar" })).toBeInTheDocument();
+    // La casilla mide lo mismo que el campo (h-9), así queda a media altura.
+    expect(screen.getByLabelText("Solo compuestos").parentElement).toHaveClass("h-9");
+  });
 });
 
 describe("Borrar un producto (F2-PROD)", () => {
