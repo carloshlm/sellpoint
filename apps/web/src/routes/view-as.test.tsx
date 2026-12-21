@@ -1,6 +1,6 @@
 import { QueryClientProvider } from "@tanstack/react-query";
 import { createMemoryHistory, createRouter, RouterProvider } from "@tanstack/react-router";
-import { act, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { I18nextProvider } from "react-i18next";
 import { createI18n } from "@/i18n";
@@ -175,6 +175,46 @@ describe("la pestaña de «Ver como»", () => {
 
       expect(await screen.findByTestId("view-as-ended")).toBeInTheDocument();
       expect(useAuthStore.getState().user).toBeNull();
+    });
+
+    it("si la computadora estuvo suspendida, se cierra al despertar y no media hora después", async () => {
+      vi.useFakeTimers({ shouldAdvanceTime: true });
+      await entrar(visto(EN_MEDIA_HORA()));
+      expect(await screen.findByTestId("view-as-banner")).toBeInTheDocument();
+
+      // Suspendida, el reloj de la pared avanza y los temporizadores no.
+      vi.setSystemTime(Date.now() + 31 * 60_000);
+      await act(() => vi.advanceTimersByTimeAsync(1_000));
+
+      expect(await screen.findByTestId("view-as-ended")).toBeInTheDocument();
+    });
+
+    it("Cmd+clic en un enlace abre otra pestaña de la vista, no la cuenta del operador", async () => {
+      const open = vi.spyOn(window, "open").mockReturnValue(null);
+      await entrar();
+      await screen.findByTestId("view-as-banner");
+      const [link] = await screen.findAllByRole("link");
+
+      fireEvent.click(link as HTMLElement, { metaKey: true });
+
+      expect(open).toHaveBeenCalledExactlyOnceWith((link as HTMLAnchorElement).href, "_blank");
+      open.mockRestore();
+    });
+
+    it("en una sesión normal, Cmd+clic lo sigue atendiendo el navegador", async () => {
+      const open = vi.spyOn(window, "open").mockReturnValue(null);
+      useAuthStore.getState().setAuth("jwt", buildAuthUser());
+      useSessionStore.setState({ status: "authenticated" });
+      await renderEn("/profile");
+      const [link] = await screen.findAllByRole("link");
+      const stay = (event: Event) => event.preventDefault();
+      window.addEventListener("click", stay);
+
+      fireEvent.click(link as HTMLElement, { metaKey: true });
+
+      expect(open).not.toHaveBeenCalled();
+      window.removeEventListener("click", stay);
+      open.mockRestore();
     });
   });
 

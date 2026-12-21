@@ -121,8 +121,8 @@ export class JwtAuthGuard implements CanActivate {
       return epochs.length > 0 ? Math.max(...epochs) : null;
     } catch (error) {
       // Fail-open consciente (AD-8): el peor caso es degradar a la ventana
-      // de 15 min del access token; fail-closed desloguearía a todo el
-      // sistema por un hipo de Redis.
+      // de 15 min del access token (30 en «Ver como»); fail-closed
+      // desloguearía a todo el sistema por un hipo de Redis.
       this.logger.warn(
         `Redis inalcanzable al chequear perm-epoch, fail-open: ${
           error instanceof Error ? error.message : String(error)

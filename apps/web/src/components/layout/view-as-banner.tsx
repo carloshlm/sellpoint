@@ -3,6 +3,7 @@ import { Eye } from "lucide-react";
 import { useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import { closeViewAs } from "@/lib/auth/view-as";
+import { keepLinksInView } from "@/lib/auth/view-as-links";
 import { useAuthStore } from "@/stores/auth.store";
 
 /**
@@ -21,9 +22,18 @@ export function ViewAsBanner() {
 
   useEffect(() => {
     if (!expiresAt) return;
-    const timer = setTimeout(closeViewAs, new Date(expiresAt).getTime() - Date.now());
-    return () => clearTimeout(timer);
+    const end = new Date(expiresAt).getTime();
+    // Mira la hora cada segundo en vez de esperar media hora de corrido: un
+    // temporizador largo se detiene con la computadora suspendida.
+    const timer = setInterval(() => {
+      if (Date.now() >= end) {
+        closeViewAs();
+      }
+    }, 1_000);
+    return () => clearInterval(timer);
   }, [expiresAt]);
+
+  useEffect(() => (expiresAt ? keepLinksInView() : undefined), [expiresAt]);
 
   if (!user || !expiresAt) {
     return null;
