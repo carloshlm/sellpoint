@@ -111,7 +111,7 @@ SellPointy no está certificado conforme a la NOM-024-SSA3-2012.
 | Cabeceras de seguridad | HSTS de un año (sin `preload` ni `includeSubDomains`, a propósito: el mismo snippet lo usan dominios cuyos subdominios no viven todos en este servidor), `nosniff`, `X-Frame-Options`, `Referrer-Policy` y `Permissions-Policy` (la cámara solo para el escáner; micrófono, ubicación, pagos y USB apagados). La CSP solo permite el propio origen y el envío de errores a Sentry. La API suma Helmet | `infra/nginx/snippets/security-headers.inc`, el vhost de la app, `api/main.ts`; prueba `infra/scripts/csp-sentry.test.sh` | 2026-08-06 · 2026-08-27 |
 | CORS | Solo los orígenes de la app hablan con la API usando credenciales. El sitio público usa dos rutas sin cookies | `api/main.ts`, `api/common/http/cors.ts`, `infra/env.prod.example` | 2026-08-06 |
 | Logs sin secretos | nginx no guarda lo que va después de `?` en la URL ni el Referer con tokens. La API censura `authorization`, las cookies, las contraseñas y el Referer, y desde el 2026-12-20 tampoco guarda lo que va después de `?` (ni en la URL ni como consulta aparte), así que un teléfono, un correo o un nombre buscado no queda en su log | `infra/nginx/conf.d/01-noquery-log.conf`, `api/common/logging/pino-http.options.ts` (`redact` y serializador de la petición), `api/infrastructure/tenant-context/tenant-context.middleware.ts` | 2026-08-14 · 2026-12-20 |
-| Correo autenticado | Los correos salen de `sellpointy.com` con SPF y DKIM. DMARC está en modo de solo observar (`p=none`) | F11-SITE-INFRA-05 | 2026-09-19 |
+| Correo autenticado | Los correos salen de `sellpointy.com` con SPF y DKIM. DMARC está en cuarentena (`p=quarantine`): un correo que suplante a `sellpointy.com` llega a spam. Los reportes de quién envía con el dominio se ven en Cloudflare (Email → DMARC Management) | F11-SITE-INFRA-05; el DNS de `_dmarc.sellpointy.com` | 2026-12-20 |
 | Sin proxy delante | La app usa el DNS de Cloudflare en gris: nginx es la única capa y no hay WAF (§5) | Comentario del vhost de la app; Pospuestos de la Fase 6 | — |
 | Documentación del API cerrada en producción | La documentación interactiva (`/api/docs`, OpenAPI) no se monta en producción: no expone datos, pero sí el mapa completo de rutas. En desarrollo y pruebas sigue disponible | `api/common/http/api-docs.ts` (`exposeApiDocs`), `api/main.ts` | 2026-09-25 |
 
@@ -259,7 +259,7 @@ expedientes.
 | Bitácora consultable | No hay una pantalla para consultar `audit_logs`: se lee en la base. (Inalterable ya es, desde el 2026-09-25: §2.4) |
 | Registro de las lecturas del backoffice | Las consultas del operador a los datos de un negocio no dejan rastro |
 | Cifrado por campo | Con acceso a la base (solo Carlos), los datos, incluidos los de salud, se leen en claro |
-| DMARC en modo de rechazo | Con `p=none`, un correo que suplante a `sellpointy.com` no se bloquea |
+| DMARC en modo de rechazo | Con `p=quarantine` (desde el 2026-12-20), un correo que suplante a `sellpointy.com` llega a spam, pero no se rechaza. Se sube a `p=reject` si los reportes salen limpios, desde el 2027-01-03 |
 | Reinicio periódico del servidor | Las actualizaciones automáticas de seguridad del sistema operativo están activas (verificado el 2026-12-19), pero un kernel nuevo solo entra con un reinicio, y hoy se hace a mano (el último, el 2026-12-19) |
 | Revisión externa | Nadie ajeno al proyecto ha revisado estas medidas (ni auditoría ni prueba de penetración) |
 

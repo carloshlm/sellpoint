@@ -402,7 +402,7 @@ Ningún valor secreto vive en este documento ni en el repo: aquí solo dice **d�
 | Llave privada de `age` | Descifrar respaldos | Dos, en el gestor de contraseñas de Carlos: la **poscuántica** (`AGE-SECRET-KEY-PQ-1…`), para los respaldos desde el 2026-12-18 y los `.env`, y la **clásica**, para los anteriores (con 14 días de historia, deja de hacer falta desde el 2027-01-02). La pública vigente está en `/opt/sellpoint/age-recipient.txt` y la clásica, en `age-recipient.txt.clasica-2026-12-18` | Carlos |
 | Vultr | El VPS | Panel de Vultr (alertas de ancho de banda, caídas y facturas por correo) | Carlos |
 | Cloudflare | DNS y R2 | Panel de Cloudflare; el token de R2 solo ve el bucket `sellpoint-backups` (por eso `rclone lsd r2:` da 403 y `rclone lsd r2:sellpoint-backups` funciona) | Carlos |
-| Resend | Correo transaccional y alertas | `RESEND_API_KEY` en el `.env`; dominio `sellpointy.com` con SPF y DKIM, DMARC en `p=none` | Carlos |
+| Resend | Correo transaccional y alertas | `RESEND_API_KEY` en el `.env`; dominio `sellpointy.com` con SPF y DKIM, DMARC en `p=quarantine` (si un correo legítimo cae en spam, regresar el TXT `_dmarc` a `p=none` en Cloudflare) | Carlos |
 | Sentry | Errores | `SENTRY_DSN` en el `.env` (API) y `VITE_SENTRY_DSN` horneado en el build (web) | Carlos |
 | UptimeRobot | Monitores | Cuenta de Carlos; avisa al correo personal de Carlos | Carlos |
 | Registrador de `sellpointy.com` | El dominio | ⚠️ **Por confirmar**: no consta en el repo | Carlos |
