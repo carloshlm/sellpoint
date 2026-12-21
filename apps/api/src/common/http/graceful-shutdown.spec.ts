@@ -73,6 +73,9 @@ describe("apagado sin cortar una venta (F10-SEC2-20)", () => {
       }),
     };
     const salir = jest.fn();
+    // Se espera a que salga, no un tiempo fijo: la conexión que terminó la suelta
+    // un barrido cada 100 ms, así que cerrar puede tardar más que eso.
+    const apagado = new Promise<void>((resolve) => salir.mockImplementation(() => resolve()));
     const avisos: string[] = [];
     const senales = new EventEmitter();
     installGracefulShutdown(app, {
@@ -91,7 +94,7 @@ describe("apagado sin cortar una venta (F10-SEC2-20)", () => {
     senales.emit("SIGTERM"); // una segunda señal no repite el apagado
 
     await expect(enVuelo).resolves.toMatchObject({ status: 200 });
-    await esperar(50);
+    await apagado;
     expect(orden).toEqual(["venta respondida", "nest cerrado"]);
     expect(app.close).toHaveBeenCalledTimes(1);
     expect(salir).toHaveBeenCalledWith(0);
