@@ -4,7 +4,7 @@
 # F10-SEC2-25: la imagen base va fijada por digest, como la de php-fpm: una
 # imagen que cambia sola bajo el mismo tag es un cambio que nadie revisó.
 # Dependabot (ecosistema docker) propone el digest nuevo cada semana.
-FROM node:22-alpine@sha256:83d923b3c7447fd998cbada9d918d67f64efc7375a104f4ce681f0e8cd496400 AS build
+FROM node:26-alpine@sha256:5f34ae846dc28d3666d2929d94301a3cf79ca946c36f467525ee869dfb171e33 AS build
 ENV COREPACK_ENABLE_DOWNLOAD_PROMPT=0
 RUN corepack enable
 WORKDIR /repo
