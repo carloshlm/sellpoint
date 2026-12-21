@@ -42,6 +42,7 @@ import { OfflineBanner } from "@/components/layout/offline-banner";
 import { TermsGate } from "@/components/legal/terms-gate";
 import { useLogout } from "@/lib/auth/hooks";
 import { usePermissions } from "@/lib/auth/permissions";
+import { closeViewAs } from "@/lib/auth/view-as";
 import { usePlan } from "@/lib/billing/use-plan";
 import { useDocument } from "@/lib/inventory/hooks";
 import { SUPPLIERS_LINK, SUPPLIERS_MODULES } from "@/lib/modules/nav";
@@ -741,8 +742,15 @@ function UserMenu() {
   const navigate = useNavigate();
   const logoutMutation = useLogout();
 
+  const viewing = user?.viewAs !== undefined;
+
   const handleLogout = () => {
     setOpen(false);
+    // En «Ver como» no hay sesión que cerrar: la cookie que hay es la del operador.
+    if (viewing) {
+      closeViewAs();
+      return;
+    }
     logoutMutation.mutate(undefined, {
       onSettled: () => {
         clearAuth();
@@ -822,7 +830,7 @@ function UserMenu() {
             className="flex w-full items-center gap-2 rounded-sm px-2 py-1.5 text-sm hover:bg-accent hover:text-accent-foreground focus-visible:outline-2 focus-visible:outline-ring"
           >
             <LogOut className="size-4" aria-hidden="true" />
-            {t("common.layout.userMenu.logout")}
+            {viewing ? t("common.viewAs.exit") : t("common.layout.userMenu.logout")}
           </button>
         </div>
       )}

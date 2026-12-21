@@ -104,7 +104,7 @@ function buildService(overrides?: {
   } as never);
 
   const service = new UsersService(prisma as never, auditService, entitlements as never, terms);
-  return { service, prisma, auditService, tx };
+  return { service, prisma, auditService, tx, entitlements };
 }
 
 describe("UsersService.getMe (GET /me, F1-WEB-AUTH bootstrap)", () => {
@@ -167,6 +167,37 @@ describe("UsersService.getMe (GET /me, F1-WEB-AUTH bootstrap)", () => {
       mustAcceptTerms: false,
     });
     expect(result).not.toHaveProperty("passwordHash");
+  });
+
+  it("en una vista de «Ver como»: hasta cuándo dura, sin el Consultorio y sin nada que aceptar", async () => {
+    const { service, entitlements } = buildService({ termsVersion: "2026-09-21" });
+    entitlements.resolve.mockResolvedValue({
+      ...(await entitlements.resolve()),
+      modules: ["reception", "medical_clinic"],
+    });
+    const viewAs = {
+      adminId: "admin-1",
+      adminTenantId: "tenant-admin",
+      expiresAt: "2026-12-20T12:30:00.000Z",
+    };
+
+    const visto = await service.getMe({ ...CURRENT_USER, viewAs });
+    const normal = await service.getMe(CURRENT_USER);
+
+    expect(visto).toMatchObject({
+      viewAs: { expiresAt: "2026-12-20T12:30:00.000Z" },
+      isPlatformAdmin: false,
+      mustAcceptTerms: false,
+      subscription: { modules: ["reception"] },
+    });
+    // Quién mira no viaja en el perfil de la persona.
+    expect(JSON.stringify(visto)).not.toContain("admin-1");
+    // La misma persona, entrando ella: sus módulos completos y su aviso.
+    expect(normal).not.toHaveProperty("viewAs");
+    expect(normal).toMatchObject({
+      mustAcceptTerms: true,
+      subscription: { modules: ["reception", "medical_clinic"] },
+    });
   });
 
   /**

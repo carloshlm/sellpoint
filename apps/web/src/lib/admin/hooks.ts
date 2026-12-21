@@ -26,6 +26,8 @@ import {
   type TenantLifecycleView,
   type TenantOverview,
   unmarkTenantInternal,
+  type ViewAsSession,
+  viewTenantUserAs,
 } from "./api";
 
 export const ADMIN_TENANT_KEY = ["admin", "tenant"] as const;
@@ -51,6 +53,13 @@ function useInvalidateTenant(tenantId: string) {
     void queryClient.invalidateQueries({ queryKey: [...ADMIN_TENANT_KEY, tenantId] });
     void queryClient.invalidateQueries({ queryKey: ["admin", "billing"] });
   };
+}
+
+/** No invalida nada: ver la aplicación como alguien no cambia el negocio. */
+export function useViewTenantUserAs(tenantId: string) {
+  return useMutation<ViewAsSession, ApiError, { userId: string; reason: string }>({
+    mutationFn: ({ userId, reason }) => viewTenantUserAs(tenantId, userId, reason),
+  });
 }
 
 export function useSuspendTenantUser(tenantId: string) {

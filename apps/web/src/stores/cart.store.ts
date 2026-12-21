@@ -11,6 +11,7 @@ import {
 import { useLayoutEffect } from "react";
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
+import { tabStorage } from "@/lib/auth/view-as";
 import type { LookupItem, LookupItemTax, LookupPresentation } from "@/lib/pos/api";
 import { useAuthStore } from "./auth.store";
 
@@ -278,7 +279,7 @@ const SIN_CARRITO = {
   lastAdded: null,
   checkoutKey: null,
 } as const;
-const almacen = createJSONStorage<CartState>(() => localStorage);
+const almacen = createJSONStorage<CartState>(tabStorage);
 
 export const useCartStore = create<CartState>()(
   persist(

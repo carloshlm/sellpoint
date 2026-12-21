@@ -1,4 +1,5 @@
 import { api } from "@/lib/api";
+import { forgetViewAs } from "@/lib/auth/view-as";
 import type { AuthUser } from "@/stores/auth.store";
 
 /** Contratos reales del AuthController (apps/api) — verificados contra el código. */
@@ -52,6 +53,9 @@ export async function acceptTerms(): Promise<TermsAcceptanceResponse> {
 
 export async function login(input: LoginInput): Promise<LoginResponse> {
   const { data } = await api.post<LoginResponse>("/auth/login", input);
+  // Entrar con contraseña en una pestaña de «Ver como» ya terminada la vuelve
+  // normal: si no, la siguiente recarga diría que la vista terminó.
+  forgetViewAs();
   return data;
 }
 

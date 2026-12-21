@@ -18,6 +18,8 @@ import {
   internalAccountSchema,
   type SuspendTenantInput,
   suspendTenantSchema,
+  type ViewAsInput,
+  viewAsSchema,
 } from "@sellpoint/shared";
 import type { Request, Response } from "express";
 import { I18nService } from "nestjs-i18n";
@@ -85,6 +87,7 @@ import { TaxReportService } from "../reports/tax-report.service";
 import { UsersAdminService } from "../users/users-admin.service";
 import { AdminTenantsService } from "./admin-tenants.service";
 import { platformAdminActor, SCOPE_ALL } from "./platform-actor";
+import { ViewAsService } from "./view-as.service";
 
 function metaFrom(request: Request) {
   return { ip: request.ip, userAgent: request.headers["user-agent"] };
@@ -129,6 +132,7 @@ export class AdminTenantsController {
     private readonly shiftPdf: ShiftPdfService,
     private readonly itemsReport: ItemsReportService,
     private readonly itemsExport: ItemsReportExportService,
+    private readonly viewAsService: ViewAsService,
     private readonly i18n: I18nService,
   ) {}
 
@@ -240,6 +244,19 @@ export class AdminTenantsController {
       metaFrom(request),
       { omitPlanLimit: true },
     );
+  }
+
+  /** «Ver como este usuario» (2026-12-20): solo lectura, 30 minutos y con motivo. */
+  @Post(":tenantId/users/:userId/view-as")
+  @HttpCode(200)
+  viewAs(
+    @UuidParam("tenantId") tenantId: string,
+    @UuidParam("userId") userId: string,
+    @Body(new ZodValidationPipe(viewAsSchema, "admin.invalid_body")) body: ViewAsInput,
+    @CurrentUser() admin: AuthUser,
+    @Req() request: Request,
+  ) {
+    return this.viewAsService.start(admin, tenantId, userId, body, metaFrom(request));
   }
 
   // ── Dashboard (F9-ADMIN-04) ─────────────────────────────────────────────

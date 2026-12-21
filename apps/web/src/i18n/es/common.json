@@ -306,6 +306,14 @@
   },
   "welcome": "Bienvenido a SellPointy",
   "sandboxBanner": "SANDBOX — ambiente de pruebas. Nada de lo que hagas aquí afecta tu negocio real.",
+  "viewAs": {
+    "banner": "Estás viendo la cuenta de {{name}}, de {{business}}. Solo lectura · Termina: {{time}}",
+    "exit": "Salir de la vista",
+    "endedTitle": "La vista terminó",
+    "endedBody": "Ya no estás viendo la cuenta de esa persona. Para volver a verla, ábrela otra vez desde el backoffice.",
+    "closeTab": "Cerrar esta pestaña",
+    "backToBackoffice": "Ir al backoffice"
+  },
   "billing": {
     "plans": {
       "title": "Elige el plan de tu negocio",
@@ -484,7 +492,16 @@
         "users": {
           "suspend": "Suspender",
           "reactivate": "Reactivar",
-          "empty": "Este negocio no tiene usuarios."
+          "empty": "Este negocio no tiene usuarios.",
+          "viewAs": {
+            "action": "Ver como",
+            "title": "Ver como {{name}}",
+            "body": "Se abre otra pestaña con lo que ve {{name}}, en solo lectura y por 30 minutos. A esa persona no le aparece nada ni se le cierra su sesión. Queda en la bitácora de SellPointy con tu motivo.",
+            "reasonLabel": "Motivo",
+            "reasonHint": "Entre 5 y 300 caracteres. Por ejemplo: «reporta que no ve sus productos».",
+            "confirm": "Abrir la vista",
+            "popupBlocked": "El navegador bloqueó la pestaña nueva. Permite las ventanas emergentes de SellPointy y vuelve a intentarlo."
+          }
         },
         "plan": {
           "currentPlan": "Plan actual",
@@ -654,7 +671,10 @@
       },
       "events": {
         "title": "Eventos",
-        "columns": { "event": "Evento", "count": "Conteo" },
+        "columns": {
+          "event": "Evento",
+          "count": "Conteo"
+        },
         "names": {
           "cta_click": "Clic en «Empieza gratis»",
           "form_open": "Abrió el formulario",
@@ -665,7 +685,10 @@
       },
       "byMarket": {
         "title": "Por mercado",
-        "columns": { "market": "Mercado", "count": "Conteo" }
+        "columns": {
+          "market": "Mercado",
+          "count": "Conteo"
+        }
       },
       "conversion": {
         "title": "De cada 100 que abren el formulario, cuántos lo envían",

@@ -13,6 +13,7 @@ import { REDIS_CLIENT } from "../../../infrastructure/redis/redis.module";
 import { IS_PUBLIC_KEY } from "../decorators/public.decorator";
 import { TokenService, TokenVerificationError } from "../services/token.service";
 import { AuthUser } from "../types/auth-user";
+import type { JwtPayload } from "../types/jwt-payload";
 
 type AuthenticatedRequest = Request & { user?: AuthUser };
 
@@ -61,18 +62,13 @@ export class JwtAuthGuard implements CanActivate {
     }
 
     const payload = this.verify(token);
-    const maxEpoch = await this.resolveMaxEpoch(payload.tenantId, payload.sub);
+    const maxEpoch = await this.resolveMaxEpoch(payload);
 
     if (maxEpoch !== null && payload.iat < maxEpoch) {
       throw new UnauthorizedException({ message: "auth.token_stale" });
     }
 
-    request.user = {
-      userId: payload.sub,
-      tenantId: payload.tenantId,
-      permissions: payload.permissions,
-      locale: payload.locale,
-    };
+    request.user = toAuthUser(payload);
 
     return true;
   }
@@ -87,16 +83,11 @@ export class JwtAuthGuard implements CanActivate {
   private async populateOptionalUser(request: AuthenticatedRequest, token: string): Promise<void> {
     try {
       const payload = this.tokenService.verifyAccessToken(token);
-      const maxEpoch = await this.resolveMaxEpoch(payload.tenantId, payload.sub);
+      const maxEpoch = await this.resolveMaxEpoch(payload);
       if (maxEpoch !== null && payload.iat < maxEpoch) {
         return;
       }
-      request.user = {
-        userId: payload.sub,
-        tenantId: payload.tenantId,
-        permissions: payload.permissions,
-        locale: payload.locale,
-      };
+      request.user = toAuthUser(payload);
     } catch {
       // Anónimo y sin ruido: en una ruta pública, un token malo no es un
       // error del usuario — es simplemente ausencia de sesión.
@@ -114,13 +105,16 @@ export class JwtAuthGuard implements CanActivate {
     }
   }
 
-  private async resolveMaxEpoch(tenantId: string, userId: string): Promise<number | null> {
+  /**
+   * Una vista de «Ver como» depende de dos personas: se corta si se le corta la
+   * sesión a quien se está viendo O al operador que mira (cambió su contraseña,
+   * cerró sus sesiones).
+   */
+  private async resolveMaxEpoch({ tenantId, sub, viewAs }: JwtPayload): Promise<number | null> {
+    const ids = viewAs ? [tenantId, sub, viewAs.adminTenantId, viewAs.adminId] : [tenantId, sub];
     try {
-      const [tenantEpoch, userEpoch] = await this.redis.mget(
-        `perm-epoch:${tenantId}`,
-        `perm-epoch:${userId}`,
-      );
-      const epochs = [tenantEpoch, userEpoch]
+      const values = await this.redis.mget(...ids.map((id) => `perm-epoch:${id}`));
+      const epochs = values
         .filter((value): value is string => value !== null)
         .map((value) => Number(value));
 
@@ -137,6 +131,16 @@ export class JwtAuthGuard implements CanActivate {
       return null;
     }
   }
+}
+
+function toAuthUser({ sub, tenantId, permissions, locale, viewAs, exp }: JwtPayload): AuthUser {
+  return {
+    userId: sub,
+    tenantId,
+    permissions,
+    locale,
+    ...(viewAs && { viewAs: { ...viewAs, expiresAt: new Date(exp * 1000).toISOString() } }),
+  };
 }
 
 function extractBearerToken(header: string | undefined): string | undefined {

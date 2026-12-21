@@ -6,6 +6,7 @@ import {
   bootstrapSession,
   useSessionStore,
 } from "./session-bootstrap";
+import { closeViewAs, isViewAsTab, startViewAs, viewAsToken } from "./view-as";
 
 vi.mock("@/lib/auth/api", () => ({
   refreshSession: vi.fn(),
@@ -176,5 +177,78 @@ describe("bootstrapSession (bootstrap de sesión tras reload)", () => {
 
     expect(useSessionStore.getState().status).toBe("unavailable");
     vi.useRealTimers();
+  });
+
+  describe("en la pestaña de «Ver como»", () => {
+    const visto = { ...demoUser, viewAs: { expiresAt: "2026-12-20T12:30:00.000Z" } };
+
+    beforeEach(() => {
+      sessionStorage.clear();
+      startViewAs("jwt-vista");
+    });
+    afterEach(() => sessionStorage.clear());
+
+    it("entra con el token de la vista y NUNCA usa la cookie del operador", async () => {
+      getMeMock.mockResolvedValue(visto);
+
+      await bootstrapSession();
+
+      expect(refreshSessionMock).not.toHaveBeenCalled();
+      expect(useAuthStore.getState().accessToken).toBe("jwt-vista");
+      expect(useAuthStore.getState().user).toEqual(visto);
+      expect(useSessionStore.getState().status).toBe("authenticated");
+    });
+
+    it("si la vista venció, termina: no cae a la cuenta del operador", async () => {
+      getMeMock.mockRejectedValue({ statusCode: 401 });
+
+      await bootstrapSession();
+
+      expect(refreshSessionMock).not.toHaveBeenCalled();
+      expect(useAuthStore.getState().accessToken).toBeNull();
+      expect(viewAsToken()).toBeNull();
+      expect(isViewAsTab()).toBe(true);
+      expect(useSessionStore.getState().status).toBe("anonymous");
+    });
+
+    it("recargar una vista terminada no toca la red", async () => {
+      closeViewAs();
+
+      await bootstrapSession();
+
+      expect(refreshSessionMock).not.toHaveBeenCalled();
+      expect(getMeMock).not.toHaveBeenCalled();
+      expect(useSessionStore.getState().status).toBe("anonymous");
+    });
+
+    it("un enlace con un token que no es de «Ver como» no abre una sesión", async () => {
+      getMeMock.mockResolvedValue(demoUser);
+
+      await bootstrapSession();
+
+      expect(useAuthStore.getState().accessToken).toBeNull();
+      expect(useAuthStore.getState().user).toBeNull();
+      expect(viewAsToken()).toBeNull();
+    });
+
+    it("no borra el borrador de la carga rápida que el operador tiene en su pestaña", async () => {
+      localStorage.setItem("sellpoint.quickCatalog", "borrador del operador");
+      getMeMock.mockRejectedValue({ statusCode: 401 });
+
+      await bootstrapSession();
+
+      expect(localStorage.getItem("sellpoint.quickCatalog")).toBe("borrador del operador");
+      localStorage.clear();
+    });
+  });
+
+  it("en la puerta de la vista (/view-as) no se renueva la sesión del operador", async () => {
+    window.history.replaceState(null, "", "/view-as#token=jwt-vista");
+
+    await bootstrapSession();
+
+    expect(refreshSessionMock).not.toHaveBeenCalled();
+    expect(useSessionStore.getState().status).toBe("pending");
+    window.history.replaceState(null, "", "/");
   });
 });

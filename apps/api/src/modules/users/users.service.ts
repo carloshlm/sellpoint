@@ -1,5 +1,5 @@
 import { Injectable } from "@nestjs/common";
-import type { Locale } from "@sellpoint/shared";
+import { type Locale, VIEW_AS_BLOCKED_MODULES } from "@sellpoint/shared";
 import { PrismaService } from "../../infrastructure/prisma/prisma.service";
 import { AuditService } from "../audit/audit.service";
 import type { RequestMeta } from "../auth/auth.service";
@@ -52,6 +52,29 @@ export interface MeProfile {
    * `false`.
    */
   mustAcceptTerms: boolean;
+  /**
+   * Solo en una vista de «Ver como» (2026-12-20): el front pinta la franja y se
+   * comporta como pestaña de solo lectura hasta esta hora.
+   */
+  viewAs?: { expiresAt: string };
+}
+
+/**
+ * El perfil visto por un operador del backoffice: sin los módulos que la vista
+ * no enseña y sin el aviso de los términos, que solo esa persona puede aceptar
+ * (taparía la pantalla con un diálogo que la vista no puede cerrar).
+ */
+function asViewed(profile: MeProfile, expiresAt: string): MeProfile {
+  return {
+    ...profile,
+    isPlatformAdmin: false,
+    mustAcceptTerms: false,
+    subscription: {
+      ...profile.subscription,
+      modules: profile.subscription.modules.filter((m) => !VIEW_AS_BLOCKED_MODULES.includes(m)),
+    },
+    viewAs: { expiresAt },
+  };
 }
 
 /**
@@ -104,7 +127,7 @@ export class UsersService {
       return { row, tenantRow };
     });
 
-    return {
+    const profile: MeProfile = {
       id: row.id,
       email: row.email,
       firstName: row.firstName,
@@ -123,6 +146,7 @@ export class UsersService {
       // F11-SITE-LEGAL-03: el MISMO cálculo que login (patrón A1).
       mustAcceptTerms: this.terms.mustAccept(row.termsVersion),
     };
+    return user.viewAs ? asViewed(profile, user.viewAs.expiresAt) : profile;
   }
 
   async updateLocale(user: AuthUser, locale: Locale, meta: RequestMeta): Promise<UserSummary> {

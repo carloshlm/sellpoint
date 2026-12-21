@@ -306,6 +306,14 @@
   },
   "welcome": "Welcome to SellPointy",
   "sandboxBanner": "SANDBOX — test environment. Nothing you do here affects your real business.",
+  "viewAs": {
+    "banner": "You are viewing the account of {{name}}, from {{business}}. Read-only · Ends: {{time}}",
+    "exit": "Exit the view",
+    "endedTitle": "The view has ended",
+    "endedBody": "You are no longer viewing that person's account. To see it again, open it from the backoffice.",
+    "closeTab": "Close this tab",
+    "backToBackoffice": "Go to the backoffice"
+  },
   "billing": {
     "plans": {
       "title": "Choose your business plan",
@@ -484,7 +492,16 @@
         "users": {
           "suspend": "Suspend",
           "reactivate": "Reactivate",
-          "empty": "This business has no users."
+          "empty": "This business has no users.",
+          "viewAs": {
+            "action": "View as",
+            "title": "View as {{name}}",
+            "body": "Another tab opens with what {{name}} sees, read-only and for 30 minutes. That person won't notice anything, and their session stays open. It's recorded in SellPointy's log with your reason.",
+            "reasonLabel": "Reason",
+            "reasonHint": "Between 5 and 300 characters. For example: “reports they can't see their products”.",
+            "confirm": "Open the view",
+            "popupBlocked": "Your browser blocked the new tab. Allow pop-ups from SellPointy and try again."
+          }
         },
         "plan": {
           "currentPlan": "Current plan",
@@ -654,7 +671,10 @@
       },
       "events": {
         "title": "Events",
-        "columns": { "event": "Event", "count": "Count" },
+        "columns": {
+          "event": "Event",
+          "count": "Count"
+        },
         "names": {
           "cta_click": "Clicked \"Start for free\"",
           "form_open": "Opened the form",
@@ -665,7 +685,10 @@
       },
       "byMarket": {
         "title": "By market",
-        "columns": { "market": "Market", "count": "Count" }
+        "columns": {
+          "market": "Market",
+          "count": "Count"
+        }
       },
       "conversion": {
         "title": "Out of every 100 who open the form, how many submit it",

@@ -1,6 +1,7 @@
 import { QUICK_ADD_MAX_LINES } from "@sellpoint/shared";
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
+import { tabStorage } from "@/lib/auth/view-as";
 import { useAuthStore } from "./auth.store";
 import { QUICK_CATALOG_STORAGE_KEY } from "./quick-catalog-draft";
 
@@ -76,7 +77,7 @@ interface QuickCatalogState {
   clear: () => void;
 }
 
-const almacen = createJSONStorage<QuickCatalogState>(() => localStorage);
+const almacen = createJSONStorage<QuickCatalogState>(tabStorage);
 
 /**
  * F10-QUICKCAT-06 — el borrador de la carga rápida, en el navegador.

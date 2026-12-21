@@ -37,6 +37,7 @@ vi.mock("@/lib/admin/api", () => ({
   reactivateTenantUser: vi.fn(),
   markTenantInternal: vi.fn(),
   unmarkTenantInternal: vi.fn(),
+  viewTenantUserAs: vi.fn(),
 }));
 vi.mock("@/lib/dashboard/api", async (importOriginal) => ({
   ...(await importOriginal<typeof dashboardApi>()),
@@ -78,6 +79,7 @@ const mockedMarkInternal = vi.mocked(adminApi.markTenantInternal);
 const mockedUnmarkInternal = vi.mocked(adminApi.unmarkTenantInternal);
 const mockedUsers = vi.mocked(adminApi.listTenantUsers);
 const mockedSuspend = vi.mocked(adminApi.suspendTenantUser);
+const mockedViewAs = vi.mocked(adminApi.viewTenantUserAs);
 const mockedEnable = vi.mocked(billingApi.enableModule);
 const mockedCustomPrice = vi.mocked(billingApi.updateCustomPrice);
 const mockedSwitch = vi.mocked(billingApi.switchRestaurant);
@@ -370,6 +372,77 @@ describe("el expediente (F9-ADMIN-07..11)", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent(/último administrador/);
     expect(mockedSuspend).toHaveBeenCalledWith("t1", "u2");
     expect(within(screen.getByTestId("tenant-user-u2")).getByText("Activo")).toBeInTheDocument();
+  });
+
+  describe("Usuarios: Ver como", () => {
+    /** La pestaña que abre `window.open`: una ventana de mentira que anota a dónde va. */
+    const pestana = () => ({ opener: window, close: vi.fn(), location: { replace: vi.fn() } });
+    const abrirDialogo = async () => {
+      await renderEn("/admin/tenants/t1?tab=users");
+      const user = userEvent.setup();
+      const fila = await screen.findByTestId("tenant-user-u2");
+      await user.click(within(fila).getByRole("button", { name: "Ver como" }));
+      const dialogo = await screen.findByTestId("view-as-dialog");
+      const abrir = within(dialogo).getByRole("button", { name: "Abrir la vista" });
+      return { user, dialogo, abrir };
+    };
+
+    it("pide el motivo y abre la vista en otra pestaña, sin dejarle control sobre esta", async () => {
+      const nueva = pestana();
+      const open = vi.spyOn(window, "open").mockReturnValue(nueva as unknown as Window);
+      mockedViewAs.mockResolvedValueOnce({
+        accessToken: "jwt-vista",
+        expiresAt: "2026-12-20T12:30:00.000Z",
+      });
+      const { user, dialogo, abrir } = await abrirDialogo();
+      expect(abrir).toBeDisabled();
+      // El título del diálogo no se pinta: a quién se va a ver lo dice el texto.
+      expect(within(dialogo).getByText(/lo que ve Ana Pérez/)).toBeInTheDocument();
+
+      await user.type(within(dialogo).getByLabelText(/Motivo/), "  No ve sus productos ");
+      await user.click(abrir);
+
+      expect(open).toHaveBeenCalledWith("", "_blank");
+      expect(mockedViewAs).toHaveBeenCalledWith("t1", "u2", "No ve sus productos");
+      await waitFor(() =>
+        expect(nueva.location.replace).toHaveBeenCalledWith(
+          `${window.location.origin}/view-as#token=jwt-vista`,
+        ),
+      );
+      expect(nueva.opener).toBeNull();
+      await waitFor(() => expect(screen.queryByTestId("view-as-dialog")).not.toBeInTheDocument());
+      open.mockRestore();
+    });
+
+    it("si el servidor lo rechaza, cierra la pestaña vacía y dice por qué", async () => {
+      const nueva = pestana();
+      const open = vi.spyOn(window, "open").mockReturnValue(nueva as unknown as Window);
+      mockedViewAs.mockRejectedValueOnce(
+        Object.assign(new Error("Este negocio está desactivado."), { statusCode: 409 }),
+      );
+      const { user, dialogo, abrir } = await abrirDialogo();
+
+      await user.type(within(dialogo).getByLabelText(/Motivo/), "No ve sus productos");
+      await user.click(abrir);
+
+      expect(await within(dialogo).findByRole("alert")).toHaveTextContent(/está desactivado/);
+      expect(nueva.close).toHaveBeenCalled();
+      expect(nueva.location.replace).not.toHaveBeenCalled();
+      open.mockRestore();
+    });
+
+    it("si el navegador bloquea la pestaña, lo dice y no pide la vista", async () => {
+      mockedViewAs.mockClear();
+      const open = vi.spyOn(window, "open").mockReturnValue(null);
+      const { user, dialogo, abrir } = await abrirDialogo();
+
+      await user.type(within(dialogo).getByLabelText(/Motivo/), "No ve sus productos");
+      await user.click(abrir);
+
+      expect(await within(dialogo).findByRole("alert")).toHaveTextContent(/ventanas emergentes/);
+      expect(mockedViewAs).not.toHaveBeenCalled();
+      open.mockRestore();
+    });
   });
 
   it("Plan y módulos: activar exige motivo y manda el precio pactado; el 422 se ve", async () => {

@@ -9,5 +9,8 @@
   "tenant_under_retention": "Este negocio es cliente (tiene pagos registrados): la ley obliga a conservar sus datos {years} años desde que se desactivó.",
   "confirm_name_mismatch": "El nombre no coincide con el del negocio.",
   "password_mismatch": "La contraseña no es correcta.",
-  "too_many_attempts": "Demasiados intentos. Espera 15 minutos."
+  "too_many_attempts": "Demasiados intentos. Espera 15 minutos.",
+  "view_as_tenant_suspended": "Este negocio está desactivado: no hay nada que ver como sus usuarios.",
+  "view_as_platform_admin": "No se puede ver como un administrador de la plataforma.",
+  "view_as_user_not_active": "Solo se puede ver como una persona con la cuenta activa."
 }

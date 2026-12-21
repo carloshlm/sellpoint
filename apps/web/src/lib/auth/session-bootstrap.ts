@@ -1,6 +1,7 @@
 import { useEffect } from "react";
 import { create } from "zustand";
 import { getMe, refreshSession } from "@/lib/auth/api";
+import { closeViewAs, isViewAsTab, VIEW_AS_PATH, viewAsToken } from "@/lib/auth/view-as";
 import { useAuthStore } from "@/stores/auth.store";
 import { purgeQuickCatalogDraft } from "@/stores/quick-catalog-draft";
 
@@ -52,6 +53,20 @@ function esSesionMuerta(error: unknown): boolean {
 
 const esperar = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
+/**
+ * El token con el que arranca esta pestaña. La de «Ver como» usa el suyo y
+ * NUNCA la cookie de sesión, que es la del operador; si la vista ya terminó,
+ * es una sesión muerta.
+ */
+async function startingToken(): Promise<string> {
+  if (isViewAsTab()) {
+    const token = viewAsToken();
+    if (token === null) throw { statusCode: 401 };
+    return token;
+  }
+  return (await refreshSession()).accessToken;
+}
+
 interface SessionState {
   status: SessionStatus;
 }
@@ -69,6 +84,12 @@ export function bootstrapSession(): Promise<void> {
 }
 
 async function runBootstrap(): Promise<void> {
+  // La puerta de «Ver como» guarda su token y recarga: renovar aquí la sesión
+  // del operador sería tocar una cookie que la vista promete no usar.
+  if (window.location.pathname === VIEW_AS_PATH) {
+    return;
+  }
+
   // Navegación en caliente (login recién hecho): ya hay sesión, no hay nada
   // que revivir — y NO hay que pisar el token vigente con otro refresh.
   if (useAuthStore.getState().accessToken) {
@@ -78,10 +99,13 @@ async function runBootstrap(): Promise<void> {
 
   for (let intento = 0; intento <= REINTENTOS_TEMPORALES; intento += 1) {
     try {
-      const { accessToken } = await refreshSession();
+      const accessToken = await startingToken();
       // Token primero: `GET /me` viaja con este Bearer (interceptor de request).
       useAuthStore.getState().setToken(accessToken);
       const user = await getMe();
+      // El enlace `/view-as#token=…` solo abre vistas: con el token de una
+      // sesión normal, alguien podría meterte en su cuenta sin que lo notes.
+      if (isViewAsTab() && !user.viewAs) throw { statusCode: 401 };
       useAuthStore.getState().setAuth(accessToken, user);
       useSessionStore.setState({ status: "authenticated" });
       return;
@@ -89,7 +113,7 @@ async function runBootstrap(): Promise<void> {
       // Sesión muerta: no se deja a medias (token sin user) — todo o nada.
       // Insistir no la revive, así que se corta acá.
       if (esSesionMuerta(error)) {
-        useAuthStore.getState().clearAuth();
+        closeViewAs();
         // F10-SEC2-24: la sesión se acabó entre cargas de página (nadie la
         // «dejó» en esta), así que el borrador de la anterior se borra aquí.
         // Un fallo temporal, más abajo, NO lo borra: la sesión puede seguir viva.

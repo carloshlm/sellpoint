@@ -22,6 +22,11 @@ interface ConfirmDialogProps {
    * ANTES del clic es mejor que dejar chocar con el 400 del API.
    */
   confirmDisabled?: boolean;
+  /**
+   * El rojo dice «esto no tiene vuelta atrás». Un diálogo que solo pide un dato
+   * antes de seguir («Ver como») usa `default`.
+   */
+  confirmVariant?: "destructive" | "default";
   /** Un fallo del servidor, contado DENTRO del diálogo y no en otra parte. */
   error?: string;
   "data-testid"?: string;
@@ -59,6 +64,7 @@ function ConfirmDialog({
   busy = false,
   children,
   confirmDisabled = false,
+  confirmVariant = "destructive",
   error,
   "data-testid": testId,
   onConfirm,
@@ -114,7 +120,7 @@ function ConfirmDialog({
         <Button
           type="button"
           size="sm"
-          variant="destructive"
+          variant={confirmVariant}
           disabled={busy || confirmDisabled}
           onClick={onConfirm}
         >

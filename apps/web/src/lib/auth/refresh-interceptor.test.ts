@@ -11,6 +11,7 @@ import {
   __setRefreshRetryDelaysForTests,
   installRefreshInterceptor,
 } from "./refresh-interceptor";
+import { startViewAs, viewAsToken } from "./view-as";
 
 /** Respuesta con el shape que axios espera de un adaptador. */
 function ok(config: InternalAxiosRequestConfig, data: unknown, status = 200): AxiosResponse {
@@ -305,5 +306,18 @@ describe("interceptor de refresh — 401 de credenciales vs 401 de sesión", () 
     await expect(client.get("/auth/sessions")).rejects.toBeDefined();
 
     expect(calls.refresh).toBe(1);
+  });
+
+  it("en la pestaña de «Ver como», un 401 termina la vista y no renueva la sesión del operador", async () => {
+    startViewAs("token-vista");
+    useAuthStore.getState().setToken("token-vista");
+    const { client, calls } = buildHarness();
+
+    await expect(client.get("/products")).rejects.toMatchObject({ response: { status: 401 } });
+
+    expect(calls).toEqual({ refresh: 0, protected: 1 });
+    expect(useAuthStore.getState().accessToken).toBeNull();
+    expect(viewAsToken()).toBeNull();
+    sessionStorage.clear();
   });
 });

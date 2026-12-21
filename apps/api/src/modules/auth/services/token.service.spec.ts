@@ -56,6 +56,26 @@ describe("TokenService", () => {
     expect(typeof payload.exp).toBe("number");
   });
 
+  it("un token de «Ver como» lleva quién mira y su propia duración", () => {
+    const { service } = buildService();
+    const viewAs = { adminId: "admin-1", adminTenantId: "tenant-admin" };
+
+    const payload = service.verifyAccessToken(
+      service.signAccessToken({ ...claims, viewAs }, { ttlMin: 30 }),
+    );
+
+    expect(payload.viewAs).toEqual(viewAs);
+    expect(payload.exp - payload.iat).toBe(30 * 60);
+  });
+
+  it("un token normal no lleva la marca de «Ver como»", () => {
+    const { service } = buildService();
+
+    const payload = service.verifyAccessToken(service.signAccessToken(claims));
+
+    expect(payload).not.toHaveProperty("viewAs");
+  });
+
   it("el header del token trae el kid activo y alg RS256", () => {
     const { service, kid } = buildService();
 

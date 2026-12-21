@@ -33,21 +33,20 @@ describe("JwtAuthGuard", () => {
 
   function buildGuard(overrides?: {
     isPublic?: boolean;
-    mget?: () => Promise<[string | null, string | null]>;
+    mget?: (...keys: string[]) => Promise<(string | null)[]>;
+    payload?: Record<string, unknown>;
   }) {
     const reflector = {
       getAllAndOverride: jest.fn().mockReturnValue(overrides?.isPublic ?? false),
     } as unknown as Reflector;
     const tokenService = {
-      verifyAccessToken: jest.fn().mockReturnValue(validPayload),
+      verifyAccessToken: jest.fn().mockReturnValue({ ...validPayload, ...overrides?.payload }),
     };
     const redis = {
-      // El default se tipa como TUPLA: `[null, null]` se infiere como `null[]`,
-      // que no es la forma que devuelve `mget` (dos posiciones, cada una
-      // `string | null`) y hacía que el override y el default no coincidieran.
       mget: jest.fn(
         overrides?.mget ??
-          ((): Promise<[string | null, string | null]> => Promise.resolve([null, null])),
+          ((...keys: string[]): Promise<(string | null)[]> =>
+            Promise.resolve(keys.map(() => null))),
       ),
     };
     const guard = new JwtAuthGuard(reflector, tokenService as never, redis as never);
@@ -124,5 +123,49 @@ describe("JwtAuthGuard", () => {
     expect(warnSpy).toHaveBeenCalled();
 
     warnSpy.mockRestore();
+  });
+
+  describe("token de «Ver como este usuario»", () => {
+    const viewAs = { adminId: "admin-1", adminTenantId: "tenant-admin" };
+
+    it("adjunta quién mira y hasta cuándo", async () => {
+      const { guard } = buildGuard({ payload: { viewAs } });
+      const { context, request } = buildContext({ authorization: "Bearer token-valido" });
+
+      await expect(guard.canActivate(context)).resolves.toBe(true);
+      expect(request.user).toEqual({
+        userId: validPayload.sub,
+        tenantId: validPayload.tenantId,
+        permissions: validPayload.permissions,
+        locale: validPayload.locale,
+        viewAs: { ...viewAs, expiresAt: new Date(validPayload.exp * 1000).toISOString() },
+      });
+    });
+
+    it("también lo adjunta en una ruta pública: así el candado de solo lectura lo ve", async () => {
+      const { guard } = buildGuard({ isPublic: true, payload: { viewAs } });
+      const { context, request } = buildContext({ authorization: "Bearer token-valido" });
+
+      await expect(guard.canActivate(context)).resolves.toBe(true);
+      expect(request.user).toMatchObject({ viewAs: { adminId: "admin-1" } });
+    });
+
+    it.each([
+      ["el operador", "perm-epoch:admin-1"],
+      ["el negocio del operador", "perm-epoch:tenant-admin"],
+      ["el usuario visto", "perm-epoch:user-1"],
+      ["el negocio visto", "perm-epoch:tenant-1"],
+    ])("si a %s se le corta la sesión, la vista también se corta", async (_quien, clave) => {
+      const { guard } = buildGuard({
+        payload: { viewAs },
+        mget: (...keys) =>
+          Promise.resolve(keys.map((k) => (k === clave ? String(validPayload.iat + 1) : null))),
+      });
+      const { context } = buildContext({ authorization: "Bearer token-valido" });
+
+      await expect(guard.canActivate(context)).rejects.toMatchObject({
+        response: { message: "auth.token_stale" },
+      });
+    });
   });
 });

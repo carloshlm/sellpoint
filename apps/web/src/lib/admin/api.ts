@@ -131,6 +131,24 @@ export async function suspendTenantUser(tenantId: string, userId: string): Promi
   return data;
 }
 
+export interface ViewAsSession {
+  accessToken: string;
+  expiresAt: string;
+}
+
+/** «Ver como este usuario»: solo lectura, 30 minutos; el motivo va a la bitácora. */
+export async function viewTenantUserAs(
+  tenantId: string,
+  userId: string,
+  reason: string,
+): Promise<ViewAsSession> {
+  const { data } = await api.post<ViewAsSession>(
+    `/admin/tenants/${tenantId}/users/${userId}/view-as`,
+    { reason },
+  );
+  return data;
+}
+
 export async function reactivateTenantUser(tenantId: string, userId: string): Promise<UserDetail> {
   const { data } = await api.post<UserDetail>(
     `/admin/tenants/${tenantId}/users/${userId}/reactivate`,

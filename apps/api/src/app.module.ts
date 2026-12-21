@@ -27,6 +27,7 @@ import { JwtAuthGuard } from "./modules/auth/guards/jwt-auth.guard";
 import { PermissionsGuard } from "./modules/auth/guards/permissions.guard";
 import { BillingModule } from "./modules/billing/billing.module";
 import { SubscriptionGuard } from "./modules/billing/guards/subscription.guard";
+import { ViewAsGuard } from "./modules/billing/guards/view-as.guard";
 import { CatalogsModule } from "./modules/catalogs/catalogs.module";
 import { ExpensesModule } from "./modules/expenses/expenses.module";
 import { InventoryModule } from "./modules/inventory/inventory.module";
@@ -140,6 +141,9 @@ import { WarehousesModule } from "./modules/warehouses/warehouses.module";
     // salvo @Public() explícito. JwtAuthGuard resuelve TokenService desde
     // AuthModule (importado arriba, lo exporta desde U3) — no se declara acá.
     { provide: APP_GUARD, useClass: JwtAuthGuard },
+    // «Ver como este usuario» (2026-12-20): solo lectura. Antes que permisos y
+    // plan, para que ninguno de los dos tenga que saber que existe la vista.
+    { provide: APP_GUARD, useClass: ViewAsGuard },
     // F1-RBAC-01: autorización, DESPUÉS de la autenticación — lee los
     // permisos de claims ya verificados (firma + epoch). Sin
     // @RequirePermissions un endpoint solo exige estar logueado.

@@ -3,7 +3,9 @@ import type * as React from "react";
 
 import { SessionLoading } from "@/components/auth/session-loading";
 import { SessionUnavailable } from "@/components/auth/session-unavailable";
+import { ViewAsEnded } from "@/components/auth/view-as-ended";
 import { useSessionStatus } from "@/lib/auth/session-bootstrap";
+import { isViewAsTab, viewAsToken } from "@/lib/auth/view-as";
 import { useAuthStore } from "@/stores/auth.store";
 
 /**
@@ -18,7 +20,9 @@ import { useAuthStore } from "@/stores/auth.store";
  *    en vez de expulsar. La cookie puede seguir viva, y mandar a /login le
  *    haría perder lo que estuviera haciendo (Carlos, 2026-08-31: quince
  *    recargas rápidas lo sacaron de una sesión perfectamente válida).
- * 4. No hay token y el bootstrap terminó → sesión muerta, a /login. Reactivo
+ * 4. Es la pestaña de «Ver como» y la vista terminó → se dice eso, y NO se
+ *    manda a /login: la sesión del operador sigue viva en su propia pestaña.
+ * 5. No hay token y el bootstrap terminó → sesión muerta, a /login. Reactivo
  *    al store: un logout o un refresh fallido expulsan al instante.
  */
 function ProtectedRoute({ children }: { children: React.ReactNode }) {
@@ -27,6 +31,10 @@ function ProtectedRoute({ children }: { children: React.ReactNode }) {
 
   if (accessToken) {
     return <>{children}</>;
+  }
+
+  if (isViewAsTab() && viewAsToken() === null) {
+    return <ViewAsEnded />;
   }
 
   if (status === "pending") {

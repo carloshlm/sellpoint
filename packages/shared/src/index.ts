@@ -45,3 +45,4 @@ export * from "./terms";
 export * from "./ticket-settings";
 export * from "./tips";
 export * from "./units";
+export * from "./view-as";

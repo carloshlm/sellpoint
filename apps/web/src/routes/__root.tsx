@@ -1,6 +1,7 @@
 import { ReactQueryDevtools } from "@tanstack/react-query-devtools";
 import { createRootRoute, Outlet } from "@tanstack/react-router";
 import { SandboxBanner } from "@/components/layout/sandbox-banner";
+import { ViewAsBanner } from "@/components/layout/view-as-banner";
 import { useSessionBootstrap } from "@/lib/auth/session-bootstrap";
 
 export const Route = createRootRoute({
@@ -21,6 +22,8 @@ function RootLayout() {
       {/* En el ROOT y no en AppLayout: el aviso de sandbox debe verse
           también en /login — es donde más duele confundirse de ambiente. */}
       <SandboxBanner />
+      {/* En el root por lo mismo: la vista también pasa por pantallas sin AppLayout. */}
+      <ViewAsBanner />
       <Outlet />
       {import.meta.env.DEV && <ReactQueryDevtools buttonPosition="bottom-right" />}
     </>

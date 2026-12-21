@@ -29,6 +29,7 @@ import { consumeAttempt } from "../auth/attempt-counter";
 import type { RequestMeta } from "../auth/auth.service";
 import type { AuthUser } from "../auth/types/auth-user";
 import { EntitlementsService } from "../billing/entitlements.service";
+import { auditAsOperator } from "./operator-audit";
 
 const PURGE_MAX_ATTEMPTS = 5;
 const PURGE_ATTEMPTS_WINDOW_S = 15 * 60;
@@ -292,7 +293,7 @@ export class AdminTenantsService {
         data: { suspendedAt: now, suspendedById: admin.userId, suspendedReason: input.reason },
       });
       await tx.refreshToken.deleteMany({ where: { tenantId } });
-      await this.auditarComoActor(tx, admin, {
+      await auditAsOperator(this.auditService, tx, admin, {
         action: "tenant.suspended",
         tenantId,
         before: { suspendedAt: null },
@@ -327,7 +328,7 @@ export class AdminTenantsService {
         where: { id: tenantId },
         data: { suspendedAt: null, suspendedById: null, suspendedReason: null },
       });
-      await this.auditarComoActor(tx, admin, {
+      await auditAsOperator(this.auditService, tx, admin, {
         action: "tenant.reactivated",
         tenantId,
         before: { suspendedAt: desde.toISOString(), reason: negocio.suspendedReason },
@@ -378,7 +379,7 @@ export class AdminTenantsService {
       if (count === 0) {
         throw new ConflictException({ message: "admin.tenant_already_internal" });
       }
-      await this.auditarComoActor(tx, admin, {
+      await auditAsOperator(this.auditService, tx, admin, {
         action: "tenant.marked_internal",
         tenantId,
         before: { isInternal: false },
@@ -429,7 +430,7 @@ export class AdminTenantsService {
       if (count === 0) {
         throw new ConflictException({ message: "admin.tenant_not_internal" });
       }
-      await this.auditarComoActor(tx, admin, {
+      await auditAsOperator(this.auditService, tx, admin, {
         action: "tenant.unmarked_internal",
         tenantId,
         before: { isInternal: true, reason: antes?.internalReason ?? null },
@@ -608,36 +609,6 @@ export class AdminTenantsService {
       markedAt: fila.internalMarkedAt?.toISOString() ?? null,
       markedBy: quien ? { id: quien.id, name: shortName(quien) } : null,
     };
-  }
-
-  /**
-   * Cambia el contexto RLS al tenant del actor DENTRO de la misma
-   * transacción y escribe la auditoría ahí. `audit_logs` exige que
-   * `tenant_id` coincida con `app.tenant_id` (WITH CHECK).
-   */
-  private async auditarComoActor(
-    tx: Parameters<AuditService["record"]>[0],
-    admin: AuthUser,
-    entrada: {
-      action: string;
-      tenantId: string;
-      before: Record<string, unknown>;
-      after: Record<string, unknown>;
-      meta: RequestMeta;
-    },
-  ): Promise<void> {
-    await tx.$executeRaw`SELECT set_config('app.tenant_id', ${admin.tenantId}::text, true)`;
-    await this.auditService.record(tx, {
-      tenantId: admin.tenantId,
-      userId: admin.userId,
-      action: entrada.action,
-      resourceType: "tenant",
-      resourceId: entrada.tenantId,
-      before: entrada.before as never,
-      after: entrada.after as never,
-      ip: entrada.meta.ip,
-      userAgent: entrada.meta.userAgent,
-    });
   }
 
   /** El nombre del negocio como parte de un nombre de archivo. */

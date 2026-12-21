@@ -29,7 +29,8 @@ export class TokenService {
     this.accessTtlMin = configService.get("JWT_ACCESS_TTL_MIN", { infer: true });
   }
 
-  signAccessToken(claims: AccessTokenClaims): string {
+  /** `ttlMin` es para la vista de «Ver como», que dura más que un access token y no se renueva. */
+  signAccessToken(claims: AccessTokenClaims, options: { ttlMin?: number } = {}): string {
     const { privateKey, activeKid } = this.keyProvider.get();
 
     return this.jwtService.sign(claims, {
@@ -38,7 +39,7 @@ export class TokenService {
       keyid: activeKid,
       issuer: this.issuer,
       audience: this.audience,
-      expiresIn: `${this.accessTtlMin}m`,
+      expiresIn: `${options.ttlMin ?? this.accessTtlMin}m`,
     });
   }
 

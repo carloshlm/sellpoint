@@ -5,10 +5,10 @@ import {
   Injectable,
 } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
-import { platformAdminEmails } from "../../../common/config/platform-admin-emails";
 import type { Env } from "../../../config/env.schema";
 import { PrismaService } from "../../../infrastructure/prisma/prisma.service";
 import type { AuthUser } from "../../auth/types/auth-user";
+import { holdsPlatformAdminKeys } from "./platform-admin-keys";
 
 type AuthenticatedRequest = { user?: AuthUser };
 
@@ -36,27 +36,13 @@ export class PlatformAdminGuard implements CanActivate {
   async canActivate(context: ExecutionContext): Promise<boolean> {
     const request = context.switchToHttp().getRequest<AuthenticatedRequest>();
     const user = request.user;
-    if (!user) {
-      throw new ForbiddenException({ message: "billing.not_platform_admin" });
-    }
-
-    const whitelist = platformAdminEmails(this.configService);
-
-    const fila = await this.prisma.withTenantContext(user.tenantId, (tx) =>
-      tx.user.findUnique({
-        where: { id: user.userId },
-        select: { isPlatformAdmin: true, email: true, status: true, emailVerifiedAt: true },
-      }),
-    );
-
-    const autorizado =
-      fila !== null &&
-      fila.isPlatformAdmin &&
-      whitelist.includes(fila.email.toLowerCase()) &&
-      fila.status === "active" &&
-      fila.emailVerifiedAt !== null;
-
-    if (!autorizado) {
+    // Un token de «Ver como» lleva la identidad de la persona vista: por
+    // construcción no abre el backoffice, sea de quien sea.
+    if (
+      !user ||
+      user.viewAs ||
+      !(await holdsPlatformAdminKeys(this.prisma, this.configService, user))
+    ) {
       throw new ForbiddenException({ message: "billing.not_platform_admin" });
     }
 

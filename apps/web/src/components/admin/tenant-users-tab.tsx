@@ -1,6 +1,7 @@
 import { fullName } from "@sellpoint/shared";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
+import { ViewAsDialog } from "@/components/admin/view-as-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { ROW_ACTIONS_CELL, RowActionsHead } from "@/components/ui/row-action";
@@ -15,6 +16,7 @@ import {
 import { TableSkeleton } from "@/components/ui/table-skeleton";
 import { useReactivateTenantUser, useSuspendTenantUser, useTenantUsers } from "@/lib/admin/hooks";
 import type { ApiError } from "@/lib/api";
+import type { UserDetail } from "@/lib/rbac/api";
 
 const TONO: Record<string, "default" | "success" | "warning"> = {
   active: "success",
@@ -23,8 +25,8 @@ const TONO: Record<string, "default" | "success" | "warning"> = {
 };
 
 /**
- * F9-ADMIN-08 — los usuarios del negocio, con suspender y reactivar desde el
- * backoffice. Una tabla propia y compacta: la de `/system/users` trae
+ * F9-ADMIN-08 — los usuarios del negocio, con suspender, reactivar y «Ver
+ * como» desde el backoffice. Una tabla propia y compacta: la de `/system/users` trae
  * invitaciones, alcance de almacenes y edición, que acá no aplican.
  */
 export function TenantUsersTab({ tenantId }: { tenantId: string }) {
@@ -33,6 +35,7 @@ export function TenantUsersTab({ tenantId }: { tenantId: string }) {
   const suspend = useSuspendTenantUser(tenantId);
   const reactivate = useReactivateTenantUser(tenantId);
   const [error, setError] = useState<string | null>(null);
+  const [viewing, setViewing] = useState<UserDetail | null>(null);
   const onError = (apiError: ApiError) => setError(apiError.message);
   const k = (sufijo: string) => t(`common.billing.admin.tenants.users.${sufijo}`);
 
@@ -73,6 +76,17 @@ export function TenantUsersTab({ tenantId }: { tenantId: string }) {
                   </Badge>
                 </TableCell>
                 <TableCell className={`px-2 ${ROW_ACTIONS_CELL}`}>
+                  {user.status === "active" && (
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      className="mr-2"
+                      onClick={() => setViewing(user)}
+                    >
+                      {k("viewAs.action")}
+                    </Button>
+                  )}
                   {user.status === "suspended" ? (
                     <Button
                       type="button"
@@ -105,6 +119,9 @@ export function TenantUsersTab({ tenantId }: { tenantId: string }) {
             ))}
           </TableBody>
         </Table>
+      )}
+      {viewing && (
+        <ViewAsDialog tenantId={tenantId} user={viewing} onClose={() => setViewing(null)} />
       )}
     </div>
   );

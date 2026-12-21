@@ -1,5 +1,6 @@
 import type { AxiosError, AxiosInstance, InternalAxiosRequestConfig } from "axios";
 import axios from "axios";
+import { closeViewAs, isViewAsTab } from "@/lib/auth/view-as";
 import { useAuthStore } from "@/stores/auth.store";
 
 /**
@@ -112,6 +113,13 @@ export function installRefreshInterceptor(api: AxiosInstance): void {
         !isCredentialRejection(error);
 
       if (!shouldTryRefresh) {
+        return Promise.reject(error);
+      }
+
+      // La vista de «Ver como» no se renueva, y la cookie que se usaría es la
+      // del operador: un 401 aquí significa que la vista terminó.
+      if (isViewAsTab()) {
+        closeViewAs();
         return Promise.reject(error);
       }
 

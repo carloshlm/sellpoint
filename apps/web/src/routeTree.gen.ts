@@ -20,6 +20,7 @@ import { Route as RegisterRouteImport } from './routes/register'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as VerifyRouteImport } from './routes/verify'
 import { Route as VerifyEmailRouteImport } from './routes/verify-email'
+import { Route as ViewAsRouteImport } from './routes/view-as'
 import { Route as WarehousesRouteImport } from './routes/warehouses'
 import { Route as AdminBillingRouteImport } from './routes/admin.billing'
 import { Route as CatalogListsRouteImport } from './routes/catalog.lists'
@@ -143,6 +144,11 @@ const VerifyRoute = VerifyRouteImport.update({
 const VerifyEmailRoute = VerifyEmailRouteImport.update({
   id: '/verify-email',
   path: '/verify-email',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ViewAsRoute = ViewAsRouteImport.update({
+  id: '/view-as',
+  path: '/view-as',
   getParentRoute: () => rootRouteImport,
 } as any)
 const WarehousesRoute = WarehousesRouteImport.update({
@@ -515,6 +521,7 @@ export interface FileRoutesByFullPath {
   '/reset-password': typeof ResetPasswordRoute
   '/verify': typeof VerifyRoute
   '/verify-email': typeof VerifyEmailRoute
+  '/view-as': typeof ViewAsRoute
   '/warehouses': typeof WarehousesRoute
   '/admin/billing': typeof AdminBillingRoute
   '/catalog/lists': typeof CatalogListsRoute
@@ -597,6 +604,7 @@ export interface FileRoutesByTo {
   '/reset-password': typeof ResetPasswordRoute
   '/verify': typeof VerifyRoute
   '/verify-email': typeof VerifyEmailRoute
+  '/view-as': typeof ViewAsRoute
   '/warehouses': typeof WarehousesRoute
   '/admin/billing': typeof AdminBillingRoute
   '/catalog/lists': typeof CatalogListsRoute
@@ -680,6 +688,7 @@ export interface FileRoutesById {
   '/reset-password': typeof ResetPasswordRoute
   '/verify': typeof VerifyRoute
   '/verify-email': typeof VerifyEmailRoute
+  '/view-as': typeof ViewAsRoute
   '/warehouses': typeof WarehousesRoute
   '/admin/billing': typeof AdminBillingRoute
   '/catalog/lists': typeof CatalogListsRoute
@@ -764,6 +773,7 @@ export interface FileRouteTypes {
     | '/reset-password'
     | '/verify'
     | '/verify-email'
+    | '/view-as'
     | '/warehouses'
     | '/admin/billing'
     | '/catalog/lists'
@@ -846,6 +856,7 @@ export interface FileRouteTypes {
     | '/reset-password'
     | '/verify'
     | '/verify-email'
+    | '/view-as'
     | '/warehouses'
     | '/admin/billing'
     | '/catalog/lists'
@@ -928,6 +939,7 @@ export interface FileRouteTypes {
     | '/reset-password'
     | '/verify'
     | '/verify-email'
+    | '/view-as'
     | '/warehouses'
     | '/admin/billing'
     | '/catalog/lists'
@@ -1011,6 +1023,7 @@ export interface RootRouteChildren {
   ResetPasswordRoute: typeof ResetPasswordRoute
   VerifyRoute: typeof VerifyRoute
   VerifyEmailRoute: typeof VerifyEmailRoute
+  ViewAsRoute: typeof ViewAsRoute
   WarehousesRoute: typeof WarehousesRoute
   AdminBillingRoute: typeof AdminBillingRoute
   CatalogListsRoute: typeof CatalogListsRoute
@@ -1159,6 +1172,13 @@ declare module '@tanstack/react-router' {
       path: '/verify-email'
       fullPath: '/verify-email'
       preLoaderRoute: typeof VerifyEmailRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/view-as': {
+      id: '/view-as'
+      path: '/view-as'
+      fullPath: '/view-as'
+      preLoaderRoute: typeof ViewAsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/warehouses': {
@@ -1659,6 +1679,7 @@ const rootRouteChildren: RootRouteChildren = {
   ResetPasswordRoute: ResetPasswordRoute,
   VerifyRoute: VerifyRoute,
   VerifyEmailRoute: VerifyEmailRoute,
+  ViewAsRoute: ViewAsRoute,
   WarehousesRoute: WarehousesRoute,
   AdminBillingRoute: AdminBillingRoute,
   CatalogListsRoute: CatalogListsRoute,

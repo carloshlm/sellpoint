@@ -30,11 +30,10 @@ describe("PlatformAdminGuard (F7-ADMIN-01)", () => {
     ...extra,
   });
 
-  const config = {
-    get: jest.fn().mockReturnValue("carlos@sellpointy.com, backup@sellpointy.com"),
-  };
+  const config = { get: jest.fn() };
 
   beforeEach(() => {
+    config.get.mockReturnValue("carlos@sellpointy.com, backup@sellpointy.com");
     tx = { user: { findUnique: jest.fn().mockResolvedValue(filaAdmin()) } };
     prisma = {
       withTenantContext: jest.fn((_tenantId: string, fn: (t: typeof tx) => unknown) => fn(tx)),
@@ -96,5 +95,18 @@ describe("PlatformAdminGuard (F7-ADMIN-01)", () => {
     await expect(
       guard.canActivate(contexto({ userId: USER_ID, tenantId: TENANT })),
     ).rejects.toMatchObject({ status: 403 });
+  });
+
+  it("un token de «Ver como» no abre el backoffice, aunque sea de un administrador", async () => {
+    const user = {
+      userId: USER_ID,
+      tenantId: TENANT,
+      viewAs: { adminId: USER_ID, adminTenantId: TENANT, expiresAt: "2026-12-20T12:00:00.000Z" },
+    };
+
+    await expect(guard.canActivate(contexto(user))).rejects.toMatchObject({
+      status: 403,
+      response: { message: "billing.not_platform_admin" },
+    });
   });
 });

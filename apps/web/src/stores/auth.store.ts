@@ -46,6 +46,12 @@ export interface AuthUser {
    * `CURRENT_TERMS_VERSION` siga dormida.
    */
   mustAcceptTerms?: boolean;
+  /**
+   * Presente solo en la pestaña de «Ver como» (2026-12-20): un operador del
+   * backoffice está mirando la cuenta de esta persona, en solo lectura, hasta
+   * esta hora. Lo manda `GET /me`; el login nunca lo trae.
+   */
+  viewAs?: { expiresAt: string };
 }
 
 interface AuthState {
