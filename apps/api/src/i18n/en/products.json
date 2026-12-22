@@ -1,6 +1,8 @@
 {
   "amount_too_large": "The amount is too large. The maximum is 999,999,999,999.99",
   "barcode_taken": "That barcode is already used by another product.",
+  "base_unit_correction_has_fractions": "It can't be corrected to that unit: it only takes whole numbers, and this product has recorded quantities with decimals (like 0.5). That means the current unit really was being measured.",
+  "base_unit_correction_same_unit": "The product is already in that unit.",
   "base_unit_locked_by_composition": "You can't change the base unit: this product is a component of another one.",
   "base_unit_locked_by_movements": "The base unit cannot be changed: movements were already recorded in this unit and changing it would reinterpret history.",
   "base_unit_locked_by_stock": "You can't change the base unit of a product that already has stock.",

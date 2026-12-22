@@ -4,6 +4,7 @@ import { BillingModule } from "../billing/billing.module";
 import { CostModule } from "../cost/cost.module";
 import { BarcodeCatalogService } from "./barcode-catalog.service";
 import { BarcodeContributionService } from "./barcode-contribution.service";
+import { BaseUnitCorrectionService } from "./base-unit-correction.service";
 import { CompositionService } from "./composition.service";
 import { ImportService } from "./import.service";
 import { PresentationsService } from "./presentations.service";
@@ -28,6 +29,7 @@ import { QuickAddService } from "./quick-add.service";
   controllers: [ProductsController, ProductModelsController],
   providers: [
     ProductsService,
+    BaseUnitCorrectionService,
     PresentationsService,
     CompositionService,
     ImportService,

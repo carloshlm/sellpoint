@@ -22,8 +22,13 @@ import { RequirePermissions } from "../auth/decorators/require-permissions.decor
 import type { AuthUser } from "../auth/types/auth-user";
 import { RequiresFeature } from "../billing/decorators/requires-feature.decorator";
 import { BarcodeCatalogService } from "./barcode-catalog.service";
+import { BaseUnitCorrectionService } from "./base-unit-correction.service";
 import { CompositionService } from "./composition.service";
 import { type BarcodeLookupQuery, barcodeLookupQuerySchema } from "./dto/barcode-lookup.dto";
+import {
+  type BaseUnitCorrectionDto,
+  baseUnitCorrectionSchema,
+} from "./dto/base-unit-correction.dto";
 import { type ImportProductsDto, importProductsSchema } from "./dto/import-products.dto";
 import { type QuickAddDto, quickAddSchema } from "./dto/quick-add.dto";
 import {
@@ -68,6 +73,7 @@ export class ProductsController {
     private readonly importService: ImportService,
     private readonly barcodeCatalogService: BarcodeCatalogService,
     private readonly quickAddService: QuickAddService,
+    private readonly baseUnitCorrectionService: BaseUnitCorrectionService,
   ) {}
 
   /**
@@ -218,6 +224,39 @@ export class ProductsController {
     @Req() request: Request,
   ) {
     return this.productsService.update(user, id, dto, metaFrom(request));
+  }
+
+  /**
+   * F10-UNITFIX — corregir la unidad base de un producto con historial, sin
+   * convertir cantidades (`assertBaseUnitCorrectable`). Pide además
+   * `inventory:manage`: es del dueño, como aprobar un conteo físico, porque
+   * cambia cómo se lee todo el kardex del producto. El Encargado no lo tiene.
+   *
+   * El GET es la vista previa: las mismas reglas (mismo 409) y los números que
+   * la pantalla enseña antes de confirmar.
+   */
+  @Get(":id/base-unit-correction")
+  @RequirePermissions("products:manage", "inventory:manage")
+  previewBaseUnitCorrection(
+    @UuidParam("id") id: string,
+    @Query(new ZodValidationPipe(baseUnitCorrectionSchema, "products.invalid_body"))
+    query: BaseUnitCorrectionDto,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.baseUnitCorrectionService.preview(user, id, query.baseUnit);
+  }
+
+  @Post(":id/base-unit-correction")
+  @RequirePermissions("products:manage", "inventory:manage")
+  async correctBaseUnit(
+    @UuidParam("id") id: string,
+    @Body(new ZodValidationPipe(baseUnitCorrectionSchema, "products.invalid_body"))
+    dto: BaseUnitCorrectionDto,
+    @CurrentUser() user: AuthUser,
+    @Req() request: Request,
+  ) {
+    await this.baseUnitCorrectionService.correct(user, id, dto.baseUnit, metaFrom(request));
+    return this.productsService.findOne(user, id);
   }
 
   @Delete(":id")

@@ -9,17 +9,21 @@ import { MAILER } from "../../src/modules/mail/mailer.port";
 import { NoopMailer } from "../../src/modules/mail/noop.mailer";
 import type { ImportRowError } from "../../src/modules/products/import.service";
 import { extractTokenFromLink } from "./support/extract-token-from-link";
+import { usuarioConRol } from "./support/medical-clinic-scenario";
 import { startTestApp } from "./support/start-test-app";
 
 /**
- * F10-BULK-14 y F10-BULK-15 — cambiar la unidad base de un producto.
+ * F10-BULK-14, F10-BULK-15 y F10-UNITFIX — cambiar la unidad base de un producto.
  *
- * Con historial, la unidad no cambia por ningún camino: ni el formulario ni la
- * importación de Excel (los movimientos se escribieron EN esa unidad). Sin
- * historial sí cambia, y entonces su presentación base la acompaña: el nombre
- * por omisión pasa a ser el de la unidad nueva y «Solo enteros» se recalcula.
+ * Con historial, la unidad no cambia ni por el formulario ni por la importación
+ * de Excel (los movimientos se escribieron EN esa unidad). Sin historial sí
+ * cambia, y entonces su presentación base la acompaña: el nombre por omisión
+ * pasa a ser el de la unidad nueva y «Solo enteros» se recalcula.
+ *
+ * La única puerta con historial es la CORRECCIÓN (F10-UNITFIX): una acción
+ * aparte, del dueño, que cambia la etiqueta sin convertir ninguna cantidad.
  */
-describe("Cambiar la unidad base (F10-BULK-14 y F10-BULK-15)", () => {
+describe("Cambiar la unidad base (F10-BULK-14, F10-BULK-15 y F10-UNITFIX)", () => {
   let app: INestApplication<App>;
   let prisma: PrismaService;
   const OWNER_PASSWORD = "twelve-characters";
@@ -160,6 +164,8 @@ describe("Cambiar la unidad base (F10-BULK-14 y F10-BULK-15)", () => {
 
     return {
       tenantId,
+      token,
+      email,
       auth,
       crearProducto,
       detalle,
@@ -525,6 +531,232 @@ describe("Cambiar la unidad base (F10-BULK-14 y F10-BULK-15)", () => {
       expect(res.status).toBe(409);
       expect((res.body as { code: string }).code).toBe("products.base_unit_locked_by_stock");
       expect((await detalle(id)).baseUnit).toBe("unit");
+    });
+  });
+
+  /**
+   * F10-UNITFIX — corregir la ETIQUETA de la unidad cuando se eligió mal al
+   * dar de alta el producto. No convierte ninguna cantidad: los movimientos
+   * guardan solo el número, y la corrección solo cambia cómo se lee.
+   */
+  describe("F10-UNITFIX — corregir la unidad base de un producto con historial", () => {
+    type Auth = () => { Authorization: string };
+
+    const vistaPrevia = (auth: Auth, id: string, baseUnit: string) =>
+      request(app.getHttpServer())
+        .get(`/products/${id}/base-unit-correction?baseUnit=${baseUnit}`)
+        .set(auth());
+
+    const corregir = (auth: Auth, id: string, baseUnit: string) =>
+      request(app.getHttpServer())
+        .post(`/products/${id}/base-unit-correction`)
+        .set(auth())
+        .send({ baseUnit });
+
+    async function movimientos(tenantId: string, productId: string) {
+      const filas = await prisma.withTenantContext(tenantId, (tx) =>
+        tx.stockMovement.findMany({
+          where: { productId },
+          select: { id: true, quantity: true },
+          orderBy: { id: "asc" },
+        }),
+      );
+      return filas.map((fila) => ({ id: fila.id, quantity: fila.quantity.toString() }));
+    }
+
+    async function existencias(tenantId: string, productId: string): Promise<string> {
+      const suma = await prisma.withTenantContext(tenantId, (tx) =>
+        tx.stockByWarehouse.aggregate({ where: { productId }, _sum: { quantity: true } }),
+      );
+      return suma._sum.quantity?.toString() ?? "0";
+    }
+
+    it("de litro a pieza con cantidades enteras: la vista previa da sus números y solo cambia la etiqueta", async () => {
+      const { tenantId, auth, crearProducto, darEntrada, detalle } = await registerAndLogin();
+      const id = await crearProducto({ sku: sku("LOF"), baseUnit: "l", price: 169 });
+      await darEntrada(id, 4);
+      await darEntrada(id, 3);
+      const movimientosAntes = await movimientos(tenantId, id);
+
+      const previa = await vistaPrevia(auth, id, "unit").expect(200);
+      expect(previa.body).toEqual({ from: "l", to: "unit", movements: 2, stock: "7" });
+
+      const res = await corregir(auth, id, "unit").expect(201);
+      expect((res.body as { baseUnit: string }).baseUnit).toBe("unit");
+
+      const despues = await detalle(id);
+      expect(despues.baseUnit).toBe("unit");
+      expect(despues.base).toMatchObject({
+        name: "Pieza",
+        allowFractionalInput: false,
+        // Cambia la etiqueta, no lo que cuesta.
+        price: "169",
+      });
+      // Ningún número se mueve: los mismos movimientos con las mismas cantidades.
+      expect(await movimientos(tenantId, id)).toEqual(movimientosAntes);
+      expect(await existencias(tenantId, id)).toBe("7");
+    });
+
+    it("el detalle dice de entrada por qué la unidad está fija", async () => {
+      const { auth, crearProducto, darEntrada } = await registerAndLogin();
+      const conHistorial = await crearProducto({ sku: sku("FIJ"), baseUnit: "l" });
+      await darEntrada(conHistorial, 2);
+      const libre = await crearProducto({ sku: sku("LIB"), baseUnit: "l" });
+
+      const fijo = await request(app.getHttpServer())
+        .get(`/products/${conHistorial}`)
+        .set(auth())
+        .expect(200);
+      expect((fijo.body as { baseUnitLock: string | null }).baseUnitLock).toBe(
+        "products.base_unit_locked_by_movements",
+      );
+
+      const sinCandado = await request(app.getHttpServer())
+        .get(`/products/${libre}`)
+        .set(auth())
+        .expect(200);
+      expect((sinCandado.body as { baseUnitLock: string | null }).baseUnitLock).toBeNull();
+    });
+
+    it("con movimientos, el formulario sigue diciendo que no: la corrección es aparte", async () => {
+      const { auth, crearProducto, darEntrada, detalle } = await registerAndLogin();
+      const id = await crearProducto({ sku: sku("PAT"), baseUnit: "l" });
+      await darEntrada(id, 2);
+
+      const res = await request(app.getHttpServer())
+        .patch(`/products/${id}`)
+        .set(auth())
+        .send({ baseUnit: "unit" })
+        .expect(409);
+
+      expect((res.body as { code: string }).code).toBe("products.base_unit_locked_by_movements");
+      expect((await detalle(id)).baseUnit).toBe("l");
+    });
+
+    it("una cantidad con decimales bloquea la corrección a pieza y no cambia nada", async () => {
+      const { tenantId, auth, crearProducto, darEntrada, detalle } = await registerAndLogin();
+      const id = await crearProducto({ sku: sku("DEC"), baseUnit: "l", price: 30 });
+      await darEntrada(id, 2.5);
+      const movimientosAntes = await movimientos(tenantId, id);
+
+      const previa = await vistaPrevia(auth, id, "unit").expect(409);
+      expect(previa.body).toMatchObject({
+        code: "products.base_unit_correction_has_fractions",
+        message:
+          "No se puede corregir a esa unidad: solo admite enteros y este producto tiene cantidades con decimales registradas (como 0.5). Eso indica que sí se medía en la unidad actual.",
+      });
+
+      const res = await corregir(auth, id, "unit").expect(409);
+      expect((res.body as { code: string }).code).toBe(
+        "products.base_unit_correction_has_fractions",
+      );
+
+      const despues = await detalle(id);
+      expect(despues.baseUnit).toBe("l");
+      expect(despues.base).toMatchObject({ name: "Litro", allowFractionalInput: true });
+      expect(await movimientos(tenantId, id)).toEqual(movimientosAntes);
+      expect(await existencias(tenantId, id)).toBe("2.5");
+    });
+
+    it("una presentación con equivalencia decimal también bloquea la corrección a pieza", async () => {
+      const { auth, crearProducto, darEntrada, detalle } = await registerAndLogin();
+      const id = await crearProducto({ sku: sku("BOT"), baseUnit: "l", price: 30 });
+      await darEntrada(id, 2);
+      await request(app.getHttpServer())
+        .post(`/products/${id}/presentations`)
+        .set(auth())
+        .send({ name: "Botella 500 ml", factor: 0.5, price: 18 })
+        .expect(201);
+
+      const res = await corregir(auth, id, "unit").expect(409);
+
+      expect((res.body as { code: string }).code).toBe(
+        "products.base_unit_correction_has_fractions",
+      );
+      expect((await detalle(id)).baseUnit).toBe("l");
+    });
+
+    it("los decimales no estorban si la unidad nueva sí los admite (de litro a kilogramo)", async () => {
+      const { tenantId, auth, crearProducto, darEntrada, detalle } = await registerAndLogin();
+      const id = await crearProducto({ sku: sku("KGS"), baseUnit: "l" });
+      await darEntrada(id, 2.5);
+
+      await corregir(auth, id, "kg").expect(201);
+
+      const despues = await detalle(id);
+      expect(despues.baseUnit).toBe("kg");
+      expect(despues.base).toMatchObject({ name: "Kilogramo", allowFractionalInput: true });
+      expect(await existencias(tenantId, id)).toBe("2.5");
+    });
+
+    it("si el producto es componente de otro, sigue bloqueada", async () => {
+      const { auth, crearProducto, darEntrada, hacerComponente, detalle } =
+        await registerAndLogin();
+      const id = await crearProducto({ sku: sku("CMP"), baseUnit: "l" });
+      await darEntrada(id, 2);
+      await hacerComponente(id);
+
+      const previa = await vistaPrevia(auth, id, "unit").expect(409);
+      expect((previa.body as { code: string }).code).toBe(
+        "products.base_unit_locked_by_composition",
+      );
+      const res = await corregir(auth, id, "unit").expect(409);
+      expect((res.body as { code: string }).code).toBe("products.base_unit_locked_by_composition");
+      expect((await detalle(id)).baseUnit).toBe("l");
+    });
+
+    it("solo el dueño: el Encargado recibe 403 en la vista previa y en la corrección", async () => {
+      const { tenantId, token, email, crearProducto, darEntrada, detalle } =
+        await registerAndLogin();
+      const id = await crearProducto({ sku: sku("ENC"), baseUnit: "l" });
+      await darEntrada(id, 2);
+      const encargado = await usuarioConRol(
+        app,
+        { token, tenantId, email, userId: "" },
+        "manager",
+        "unitfix",
+      );
+      const authEncargado = () => ({ Authorization: `Bearer ${encargado}` });
+
+      await vistaPrevia(authEncargado, id, "unit").expect(403);
+      await corregir(authEncargado, id, "unit").expect(403);
+
+      expect((await detalle(id)).baseUnit).toBe("l");
+    });
+
+    it("queda en la auditoría quién la corrigió y de qué unidad a cuál", async () => {
+      const { tenantId, email, auth, crearProducto, darEntrada } = await registerAndLogin();
+      const id = await crearProducto({ sku: sku("AUD"), baseUnit: "l" });
+      await darEntrada(id, 4);
+
+      await corregir(auth, id, "unit").expect(201);
+
+      const { dueno, registro } = await prisma.withTenantContext(tenantId, async (tx) => ({
+        dueno: await tx.user.findFirst({ where: { email }, select: { id: true } }),
+        registro: await tx.auditLog.findFirst({
+          where: { action: "products.base_unit_corrected", resourceId: id },
+        }),
+      }));
+      expect(registro).toMatchObject({
+        userId: dueno?.id,
+        resourceType: "product",
+        before: { baseUnit: "l" },
+        after: { baseUnit: "unit", movements: 1, stock: "4" },
+      });
+      expect(registro?.createdAt).toBeInstanceOf(Date);
+    });
+
+    it("corregir a la misma unidad, o a una que no existe, se rechaza sin tocar nada", async () => {
+      const { auth, crearProducto, darEntrada, detalle } = await registerAndLogin();
+      const id = await crearProducto({ sku: sku("MIS"), baseUnit: "l" });
+      await darEntrada(id, 2);
+
+      const misma = await corregir(auth, id, "l").expect(400);
+      expect((misma.body as { code: string }).code).toBe("products.base_unit_correction_same_unit");
+      const inventada = await corregir(auth, id, "galon").expect(400);
+      expect((inventada.body as { code: string }).code).toBe("products.unknown_unit");
+
+      expect((await detalle(id)).baseUnit).toBe("l");
     });
   });
 });

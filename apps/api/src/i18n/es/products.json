@@ -1,6 +1,8 @@
 {
   "amount_too_large": "El importe es demasiado grande. El máximo es 999,999,999,999.99",
   "barcode_taken": "Ese código de barras ya está en uso por otro producto.",
+  "base_unit_correction_has_fractions": "No se puede corregir a esa unidad: solo admite enteros y este producto tiene cantidades con decimales registradas (como 0.5). Eso indica que sí se medía en la unidad actual.",
+  "base_unit_correction_same_unit": "El producto ya está en esa unidad.",
   "base_unit_locked_by_composition": "No se puede cambiar la unidad base: este producto es componente de otro.",
   "base_unit_locked_by_movements": "La unidad base no se puede cambiar: ya hay movimientos registrados en esta unidad y cambiarla reinterpretaría el historial.",
   "base_unit_locked_by_stock": "No se puede cambiar la unidad base de un producto que ya tiene existencias.",

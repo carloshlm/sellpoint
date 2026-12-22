@@ -1,4 +1,4 @@
-import { ConflictException } from "@nestjs/common";
+import { BadRequestException, ConflictException } from "@nestjs/common";
 import { getUnit, type Locale, SUPPORTED_LOCALES, unitName } from "@sellpoint/shared";
 import type { Prisma } from "../../generated/prisma/client";
 
@@ -89,6 +89,113 @@ export async function baseUnitLocks(
     }
   }
   return candados;
+}
+
+/**
+ * Una unidad que no está en el catálogo de unidades. La FK de la DB también lo
+ * rechazaría, pero con un error de constraint ilegible; acá se sabe qué unidad
+ * pidió el cliente. Lo usan el alta, la edición y la corrección de la unidad.
+ */
+export function assertKnownUnit(code: string): void {
+  if (!getUnit(code)) {
+    throw new BadRequestException({ message: "products.unknown_unit" });
+  }
+}
+
+/** Lo que la pantalla enseña antes de confirmar una corrección (F10-UNITFIX). */
+export interface BaseUnitCorrectionPreview {
+  from: string;
+  to: string;
+  /** Cuántos movimientos de inventario se van a leer en la unidad nueva. */
+  movements: number;
+  /** La existencia de todas las sucursales juntas, que se lee igual. */
+  stock: string;
+}
+
+/**
+ * F10-UNITFIX — corregir la unidad base cuando se eligió mal al dar de alta el
+ * producto (Carlos, 2026-12-21: una farmacia dio de alta unos óvulos en Litro
+ * y siempre registró cajas). NO es un cambio de unidad: ninguna cantidad se
+ * convierte. Los movimientos guardan solo el número, así que corregir la
+ * etiqueta cambia cómo se lee el historial, no lo que dice. Por eso tiene sus
+ * propias reglas, distintas de `baseUnitLocks`:
+ *
+ * - El historial y las existencias NO la bloquean: son justo el caso.
+ * - Ser componente de otro producto SÍ: la composición está escrita en la
+ *   unidad vieja y la corrección no la toca.
+ * - Hacia una unidad sin decimales (Pieza), cualquier decimal registrado la
+ *   bloquea —en un movimiento, en una existencia o en la equivalencia de una
+ *   presentación—: un 0.5 dice que de verdad se medía, y relabelarlo daría
+ *   «media pieza».
+ */
+export async function assertBaseUnitCorrectable(
+  tx: Prisma.TransactionClient,
+  productId: string,
+  change: { from: string; to: string },
+): Promise<void> {
+  assertKnownUnit(change.to);
+  if (change.to === change.from) {
+    throw new BadRequestException({ message: "products.base_unit_correction_same_unit" });
+  }
+
+  const comoComponente = await tx.productComposition.count({
+    where: { componentProductId: productId },
+  });
+  if (comoComponente > 0) {
+    throw new ConflictException({ message: "products.base_unit_locked_by_composition" });
+  }
+
+  if (!derivesFractionalInput(change.to) && (await hasFractionalQuantities(tx, productId))) {
+    throw new ConflictException({ message: "products.base_unit_correction_has_fractions" });
+  }
+}
+
+/**
+ * Si alguna cantidad del producto lleva decimales. Una consulta con tres
+ * `EXISTS`, no traer los movimientos: un producto de mucha venta tiene miles.
+ */
+async function hasFractionalQuantities(
+  tx: Prisma.TransactionClient,
+  productId: string,
+): Promise<boolean> {
+  const [fila] = await tx.$queryRaw<{ hay: boolean }[]>`
+    SELECT
+      EXISTS (
+        SELECT 1 FROM stock_movements
+        WHERE product_id = ${productId}::uuid AND quantity <> trunc(quantity)
+      )
+      OR EXISTS (
+        SELECT 1 FROM stock_by_warehouse
+        WHERE product_id = ${productId}::uuid AND quantity <> trunc(quantity)
+      )
+      OR EXISTS (
+        SELECT 1 FROM product_presentations
+        WHERE product_id = ${productId}::uuid AND factor <> trunc(factor)
+      ) AS hay`;
+  return fila?.hay === true;
+}
+
+/**
+ * La vista previa de la corrección: las mismas reglas que la corrección y los
+ * números del producto, para que la pantalla diga «tus 7 movimientos y tu
+ * existencia de 3 se van a leer como piezas» antes de confirmar.
+ */
+export async function previewBaseUnitCorrection(
+  tx: Prisma.TransactionClient,
+  productId: string,
+  change: { from: string; to: string },
+): Promise<BaseUnitCorrectionPreview> {
+  await assertBaseUnitCorrectable(tx, productId, change);
+  const [movements, existencia] = await Promise.all([
+    tx.stockMovement.count({ where: { productId } }),
+    tx.stockByWarehouse.aggregate({ where: { productId }, _sum: { quantity: true } }),
+  ]);
+  return {
+    from: change.from,
+    to: change.to,
+    movements,
+    stock: existencia._sum.quantity?.toString() ?? "0",
+  };
 }
 
 /** El 409 del formulario: la misma regla que `baseUnitLocks`, para un producto. */

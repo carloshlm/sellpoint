@@ -1,10 +1,5 @@
-import {
-  BadRequestException,
-  ConflictException,
-  Injectable,
-  NotFoundException,
-} from "@nestjs/common";
-import { barcodeSearchForms, getUnit, normalizeCode } from "@sellpoint/shared";
+import { ConflictException, Injectable, NotFoundException } from "@nestjs/common";
+import { barcodeSearchForms, normalizeCode } from "@sellpoint/shared";
 import { restriccionViolada } from "../../common/prisma/unique-violation";
 import { Prisma } from "../../generated/prisma/client";
 import { PrismaService } from "../../infrastructure/prisma/prisma.service";
@@ -21,8 +16,10 @@ import { BarcodeContributionService } from "./barcode-contribution.service";
 import { assertBarcodeChange, contributionOf } from "./barcode-rules";
 import {
   assertBaseUnitChangeable,
+  assertKnownUnit,
   basePresentationIds,
   basePresentationName,
+  baseUnitLocks,
   derivesFractionalInput,
   followBaseUnitChange,
 } from "./base-unit";
@@ -222,6 +219,9 @@ export class ProductsService {
       // Compras arma la ficha de un renglón nuevo desde aquí: `isBase` decide
       // si su cantidad lleva el botón de unidad (`basePresentationIds`).
       const bases = await basePresentationIds(tx, [id]);
+      // F10-UNITFIX: el formulario dice de entrada por qué la unidad está fija
+      // (y ofrece corregirla), en vez de enterarse con un 409 al guardar.
+      const candados = await baseUnitLocks(tx, [id]);
 
       return {
         ...product,
@@ -230,6 +230,7 @@ export class ProductsService {
           isBase: bases.has(presentation.id),
         })),
         hasLotStock: lotStock > 0,
+        baseUnitLock: candados.get(id) ?? null,
       };
     });
   }
@@ -709,14 +710,6 @@ function variantColumns(variant: ProductVariantLink) {
     variantValue2: variant.values[1] ?? null,
     createdAt: variant.createdAt,
   };
-}
-
-function assertKnownUnit(code: string): void {
-  if (!getUnit(code)) {
-    // La FK de la DB también lo rechazaría, pero con un error de constraint
-    // ilegible. Acá se sabe qué unidad pidió el cliente.
-    throw new BadRequestException({ message: "products.unknown_unit" });
-  }
 }
 
 /**
