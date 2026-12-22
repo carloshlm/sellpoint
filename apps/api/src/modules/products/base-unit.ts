@@ -198,13 +198,48 @@ export async function previewBaseUnitCorrection(
   };
 }
 
+/**
+ * El candado de UN producto: la misma regla y el mismo orden que
+ * `baseUnitLocks` (historial, saldo, composición), con `findFirst` en vez de
+ * agrupar. Agrupar recorre TODOS los movimientos del producto: con 40 000, el
+ * detalle tardaba el doble (verificación de F10-UNITFIX), y el detalle lo
+ * piden también las compras por cada renglón. `baseUnitLocks` sigue siendo
+ * el camino por lote de la importación.
+ */
+export async function baseUnitLockOf(
+  tx: Prisma.TransactionClient,
+  productId: string,
+): Promise<BaseUnitLockMessage | null> {
+  const [movimiento, saldo, componente] = await Promise.all([
+    tx.stockMovement.findFirst({ where: { productId }, select: { id: true } }),
+    tx.stockByWarehouse.findFirst({
+      where: { productId, quantity: { gt: 0 } },
+      select: { productId: true },
+    }),
+    tx.productComposition.findFirst({
+      where: { componentProductId: productId },
+      select: { id: true },
+    }),
+  ]);
+  if (movimiento) {
+    return "products.base_unit_locked_by_movements";
+  }
+  if (saldo) {
+    return "products.base_unit_locked_by_stock";
+  }
+  if (componente) {
+    return "products.base_unit_locked_by_composition";
+  }
+  return null;
+}
+
 /** El 409 del formulario: la misma regla que `baseUnitLocks`, para un producto. */
 export async function assertBaseUnitChangeable(
   tx: Prisma.TransactionClient,
   productId: string,
 ): Promise<void> {
-  const candado = (await baseUnitLocks(tx, [productId])).get(productId);
-  if (candado !== undefined) {
+  const candado = await baseUnitLockOf(tx, productId);
+  if (candado !== null) {
     throw new ConflictException({ message: candado });
   }
 }

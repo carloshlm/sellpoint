@@ -19,7 +19,7 @@ import {
   assertKnownUnit,
   basePresentationIds,
   basePresentationName,
-  baseUnitLocks,
+  baseUnitLockOf,
   derivesFractionalInput,
   followBaseUnitChange,
 } from "./base-unit";
@@ -221,7 +221,7 @@ export class ProductsService {
       const bases = await basePresentationIds(tx, [id]);
       // F10-UNITFIX: el formulario dice de entrada por qué la unidad está fija
       // (y ofrece corregirla), en vez de enterarse con un 409 al guardar.
-      const candados = await baseUnitLocks(tx, [id]);
+      const baseUnitLock = await baseUnitLockOf(tx, id);
 
       return {
         ...product,
@@ -230,7 +230,7 @@ export class ProductsService {
           isBase: bases.has(presentation.id),
         })),
         hasLotStock: lotStock > 0,
-        baseUnitLock: candados.get(id) ?? null,
+        baseUnitLock,
       };
     });
   }

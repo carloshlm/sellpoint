@@ -676,6 +676,67 @@ describe("Cambiar la unidad base (F10-BULK-14, F10-BULK-15 y F10-UNITFIX)", () =
       expect((await detalle(id)).baseUnit).toBe("l");
     });
 
+    it("decimales solo en la existencia, sin movimientos, también bloquean la corrección a pieza", async () => {
+      const { tenantId, auth, crearProducto, ponerExistencias, detalle } = await registerAndLogin();
+      const id = await crearProducto({ sku: sku("EXD"), baseUnit: "l" });
+      await ponerExistencias(id, 2.5);
+
+      const fijo = await request(app.getHttpServer())
+        .get(`/products/${id}`)
+        .set(auth())
+        .expect(200);
+      expect((fijo.body as { baseUnitLock: string | null }).baseUnitLock).toBe(
+        "products.base_unit_locked_by_stock",
+      );
+      const res = await corregir(auth, id, "unit").expect(409);
+
+      expect((res.body as { code: string }).code).toBe(
+        "products.base_unit_correction_has_fractions",
+      );
+      expect((await detalle(id)).baseUnit).toBe("l");
+      expect(await existencias(tenantId, id)).toBe("2.5");
+    });
+
+    it("de litro a mililitro no multiplica nada, y la presentación que no es base queda igual", async () => {
+      const { tenantId, auth, crearProducto, darEntrada, detalle } = await registerAndLogin();
+      const id = await crearProducto({ sku: sku("MLT"), baseUnit: "l", price: 30, cost: 20 });
+      await darEntrada(id, 4);
+      await request(app.getHttpServer())
+        .post(`/products/${id}/presentations`)
+        .set(auth())
+        .send({ name: "Caja 12", factor: 12, price: 300 })
+        .expect(201);
+      const antes = await detalle(id);
+      const movimientosAntes = await movimientos(tenantId, id);
+
+      await corregir(auth, id, "ml").expect(201);
+
+      const despues = await detalle(id);
+      expect(despues.baseUnit).toBe("ml");
+      expect(despues.base).toMatchObject({
+        id: antes.base?.id,
+        name: "Mililitro",
+        factor: antes.base?.factor,
+        price: antes.base?.price,
+      });
+      const caja = (lista: Presentation[]) => lista.find((p) => p.name === "Caja 12");
+      expect(caja(despues.presentations)).toEqual(caja(antes.presentations));
+      expect(await movimientos(tenantId, id)).toEqual(movimientosAntes);
+      expect(await existencias(tenantId, id)).toBe("4");
+    });
+
+    it("el dueño de otro negocio recibe 404 y no cambia nada", async () => {
+      const duenaA = await registerAndLogin();
+      const duenaB = await registerAndLogin();
+      const id = await duenaA.crearProducto({ sku: sku("AJN"), baseUnit: "l" });
+      await duenaA.darEntrada(id, 4);
+
+      await vistaPrevia(duenaB.auth, id, "unit").expect(404);
+      await corregir(duenaB.auth, id, "unit").expect(404);
+
+      expect((await duenaA.detalle(id)).baseUnit).toBe("l");
+    });
+
     it("los decimales no estorban si la unidad nueva sí los admite (de litro a kilogramo)", async () => {
       const { tenantId, auth, crearProducto, darEntrada, detalle } = await registerAndLogin();
       const id = await crearProducto({ sku: sku("KGS"), baseUnit: "l" });

@@ -205,8 +205,9 @@ presionas **Guardar**.
   va a cambiar: «Tus 7 movimientos y tu existencia de 3 se van a leer como
   piezas. No se convierte ninguna cantidad.» Para confirmar, presiona
   **Corregir unidad**. Solo cambia el nombre de la unidad: lo que registraste
-  como 1 litro pasa a ser 1 pieza. Lo hace un administrador; el Encargado ve
-  la unidad fija con el aviso de que el dueño puede corregirla. No se puede
+  como 1 litro pasa a ser 1 pieza. Lo hace el dueño, porque hace falta el
+  permiso de administrar el inventario; el Encargado ve la unidad fija con el
+  aviso de que el dueño puede corregirla. No se puede
   corregir a **Pieza** si alguna cantidad registrada tiene decimales, porque
   eso dice que sí medías en la unidad anterior, ni si el producto forma parte
   de un producto compuesto.
