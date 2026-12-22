@@ -20,6 +20,7 @@
    - [Módulo F10-SEC2 — lo que queda de la seguridad](#módulo-f10-sec2--lo-que-queda-de-la-seguridad)
    - [Módulo F10-MFA — Verificación en dos pasos y cerrar una sesión (atomizado el 2026-11-17)](#módulo-f10-mfa--verificación-en-dos-pasos-y-cerrar-una-sesión-atomizado-el-2026-11-17)
    - [Módulo F10-SPLITPAY — lo que queda del pago con varios métodos](#módulo-f10-splitpay--lo-que-queda-del-pago-con-varios-métodos)
+   - [Módulo F10-OFFLINE — Consultar precios y ubicación sin conexión (plan del 2026-12-22)](#módulo-f10-offline--consultar-precios-y-ubicación-sin-conexión-plan-del-2026-12-22)
    - [Módulo F11-SITE — lo que queda del sitio público](#módulo-f11-site--lo-que-queda-del-sitio-público)
    - [Módulo F11-VIDEO — Videos por generar: tutoriales y marketing (plan del 2026-12-04)](#módulo-f11-video--videos-por-generar-tutoriales-y-marketing-plan-del-2026-12-04)
    - [Pospuestos de la Fase 9 (con nombre y razón)](#pospuestos-de-la-fase-9-con-nombre-y-razón)
@@ -483,6 +484,67 @@ Ejemplos:
   - **Verificar:** la migración sobre una copia de la base de producción; en sandbox, una venta de un método, una de varios, una con propina y un cierre de turno.
   - **Depende de:** F10-SPLITPAY-5 en producción.
 
+### Módulo F10-OFFLINE — Consultar precios y ubicación sin conexión (plan del 2026-12-22)
+
+> Carlos (2026-12-22): «estaba pensando, que posibilidad tenemos de que el sistema pueda trabajar offline, en caso que no haya internet en el mostrador o el servidor se caiga, no quiero todas las funcionalidades pero por lo menos que pudiera ver los precios de sus productos y ubicación, que me recomiendas? se puede hacer desde web o necesitamos construir una aplicación de escritorio para windows o mac?». Se le recomendó hacerlo en la app web, sin aplicación de escritorio, y respondió: «si, déjalo escrito como plan en IMPLEMENTACION.md».
+>
+> **Cuándo:** después de los videos y de la seguridad (F10-SEC2 y F10-MFA). La compresión de F10-SEC2-08 también abarata la primera descarga del catálogo.
+>
+> **Qué es:** una pantalla de solo consulta, «Consulta de precios», que busca en una copia del catálogo guardada en el equipo: nombre, SKU, código de barras, el precio de cada presentación y la ubicación. **Sin existencias, sin costo, sin cobrar ni cotizar.** Vender sin conexión sigue fuera (ver «Pospuestos con nombre»).
+>
+> **Por qué web y no escritorio:** la app ya es instalable (F4-PWA-01) y el navegador trae lo necesario: IndexedDB para la copia y el service worker para abrir sin red. Una app de escritorio solo se justifica para cobrar sin conexión o para manejar la impresora y el cajón directamente, y eso es otro proyecto.
+>
+> **No rompe la regla del service worker.** `public/sw.js` nunca guarda respuestas del API, y así se queda. La copia la escribe el código de la página, a propósito, con su fecha a la vista y sin existencias, que son el dato peligroso. `pwa-contract.test.ts` no cambia en ese punto.
+>
+> **Lo que ya existe (verificado en el código el 2026-12-22):**
+> - **La sesión.** El access token vive solo en memoria (`stores/auth.store.ts`) y el refresh en una cookie httpOnly. Al arrancar sin red, `lib/auth/session-bootstrap.ts` agota sus reintentos y deja el estado `unavailable`. Entonces `components/auth/protected-route.tsx` muestra `SessionUnavailable` (reintentar), no el login. **Por eso la consulta tiene que abrir FUERA de `ProtectedRoute` y sin token.**
+> - **Un fallo de red a media sesión no la cierra:** `lib/auth/refresh-interceptor.ts:148` solo limpia con 401 o 403.
+> - **Dónde se borra lo de un usuario.** `watchSessionIdentity` en `lib/query-client.ts` purga la caché de consultas y el borrador de la carga rápida cuando se DEJA una identidad: logout, sesión muerta o cambio de usuario. `null → A` no purga, así que un arranque sin red tampoco.
+> - **El buscador del POS no sirve para la copia.** `GET /pos/lookup` (`pos.controller.ts`, permiso `pos:sell`) devuelve las presentaciones con su precio y el grupo de impuestos. **No trae la ubicación ni el `taxMode`**, sí trae `available` y `expired` (existencias, que la copia no debe llevar) y tiene tope de 50 resultados.
+> - **El precio vive en `ProductPresentation.price`**, no en `Product`, y las variantes son productos con `modelId`. `Product`, `ProductPresentation` y `ProductModel` tienen `updatedAt`, pero cambiar un precio no toca `Product.updatedAt`: lo incremental tiene que mirar las tres tablas.
+> - **`Product.location`** (texto libre, «dónde suele estar») se edita en la ficha solo con `usesLocations` encendido (`catalog.products.tsx:965`). Hoy no se ve en el POS.
+> - **El impuesto** se calcula en `modules/pos/tax-resolver.ts` (`contextoFiscal`, `grupoDe`) y `modules/pos/totals.ts` (`armarTotales`), que la cuenta de la mesa ya reusa.
+> - **El web todavía no usa IndexedDB.** Las rutas se parten en archivos (`autoCodeSplitting: true`) y el worker solo guarda lo visitado: una ruta que nadie abrió no existe sin red.
+> - **El aviso `OfflineBanner`** escucha solo `navigator.onLine` (no ve un servidor caído) y vive dentro del layout protegido. Dice: «Sin conexión. Puedes consultar lo que ya cargaste, pero no cobrar ni cotizar hasta que vuelva la red.»
+>
+> **Decisiones de arquitectura (propuestas el 2026-12-22):**
+> 1. Un endpoint propio para la copia, con lista blanca de campos: un campo nuevo del catálogo no llega al equipo sin que alguien lo decida.
+> 2. El precio que se ve es el que paga el cliente, y lo calcula el API con el mismo cálculo de la venta. El web no recalcula impuestos.
+> 3. La copia es por negocio y usuario, y se borra en `watchSessionIdentity` junto a lo demás. **Un fallo de red nunca la borra.**
+> 4. «Ver como» del backoffice no baja la copia: el catálogo de un cliente no se guarda en el equipo del operador.
+>
+> **Para que Carlos decida al empezar:**
+> 1. En qué planes va.
+> 2. Cuánto vale una copia vieja. La propuesta: aviso en rojo a las 24 h y, a los 7 días, ya no muestra precios.
+> 3. Sin red no se puede comprobar quién abre la consulta: cualquiera con el equipo ve precios y ubicaciones, nunca costo ni existencias. La propuesta es aceptarlo.
+
+- [ ] **F10-OFFLINE-01** *(2026-12-22)* — API: la copia del catálogo para consultar sin red
+  - **Por qué:** `/pos/lookup` no trae la ubicación ni el modo de impuestos, trae existencias y tiene tope de 50.
+  - **Salida:** `GET /pos/price-snapshot?since=` con `pos:sell`. Sin `since` devuelve todo; con `since`, solo lo que cambió en productos, presentaciones o modelos, incluidos los desactivados para que el equipo los quite. Por producto: id, SKU, nombre, unidad base, ubicación (null con `usesLocations` apagado), modelo y valores de variante, y sus presentaciones vendibles con id, nombre, factor, código de barras, código y precio final. Además: `generatedAt`, `taxMode` y la moneda. Nada de costo ni de existencias. Antes de construir, revisar si alguna presentación se BORRA en vez de desactivarse; si es así, el equipo baja todo una vez al día.
+  - **Verificar:** e2e: los campos son exactamente los de la lista, sin costo ni existencias; otro negocio no ve nada; sin `pos:sell` responde 403; `since` trae un precio cambiado y un producto desactivado; la ubicación sale null con el interruptor apagado; el precio coincide con el de una venta en los dos modos de impuestos.
+  - **Depende de:** nada · **Estimación:** 4 h
+- [ ] **F10-OFFLINE-02** *(2026-12-22)* — Web: guardar la copia en el equipo y mantenerla al día
+  - **Salida:** `lib/offline/price-snapshot.ts` con IndexedDB, una llave por negocio y usuario, y la fecha de la copia. Baja todo al entrar y después lo que cambió: cada 15 minutos, al volver la red y al volver a la pestaña. Pide `navigator.storage.persist()`. Se borra en `watchSessionIdentity`, al lado de `purgeQuickCatalogDraft()`. No corre en «Ver como». Fila nueva en `SEGURIDAD.md`: qué guarda el equipo, cuándo se borra y qué nunca lleva.
+  - **Verificar:** pruebas: un precio cambiado llega en la siguiente vuelta; el logout y el cambio de usuario la borran; un fallo de red y un arranque `unavailable` no la borran; «Ver como» no la crea.
+  - **Depende de:** F10-OFFLINE-01 · **Estimación:** 4 h
+- [ ] **F10-OFFLINE-03** *(2026-12-22)* — Web: la pantalla «Consulta de precios»
+  - **Salida:** ruta `/price-check` fuera de `ProtectedRoute`, que solo lee la copia. Busca por nombre, SKU y código de barras, y el lector funciona igual que en la venta (lee el DOM al llegar el Enter). Cada resultado muestra el nombre, sus presentaciones con precio y la ubicación si el negocio las usa. Arriba: «Sin conexión · precios del 22 dic, 10:30 · no se puede cobrar». Sin copia, explica que se llena la próxima vez que haya red. Textos es/en y capítulo nuevo del manual con su captura.
+  - **Verificar:** pruebas de la búsqueda, de una copia vacía y de una vieja; Playwright con la red cortada.
+  - **Depende de:** F10-OFFLINE-02 · **Estimación:** 4 h
+- [ ] **F10-OFFLINE-04** *(2026-12-22)* — Web: llegar a la consulta sin red y con el servidor caído
+  - **Salida:** el botón «Consultar precios» en `SessionUnavailable`, en `OfflineBanner` y en el error del buscador del POS, que es el que sale cuando el servidor no responde aunque `navigator.onLine` diga que hay red. Después de cada copia se precarga la ruta, para que el worker guarde su archivo. Texto nuevo del aviso, también en `docs/manual/es/01-start/03-the-screen.md`. Invariante nueva en `pwa-contract.test.ts`: la ruta se precarga; la de «el API nunca se cachea» sigue intacta.
+  - **Verificar:** Playwright: con la app abierta una vez, recargar con la red cortada y con `/api` bloqueado; en los dos casos se llega a la consulta.
+  - **Depende de:** F10-OFFLINE-03 · **Estimación:** 3 h
+- [ ] **F10-OFFLINE-05** *(2026-12-22)* 🔴 Carlos — Prueba en aparatos de verdad
+  - **Salida:** en modo avión, en Chrome de Windows o Mac y en Safari de iPad con la app instalada. El servidor caído ya lo cubre la prueba de F10-OFFLINE-04.
+  - **Depende de:** F10-OFFLINE-04 · **Estimación:** 1.5 h
+
+**Orden de ejecución:** 01 → 02 → 03 → 04 → 05, en una rama y con el visto bueno de Carlos antes de producción.
+
+**Pospuestos con nombre:** vender o cotizar sin conexión (reservar existencias, folios, una cola para sincronizar y los choques entre equipos; ahí sí podría hacer falta una app de escritorio); existencias en la copia; servicios y catálogos de los módulos verticales; descuentos y códigos; imprimir la consulta.
+
+**≈16.5 h**
+
 ### Módulo F11-SITE — lo que queda del sitio público
 
 > El sitio está publicado desde el 2026-09-19 y el módulo completo está en
@@ -654,6 +716,7 @@ Las 3 previsiones son baratas si se anticipan; caras si se omiten. La primera ya
 
 ### Entradas
 
+- **2026-12-22** — Consultar precios y ubicación sin conexión (F10-OFFLINE, plan): en la app web, sin aplicación de escritorio; una copia del catálogo en el equipo, sin existencias ni costo, que escribe la página y no el service worker. Va después de los videos y la seguridad. Carlos: «si, déjalo escrito como plan en IMPLEMENTACION.md» — `topic_key: sellpoint/f10-offline-plan` — afecta: F10-OFFLINE-01 a 05 (nuevas)
 - **2026-12-11** — Pago con varios métodos (F10-SPLITPAY, 1.10.0): una lista de pagos por venta en `sale_payments`, abierta con el enlace «Pagar con varios métodos» bajo los tres botones, que no cambian porque ya salen en los videos. Carlos: «Enlace debajo (Recomendado)». Las columnas viejas se borran en dos entregas (F10-SPLITPAY-5 y 6) — `topic_key: odd/f10-splitpay/tasks` — afecta: F10-SPLITPAY-5 y F10-SPLITPAY-6 (nuevas)
 - **2026-12-06** — Modelos con variantes (F10-VARIANT-00): desde **Plus**, **hasta dos ejes con nombre libre** («Talla» y «Color» como sugerencia) y **encendido como las mesas** (nace apagado; interruptor en Mi perfil; casilla del asistente para los tipos con `sellsVariants`). Carlos: «Plus», «hasta dos», «como las mesas» — `topic_key: sellpoint/f10-variant-decisiones` — afecta: F10-VARIANT-01, F10-VARIANT-08
 - **2026-12-04** — Un producto sin precio nace solo para compras y su primer precio lo pone a la venta. Carlos, al ver un insumo en la búsqueda de una mesa: «sí, cambia la app como recomiendas» — afecta: F10-NOPRICE-03 (nueva)
