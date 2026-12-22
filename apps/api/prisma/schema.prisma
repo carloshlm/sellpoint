@@ -150,6 +150,9 @@ model Tenant {
   refreshTokens           RefreshToken[]
   emailVerificationTokens EmailVerificationToken[]
   passwordResetTokens     PasswordResetToken[]
+  userPasskeys            UserPasskey[]
+  userRecoveryCodes       UserRecoveryCode[]
+  authChallenges          AuthChallenge[]
   warehouseScopes         UserWarehouseScope[]
 
   // Motor de catálogos (Fase 2)
@@ -290,6 +293,9 @@ model User {
   refreshTokens             RefreshToken[]
   emailVerificationTokens   EmailVerificationToken[]
   passwordResetTokens       PasswordResetToken[]
+  passkeys                  UserPasskey[]
+  recoveryCodes             UserRecoveryCode[]
+  authChallenges            AuthChallenge[]
   warehouseScopes           UserWarehouseScope[]
   defaultWarehouse          Warehouse?               @relation("UserDefaultWarehouse", fields: [defaultWarehouseId], references: [id], onDelete: Restrict)
   // Dos relaciones al mismo modelo: quién REGISTRÓ el movimiento (siempre) y
@@ -377,6 +383,10 @@ model RefreshToken {
   expiresAt DateTime  @map("expires_at") @db.Timestamptz(6)
   revokedAt DateTime? @map("revoked_at") @db.Timestamptz(6)
   usedAt    DateTime? @map("used_at") @db.Timestamptz(6)
+  // F10-PASSKEY: cuándo pasó esta sesión el segundo paso (passkey o código de
+  // respaldo). NULL = solo contraseña. Cada rotación lo copia a la fila nueva:
+  // si no, la marca se perdería en la primera renovación (15 minutos).
+  mfaAt     DateTime? @map("mfa_at") @db.Timestamptz(6)
   createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
 
   tenant Tenant @relation(fields: [tenantId], references: [id])
@@ -424,6 +434,78 @@ model PasswordResetToken {
   @@index([userId])
   @@index([tenantId])
   @@map("password_reset_tokens")
+}
+
+// F10-PASSKEY: las passkeys (WebAuthn) de cada usuario. Solo se guarda la llave
+// PÚBLICA: con la base en la mano no se puede entrar. CON RLS, a diferencia de
+// los tokens de arriba: siempre se lee después de la contraseña, así que el
+// negocio ya se conoce. `credential_id` es único en todo el sistema (lo genera
+// el equipo del usuario, no nosotros).
+model UserPasskey {
+  id           String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId     String    @map("tenant_id") @db.Uuid
+  userId       String    @map("user_id") @db.Uuid
+  credentialId String    @unique @map("credential_id")
+  publicKey    Bytes     @map("public_key")
+  // Contador de usos del autenticador. Las passkeys sincronizadas lo dejan en 0.
+  counter      BigInt    @default(0)
+  transports   String[]
+  // `singleDevice` (no sale del equipo) o `multiDevice` (se sincroniza).
+  deviceType   String    @map("device_type") @db.VarChar(16)
+  backedUp     Boolean   @default(false) @map("backed_up")
+  name         String    @db.VarChar(60)
+  lastUsedAt   DateTime? @map("last_used_at") @db.Timestamptz(6)
+  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  tenant Tenant @relation(fields: [tenantId], references: [id])
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([tenantId])
+  @@map("user_passkeys")
+}
+
+// F10-PASSKEY: los 10 códigos de respaldo, de un solo uso. Solo la huella.
+// CON RLS, por la misma razón que `UserPasskey`.
+model UserRecoveryCode {
+  id        String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId  String    @map("tenant_id") @db.Uuid
+  userId    String    @map("user_id") @db.Uuid
+  codeHash  String    @map("code_hash")
+  usedAt    DateTime? @map("used_at") @db.Timestamptz(6)
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  tenant Tenant @relation(fields: [tenantId], references: [id])
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, codeHash])
+  @@index([tenantId])
+  @@map("user_recovery_codes")
+}
+
+// F10-PASSKEY: el reto entre la contraseña y la passkey (`login`), o entre
+// pedir y guardar una passkey nueva (`register`). Dura 5 minutos y se canjea
+// una vez. tenantId + SIN RLS: mismo razonamiento que RefreshToken (AD-3) — el
+// segundo paso del login llega sin sesión, y el negocio sale de esta fila.
+model AuthChallenge {
+  id        String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId  String    @map("tenant_id") @db.Uuid
+  userId    String    @map("user_id") @db.Uuid
+  purpose   String    @db.VarChar(16)
+  tokenHash String    @unique @map("token_hash")
+  // Lo que firma el equipo del usuario. No es secreto: viaja al navegador.
+  challenge String
+  attempts  Int       @default(0)
+  expiresAt DateTime  @map("expires_at") @db.Timestamptz(6)
+  usedAt    DateTime? @map("used_at") @db.Timestamptz(6)
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  tenant Tenant @relation(fields: [tenantId], references: [id])
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([tenantId])
+  @@map("auth_challenges")
 }
 
 // Tabla MAESTRA de monedas (global, sin tenant_id, sin RLS). Datos de
@@ -3279,12 +3361,10 @@ model SaleTax {
 
 /**
  * F10-SPLITPAY — cómo se pagó una venta: un renglón por método usado.
- *
  * Una venta de un solo método tiene un pago por el total; una pagada con
  * varios métodos, uno por cada uno, y sus importes suman el total. Es la
  * fuente de la verdad del dinero que entró: los totales del turno, el
  * efectivo esperado, el ticket y los reportes salen de aquí.
- *
  * `received` es con cuánto pagó el cliente, solo en efectivo: el cambio es
  * `received − amount` (menos la propina en efectivo). `cashbox_session_id` se
  * copia de la venta al cobrar (nunca cambia) para que los totales por turno

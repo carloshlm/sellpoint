@@ -216,6 +216,13 @@ function buildService(overrides?: {
     clock,
   );
 
+  // F10-PASSKEY: aquí nadie tiene passkey; el segundo paso lo cubre el e2e
+  // `auth-passkeys`, con la firma de verdad.
+  const secondStep = {
+    start: jest.fn().mockResolvedValue(null),
+    cancelPending: jest.fn().mockResolvedValue(undefined),
+  };
+
   const service = new AuthService(
     tenantsService,
     hasher,
@@ -231,6 +238,7 @@ function buildService(overrides?: {
     redis as never,
     entitlements as never,
     termsService,
+    secondStep as never,
   );
 
   return {
@@ -259,6 +267,7 @@ async function initService(overrides?: Parameters<typeof buildService>[0]) {
 function activeUser(overrides?: Record<string, unknown>) {
   return {
     id: "user-1",
+    tenantId: "tenant-1",
     email: "owner@acme.test",
     passwordHash: "real-hash",
     status: "active",
@@ -708,7 +717,12 @@ describe("AuthService.login y mustAcceptTerms (F11-SITE-LEGAL-03)", () => {
       termsVersion,
       userRow: activeUser({ termsVersion: userTermsVersion }),
     });
-    return service.login({ email: "owner@acme.test", password: "twelve-characters" }, {});
+    const result = await service.login(
+      { email: "owner@acme.test", password: "twelve-characters" },
+      {},
+    );
+    if ("passkeyRequired" in result) throw new Error("Esta cuenta no tiene passkey");
+    return result;
   }
 
   it("dormido: nunca pide aceptar, ni a quien nunca aceptó", async () => {

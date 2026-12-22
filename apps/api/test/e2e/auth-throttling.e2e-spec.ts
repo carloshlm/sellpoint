@@ -2,11 +2,16 @@ import { randomBytes, randomUUID } from "node:crypto";
 import { ConfigService } from "@nestjs/config";
 import type { NestExpressApplication } from "@nestjs/platform-express";
 import { Test, type TestingModule } from "@nestjs/testing";
+import type {
+  PublicKeyCredentialCreationOptionsJSON,
+  PublicKeyCredentialRequestOptionsJSON,
+} from "@simplewebauthn/server";
 import request from "supertest";
 import { AppModule } from "../../src/app.module";
 import { MAILER } from "../../src/modules/mail/mailer.port";
 import { NoopMailer } from "../../src/modules/mail/noop.mailer";
 import { BILLING_TEST_PASSWORD, registerTenant } from "./support/billing-scenario";
+import { SoftwarePasskey } from "./support/software-authenticator";
 import { startTestApp } from "./support/start-test-app";
 
 const PASSWORD = "twelve-characters";
@@ -394,5 +399,59 @@ describe("Throttling de /auth/* (e2e)", () => {
         message: "Vas muy rápido. Espera unos segundos y vuelve a intentarlo",
       });
     });
+  });
+
+  // ── F10-PASSKEY: EL SEGUNDO PASO TAMBIÉN CUENTA ──────────────────────────
+
+  it("entrar con passkey no gasta intentos; fallar el segundo paso sí", async () => {
+    const owner = await ownerWithoutThrottle();
+    const http = () => request(app.getHttpServer());
+    const ip = nextFakeIp();
+    const auth = { Authorization: `Bearer ${owner.token}` };
+
+    const creation = await http()
+      .post("/auth/passkeys/options")
+      .set(auth)
+      .set("X-Forwarded-For", ip)
+      .send({ currentPassword: BILLING_TEST_PASSWORD })
+      .expect(200);
+    const { challengeToken, options } = creation.body as {
+      challengeToken: string;
+      options: PublicKeyCredentialCreationOptionsJSON;
+    };
+    const passkey = new SoftwarePasskey();
+    await http()
+      .post("/auth/passkeys")
+      .set(auth)
+      .send({ challengeToken, name: "Celular", response: passkey.register(options) })
+      .expect(201);
+
+    const secondStep = async (overrides = {}) => {
+      const first = await loginAttempt(owner.email, ip, BILLING_TEST_PASSWORD);
+      if (first.status !== 200) return first.status;
+      const step = first.body as {
+        challengeToken: string;
+        options: PublicKeyCredentialRequestOptionsJSON;
+      };
+      const response = await http()
+        .post("/auth/login/passkey")
+        .set("X-Forwarded-For", ip)
+        .send({
+          challengeToken: step.challengeToken,
+          response: passkey.authenticate(step.options, overrides),
+        });
+      return response.status;
+    };
+
+    // Más entradas buenas que el límite de 5: ninguna se bloquea.
+    for (let i = 0; i < 7; i += 1) {
+      expect(await secondStep()).toBe(200);
+    }
+    // Cinco segundos pasos fallidos agotan la IP, aunque la contraseña sea la buena.
+    for (let i = 0; i < 4; i += 1) {
+      expect(await secondStep({ userVerified: false })).toBe(401);
+    }
+    const statuses = [await secondStep({ userVerified: false }), await secondStep()];
+    expect(statuses).toContain(429);
   });
 });

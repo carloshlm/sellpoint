@@ -25,6 +25,7 @@ export interface ExpiredDataRetentionResult {
   refreshTokens: number;
   emailVerificationTokens: number;
   passwordResetTokens: number;
+  authChallenges: number;
   siteEvents: number;
 }
 
@@ -44,7 +45,7 @@ export interface ExpiredDataRetentionResult {
  * un TTL de distancia, así que una familia con un token así de viejo ya pasó
  * su tope y el que queda sigue siendo lo bastante viejo para delatarlo.
  *
- * Ninguna de estas cuatro tablas tiene RLS, y el rol del runtime tiene
+ * Ninguna de estas cinco tablas tiene RLS, y el rol del runtime tiene
  * `DELETE` sobre todas: no hace falta contexto de negocio.
  */
 @Injectable()
@@ -75,14 +76,26 @@ export class ExpiredDataRetentionJob {
     const passwordResetTokens = await this.prisma.$executeRaw`
       DELETE FROM password_reset_tokens WHERE expires_at < ${emailTokenCutoff}
     `;
+    // F10-PASSKEY: un reto dura cinco minutos y nadie pregunta por él después;
+    // los intentos fallidos ya quedaron en la bitácora.
+    const authChallenges = await this.prisma.$executeRaw`
+      DELETE FROM auth_challenges WHERE expires_at < ${now}
+    `;
     const siteEvents = await this.prisma.$executeRaw`
       DELETE FROM site_events WHERE created_at < ${siteEventsCutoff}
     `;
 
-    const result = { refreshTokens, emailVerificationTokens, passwordResetTokens, siteEvents };
+    const result = {
+      refreshTokens,
+      emailVerificationTokens,
+      passwordResetTokens,
+      authChallenges,
+      siteEvents,
+    };
     this.logger.log(
       `Limpieza diaria: ${refreshTokens} sesiones, ${emailVerificationTokens} enlaces de ` +
-        `verificación, ${passwordResetTokens} enlaces de contraseña y ${siteEvents} visitas`,
+        `verificación, ${passwordResetTokens} enlaces de contraseña, ` +
+        `${authChallenges} retos de passkey y ${siteEvents} visitas`,
     );
     return result;
   }

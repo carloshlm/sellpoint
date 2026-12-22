@@ -32,6 +32,12 @@ export interface UserRoleRef {
  */
 const ROLE_REF_SELECT = { id: true, name: true, systemKey: true } as const;
 
+/** Lo que acompaña a un usuario en cada respuesta: sus roles y cuántas passkeys tiene. */
+const USER_DETAIL_INCLUDE = {
+  roles: { select: { role: { select: ROLE_REF_SELECT } } },
+  _count: { select: { passkeys: true } },
+} as const;
+
 interface ResolvedRole extends UserRoleRef {
   permissionCodes: string[];
 }
@@ -47,6 +53,8 @@ export interface UserDetail {
   /** F3-HOME-01. El almacén desde el que opera por defecto. */
   defaultWarehouseId: string | null;
   roles: UserRoleRef[];
+  /** F10-PASSKEY: `0` = entra solo con su contraseña. */
+  passkeyCount: number;
 }
 
 /**
@@ -155,7 +163,7 @@ export class UsersAdminService {
         userAgent: meta.userAgent,
       });
 
-      return this.toDetail(user, roles);
+      return this.toDetail(user, roles, 0);
     });
 
     // Gap S1: post-commit, nunca dentro de la tx (`password_reset_tokens` no
@@ -188,7 +196,7 @@ export class UsersAdminService {
     const detail = await this.prisma.withTenantContext(actor.tenantId, async (tx) => {
       const user = await tx.user.findFirst({
         where: { id: userId, tenantId: actor.tenantId },
-        include: { roles: { select: { role: { select: ROLE_REF_SELECT } } } },
+        include: USER_DETAIL_INCLUDE,
       });
 
       if (!user) {
@@ -212,6 +220,7 @@ export class UsersAdminService {
       return this.toDetail(
         user,
         user.roles.map((ur) => ur.role),
+        user._count.passkeys,
       );
     });
 
@@ -230,7 +239,7 @@ export class UsersAdminService {
     return this.prisma.withTenantContext(actor.tenantId, async (tx) => {
       const users = await tx.user.findMany({
         where: { tenantId: actor.tenantId },
-        include: { roles: { select: { role: { select: ROLE_REF_SELECT } } } },
+        include: USER_DETAIL_INCLUDE,
         orderBy: { createdAt: "asc" },
       });
 
@@ -238,6 +247,7 @@ export class UsersAdminService {
         this.toDetail(
           user,
           user.roles.map((ur) => ur.role),
+          user._count.passkeys,
         ),
       );
     });
@@ -247,7 +257,7 @@ export class UsersAdminService {
     return this.prisma.withTenantContext(actor.tenantId, async (tx) => {
       const user = await tx.user.findFirst({
         where: { id: userId, tenantId: actor.tenantId },
-        include: { roles: { select: { role: { select: ROLE_REF_SELECT } } } },
+        include: USER_DETAIL_INCLUDE,
       });
 
       if (!user) {
@@ -257,6 +267,7 @@ export class UsersAdminService {
       return this.toDetail(
         user,
         user.roles.map((ur) => ur.role),
+        user._count.passkeys,
       );
     });
   }
@@ -357,13 +368,14 @@ export class UsersAdminService {
 
         const updated = await tx.user.findFirstOrThrow({
           where: { id: userId },
-          include: { roles: { select: { role: { select: ROLE_REF_SELECT } } } },
+          include: USER_DETAIL_INCLUDE,
         });
 
         return {
           detail: this.toDetail(
             updated,
             updated.roles.map((ur) => ur.role),
+            updated._count.passkeys,
           ),
           rolesChanged,
         };
@@ -390,7 +402,7 @@ export class UsersAdminService {
     const detail = await this.prisma.withTenantContext(actor.tenantId, async (tx) => {
       const user = await tx.user.findFirst({
         where: { id: userId, tenantId: actor.tenantId },
-        include: { roles: { select: { role: { select: ROLE_REF_SELECT } } } },
+        include: USER_DETAIL_INCLUDE,
       });
 
       if (!user) {
@@ -423,6 +435,7 @@ export class UsersAdminService {
       return this.toDetail(
         updated,
         user.roles.map((ur) => ur.role),
+        user._count.passkeys,
       );
     });
 
@@ -440,7 +453,7 @@ export class UsersAdminService {
     return this.prisma.withTenantContext(actor.tenantId, async (tx) => {
       const user = await tx.user.findFirst({
         where: { id: userId, tenantId: actor.tenantId },
-        include: { roles: { select: { role: { select: ROLE_REF_SELECT } } } },
+        include: USER_DETAIL_INCLUDE,
       });
 
       if (!user) {
@@ -472,6 +485,7 @@ export class UsersAdminService {
       return this.toDetail(
         updated,
         user.roles.map((ur) => ur.role),
+        user._count.passkeys,
       );
     });
   }
@@ -548,6 +562,7 @@ export class UsersAdminService {
       defaultWarehouseId?: string | null;
     },
     roles: UserRoleRef[],
+    passkeyCount: number,
   ): UserDetail {
     return {
       id: user.id,
@@ -562,6 +577,7 @@ export class UsersAdminService {
       // (`ResolvedRole`, con `permissionCodes` interno para el guard W1b) —
       // nunca debe filtrarse al DTO de respuesta.
       roles: roles.map((role) => ({ id: role.id, name: role.name, systemKey: role.systemKey })),
+      passkeyCount,
     };
   }
 }

@@ -14,6 +14,11 @@ export interface JwtPayload {
   locale: "es" | "en";
   /** Solo en un token de «Ver como»; una sesión normal no lo lleva. */
   viewAs?: ViewAsClaim;
+  /**
+   * F10-PASSKEY: la sesión pasó el segundo paso (passkey o código de respaldo).
+   * Se omite si no; nunca viaja en `false`.
+   */
+  mfa?: true;
   iss: string;
   aud: string;
   iat: number;
@@ -22,5 +27,5 @@ export interface JwtPayload {
 
 export type AccessTokenClaims = Pick<
   JwtPayload,
-  "sub" | "tenantId" | "permissions" | "locale" | "viewAs"
+  "sub" | "tenantId" | "permissions" | "locale" | "viewAs" | "mfa"
 >;

@@ -21,6 +21,8 @@ export interface CreateRefreshTokenInput {
   tokenHash: string;
   familyId: string;
   expiresAt: Date;
+  /** F10-PASSKEY: cuándo pasó esta sesión el segundo paso; ausente si no lo hizo. */
+  mfaAt?: Date | null;
 }
 
 export interface CreatePasswordResetTokenInput {
@@ -247,6 +249,20 @@ export class AuthRepository {
       },
       data: { revokedAt },
     });
+  }
+
+  /**
+   * F10-PASSKEY: marca (o desmarca, con `null`) las sesiones vivas de la
+   * persona como verificadas con el segundo paso. Quien llama ya revocó las
+   * demás familias, así que en la práctica es la sesión desde la que se
+   * registró la primera passkey o se quitó la última.
+   */
+  async setMfaForUserSessions(
+    tx: Prisma.TransactionClient,
+    userId: string,
+    mfaAt: Date | null,
+  ): Promise<void> {
+    await tx.refreshToken.updateMany({ where: { userId, revokedAt: null }, data: { mfaAt } });
   }
 
   /**

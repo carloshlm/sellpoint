@@ -11,4 +11,6 @@ export interface AuthUser {
    * aquí. `ViewAsGuard` lo usa para que la petición no pueda escribir.
    */
   viewAs?: ViewAsClaim & { expiresAt: string };
+  /** F10-PASSKEY: presente si esta sesión pasó el segundo paso del login. */
+  mfa?: true;
 }

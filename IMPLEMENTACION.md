@@ -18,7 +18,7 @@
 6. [Fase 9 — Módulos por tenant, Backoffice y Extensiones Verticales (ATOMIZADA parcial 2026-09-02)](#fase-9--módulos-por-tenant-backoffice-y-extensiones-verticales-atomizada-parcial-2026-09-02)
    - [Módulo F9-CLINIC-PRAC — Datos del médico: cédula profesional y especialidad en el papel (atomizado el 2026-09-09)](#módulo-f9-clinic-prac--datos-del-médico-cédula-profesional-y-especialidad-en-el-papel-atomizado-el-2026-09-09)
    - [Módulo F10-SEC2 — lo que queda de la seguridad](#módulo-f10-sec2--lo-que-queda-de-la-seguridad)
-   - [Módulo F10-MFA — Verificación en dos pasos y cerrar una sesión (atomizado el 2026-11-17)](#módulo-f10-mfa--verificación-en-dos-pasos-y-cerrar-una-sesión-atomizado-el-2026-11-17)
+   - [Módulo F10-PASSKEY — Passkeys, equipos autorizados y cerrar una sesión (plan del 2026-12-22)](#módulo-f10-passkey--passkeys-equipos-autorizados-y-cerrar-una-sesión-plan-del-2026-12-22)
    - [Módulo F10-SPLITPAY — lo que queda del pago con varios métodos](#módulo-f10-splitpay--lo-que-queda-del-pago-con-varios-métodos)
    - [Módulo F10-OFFLINE — Consultar precios y ubicación sin conexión (plan del 2026-12-22)](#módulo-f10-offline--consultar-precios-y-ubicación-sin-conexión-plan-del-2026-12-22)
    - [Módulo F11-SITE — lo que queda del sitio público](#módulo-f11-site--lo-que-queda-del-sitio-público)
@@ -355,89 +355,37 @@ Ejemplos:
 - [ ] **F10-SEC2-30** — Arreglos de la segunda revisión, parte 2: lo de infraestructura y lo que falta antes de encender el Consultorio en un negocio. *(Detalle y prioridad en `privado/seguridad/2026-12-19/RESUMEN.md`.)*
   - [ ] Lo que falta antes de encender el Consultorio en un negocio.
 
-**Ya estaba planeado y sigue siendo importante:** la verificación en dos pasos para dueños y backoffice (F10-MFA) y los respaldos automáticos del servidor (F6-DR-01).
+**Ya estaba planeado y sigue siendo importante:** las passkeys para usuarios y backoffice (F10-PASSKEY) y los respaldos automáticos del servidor (F6-DR-01).
 
-### Módulo F10-MFA — Verificación en dos pasos y cerrar una sesión (atomizado el 2026-11-17)
+### Módulo F10-PASSKEY — Passkeys, equipos autorizados y cerrar una sesión (plan del 2026-12-22)
 
-> Carlos (2026-11-17), tras revisar cómo funciona la autenticación: «creame las tareas atomizadas en @IMPLEMENTACION.md para realizar 2FA para dueños y para el backoffice. Es decir quiero que agregues las tareas que hay que hacer para el punto 1 y 4». **Punto 1:** no hay segundo factor; `SEGURIDAD.md` §5 lo tiene «sin tarea»: «Hoy basta una contraseña robada para entrar». **Punto 4:** «Sesiones activas» en «Mi perfil» lista las sesiones, pero no deja cerrar una (la de un celular perdido, por ejemplo); hoy solo se cierran todas cambiando la contraseña.
+> Reemplaza a F10-MFA (códigos de 6 dígitos, atomizado el 2026-11-17 y nunca empezado): la passkey hace lo mismo sin copiar códigos y no se puede entregar a una página falsa. F10-SESS sigue igual.
 >
-> **Lo que ya existe (verificado en el código el 2026-11-17):** el login en `auth.service.ts:255-391` (la contraseña se verifica en :278 y la familia de refresh nace en :315); `revokeFamily` en `refresh-token.service.ts:73`; la época de permisos en Redis que revisa `jwt-auth.guard.ts`; `OneTimeTokenService` (aleatorio de 256 bits guardado como sha256); `PlatformAdminGuard` con cuatro llaves (`is_platform_admin`, correo en `BILLING_ADMIN_EMAILS`, activo y verificado); `GET /auth/sessions`, que ya marca la sesión actual (`services/session-list.ts`, `components/profile/active-sessions.tsx`); `TermsGate` como patrón de paso forzado; las plantillas de correo en `mail/templates/render.ts`.
+> Carlos (2026-12-22): «me parece bien lo del passkey pero no solo para backoffice, sería también para los usuarios del sistema», «quiero que varios usuarios puedan entrar en la misma máquina», «si se les configura passkey debe pedir contraseña y luego el passkey».
 >
-> **Lo que NO existe:** columna de dueño (el dueño es quien tiene el rol de fábrica `systemKey: "admin"`, `tenants.service.ts:110-118`, y puede haber varios por negocio); cifrado de campos (ni helper AES ni clave); librería TOTP o de QR; `user_agent` y `last_used_at` en `refresh_tokens`; un endpoint para cerrar una sesión o las demás.
+> **Decisiones de Carlos (2026-12-22):**
+> 1. Contraseña y DESPUÉS passkey para quien tenga una; no se entra solo con la huella.
+> 2. Passkeys en todos los planes. «Solo desde equipos autorizados», desde Pro.
+> 3. Cada entrega sale por separado, con su visto bueno. El backoffice se cierra solo cuando él confirme que ya entra con su Mac y su celular y que guardó sus códigos.
 >
-> **Decisiones de Carlos (2026-11-17):**
-> 1. Código de una app de autenticación (TOTP, RFC 6238: Google Authenticator, Microsoft Authenticator, Authy) con 10 códigos de respaldo. Nada de SMS ni de código por correo.
-> 2. **Opcional** para los usuarios con el rol de fábrica Administrador, que lo activan en «Mi perfil» (SellPointy se lo sugiere). **Obligatorio** para entrar al backoffice.
+> **Decisiones de arquitectura:** la contraseña dice quién entra y el servidor pide solo las passkeys de esa persona, por eso caben varias personas en un equipo; la sesión que pasó el segundo paso lleva `refresh_tokens.mfa_at` y el claim `mfa` en el access token; una passkey sola no limita equipos (Apple y Google las copian entre los de una misma cuenta), así que los equipos autorizados son otra pieza.
 >
-> **Decisiones de arquitectura:**
-> 1. El secreto TOTP se guarda cifrado (AES-256-GCM con `MFA_ENCRYPTION_KEY`); los códigos de respaldo, solo como huella.
-> 2. El segundo paso va entre la verificación del correo y la creación de la familia (`auth.service.ts:313-315`): sin el código no se emite ningún token ni cookie, y el contador de intentos se limpia hasta el segundo paso, no con la contraseña sola.
-> 3. El factor viaja como claim `mfa` en el access token y como `mfa_at` en la familia de refresh, para que la renovación lo conserve.
-> 4. Cerrar una sesión corta en el acto, no a los 15 minutos: claim `sid` (la familia) en el access token y llave `revoked-session:{familyId}` en Redis con la vida del access token, revisada por `JwtAuthGuard` (fail-open, como la época de permisos).
->
-> **Regla:** cada tarea actualiza su fila de `SEGURIDAD.md` (F10-SEC) y su capítulo del manual (skill sellpoint-manual) en el MISMO commit.
->
-> ⚠️ **Riesgo alto (autenticación):** cada unidad lleva verificador independiente y su prueba de punta a punta antes del push.
+> ⚠️ **Riesgo alto (autenticación):** cada entrega lleva verificador independiente y sus pruebas de punta a punta antes del push.
 
-#### F10-MFA-BASE — Los cimientos
-
-- [ ] **F10-MFA-01** *(2026-11-17)* — La clave para cifrar secretos
-  - **Por qué:** el secreto TOTP no puede quedar legible para quien tenga acceso a la base, y hoy no hay cifrado de campos.
-  - **Salida:** `MFA_ENCRYPTION_KEY` en `env.schema.ts` (base64 de 32 bytes; obligatoria en producción, una de prueba en dev y test) y en `.env.example`; `infrastructure/crypto/secret-box.ts` con `seal`/`open` AES-256-GCM, IV aleatorio por mensaje y prefijo de versión (`v1:`) para poder rotar la clave. Spec: ida y vuelta, IV distinto en cada llamada, texto alterado rechazado y clave equivocada rechazada.
-  - **Depende de:** nada · **Estimación:** 2 h
-- [ ] **F10-MFA-02** *(2026-11-17)* 🔴 Carlos — La clave en sandbox y producción
-  - **Por qué:** con F10-MFA-01 desplegado, el API no arranca en producción sin la clave.
-  - **Salida:** clave generada con `openssl rand -base64 32` en el `.env` de sandbox y en el de producción, y en su copia cifrada de respaldo, ANTES del deploy de F10-MFA-01. Requiere autorización explícita para operar en el servidor.
-  - **Depende de:** F10-MFA-01 · **Estimación:** 0.5 h
-- [ ] **F10-MFA-03** *(2026-11-17)* — El código de la app (TOTP)
-  - **Por qué:** generar y validar los códigos de 6 dígitos que muestra la app de autenticación.
-  - **Salida:** dependencia `otpauth` en `apps/api` (sin dependencias propias); `TotpService` con `newSecret()`, `uri(email)` (emisor «SellPointy») y `verify(code, secret, lastStep)` con ventana de ±1 paso de 30 s y rechazo de un código ya usado (antirrepetición por paso). Spec con los vectores de prueba del RFC 6238.
-  - **Depende de:** nada · **Estimación:** 2 h
-- [ ] **F10-MFA-04** *(2026-11-17)* — Dónde vive el segundo factor
-  - **Por qué:** el secreto, sus códigos de respaldo y la marca de que la sesión pasó el segundo paso necesitan su lugar en la base.
-  - **Salida:** migración aditiva con `user_mfa` (`user_id` PK, `tenant_id`, `secret_enc`, `confirmed_at`, `last_step`, fechas) y `user_mfa_recovery_codes` (`id`, `user_id`, `tenant_id`, `code_hash`, `used_at`), ambas con RLS forzada como `users`, y la columna `refresh_tokens.mfa_at TIMESTAMPTZ NULL`. Pruebas de integración del aislamiento entre negocios.
-  - **Depende de:** nada · **Estimación:** 2 h
-
-#### F10-MFA-ENROLL — Activarlo en «Mi perfil»
-
-- [ ] **F10-MFA-05** *(2026-11-17)* — API para activarlo
-  - **Por qué:** el Administrador que quiera el segundo paso lo da de alta él mismo.
-  - **Salida:** `POST /auth/mfa/setup {currentPassword}` guarda un secreto pendiente cifrado y devuelve el `otpauthUri` y el secreto para teclearlo a mano; `POST /auth/mfa/confirm {code}` lo confirma, crea 10 códigos de respaldo (se devuelven UNA sola vez y se guardan como huella), audita `auth.mfa.enabled` y manda el correo «Activaste la verificación en dos pasos». Solo para el rol de fábrica Administrador y los administradores de plataforma (403 `auth.mfa_not_allowed`). `mfaEnabled` viaja en `/me` y en la respuesta del login. Throttling de `AuthEmailThrottlerGuard`. e2e del ciclo completo.
-  - **Depende de:** F10-MFA-01, F10-MFA-03, F10-MFA-04 · **Estimación:** 4 h
-- [ ] **F10-MFA-06** *(2026-11-17)* — API para apagarlo y para códigos nuevos
-  - **Por qué:** quien cambia de teléfono o gasta sus códigos de respaldo necesita rehacerlos sin pedir ayuda.
-  - **Salida:** `POST /auth/mfa/disable {currentPassword, code}` borra el secreto y los códigos, audita `auth.mfa.disabled` y avisa por correo; `POST /auth/mfa/recovery-codes {currentPassword, code}` invalida los anteriores y devuelve 10 nuevos, con su auditoría. El error no dice si falló la contraseña o el código.
-  - **Depende de:** F10-MFA-05 · **Estimación:** 2 h
-- [ ] **F10-MFA-07** *(2026-11-17)* — Tarjeta «Verificación en dos pasos» en «Mi perfil»
-  - **Por qué:** es donde el Administrador lo activa, y donde SellPointy le sugiere hacerlo.
-  - **Salida:** la tarjeta solo aparece al rol Administrador y a los administradores de plataforma. Apagada, explica qué es y ofrece **Activar**; el alta va en tres pasos: contraseña → QR, la clave para teclearla y el primer código → los 10 códigos de respaldo con **Copiar**, **Descargar .txt** y «Ya los guardé». Encendida, ofrece **Desactivar** y **Generar códigos nuevos**. Dependencia `qrcode` en `apps/web`. Textos es/en; capítulo 4 del manual (Mi perfil) con su captura; `SEGURIDAD.md` §2.2.
-  - **Depende de:** F10-MFA-05, F10-MFA-06 · **Estimación:** 5 h
-
-#### F10-MFA-LOGIN — Entrar con el segundo paso
-
-- [ ] **F10-MFA-08** *(2026-11-17)* — API: el login en dos pasos
-  - **Por qué:** con el 2FA activo, la contraseña sola ya no abre la sesión.
-  - **Salida:** con el 2FA confirmado, `login` responde `{ mfaRequired: true, challengeToken }` sin tokens ni cookie: el reto es de un solo uso, se guarda como huella, dura 5 minutos y admite 5 intentos. `POST /auth/login/mfa {challengeToken, code | recoveryCode}` termina el login de hoy (familia, auditoría `auth.login.success` con el factor, cookie) y deja `mfa_at` en la familia y el claim `mfa: true` en el access token. `clearAuthThrottle` corre hasta el final del segundo paso. Un código de respaldo se gasta, audita `auth.mfa.recovery_used` y avisa por correo. Errores i18n (`auth.mfa_invalid_code`, `auth.mfa_challenge_expired`). e2e: sin el código no hay cookie; un reto reusado o vencido se rechaza; un código repetido se rechaza; un código de respaldo sirve una sola vez; el throttling sigue contando.
-  - **Depende de:** F10-MFA-05 · **Estimación:** 6 h
-- [ ] **F10-MFA-09** *(2026-11-17)* — La renovación conserva el factor
-  - **Por qué:** sin esto, la primera renovación (a los 15 minutos) perdería la marca y el backoffice se cerraría solo.
-  - **Salida:** el refresh copia `mfa_at` a la fila nueva y firma con `mfa` mientras la familia lo tenga; desactivar el 2FA o restablecer la contraseña revoca las familias. Spec de la rotación y e2e.
-  - **Depende de:** F10-MFA-08 · **Estimación:** 2 h
-- [ ] **F10-MFA-10** *(2026-11-17)* — Web: el segundo paso al entrar
-  - **Por qué:** la pantalla de entrada tiene que pedir el código cuando el API lo exige.
-  - **Salida:** en `/login`, tras la contraseña, un campo de 6 dígitos (`autocomplete="one-time-code"`) y el enlace «Usar un código de respaldo»; los endpoints nuevos entran a la lista de 401 que no son «sesión expirada» en `refresh-interceptor.ts`; pruebas en `auth-flows.test.tsx`; capítulo 2 del manual (Entrar).
-  - **Depende de:** F10-MFA-08 · **Estimación:** 3 h
-
-#### F10-MFA-ADMIN — El backoffice lo exige
-
-- [ ] **F10-MFA-11** *(2026-11-17)* — El backoffice no abre sin el segundo paso
-  - **Por qué:** el backoffice ve y cambia los datos y los cobros de todos los negocios; es la cuenta que más vale robar.
-  - **Salida:** quinta llave en `PlatformAdminGuard`: el access token trae `mfa: true`; si no, 403 `billing.mfa_required`. En el web, `/admin` con ese 403 muestra «Activa la verificación en dos pasos en Mi perfil para entrar al backoffice», con el enlace, en vez del error genérico. e2e en `billing-admin-isolation.e2e-spec.ts`. **Antes de este deploy, Carlos activa su 2FA en producción**; si no, se queda fuera del backoffice.
-  - **Depende de:** F10-MFA-07, F10-MFA-09, F10-MFA-10 · **Estimación:** 3 h
-- [ ] **F10-MFA-12** *(2026-11-17)* — Quitar el 2FA a quien perdió su teléfono
-  - **Por qué:** un dueño sin teléfono ni códigos de respaldo no tiene otra forma de volver a entrar.
-  - **Salida:** en el expediente del negocio del backoffice, pestaña Usuarios, la acción «Quitar verificación en dos pasos» con motivo obligatorio: borra el secreto y los códigos, revoca sus sesiones, sube su época de permisos, audita `admin.user.mfa_reset` con el motivo y le avisa por correo. Detrás de `PlatformAdminGuard`.
-  - **Depende de:** F10-MFA-11 · **Estimación:** 3 h
+- [ ] **F10-PASSKEY-01** *(2026-12-22)* — API: contraseña y después passkey
+  - **Salida:** `login` responde un reto cuando la persona tiene passkey; `POST /auth/login/passkey` y `/auth/login/recovery-code` abren la sesión; `/auth/passkeys` para registrar, nombrar, quitar y pedir códigos; rescate desde Usuarios y desde el backoffice; avisos por correo. Migración aditiva con RLS.
+- [ ] **F10-PASSKEY-02** *(2026-12-22)* — Web: el segundo paso y la tarjeta «Passkeys»
+  - **Salida:** segundo paso en `/login`; tarjeta en «Mi perfil»; «Quitar passkeys» en Usuarios y en el expediente del backoffice; manual y capturas.
+  - **Depende de:** F10-PASSKEY-01
+- [ ] **F10-PASSKEY-03** *(2026-12-22)* — Exigirla por usuario
+  - **Salida:** `users.passkey_required`: quien no tenga una la registra al entrar, antes de abrir la sesión. Interruptor en el formulario de usuario y estado en el listado.
+  - **Depende de:** F10-PASSKEY-02
+- [ ] **F10-PASSKEY-04** *(2026-12-22)* 🔴 Carlos — El backoffice no abre sin passkey
+  - **Salida:** quinta llave en `PlatformAdminGuard`: el access token trae `mfa`. **Antes, Carlos entra en producción con su Mac y con su celular y guarda sus códigos.**
+  - **Depende de:** F10-PASSKEY-02
+- [ ] **F10-PASSKEY-05** *(2026-12-22)* — Equipos autorizados, desde Pro
+  - **Salida:** módulo de plan `trusted_devices`; el administrador autoriza un equipo estando en él o aprueba la solicitud de un encargado; se revisa al entrar y en cada renovación; quitar un equipo cierra sus sesiones. No se le puede poner a quien administra usuarios. Si el negocio baja de Pro, la restricción deja de aplicarse y los equipos se conservan.
+  - **Depende de:** F10-PASSKEY-01
 
 #### F10-SESS — Cerrar una sesión
 
@@ -454,11 +402,9 @@ Ejemplos:
   - **Salida:** cada fila dice el dispositivo, cuándo empezó y su último uso; las que no son la actual tienen **Cerrar**, con confirmación, y arriba va **Cerrar las demás**. Textos es/en; capítulo 4 del manual con su captura; `SEGURIDAD.md` §2.2 («Sesiones a la vista»).
   - **Depende de:** F10-SESS-02 · **Estimación:** 3 h
 
-**Orden de ejecución:** F10-SESS-01 → 02 → 03 primero (independiente y más chico). Luego F10-MFA-BASE (01, 02 con Carlos, 03, 04) → F10-MFA-ENROLL (05, 06, 07) → F10-MFA-LOGIN (08, 09, 10) → Carlos activa su 2FA en producción → F10-MFA-ADMIN (11, 12).
+**Orden de ejecución:** F10-PASSKEY-01 → 02 → 03 → 04 (con Carlos) → 05. F10-SESS-01 → 02 → 03 es independiente.
 
-**Pospuestos con nombre:** «Recordar este dispositivo 30 días»; passkeys y llaves físicas (WebAuthn); 2FA para todos los roles; código por correo o por SMS (descartado: un correo o un chip robado da los dos factores); aviso por correo de un inicio de sesión desde un dispositivo nuevo.
-
-**≈45 h**
+**Pospuestos con nombre:** entrar solo con la passkey, sin contraseña; equipos por sucursal; aviso por correo de un inicio de sesión desde un equipo nuevo. **Descartados:** código por correo o por SMS (un correo o un chip robado da los dos factores).
 
 ### Módulo F10-SPLITPAY — lo que queda del pago con varios métodos
 
@@ -488,7 +434,7 @@ Ejemplos:
 
 > Carlos (2026-12-22): «estaba pensando, que posibilidad tenemos de que el sistema pueda trabajar offline, en caso que no haya internet en el mostrador o el servidor se caiga, no quiero todas las funcionalidades pero por lo menos que pudiera ver los precios de sus productos y ubicación, que me recomiendas? se puede hacer desde web o necesitamos construir una aplicación de escritorio para windows o mac?». Se le recomendó hacerlo en la app web, sin aplicación de escritorio, y respondió: «si, déjalo escrito como plan en IMPLEMENTACION.md».
 >
-> **Cuándo:** después de los videos y de la seguridad (F10-SEC2 y F10-MFA). La compresión de F10-SEC2-08 también abarata la primera descarga del catálogo.
+> **Cuándo:** después de los videos y de la seguridad (F10-SEC2 y F10-PASSKEY). La compresión de F10-SEC2-08 también abarata la primera descarga del catálogo.
 >
 > **Qué es:** una pantalla de solo consulta, «Consulta de precios», que busca en una copia del catálogo guardada en el equipo: nombre, SKU, código de barras, el precio de cada presentación y la ubicación. **Sin existencias, sin costo, sin cobrar ni cotizar.** Vender sin conexión sigue fuera (ver «Pospuestos con nombre»).
 >
@@ -591,7 +537,7 @@ Son **35 ideas**. Publicadas el 2026-12-14: **F11-VIDEO-01** y **F11-VIDEO-02** 
 | **F11-VIDEO-16** | Lotes y caducidades: vende primero lo que vence antes | Para farmacias y alimentos | 26 | Plus | 2–3 min | 3 |
 | **F11-VIDEO-17** | Varias sucursales: traspasos y existencias por tienda | Enviar, recibir y ver lo que va en camino | 15, 24 | Pro | 2–3 min | 3 |
 | **F11-VIDEO-18** | Lee tu panel en un minuto | Ventas de hoy, meta del mes, utilidad y productos a atender | 30, 31 | Todos (reportes, Basic) | 2 min | 2 |
-| **F11-VIDEO-19** | Protege tu cuenta | Una contraseña buena, salir en una computadora compartida y qué hacer si la olvidas. La verificación en dos pasos se agrega cuando exista (F10-MFA) | 2, 4 | Todos | 90 s | 2 |
+| **F11-VIDEO-19** | Protege tu cuenta | Una contraseña buena, salir en una computadora compartida y qué hacer si la olvidas. Incluye la passkey (F10-PASSKEY) | 2, 4 | Todos | 90 s | 2 |
 
 #### Historias de Diego: el problema sin sistema y el mismo día con SellPointy
 
@@ -716,6 +662,7 @@ Las 3 previsiones son baratas si se anticipan; caras si se omiten. La primera ya
 
 ### Entradas
 
+- **2026-12-22** — Passkeys para todos los usuarios, contraseña primero, y «Solo desde equipos autorizados» desde Pro. Reemplaza el 2FA con app del 2026-11-17. Carlos: «debe pedir contraseña y luego el passkey» — `topic_key: odd/passkeys-y-equipos/tasks` — afecta: F10-PASSKEY-01..05 (nuevas), F10-MFA-01..12 (reemplazadas)
 - **2026-12-22** — Consultar precios y ubicación sin conexión (F10-OFFLINE, plan): en la app web, sin aplicación de escritorio; una copia del catálogo en el equipo, sin existencias ni costo, que escribe la página y no el service worker. Va después de los videos y la seguridad. Carlos: «si, déjalo escrito como plan en IMPLEMENTACION.md» — `topic_key: sellpoint/f10-offline-plan` — afecta: F10-OFFLINE-01 a 05 (nuevas)
 - **2026-12-11** — Pago con varios métodos (F10-SPLITPAY, 1.10.0): una lista de pagos por venta en `sale_payments`, abierta con el enlace «Pagar con varios métodos» bajo los tres botones, que no cambian porque ya salen en los videos. Carlos: «Enlace debajo (Recomendado)». Las columnas viejas se borran en dos entregas (F10-SPLITPAY-5 y 6) — `topic_key: odd/f10-splitpay/tasks` — afecta: F10-SPLITPAY-5 y F10-SPLITPAY-6 (nuevas)
 - **2026-12-06** — Modelos con variantes (F10-VARIANT-00): desde **Plus**, **hasta dos ejes con nombre libre** («Talla» y «Color» como sugerencia) y **encendido como las mesas** (nace apagado; interruptor en Mi perfil; casilla del asistente para los tipos con `sellsVariants`). Carlos: «Plus», «hasta dos», «como las mesas» — `topic_key: sellpoint/f10-variant-decisiones` — afecta: F10-VARIANT-01, F10-VARIANT-08

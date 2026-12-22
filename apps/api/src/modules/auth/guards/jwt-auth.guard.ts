@@ -133,13 +133,15 @@ export class JwtAuthGuard implements CanActivate {
   }
 }
 
-function toAuthUser({ sub, tenantId, permissions, locale, viewAs, exp }: JwtPayload): AuthUser {
+function toAuthUser(payload: JwtPayload): AuthUser {
+  const { sub, tenantId, permissions, locale, viewAs, mfa, exp } = payload;
   return {
     userId: sub,
     tenantId,
     permissions,
     locale,
     ...(viewAs && { viewAs: { ...viewAs, expiresAt: new Date(exp * 1000).toISOString() } }),
+    ...(mfa && { mfa }),
   };
 }
 

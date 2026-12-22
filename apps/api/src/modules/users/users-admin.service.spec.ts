@@ -150,6 +150,7 @@ describe("UsersAdminService.create (F1-RBAC-03)", () => {
       defaultWarehouseId: null,
       // F10-MANFIX-22: cada rol del usuario dice si es de fábrica, y cuál.
       roles: [{ id: "role-1", name: "Encargado", systemKey: "manager" }],
+      passkeyCount: 0,
     });
   });
 
@@ -250,6 +251,7 @@ describe("UsersAdminService.resendInvitation — gap S1", () => {
       secondLastName: null,
       status,
       locale: "en",
+      _count: { passkeys: 0 },
       roles: [{ role: { id: "role-1", name: "Encargado", systemKey: "manager" } }],
     });
   }
@@ -359,6 +361,7 @@ describe("UsersAdminService.update (F1-RBAC-03)", () => {
       secondLastName: null,
       status: "active",
       locale: "en",
+      _count: { passkeys: 0 },
       roles: [{ role: { id: "role-2", name: "Consulta", systemKey: "viewer" } }],
     });
   }
@@ -480,6 +483,7 @@ describe("UsersAdminService.update — W1b hardening (verify #274 pasada 2): esc
       secondLastName: null,
       status: "active",
       locale: "en",
+      _count: { passkeys: 0 },
       roles: [{ role: { id: "role-1", name: "Encargado", systemKey: "manager" } }],
     });
     tx.role.findMany.mockResolvedValueOnce([
@@ -511,6 +515,7 @@ describe("UsersAdminService.suspend/reactivate (F1-RBAC-03)", () => {
       secondLastName: null,
       status: "active",
       locale: "es",
+      _count: { passkeys: 0 },
       roles: [],
     });
     tx.user.update.mockResolvedValue({
@@ -556,6 +561,7 @@ describe("UsersAdminService.suspend/reactivate (F1-RBAC-03)", () => {
       secondLastName: null,
       status: "active",
       locale: "es",
+      _count: { passkeys: 0 },
       roles: [],
     });
 
@@ -573,6 +579,7 @@ describe("UsersAdminService.suspend/reactivate (F1-RBAC-03)", () => {
       secondLastName: null,
       status: "suspended",
       locale: "es",
+      _count: { passkeys: 0 },
       roles: [],
     });
     tx.user.update.mockResolvedValue({
@@ -601,6 +608,7 @@ describe("UsersAdminService.suspend/reactivate (F1-RBAC-03)", () => {
       secondLastName: null,
       status: "suspended",
       locale: "es",
+      _count: { passkeys: 0 },
       roles: [],
     };
     tx.user.findFirst.mockResolvedValue(suspendido);
@@ -626,6 +634,7 @@ describe("UsersAdminService.suspend — W2 hardening (verify #274): protege al �
       secondLastName: null,
       status: "active",
       locale: "es",
+      _count: { passkeys: 0 },
       roles: [{ role: { id: "role-1", name: "Administrador", systemKey: "admin" } }],
     });
     // Post-mutación (simulada, actor DISTINTO al target): sin este admin
@@ -656,6 +665,7 @@ describe("UsersAdminService.suspend — W2 hardening (verify #274): protege al �
       secondLastName: null,
       status: "active",
       locale: "es",
+      _count: { passkeys: 0 },
       roles: [{ role: { id: "role-1", name: "Administrador", systemKey: "admin" } }],
     });
     tx.user.update.mockResolvedValue({
@@ -696,6 +706,7 @@ describe("UsersAdminService.list/findOne (F1-RBAC-03)", () => {
         secondLastName: null,
         status: "active",
         locale: "es",
+        _count: { passkeys: 2 },
         roles: [
           { role: { id: "role-1", name: "Encargado", systemKey: "manager" } },
           { role: { id: "role-9", name: "Recepción", systemKey: null } },
@@ -709,6 +720,7 @@ describe("UsersAdminService.list/findOne (F1-RBAC-03)", () => {
       expect.objectContaining({
         include: {
           roles: { select: { role: { select: { id: true, name: true, systemKey: true } } } },
+          _count: { select: { passkeys: true } },
         },
       }),
     );
@@ -719,6 +731,7 @@ describe("UsersAdminService.list/findOne (F1-RBAC-03)", () => {
           { id: "role-1", name: "Encargado", systemKey: "manager" },
           { id: "role-9", name: "Recepción", systemKey: null },
         ],
+        passkeyCount: 2,
       }),
     ]);
   });

@@ -7,6 +7,11 @@ import { TenantsModule } from "../tenants/tenants.module";
 import { AuthController } from "./auth.controller";
 import { AuthService } from "./auth.service";
 import { AuthEmailThrottlerGuard } from "./guards/auth-email-throttler.guard";
+import { AuthChallengeService } from "./passkeys/auth-challenge.service";
+import { PasskeysController } from "./passkeys/passkeys.controller";
+import { PasskeysService } from "./passkeys/passkeys.service";
+import { SecondStepService } from "./passkeys/second-step.service";
+import { WebauthnService } from "./passkeys/webauthn.service";
 import { AuthRepository } from "./repositories/auth.repository";
 import { OneTimeTokenService } from "./services/one-time-token.service";
 import { RefreshTokenService } from "./services/refresh-token.service";
@@ -19,7 +24,7 @@ import { TokenService } from "./services/token.service";
 // AppModule, sin duplicar el provider.
 @Module({
   imports: [TenantsModule, MailModule, AuditModule, BillingModule, LegalModule],
-  controllers: [AuthController],
+  controllers: [AuthController, PasskeysController],
   providers: [
     AuthService,
     AuthRepository,
@@ -27,11 +32,16 @@ import { TokenService } from "./services/token.service";
     RefreshTokenService,
     TokenService,
     AuthEmailThrottlerGuard,
+    WebauthnService,
+    AuthChallengeService,
+    SecondStepService,
+    PasskeysService,
   ],
   // AuthRepository + OneTimeTokenService se exportan para
   // `UserInvitationService` (gap S1, UsersModule): la invitación emite un
   // `PasswordResetToken` real y debe pasar por el MISMO repositorio y el
   // MISMO generador de tokens que forgot-password — nunca por SQL propio.
-  exports: [TokenService, AuthRepository, OneTimeTokenService],
+  // PasskeysService (F10-PASSKEY): el rescate desde Usuarios y el backoffice.
+  exports: [TokenService, AuthRepository, OneTimeTokenService, PasskeysService],
 })
 export class AuthModule {}

@@ -14,6 +14,7 @@ import { ExpiredDataRetentionJob } from "./expired-data-retention.job";
  *     viejo, que es el que mide su tope de 30 días.
  *   · email_verification_tokens y password_reset_tokens: vencidos hace más de
  *     siete días.
+ *   · auth_challenges: en cuanto vencen (duran cinco minutos).
  *   · site_events: más de 13 meses (deja comparar contra el mismo mes del año
  *     anterior).
  *
@@ -60,6 +61,20 @@ describe("ExpiredDataRetentionJob contra Postgres (F10-SEC2-21)", () => {
     return fila.id;
   }
 
+  async function reto(expiresAt: Date): Promise<string> {
+    const fila = await prisma.authChallenge.create({
+      data: {
+        tenantId,
+        userId,
+        purpose: "login",
+        tokenHash: `ac-${randomUUID()}`,
+        challenge: "reto",
+        expiresAt,
+      },
+    });
+    return fila.id;
+  }
+
   async function visita(createdAt: Date): Promise<string> {
     const fila = await prisma.siteEvent.create({
       data: { event: "cta_click", market: "mx", locale: "es", createdAt },
@@ -96,6 +111,7 @@ describe("ExpiredDataRetentionJob contra Postgres (F10-SEC2-21)", () => {
     await prisma.refreshToken.deleteMany({ where: { tenantId } });
     await prisma.emailVerificationToken.deleteMany({ where: { tenantId } });
     await prisma.passwordResetToken.deleteMany({ where: { tenantId } });
+    await prisma.authChallenge.deleteMany({ where: { tenantId } });
     await prisma.withTenantContext(tenantId, (tx) => tx.user.deleteMany({ where: { tenantId } }));
     await prisma.tenant.deleteMany({ where: { id: tenantId } });
     await prisma.onModuleDestroy();
@@ -111,6 +127,9 @@ describe("ExpiredDataRetentionJob contra Postgres (F10-SEC2-21)", () => {
     const verificacionReciente = await verificacion(haceDias(3));
     const restablecerViejo = await restablecer(haceDias(8));
     const restablecerReciente = await restablecer(haceDias(1));
+
+    const retoVencido = await reto(haceDias(1));
+    const retoVigente = await reto(enDias(1));
 
     const visitaVieja = await visita(haceDias(400));
     const visitaDelAnoPasado = await visita(haceDias(380));
@@ -140,6 +159,10 @@ describe("ExpiredDataRetentionJob contra Postgres (F10-SEC2-21)", () => {
     expect(
       await prisma.passwordResetToken.findUnique({ where: { id: restablecerReciente } }),
     ).not.toBeNull();
+
+    expect(resultado.authChallenges).toBeGreaterThanOrEqual(1);
+    expect(await prisma.authChallenge.findUnique({ where: { id: retoVencido } })).toBeNull();
+    expect(await prisma.authChallenge.findUnique({ where: { id: retoVigente } })).not.toBeNull();
 
     expect(await prisma.siteEvent.findUnique({ where: { id: visitaVieja } })).toBeNull();
     expect(await prisma.siteEvent.findUnique({ where: { id: visitaDelAnoPasado } })).not.toBeNull();

@@ -25,6 +25,11 @@ export const TRANSACTIONAL_MAIL_TEMPLATES = [
   "verify-email",
   "reset-password",
   "invite-user",
+  // F10-PASSKEY: lo que cambia cómo se entra a la cuenta se avisa a su dueño.
+  "passkey-added",
+  "passkey-removed",
+  "passkeys-reset",
+  "recovery-code-used",
   "payment-received",
   "trial-ending",
   "trial-ended",

@@ -5,7 +5,9 @@ import { UuidParam } from "../../common/http/uuid-param.decorator";
 import { ZodValidationPipe } from "../../common/pipes/zod-validation.pipe";
 import { CurrentUser } from "../auth/decorators/current-user.decorator";
 import { RequirePermissions } from "../auth/decorators/require-permissions.decorator";
+import { PasskeysService } from "../auth/passkeys/passkeys.service";
 import type { AuthUser } from "../auth/types/auth-user";
+import { AllowedInFreeTier } from "../billing/decorators/allowed-in-free-tier.decorator";
 import { CheckPlanLimit } from "../billing/decorators/check-plan-limit.decorator";
 import { type CreateUserDto, createUserSchema } from "./dto/create-user.dto";
 import {
@@ -29,6 +31,7 @@ export class UsersAdminController {
   constructor(
     private readonly usersAdminService: UsersAdminService,
     private readonly warehouseScopeService: WarehouseScopeService,
+    private readonly passkeys: PasskeysService,
   ) {}
 
   @CheckPlanLimit("users")
@@ -68,6 +71,29 @@ export class UsersAdminController {
     @Req() request: Request,
   ) {
     return this.warehouseScopeService.replace(user, id, dto.warehouseIds, metaFrom(request));
+  }
+
+  /** F10-PASSKEY: con qué entra esta persona, para decidir si hay que quitárselo. */
+  @Get(":id/passkeys")
+  @RequirePermissions("users:manage")
+  listPasskeys(@UuidParam("id") id: string, @CurrentUser() user: AuthUser) {
+    return this.passkeys.listOf(user, id);
+  }
+
+  /**
+   * F10-PASSKEY: perdió su celular y sus códigos. Se permite sin plan vigente:
+   * nadie debe quedarse fuera de su cuenta por eso.
+   */
+  @Post(":id/passkeys/reset")
+  @HttpCode(200)
+  @RequirePermissions("users:manage")
+  @AllowedInFreeTier()
+  resetPasskeys(
+    @UuidParam("id") id: string,
+    @CurrentUser() user: AuthUser,
+    @Req() request: Request,
+  ) {
+    return this.passkeys.resetOf(user, id, metaFrom(request));
   }
 
   @Get(":id")

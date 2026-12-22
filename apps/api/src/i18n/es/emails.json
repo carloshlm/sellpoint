@@ -95,5 +95,33 @@
     "body": "¡Listo, {name}! Recibimos tu mensaje y te escribimos a {email}. Mientras tanto, puedes empezar tu prueba gratis — son 14 días con todo.",
     "cta": "Empieza tu prueba gratis",
     "expiry": ""
+  },
+  "passkeyAdded": {
+    "subject": "Agregaste una passkey a tu cuenta de SellPointy",
+    "greeting": "Hola {firstName},",
+    "body": "Se agregó la passkey «{passkeyName}» a tu cuenta. Desde ahora, para entrar se pide tu contraseña y después una passkey.",
+    "cta": "Ver mis passkeys",
+    "expiry": "Si no fuiste tú, cambia tu contraseña y avísale a quien administra tu negocio en SellPointy."
+  },
+  "passkeyRemoved": {
+    "subject": "Se quitó una passkey de tu cuenta de SellPointy",
+    "greeting": "Hola {firstName},",
+    "body": "Se quitó la passkey «{passkeyName}» de tu cuenta y se cerraron tus otras sesiones.",
+    "cta": "Ver mis passkeys",
+    "expiry": "Si no fuiste tú, cambia tu contraseña y avísale a quien administra tu negocio en SellPointy."
+  },
+  "passkeysReset": {
+    "subject": "Se quitaron las passkeys de tu cuenta de SellPointy",
+    "greeting": "Hola {firstName},",
+    "body": "Quien administra tu negocio, o el soporte de SellPointy, quitó todas tus passkeys y tus códigos de respaldo. También se cerraron tus sesiones. Ya puedes entrar solo con tu contraseña y registrar una passkey nueva en «Mi perfil».",
+    "cta": "Entrar a SellPointy",
+    "expiry": "Si no lo pediste, cambia tu contraseña y avísale a quien administra tu negocio."
+  },
+  "recoveryCodeUsed": {
+    "subject": "Entraron a tu cuenta de SellPointy con un código de respaldo",
+    "greeting": "Hola {firstName},",
+    "body": "Alguien entró a tu cuenta con tu contraseña y uno de tus códigos de respaldo. Ese código ya no sirve. En «Mi perfil» puedes ver cuántos te quedan y pedir otros.",
+    "cta": "Ver mis passkeys",
+    "expiry": "Si no fuiste tú, cambia tu contraseña ahora mismo."
   }
 }

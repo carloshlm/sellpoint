@@ -137,7 +137,7 @@ describe("AuthController.login/refresh/logout — cookie builder (AD-5)", () => 
       expect.objectContaining({ httpOnly: true, path: "/auth" }),
     );
     expect(body).not.toHaveProperty("refreshToken");
-    expect(body.accessToken).toBe("access-1");
+    expect(body).toMatchObject({ accessToken: "access-1" });
   });
 
   it("refresh exitoso: setea cookie nueva con el token rotado", async () => {

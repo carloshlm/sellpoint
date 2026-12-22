@@ -16,6 +16,8 @@ import {
   deleteTenantSchema,
   type InternalAccountInput,
   internalAccountSchema,
+  type PasskeyRescueInput,
+  passkeyRescueSchema,
   type SuspendTenantInput,
   suspendTenantSchema,
   type ViewAsInput,
@@ -86,6 +88,7 @@ import { TaxExportService } from "../reports/tax-export.service";
 import { TaxReportService } from "../reports/tax-report.service";
 import { UsersAdminService } from "../users/users-admin.service";
 import { AdminTenantsService } from "./admin-tenants.service";
+import { PasskeyRescueService } from "./passkey-rescue.service";
 import { platformAdminActor, SCOPE_ALL } from "./platform-actor";
 import { ViewAsService } from "./view-as.service";
 
@@ -133,6 +136,7 @@ export class AdminTenantsController {
     private readonly itemsReport: ItemsReportService,
     private readonly itemsExport: ItemsReportExportService,
     private readonly viewAsService: ViewAsService,
+    private readonly passkeyRescue: PasskeyRescueService,
     private readonly i18n: I18nService,
   ) {}
 
@@ -257,6 +261,20 @@ export class AdminTenantsController {
     @Req() request: Request,
   ) {
     return this.viewAsService.start(admin, tenantId, userId, body, metaFrom(request));
+  }
+
+  /** F10-PASSKEY: quitarle las passkeys a quien se quedó sin ellas y sin códigos. */
+  @Post(":tenantId/users/:userId/passkeys/reset")
+  @HttpCode(200)
+  resetPasskeys(
+    @UuidParam("tenantId") tenantId: string,
+    @UuidParam("userId") userId: string,
+    @Body(new ZodValidationPipe(passkeyRescueSchema, "admin.invalid_body"))
+    body: PasskeyRescueInput,
+    @CurrentUser() admin: AuthUser,
+    @Req() request: Request,
+  ) {
+    return this.passkeyRescue.reset(admin, tenantId, userId, body, metaFrom(request));
   }
 
   // ── Dashboard (F9-ADMIN-04) ─────────────────────────────────────────────

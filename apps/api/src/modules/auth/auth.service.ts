@@ -10,9 +10,10 @@ import {
   UnauthorizedException,
 } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
+import type { AuthenticationResponseJSON } from "@simplewebauthn/server";
 import type { Redis } from "ioredis";
 import type { Env } from "../../config/env.schema";
-import { Prisma } from "../../generated/prisma/client";
+import { type AuthChallenge, Prisma, type User } from "../../generated/prisma/client";
 import { CLOCK, type ClockPort } from "../../infrastructure/clock/clock.port";
 import { HASHER, type HashPort } from "../../infrastructure/crypto/hash.port";
 import { PrismaService } from "../../infrastructure/prisma/prisma.service";
@@ -32,8 +33,14 @@ import {
   normalizeThrottleEmail,
 } from "./auth-throttle.keys";
 import { passwordSchema } from "./dto/register-tenant.dto";
+import {
+  type SecondStepRequired,
+  SecondStepService,
+  type VerifiedSecondStep,
+} from "./passkeys/second-step.service";
 import { AuthRepository } from "./repositories/auth.repository";
 import { OneTimeTokenService } from "./services/one-time-token.service";
+import { resolveOwnFamilyId } from "./services/own-family";
 import { RefreshTokenService } from "./services/refresh-token.service";
 import { groupSessionsByFamily, type SessionSummary } from "./services/session-list";
 import { TokenService } from "./services/token.service";
@@ -101,6 +108,7 @@ export class AuthService implements OnModuleInit {
     @Inject(REDIS_CLIENT) private readonly redis: Redis,
     private readonly entitlements: EntitlementsService,
     private readonly terms: TermsService,
+    private readonly secondStep: SecondStepService,
   ) {
     this.appUrl = configService.get("APP_URL", { infer: true });
     this.accessTtlSeconds = configService.get("JWT_ACCESS_TTL_MIN", { infer: true }) * 60;
@@ -253,8 +261,13 @@ export class AuthService implements OnModuleInit {
    * password incorrecto, usuario invitado sin password. `argon2.verify`
    * corre SIEMPRE, incluso cuando ya sabemos que va a fallar, para que el
    * tiempo de CPU no delate cuál de los casos fue.
+   *
+   * F10-PASSKEY: con una passkey registrada, acertar la contraseña no abre la
+   * sesión: devuelve el reto que se completa en `loginWithPasskey` o
+   * `loginWithRecoveryCode`. Que la cuenta tiene passkey solo lo sabe quien ya
+   * acertó la contraseña.
    */
-  async login(input: LoginInput, meta: RequestMeta): Promise<LoginResult> {
+  async login(input: LoginInput, meta: RequestMeta): Promise<LoginResult | SecondStepRequired> {
     const tenantId = await this.authRepository.resolveTenantByEmail(input.email);
 
     if (!tenantId) {
@@ -294,27 +307,7 @@ export class AuthService implements OnModuleInit {
       throw new UnauthorizedException({ message: "auth.invalid_credentials" });
     }
 
-    if (user.status === "suspended") {
-      throw new ForbiddenException({ message: "auth.account_suspended" });
-    }
-
-    // F7-LIFECYCLE-04: un negocio DESACTIVADO no entra, con password buena o
-    // mala. Va después de verificar el hash (mismo camino que la cuenta
-    // suspendida): un 403 aquí no revela nada a quien no tenga la password.
-    // `tenants` no lleva RLS: se lee fuera de la transacción.
-    const negocio = await this.prisma.tenant.findUnique({
-      where: { id: tenantId },
-      select: { suspendedAt: true },
-    });
-    if (negocio?.suspendedAt) {
-      throw new ForbiddenException({ message: "auth.tenant_suspended" });
-    }
-
-    if (user.emailVerifiedAt === null) {
-      throw new ForbiddenException({ message: "auth.email_not_verified" });
-    }
-
-    const familyId = randomUUID();
+    await this.assertCanSignIn(user);
 
     // W2 del verify de f1-auth, cobrado en producción (2026-08-14): el
     // throttle contaba TODOS los intentos, también los EXITOSOS. Un usuario
@@ -325,7 +318,124 @@ export class AuthService implements OnModuleInit {
     // de los demás (F10-SEC2-11): ver `clearAuthThrottle`.
     await this.clearAuthThrottle(meta.ip, input.email);
 
+    return (await this.secondStep.start(tenantId, user.id)) ?? this.openSession(user, meta);
+  }
+
+  /** F10-PASSKEY: el segundo paso, con la passkey de quien acertó la contraseña. */
+  loginWithPasskey(
+    challengeToken: string,
+    response: AuthenticationResponseJSON,
+    meta: RequestMeta,
+  ): Promise<LoginResult> {
+    return this.finishSecondStep(
+      challengeToken,
+      (challenge) => this.secondStep.verifyPasskey(challenge, response),
+      meta,
+    );
+  }
+
+  /** F10-PASSKEY: el segundo paso para quien no tiene a la mano su passkey. */
+  loginWithRecoveryCode(
+    challengeToken: string,
+    code: string,
+    meta: RequestMeta,
+  ): Promise<LoginResult> {
+    return this.finishSecondStep(
+      challengeToken,
+      (challenge) => this.secondStep.verifyRecoveryCode(challenge, code),
+      meta,
+    );
+  }
+
+  private async finishSecondStep(
+    challengeToken: string,
+    verify: (challenge: AuthChallenge) => Promise<VerifiedSecondStep>,
+    meta: RequestMeta,
+  ): Promise<LoginResult> {
+    const challenge = await this.secondStep.claimAttempt(challengeToken);
+    const { tenantId, userId } = challenge;
+
+    let verified: VerifiedSecondStep;
+    try {
+      verified = await verify(challenge);
+    } catch (error) {
+      if (error instanceof UnauthorizedException) {
+        await this.prisma.withTenantContext(tenantId, (tx) =>
+          this.auditService.record(tx, {
+            tenantId,
+            userId,
+            action: "auth.login.second_step_failed",
+            resourceType: "user",
+            resourceId: userId,
+            ip: meta.ip,
+            userAgent: meta.userAgent,
+          }),
+        );
+      }
+      throw error;
+    }
+
+    // Todo se revisa otra vez: entre los dos pasos caben cinco minutos, y en
+    // ellos pudieron suspender a la persona o desactivar el negocio.
+    const user = await this.prisma.withTenantContext(tenantId, (tx) =>
+      this.authRepository.findUserById(tx, userId),
+    );
+    if (!user) {
+      throw new UnauthorizedException({ message: "auth.invalid_credentials" });
+    }
+    await this.assertCanSignIn(user);
+
+    const result = await this.openSession(user, meta, verified);
+    // Como en el primer paso, acertar no gasta. Solo la IP: el segundo paso no
+    // lleva correo, así que en el contador del correo no hay nada que devolver.
+    await this.refundThrottle(authIpThrottleKey(meta.ip));
+    if (verified.kind === "recovery_code") {
+      this.notifyRecoveryCodeUsed(user);
+    }
+    return result;
+  }
+
+  /**
+   * Quién puede entrar, ya con la contraseña comprobada: por eso un 403 aquí no
+   * le revela nada a quien no la tenga.
+   */
+  private async assertCanSignIn(
+    user: Pick<User, "tenantId" | "status" | "emailVerifiedAt">,
+  ): Promise<void> {
+    if (user.status === "suspended") {
+      throw new ForbiddenException({ message: "auth.account_suspended" });
+    }
+
+    // F7-LIFECYCLE-04: un negocio DESACTIVADO no entra. `tenants` no lleva
+    // RLS: se lee fuera de la transacción.
+    const negocio = await this.prisma.tenant.findUnique({
+      where: { id: user.tenantId },
+      select: { suspendedAt: true },
+    });
+    if (negocio?.suspendedAt) {
+      throw new ForbiddenException({ message: "auth.tenant_suspended" });
+    }
+
+    if (user.emailVerifiedAt === null) {
+      throw new ForbiddenException({ message: "auth.email_not_verified" });
+    }
+  }
+
+  /**
+   * Abre la sesión: la familia de refresh, el access token y lo que la
+   * aplicación necesita para arrancar. El único lugar que lo hace, con o sin
+   * segundo paso. Si lo hubo, se canjea en ESTA transacción: un reto o un
+   * código usado dos veces a la vez abre una sola sesión.
+   */
+  private openSession(
+    user: User,
+    meta: RequestMeta,
+    verified?: VerifiedSecondStep,
+  ): Promise<LoginResult> {
+    const { tenantId } = user;
+
     return this.prisma.withTenantContext(tenantId, async (tx) => {
+      await verified?.settle(tx);
       const permissions = await this.authRepository.resolvePermissionCodes(tx, user.id);
       const tenantRow = await tx.tenant.findUniqueOrThrow({
         where: { id: tenantId },
@@ -338,8 +448,9 @@ export class AuthService implements OnModuleInit {
         tenantId,
         userId: user.id,
         tokenHash,
-        familyId,
+        familyId: randomUUID(),
         expiresAt: refreshExpiresAt,
+        ...(verified && { mfaAt: this.clock.now() }),
       });
 
       await this.auditService.record(tx, {
@@ -348,6 +459,7 @@ export class AuthService implements OnModuleInit {
         action: "auth.login.success",
         resourceType: "user",
         resourceId: user.id,
+        ...(verified && { after: { secondStep: verified.kind } }),
         ip: meta.ip,
         userAgent: meta.userAgent,
       });
@@ -358,6 +470,7 @@ export class AuthService implements OnModuleInit {
         tenantId,
         permissions,
         locale,
+        ...(verified && { mfa: true }),
       });
 
       return {
@@ -509,6 +622,8 @@ export class AuthService implements OnModuleInit {
           tokenHash: newTokenHash,
           familyId: row.familyId,
           expiresAt: refreshExpiresAt,
+          // F10-PASSKEY: renovar no pide la passkey otra vez, ni la olvida.
+          mfaAt: row.mfaAt,
         });
 
         const locale = user.locale as "es" | "en";
@@ -517,6 +632,7 @@ export class AuthService implements OnModuleInit {
           tenantId: row.tenantId,
           permissions,
           locale,
+          ...(row.mfaAt && { mfa: true }),
         });
 
         return {
@@ -679,6 +795,8 @@ export class AuthService implements OnModuleInit {
         promoteToActive,
       );
       await this.authRepository.markPasswordResetTokenUsed(tx, row.id, now);
+      // F10-PASSKEY: un segundo paso a medias nació de la contraseña anterior.
+      await this.secondStep.cancelPending(tx, row.userId);
       // AUTH-REQ-09: TODAS las familias del usuario, no solo una (logout
       // solo revoca la familia de la sesión actual).
       await this.authRepository.revokeAllRefreshTokensForUser(tx, row.userId, now);
@@ -767,10 +885,16 @@ export class AuthService implements OnModuleInit {
     // Paso 3: AD-1, argon2 SIEMPRE fuera de cualquier $transaction.
     const passwordHash = await this.hasher.hash(input.newPassword);
 
-    const currentFamilyId = await this.resolveOwnFamilyId(rawRefreshToken, user.userId);
+    const currentFamilyId = await resolveOwnFamilyId(
+      this.authRepository,
+      this.oneTimeTokenService,
+      rawRefreshToken,
+      user.userId,
+    );
 
     const permissions = await this.prisma.withTenantContext(user.tenantId, async (tx) => {
       await this.authRepository.updateUserPassword(tx, user.userId, passwordHash, null, false);
+      await this.secondStep.cancelPending(tx, user.userId);
       await this.authRepository.revokeOtherRefreshTokenFamiliesForUser(
         tx,
         user.userId,
@@ -811,6 +935,7 @@ export class AuthService implements OnModuleInit {
       tenantId: user.tenantId,
       permissions,
       locale: row.locale as "es" | "en",
+      ...(user.mfa && { mfa: true }),
     });
 
     return { accessToken, expiresIn: this.accessTtlSeconds };
@@ -830,7 +955,12 @@ export class AuthService implements OnModuleInit {
       user.userId,
       this.clock.now(),
     );
-    const currentFamilyId = await this.resolveOwnFamilyId(rawRefreshToken, user.userId);
+    const currentFamilyId = await resolveOwnFamilyId(
+      this.authRepository,
+      this.oneTimeTokenService,
+      rawRefreshToken,
+      user.userId,
+    );
 
     return groupSessionsByFamily(rows, currentFamilyId);
   }
@@ -883,25 +1013,24 @@ export class AuthService implements OnModuleInit {
   }
 
   /**
-   * La familia de la cookie `sp_refresh` de ESTE request, o `null` si no hay
-   * cookie, el token no existe, o la fila pertenece a OTRO usuario. Ese
-   * último chequeo no es paranoia decorativa: sin él, presentar la cookie de
-   * un tercero decidiría qué familia se preserva / se marca como "esta
-   * sesión".
+   * F10-PASSKEY: usar un código de respaldo es raro. Si no fue su dueño, este
+   * correo es como se entera. Fire-and-forget, como los demás (AD-9).
    */
-  private async resolveOwnFamilyId(
-    rawRefreshToken: string | undefined,
-    userId: string,
-  ): Promise<string | null> {
-    if (!rawRefreshToken) {
-      return null;
-    }
-
-    const row = await this.authRepository.findRefreshTokenByHash(
-      this.oneTimeTokenService.hash(rawRefreshToken),
-    );
-
-    return row && row.userId === userId ? row.familyId : null;
+  private notifyRecoveryCodeUsed(user: User): void {
+    this.mailer
+      .send({
+        to: user.email,
+        template: "recovery-code-used",
+        vars: { firstName: user.firstName, link: `${this.appUrl}/profile` },
+        locale: user.locale === "en" ? "en" : "es",
+      })
+      .catch((error: unknown) => {
+        this.logger.error(
+          `Fallo al avisar del uso de un código de respaldo: ${
+            error instanceof Error ? error.message : String(error)
+          }`,
+        );
+      });
   }
 
   /**
@@ -926,18 +1055,29 @@ export class AuthService implements OnModuleInit {
       if (normalizedEmail) {
         await this.redis.del(authEmailIpThrottleKey(ip, normalizedEmail));
       }
-      await refundAttempt(
-        this.redis,
-        authIpThrottleKey(ip),
-        ...(normalizedEmail ? [authEmailThrottleKey(normalizedEmail)] : []),
-      );
     } catch (error) {
-      this.logger.warn(
-        `Redis inalcanzable al liberar el throttle tras un login exitoso: ${
-          error instanceof Error ? error.message : String(error)
-        }`,
-      );
+      this.warnThrottleUnavailable(error);
     }
+    await this.refundThrottle(
+      authIpThrottleKey(ip),
+      ...(normalizedEmail ? [authEmailThrottleKey(normalizedEmail)] : []),
+    );
+  }
+
+  private async refundThrottle(...keys: string[]): Promise<void> {
+    try {
+      await refundAttempt(this.redis, ...keys);
+    } catch (error) {
+      this.warnThrottleUnavailable(error);
+    }
+  }
+
+  private warnThrottleUnavailable(error: unknown): void {
+    this.logger.warn(
+      `Redis inalcanzable al liberar el throttle tras un login exitoso: ${
+        error instanceof Error ? error.message : String(error)
+      }`,
+    );
   }
 
   /**

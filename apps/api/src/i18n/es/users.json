@@ -9,5 +9,9 @@
   "cannot_assign_unheld_role_permission": "No puedes asignar un rol que otorga permisos que tú mismo no tienes",
   "warehouse_scope_invalid": "Una o más sucursales elegidas no existen en este comercio",
   "default_warehouse_invalid": "Esa sucursal no existe, no es tuya o está desactivada.",
-  "default_warehouse_out_of_scope": "La sucursal asignada tiene que estar dentro del alcance del usuario. Cambia primero su sucursal asignada."
+  "default_warehouse_out_of_scope": "La sucursal asignada tiene que estar dentro del alcance del usuario. Cambia primero su sucursal asignada.",
+  "cannot_reset_own_passkeys": "Tus passkeys se quitan desde «Mi perfil»",
+  "cannot_reset_platform_passkeys": "Las passkeys de esta cuenta no se pueden quitar desde aquí",
+  "cannot_reset_higher_passkeys": "No puedes quitar las passkeys de alguien que tiene más permisos que tú",
+  "no_passkeys": "Esta persona no tiene passkeys"
 }

@@ -22,6 +22,7 @@ export * from "./medical-measures";
 export * from "./modules";
 export * from "./money";
 export * from "./names";
+export * from "./passkeys";
 export * from "./phone";
 export * from "./plan-modules";
 export * from "./plan-showcase";

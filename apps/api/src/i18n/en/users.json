@@ -9,5 +9,9 @@
   "cannot_assign_unheld_role_permission": "You cannot assign a role that grants permissions you do not have yourself",
   "warehouse_scope_invalid": "One or more selected stores do not exist in this business",
   "default_warehouse_invalid": "That store doesn't exist, isn't yours, or is deactivated.",
-  "default_warehouse_out_of_scope": "The assigned store must be within the user's scope. Change their assigned store first."
+  "default_warehouse_out_of_scope": "The assigned store must be within the user's scope. Change their assigned store first.",
+  "cannot_reset_own_passkeys": "Remove your own passkeys from \"My profile\"",
+  "cannot_reset_platform_passkeys": "This account's passkeys can't be removed from here",
+  "cannot_reset_higher_passkeys": "You can't remove the passkeys of someone who has more permissions than you",
+  "no_passkeys": "This person has no passkeys"
 }

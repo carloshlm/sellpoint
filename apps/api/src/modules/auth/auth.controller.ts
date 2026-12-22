@@ -17,7 +17,7 @@ import type { Env } from "../../config/env.schema";
 import { getLocale, type RequestWithLocale } from "../../i18n/request-locale";
 import { AllowedInFreeTier } from "../billing/decorators/allowed-in-free-tier.decorator";
 import { type TermsAcceptance, TermsService } from "../legal/terms.service";
-import { AuthService } from "./auth.service";
+import { AuthService, type LoginResult } from "./auth.service";
 import {
   buildClearedRefreshCookieOptions,
   buildRefreshCookieOptions,
@@ -37,6 +37,12 @@ import {
 import { type ResetPasswordDto, resetPasswordSchema } from "./dto/reset-password.dto";
 import { type VerifyEmailDto, verifyEmailSchema } from "./dto/verify-email.dto";
 import { AuthEmailThrottlerGuard } from "./guards/auth-email-throttler.guard";
+import {
+  type PasskeyLoginDto,
+  passkeyLoginSchema,
+  type RecoveryCodeLoginDto,
+  recoveryCodeLoginSchema,
+} from "./passkeys/passkey.schemas";
 import type { AuthUser } from "./types/auth-user";
 
 const MS_PER_DAY = 24 * 60 * 60 * 1000;
@@ -114,17 +120,52 @@ export class AuthController {
       userAgent: request.headers["user-agent"],
     });
 
+    // F10-PASSKEY: falta el segundo paso. Sin cookie y sin token: todavía no
+    // hay sesión.
+    if ("passkeyRequired" in result) {
+      return result;
+    }
+    return this.startSession(response, result);
+  }
+
+  @Public()
+  @Post("login/passkey")
+  @HttpCode(HttpStatus.OK)
+  async loginWithPasskey(
+    @Body(new ZodValidationPipe(passkeyLoginSchema, "auth.passkey_invalid")) dto: PasskeyLoginDto,
+    @Req() request: Request,
+    @Res({ passthrough: true }) response: Response,
+  ) {
+    const result = await this.authService.loginWithPasskey(dto.challengeToken, dto.response, {
+      ip: request.ip,
+      userAgent: request.headers["user-agent"],
+    });
+    return this.startSession(response, result);
+  }
+
+  @Public()
+  @Post("login/recovery-code")
+  @HttpCode(HttpStatus.OK)
+  async loginWithRecoveryCode(
+    @Body(new ZodValidationPipe(recoveryCodeLoginSchema, "auth.recovery_code_invalid"))
+    dto: RecoveryCodeLoginDto,
+    @Req() request: Request,
+    @Res({ passthrough: true }) response: Response,
+  ) {
+    const result = await this.authService.loginWithRecoveryCode(dto.challengeToken, dto.code, {
+      ip: request.ip,
+      userAgent: request.headers["user-agent"],
+    });
+    return this.startSession(response, result);
+  }
+
+  private startSession(response: Response, result: LoginResult) {
     response.cookie(
       REFRESH_COOKIE_NAME,
       result.refreshToken,
       buildRefreshCookieOptions(this.cookieEnv, this.refreshTtlMs),
     );
-
-    return {
-      accessToken: result.accessToken,
-      expiresIn: result.expiresIn,
-      user: result.user,
-    };
+    return { accessToken: result.accessToken, expiresIn: result.expiresIn, user: result.user };
   }
 
   // AUTH-REQ-05/06: cualquier fallo (token ausente/inválido/reusado/expirado)

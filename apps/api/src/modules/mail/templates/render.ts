@@ -20,6 +20,10 @@ const TEMPLATE_KEYS: Record<MailTemplate, string> = {
   // explicarle que lo dieron de alta y que el link define su PRIMERA
   // contraseña.
   "invite-user": "emails.inviteUser",
+  "passkey-added": "emails.passkeyAdded",
+  "passkey-removed": "emails.passkeyRemoved",
+  "passkeys-reset": "emails.passkeysReset",
+  "recovery-code-used": "emails.recoveryCodeUsed",
   // F7-CORE-04: el recibo del pago manual registrado por el backoffice.
   "payment-received": "emails.paymentReceived",
   // F7-MAIL-01: los avisos del ciclo de cobro (los dispara el cron diario).

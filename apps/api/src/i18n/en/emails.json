@@ -95,5 +95,33 @@
     "body": "All set, {name}! We got your message and will write to {email}. Meanwhile, you can start your free trial — 14 days with everything.",
     "cta": "Start your free trial",
     "expiry": ""
+  },
+  "passkeyAdded": {
+    "subject": "A passkey was added to your SellPointy account",
+    "greeting": "Hi {firstName},",
+    "body": "The passkey \"{passkeyName}\" was added to your account. From now on, signing in asks for your password and then a passkey.",
+    "cta": "View my passkeys",
+    "expiry": "If this wasn't you, change your password and tell the person who manages your business in SellPointy."
+  },
+  "passkeyRemoved": {
+    "subject": "A passkey was removed from your SellPointy account",
+    "greeting": "Hi {firstName},",
+    "body": "The passkey \"{passkeyName}\" was removed from your account and your other sessions were signed out.",
+    "cta": "View my passkeys",
+    "expiry": "If this wasn't you, change your password and tell the person who manages your business in SellPointy."
+  },
+  "passkeysReset": {
+    "subject": "The passkeys on your SellPointy account were removed",
+    "greeting": "Hi {firstName},",
+    "body": "The person who manages your business, or SellPointy support, removed all your passkeys and backup codes. Your sessions were also signed out. You can now sign in with just your password and register a new passkey in \"My profile\".",
+    "cta": "Sign in to SellPointy",
+    "expiry": "If you didn't ask for this, change your password and tell the person who manages your business."
+  },
+  "recoveryCodeUsed": {
+    "subject": "Someone signed in to your SellPointy account with a backup code",
+    "greeting": "Hi {firstName},",
+    "body": "Someone signed in to your account with your password and one of your backup codes. That code no longer works. In \"My profile\" you can see how many you have left and get new ones.",
+    "cta": "View my passkeys",
+    "expiry": "If this wasn't you, change your password right away."
   }
 }
