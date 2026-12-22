@@ -1,3 +1,4 @@
+import type { PublicKeyCredentialRequestOptionsJSON } from "@simplewebauthn/browser";
 import { api } from "@/lib/api";
 import { forgetViewAs } from "@/lib/auth/view-as";
 import type { AuthUser } from "@/stores/auth.store";
@@ -13,6 +14,13 @@ export interface LoginResponse {
   accessToken: string;
   expiresIn: number;
   user: AuthUser;
+}
+
+/** F10-PASSKEY: la contraseña está bien y falta la passkey; todavía no hay sesión. */
+export interface PasskeyRequired {
+  passkeyRequired: true;
+  challengeToken: string;
+  options: PublicKeyCredentialRequestOptionsJSON;
 }
 
 export interface RegisterTenantInput {
@@ -51,11 +59,14 @@ export async function acceptTerms(): Promise<TermsAcceptanceResponse> {
   return data;
 }
 
-export async function login(input: LoginInput): Promise<LoginResponse> {
-  const { data } = await api.post<LoginResponse>("/auth/login", input);
-  // Entrar con contraseña en una pestaña de «Ver como» ya terminada la vuelve
-  // normal: si no, la siguiente recarga diría que la vista terminó.
-  forgetViewAs();
+export async function login(input: LoginInput): Promise<LoginResponse | PasskeyRequired> {
+  const { data } = await api.post<LoginResponse | PasskeyRequired>("/auth/login", input);
+  // Entrar en una pestaña de «Ver como» ya terminada la vuelve normal: si no, la
+  // siguiente recarga diría que la vista terminó. Si falta la passkey todavía no
+  // se entró: lo hace el segundo paso (`lib/auth/passkeys.ts`).
+  if (!("passkeyRequired" in data)) {
+    forgetViewAs();
+  }
   return data;
 }
 

@@ -18,6 +18,7 @@
       "active": "Active",
       "suspended": "Suspended"
     },
+    "withPasskey": "With passkey",
     "empty": "No users match your search.",
     "loading": "Loading users…",
     "error": "We couldn't load the users. Try again.",
@@ -39,7 +40,16 @@
     "suspendSuccess": "{{name}} was suspended.",
     "reactivateSuccess": "{{name}} is active again.",
     "resendInvitationSuccess": "Invitation resent to {{name}}.",
-    "resetPasswordSuccess": "If the email exists, they'll receive instructions to reset the password."
+    "resetPasswordSuccess": "If the email exists, they'll receive instructions to reset the password.",
+    "passkeys": "Passkeys",
+    "passkeysResetSuccess": "We removed {{name}}'s passkeys. They can now sign in with just their password."
+  },
+  "passkeys": {
+    "title": "{{name}}'s passkeys",
+    "body": "Remove them if this person lost their device or can't sign in. All of them are removed along with their backup codes, their sessions are closed, and they sign in with just their password until they register another one.",
+    "loading": "Loading their passkeys…",
+    "error": "We couldn't load their passkeys.",
+    "confirm": "Remove passkeys"
   },
   "form": {
     "newUser": "New user",

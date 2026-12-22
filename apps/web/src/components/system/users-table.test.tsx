@@ -22,6 +22,7 @@ function makeUser(overrides: Partial<UserDetail>): UserDetail {
     status: overrides.status ?? "active",
     locale: overrides.locale ?? "es",
     defaultWarehouseId: null,
+    passkeyCount: overrides.passkeyCount ?? 0,
     roles: overrides.roles ?? [{ id: "r1", name: "Cajero", systemKey: null }],
   };
 }
@@ -36,6 +37,7 @@ function renderTable(
     onReactivate: (user: UserDetail) => void;
     onResendInvitation: (user: UserDetail) => void;
     onResetPassword: (user: UserDetail) => void;
+    onPasskeys: (user: UserDetail) => void;
   }> = {},
 ) {
   return render(
@@ -49,12 +51,24 @@ function renderTable(
         onReactivate={overrides.onReactivate ?? vi.fn()}
         onResendInvitation={overrides.onResendInvitation ?? vi.fn()}
         onResetPassword={overrides.onResetPassword ?? vi.fn()}
+        onPasskeys={overrides.onPasskeys ?? vi.fn()}
       />
     </I18nextProvider>,
   );
 }
 
 describe("UsersTable", () => {
+  it("F10-PASSKEY: dice quién entra con passkey", () => {
+    renderTable([
+      makeUser({ id: "1", firstName: "Ana", passkeyCount: 2 }),
+      makeUser({ id: "2", firstName: "Beto" }),
+    ]);
+
+    const [, ana, beto] = screen.getAllByRole("row");
+    expect(ana).toHaveTextContent("Con passkey");
+    expect(beto).not.toHaveTextContent("Con passkey");
+  });
+
   it("busca por nombre o email y filtra sin pedir datos nuevos", async () => {
     const user = userEvent.setup();
     renderTable([

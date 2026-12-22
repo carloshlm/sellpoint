@@ -65,6 +65,7 @@ const USER: UserDetail = {
   status: "invited",
   locale: "es",
   defaultWarehouseId: null,
+  passkeyCount: 0,
   roles: [],
 };
 

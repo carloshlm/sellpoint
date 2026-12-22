@@ -19,6 +19,7 @@ interface UserRowActionsProps {
   onReactivate: (user: UserDetail) => void;
   onResendInvitation: (user: UserDetail) => void;
   onResetPassword: (user: UserDetail) => void;
+  onPasskeys: (user: UserDetail) => void;
 }
 
 /**
@@ -36,6 +37,7 @@ function UserRowActions({
   onReactivate,
   onResendInvitation,
   onResetPassword,
+  onPasskeys,
 }: UserRowActionsProps) {
   const { t } = useTranslation();
 
@@ -43,6 +45,8 @@ function UserRowActions({
   const canReactivate = user.status === "suspended";
   const canResendInvitation = user.status === "invited";
   const canResetPassword = user.status === "active";
+  // Las propias se quitan en «Mi perfil», con la contraseña.
+  const canSeePasskeys = user.passkeyCount > 0 && user.id !== actorId;
 
   function handleSuspend() {
     const confirmed = window.confirm(t("users.actions.confirmSuspend", { name: fullName(user) }));
@@ -81,6 +85,11 @@ function UserRowActions({
         {canResetPassword && (
           <DropdownMenuItem onSelect={() => onResetPassword(user)}>
             {t("users.actions.resetPassword")}
+          </DropdownMenuItem>
+        )}
+        {canSeePasskeys && (
+          <DropdownMenuItem onSelect={() => onPasskeys(user)}>
+            {t("users.actions.passkeys")}
           </DropdownMenuItem>
         )}
       </DropdownMenuContent>

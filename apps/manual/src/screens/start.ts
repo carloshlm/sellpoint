@@ -129,6 +129,47 @@ export const START: Screen[] = [
     target: (page) => [card(page, "Cambiar contraseña")],
   },
   {
+    id: "passkeys-card",
+    chapter: "01-start/02-sign-in.md",
+    as: "owner",
+    path: "/profile",
+    target: (page) => [card(page, "Passkeys")],
+  },
+  {
+    // Nadie en la demo tiene passkey (las demás capturas no podrían entrar), así
+    // que aquí se le responde al web lo que contestaría el API: falta la passkey.
+    id: "passkey-second-step",
+    chapter: "01-start/02-sign-in.md",
+    as: "visitor",
+    path: "/login",
+    prepare: async (page) => {
+      // El equipo se queda esperando la huella, como mientras la persona la pone.
+      await page.evaluate(() => {
+        navigator.credentials.get = () => new Promise(() => {});
+      });
+      await page.route("**/auth/login", (route) =>
+        route.request().method() === "POST"
+          ? route.fulfill({
+              json: {
+                passkeyRequired: true,
+                challengeToken: "manual",
+                options: { challenge: "bWFudWFs", allowCredentials: [] },
+              },
+              headers: {
+                "access-control-allow-origin": new URL(page.url()).origin,
+                "access-control-allow-credentials": "true",
+              },
+            })
+          : route.fallback(),
+      );
+      await page.getByLabel("Email").fill(DEMO.email);
+      await page.getByLabel("Contraseña", { exact: true }).fill(DEMO.password);
+      await page.getByRole("button", { name: "Entrar" }).click();
+      await page.getByText("Confirma que eres tú", { exact: true }).waitFor();
+    },
+    target: authColumn,
+  },
+  {
     id: "active-sessions",
     chapter: "01-start/02-sign-in.md",
     as: "owner",

@@ -7,6 +7,7 @@ import { PermissionGate } from "@/components/auth/permission-gate";
 import { ProtectedRoute } from "@/components/auth/protected-route";
 import { AppLayout } from "@/components/layout/app-layout";
 import { UserForm } from "@/components/system/user-form";
+import { UserPasskeysDialog } from "@/components/system/user-passkeys-dialog";
 import { UsersTable } from "@/components/system/users-table";
 import { Button } from "@/components/ui/button";
 import { TableSkeleton } from "@/components/ui/table-skeleton";
@@ -92,6 +93,7 @@ function SystemUsersContent() {
   const actorId = useAuthStore((state) => state.user?.id ?? "");
 
   const [formState, setFormState] = useState<FormState | null>(null);
+  const [passkeysOf, setPasskeysOf] = useState<UserDetail | null>(null);
 
   // F3-NAV-03: el alcance del usuario que se está editando (en alta, `enabled: false`).
   const editingUserId = formState?.mode === "edit" ? formState.user.id : undefined;
@@ -275,6 +277,11 @@ function SystemUsersContent() {
     });
   }
 
+  function handlePasskeys(user: UserDetail) {
+    setActionFeedback(null);
+    setPasskeysOf(user);
+  }
+
   return (
     <div className="flex flex-col gap-6">
       <div className="flex flex-wrap items-start justify-between gap-4">
@@ -353,6 +360,20 @@ function SystemUsersContent() {
           onReactivate={handleReactivate}
           onResendInvitation={handleResendInvitation}
           onResetPassword={handleResetPassword}
+          onPasskeys={handlePasskeys}
+        />
+      )}
+      {passkeysOf && (
+        <UserPasskeysDialog
+          user={passkeysOf}
+          onClose={() => setPasskeysOf(null)}
+          onReset={() => {
+            setActionFeedback({
+              type: "success",
+              message: t("users.actions.passkeysResetSuccess", { name: fullName(passkeysOf) }),
+            });
+            setPasskeysOf(null);
+          }}
         />
       )}
     </div>

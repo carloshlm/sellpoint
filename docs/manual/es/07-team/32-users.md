@@ -19,6 +19,9 @@ Cada usuario tiene uno de tres estados:
 | **Activo** | Ya puede entrar. |
 | **Suspendido** | No puede entrar hasta que lo reactives. |
 
+Junto al estado aparece **Con passkey** en quien registró una: además de su
+contraseña, SellPointy le pide su huella, su rostro o su PIN (capítulo 2).
+
 ## Invitar a alguien
 
 1. Presiona **Nuevo usuario**.
@@ -66,10 +69,23 @@ persona. Las opciones cambian según su estado.
 | **Reactivar** | Si está suspendido | Le devuelve el acceso con la misma contraseña. |
 | **Reenviar invitación** | Si está invitado | Le manda un correo nuevo con un enlace nuevo. |
 | **Restablecer contraseña** | Si está activo | Le manda el correo para elegir una contraseña nueva, el mismo de «¿Olvidaste tu contraseña?». |
+| **Passkeys** | Si tiene alguna y no eres tú | Muestra sus passkeys y te deja quitárselas. |
 
 Un usuario **no se borra**: se suspende. Así su nombre sigue en las ventas y
 los movimientos que hizo. Si intenta entrar, verá **Esta cuenta está
 suspendida**.
+
+### Si alguien perdió su passkey
+
+Cuando alguien pierde su celular y tampoco tiene sus códigos de respaldo, abre sus
+**Acciones**, elige **Passkeys** y presiona **Quitar passkeys**. Se quitan todas
+junto con sus códigos, se cierran sus sesiones y le llega un aviso por correo.
+Desde ese momento entra solo con su contraseña, y puede registrar otra passkey en
+**Mi perfil**.
+
+Antes de quitarlas, confirma que quien te lo pide es esa persona. No puedes
+quitárselas a alguien que tiene más permisos que tú, y las tuyas se quitan en **Mi
+perfil**.
 
 ## Limitar a un usuario a algunas sucursales
 

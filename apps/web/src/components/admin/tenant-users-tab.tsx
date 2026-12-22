@@ -1,6 +1,7 @@
 import { fullName } from "@sellpoint/shared";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
+import { PasskeyRescueDialog } from "@/components/admin/passkey-rescue-dialog";
 import { ViewAsDialog } from "@/components/admin/view-as-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -25,8 +26,8 @@ const TONO: Record<string, "default" | "success" | "warning"> = {
 };
 
 /**
- * F9-ADMIN-08 — los usuarios del negocio, con suspender, reactivar y «Ver
- * como» desde el backoffice. Una tabla propia y compacta: la de `/system/users` trae
+ * F9-ADMIN-08 — los usuarios del negocio, con suspender, reactivar, «Ver
+ * como» y quitar passkeys desde el backoffice. Una tabla propia y compacta: la de `/system/users` trae
  * invitaciones, alcance de almacenes y edición, que acá no aplican.
  */
 export function TenantUsersTab({ tenantId }: { tenantId: string }) {
@@ -36,6 +37,7 @@ export function TenantUsersTab({ tenantId }: { tenantId: string }) {
   const reactivate = useReactivateTenantUser(tenantId);
   const [error, setError] = useState<string | null>(null);
   const [viewing, setViewing] = useState<UserDetail | null>(null);
+  const [rescuing, setRescuing] = useState<UserDetail | null>(null);
   const onError = (apiError: ApiError) => setError(apiError.message);
   const k = (sufijo: string) => t(`common.billing.admin.tenants.users.${sufijo}`);
 
@@ -71,9 +73,12 @@ export function TenantUsersTab({ tenantId }: { tenantId: string }) {
                 <TableCell className="px-2">{user.email}</TableCell>
                 <TableCell className="px-2">{user.roles.map((r) => r.name).join(", ")}</TableCell>
                 <TableCell className="px-2">
-                  <Badge variant={TONO[user.status] ?? "default"}>
-                    {t(`users.table.status.${user.status}`)}
-                  </Badge>
+                  <div className="flex flex-wrap gap-1">
+                    <Badge variant={TONO[user.status] ?? "default"}>
+                      {t(`users.table.status.${user.status}`)}
+                    </Badge>
+                    {user.passkeyCount > 0 && <Badge>{t("users.table.withPasskey")}</Badge>}
+                  </div>
                 </TableCell>
                 <TableCell className={`px-2 ${ROW_ACTIONS_CELL}`}>
                   {user.status === "active" && (
@@ -85,6 +90,17 @@ export function TenantUsersTab({ tenantId }: { tenantId: string }) {
                       onClick={() => setViewing(user)}
                     >
                       {k("viewAs.action")}
+                    </Button>
+                  )}
+                  {user.passkeyCount > 0 && (
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      className="mr-2"
+                      onClick={() => setRescuing(user)}
+                    >
+                      {k("passkeys.action")}
                     </Button>
                   )}
                   {user.status === "suspended" ? (
@@ -122,6 +138,13 @@ export function TenantUsersTab({ tenantId }: { tenantId: string }) {
       )}
       {viewing && (
         <ViewAsDialog tenantId={tenantId} user={viewing} onClose={() => setViewing(null)} />
+      )}
+      {rescuing && (
+        <PasskeyRescueDialog
+          tenantId={tenantId}
+          user={rescuing}
+          onClose={() => setRescuing(null)}
+        />
       )}
     </div>
   );

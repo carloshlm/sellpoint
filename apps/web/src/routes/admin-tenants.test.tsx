@@ -38,6 +38,7 @@ vi.mock("@/lib/admin/api", () => ({
   markTenantInternal: vi.fn(),
   unmarkTenantInternal: vi.fn(),
   viewTenantUserAs: vi.fn(),
+  resetTenantUserPasskeys: vi.fn(),
 }));
 vi.mock("@/lib/dashboard/api", async (importOriginal) => ({
   ...(await importOriginal<typeof dashboardApi>()),
@@ -80,6 +81,7 @@ const mockedUnmarkInternal = vi.mocked(adminApi.unmarkTenantInternal);
 const mockedUsers = vi.mocked(adminApi.listTenantUsers);
 const mockedSuspend = vi.mocked(adminApi.suspendTenantUser);
 const mockedViewAs = vi.mocked(adminApi.viewTenantUserAs);
+const mockedPasskeyReset = vi.mocked(adminApi.resetTenantUserPasskeys);
 const mockedEnable = vi.mocked(billingApi.enableModule);
 const mockedCustomPrice = vi.mocked(billingApi.updateCustomPrice);
 const mockedSwitch = vi.mocked(billingApi.switchRestaurant);
@@ -209,6 +211,7 @@ beforeEach(() => {
       status: "active",
       locale: "es",
       defaultWarehouseId: null,
+      passkeyCount: 0,
       roles: [{ id: "r1", name: "Manager", systemKey: "manager" }],
     },
   ]);
@@ -221,6 +224,7 @@ beforeEach(() => {
     status: "suspended",
     locale: "es",
     defaultWarehouseId: null,
+    passkeyCount: 0,
     roles: [],
   });
   mockedEnable.mockResolvedValue(["reception"]);
@@ -372,6 +376,38 @@ describe("el expediente (F9-ADMIN-07..11)", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent(/último administrador/);
     expect(mockedSuspend).toHaveBeenCalledWith("t1", "u2");
     expect(within(screen.getByTestId("tenant-user-u2")).getByText("Activo")).toBeInTheDocument();
+  });
+
+  it("F10-PASSKEY: «Quitar passkeys» pide el motivo y solo sale en quien tiene alguna", async () => {
+    const [ana] = (await mockedUsers("t1")) ?? [];
+    if (!ana) throw new Error("sin usuarios de prueba");
+    mockedUsers.mockResolvedValue([
+      { ...ana, passkeyCount: 1 },
+      { ...ana, id: "u3", email: "beto@acme.mx" },
+    ]);
+    mockedPasskeyReset.mockResolvedValue(undefined);
+    await renderEn("/admin/tenants/t1");
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("tab", { name: "Usuarios" }));
+
+    const row = await screen.findByTestId("tenant-user-u2");
+    expect(
+      within(screen.getByTestId("tenant-user-u3")).queryByRole("button", {
+        name: "Quitar passkeys",
+      }),
+    ).not.toBeInTheDocument();
+    await user.click(within(row).getByRole("button", { name: "Quitar passkeys" }));
+
+    const dialog = await screen.findByTestId("passkey-rescue-dialog");
+    const confirm = within(dialog).getByRole("button", { name: "Quitar passkeys" });
+    expect(confirm).toBeDisabled();
+    await user.type(within(dialog).getByLabelText("Motivo"), "perdió su celular");
+    await user.click(confirm);
+
+    await waitFor(() =>
+      expect(screen.queryByTestId("passkey-rescue-dialog")).not.toBeInTheDocument(),
+    );
+    expect(mockedPasskeyReset).toHaveBeenCalledWith("t1", "u2", "perdió su celular");
   });
 
   describe("Usuarios: Ver como", () => {

@@ -56,6 +56,7 @@ function UsersTable({
   onReactivate,
   onResendInvitation,
   onResetPassword,
+  onPasskeys,
 }: {
   users: UserDetail[];
   canManage: boolean;
@@ -66,6 +67,7 @@ function UsersTable({
   onReactivate: (user: UserDetail) => void;
   onResendInvitation: (user: UserDetail) => void;
   onResetPassword: (user: UserDetail) => void;
+  onPasskeys: (user: UserDetail) => void;
 }) {
   const { t } = useTranslation();
   const [globalFilter, setGlobalFilter] = React.useState("");
@@ -92,7 +94,12 @@ function UsersTable({
         id: "status",
         header: t("users.table.columns.status"),
         accessorKey: "status",
-        cell: ({ row }) => <StatusBadge status={row.original.status} />,
+        cell: ({ row }) => (
+          <div className="flex flex-wrap gap-1">
+            <StatusBadge status={row.original.status} />
+            {row.original.passkeyCount > 0 && <Badge>{t("users.table.withPasskey")}</Badge>}
+          </div>
+        ),
       },
     ];
 
@@ -109,13 +116,24 @@ function UsersTable({
             onReactivate={onReactivate}
             onResendInvitation={onResendInvitation}
             onResetPassword={onResetPassword}
+            onPasskeys={onPasskeys}
           />
         ),
       });
     }
 
     return base;
-  }, [actorId, canManage, onEdit, onSuspend, onReactivate, onResendInvitation, onResetPassword, t]);
+  }, [
+    actorId,
+    canManage,
+    onEdit,
+    onSuspend,
+    onReactivate,
+    onResendInvitation,
+    onResetPassword,
+    onPasskeys,
+    t,
+  ]);
 
   const table = useLegacyTable({
     data: users,

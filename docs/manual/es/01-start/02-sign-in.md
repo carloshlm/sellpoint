@@ -32,6 +32,7 @@ presionarlo para ocultarla.
 | Correo electrónico o contraseña incorrectos | Revisa que el correo esté bien escrito y usa el ojo para revisar la contraseña. Si no la recuerdas, restablécela (lo ves en la siguiente sección). |
 | Revisa tu correo: «Tu cuenta todavía no está verificada» | Abre el correo que te mandamos al crear tu cuenta y presiona **Verificar correo**. Si no lo encuentras, revisa la carpeta de correo no deseado; si tampoco está, o su enlace ya venció, escribe tu correo en esa misma pantalla y presiona **Reenviar el correo** (capítulo 1). |
 | Este negocio está desactivado | Escríbenos a contact@sellpointy.com. |
+| Confirma que eres tú | Tu contraseña está bien y falta tu passkey. Lo ves más abajo, en **Passkeys**. |
 | Demasiados intentos | Espera unos minutos y vuelve a intentarlo. Los errores de otra persona con tu correo desde otro lugar cuentan aparte, así que por lo general tú sigues entrando con tu contraseña. |
 
 ## Si olvidaste tu contraseña
@@ -69,9 +70,66 @@ símbolos.
 Al cambiarla, **cerramos tu sesión en todos tus otros dispositivos**. La que
 estás usando sigue abierta.
 
-### Dónde tienes la sesión abierta
+## Passkeys: tu huella además de tu contraseña
 
-Debajo aparece **Sesiones activas**: cada navegador o dispositivo donde
+Una **passkey** es tu huella, tu rostro o el PIN de tu celular o computadora. Si
+registras una, SellPointy la pide **después de tu contraseña**: quien se entere
+de tu contraseña no podrá entrar con ella. Es opcional, está en todos los planes
+y la recomendamos a quien administra el negocio.
+
+### Registrar tu passkey
+
+En **Mi perfil**, busca la tarjeta **Passkeys**.
+
+![Passkeys, en Mi perfil](screen:passkeys-card)
+
+1. Presiona **Agregar passkey**.
+2. Escribe un **Nombre** para reconocerla, como «Mi celular», y tu **Contraseña
+   actual**. Presiona **Continuar**.
+3. Sigue los pasos de tu navegador: pon tu huella, tu rostro o tu PIN, o elige
+   usar un teléfono y escanea el código QR.
+4. Aparecen **10 códigos de respaldo**. Presiona **Descargar** o **Copiar**,
+   guárdalos fuera de ese equipo y presiona **Ya los guardé**. No los volveremos a
+   mostrar.
+
+Al registrar la primera cerramos tus otras sesiones. Te avisamos por correo cada
+vez que se agrega o se quita una passkey de tu cuenta.
+
+> **Si compartes la computadora**, guarda la passkey en tu celular y no en ese
+> equipo: quien sepa el PIN de la computadora también podría usarla. Para entrar,
+> escaneas el código QR con tu celular; los dos necesitan internet y Bluetooth.
+
+### Entrar con tu passkey
+
+1. Escribe tu correo y tu contraseña, y presiona **Entrar**.
+2. En **Confirma que eres tú**, sigue los pasos de tu equipo. Si cerraste su
+   ventana, presiona **Usar mi passkey** para abrirla otra vez.
+
+![Después de la contraseña, la passkey](screen:passkey-second-step)
+
+Varias personas pueden usar la misma computadora: SellPointy pide solo la passkey
+de quien escribió su contraseña, y la de otra persona no sirve.
+
+### Si no tienes tu passkey a la mano
+
+Presiona **Usar un código de respaldo** y escribe uno de los que guardaste. Cada
+código sirve una sola vez. La tarjeta **Passkeys** dice cuántos te quedan; con
+**Generar códigos nuevos** recibes otros 10 y los anteriores dejan de servir.
+
+Si también perdiste los códigos, un administrador de tu negocio puede quitar tus
+passkeys (capítulo 32): entras solo con tu contraseña y registras otra. Si el
+administrador eres tú, escríbenos a contact@sellpointy.com.
+
+### Quitar una passkey
+
+Si perdiste el equipo donde la tenías, entra con un código de respaldo y presiona
+**Quitar** junto a esa passkey. Cerramos tus otras sesiones. Si era la única,
+vuelves a entrar solo con tu contraseña. Para agregar o quitar passkeys cuando ya
+tienes una, hay que haber entrado con ella o con un código.
+
+## Dónde tienes la sesión abierta
+
+Al final de **Mi perfil** aparece **Sesiones activas**: cada navegador o dispositivo donde
 entraste, con la fecha en que iniciaste y la fecha en que vence. **Esta
 sesión** es la que estás usando. Si ves una que no reconoces, cambia tu
 contraseña: eso la cierra.

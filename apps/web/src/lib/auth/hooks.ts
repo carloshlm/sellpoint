@@ -12,6 +12,7 @@ import {
   login,
   logout,
   type MyProfileSummary,
+  type PasskeyRequired,
   type RefreshResponse,
   type RegisterTenantInput,
   type RegisterTenantResponse,
@@ -32,7 +33,7 @@ import {
  */
 
 export function useLogin() {
-  return useMutation<LoginResponse, ApiError, LoginInput>({ mutationFn: login });
+  return useMutation<LoginResponse | PasskeyRequired, ApiError, LoginInput>({ mutationFn: login });
 }
 
 export function useRegisterTenant() {

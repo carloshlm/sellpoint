@@ -7,13 +7,14 @@ who: todos
 nombre, arriba a la derecha, y elige **Mi perfil**; también está en el menú de
 la izquierda, debajo de **Panel**.
 
-Todas las personas ven estas cuatro tarjetas:
+Todas las personas ven estas cinco tarjetas:
 
 | Tarjeta | Para qué sirve | Dónde se explica |
 |---|---|---|
 | **Tus datos** | Tu nombre y tus apellidos. | Aquí |
 | **Preferencias** | Tu idioma y el ancho del papel de los tickets en esa computadora. | Aquí |
 | **Cambiar contraseña** | Cambiar tu contraseña. | Capítulo 2 |
+| **Passkeys** | Pedir tu huella, tu rostro o tu PIN después de la contraseña. | Capítulo 2 |
 | **Sesiones activas** | Ver dónde tienes la sesión abierta. | Capítulo 2 |
 
 Quien administra el negocio ve además **Datos del negocio** y **Configuración

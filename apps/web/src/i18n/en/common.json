@@ -501,6 +501,14 @@
             "reasonHint": "Between 5 and 300 characters. For example: “reports they can't see their products”.",
             "confirm": "Open the view",
             "popupBlocked": "Your browser blocked the new tab. Allow pop-ups from SellPointy and try again."
+          },
+          "passkeys": {
+            "action": "Remove passkeys",
+            "title": "Remove {{name}}'s passkeys",
+            "body": "Do this only after confirming the request really comes from {{name}}. All of them are removed along with their backup codes, their sessions are closed, and they sign in with just their password. We notify them by email, and it's recorded in SellPointy's log with your reason.",
+            "reasonLabel": "Reason",
+            "reasonHint": "Between 5 and 300 characters. For example: “lost their phone; confirmed by phone call”.",
+            "confirm": "Remove passkeys"
           }
         },
         "plan": {

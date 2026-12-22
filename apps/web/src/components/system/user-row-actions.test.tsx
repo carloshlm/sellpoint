@@ -21,6 +21,7 @@ function makeUser(overrides: Partial<UserDetail>): UserDetail {
     status: overrides.status ?? "active",
     locale: overrides.locale ?? "es",
     defaultWarehouseId: null,
+    passkeyCount: overrides.passkeyCount ?? 0,
     roles: overrides.roles ?? [{ id: "r1", name: "Cajero", systemKey: null }],
   };
 }
@@ -34,6 +35,7 @@ function renderActions(
     onReactivate: (user: UserDetail) => void;
     onResendInvitation: (user: UserDetail) => void;
     onResetPassword: (user: UserDetail) => void;
+    onPasskeys: (user: UserDetail) => void;
   }> = {},
 ) {
   return render(
@@ -46,6 +48,7 @@ function renderActions(
         onReactivate={callbacks.onReactivate ?? vi.fn()}
         onResendInvitation={callbacks.onResendInvitation ?? vi.fn()}
         onResetPassword={callbacks.onResetPassword ?? vi.fn()}
+        onPasskeys={callbacks.onPasskeys ?? vi.fn()}
       />
     </I18nextProvider>,
   );
@@ -58,6 +61,27 @@ async function openMenu() {
 }
 
 describe("UserRowActions", () => {
+  it("F10-PASSKEY: «Passkeys» solo aparece en quien tiene alguna, y nunca en la fila propia", async () => {
+    const onPasskeys = vi.fn();
+    const withPasskey = makeUser({ id: "other", passkeyCount: 1 });
+    const { unmount } = renderActions(withPasskey, "me", { onPasskeys });
+    const user = await openMenu();
+    await user.click(await screen.findByRole("menuitem", { name: "Passkeys" }));
+    expect(onPasskeys).toHaveBeenCalledWith(withPasskey);
+    unmount();
+
+    const without = renderActions(makeUser({ id: "other" }), "me");
+    await openMenu();
+    expect(await screen.findByRole("menuitem", { name: "Editar" })).toBeInTheDocument();
+    expect(screen.queryByRole("menuitem", { name: "Passkeys" })).not.toBeInTheDocument();
+    without.unmount();
+
+    renderActions(makeUser({ id: "me", passkeyCount: 1 }), "me");
+    await openMenu();
+    expect(await screen.findByRole("menuitem", { name: "Editar" })).toBeInTheDocument();
+    expect(screen.queryByRole("menuitem", { name: "Passkeys" })).not.toBeInTheDocument();
+  });
+
   it("la fila del propio actor NO ofrece 'Suspender'", async () => {
     renderActions(makeUser({ id: "me", status: "active" }), "me");
     await openMenu();

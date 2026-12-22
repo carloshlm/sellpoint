@@ -4,12 +4,15 @@ import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { useTranslation } from "react-i18next";
 import { AuthCard } from "@/components/auth/auth-card";
+import { SecondStep } from "@/components/auth/second-step";
 import { PasswordField } from "@/components/form/password-field";
 import { TextField } from "@/components/form/text-field";
 import { Button } from "@/components/ui/button";
 import type { ApiError } from "@/lib/api";
+import type { LoginResponse } from "@/lib/auth/api";
 import { useLogin } from "@/lib/auth/hooks";
 import { type LoginFormValues, loginSchema } from "@/lib/auth/schemas";
+import { useSecondStep } from "@/lib/auth/use-second-step";
 import { useAuthStore } from "@/stores/auth.store";
 
 export const Route = createFileRoute("/login")({
@@ -27,15 +30,27 @@ function LoginPage() {
   const {
     register,
     handleSubmit,
+    resetField,
     formState: { errors },
   } = useForm<LoginFormValues>({ resolver: zodResolver(loginSchema) });
+
+  const enter = (session: LoginResponse) => {
+    setAuth(session.accessToken, session.user);
+    navigate({ to: "/dashboard" });
+  };
+  const secondStep = useSecondStep({ onSignedIn: enter, onRestart: setApiError });
 
   const onSubmit = handleSubmit((values) => {
     setApiError(null);
     loginMutation.mutate(values, {
       onSuccess: (data) => {
-        setAuth(data.accessToken, data.user);
-        navigate({ to: "/dashboard" });
+        if ("passkeyRequired" in data) {
+          // El formulario vuelve si algo falla: el correo se queda, la contraseña no.
+          resetField("password");
+          secondStep.start(data, values.email);
+          return;
+        }
+        enter(data);
       },
       onError: (error: ApiError) => {
         // Cuenta sin verificar → la pantalla de verify explica qué hacer.
@@ -50,6 +65,10 @@ function LoginPage() {
       },
     });
   });
+
+  if (secondStep.view) {
+    return <SecondStep {...secondStep.view} />;
+  }
 
   return (
     <AuthCard

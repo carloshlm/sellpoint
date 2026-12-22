@@ -40,8 +40,9 @@ export function Dialog({
    *
    * Se usa con muchísimo cuidado: un diálogo que no se puede cerrar es una
    * pared, y solo se justifica cuando seguir usando la aplicación sin
-   * responderlo sería el problema. Hoy lo usa UNO: la aceptación de los
-   * términos, que además siempre deja la puerta de cerrar sesión.
+   * responderlo sería el problema. Hoy lo usan DOS: la aceptación de los
+   * términos, que además siempre deja la puerta de cerrar sesión, y los códigos
+   * de respaldo de una passkey, que se ven una sola vez.
    *
    * `onClose` sigue existiendo en este modo, pero nadie lo dispara: el
    * contenido decide qué acción cierra la pared.

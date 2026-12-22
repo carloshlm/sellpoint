@@ -27,6 +27,8 @@ vi.mock("../lib/rbac/api", () => ({
   suspendUser: vi.fn(),
   reactivateUser: vi.fn(),
   resendInvitation: vi.fn(),
+  getUserPasskeys: vi.fn(),
+  resetUserPasskeys: vi.fn(),
   listRoles: vi.fn(),
   createRole: vi.fn(),
   updateRole: vi.fn(),
@@ -72,6 +74,7 @@ const USERS: rbacApi.UserDetail[] = [
     status: "active",
     locale: "es",
     defaultWarehouseId: null,
+    passkeyCount: 0,
     roles: [{ id: "r1", name: "Cajero", systemKey: null }],
   },
   {
@@ -83,6 +86,7 @@ const USERS: rbacApi.UserDetail[] = [
     status: "invited",
     locale: "es",
     defaultWarehouseId: null,
+    passkeyCount: 0,
     roles: [{ id: "r2", name: "Admin", systemKey: "admin" }],
   },
   {
@@ -94,6 +98,7 @@ const USERS: rbacApi.UserDetail[] = [
     status: "active",
     locale: "es",
     defaultWarehouseId: null,
+    passkeyCount: 0,
     roles: [{ id: "r1", name: "Cajero", systemKey: null }],
   },
   {
@@ -105,6 +110,7 @@ const USERS: rbacApi.UserDetail[] = [
     status: "suspended",
     locale: "es",
     defaultWarehouseId: null,
+    passkeyCount: 0,
     roles: [{ id: "r1", name: "Cajero", systemKey: null }],
   },
 ];
@@ -163,6 +169,67 @@ describe("/system/users", () => {
     mockedWarehouses.listWarehouses.mockResolvedValue(ALMACENES);
     mockedApi.getWarehouseScope.mockResolvedValue([]);
     mockedApi.replaceWarehouseScope.mockResolvedValue([]);
+  });
+
+  it("F10-PASSKEY: el administrador ve las passkeys de alguien y se las quita", async () => {
+    const user = userEvent.setup();
+    useAuthStore.getState().setAuth("jwt-demo", demoUser(["users:read", "users:manage"]));
+    const other = USERS.find((candidate) => candidate.id !== demoUser([]).id);
+    if (!other) throw new Error("sin usuarios de prueba");
+    mockedApi.listUsers.mockResolvedValue([{ ...other, passkeyCount: 1 }]);
+    mockedApi.getUserPasskeys.mockResolvedValue({
+      passkeys: [
+        {
+          id: "pk1",
+          name: "Celular viejo",
+          synced: true,
+          createdAt: "2026-12-01T15:00:00.000Z",
+          lastUsedAt: null,
+        },
+      ],
+      recoveryCodesLeft: 10,
+    });
+    mockedApi.resetUserPasskeys.mockResolvedValue({ passkeys: [], recoveryCodesLeft: 0 });
+    await renderRoute("/system/users", "es");
+
+    const row = (await screen.findByText(other.email)).closest("tr");
+    await user.click(within(row as HTMLElement).getByRole("button", { name: "Acciones" }));
+    await user.click(await screen.findByRole("menuitem", { name: "Passkeys" }));
+
+    const dialog = await screen.findByRole("dialog");
+    expect(await within(dialog).findByText("Celular viejo")).toBeInTheDocument();
+    await user.click(within(dialog).getByRole("button", { name: "Quitar passkeys" }));
+
+    expect(await screen.findByTestId("user-action-feedback")).toHaveTextContent(
+      /Quitamos las passkeys de/,
+    );
+    expect(mockedApi.resetUserPasskeys).toHaveBeenCalledWith(other.id, expect.anything());
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+
+  it("F10-PASSKEY: si el servidor no lo permite, el motivo se lee en el diálogo", async () => {
+    const user = userEvent.setup();
+    useAuthStore.getState().setAuth("jwt-demo", demoUser(["users:read", "users:manage"]));
+    const other = USERS.find((candidate) => candidate.id !== demoUser([]).id);
+    if (!other) throw new Error("sin usuarios de prueba");
+    mockedApi.listUsers.mockResolvedValue([{ ...other, passkeyCount: 1 }]);
+    mockedApi.getUserPasskeys.mockResolvedValue({ passkeys: [], recoveryCodesLeft: 10 });
+    mockedApi.resetUserPasskeys.mockRejectedValue({
+      statusCode: 403,
+      code: "users.cannot_reset_higher_passkeys",
+      message: "No puedes quitar las passkeys de alguien que tiene más permisos que tú",
+      error: "Forbidden",
+    });
+    await renderRoute("/system/users", "es");
+
+    const row = (await screen.findByText(other.email)).closest("tr");
+    await user.click(within(row as HTMLElement).getByRole("button", { name: "Acciones" }));
+    await user.click(await screen.findByRole("menuitem", { name: "Passkeys" }));
+    await user.click(await screen.findByRole("button", { name: "Quitar passkeys" }));
+
+    expect(await within(screen.getByRole("dialog")).findByRole("alert")).toHaveTextContent(
+      "más permisos que tú",
+    );
   });
 
   it("sin users:read ni roles:read, el nav NO lista 'Sistema'", async () => {
@@ -285,6 +352,7 @@ describe("/system/users", () => {
         status: "invited",
         locale: "es",
         defaultWarehouseId: null,
+        passkeyCount: 0,
         roles: [{ id: "r1", name: "Cajero", systemKey: null }],
       };
       mockedApi.listUsers.mockResolvedValueOnce(USERS).mockResolvedValueOnce([...USERS, newUser]);

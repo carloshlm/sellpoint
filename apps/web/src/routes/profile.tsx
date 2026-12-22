@@ -9,6 +9,7 @@ import { ChangePasswordForm } from "@/components/profile/change-password-form";
 import { DiscountSettings } from "@/components/profile/discount-settings";
 import { LanguagePreference } from "@/components/profile/language-preference";
 import { MedicalClinicSettings } from "@/components/profile/medical-clinic-settings";
+import { PasskeysCard } from "@/components/profile/passkeys-card";
 import { ProfileDetails } from "@/components/profile/profile-details";
 import { ReceptionSettings } from "@/components/profile/reception-settings";
 import { RestaurantSettings } from "@/components/profile/restaurant-settings";
@@ -70,6 +71,7 @@ function ProfileContent() {
       {user && <MedicalClinicSettings user={user} />}
       {user && <ThemePreference user={user} />}
       <ChangePasswordForm />
+      <PasskeysCard />
       <ActiveSessions />
     </div>
   );

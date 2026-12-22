@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { ApiError } from "@/lib/api";
+import type { PasskeyList } from "@/lib/auth/passkeys";
 import { resyncSession } from "@/lib/auth/session-resync";
 import { useAuthStore } from "@/stores/auth.store";
 import {
@@ -8,6 +9,7 @@ import {
   createRole,
   createUser,
   deleteRole,
+  getUserPasskeys,
   getWarehouseScope,
   listPermissions,
   listRoles,
@@ -17,6 +19,7 @@ import {
   reactivateUser,
   replaceWarehouseScope,
   resendInvitation,
+  resetUserPasskeys,
   suspendUser,
   type UpdateRoleInput,
   type UpdateUserInput,
@@ -142,6 +145,24 @@ export function useReactivateUser() {
   const queryClient = useQueryClient();
   return useMutation<UserDetail, ApiError, string>({
     mutationFn: reactivateUser,
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: USERS_QUERY_KEY });
+    },
+  });
+}
+
+/** F10-PASSKEY: se pide al abrir el diálogo, no por cada fila del listado. */
+export function useUserPasskeys(userId: string) {
+  return useQuery<PasskeyList, ApiError>({
+    queryKey: [...USERS_QUERY_KEY, userId, "passkeys"],
+    queryFn: () => getUserPasskeys(userId),
+  });
+}
+
+export function useResetUserPasskeys() {
+  const queryClient = useQueryClient();
+  return useMutation<PasskeyList, ApiError, string>({
+    mutationFn: resetUserPasskeys,
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: USERS_QUERY_KEY });
     },

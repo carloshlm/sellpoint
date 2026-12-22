@@ -1,4 +1,5 @@
 import { api } from "@/lib/api";
+import type { PasskeyList } from "@/lib/auth/passkeys";
 
 /**
  * Espejo EXACTO de los DTO del API (F1-RBAC-03/04/05). Gemelo estructural de
@@ -23,6 +24,8 @@ export interface UserDetail {
   /** F3-HOME-01. El almacén desde el que opera por defecto (uno solo). */
   defaultWarehouseId: string | null;
   roles: UserRoleRef[];
+  /** F10-PASSKEY: cuántas tiene registradas; con una o más, su contraseña sola no abre sesión. */
+  passkeyCount: number;
 }
 
 export interface CreateUserInput {
@@ -106,6 +109,18 @@ export async function reactivateUser(id: string): Promise<UserDetail> {
 
 export async function resendInvitation(id: string): Promise<UserDetail> {
   const { data } = await api.post<UserDetail>(`/users/${id}/resend-invitation`);
+  return data;
+}
+
+/** F10-PASSKEY: las passkeys de alguien del negocio. */
+export async function getUserPasskeys(id: string): Promise<PasskeyList> {
+  const { data } = await api.get<PasskeyList>(`/users/${id}/passkeys`);
+  return data;
+}
+
+/** Le quita TODAS las passkeys y los códigos, y cierra sus sesiones. */
+export async function resetUserPasskeys(id: string): Promise<PasskeyList> {
+  const { data } = await api.post<PasskeyList>(`/users/${id}/passkeys/reset`);
   return data;
 }
 

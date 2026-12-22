@@ -18,6 +18,7 @@
       "active": "Activo",
       "suspended": "Suspendido"
     },
+    "withPasskey": "Con passkey",
     "empty": "No hay usuarios que coincidan con la búsqueda.",
     "loading": "Cargando usuarios…",
     "error": "No pudimos cargar los usuarios. Intenta de nuevo.",
@@ -39,7 +40,16 @@
     "suspendSuccess": "{{name}} quedó suspendido.",
     "reactivateSuccess": "{{name}} quedó activo de nuevo.",
     "resendInvitationSuccess": "Se reenvió la invitación a {{name}}.",
-    "resetPasswordSuccess": "Si el correo existe, va a recibir instrucciones para restablecer la contraseña."
+    "resetPasswordSuccess": "Si el correo existe, va a recibir instrucciones para restablecer la contraseña.",
+    "passkeys": "Passkeys",
+    "passkeysResetSuccess": "Quitamos las passkeys de {{name}}. Ya puede entrar solo con su contraseña."
+  },
+  "passkeys": {
+    "title": "Passkeys de {{name}}",
+    "body": "Quítalas si perdió su equipo o no puede entrar. Se quitan todas junto con sus códigos de respaldo, se cierran sus sesiones y entra solo con su contraseña hasta que registre otra.",
+    "loading": "Cargando sus passkeys…",
+    "error": "No pudimos cargar sus passkeys.",
+    "confirm": "Quitar passkeys"
   },
   "form": {
     "newUser": "Nuevo usuario",

@@ -149,6 +149,15 @@ export async function viewTenantUserAs(
   return data;
 }
 
+/** F10-PASSKEY: el rescate de quien perdió su passkey y sus códigos. */
+export async function resetTenantUserPasskeys(
+  tenantId: string,
+  userId: string,
+  reason: string,
+): Promise<void> {
+  await api.post(`/admin/tenants/${tenantId}/users/${userId}/passkeys/reset`, { reason });
+}
+
 export async function reactivateTenantUser(tenantId: string, userId: string): Promise<UserDetail> {
   const { data } = await api.post<UserDetail>(
     `/admin/tenants/${tenantId}/users/${userId}/reactivate`,
