@@ -83,6 +83,28 @@ export interface ProductDetail
    * decir de entrada.
    */
   hasLotStock?: boolean;
+  /**
+   * F10-UNITFIX — por qué la unidad base ya no se cambia desde el formulario
+   * (la clave del mensaje del API), o null si se puede. Lo calcula el servidor
+   * para que la ficha lo diga de entrada y no con un 409 al guardar.
+   * Opcional: un API anterior no lo manda.
+   */
+  baseUnitLock?: BaseUnitLock | null;
+}
+
+export type BaseUnitLock =
+  | "products.base_unit_locked_by_movements"
+  | "products.base_unit_locked_by_stock"
+  | "products.base_unit_locked_by_composition";
+
+/** Lo que el diálogo enseña antes de corregir la unidad base (F10-UNITFIX). */
+export interface BaseUnitCorrectionPreview {
+  from: string;
+  to: string;
+  /** Cuántos movimientos de inventario se van a leer en la unidad nueva. */
+  movements: number;
+  /** La existencia de todas las sucursales juntas. */
+  stock: string;
 }
 
 export interface CompositionLine {
@@ -158,6 +180,29 @@ export async function createProduct(input: UpsertProductInput): Promise<ProductD
 
 export async function updateProduct(id: string, input: UpsertProductInput): Promise<ProductDetail> {
   const { data } = await api.patch<ProductDetail>(`/products/${id}`, input);
+  return data;
+}
+
+/**
+ * F10-UNITFIX — las mismas reglas que la corrección (mismo 409) y los números
+ * del producto, para enseñarlos antes de confirmar.
+ */
+export async function previewBaseUnitCorrection(
+  id: string,
+  baseUnit: string,
+): Promise<BaseUnitCorrectionPreview> {
+  const { data } = await api.get<BaseUnitCorrectionPreview>(
+    `/products/${id}/base-unit-correction`,
+    { params: { baseUnit } },
+  );
+  return data;
+}
+
+/** F10-UNITFIX — corrige la etiqueta de la unidad base; no convierte cantidades. */
+export async function correctBaseUnit(id: string, baseUnit: string): Promise<ProductDetail> {
+  const { data } = await api.post<ProductDetail>(`/products/${id}/base-unit-correction`, {
+    baseUnit,
+  });
   return data;
 }
 

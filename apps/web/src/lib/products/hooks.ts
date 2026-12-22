@@ -2,9 +2,11 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { ApiError } from "@/lib/api";
 import {
   type Availability,
+  type BaseUnitCorrectionPreview,
   type CompositionInput,
   type CompositionLine,
   type CostEstimate,
+  correctBaseUnit,
   createPresentation,
   createProduct,
   deletePresentation,
@@ -19,6 +21,7 @@ import {
   type Presentation,
   type ProductDetail,
   type ProductPage,
+  previewBaseUnitCorrection,
   type QuickAddInput,
   type QuickAddReport,
   quickAddProducts,
@@ -75,6 +78,38 @@ export function useUpdateProduct() {
     mutationFn: ({ id, input }) => updateProduct(id, input),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: PRODUCTS_QUERY_KEY });
+    },
+  });
+}
+
+/**
+ * F10-UNITFIX — la vista previa de corregir la unidad base. Un 409 (decimales,
+ * componente de otro producto) ES la respuesta, no una falla de red:
+ * reintentarlo solo demoraría el aviso. Y los números tienen que ser los de
+ * ahora, no los de la última vez que alguien abrió el diálogo.
+ */
+export function useBaseUnitCorrectionPreview(productId: string, baseUnit: string) {
+  return useQuery<BaseUnitCorrectionPreview, ApiError>({
+    queryKey: ["products", productId, "base-unit-correction", baseUnit],
+    queryFn: () => previewBaseUnitCorrection(productId, baseUnit),
+    retry: false,
+    staleTime: 0,
+    gcTime: 0,
+  });
+}
+
+export function useCorrectBaseUnit() {
+  const queryClient = useQueryClient();
+  return useMutation<ProductDetail, ApiError, { id: string; baseUnit: string }>({
+    mutationFn: ({ id, baseUnit }) => correctBaseUnit(id, baseUnit),
+    onSuccess: () => {
+      // Todo lo del producto se refresca MENOS la vista previa: el diálogo
+      // sigue montado un instante y la pediría otra vez, ya con el producto
+      // en la unidad nueva («ya está en esa unidad», 400).
+      void queryClient.invalidateQueries({
+        queryKey: PRODUCTS_QUERY_KEY,
+        predicate: (query) => query.queryKey[2] !== "base-unit-correction",
+      });
     },
   });
 }

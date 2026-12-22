@@ -16,6 +16,7 @@ import { useTranslation } from "react-i18next";
 import { OnboardingGate } from "@/components/auth/onboarding-gate";
 import { PermissionGate } from "@/components/auth/permission-gate";
 import { ProtectedRoute } from "@/components/auth/protected-route";
+import { BaseUnitCorrection } from "@/components/catalog/base-unit-correction";
 import { CompositionTab } from "@/components/catalog/composition-tab";
 import { DynamicForm } from "@/components/catalog/dynamic-form";
 import { PresentationsTab } from "@/components/catalog/presentations-tab";
@@ -665,6 +666,16 @@ function ProductForm({
   const [sku, setSku] = useState(product?.sku ?? "");
   const [name, setName] = useState(product?.name ?? "");
   const [baseUnit, setBaseUnit] = useState(product?.baseUnit ?? "unit");
+  // F10-UNITFIX: con historial, la unidad no se cambia desde aquí. La ficha
+  // dice por qué de entrada (`baseUnitLock`) y al dueño le ofrece corregirla
+  // aparte; ser componente de otro producto la deja fija para todos.
+  const candadoUnidad = product?.baseUnitLock ?? null;
+  const puedeCorregirUnidad =
+    canManage &&
+    has("inventory:manage") &&
+    (candadoUnidad === "products.base_unit_locked_by_movements" ||
+      candadoUnidad === "products.base_unit_locked_by_stock");
+  const [unidadCorregida, setUnidadCorregida] = useState<string | null>(null);
   const [stockMin, setStockMin] = useState(product?.stockMin ?? "0");
   const [location, setLocation] = useState(product?.location ?? "");
   const usaUbicaciones = useAuthStore((state) => state.user?.tenant?.usesLocations === true);
@@ -1155,10 +1166,14 @@ function ProductForm({
         <SelectField
           label={t("products.form.baseUnit")}
           // F10-BULK-13: la regla en el momento de elegir, no en el manual.
-          hint={t("products.form.baseUnitHint")}
+          hint={
+            candadoUnidad === null
+              ? t("products.form.baseUnitHint")
+              : hintDelCandado(t, candadoUnidad, puedeCorregirUnidad)
+          }
           value={baseUnit}
           error={fieldErrors.baseUnit}
-          disabled={!canManage}
+          disabled={!canManage || candadoUnidad !== null}
           // «Pieza (unit)»: el código entre paréntesis es el que se guarda y el
           // que viaja en la plantilla de importación — así nadie lo adivina al
           // armar su Excel (Carlos, 2026-09-01).
@@ -1171,6 +1186,20 @@ function ProductForm({
             corregir("baseUnit");
           }}
         />
+        {puedeCorregirUnidad && product && (
+          <BaseUnitCorrection
+            product={product}
+            onCorrected={(corregido) => {
+              setBaseUnit(corregido.baseUnit);
+              setUnidadCorregida(corregido.baseUnit);
+            }}
+          />
+        )}
+        {unidadCorregida !== null && (
+          <SuccessNotice testId="base-unit-corrected">
+            {t("products.form.correctUnitDone", { unit: unitName(unidadCorregida, uiLocale) })}
+          </SuccessNotice>
+        )}
         {/* `status` y no `alert`: avisa sin interrumpir, porque no es un
             error y el producto se guarda igual. */}
         {avisoUnidadChica !== null && (
@@ -1395,4 +1424,27 @@ function ProductForm({
       )}
     </form>
   );
+}
+
+/**
+ * F10-UNITFIX — la ayuda de una unidad base fija: por qué está fija y, si el
+ * candado es por historial, quién la puede corregir. Ser componente de otro
+ * producto no se corrige desde aquí: la composición está en la unidad vieja.
+ */
+function hintDelCandado(
+  t: (key: string) => string,
+  candado: NonNullable<ProductDetail["baseUnitLock"]>,
+  puedeCorregir: boolean,
+): string {
+  if (candado === "products.base_unit_locked_by_composition") {
+    return t("products.form.baseUnitLock.composition");
+  }
+  const razon =
+    candado === "products.base_unit_locked_by_movements"
+      ? t("products.form.baseUnitLock.movements")
+      : t("products.form.baseUnitLock.stock");
+  const quien = puedeCorregir
+    ? t("products.form.baseUnitLock.fix")
+    : t("products.form.baseUnitLock.ownerOnly");
+  return `${razon} ${quien}`;
 }

@@ -196,8 +196,20 @@ presionas **Guardar**.
   escaneo accidental no lo cambie. Si de verdad necesitas corregirlo, presiona
   **Cambiar**. Si el producto no tiene código, el campo queda abierto para que
   lo captures.
-- La **Unidad base** ya no se puede cambiar cuando el producto tiene existencias,
-  movimientos o forma parte de un producto compuesto.
+- La **Unidad base** queda fija cuando el producto ya tiene movimientos o
+  existencias, o cuando forma parte de un producto compuesto. Debajo del campo
+  dice por qué.
+- Si elegiste mal la unidad al dar de alta el producto (unos óvulos en
+  **Litro** cuando siempre registraste cajas), presiona **Corregir unidad**,
+  elige la **Unidad correcta** y lee el aviso, que dice con tus números lo que
+  va a cambiar: «Tus 7 movimientos y tu existencia de 3 se van a leer como
+  piezas. No se convierte ninguna cantidad.» Para confirmar, presiona
+  **Corregir unidad**. Solo cambia el nombre de la unidad: lo que registraste
+  como 1 litro pasa a ser 1 pieza. Lo hace un administrador; el Encargado ve
+  la unidad fija con el aviso de que el dueño puede corregirla. No se puede
+  corregir a **Pieza** si alguna cantidad registrada tiene decimales, porque
+  eso dice que sí medías en la unidad anterior, ni si el producto forma parte
+  de un producto compuesto.
 - **Desactivar** lo deja de ofrecer sin perder su historia. Primero sus
   existencias tienen que estar en cero en todas las sucursales.
 - **Eliminar** lo borra para siempre, con sus presentaciones. Solo se puede si

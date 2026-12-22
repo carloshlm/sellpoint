@@ -35,6 +35,8 @@ vi.mock("../lib/products/api", () => ({
   getAvailability: vi.fn(),
   getCostEstimate: vi.fn(),
   lookupBarcode: vi.fn(),
+  previewBaseUnitCorrection: vi.fn(),
+  correctBaseUnit: vi.fn(),
 }));
 
 vi.mock("../lib/catalogs/api", () => ({
@@ -1837,5 +1839,166 @@ describe("Productos: la columna de acciones (2026-11-01)", () => {
 
     const nuevo = await screen.findByRole("button", { name: "Nuevo producto" });
     expect(nuevo.parentElement).toHaveClass("flex-wrap");
+  });
+});
+
+/**
+ * F10-UNITFIX — corregir la unidad base de un producto con historial. La
+ * ficha dice de entrada por qué la unidad está fija (`baseUnitLock`), y al
+ * dueño le ofrece corregirla: un diálogo que enseña con sus propios números
+ * lo que va a cambiar antes de confirmar. No se convierte ninguna cantidad.
+ */
+describe("corregir la unidad base (F10-UNITFIX)", () => {
+  const DUENO = ["products:read", "products:manage", "inventory:manage"];
+  const ENCARGADO = ["products:read", "products:manage"];
+
+  const LITROS_CON_HISTORIAL: productsApi.ProductDetail = {
+    ...PRODUCT,
+    name: "Loffymix duo ovulo",
+    baseUnit: "l",
+    tracksLots: false,
+    hasLotStock: false,
+    baseUnitLock: "products.base_unit_locked_by_movements",
+  };
+
+  async function abrirFicha(permisos: string[]) {
+    useAuthStore.getState().setAuth("jwt", demoUser(permisos));
+    const router = createRouter({
+      routeTree,
+      history: createMemoryHistory({ initialEntries: ["/catalog/products"] }),
+    });
+    await router.load();
+    render(
+      <I18nextProvider i18n={createI18n()}>
+        <QueryClientProvider client={createQueryClient()}>
+          <RouterProvider router={router} />
+        </QueryClientProvider>
+      </I18nextProvider>,
+    );
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", { name: /^Ver / }));
+    return user;
+  }
+
+  beforeEach(() => {
+    mockedProducts.listProducts.mockResolvedValue({
+      items: [{ ...LITROS_CON_HISTORIAL, price: null }],
+      total: 1,
+      page: 1,
+      pageSize: 20,
+    });
+    mockedCatalogs.listCatalogs.mockResolvedValue([]);
+    mockedCatalogs.listFields.mockResolvedValue([]);
+    mockedProducts.previewBaseUnitCorrection.mockClear();
+    mockedProducts.correctBaseUnit.mockClear();
+  });
+
+  it("con movimientos, la unidad se ve fija, dice por qué y al dueño le ofrece corregirla", async () => {
+    mockedProducts.getProduct.mockResolvedValue(LITROS_CON_HISTORIAL);
+    await abrirFicha(DUENO);
+
+    const unidad = await screen.findByLabelText("Unidad base");
+    expect(unidad).toBeDisabled();
+    expect(unidad).toHaveValue("l");
+    expect(
+      screen.getByText(
+        "Fija: ya hay movimientos registrados en esta unidad. Si la elegiste mal al dar de alta el producto, toca «Corregir unidad».",
+      ),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Corregir unidad" })).toBeInTheDocument();
+  });
+
+  it("al Encargado (sin inventory:manage) le dice que la corrige el dueño, sin botón", async () => {
+    mockedProducts.getProduct.mockResolvedValue(LITROS_CON_HISTORIAL);
+    await abrirFicha(ENCARGADO);
+
+    expect(await screen.findByLabelText("Unidad base")).toBeDisabled();
+    expect(
+      screen.getByText(
+        "Fija: ya hay movimientos registrados en esta unidad. Si se eligió mal al dar de alta el producto, el dueño puede corregirla.",
+      ),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Corregir unidad" })).not.toBeInTheDocument();
+  });
+
+  it("si es componente de otro producto, sigue fija y no ofrece corregirla", async () => {
+    mockedProducts.getProduct.mockResolvedValue({
+      ...LITROS_CON_HISTORIAL,
+      baseUnitLock: "products.base_unit_locked_by_composition",
+    });
+    await abrirFicha(DUENO);
+
+    expect(await screen.findByLabelText("Unidad base")).toBeDisabled();
+    expect(screen.getByText("Fija: este producto es componente de otro.")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Corregir unidad" })).not.toBeInTheDocument();
+  });
+
+  it("sin historial, la unidad se elige como siempre", async () => {
+    mockedProducts.getProduct.mockResolvedValue({ ...LITROS_CON_HISTORIAL, baseUnitLock: null });
+    await abrirFicha(DUENO);
+
+    const unidad = await screen.findByLabelText("Unidad base");
+    expect(unidad).toBeEnabled();
+    expect(
+      screen.getByText(
+        "Elige la unidad en la que pones el precio. El queso va en kilogramos: los gramos los escribes al vender o al dar entrada.",
+      ),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Corregir unidad" })).not.toBeInTheDocument();
+  });
+
+  it("el diálogo enseña lo que cambia con sus números y corrige al confirmar", async () => {
+    mockedProducts.getProduct.mockResolvedValue(LITROS_CON_HISTORIAL);
+    mockedProducts.previewBaseUnitCorrection.mockResolvedValue({
+      from: "l",
+      to: "unit",
+      movements: 7,
+      stock: "3",
+    });
+    mockedProducts.correctBaseUnit.mockResolvedValue({ ...LITROS_CON_HISTORIAL, baseUnit: "unit" });
+    const user = await abrirFicha(DUENO);
+
+    await user.click(await screen.findByRole("button", { name: "Corregir unidad" }));
+    const dialogo = await screen.findByRole("dialog", { name: "Corregir la unidad base" });
+    // Propone Pieza: es el error de alta más común (contar en una unidad de medida).
+    expect(within(dialogo).getByLabelText("Unidad correcta")).toHaveValue("unit");
+    expect(await within(dialogo).findByRole("status")).toHaveTextContent(
+      "Tus 7 movimientos y tu existencia de 3 se van a leer como piezas. No se convierte ninguna cantidad.",
+    );
+    expect(mockedProducts.previewBaseUnitCorrection).toHaveBeenCalledWith("prod-1", "unit");
+
+    await user.click(within(dialogo).getByRole("button", { name: "Corregir unidad" }));
+
+    await waitFor(() =>
+      expect(mockedProducts.correctBaseUnit).toHaveBeenCalledWith("prod-1", "unit"),
+    );
+    expect(await screen.findByText("Listo: la unidad base ahora es Pieza.")).toBeInTheDocument();
+    expect(
+      screen.queryByRole("dialog", { name: "Corregir la unidad base" }),
+    ).not.toBeInTheDocument();
+    expect(screen.getByLabelText("Unidad base")).toHaveValue("unit");
+    // Al corregir no se vuelve a pedir la vista previa: el producto ya está en
+    // la unidad nueva y el API respondería 400 («ya está en esa unidad»).
+    expect(mockedProducts.previewBaseUnitCorrection).toHaveBeenCalledTimes(1);
+  });
+
+  it("si el API la rechaza (decimales), el diálogo dice por qué y no deja confirmar", async () => {
+    mockedProducts.getProduct.mockResolvedValue(LITROS_CON_HISTORIAL);
+    mockedProducts.previewBaseUnitCorrection.mockRejectedValue({
+      statusCode: 409,
+      code: "products.base_unit_correction_has_fractions",
+      message:
+        "No se puede corregir a esa unidad: solo admite enteros y este producto tiene cantidades con decimales registradas (como 0.5). Eso indica que sí se medía en la unidad actual.",
+    });
+    const user = await abrirFicha(DUENO);
+
+    await user.click(await screen.findByRole("button", { name: "Corregir unidad" }));
+    const dialogo = await screen.findByRole("dialog", { name: "Corregir la unidad base" });
+
+    expect(await within(dialogo).findByRole("alert")).toHaveTextContent(
+      "No se puede corregir a esa unidad: solo admite enteros",
+    );
+    expect(within(dialogo).getByRole("button", { name: "Corregir unidad" })).toBeDisabled();
+    expect(mockedProducts.correctBaseUnit).not.toHaveBeenCalled();
   });
 });
