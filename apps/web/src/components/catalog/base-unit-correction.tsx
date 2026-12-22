@@ -1,4 +1,5 @@
 import { formatQuantity, UNIT_CODES, unitName } from "@sellpoint/shared";
+import { Lock } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { SelectField } from "@/components/form/select-field";
@@ -40,6 +41,9 @@ export function BaseUnitCorrection({
         className="w-fit"
         onClick={() => setAbierto(true)}
       >
+        {/* El mismo candado que «Cambiar» en el código de barras: la unidad
+            está protegida y este botón la corrige a propósito. */}
+        <Lock className="size-3.5" aria-hidden="true" />
         {t("products.form.correctUnit")}
       </Button>
       <Dialog
