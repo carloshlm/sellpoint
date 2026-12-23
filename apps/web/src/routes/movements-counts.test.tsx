@@ -225,13 +225,19 @@ describe("Inventario físico: captura (F3-COUNT-04)", () => {
   });
 
   /**
-   * El teórico se relee al aprobar, no al contar. Decirlo evita la pregunta
-   * más frecuente de un inventario: "¿y si alguien vende mientras cuento?".
+   * La pregunta más frecuente de un inventario: "¿y si alguien vende mientras
+   * cuento?". Gana lo contado (`confirm.service.ts`), así que lo vendido
+   * después de contar NO se descuenta. El aviso decía que «se toma en cuenta»,
+   * lo contrario, y con esa confianza las existencias quedaban infladas.
    */
-  it("avisa que el conteo se aplica sobre el saldo del momento de aprobar", async () => {
+  it("avisa que al confirmar queda lo contado y que lo vendido después de contar no se descuenta", async () => {
     await renderCount();
 
-    expect(await screen.findByText(/saldo del momento de aprobar/i)).toBeInTheDocument();
+    const aviso = await screen.findByText(/queda lo que contaste/i);
+    expect(aviso).toHaveTextContent(
+      "Lo que vendas después de contar y antes de confirmar no se descuenta",
+    );
+    expect(screen.queryByText(/se toma en cuenta/i)).not.toBeInTheDocument();
   });
 });
 

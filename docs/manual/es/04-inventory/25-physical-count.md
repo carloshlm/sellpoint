@@ -100,9 +100,12 @@ fila, usa **Contar por presentaciones**.
 
 Tres cosas conviene saber:
 
-- **Las ventas no se detienen.** El ajuste se hace sobre lo que hay en el momento
-  de confirmar, no sobre lo que había al bajar la hoja. Si vendiste mientras
-  contabas, se toma en cuenta.
+- **Cuenta y confirma con el negocio cerrado.** La caja no se detiene por un
+  conteo, pero al confirmar queda lo que contaste. Lo que vendas después de
+  contar y antes de confirmar no se descuenta, y lo que recibas no se suma. Si
+  algo cambió desde que subiste la hoja, al confirmar SellPointy te dice en
+  cuántas líneas: revisa esos productos y corrígelos con una entrada o salida
+  con motivo **Ajuste**.
 - **Confirmar lo hace un administrador.** Un conteo puede cambiar los números de
   toda una sucursal, así que hace falta el permiso de administrar el
   inventario. Quien solo registra movimientos puede capturarlo, pero el

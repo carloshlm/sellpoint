@@ -265,7 +265,7 @@
     "upload": "Choose file",
     "noFile": "No file chosen",
     "uploadHint": "Every row needs its «counted» (0 if there is nothing): an empty, negative or non-numeric one blocks approval. Uploading again replaces what was loaded before.",
-    "freshHint": "The count is applied against the balance at approval time, not the current one: if someone sells while you count, it is taken into account.",
+    "freshHint": "Once confirmed, your stock is what you counted. Anything you sell after counting and before confirming isn't deducted: count while the business is closed.",
     "theoretical": "Expected",
     "counted": "Counted",
     "difference": "Difference",

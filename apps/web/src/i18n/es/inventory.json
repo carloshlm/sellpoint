@@ -265,7 +265,7 @@
     "upload": "Elegir archivo",
     "noFile": "Ningún archivo elegido",
     "uploadHint": "Cada fila necesita su «contado» (0 si no hay nada): una vacía, negativa o con texto no deja confirmar. Subirlo de nuevo reemplaza lo cargado antes.",
-    "freshHint": "El conteo se aplica sobre el saldo del momento de aprobar, no sobre el de ahora: si alguien vende mientras cuentas, se toma en cuenta.",
+    "freshHint": "Al confirmar queda lo que contaste. Lo que vendas después de contar y antes de confirmar no se descuenta: cuenta con el negocio cerrado.",
     "theoretical": "Teórico",
     "counted": "Contado",
     "difference": "Diferencia",
