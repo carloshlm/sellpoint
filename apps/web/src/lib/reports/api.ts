@@ -171,7 +171,13 @@ export interface SalesLineRow {
   quantity: string;
   /** Null en un servicio, que no tiene unidad. */
   baseUnit: string | null;
-  presentation: { name: string; factor: string; allowFractionalInput: boolean } | null;
+  /** `isBase`: la «Bolsa 1 Kg» también vale 1. Opcional: un API anterior no lo manda. */
+  presentation: {
+    name: string;
+    factor: string;
+    allowFractionalInput: boolean;
+    isBase?: boolean;
+  } | null;
   unitPrice: string;
   taxAmount: string;
   /** Lo que cobró la línea: después de su descuento y de su parte del del ticket. */

@@ -5,6 +5,7 @@ import { PrismaService } from "../../infrastructure/prisma/prisma.service";
 import type { UserScope } from "../../infrastructure/warehouse-scope/request-warehouse-scope";
 import type { AuthUser } from "../auth/types/auth-user";
 import { descripcionDeFila } from "../pos/ticket.service";
+import { basePresentationIds } from "../products/base-unit";
 import type { SalesLinesQueryDto } from "./dto/sales-report.dto";
 import { SalesReportService } from "./sales-report.service";
 
@@ -37,7 +38,16 @@ export interface SalesLineRow {
   quantity: string;
   /** Null en un servicio: no sale del anaquel, como en el ticket. */
   baseUnit: string | null;
-  presentation: { name: string; factor: string; allowFractionalInput: boolean } | null;
+  /**
+   * `isBase` distingue la «Bolsa 1 Kg» de la presentación base, que también
+   * vale 1: sin él, 5 bolsas se leían «5 kilogramos» (Carlos, 2026-12-23).
+   */
+  presentation: {
+    name: string;
+    factor: string;
+    allowFractionalInput: boolean;
+    isBase: boolean;
+  } | null;
   unitPrice: string;
   /** El impuesto de la línea: lo que el motor le repartió de cada componente. */
   taxAmount: string;
@@ -81,7 +91,14 @@ const COLUMNAS = {
   product: { select: { sku: true, name: true, baseUnit: true } },
   service: { select: { code: true, name: true } },
   presentation: {
-    select: { name: true, factor: true, barcode: true, allowFractionalInput: true },
+    select: {
+      id: true,
+      productId: true,
+      name: true,
+      factor: true,
+      barcode: true,
+      allowFractionalInput: true,
+    },
   },
 } satisfies Prisma.SaleItemSelect;
 
@@ -155,7 +172,7 @@ export class SalesLinesReportService {
       ]);
 
       return {
-        rows: filas.map(aFila),
+        rows: await aFilas(tx, filas),
         totals:
           suma._sum.lineTotal === null
             ? null
@@ -194,7 +211,7 @@ export class SalesLinesReportService {
   ): Promise<SalesLineRow[]> {
     const where = await this.where(user, scope, query, kind);
     return this.prisma.withTenantContext(user.tenantId, async (tx) =>
-      (await tx.saleItem.findMany({ where, orderBy: ORDEN, select: COLUMNAS })).map(aFila),
+      aFilas(tx, await tx.saleItem.findMany({ where, orderBy: ORDEN, select: COLUMNAS })),
     );
   }
 
@@ -269,7 +286,18 @@ async function leerArticulo(
 
 type LineaLeida = Prisma.SaleItemGetPayload<{ select: typeof COLUMNAS }>;
 
-function aFila(linea: LineaLeida): SalesLineRow {
+async function aFilas(
+  tx: Prisma.TransactionClient,
+  lineas: readonly LineaLeida[],
+): Promise<SalesLineRow[]> {
+  const bases = await basePresentationIds(
+    tx,
+    lineas.flatMap((linea) => (linea.presentation === null ? [] : [linea.presentation.productId])),
+  );
+  return lineas.map((linea) => aFila(linea, bases));
+}
+
+function aFila(linea: LineaLeida, bases: ReadonlySet<string>): SalesLineRow {
   const { sale, product, service, presentation } = linea;
   return {
     id: linea.id,
@@ -293,6 +321,7 @@ function aFila(linea: LineaLeida): SalesLineRow {
             name: presentation.name,
             factor: presentation.factor.toString(),
             allowFractionalInput: presentation.allowFractionalInput,
+            isBase: bases.has(presentation.id),
           },
     unitPrice: linea.unitPrice.toFixed(2),
     taxAmount: linea.taxAmount.toFixed(2),

@@ -395,6 +395,7 @@ describe("Ventas por producto y por servicio", () => {
         name: "Caja ×12",
         factor: "12",
         allowFractionalInput: false,
+        isBase: false,
       });
       expect(rows[2]?.baseUnit).toBe("unit");
       // Sin el estado de la venta: todas las que lista son cobradas.

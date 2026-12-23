@@ -964,6 +964,32 @@ describe("Pantallas de reporte (F5-STK-04 / F5-SALES-03)", () => {
   });
 
   /**
+   * Carlos (2026-12-23): la «Bolsa 1 Kg» vale un kilo, igual que la
+   * presentación base, pero es un empaque. El reporte la nombra como el ticket.
+   */
+  it("«Ventas por producto» nombra la bolsa de 1 kg; lo de a granel dice solo sus kilos", async () => {
+    const queso = (id: string, quantity: string, name: string, isBase: boolean) =>
+      filaLinea({
+        id,
+        name: "Queso Oaxaca",
+        quantity,
+        baseUnit: "kg",
+        presentation: { name, factor: "1", allowFractionalInput: isBase, isBase },
+      });
+    mocked.getSalesLinesReport.mockResolvedValue({
+      rows: [queso("si1", "5", "Bolsa 1 Kg", false), queso("si2", "2.5", "Kilogramo", true)],
+      totals: { tax: "0.00", total: "260.00" },
+      total: 2,
+      page: 1,
+      pageSize: 20,
+    });
+    await renderRuta("/reports/sales-by-product");
+
+    expect(await screen.findByText("5 Bolsa 1 Kg (5 kilogramos)")).toBeInTheDocument();
+    expect(screen.getByText("2.500 kilogramos")).toBeInTheDocument();
+  });
+
+  /**
    * F10-RPT-02 — las dos pantallas aceptan `itemId`, `warehouseId`, `from` y
    * `to` en la URL: así llegan ya filtradas desde el aviso «creció» del panel
    * (Carlos, 2026-11-25) y desde los reportes por artículo.

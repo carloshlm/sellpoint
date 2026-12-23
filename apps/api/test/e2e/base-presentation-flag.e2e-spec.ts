@@ -343,6 +343,20 @@ describe("La presentación base viaja marcada con `isBase`", () => {
       const texto = await papel(`/pos/sales/${venta.id}/ticket?width=80mm`);
       expect(texto).toMatch(/Filas:\s*3\s*·\s*Unidades:\s*8/);
       expect(texto).toMatch(/5\s*Bolsa\s*1\s*Kg\s*\(5\s*kilogramos\)/);
+
+      // «Ventas por producto» escribe la cantidad como el ticket: necesita la
+      // misma marca para no leer las 5 bolsas como «5 kilogramos».
+      const reporte = await api(negocio.token).get("/reports/sales-by-product").expect(200);
+      const marcas = (
+        reporte.body as { rows: { presentation: { name: string; isBase: boolean } | null }[] }
+      ).rows.map((fila) => [fila.presentation?.name, fila.presentation?.isBase]);
+      expect(marcas).toEqual(
+        expect.arrayContaining([
+          ["Bolsa 1 Kg", false],
+          ["Bolsa 10 Kg", false],
+          ["Kilogramo", true],
+        ]),
+      );
     });
   });
 
