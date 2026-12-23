@@ -1,6 +1,6 @@
 @import "tailwindcss";
 @import "tw-animate-css";
-@import "shadcn/tailwind.css";
+@import "./shadcn.css";
 @import "@fontsource-variable/geist";
 /* La letra de la MARCA (2026-09-19): la misma del sitio sellpointy.com, solo
    para la palabra «SellPointy» de las pantallas de acceso y del wizard. El

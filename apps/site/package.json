@@ -15,7 +15,7 @@
   },
   "dependencies": {
     "@sellpoint/shared": "workspace:*",
-    "astro": "^7.3.3",
+    "astro": "^7.4.14",
     "marked": "^18.0.13"
   },
   "devDependencies": {
