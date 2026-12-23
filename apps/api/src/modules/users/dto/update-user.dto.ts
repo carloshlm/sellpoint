@@ -17,6 +17,8 @@ export const updateUserSchema = z
     defaultWarehouseId: z.uuid().nullish(),
     /** F10-PASSKEY-03: si no tiene passkey, la registra al entrar. */
     passkeyRequired: z.boolean().optional(),
+    /** F10-PASSKEY-05: solo entra desde los equipos autorizados. Desde Pro. */
+    trustedDeviceRequired: z.boolean().optional(),
   })
   .refine((data) => Object.values(data).some((value) => value !== undefined), {
     message: "users.invalid_body",

@@ -15,5 +15,6 @@
   "cannot_reset_higher_passkeys": "No puedes quitar las passkeys de alguien que tiene más permisos que tú",
   "no_passkeys": "Esta persona no tiene passkeys",
   "cannot_change_higher_passkey_rule": "No puedes cambiar cómo entra alguien que tiene más permisos que tú",
+  "device_rule_not_for_admins": "A quien administra usuarios no se le puede limitar a equipos autorizados: siempre tiene que haber alguien que los apruebe",
   "register_own_passkey_first": "Primero registra tu passkey en «Mi perfil»"
 }

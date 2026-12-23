@@ -227,6 +227,15 @@ function buildService(overrides?: {
     cancelPending: jest.fn().mockResolvedValue(undefined),
   };
 
+  // F10-PASSKEY-05: aquí a nadie se le limita a los equipos autorizados; lo
+  // cubre el e2e `auth-trusted-devices`, con la cookie y la base de verdad.
+  const deviceGate = {
+    readPass: jest.fn().mockResolvedValue({ enabled: false, credential: null }),
+    screen: jest.fn().mockResolvedValue(null),
+    rejectCopy: jest.fn().mockResolvedValue(false),
+    admit: jest.fn().mockResolvedValue({ allowed: true, deviceId: null }),
+  };
+
   const service = new AuthService(
     tenantsService,
     hasher,
@@ -243,6 +252,7 @@ function buildService(overrides?: {
     entitlements as never,
     termsService,
     secondStep as never,
+    deviceGate as never,
   );
 
   return {

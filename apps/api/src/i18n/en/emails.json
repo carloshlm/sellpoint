@@ -123,5 +123,12 @@
     "body": "Someone signed in to your account with your password and one of your backup codes. That code no longer works. In \"My profile\" you can see how many you have left and get new ones.",
     "cta": "View my passkeys",
     "expiry": "If this wasn't you, change your password right away."
+  },
+  "deviceCopied": {
+    "subject": "We removed an authorized device from your SellPointy business",
+    "greeting": "Hi {firstName},",
+    "body": "The authorization for the device “{deviceName}” was used from two different places, so we removed it and closed the sessions open on it. Someone may have copied it, or that computer may have been restored from a backup.",
+    "cta": "See authorized devices",
+    "expiry": "If you recognize the device, authorize it again. If not, ask the people who use it to change their password."
   }
 }

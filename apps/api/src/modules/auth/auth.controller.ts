@@ -45,9 +45,20 @@ import {
   type RecoveryCodeLoginDto,
   recoveryCodeLoginSchema,
 } from "./passkeys/passkey.schemas";
+import { deviceCookieReader, sendDeviceCookie } from "./trusted-devices/device-credential";
+import type { SessionMeta } from "./trusted-devices/device-gate.service";
 import type { AuthUser } from "./types/auth-user";
 
 const MS_PER_DAY = 24 * 60 * 60 * 1000;
+
+/** Para lo que abre o renueva una sesión: lleva también la credencial del equipo. */
+function sessionMeta(request: Request): SessionMeta {
+  return {
+    ip: request.ip,
+    userAgent: request.headers["user-agent"],
+    deviceCookie: deviceCookieReader(request),
+  };
+}
 
 // f1-auth AUTH-REQ-12/U6-02: guard aplicado a NIVEL DE CONTROLLER — cubre
 // todas las rutas de /auth/* con el chequeo de IP (design AD-7: "/auth/*"
@@ -117,11 +128,15 @@ export class AuthController {
     @Req() request: Request,
     @Res({ passthrough: true }) response: Response,
   ) {
-    const result = await this.authService.login(dto, {
-      ip: request.ip,
-      userAgent: request.headers["user-agent"],
-    });
+    const result = await this.authService.login(dto, sessionMeta(request));
 
+    // F10-PASSKEY-05: este equipo necesita permiso. La única cookie es la suya,
+    // para reconocerlo cuando lo aprueben.
+    if ("deviceApprovalRequired" in result) {
+      const { deviceCookie, ...body } = result;
+      sendDeviceCookie(response, this.cookieEnv, deviceCookie);
+      return body;
+    }
     // F10-PASSKEY: falta el segundo paso. Sin cookie y sin token: todavía no
     // hay sesión.
     if ("passkeyRequired" in result || "passkeySetupRequired" in result) {
@@ -138,10 +153,11 @@ export class AuthController {
     @Req() request: Request,
     @Res({ passthrough: true }) response: Response,
   ) {
-    const result = await this.authService.loginWithPasskey(dto.challengeToken, dto.response, {
-      ip: request.ip,
-      userAgent: request.headers["user-agent"],
-    });
+    const result = await this.authService.loginWithPasskey(
+      dto.challengeToken,
+      dto.response,
+      sessionMeta(request),
+    );
     return this.startSession(response, result);
   }
 
@@ -156,10 +172,11 @@ export class AuthController {
     @Req() request: Request,
     @Res({ passthrough: true }) response: Response,
   ) {
-    const result = await this.authService.loginWithNewPasskey(dto.challengeToken, dto, {
-      ip: request.ip,
-      userAgent: request.headers["user-agent"],
-    });
+    const result = await this.authService.loginWithNewPasskey(
+      dto.challengeToken,
+      dto,
+      sessionMeta(request),
+    );
     return {
       ...this.startSession(response, result),
       recoveryCodes: result.recoveryCodes,
@@ -175,10 +192,11 @@ export class AuthController {
     @Req() request: Request,
     @Res({ passthrough: true }) response: Response,
   ) {
-    const result = await this.authService.loginWithRecoveryCode(dto.challengeToken, dto.code, {
-      ip: request.ip,
-      userAgent: request.headers["user-agent"],
-    });
+    const result = await this.authService.loginWithRecoveryCode(
+      dto.challengeToken,
+      dto.code,
+      sessionMeta(request),
+    );
     return this.startSession(response, result);
   }
 
@@ -188,6 +206,7 @@ export class AuthController {
       result.refreshToken,
       buildRefreshCookieOptions(this.cookieEnv, this.refreshTtlMs),
     );
+    sendDeviceCookie(response, this.cookieEnv, result.deviceCookie);
     return { accessToken: result.accessToken, expiresIn: result.expiresIn, user: result.user };
   }
 
@@ -201,10 +220,7 @@ export class AuthController {
     const rawToken = request.cookies?.[REFRESH_COOKIE_NAME] as string | undefined;
 
     try {
-      const result = await this.authService.refresh(rawToken, {
-        ip: request.ip,
-        userAgent: request.headers["user-agent"],
-      });
+      const result = await this.authService.refresh(rawToken, sessionMeta(request));
 
       response.cookie(
         REFRESH_COOKIE_NAME,
@@ -309,7 +325,7 @@ export class AuthController {
       user,
       dto,
       request.cookies?.[REFRESH_COOKIE_NAME] as string | undefined,
-      { ip: request.ip, userAgent: request.headers["user-agent"] },
+      sessionMeta(request),
     );
   }
 

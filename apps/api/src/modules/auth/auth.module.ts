@@ -16,6 +16,9 @@ import { AuthRepository } from "./repositories/auth.repository";
 import { OneTimeTokenService } from "./services/one-time-token.service";
 import { RefreshTokenService } from "./services/refresh-token.service";
 import { TokenService } from "./services/token.service";
+import { DeviceGateService } from "./trusted-devices/device-gate.service";
+import { TrustedDevicesController } from "./trusted-devices/trusted-devices.controller";
+import { TrustedDevicesService } from "./trusted-devices/trusted-devices.service";
 
 // f1-auth design §2: auth → tenants, auth → mail, auth → audit — nunca al
 // revés. TokenService se muda ACÁ desde U3 (login lo necesita para firmar) y
@@ -24,7 +27,7 @@ import { TokenService } from "./services/token.service";
 // AppModule, sin duplicar el provider.
 @Module({
   imports: [TenantsModule, MailModule, AuditModule, BillingModule, LegalModule],
-  controllers: [AuthController, PasskeysController],
+  controllers: [AuthController, PasskeysController, TrustedDevicesController],
   providers: [
     AuthService,
     AuthRepository,
@@ -36,6 +39,8 @@ import { TokenService } from "./services/token.service";
     AuthChallengeService,
     SecondStepService,
     PasskeysService,
+    DeviceGateService,
+    TrustedDevicesService,
   ],
   // AuthRepository + OneTimeTokenService se exportan para
   // `UserInvitationService` (gap S1, UsersModule): la invitación emite un

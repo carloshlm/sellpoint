@@ -40,6 +40,7 @@ describe("los módulos incluidos por plan", () => {
     expect(MODULE_MIN_PLAN.purchases).toBe("pro");
     expect(MODULE_MIN_PLAN.restaurant).toBe("plus");
     expect(MODULE_MIN_PLAN.variants).toBe("plus");
+    expect(MODULE_MIN_PLAN.trusted_devices).toBe("pro");
   });
 
   /**
@@ -74,8 +75,14 @@ describe("los módulos incluidos por plan", () => {
   });
 
   it("planModules devuelve los incluidos en el orden del catálogo", () => {
-    expect(planModules("plus")).toEqual(["purchases", "expenses", "restaurant", "variants"]);
-    expect(planModules("pro")).toEqual(["purchases", "expenses"]);
+    expect(planModules("plus")).toEqual([
+      "purchases",
+      "expenses",
+      "restaurant",
+      "variants",
+      "trusted_devices",
+    ]);
+    expect(planModules("pro")).toEqual(["purchases", "expenses", "trusted_devices"]);
     expect(planModules("basic")).toEqual(["expenses"]);
     expect(planModules("free")).toEqual([]);
   });

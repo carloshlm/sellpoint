@@ -5,6 +5,7 @@ import type { PermEpochService } from "../../infrastructure/redis/perm-epoch.ser
 import type { AuditService } from "../audit/audit.service";
 import type { AuthRepository } from "../auth/repositories/auth.repository";
 import type { AuthUser } from "../auth/types/auth-user";
+import type { EntitlementsService } from "../billing/entitlements.service";
 import type { PlanLimitService } from "../billing/plan-limit.service";
 import type { UserInvitationService } from "./user-invitation.service";
 import { UsersAdminService } from "./users-admin.service";
@@ -71,6 +72,7 @@ function buildService() {
       status: "invited",
       locale: "es",
       passkeyRequired: false,
+      trustedDeviceRequired: false,
     }),
     findFirst: jest.fn(),
     findFirstOrThrow: jest.fn(),
@@ -111,6 +113,9 @@ function buildService() {
     resolvePermissionCodes: jest.fn().mockResolvedValue([]),
     revokeAllRefreshTokensForUser: jest.fn().mockResolvedValue(undefined),
   } as unknown as AuthRepository;
+  const entitlements = {
+    resolve: jest.fn().mockResolvedValue({ modules: [] }),
+  } as unknown as EntitlementsService;
 
   const service = new UsersAdminService(
     prisma as never,
@@ -120,6 +125,7 @@ function buildService() {
     userInvitationService,
     planLimits,
     authRepository,
+    entitlements,
   );
   return { service, tx, auditService, permEpochService, userInvitationService, planLimits };
 }
@@ -163,6 +169,7 @@ describe("UsersAdminService.create (F1-RBAC-03)", () => {
       roles: [{ id: "role-1", name: "Encargado", systemKey: "manager" }],
       passkeyCount: 0,
       passkeyRequired: false,
+      trustedDeviceRequired: false,
     });
   });
 
@@ -265,6 +272,7 @@ describe("UsersAdminService.resendInvitation — gap S1", () => {
       locale: "en",
       _count: { passkeys: 0 },
       passkeyRequired: false,
+      trustedDeviceRequired: false,
       roles: [{ role: { id: "role-1", name: "Encargado", systemKey: "manager" } }],
     });
   }
@@ -376,6 +384,7 @@ describe("UsersAdminService.update (F1-RBAC-03)", () => {
       locale: "en",
       _count: { passkeys: 0 },
       passkeyRequired: false,
+      trustedDeviceRequired: false,
       roles: [{ role: { id: "role-2", name: "Consulta", systemKey: "viewer" } }],
     });
   }
@@ -499,6 +508,7 @@ describe("UsersAdminService.update — W1b hardening (verify #274 pasada 2): esc
       locale: "en",
       _count: { passkeys: 0 },
       passkeyRequired: false,
+      trustedDeviceRequired: false,
       roles: [{ role: { id: "role-1", name: "Encargado", systemKey: "manager" } }],
     });
     tx.role.findMany.mockResolvedValueOnce([
@@ -532,6 +542,7 @@ describe("UsersAdminService.suspend/reactivate (F1-RBAC-03)", () => {
       locale: "es",
       _count: { passkeys: 0 },
       passkeyRequired: false,
+      trustedDeviceRequired: false,
       roles: [],
     });
     tx.user.update.mockResolvedValue({
@@ -579,6 +590,7 @@ describe("UsersAdminService.suspend/reactivate (F1-RBAC-03)", () => {
       locale: "es",
       _count: { passkeys: 0 },
       passkeyRequired: false,
+      trustedDeviceRequired: false,
       roles: [],
     });
 
@@ -598,6 +610,7 @@ describe("UsersAdminService.suspend/reactivate (F1-RBAC-03)", () => {
       locale: "es",
       _count: { passkeys: 0 },
       passkeyRequired: false,
+      trustedDeviceRequired: false,
       roles: [],
     });
     tx.user.update.mockResolvedValue({
@@ -628,6 +641,7 @@ describe("UsersAdminService.suspend/reactivate (F1-RBAC-03)", () => {
       locale: "es",
       _count: { passkeys: 0 },
       passkeyRequired: false,
+      trustedDeviceRequired: false,
       roles: [],
     };
     tx.user.findFirst.mockResolvedValue(suspendido);
@@ -655,6 +669,7 @@ describe("UsersAdminService.suspend — W2 hardening (verify #274): protege al �
       locale: "es",
       _count: { passkeys: 0 },
       passkeyRequired: false,
+      trustedDeviceRequired: false,
       roles: [{ role: { id: "role-1", name: "Administrador", systemKey: "admin" } }],
     });
     // Post-mutación (simulada, actor DISTINTO al target): sin este admin
@@ -687,6 +702,7 @@ describe("UsersAdminService.suspend — W2 hardening (verify #274): protege al �
       locale: "es",
       _count: { passkeys: 0 },
       passkeyRequired: false,
+      trustedDeviceRequired: false,
       roles: [{ role: { id: "role-1", name: "Administrador", systemKey: "admin" } }],
     });
     tx.user.update.mockResolvedValue({
@@ -729,6 +745,7 @@ describe("UsersAdminService.list/findOne (F1-RBAC-03)", () => {
         locale: "es",
         _count: { passkeys: 2 },
         passkeyRequired: false,
+        trustedDeviceRequired: false,
         roles: [
           { role: { id: "role-1", name: "Encargado", systemKey: "manager" } },
           { role: { id: "role-9", name: "Recepción", systemKey: null } },
@@ -755,6 +772,7 @@ describe("UsersAdminService.list/findOne (F1-RBAC-03)", () => {
         ],
         passkeyCount: 2,
         passkeyRequired: false,
+        trustedDeviceRequired: false,
       }),
     ]);
   });

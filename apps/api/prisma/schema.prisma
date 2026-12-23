@@ -153,6 +153,7 @@ model Tenant {
   userPasskeys            UserPasskey[]
   userRecoveryCodes       UserRecoveryCode[]
   authChallenges          AuthChallenge[]
+  trustedDevices          TrustedDevice[]
   warehouseScopes         UserWarehouseScope[]
 
   // Motor de catálogos (Fase 2)
@@ -249,46 +250,48 @@ enum UserStatus {
 }
 
 model User {
-  id                 String     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  tenantId           String     @map("tenant_id") @db.Uuid
+  id                    String     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId              String     @map("tenant_id") @db.Uuid
   // f1-auth D1 (decision-email-global, #228): único GLOBAL, no por tenant —
   // login no pide selector de tenant. El unique real es un índice FUNCIONAL
   // sobre lower(email) (Prisma no soporta índices funcionales en el schema,
   // igual que el CHECK de abajo: vive a mano en la migración
   // _auth_login_gateway). NO declarar @unique acá — generaría un índice
   // btree plano redundante/inconsistente con el funcional.
-  email              String
+  email                 String
   // Nullable: los usuarios nacen invitados, el password llega al aceptar
-  passwordHash       String?    @map("password_hash")
-  employeeNumber     String?    @map("employee_number")
-  firstName          String     @map("first_name")
-  lastName           String     @map("last_name")
-  secondLastName     String?    @map("second_last_name")
-  status             UserStatus @default(invited)
+  passwordHash          String?    @map("password_hash")
+  employeeNumber        String?    @map("employee_number")
+  firstName             String     @map("first_name")
+  lastName              String     @map("last_name")
+  secondLastName        String?    @map("second_last_name")
+  status                UserStatus @default(invited)
   // CHAR(2) con CHECK (locale IN ('es','en')) — CHECK en el SQL de la migración
-  locale             String     @default("es") @db.Char(2)
-  emailVerifiedAt    DateTime?  @map("email_verified_at") @db.Timestamptz(6)
+  locale                String     @default("es") @db.Char(2)
+  emailVerifiedAt       DateTime?  @map("email_verified_at") @db.Timestamptz(6)
   // F3-HOME-01. El almacén ASIGNADO: desde dónde opera por defecto. Distinto
   // del ALCANCE (`warehouseScopes`, la lista de dónde PUEDE operar): el POS de
   // F4 no puede vender desde "una lista", necesita un almacén concreto.
   // Nullable a propósito — un Viewer contable no opera stock.
-  defaultWarehouseId String?    @map("default_warehouse_id") @db.Uuid
+  defaultWarehouseId    String?    @map("default_warehouse_id") @db.Uuid
   // F7-DB-06: el plano de administración del DUEÑO de la plataforma (no
   // existe SuperAdmin: los roles son por tenant). El guard lo exige en AND
   // con la whitelist BILLING_ADMIN_EMAILS del env. Excluido a propósito de
   // updateUserSchema (un PATCH jamás lo escribe) y NUNCA viaja en el JWT —
   // se consulta por PK solo en /admin/*, para que revocarlo sea inmediato.
-  isPlatformAdmin    Boolean    @default(false) @map("is_platform_admin")
+  isPlatformAdmin       Boolean    @default(false) @map("is_platform_admin")
   // F10-PASSKEY-03: su administrador le exige una passkey para entrar.
-  passkeyRequired    Boolean    @default(false) @map("passkey_required")
+  passkeyRequired       Boolean    @default(false) @map("passkey_required")
+  // F10-PASSKEY-05: solo entra desde los equipos que su administrador autorizó.
+  trustedDeviceRequired Boolean    @default(false) @map("trusted_device_required")
   /// F11-SITE-LEGAL-02/03: la versión de los términos que este usuario aceptó,
   /// y cuándo. NULL en las dos = nunca aceptó — el estado de todos mientras
   /// `CURRENT_TERMS_VERSION` siga dormido. El CHECK que las obliga a viajar
   /// juntas vive en la migración.
-  termsVersion       String?    @map("terms_version") @db.VarChar(32)
-  termsAcceptedAt    DateTime?  @map("terms_accepted_at") @db.Timestamptz(6)
-  createdAt          DateTime   @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt          DateTime   @updatedAt @map("updated_at") @db.Timestamptz(6)
+  termsVersion          String?    @map("terms_version") @db.VarChar(32)
+  termsAcceptedAt       DateTime?  @map("terms_accepted_at") @db.Timestamptz(6)
+  createdAt             DateTime   @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt             DateTime   @updatedAt @map("updated_at") @db.Timestamptz(6)
 
   tenant                    Tenant                   @relation(fields: [tenantId], references: [id])
   roles                     UserRole[]
@@ -298,6 +301,9 @@ model User {
   passkeys                  UserPasskey[]
   recoveryCodes             UserRecoveryCode[]
   authChallenges            AuthChallenge[]
+  devicesRequested          TrustedDevice[]          @relation("TrustedDeviceRequestedBy")
+  devicesAuthorized         TrustedDevice[]          @relation("TrustedDeviceAuthorizedBy")
+  devicesLastUsed           TrustedDevice[]          @relation("TrustedDeviceLastUsedBy")
   warehouseScopes           UserWarehouseScope[]
   defaultWarehouse          Warehouse?               @relation("UserDefaultWarehouse", fields: [defaultWarehouseId], references: [id], onDelete: Restrict)
   // Dos relaciones al mismo modelo: quién REGISTRÓ el movimiento (siempre) y
@@ -389,14 +395,19 @@ model RefreshToken {
   // respaldo). NULL = solo contraseña. Cada rotación lo copia a la fila nueva:
   // si no, la marca se perdería en la primera renovación (15 minutos).
   mfaAt     DateTime? @map("mfa_at") @db.Timestamptz(6)
+  // F10-PASSKEY-05: desde qué equipo autorizado se abrió o se renovó. NULL = uno
+  // sin autorizar. Quitar el equipo cierra las sesiones que lo llevan.
+  deviceId  String?   @map("device_id") @db.Uuid
   createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
 
-  tenant Tenant @relation(fields: [tenantId], references: [id])
-  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tenant Tenant         @relation(fields: [tenantId], references: [id])
+  user   User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  device TrustedDevice? @relation(fields: [deviceId], references: [id], onDelete: SetNull)
 
   @@index([familyId])
   @@index([userId])
   @@index([tenantId])
+  @@index([deviceId])
   @@map("refresh_tokens")
 }
 
@@ -509,6 +520,43 @@ model AuthChallenge {
   @@index([userId])
   @@index([tenantId])
   @@map("auth_challenges")
+}
+
+// F10-PASSKEY-05: los navegadores desde los que se puede entrar, y las
+// solicitudes que esperan a un administrador (`pending`). La credencial vive en
+// una cookie del navegador, no del usuario: autorizado una vez, vale para todo
+// el negocio. Aquí quedan solo sus huellas. La serie no cambia e identifica al
+// equipo; el secreto cambia al entrar, y uno que ya fue reemplazado delata una
+// copia. El CHECK que separa solicitudes de equipos vive en la migración.
+model TrustedDevice {
+  id                 String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId           String    @map("tenant_id") @db.Uuid
+  status             String    @db.VarChar(16)
+  name               String?   @db.VarChar(60)
+  code               String?   @db.Char(4)
+  seriesHash         String    @unique @map("series_hash")
+  secretHash         String    @map("secret_hash")
+  // Sigue valiendo hasta que el nuevo se usa: una respuesta que se perdió en el
+  // camino no deja fuera a la caja.
+  previousSecretHash String?   @map("previous_secret_hash")
+  rotatedAt          DateTime  @map("rotated_at") @db.Timestamptz(6)
+  userAgent          String?   @map("user_agent") @db.VarChar(512)
+  requestedById      String?   @map("requested_by_id") @db.Uuid
+  authorizedById     String?   @map("authorized_by_id") @db.Uuid
+  authorizedAt       DateTime? @map("authorized_at") @db.Timestamptz(6)
+  lastUsedById       String?   @map("last_used_by_id") @db.Uuid
+  lastUsedAt         DateTime? @map("last_used_at") @db.Timestamptz(6)
+  expiresAt          DateTime? @map("expires_at") @db.Timestamptz(6)
+  createdAt          DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  tenant        Tenant         @relation(fields: [tenantId], references: [id])
+  requestedBy   User?          @relation("TrustedDeviceRequestedBy", fields: [requestedById], references: [id], onDelete: SetNull)
+  authorizedBy  User?          @relation("TrustedDeviceAuthorizedBy", fields: [authorizedById], references: [id], onDelete: SetNull)
+  lastUsedBy    User?          @relation("TrustedDeviceLastUsedBy", fields: [lastUsedById], references: [id], onDelete: SetNull)
+  refreshTokens RefreshToken[]
+
+  @@index([tenantId])
+  @@map("trusted_devices")
 }
 
 // Tabla MAESTRA de monedas (global, sin tenant_id, sin RLS). Datos de

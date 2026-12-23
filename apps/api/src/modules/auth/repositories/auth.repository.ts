@@ -23,6 +23,8 @@ export interface CreateRefreshTokenInput {
   expiresAt: Date;
   /** F10-PASSKEY: cuándo pasó esta sesión el segundo paso; ausente si no lo hizo. */
   mfaAt?: Date | null;
+  /** F10-PASSKEY-05: el equipo autorizado desde el que se abre; ausente si no lo está. */
+  deviceId?: string | null;
 }
 
 export interface CreatePasswordResetTokenInput {
@@ -225,6 +227,22 @@ export class AuthRepository {
       where: { userId, revokedAt: null },
       data: { revokedAt },
     });
+  }
+
+  /**
+   * F10-PASSKEY-05: al limitar a alguien, cierra lo que tiene abierto fuera de
+   * los equipos autorizados. Devuelve si había algo.
+   */
+  async revokeRefreshTokensOutsideDevices(
+    tx: Prisma.TransactionClient,
+    userId: string,
+    revokedAt: Date,
+  ): Promise<boolean> {
+    const { count } = await tx.refreshToken.updateMany({
+      where: { userId, revokedAt: null, deviceId: null },
+      data: { revokedAt },
+    });
+    return count > 0;
   }
 
   /**

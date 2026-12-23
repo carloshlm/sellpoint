@@ -286,7 +286,7 @@ describe("AuthController.changePassword/listSessions — F1-WEB-AUTH-10 (W1 f1-a
       authUser,
       { currentPassword: "twelve-characters", newPassword: "brand-new-password-12" },
       "raw-refresh-1",
-      { ip: "1.2.3.4", userAgent: "jest" },
+      { ip: "1.2.3.4", userAgent: "jest", deviceCookie: expect.any(Function) },
     );
     expect(body).toEqual({ accessToken: "access-nuevo", expiresIn: 900 });
   });

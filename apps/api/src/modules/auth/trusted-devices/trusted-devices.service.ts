@@ -1,0 +1,285 @@
+import { ConflictException, Inject, Injectable, NotFoundException } from "@nestjs/common";
+import { fullName } from "@sellpoint/shared";
+import type { Prisma } from "../../../generated/prisma/client";
+import { CLOCK, type ClockPort } from "../../../infrastructure/clock/clock.port";
+import { PrismaService } from "../../../infrastructure/prisma/prisma.service";
+import { AuditService } from "../../audit/audit.service";
+import type { RequestMeta } from "../auth.service";
+import { AuthRepository } from "../repositories/auth.repository";
+import { OneTimeTokenService } from "../services/one-time-token.service";
+import { resolveOwnFamilyId } from "../services/own-family";
+import type { AuthUser } from "../types/auth-user";
+import { describeBrowser } from "./describe-browser";
+import { type DeviceCookie, type DeviceCredential, serializeCredential } from "./device-credential";
+import { DeviceGateService } from "./device-gate.service";
+
+export interface TrustedDeviceSummary {
+  id: string;
+  name: string;
+  browser: string | null;
+  os: string | null;
+  authorizedAt: string;
+  authorizedBy: string | null;
+  lastUsedAt: string | null;
+  lastUsedBy: string | null;
+  /** Es el navegador desde el que se está mirando la lista. */
+  current: boolean;
+}
+
+export interface DeviceRequestSummary {
+  id: string;
+  code: string;
+  browser: string | null;
+  os: string | null;
+  requestedAt: string;
+  requestedBy: string | null;
+}
+
+export interface TrustedDeviceList {
+  devices: TrustedDeviceSummary[];
+  requests: DeviceRequestSummary[];
+}
+
+/** Lo que identifica al navegador de quien administra: su equipo y su sesión. */
+export interface OwnBrowser {
+  credential: DeviceCredential | null;
+  refreshToken: string | undefined;
+}
+
+const PERSON_NAME = { select: { firstName: true, lastName: true, secondLastName: true } } as const;
+
+/**
+ * F10-PASSKEY-05 — la administración de los equipos autorizados: verlos,
+ * autorizar el propio, aprobar las solicitudes, nombrarlos y quitarlos. Quién
+ * entra desde cuál lo decide `DeviceGateService`.
+ */
+@Injectable()
+export class TrustedDevicesService {
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly gate: DeviceGateService,
+    private readonly authRepository: AuthRepository,
+    private readonly oneTimeTokenService: OneTimeTokenService,
+    private readonly auditService: AuditService,
+    @Inject(CLOCK) private readonly clock: ClockPort,
+  ) {}
+
+  list(actor: AuthUser, credential: DeviceCredential | null): Promise<TrustedDeviceList> {
+    return this.prisma.withTenantContext(actor.tenantId, (tx) => this.readList(tx, credential));
+  }
+
+  /** «Autorizar este equipo»: el navegador desde el que el administrador entró. */
+  async authorizeOwn(
+    actor: AuthUser,
+    name: string,
+    own: OwnBrowser,
+    meta: RequestMeta,
+  ): Promise<{ list: TrustedDeviceList; deviceCookie?: DeviceCookie }> {
+    const familyId = await this.ownFamilyId(actor, own);
+    return this.prisma.withTenantContext(actor.tenantId, async (tx) => {
+      const known = await this.gate.identify(tx, own);
+      if (known?.status === "active" && known.secret !== "replaced") {
+        throw new ConflictException({ message: "auth.device_already_authorized" });
+      }
+      let credential = own.credential;
+      let deviceId: string;
+      if (known?.status === "pending" && known.secret === "current") {
+        // Un cajero ya lo había pedido desde aquí: se aprueba esa solicitud.
+        deviceId = known.id;
+        await tx.trustedDevice.update({
+          where: { id: deviceId },
+          data: this.approval(actor, name),
+        });
+      } else {
+        const series = this.oneTimeTokenService.generate();
+        const secret = this.oneTimeTokenService.generate();
+        credential = { series: series.token, secret: secret.token };
+        const created = await tx.trustedDevice.create({
+          data: {
+            ...this.approval(actor, name),
+            tenantId: actor.tenantId,
+            seriesHash: series.tokenHash,
+            secretHash: secret.tokenHash,
+            rotatedAt: this.clock.now(),
+            userAgent: meta.userAgent?.slice(0, 512) ?? null,
+            lastUsedAt: this.clock.now(),
+            lastUsedById: actor.userId,
+          },
+        });
+        deviceId = created.id;
+      }
+      // Su sesión ya está en un equipo autorizado: quitarlo también la alcanza.
+      if (familyId) {
+        await tx.refreshToken.updateMany({
+          where: { familyId, revokedAt: null },
+          data: { deviceId },
+        });
+      }
+      await this.audit(tx, actor, "device.authorized", deviceId, meta, { after: { name } });
+      return {
+        list: await this.readList(tx, credential),
+        ...(credential &&
+          credential !== own.credential && {
+            deviceCookie: { tenantId: actor.tenantId, value: serializeCredential(credential) },
+          }),
+      };
+    });
+  }
+
+  approve(
+    actor: AuthUser,
+    id: string,
+    name: string,
+    credential: DeviceCredential | null,
+    meta: RequestMeta,
+  ): Promise<TrustedDeviceList> {
+    return this.prisma.withTenantContext(actor.tenantId, async (tx) => {
+      const { count } = await tx.trustedDevice.updateMany({
+        where: { id, status: "pending", expiresAt: { gt: this.clock.now() } },
+        data: this.approval(actor, name),
+      });
+      if (count !== 1) {
+        throw new NotFoundException({ message: "auth.device_request_not_found" });
+      }
+      await this.audit(tx, actor, "device.authorized", id, meta, { after: { name } });
+      return this.readList(tx, credential);
+    });
+  }
+
+  rename(
+    actor: AuthUser,
+    id: string,
+    name: string,
+    credential: DeviceCredential | null,
+    meta: RequestMeta,
+  ): Promise<TrustedDeviceList> {
+    return this.prisma.withTenantContext(actor.tenantId, async (tx) => {
+      const { count } = await tx.trustedDevice.updateMany({
+        where: { id, status: "active" },
+        data: { name },
+      });
+      if (count !== 1) {
+        throw new NotFoundException({ message: "auth.device_not_found" });
+      }
+      await this.audit(tx, actor, "device.renamed", id, meta, { after: { name } });
+      return this.readList(tx, credential);
+    });
+  }
+
+  /**
+   * Quita un equipo o rechaza una solicitud. Lo que estaba abierto en él se
+   * cierra en el acto, sea de quien sea: puede ser una computadora perdida. Solo
+   * se salva la sesión de quien lo está quitando.
+   */
+  async remove(
+    actor: AuthUser,
+    id: string,
+    own: OwnBrowser,
+    meta: RequestMeta,
+  ): Promise<TrustedDeviceList> {
+    const familyId = await this.ownFamilyId(actor, own);
+    const { list, userIds } = await this.prisma.withTenantContext(actor.tenantId, async (tx) => {
+      // Primero el equipo: quien esté entrando desde él termina antes, o espera y
+      // ya no lo encuentra.
+      const [device] = await tx.$queryRaw<{ status: string; name: string | null }[]>`
+        SELECT status, name FROM trusted_devices WHERE id = ${id}::uuid FOR UPDATE`;
+      if (!device) {
+        throw new NotFoundException({ message: "auth.device_not_found" });
+      }
+      const affected = await this.gate.closeSessions(tx, id, familyId);
+      await tx.trustedDevice.delete({ where: { id } });
+      await this.audit(
+        tx,
+        actor,
+        device.status === "active" ? "device.removed" : "device.request_rejected",
+        id,
+        meta,
+        { before: { name: device.name } },
+      );
+      return { list: await this.readList(tx, own.credential), userIds: affected };
+    });
+    await this.gate.cutAccess(userIds);
+    return list;
+  }
+
+  private approval(actor: AuthUser, name: string) {
+    return {
+      status: "active",
+      name,
+      code: null,
+      expiresAt: null,
+      authorizedById: actor.userId,
+      authorizedAt: this.clock.now(),
+    };
+  }
+
+  private async readList(
+    tx: Prisma.TransactionClient,
+    credential: DeviceCredential | null,
+  ): Promise<TrustedDeviceList> {
+    const seriesHash = credential && this.oneTimeTokenService.hash(credential.series);
+    const rows = await tx.trustedDevice.findMany({
+      where: { OR: [{ status: "active" }, { expiresAt: { gt: this.clock.now() } }] },
+      orderBy: { createdAt: "asc" },
+      include: { requestedBy: PERSON_NAME, authorizedBy: PERSON_NAME, lastUsedBy: PERSON_NAME },
+    });
+    const list: TrustedDeviceList = { devices: [], requests: [] };
+    for (const row of rows) {
+      const { id, name, code, authorizedAt } = row;
+      const seenAs = describeBrowser(row.userAgent);
+      if (name !== null && authorizedAt !== null) {
+        list.devices.push({
+          id,
+          name,
+          ...seenAs,
+          authorizedAt: authorizedAt.toISOString(),
+          authorizedBy: row.authorizedBy && fullName(row.authorizedBy),
+          lastUsedAt: row.lastUsedAt?.toISOString() ?? null,
+          lastUsedBy: row.lastUsedBy && fullName(row.lastUsedBy),
+          current:
+            credential !== null &&
+            row.seriesHash === seriesHash &&
+            this.gate.compareSecret(row, credential) !== "replaced",
+        });
+      } else if (code !== null) {
+        list.requests.push({
+          id,
+          code,
+          ...seenAs,
+          requestedAt: row.createdAt.toISOString(),
+          requestedBy: row.requestedBy && fullName(row.requestedBy),
+        });
+      }
+    }
+    return list;
+  }
+
+  private ownFamilyId(actor: AuthUser, { refreshToken }: OwnBrowser): Promise<string | null> {
+    return resolveOwnFamilyId(
+      this.authRepository,
+      this.oneTimeTokenService,
+      refreshToken,
+      actor.userId,
+    );
+  }
+
+  private audit(
+    tx: Prisma.TransactionClient,
+    actor: AuthUser,
+    action: string,
+    deviceId: string,
+    meta: RequestMeta,
+    change: { before?: Prisma.InputJsonObject; after?: Prisma.InputJsonObject },
+  ): Promise<void> {
+    return this.auditService.record(tx, {
+      tenantId: actor.tenantId,
+      userId: actor.userId,
+      action,
+      resourceType: "trusted_device",
+      resourceId: deviceId,
+      ...change,
+      ip: meta.ip,
+      userAgent: meta.userAgent,
+    });
+  }
+}

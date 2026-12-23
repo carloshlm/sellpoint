@@ -45,6 +45,13 @@ import { resolveOwnFamilyId } from "./services/own-family";
 import { RefreshTokenService } from "./services/refresh-token.service";
 import { groupSessionsByFamily, type SessionSummary } from "./services/session-list";
 import { TokenService } from "./services/token.service";
+import type { DeviceCookie } from "./trusted-devices/device-credential";
+import {
+  type DeviceAdmission,
+  type DeviceApprovalRequired,
+  DeviceGateService,
+  type SessionMeta,
+} from "./trusted-devices/device-gate.service";
 import type { AuthUser } from "./types/auth-user";
 
 const EMAIL_VERIFICATION_TTL_MS = 24 * 60 * 60 * 1000;
@@ -110,6 +117,7 @@ export class AuthService implements OnModuleInit {
     private readonly entitlements: EntitlementsService,
     private readonly terms: TermsService,
     private readonly secondStep: SecondStepService,
+    private readonly deviceGate: DeviceGateService,
   ) {
     this.appUrl = configService.get("APP_URL", { infer: true });
     this.accessTtlSeconds = configService.get("JWT_ACCESS_TTL_MIN", { infer: true }) * 60;
@@ -268,11 +276,11 @@ export class AuthService implements OnModuleInit {
    * `loginWithRecoveryCode`. Si no tiene y su administrador se la exige, el reto
    * es para registrarla (`loginWithNewPasskey`). Que la cuenta tiene passkey
    * solo lo sabe quien ya acertó la contraseña.
+   *
+   * F10-PASSKEY-05: si solo puede entrar desde equipos autorizados y este no lo
+   * es, antes que todo eso responde el código con el que se pide permiso.
    */
-  async login(
-    input: LoginInput,
-    meta: RequestMeta,
-  ): Promise<LoginResult | SecondStepRequired | PasskeySetupRequired> {
+  async login(input: LoginInput, meta: SessionMeta): Promise<LoginStep> {
     const tenantId = await this.authRepository.resolveTenantByEmail(input.email);
 
     if (!tenantId) {
@@ -331,20 +339,25 @@ export class AuthService implements OnModuleInit {
    * passkeys o se las exigen, el segundo paso. Se revisa dos veces a propósito:
    * la primera passkey puede quedar registrada, o empezar a exigirse, justo
    * después de la primera revisión, y una sesión abierta entonces seguiría viva
-   * sin haberla pedido.
+   * sin haberla pedido. Con el equipo pasa lo mismo.
    */
-  private async continueAfterPassword(
-    user: User,
-    meta: RequestMeta,
-  ): Promise<LoginResult | SecondStepRequired | PasskeySetupRequired> {
+  private async continueAfterPassword(user: User, meta: SessionMeta): Promise<LoginStep> {
     const { tenantId } = user;
+    const pass = await this.deviceGate.readPass(tenantId, meta);
+    const blocked = await this.deviceGate.screen(user, pass, meta);
+    if (blocked) {
+      return blocked;
+    }
     const pending = await this.secondStep.start(user);
 
     if (!pending) {
       const session = await this.prisma.withTenantContext(tenantId, async (tx) => {
         await this.authRepository.holdUserForSession(tx, user.id);
-        const needsMore = await this.authRepository.needsSecondStep(tx, user.id);
-        return needsMore ? null : this.openSession(tx, user, meta);
+        if (await this.authRepository.needsSecondStep(tx, user.id)) {
+          return null;
+        }
+        const device = await this.deviceGate.admit(tx, user, pass, "sign_in");
+        return device.allowed ? this.openSession(tx, user, meta, device) : null;
       });
       return session ?? this.continueAfterPassword(user, meta);
     }
@@ -372,7 +385,7 @@ export class AuthService implements OnModuleInit {
   loginWithPasskey(
     challengeToken: string,
     response: AuthenticationResponseJSON,
-    meta: RequestMeta,
+    meta: SessionMeta,
   ): Promise<LoginResult> {
     return this.finishSecondStep(
       challengeToken,
@@ -390,7 +403,7 @@ export class AuthService implements OnModuleInit {
   async loginWithNewPasskey(
     challengeToken: string,
     input: { name: string; response: RegistrationResponseJSON },
-    meta: RequestMeta,
+    meta: SessionMeta,
   ): Promise<LoginResult> {
     return this.finishSecondStep(
       challengeToken,
@@ -405,7 +418,7 @@ export class AuthService implements OnModuleInit {
   loginWithRecoveryCode(
     challengeToken: string,
     code: string,
-    meta: RequestMeta,
+    meta: SessionMeta,
   ): Promise<LoginResult> {
     return this.finishSecondStep(
       challengeToken,
@@ -420,7 +433,7 @@ export class AuthService implements OnModuleInit {
     challengeToken: string,
     purpose: "login" | "setup",
     verify: (challenge: AuthChallenge) => Promise<VerifiedSecondStep>,
-    meta: RequestMeta,
+    meta: SessionMeta,
     announce?: (user: User) => void,
   ): Promise<LoginResult> {
     const challenge = await this.secondStep.claimAttempt(challengeToken, purpose);
@@ -457,11 +470,18 @@ export class AuthService implements OnModuleInit {
     await this.assertCanSignIn(user);
 
     // El reto se canjea en la MISMA transacción que abre la sesión: usado dos
-    // veces a la vez, abre una sola.
+    // veces a la vez, abre una sola. Si entre los dos pasos quitaron el equipo o
+    // limitaron a la persona, nada se guarda: ni la passkey nueva ni el código.
+    const pass = await this.deviceGate.readPass(tenantId, meta);
     const openedAt = this.clock.now();
     const result = await this.prisma.withTenantContext(tenantId, async (tx) => {
+      await verified.hold(tx);
+      const device = await this.deviceGate.admit(tx, user, pass, "sign_in");
+      if (!device.allowed) {
+        throw deviceNotAuthorized();
+      }
       const recoveryCodes = await verified.settle(tx);
-      const session = await this.openSession(tx, user, meta, verified.kind);
+      const session = await this.openSession(tx, user, meta, device, verified.kind);
       return { ...session, ...(recoveryCodes && { recoveryCodes }) };
     });
     // La primera passkey cerró lo que se hubiera abierto solo con la contraseña.
@@ -507,12 +527,13 @@ export class AuthService implements OnModuleInit {
    * aplicación necesita para arrancar. El único lugar que lo hace, con o sin
    * segundo paso. Quien llama ya tomó a la persona (`holdUserForSession` o
    * `lockPasskeys`) y ya comprobó, en esta transacción, que la sesión se puede
-   * abrir.
+   * abrir, también desde este equipo.
    */
   private async openSession(
     tx: Prisma.TransactionClient,
     user: User,
     meta: RequestMeta,
+    device: DeviceAdmission,
     secondStep?: VerifiedSecondStep["kind"],
   ): Promise<LoginResult> {
     const { tenantId } = user;
@@ -530,6 +551,7 @@ export class AuthService implements OnModuleInit {
       tokenHash,
       familyId: randomUUID(),
       expiresAt: refreshExpiresAt,
+      deviceId: device.deviceId,
       ...(secondStep && { mfaAt: this.clock.now() }),
     });
 
@@ -558,6 +580,7 @@ export class AuthService implements OnModuleInit {
       expiresIn: this.accessTtlSeconds,
       refreshToken: rawRefreshToken,
       refreshExpiresAt,
+      ...(device.deviceCookie && { deviceCookie: device.deviceCookie }),
       user: {
         id: user.id,
         email: user.email,
@@ -589,7 +612,7 @@ export class AuthService implements OnModuleInit {
    * `sp_refresh` — el controller es responsable de limpiarla en CUALQUIER
    * error (catch genérico), acá solo se orquesta la lógica de dominio.
    */
-  async refresh(rawToken: string | undefined, meta: RequestMeta): Promise<RefreshResult> {
+  async refresh(rawToken: string | undefined, meta: SessionMeta): Promise<RefreshResult> {
     if (!rawToken) {
       throw new UnauthorizedException({ message: "auth.missing_refresh_token" });
     }
@@ -632,6 +655,13 @@ export class AuthService implements OnModuleInit {
       throw new UnauthorizedException({ message: "auth.invalid_refresh_token" });
     }
 
+    // F10-PASSKEY-05: el equipo se revisa en CADA renovación, no solo al entrar.
+    const person = { tenantId: row.tenantId, id: row.userId };
+    const pass = await this.deviceGate.readPass(row.tenantId, meta);
+    if (await this.deviceGate.rejectCopy(person, pass, meta, row.familyId)) {
+      throw deviceNotAuthorized();
+    }
+
     // C1 (verify #271): el `withTenantContext` de acá abajo es un
     // `$transaction` de Prisma (AD-1) — un `throw` DENTRO del callback hace
     // ROLLBACK de TODO lo escrito en esa transacción, incluida la
@@ -667,6 +697,22 @@ export class AuthService implements OnModuleInit {
         if (negocio?.suspendedAt) {
           await this.refreshTokenService.revokeFamily(tx, row.familyId);
           return { kind: "tenant_suspended" };
+        }
+
+        // Antes de rotar: el candado del equipo va antes que el de sus sesiones.
+        const device = await this.deviceGate.admit(tx, person, pass, "renewal");
+        if (!device.allowed) {
+          await this.refreshTokenService.revokeFamily(tx, row.familyId);
+          await this.auditService.record(tx, {
+            tenantId: row.tenantId,
+            userId: row.userId,
+            action: "auth.refresh.device_not_authorized",
+            resourceType: "user",
+            resourceId: row.userId,
+            ip: meta.ip,
+            userAgent: meta.userAgent,
+          });
+          return { kind: "device_not_authorized" };
         }
 
         const rotation = await this.refreshTokenService.markUsedOrRevokeFamily(
@@ -707,6 +753,7 @@ export class AuthService implements OnModuleInit {
           familyId: row.familyId,
           expiresAt: refreshExpiresAt,
           mfaAt,
+          deviceId: device.deviceId,
         });
 
         const locale = user.locale as "es" | "en";
@@ -735,6 +782,9 @@ export class AuthService implements OnModuleInit {
     }
     if (outcome.kind === "tenant_suspended") {
       throw new ForbiddenException({ message: "auth.tenant_suspended" });
+    }
+    if (outcome.kind === "device_not_authorized") {
+      throw deviceNotAuthorized();
     }
     if (outcome.kind === "reused") {
       throw new UnauthorizedException({ message: "auth.token_reused" });
@@ -927,7 +977,7 @@ export class AuthService implements OnModuleInit {
     user: AuthUser,
     input: ChangePasswordInput,
     rawRefreshToken: string | undefined,
-    meta: RequestMeta,
+    meta: SessionMeta,
   ): Promise<ChangePasswordResult> {
     const now = this.clock.now();
 
@@ -979,12 +1029,16 @@ export class AuthService implements OnModuleInit {
       user.userId,
     );
 
+    const pass = await this.deviceGate.readPass(user.tenantId, meta);
+
     const permissions = await this.prisma.withTenantContext(user.tenantId, async (tx) => {
       // Aquí se firma un token nuevo: si entre tanto le exigieron la passkey, o
       // registró una desde otra sesión, uno que no la usó no se alarga por esta
-      // puerta. Vuelve a entrar, y ahí se le pide.
+      // puerta. Vuelve a entrar, y ahí se le pide. Lo mismo si lo limitaron a
+      // equipos autorizados y este no lo es.
       const { count, required } = await this.authRepository.lockPasskeys(tx, user.userId);
-      if (!user.mfa && (required || count > 0)) {
+      const device = await this.deviceGate.admit(tx, row, pass, "renewal");
+      if (!device.allowed || (!user.mfa && (required || count > 0))) {
         throw new UnauthorizedException({ message: "auth.token_stale" });
       }
       await this.authRepository.updateUserPassword(tx, user.userId, passwordHash, null, false);
@@ -1194,6 +1248,21 @@ export class AuthService implements OnModuleInit {
   }
 }
 
+/**
+ * 403 y no 401: con un 401 la web intentaría renovar la sesión, y lo que falta
+ * no es una sesión sino permiso para este equipo.
+ */
+function deviceNotAuthorized(): ForbiddenException {
+  return new ForbiddenException({ message: "auth.device_not_authorized" });
+}
+
+/** Lo que sigue a acertar la contraseña: la sesión, o lo que falta para abrirla. */
+export type LoginStep =
+  | LoginResult
+  | SecondStepRequired
+  | PasskeySetupRequired
+  | DeviceApprovalRequired;
+
 export interface LoginInput {
   email: string;
   password: string;
@@ -1206,6 +1275,8 @@ export interface LoginResult {
   refreshExpiresAt: Date;
   /** Solo al registrar, para poder entrar, la primera passkey (F10-PASSKEY-03). */
   recoveryCodes?: string[];
+  /** F10-PASSKEY-05: la credencial nueva del equipo; ausente si no cambió. */
+  deviceCookie?: DeviceCookie;
   user: {
     id: string;
     email: string;
@@ -1251,5 +1322,6 @@ export interface ChangePasswordResult {
 type RefreshOutcome =
   | { kind: "suspended" }
   | { kind: "tenant_suspended" }
+  | { kind: "device_not_authorized" }
   | { kind: "reused" }
   | { kind: "ok"; result: RefreshResult };

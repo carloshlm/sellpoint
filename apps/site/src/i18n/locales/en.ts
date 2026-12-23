@@ -230,6 +230,7 @@ export const en: Messages = {
       transfers: "Transfers between stores",
       quotes: "Quotes",
       compositions: "Composite products: recipes and kits",
+      trusted_devices: "Authorized devices",
       purchases: "Purchases",
       purchase_orders: "Purchase orders and partial receipts",
       lots: "Lots and expiration dates",

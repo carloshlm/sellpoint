@@ -255,6 +255,7 @@ export const es = {
       transfers: "Traspasos entre sucursales",
       quotes: "Cotizaciones",
       compositions: "Productos compuestos: recetas y kits",
+      trusted_devices: "Equipos autorizados",
       purchases: "Compras",
       purchase_orders: "Órdenes de compra y recepciones parciales",
       lots: "Lotes y caducidades",

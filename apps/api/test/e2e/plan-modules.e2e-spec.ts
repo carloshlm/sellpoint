@@ -75,15 +75,21 @@ describe("Módulos incluidos por plan (F9-PLANMOD-07)", () => {
     await app.close();
   });
 
-  it("el trial Plus nace con Compras, Gastos, Restaurante y Modelos, sin pactar nada", async () => {
+  it("el trial Plus nace con Compras, Gastos, Restaurante, Modelos y Equipos autorizados, sin pactar nada", async () => {
     const suscripcion = await suscripcionDe(negocio.token);
     expect(suscripcion.planCode).toBe("plus");
     // F9-RESTO-02 y F10-VARIANT-01: Restaurante y Modelos vienen desde Plus;
     // en el negocio nacen apagados.
-    expect(suscripcion.modules).toEqual(["purchases", "expenses", "restaurant", "variants"]);
+    expect(suscripcion.modules).toEqual([
+      "purchases",
+      "expenses",
+      "restaurant",
+      "variants",
+      "trusted_devices",
+    ]);
   });
 
-  it("bajar a Basic quita Compras, Restaurante y Modelos y deja Gastos", async () => {
+  it("bajar a Basic quita Compras, Restaurante, Modelos y Equipos autorizados, y deja Gastos", async () => {
     await cambiarPlan("basic");
     const suscripcion = await suscripcionDe(negocio.token);
     expect(suscripcion.planCode).toBe("basic");

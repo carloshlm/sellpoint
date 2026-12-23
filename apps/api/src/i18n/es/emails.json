@@ -123,5 +123,12 @@
     "body": "Alguien entró a tu cuenta con tu contraseña y uno de tus códigos de respaldo. Ese código ya no sirve. En «Mi perfil» puedes ver cuántos te quedan y pedir otros.",
     "cta": "Ver mis passkeys",
     "expiry": "Si no fuiste tú, cambia tu contraseña ahora mismo."
+  },
+  "deviceCopied": {
+    "subject": "Quitamos un equipo autorizado de tu negocio en SellPointy",
+    "greeting": "Hola {firstName},",
+    "body": "La autorización del equipo «{deviceName}» se usó desde dos lugares distintos, así que la quitamos y cerramos las sesiones abiertas en él. Puede ser que alguien la haya copiado, o que hayan restaurado un respaldo de esa computadora.",
+    "cta": "Ver los equipos autorizados",
+    "expiry": "Si reconoces el equipo, autorízalo otra vez. Si no, pide a quienes lo usan que cambien su contraseña."
   }
 }

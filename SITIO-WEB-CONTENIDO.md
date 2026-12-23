@@ -300,14 +300,14 @@ producto) y **Premium va como una franja aparte**, no como cuarta tarjeta.
 | **Para** | Empezar a cobrar en orden | Controlar tu inventario | Operar en serio |
 | **Usuarios** | 3 | 6 | 20 |
 | **Sucursales** | 1 | 4 | 10 |
-| **Incluye** | Punto de venta y tickets · Turno de caja con arqueo · Ticket con tu logo · Reportes, con exportación · Gastos | **Todo lo de Basic, más:** Control de inventario · Entradas, salidas y kardex · Traspasos entre sucursales · Cotizaciones · Productos compuestos: recetas y kits · Compras | **Todo lo de Pro, más:** Órdenes de compra y recepciones parciales · Lotes y caducidades · Subcatálogos y campos propios · Roles personalizados |
+| **Incluye** | Punto de venta y tickets · Turno de caja con arqueo · Ticket con tu logo · Reportes, con exportación · Gastos | **Todo lo de Basic, más:** Control de inventario · Entradas, salidas y kardex · Traspasos entre sucursales · Cotizaciones · Productos compuestos: recetas y kits · Equipos autorizados · Compras | **Todo lo de Pro, más:** Órdenes de compra y recepciones parciales · Lotes y caducidades · Subcatálogos y campos propios · Roles personalizados |
 | **Botón** | Quiero Basic | Quiero Pro | Quiero Plus |
 
 **La franja de Premium:** «¿Tu negocio necesita algo a la medida? Módulos hechos
 para tu giro —recepción, consultorio médico y más—, con usuarios y sucursales sin
 límite. **Escríbenos.**»
 
-Debajo: **«Ver todo lo que incluye cada plan»** → la tabla completa con las 17
+Debajo: **«Ver todo lo que incluye cada plan»** → la tabla completa con las 18
 líneas de la vitrina, tal como las dice la aplicación.
 
 > **DECIDIDO por Carlos el 2026-09-18:** **Pro es el plan «Recomendado»**,

@@ -197,12 +197,18 @@ describe("EntitlementsService (F7-CORE-01/02)", () => {
    * se concede — reactivar el plan lo devuelve.
    */
   describe("módulos por tenant (F9-MOD-03)", () => {
-    it("un Plus sin filas en tenant_modules trae los INCLUIDOS por su plan: Compras, Gastos, Restaurante y Modelos", async () => {
+    it("un Plus sin filas en tenant_modules trae los INCLUIDOS por su plan: Compras, Gastos, Restaurante, Modelos y Equipos autorizados", async () => {
       conSuscripcion("active");
       const e = await service.resolve(TENANT);
       // F9-RESTO-02 y F10-VARIANT-01: Restaurante y Modelos vienen desde Plus
       // (y nacen apagados en el negocio).
-      expect(e.modules).toEqual(["purchases", "expenses", "restaurant", "variants"]);
+      expect(e.modules).toEqual([
+        "purchases",
+        "expenses",
+        "restaurant",
+        "variants",
+        "trusted_devices",
+      ]);
     });
 
     it("un Basic incluye Gastos pero no Compras (F9-PLANMOD-03)", async () => {
@@ -215,7 +221,14 @@ describe("EntitlementsService (F7-CORE-01/02)", () => {
       conSuscripcion("active");
       tx.tenantModule.findMany.mockResolvedValue([{ moduleKey: "reception" }]);
       const e = await service.resolve(TENANT);
-      expect(e.modules).toEqual(["reception", "purchases", "expenses", "restaurant", "variants"]);
+      expect(e.modules).toEqual([
+        "reception",
+        "purchases",
+        "expenses",
+        "restaurant",
+        "variants",
+        "trusted_devices",
+      ]);
     });
 
     it("un módulo pactado Y incluido no se duplica", async () => {
@@ -233,7 +246,14 @@ describe("EntitlementsService (F7-CORE-01/02)", () => {
         { moduleKey: "reception" },
       ]);
       const e = await service.resolve(TENANT);
-      expect(e.modules).toEqual(["reception", "purchases", "expenses", "restaurant", "variants"]);
+      expect(e.modules).toEqual([
+        "reception",
+        "purchases",
+        "expenses",
+        "restaurant",
+        "variants",
+        "trusted_devices",
+      ]);
       expect(warn).toHaveBeenCalledWith(expect.stringContaining("foo"));
       warn.mockRestore();
     });
@@ -244,7 +264,13 @@ describe("EntitlementsService (F7-CORE-01/02)", () => {
       const e = await service.resolve(TENANT);
       expect(e.planCode).toBe("free");
       expect(e.writeAccess).toBe(false);
-      expect(e.modules).toEqual(["purchases", "expenses", "restaurant", "variants"]);
+      expect(e.modules).toEqual([
+        "purchases",
+        "expenses",
+        "restaurant",
+        "variants",
+        "trusted_devices",
+      ]);
     });
 
     it("el objeto cacheado en Redis conserva los módulos", async () => {
@@ -259,6 +285,7 @@ describe("EntitlementsService (F7-CORE-01/02)", () => {
         "expenses",
         "restaurant",
         "variants",
+        "trusted_devices",
       ]);
     });
   });

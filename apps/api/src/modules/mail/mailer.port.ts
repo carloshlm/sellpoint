@@ -30,6 +30,8 @@ export const TRANSACTIONAL_MAIL_TEMPLATES = [
   "passkey-removed",
   "passkeys-reset",
   "recovery-code-used",
+  // F10-PASSKEY-05: a quien administra, si la credencial de un equipo se copió.
+  "device-copied",
   "payment-received",
   "trial-ending",
   "trial-ended",

@@ -14,7 +14,7 @@ import { z } from "zod";
  * Activar un módulo PACTADO (`reception`, `medical_clinic`) vuelve al negocio
  * Premium con precio pactado (decisión de Carlos, 2026-09-02). Desde el
  * 2026-09-10 hay una segunda clase: el módulo DE PLAN (`expenses` desde Basic,
- * `purchases` desde Pro), que se incluye solo con el plan contratado — ver
+ * `purchases` y `trusted_devices` desde Pro), que se incluye solo con el plan contratado — ver
  * `plan-modules.ts` (`MODULE_MIN_PLAN`).
  *
  * F9-RESTO-02: `restaurant` (mesas, cuentas abiertas y cuentas separadas) es
@@ -25,6 +25,9 @@ import { z } from "zod";
  * módulo DE PLAN desde Plus. No tiene carpeta propia en el API: el modelo es
  * parte del catálogo y vive en `products/`, porque la caja, el listado y la
  * planilla son núcleo y lo usan.
+ *
+ * F10-PASSKEY-05: `trusted_devices` («Solo desde equipos autorizados») es un
+ * módulo DE PLAN desde Pro. Vive en `auth/` porque decide quién abre sesión.
  */
 export const MODULE_KEYS = [
   "reception",
@@ -33,6 +36,7 @@ export const MODULE_KEYS = [
   "expenses",
   "restaurant",
   "variants",
+  "trusted_devices",
 ] as const;
 export type ModuleKey = (typeof MODULE_KEYS)[number];
 export const moduleKeySchema = z.enum(MODULE_KEYS);

@@ -235,6 +235,7 @@ export const fr: Messages = {
       transfers: "Transferts entre succursales",
       quotes: "Devis",
       compositions: "Produits composés\u00a0: recettes et kits",
+      trusted_devices: "Appareils autorisés",
       purchases: "Achats",
       purchase_orders: "Bons de commande et réceptions partielles",
       lots: "Lots et dates de péremption",

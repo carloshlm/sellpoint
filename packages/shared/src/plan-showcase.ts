@@ -42,6 +42,7 @@ export const PLAN_LINES = [
   { key: "transfers", kind: "feature", minPlan: "pro" },
   { key: "quotes", kind: "feature", minPlan: "pro" },
   { key: "compositions", kind: "feature", minPlan: "pro" },
+  { key: "trusted_devices", kind: "module", minPlan: "pro" },
   { key: "purchases", kind: "module", minPlan: "pro" },
   // Carlos (2026-09-15): las órdenes van PEGADAS a Compras aunque sean de un
   // plan más alto. Se leen juntas —comprar y planear la compra— y separarlas
@@ -53,7 +54,7 @@ export const PLAN_LINES = [
   { key: "custom_modules", kind: "premium", minPlan: "premium" },
 ] as const satisfies readonly PlanLine[];
 
-/** Una de las 17 líneas, exacta: quien traduce la lista tiene que cubrirlas TODAS. */
+/** Una de las 18 líneas, exacta: quien traduce la lista tiene que cubrirlas TODAS. */
 export type ShowcaseLine = (typeof PLAN_LINES)[number];
 export type PlanLineKey = ShowcaseLine["key"];
 

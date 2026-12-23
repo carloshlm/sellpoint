@@ -7,7 +7,7 @@
 
 1. **Los planes tal como están configurados hoy.** Precios, límites y qué desbloquea cada uno.
 2. **El inventario completo de funcionalidades.** Todo lo que el sistema ya hace, agrupado por área, con el plan mínimo en el que vive hoy. Es la lista de donde sale lo que puedes poner en cada plan.
-3. **Lo que la vitrina muestra y lo que no.** Las 17 líneas de cada tarjeta, y lo que sigue sin decirse.
+3. **Lo que la vitrina muestra y lo que no.** Las 18 líneas de cada tarjeta, y lo que sigue sin decirse.
 4. **Los candados.** Dónde se bloquea cada funcionalidad, en el servidor y en la pantalla.
 5. **Lo que está en camino.** Para no venderlo antes de tiempo.
 
@@ -60,6 +60,7 @@ Es la lista comercial que Carlos cerró el 2026-09-15, en el orden en que la ven
 | Traspasos entre sucursales | — | — | ✅ | ✅ | ✅ |
 | Cotizaciones | — | — | ✅ | ✅ | ✅ |
 | Productos compuestos: recetas y kits | — | — | ✅ | ✅ | ✅ |
+| **Equipos autorizados** (módulo: desde dónde entra cada usuario) | — | — | ✅ | ✅ | ✅ |
 | **Compras** (módulo: la compra directa con factura) | — | — | ✅ | ✅ | ✅ |
 | Órdenes de compra y recepciones parciales | — | — | — | ✅ | ✅ |
 | Lotes y caducidades | — | — | — | ✅ | ✅ |
@@ -71,7 +72,7 @@ Turno de caja y ticket con logo no suben de plan: se listan porque son argumento
 
 **Cómo funcionan los módulos.** Hay dos clases:
 
-- **Módulo de plan.** Viene incluido desde un plan mínimo: Gastos desde Basic y Compras desde Pro. También se puede pactar como extra en un plan menor sin subir de plan.
+- **Módulo de plan.** Viene incluido desde un plan mínimo: Gastos desde Basic; Compras y Equipos autorizados desde Pro. También se puede pactar como extra en un plan menor sin subir de plan.
 - **Módulo vertical pactado.** Recepción y Consultorio médico no se incluyen en ningún plan público. Activar uno convierte al negocio en **Premium con precio pactado**.
 
 ### Lo que hoy lee el cliente al elegir plan
@@ -232,7 +233,7 @@ Nada de lo que agregó F10-KPI (2026-11-23) lleva candado de plan: el panel sigu
 
 ## 3. Lo que la vitrina muestra y lo que no
 
-Desde el 2026-09-15 cada tarjeta lista las **17 líneas** de la tabla de arriba, siempre en el mismo orden y con palomita o guion, para comparar de un vistazo. Lo que sigue existiendo sin decirse al comparar planes, porque lo dan todos y no distingue a ninguno:
+Desde el 2026-09-15 cada tarjeta lista las líneas de la tabla de arriba (**18** desde el 2026-12-22), siempre en el mismo orden y con palomita o guion, para comparar de un vistazo. Lo que sigue existiendo sin decirse al comparar planes, porque lo dan todos y no distingue a ninguno:
 
 - **Proveedores con código y campos propios.**
 - **Importación y exportación por Excel.**
@@ -254,6 +255,7 @@ Regla de la casa: el flag del plan frena **mutaciones** en el servidor (crear, e
 | Traspasos | Pro | 402 al crear | Candado en menú y en la ruta |
 | Productos compuestos | Pro | 402 al armar la composición | Interruptor «se arma a partir de otros» apagado con aviso; pestaña de composición en solo lectura |
 | Compras (módulo) | Pro | 402 hasta para leer sin el módulo | El grupo del menú no existe |
+| Equipos autorizados (módulo) | Pro | 402 hasta para leer sin el módulo y al limitar a alguien; el límite ya puesto deja de aplicarse para no dejar a nadie fuera | El enlace del menú y la casilla en Usuarios no existen; la URL dice desde qué plan se incluye |
 | Lotes y caducidades | Plus | 402 al editar lotes | Candado en «Próximos a vencer» |
 | Subcatálogos y campos propios | Plus | 402 al crear o editar catálogos, campos y registros | Candado en menú y en las rutas |
 | Roles personalizados | Plus | 402 al crear, editar o borrar roles; la lista se lee para asignar | Página de solo lectura con la tarjeta de candado |

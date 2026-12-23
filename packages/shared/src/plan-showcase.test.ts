@@ -12,9 +12,9 @@ import {
 // F11-SITE-PLANS-01 — la lista comercial de planes, en un solo lugar: la leen
 // la vitrina de la aplicación y el sitio público.
 describe("lista comercial de planes", () => {
-  it("son las 17 líneas de la vitrina, sin repetir ninguna", () => {
-    expect(PLAN_LINES).toHaveLength(17);
-    expect(new Set(PLAN_LINES.map((line) => line.key)).size).toBe(17);
+  it("son las 18 líneas de la vitrina, sin repetir ninguna", () => {
+    expect(PLAN_LINES).toHaveLength(18);
+    expect(new Set(PLAN_LINES.map((line) => line.key)).size).toBe(18);
   });
 
   it("se cuenta como escalera: el plan mínimo nunca baja, salvo la excepción pactada", () => {
@@ -75,6 +75,7 @@ describe("lista comercial de planes", () => {
       "transfers",
       "quotes",
       "compositions",
+      "trusted_devices",
       "purchases",
     ]);
     expect(planStepLines("plus").map((line) => line.key)).toEqual([

@@ -23,6 +23,7 @@ const DETAIL: UserDetail = {
   roles: [],
   passkeyCount: 0,
   passkeyRequired: false,
+  trustedDeviceRequired: false,
 };
 
 function buildController(overrides?: Partial<Record<keyof UsersAdminService, jest.Mock>>) {

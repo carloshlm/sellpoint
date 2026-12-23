@@ -98,7 +98,7 @@ describe("tarjetas de plan (PLANS-02)", () => {
 });
 
 describe("tabla comparativa (PLANS-03)", () => {
-  it.each([...ROUTES])("/%s/ va plegada, con las 17 líneas y marcas que se LEEN", (route) => {
+  it.each([...ROUTES])("/%s/ va plegada, con todas las líneas y marcas que se LEEN", (route) => {
     const { plans } = getMessages(route);
     const section = plansOf(route);
     const details =

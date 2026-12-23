@@ -13,8 +13,11 @@ import { PermEpochService } from "../../infrastructure/redis/perm-epoch.service"
 import { AuditService } from "../audit/audit.service";
 import type { RequestMeta } from "../auth/auth.service";
 import { AuthRepository } from "../auth/repositories/auth.repository";
+import { DEVICE_ADMIN_PERMISSION } from "../auth/trusted-devices/device-gate.service";
 import type { AuthUser } from "../auth/types/auth-user";
+import { EntitlementsService } from "../billing/entitlements.service";
 import { PlanLimitService } from "../billing/plan-limit.service";
+import { PlanRequiredException } from "../billing/plan-required.exception";
 import { assertNoRoleAssignmentEscalation } from "../roles/role-assignment-guard";
 import { assertTenantRetainsAdmin } from "../roles/tenant-admin-guard";
 import type { CreateUserDto } from "./dto/create-user.dto";
@@ -59,6 +62,8 @@ export interface UserDetail {
   passkeyCount: number;
   /** F10-PASSKEY-03: si no tiene passkey, la registra la próxima vez que entre. */
   passkeyRequired: boolean;
+  /** F10-PASSKEY-05: solo entra desde los equipos autorizados del negocio. */
+  trustedDeviceRequired: boolean;
 }
 
 /**
@@ -99,6 +104,7 @@ export class UsersAdminService {
     private readonly userInvitationService: UserInvitationService,
     private readonly planLimits: PlanLimitService,
     private readonly authRepository: AuthRepository,
+    private readonly entitlements: EntitlementsService,
   ) {}
 
   async create(
@@ -107,6 +113,9 @@ export class UsersAdminService {
     meta: RequestMeta,
     opciones: PlanLimitOptions = {},
   ): Promise<UserDetail> {
+    const canLimitDevices =
+      input.trustedDeviceRequired === true && (await this.hasTrustedDevices(actor.tenantId));
+
     const detail = await this.prisma.withTenantContext(actor.tenantId, async (tx) => {
       // F10-SEC2-18: el lugar se cuenta aquí, con candado, no solo en el guard.
       if (!opciones.omitPlanLimit) {
@@ -116,6 +125,12 @@ export class UsersAdminService {
       // W1b (verify #274 pasada 2): un user nuevo arranca sin roles -> TODO
       // roleIds pedido es "delta agregado".
       assertNoRoleAssignmentEscalation(actor, roles);
+      if (input.trustedDeviceRequired) {
+        assertCanLimitDevices(
+          canLimitDevices,
+          roles.flatMap((role) => role.permissionCodes),
+        );
+      }
 
       let user: {
         id: string;
@@ -126,6 +141,7 @@ export class UsersAdminService {
         status: string;
         locale: string;
         passkeyRequired: boolean;
+        trustedDeviceRequired: boolean;
       };
 
       // El usuario nace sin alcance (lista vacía = todos), así que acá no hay
@@ -145,6 +161,7 @@ export class UsersAdminService {
             locale: input.locale ?? "es",
             defaultWarehouseId: input.defaultWarehouseId ?? null,
             passkeyRequired: input.passkeyRequired ?? false,
+            trustedDeviceRequired: input.trustedDeviceRequired ?? false,
             status: "invited",
           },
         });
@@ -169,6 +186,7 @@ export class UsersAdminService {
           email: input.email,
           roleIds: input.roleIds,
           ...(input.passkeyRequired && { passkeyRequired: true }),
+          ...(input.trustedDeviceRequired && { trustedDeviceRequired: true }),
         },
         ip: meta.ip,
         userAgent: meta.userAgent,
@@ -289,6 +307,9 @@ export class UsersAdminService {
     input: UpdateUserDto,
     meta: RequestMeta,
   ): Promise<UserDetail> {
+    const canLimitDevices =
+      input.trustedDeviceRequired === true && (await this.hasTrustedDevices(actor.tenantId));
+
     const { detail, mustRenewSession } = await this.prisma.withTenantContext(
       actor.tenantId,
       async (tx) => {
@@ -298,6 +319,7 @@ export class UsersAdminService {
             id: true,
             status: true,
             passkeyRequired: true,
+            trustedDeviceRequired: true,
             roles: { select: { roleId: true } },
           },
         });
@@ -313,18 +335,27 @@ export class UsersAdminService {
           locale?: "es" | "en";
           defaultWarehouseId?: string | null;
           passkeyRequired?: boolean;
+          trustedDeviceRequired?: boolean;
         } = {};
 
         // Primero: toma a la persona, y ese candado va antes que cualquier otro.
         // También antes de cambiar roles, para que nadie se los baje a alguien
         // y le quite la exigencia en la misma petición.
+        const newPasskeyRule = changed(input.passkeyRequired, before.passkeyRequired);
+        const newDeviceRule = changed(input.trustedDeviceRequired, before.trustedDeviceRequired);
         let sessionsClosed = false;
-        if (
-          input.passkeyRequired !== undefined &&
-          input.passkeyRequired !== before.passkeyRequired
-        ) {
-          sessionsClosed = await this.changePasskeyRule(tx, actor, userId, input.passkeyRequired);
-          data.passkeyRequired = input.passkeyRequired;
+        if (newPasskeyRule !== undefined || newDeviceRule !== undefined) {
+          const passkeyCount = await this.lockForAccessRules(tx, actor, userId);
+          if (newPasskeyRule !== undefined) {
+            sessionsClosed = await this.changePasskeyRule(
+              tx,
+              actor,
+              userId,
+              newPasskeyRule,
+              passkeyCount,
+            );
+            data.passkeyRequired = newPasskeyRule;
+          }
         }
 
         if (input.firstName !== undefined) data.firstName = input.firstName;
@@ -379,6 +410,30 @@ export class UsersAdminService {
           }
         }
 
+        // Después de los roles: a quien termina administrando usuarios no se le
+        // limita. Si el puesto le llega ahora, el límite se quita solo.
+        const limited = input.trustedDeviceRequired ?? before.trustedDeviceRequired;
+        if (limited && (newDeviceRule !== undefined || rolesChanged)) {
+          const permissions = await this.authRepository.resolvePermissionCodes(tx, userId);
+          if (input.trustedDeviceRequired) {
+            assertCanLimitDevices(canLimitDevices || newDeviceRule === undefined, permissions);
+          } else if (permissions.includes(DEVICE_ADMIN_PERMISSION)) {
+            data.trustedDeviceRequired = false;
+          }
+        }
+        if (newDeviceRule !== undefined) {
+          data.trustedDeviceRequired = newDeviceRule;
+        }
+        if (newDeviceRule) {
+          // Lo que tiene abierto en un equipo autorizado sigue abierto.
+          const closed = await this.authRepository.revokeRefreshTokensOutsideDevices(
+            tx,
+            userId,
+            this.clock.now(),
+          );
+          sessionsClosed = sessionsClosed || closed;
+        }
+
         if (Object.keys(data).length > 0) {
           await tx.user.update({ where: { id: userId }, data });
         }
@@ -413,7 +468,8 @@ export class UsersAdminService {
     // Post-commit (mismo criterio que RolesService.update): cambiar los
     // roles de un user cambia sus permisos efectivos — se propaga sin
     // esperar los 15 min del access token. Exigirle una passkey a quien no
-    // tiene cerró sus sesiones: también corta en el acto.
+    // tiene, o limitarlo a los equipos autorizados, cerró sesiones suyas:
+    // también corta en el acto.
     if (mustRenewSession) {
       await this.permEpochService.bumpUserEpoch(userId, this.clock.now());
     }
@@ -422,26 +478,40 @@ export class UsersAdminService {
   }
 
   /**
-   * F10-PASSKEY-03. Quien no tiene passkey deja de tener sesiones: las abrió
-   * solo con su contraseña, y al volver a entrar la registra. Devuelve si las
-   * cerró.
+   * F10-PASSKEY-03/05. Toma a la persona antes de cambiar CÓMO entra (con
+   * passkey, desde qué equipos): mientras tanto no se le abre otra sesión.
+   * Devuelve cuántas passkeys tiene.
    *
    * Nadie cambia la regla de quien puede más que él, igual que con el rescate
    * (`PasskeysService.resetOf`): un encargado que administra usuarios no le
    * baja la protección a la dueña.
+   */
+  private async lockForAccessRules(
+    tx: Prisma.TransactionClient,
+    actor: AuthUser,
+    userId: string,
+  ): Promise<number> {
+    const { count } = await this.authRepository.lockPasskeys(tx, userId);
+    const theirs = await this.authRepository.resolvePermissionCodes(tx, userId);
+    if (theirs.some((code) => !actor.permissions.includes(code))) {
+      throw new ForbiddenException({ message: "users.cannot_change_higher_passkey_rule" });
+    }
+    return count;
+  }
+
+  /**
+   * F10-PASSKEY-03. Quien no tiene passkey deja de tener sesiones: las abrió
+   * solo con su contraseña, y al volver a entrar la registra. Devuelve si las
+   * cerró.
    */
   private async changePasskeyRule(
     tx: Prisma.TransactionClient,
     actor: AuthUser,
     userId: string,
     required: boolean,
+    passkeyCount: number,
   ): Promise<boolean> {
-    const { count } = await this.authRepository.lockPasskeys(tx, userId);
-    const theirs = await this.authRepository.resolvePermissionCodes(tx, userId);
-    if (theirs.some((code) => !actor.permissions.includes(code))) {
-      throw new ForbiddenException({ message: "users.cannot_change_higher_passkey_rule" });
-    }
-    if (!required || count > 0) {
+    if (!required || passkeyCount > 0) {
       return false;
     }
     if (actor.userId === userId) {
@@ -449,6 +519,12 @@ export class UsersAdminService {
     }
     await this.authRepository.revokeAllRefreshTokensForUser(tx, userId, this.clock.now());
     return true;
+  }
+
+  /** F10-PASSKEY-05. Se lee antes de la transacción: puede ir a Redis o a otra conexión. */
+  private async hasTrustedDevices(tenantId: string): Promise<boolean> {
+    const { modules } = await this.entitlements.resolve(tenantId);
+    return modules.includes("trusted_devices");
   }
 
   async suspend(actor: AuthUser, userId: string, meta: RequestMeta): Promise<UserDetail> {
@@ -620,6 +696,7 @@ export class UsersAdminService {
       locale: string;
       defaultWarehouseId?: string | null;
       passkeyRequired: boolean;
+      trustedDeviceRequired: boolean;
     },
     roles: UserRoleRef[],
     passkeyCount: number,
@@ -639,7 +716,26 @@ export class UsersAdminService {
       roles: roles.map((role) => ({ id: role.id, name: role.name, systemKey: role.systemKey })),
       passkeyCount,
       passkeyRequired: user.passkeyRequired,
+      trustedDeviceRequired: user.trustedDeviceRequired,
     };
+  }
+}
+
+/** El valor pedido, solo si es distinto del que ya tiene. */
+function changed(requested: boolean | undefined, current: boolean): boolean | undefined {
+  return requested === current ? undefined : requested;
+}
+
+/**
+ * F10-PASSKEY-05. El módulo es del plan (Pro o Plus), y a quien administra
+ * usuarios no se le limita: siempre queda alguien que apruebe los equipos.
+ */
+function assertCanLimitDevices(hasModule: boolean, permissions: readonly string[]): void {
+  if (!hasModule) {
+    throw new PlanRequiredException("billing.module_not_enabled", { module: "trusted_devices" });
+  }
+  if (permissions.includes(DEVICE_ADMIN_PERMISSION)) {
+    throw new ConflictException({ message: "users.device_rule_not_for_admins" });
   }
 }
 

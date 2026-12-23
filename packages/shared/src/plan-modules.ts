@@ -8,9 +8,10 @@ import { MODULE_KEYS, type ModuleKey } from "./modules";
  * - el vertical PACTADO (`reception`, `medical_clinic`): `minPlan: null`,
  *   solo existe por una fila en `tenant_modules` y activarlo fuerza Premium
  *   con precio pactado (LEY 4 de F9);
- * - el módulo DE PLAN (`expenses` desde Basic, `purchases` desde Pro,
- *   `restaurant` y `variants` desde Plus): se incluye solo con el plan
- *   contratado, y puede pactarse como add-on a un plan menor sin tocar el plan.
+ * - el módulo DE PLAN (`expenses` desde Basic, `purchases` y
+ *   `trusted_devices` desde Pro, `restaurant` y `variants` desde Plus): se
+ *   incluye solo con el plan contratado, y puede pactarse como add-on a un plan
+ *   menor sin tocar el plan.
  *
  * Vive en su propio archivo porque `billing.ts` ya importa `modules.ts`: un
  * `PlanCode` dentro de `modules.ts` sería un ciclo. Este archivo importa de
@@ -46,6 +47,10 @@ export const MODULE_MIN_PLAN: Record<ModuleKey, PlanCode | null> = {
   // con el plan y nace APAGADO en el negocio: se enciende en Mi perfil
   // (`tenants.uses_variants`, F10-VARIANT-08).
   variants: "plus",
+  // F10-PASSKEY-05 (Carlos, 2026-12-22): «Desde Pro». La passkey protege la
+  // cuenta y va en todos los planes; limitar los equipos le sirve a quien ya
+  // tiene encargados y varias computadoras.
+  trusted_devices: "pro",
 };
 
 export function planIncludesModule(planCode: PlanCode, moduleKey: ModuleKey): boolean {

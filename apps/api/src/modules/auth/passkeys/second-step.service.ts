@@ -35,9 +35,11 @@ export interface PasskeySetupRequired {
 /** Un segundo paso ya comprobado, por canjear en la transacción que abre la sesión. */
 export interface VerifiedSecondStep {
   kind: "passkey" | "recovery_code" | "new_passkey";
+  /** Toma a la persona. Va antes que cualquier otro candado, también el del equipo. */
+  hold(tx: Prisma.TransactionClient): Promise<void>;
   /**
-   * Toma a la persona, canjea el reto y gasta la passkey o el código (o guarda
-   * la passkey nueva). Lanza si otro llegó antes. Devuelve los códigos de
+   * Con la persona ya tomada, canjea el reto y gasta la passkey o el código (o
+   * guarda la passkey nueva). Lanza si otro llegó antes. Devuelve los códigos de
    * respaldo si acaban de nacer: es la única vez que se pueden ver.
    */
   settle(tx: Prisma.TransactionClient): Promise<string[] | undefined>;
@@ -129,8 +131,8 @@ export class SecondStepService {
     }
     return {
       kind: "passkey",
+      hold: (tx) => this.authRepository.holdUserForSession(tx, userId),
       settle: async (tx) => {
-        await this.authRepository.holdUserForSession(tx, userId);
         await this.challenges.consume(tx, challenge.id);
         const { count } = await tx.userPasskey.updateMany({
           where: { id: passkey.id, userId },
@@ -156,8 +158,8 @@ export class SecondStepService {
     }
     return {
       kind: "recovery_code",
+      hold: (tx) => this.authRepository.holdUserForSession(tx, userId),
       settle: async (tx) => {
-        await this.authRepository.holdUserForSession(tx, userId);
         await this.challenges.consume(tx, challenge.id);
         const { count } = await tx.userRecoveryCode.updateMany({
           where,
@@ -186,12 +188,15 @@ export class SecondStepService {
     if (!verified) {
       throw new UnauthorizedException({ message: "auth.passkey_not_registered" });
     }
+    let registered = 0;
     return {
       kind: "new_passkey",
+      hold: async (tx) => {
+        registered = (await this.authRepository.lockPasskeys(tx, userId)).count;
+      },
       settle: async (tx) => {
-        const { count } = await this.authRepository.lockPasskeys(tx, userId);
         await this.challenges.consume(tx, challenge.id);
-        if (count > 0) {
+        if (registered > 0) {
           throw challengeExpired();
         }
         const { recoveryCodes } = await this.passkeys.addFirst(
