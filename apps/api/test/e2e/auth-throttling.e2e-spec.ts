@@ -6,6 +6,7 @@ import type {
   PublicKeyCredentialCreationOptionsJSON,
   PublicKeyCredentialRequestOptionsJSON,
 } from "@simplewebauthn/server";
+import cookieParser from "cookie-parser";
 import request from "supertest";
 import { AppModule } from "../../src/app.module";
 import { MAILER } from "../../src/modules/mail/mailer.port";
@@ -56,6 +57,7 @@ describe("Throttling de /auth/* (e2e)", () => {
     // request.ip siempre resuelve al socket local — todas las IPs
     // "distintas" de este archivo colapsarían en una sola.
     app.set("trust proxy", 1);
+    app.use(cookieParser());
     await startTestApp(app);
 
     app.get(ConfigService).set("THROTTLE_ENABLED", true);
@@ -292,11 +294,13 @@ describe("Throttling de /auth/* (e2e)", () => {
     }
 
     expect((await logoutFrom(ip, cookie)).status).toBe(204);
-    await request(app.getHttpServer())
+    // El código importa: sin leer la cookie también daría 401, pero otro.
+    const refresh = await request(app.getHttpServer())
       .post("/auth/refresh")
       .set("X-Forwarded-For", ip)
-      .set("Cookie", cookie)
-      .expect(401);
+      .set("Cookie", cookie);
+    expect(refresh.status).toBe(401);
+    expect(refresh.body).toMatchObject({ code: "auth.token_reused" });
     // Salir no perdona los fallos: la IP sigue frenada para entrar.
     expect((await loginAttempt(uniqueEmail(), ip)).status).toBe(429);
   });
