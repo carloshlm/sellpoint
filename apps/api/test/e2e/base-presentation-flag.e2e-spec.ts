@@ -321,7 +321,9 @@ describe("La presentación base viaja marcada con `isBase`", () => {
       }
       await api(negocio.token).post(`/inventory/documents/${entrada.id}/confirm`).expect(201);
 
-      expect(await papel(`/inventory/documents/${entrada.id}/pdf`)).toMatch(CONTEO);
+      const texto = await papel(`/inventory/documents/${entrada.id}/pdf`);
+      expect(texto).toMatch(CONTEO);
+      expect(texto).toContain("5 = 5 kilogramos");
     });
 
     it("y el ticket: 5 + 2 bolsas y 1 por lo de a granel", async () => {
@@ -338,9 +340,9 @@ describe("La presentación base viaja marcada con `isBase`", () => {
           .expect(201)
       ).body as { id: string };
 
-      expect(await papel(`/pos/sales/${venta.id}/ticket?width=80mm`)).toMatch(
-        /Filas:\s*3\s*·\s*Unidades:\s*8/,
-      );
+      const texto = await papel(`/pos/sales/${venta.id}/ticket?width=80mm`);
+      expect(texto).toMatch(/Filas:\s*3\s*·\s*Unidades:\s*8/);
+      expect(texto).toMatch(/5\s*Bolsa\s*1\s*Kg\s*\(5\s*kilogramos\)/);
     });
   });
 

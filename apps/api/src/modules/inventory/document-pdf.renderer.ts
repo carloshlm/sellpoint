@@ -9,6 +9,7 @@ import {
   formatQuantity,
   formatQuantityWithUnit,
   type InventoryDocumentType,
+  isMeasuredUnit,
   type Locale,
   localCalendarDate,
 } from "@sellpoint/shared";
@@ -33,7 +34,7 @@ export interface PdfRow {
   name: string;
   presentationName: string | null;
   presentationFactor: string | null;
-  /** ¿Va en un empaque y no en la unidad base? Decide cómo se cuenta al pie. */
+  /** ¿Va en un empaque y no en la unidad base? Decide cómo se escribe y se cuenta. */
   isPackage: boolean;
   quantityInput: string | null;
   quantityBase: string | null;
@@ -222,12 +223,15 @@ export function buildDocumentDefinition(input: PdfDocumentInput, t: Translate) {
     const base = formatQuantityWithUnit(row.quantityBase ?? "", row.baseUnit, input.locale);
     // La equivalencia solo cuando aporta (Carlos, 2026-09-02, revisado): con
     // una presentación de factor 1, «50 = 50 piezas» es decir lo mismo dos
-    // veces. Se compara en Decimal: «50» y «50.0000» son el mismo número.
+    // veces. Se compara en Decimal: «50» y «50.0000» son el mismo número. Un
+    // empaque de algo que se pesa sí la lleva aunque valga 1: 5 «Bolsa 1 Kg»
+    // no son 5 kilos a granel (Carlos, 2026-12-23).
     const conEquivalencia =
       row.presentationName !== null &&
       row.quantityInput !== null &&
       row.quantityBase !== null &&
-      !new Prisma.Decimal(row.quantityInput).equals(new Prisma.Decimal(row.quantityBase));
+      ((row.isPackage && isMeasuredUnit(row.baseUnit)) ||
+        !new Prisma.Decimal(row.quantityInput).equals(new Prisma.Decimal(row.quantityBase)));
     const cantidad = conEquivalencia ? `${row.quantityInput} = ${base}` : base;
 
     return [

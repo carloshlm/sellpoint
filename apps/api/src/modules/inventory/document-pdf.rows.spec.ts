@@ -151,6 +151,27 @@ describe("pdfRowsFor", () => {
     });
   });
 
+  /** Decía «3 piezas» en el papel de 3 cajas anuladas (Carlos, 2026-12-23). */
+  it("un documento anulado, que sale de sus líneas, también convierte a la unidad base", () => {
+    const caja = { id: "caja", name: "Caja ×12", factor: new Prisma.Decimal(12) };
+    const cantidad = (presentation: typeof caja | null, quantity: Prisma.Decimal | null) => {
+      const [row] = pdfRowsFor(
+        {
+          type: "entry",
+          status: "canceled",
+          lines: [{ ...linea, presentation, quantity }],
+          movements: [],
+        },
+        new Set(),
+      );
+      return [row?.quantityInput, row?.quantityBase];
+    };
+
+    expect(cantidad(caja, new Prisma.Decimal("3"))).toEqual(["3", "36"]);
+    expect(cantidad(null, new Prisma.Decimal("3"))).toEqual(["3", "3"]);
+    expect(cantidad(caja, null)).toEqual([null, null]);
+  });
+
   /** «Bolsa 1 Kg» y «Kilogramo» valen 1 las dos: solo la marca de base las distingue. */
   it("una Bolsa 1 Kg es un empaque y la presentación base no, en líneas y en movimientos", () => {
     const uno = (id: string, name: string) => ({ id, name, factor: new Prisma.Decimal(1) });

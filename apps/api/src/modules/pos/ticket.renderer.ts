@@ -42,7 +42,7 @@ export interface TicketRow {
   quantity: string;
   /** La unidad BASE del producto. `null` en un servicio: no sale del anaquel. */
   baseUnit: string | null;
-  /** ¿Se vendió en un empaque y no en la unidad base? Lo usa el conteo del pie. */
+  /** ¿Se vendió en un empaque y no en la unidad base? Decide cómo se nombra y se cuenta. */
   isPackage: boolean;
   /**
    * La PRESENTACIÓN vendida (nombre y factor), para imprimir «1 Bolsa 10Kg
@@ -617,7 +617,9 @@ function cantidadLegible(row: TicketRow, locale: Locale): string {
   if (row.baseUnit === null) {
     return row.quantity;
   }
-  return formatSoldQuantity(row.quantity, row.baseUnit, row.presentation ?? null, locale);
+  const presentacion =
+    row.presentation == null ? null : { ...row.presentation, isBase: !row.isPackage };
+  return formatSoldQuantity(row.quantity, row.baseUnit, presentacion, locale);
 }
 
 /**

@@ -1,10 +1,6 @@
 import { describe, expect, it } from "vitest";
-import {
-  countDocumentLines,
-  countItems,
-  type ItemCountLine,
-  isPackagePresentation,
-} from "./item-counts";
+import { countDocumentLines, countItems, type ItemCountLine } from "./item-counts";
+import { isPackagePresentation } from "./quantity";
 
 /**
  * Filas, unidades y servicios (Carlos, 2026-11-16).

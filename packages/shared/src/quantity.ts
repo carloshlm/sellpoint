@@ -1,6 +1,6 @@
 import { scaledInteger } from "./decimal-text";
 import type { Locale } from "./i18n";
-import { getUnit, unitName } from "./units";
+import { getUnit, isMeasuredUnit, unitName } from "./units";
 
 /**
  * Cuántos decimales corresponden a cada categoría de unidad.
@@ -192,6 +192,26 @@ export function multiplyQuantities(a: string | number, b: string | number): stri
 }
 
 /**
+ * ¿Es un empaque (caja, bolsa, costal)? Toda presentación que no es la BASE del
+ * producto, la que nació con él.
+ *
+ * No basta con mirar el factor: «Bolsa 1 Kg» vale justo un kilo y es un empaque
+ * con su propio código de barras. Mientras se miró, 5 bolsas contaban como una
+ * sola cosa a granel (2026-12-23). El factor decide solo si falta la marca: un
+ * carrito guardado en el navegador desde antes de que el API la mandara.
+ */
+export function isPackagePresentation(
+  presentation: { factor: string | number; isBase?: boolean | undefined } | null | undefined,
+): boolean {
+  if (presentation == null) {
+    return false;
+  }
+  return presentation.isBase === undefined
+    ? addQuantities("0", presentation.factor) !== "1"
+    : !presentation.isBase;
+}
+
+/**
  * La cantidad de una línea VENDIDA, en la presentación que se vendió.
  *
  * Lo destapó Carlos en producción (2026-09-12): vendió «1 Bolsa 10Kg» y el
@@ -199,22 +219,30 @@ export function multiplyQuantities(a: string | number, b: string | number): stri
  * bolsas) con la unidad BASE (kilos). El stock sí descontó 10 kg, porque el
  * factor vive en el servidor; el papel mentía.
  *
- * Regla: si la presentación es la base (factor 1) o no hay presentación, se
- * imprime como siempre («0.300 kilogramos»). Si no, la cantidad va con el
- * NOMBRE de la presentación y, entre paréntesis, su equivalencia en la
- * unidad base: «1 Bolsa 10Kg (10 kilogramos)», «5 Caja ×12 (60 piezas)».
+ * Regla: si la presentación es la base o no hay presentación, se imprime como
+ * siempre («0.300 kilogramos»). Si no, la cantidad va con el NOMBRE de la
+ * presentación y, entre paréntesis, su equivalencia en la unidad base:
+ * «1 Bolsa 10Kg (10 kilogramos)», «5 Caja ×12 (60 piezas)».
+ *
+ * Un empaque que vale 1 también se nombra si se pesa o se mide: «5 Bolsa 1 Kg
+ * (5 kilogramos)», porque 5 bolsas no son 5 kilos a granel (Carlos,
+ * 2026-12-23). Si vale una pieza no: «3 Paquete (3 piezas)» lo dice dos veces.
  * La cantidad de presentaciones se pinta como piezas (sin ceros de relleno).
  */
 export function formatSoldQuantity(
   quantity: string | number,
   baseUnit: string,
-  presentation: { name: string; factor: string | number } | null | undefined,
+  presentation:
+    | { name: string; factor: string | number; isBase?: boolean | undefined }
+    | null
+    | undefined,
   locale: Locale,
 ): string {
   if (
     presentation === null ||
     presentation === undefined ||
-    parseQuantity(presentation.factor) === 1
+    (parseQuantity(presentation.factor) === 1 &&
+      !(isPackagePresentation(presentation) && isMeasuredUnit(baseUnit)))
   ) {
     return formatQuantityWithUnit(quantity, baseUnit, locale);
   }

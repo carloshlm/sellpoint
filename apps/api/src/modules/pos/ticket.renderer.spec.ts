@@ -612,6 +612,9 @@ describe("buildTicketDefinition (F4-TICKET-01)", () => {
         buildTicketDefinition({ ...base, rows: [bolsa, granel], settings: conConteo }, t),
       );
       expect(json).toContain("ticket.countLines: 2 · ticket.countUnits: 6");
+      // El renglón nombra la bolsa: «5 kilogramos» no explicaba las 5 unidades.
+      expect(json).toContain("5 Bolsa 1 Kg (5 kilogramos)");
+      expect(json).toContain("2 kilogramos");
     });
 
     it("sin servicios no dice «Servicios»", () => {

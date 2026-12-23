@@ -630,6 +630,28 @@ describe("la equivalencia solo cuando aporta", () => {
 
     expect(json).toContain("3 = 36 piezas");
   });
+
+  /** «Bolsa 1 Kg» vale 1, pero 5 bolsas no son «5 kilogramos» a secas (Carlos, 2026-12-23). */
+  it("una Bolsa 1 Kg dice «5 = 5 kilogramos»; el kilo a granel, solo sus kilos", () => {
+    const kilos: PdfRow = { ...fila, baseUnit: "kg", quantityInput: "5", quantityBase: "5.0000" };
+    const celdas = (row: PdfRow) => textos(buildDocumentDefinition({ ...base, rows: [row] }, t));
+
+    expect(celdas({ ...kilos, presentationName: "Bolsa 1 Kg", isPackage: true })).toContain(
+      '"5 = 5 kilogramos"',
+    );
+    expect(celdas({ ...kilos, presentationName: "Kilogramo" })).toContain('"5 kilogramos"');
+  });
+
+  it("un empaque que vale una pieza sigue sin repetirse", () => {
+    const json = textos(
+      buildDocumentDefinition(
+        { ...base, rows: [{ ...fila, presentationName: "Paquete", isPackage: true }] },
+        t,
+      ),
+    );
+
+    expect(json).toContain('"50 piezas"');
+  });
 });
 
 /**

@@ -597,7 +597,10 @@ describe("El carrito del POS (F4-CART)", () => {
 
       const linea = useCartStore.getState().lines[0];
       expect(linea?.quantity).toBe("2");
-      expect(screen.getByTestId(`cart-qty-${linea?.key}`)).not.toHaveTextContent("(");
+      // Entero: ni la pista en gramos ni «2 kilogramos» a secas.
+      expect(screen.getByTestId(`cart-qty-${linea?.key}`)).toHaveTextContent(
+        /^2 Bolsa 1 Kg \(2 kilogramos\)$/,
+      );
       expect(screen.getByTestId(`cart-total-${linea?.key}`)).toHaveTextContent("370.00");
     });
 
@@ -829,6 +832,8 @@ describe("Cobrar (F4-UI-01 / F4-UI-02)", () => {
       const enBolsas = { ...queso, matchedPresentationId: BOLSA_1KG.id };
       useCartStore.getState().add(enBolsas, { quantity: "5" });
       useCartStore.getState().add(queso, { quantity: "2" });
+      expect(await screen.findByText("5 Bolsa 1 Kg (5 kilogramos)")).toBeInTheDocument();
+      expect(screen.getByText("2 kilogramos")).toBeInTheDocument();
       await userEvent.click(await screen.findByRole("button", { name: "Cobrar" }));
 
       const panel = await screen.findByTestId("checkout-panel");

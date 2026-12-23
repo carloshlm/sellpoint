@@ -174,6 +174,12 @@ export function getUnit(code: string): UnitDefinition | undefined {
   return isUnitCode(code) ? UNITS[code] : undefined;
 }
 
+/** ¿La unidad es de peso, volumen o longitud? Una desconocida no se sabe: no. */
+export function isMeasuredUnit(code: string): boolean {
+  const category = getUnit(code)?.category;
+  return category !== undefined && category !== "count";
+}
+
 /**
  * Cómo se ESCRIBE la unidad junto a una cantidad: «7.75 kg», «250 g», «2 L».
  * Casi todos los códigos ya son su símbolo; los dos que no lo son es porque el

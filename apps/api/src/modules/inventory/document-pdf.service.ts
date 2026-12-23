@@ -157,7 +157,8 @@ export function pdfRowsFor(document: PdfDocumentSource, bases: ReadonlySet<strin
     presentationFactor: l.presentation?.factor.toString() ?? null,
     isPackage: isPackageLine(bases, l.presentation?.id ?? null),
     quantityInput: l.quantity?.toString() ?? null,
-    quantityBase: l.quantity?.toString() ?? null,
+    // La línea guarda lo tecleado; el papel dice también cuánto es en la base.
+    quantityBase: l.quantity?.times(l.presentation?.factor ?? 1).toString() ?? null,
     baseUnit: l.product.baseUnit,
     unitCost: l.unitCost?.toString() ?? null,
     lotCode: l.lotCode,

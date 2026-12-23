@@ -227,6 +227,19 @@ describe("formatSoldQuantity", () => {
     );
     expect(formatSoldQuantity("2", "unit", null, "es")).toBe("2 piezas");
   });
+
+  /** «Bolsa 1 Kg» vale justo un kilo: el ticket decía «5 kilogramos» (Carlos, 2026-12-23). */
+  it("un empaque que vale 1 de algo que se pesa dice su nombre", () => {
+    const bolsa = { name: "Bolsa 1 Kg", factor: "1.0000", isBase: false };
+    expect(formatSoldQuantity("5", "kg", bolsa, "es")).toBe("5 Bolsa 1 Kg (5 kilogramos)");
+    const kilo = { name: "Kilogramo", factor: "1.0000", isBase: true };
+    expect(formatSoldQuantity("5", "kg", kilo, "es")).toBe("5 kilogramos");
+  });
+
+  it("si vale una pieza no se repite: «3 piezas», no «3 Paquete (3 piezas)»", () => {
+    const paquete = { name: "Paquete", factor: "1", isBase: false };
+    expect(formatSoldQuantity("3", "unit", paquete, "es")).toBe("3 piezas");
+  });
 });
 
 describe("formatQuantityWithUnit", () => {

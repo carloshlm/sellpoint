@@ -1,6 +1,6 @@
 import type { PosLineKind } from "./pos-lines";
 import { addQuantities } from "./quantity";
-import { getUnit } from "./units";
+import { getUnit, isMeasuredUnit } from "./units";
 
 /** Lo que el conteo necesita de un renglón, venga del ticket o del carrito. */
 export interface ItemCountLine {
@@ -24,26 +24,6 @@ export interface ItemCounts {
 }
 
 const ENTERO = /^\d+$/;
-
-/**
- * ¿Es un empaque (caja, bolsa, costal)? Toda presentación que no es la BASE del
- * producto, la que nació con él.
- *
- * No basta con mirar el factor: «Bolsa 1 Kg» vale justo un kilo y es un empaque
- * con su propio código de barras. Mientras se miró, 5 bolsas contaban como una
- * sola cosa a granel (2026-12-23). El factor decide solo si falta la marca: un
- * carrito guardado en el navegador desde antes de que el API la mandara.
- */
-export function isPackagePresentation(
-  presentation: { factor: string; isBase?: boolean | undefined } | null | undefined,
-): boolean {
-  if (presentation == null) {
-    return false;
-  }
-  return presentation.isBase === undefined
-    ? addQuantities("0", presentation.factor) !== "1"
-    : !presentation.isBase;
-}
 
 /**
  * Filas, unidades y servicios (Carlos, 2026-11-16). Lo imprime el ticket si el
@@ -114,7 +94,7 @@ export function countDocumentLines(lines: readonly DocumentCountLine[]): Documen
     if (quantity === null || addQuantities("0", quantity) === "0") {
       continue;
     }
-    if (!isPackage && baseUnit !== null && seMide(baseUnit)) {
+    if (!isPackage && baseUnit !== null && isMeasuredUnit(baseUnit)) {
       aGranel.set(baseUnit, addQuantities(aGranel.get(baseUnit) ?? "0", quantity));
       continue;
     }
@@ -125,12 +105,6 @@ export function countDocumentLines(lines: readonly DocumentCountLine[]): Documen
     pieces: enPiezas.length === 0 && aGranel.size > 0 ? null : countItems(enPiezas).units,
     measures: [...aGranel].map(([unit, quantity]) => ({ unit, quantity })),
   };
-}
-
-/** ¿La unidad es de peso, volumen o longitud? Una desconocida no se sabe: no. */
-function seMide(baseUnit: string): boolean {
-  const category = getUnit(baseUnit)?.category;
-  return category !== undefined && category !== "count";
 }
 
 function sonCosasEnteras(line: ItemCountLine): boolean {
