@@ -36,7 +36,9 @@ export function UserPasskeysDialog({
             {passkeyErrorMessage(t, reset.error)}
           </p>
         )}
-        <p className="text-sm">{t("users.passkeys.body")}</p>
+        <p className="text-sm">
+          {t(user.passkeyRequired ? "users.passkeys.bodyRequired" : "users.passkeys.body")}
+        </p>
         {isPending && (
           <p role="status" className="text-muted-foreground text-sm">
             {t("users.passkeys.loading")}

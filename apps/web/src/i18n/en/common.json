@@ -511,6 +511,7 @@
             "action": "Remove passkeys",
             "title": "Remove {{name}}'s passkeys",
             "body": "Do this only after confirming the request really comes from {{name}}. All of them are removed along with their backup codes, their sessions are closed, and they sign in with just their password. We notify them by email, and it's recorded in SellPointy's log with your reason.",
+            "bodyRequired": "Do this only after confirming the request really comes from {{name}}. All of them are removed along with their backup codes, and their sessions are closed. Their business requires a passkey, so they register another one when they sign in again with their password. We notify them by email, and it's recorded in SellPointy's log with your reason.",
             "reasonLabel": "Reason",
             "reasonHint": "Between 5 and 300 characters. For example: “lost their phone; confirmed by phone call”.",
             "confirm": "Remove passkeys"

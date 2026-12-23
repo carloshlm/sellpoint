@@ -1,9 +1,8 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { TextField } from "@/components/form/text-field";
-import { TEXT_LIMITS } from "@/components/form/text-limits";
 import { ConfirmPasswordForm } from "@/components/profile/confirm-password-form";
 import { PasskeyDetails } from "@/components/profile/passkey-details";
+import { PasskeyNameField, SharedComputerNote } from "@/components/profile/passkey-fields";
 import { RecoveryCodes } from "@/components/profile/recovery-codes";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -17,6 +16,7 @@ import {
   useRenewRecoveryCodes,
 } from "@/lib/auth/passkey-hooks";
 import { type Passkey, passkeyErrorMessage } from "@/lib/auth/passkeys";
+import { useAuthStore } from "@/stores/auth.store";
 
 type Action =
   | { kind: "add" }
@@ -36,7 +36,10 @@ const DIALOG_TITLE: Record<Action["kind"], string> = {
 /** F10-PASSKEY — las passkeys de quien tiene la sesión abierta y sus códigos de respaldo. */
 export function PasskeysCard() {
   const { t } = useTranslation();
+  const email = useAuthStore((state) => state.user?.email ?? "");
   const { data, isPending, isError } = usePasskeys();
+  // Se la exigen y es la única: el API no deja quitarla, así que no se ofrece.
+  const mustKeep = data?.required === true && data.passkeys.length === 1;
   const [action, setAction] = useState<Action | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
@@ -96,6 +99,7 @@ export function PasskeysCard() {
                       type="button"
                       size="sm"
                       variant="destructive"
+                      disabled={mustKeep}
                       onClick={() =>
                         open({ kind: "remove", passkey, isLast: data.passkeys.length === 1 })
                       }
@@ -106,6 +110,9 @@ export function PasskeysCard() {
                 </li>
               ))}
             </ul>
+            {mustKeep && (
+              <p className="text-muted-foreground text-sm">{t("auth.passkeys.requiredByAdmin")}</p>
+            )}
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="flex flex-col gap-1">
                 <span className="font-medium text-sm">
@@ -174,7 +181,9 @@ export function PasskeysCard() {
               onRenewed={(codes) => setAction({ kind: "showCodes", codes })}
             />
           )}
-          {action.kind === "showCodes" && <RecoveryCodes codes={action.codes} onDone={close} />}
+          {action.kind === "showCodes" && (
+            <RecoveryCodes codes={action.codes} email={email} onDone={close} />
+          )}
         </Dialog>
       )}
     </Card>
@@ -206,11 +215,8 @@ function AddPasskey({
         )
       }
     >
-      <div className="flex flex-col gap-1 rounded-md bg-muted/60 px-3 py-2 text-sm">
-        <strong>{t("auth.passkeys.addDialog.sharedTitle")}</strong>
-        <p className="text-muted-foreground">{t("auth.passkeys.addDialog.sharedBody")}</p>
-      </div>
-      <NameField value={name} onChange={setName} />
+      <SharedComputerNote />
+      <PasskeyNameField value={name} onChange={setName} className="sm:max-w-sm" />
     </ConfirmPasswordForm>
   );
 }
@@ -242,7 +248,7 @@ function RenamePasskey({
           {passkeyErrorMessage(t, rename.error)}
         </p>
       )}
-      <NameField value={name} onChange={setName} />
+      <PasskeyNameField value={name} onChange={setName} className="sm:max-w-sm" />
       <div className="flex flex-wrap gap-2">
         <Button type="submit" disabled={rename.isPending || name.trim() === ""}>
           {rename.isPending ? t("common.form.submitting") : t("common.form.save")}
@@ -306,20 +312,5 @@ function RenewCodes({
     >
       <p className="text-sm">{t("auth.passkeys.renewDialog.body")}</p>
     </ConfirmPasswordForm>
-  );
-}
-
-function NameField({ value, onChange }: { value: string; onChange: (value: string) => void }) {
-  const { t } = useTranslation();
-  return (
-    <TextField
-      label={t("auth.passkeys.nameLabel")}
-      hint={t("auth.passkeys.nameHint")}
-      className="sm:max-w-sm"
-      autoComplete="off"
-      maxLength={TEXT_LIMITS.passkeyName}
-      value={value}
-      onChange={(event) => onChange(event.target.value)}
-    />
   );
 }

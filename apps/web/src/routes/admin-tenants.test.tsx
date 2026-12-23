@@ -212,6 +212,7 @@ beforeEach(() => {
       locale: "es",
       defaultWarehouseId: null,
       passkeyCount: 0,
+      passkeyRequired: false,
       roles: [{ id: "r1", name: "Manager", systemKey: "manager" }],
     },
   ]);
@@ -225,6 +226,7 @@ beforeEach(() => {
     locale: "es",
     defaultWarehouseId: null,
     passkeyCount: 0,
+    passkeyRequired: false,
     roles: [],
   });
   mockedEnable.mockResolvedValue(["reception"]);

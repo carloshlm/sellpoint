@@ -23,6 +23,7 @@ function makeUser(overrides: Partial<UserDetail>): UserDetail {
     locale: overrides.locale ?? "es",
     defaultWarehouseId: null,
     passkeyCount: overrides.passkeyCount ?? 0,
+    passkeyRequired: overrides.passkeyRequired ?? false,
     roles: overrides.roles ?? [{ id: "r1", name: "Cajero", systemKey: null }],
   };
 }
@@ -67,6 +68,18 @@ describe("UsersTable", () => {
     const [, ana, beto] = screen.getAllByRole("row");
     expect(ana).toHaveTextContent("Con passkey");
     expect(beto).not.toHaveTextContent("Con passkey");
+  });
+
+  it("F10-PASSKEY-03: si se la exigen y no la ha registrado, dice que falta", () => {
+    renderTable([
+      makeUser({ id: "1", firstName: "Ana", passkeyCount: 1, passkeyRequired: true }),
+      makeUser({ id: "2", firstName: "Beto", passkeyRequired: true }),
+    ]);
+
+    const [, ana, beto] = screen.getAllByRole("row");
+    expect(ana).toHaveTextContent("Con passkey");
+    expect(ana).not.toHaveTextContent("Falta su passkey");
+    expect(beto).toHaveTextContent("Falta su passkey");
   });
 
   it("busca por nombre o email y filtra sin pedir datos nuevos", async () => {

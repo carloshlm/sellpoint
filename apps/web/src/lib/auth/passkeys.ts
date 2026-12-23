@@ -7,7 +7,12 @@ import {
   WebAuthnError,
 } from "@simplewebauthn/browser";
 import { type ApiError, api } from "@/lib/api";
-import type { LoginResponse, PasskeyRequired, RefreshResponse } from "@/lib/auth/api";
+import type {
+  LoginResponse,
+  PasskeyRequired,
+  PasskeySetupRequired,
+  RefreshResponse,
+} from "@/lib/auth/api";
 import { forgetViewAs } from "@/lib/auth/view-as";
 
 /**
@@ -27,6 +32,8 @@ export interface Passkey {
 export interface PasskeyList {
   passkeys: Passkey[];
   recoveryCodesLeft: number;
+  /** Su administrador se la exige: no puede quedarse sin ninguna. */
+  required: boolean;
 }
 
 export interface PasskeyAdded extends RefreshResponse {
@@ -54,6 +61,18 @@ export function passkeyErrorMessage(t: (key: string) => string, error: PasskeyEr
     return t(`auth.passkeys.errors.${error.reason}`);
   }
   return error.statusCode === 0 ? t("common.errors.network") : error.message;
+}
+
+/** Sin respuesta del servidor, passkey o código equivocados, o demasiados intentos. */
+const RETRYABLE_STATUS = [0, 401, 429];
+
+/**
+ * Si repetir el segundo paso ahí mismo puede servir. Lo demás (el reto venció, o
+ * suspendieron la cuenta o el negocio entre los dos pasos) obliga a empezar por
+ * la contraseña.
+ */
+export function canRetryPasskeyStep(error: PasskeyError): boolean {
+  return error instanceof PasskeyPromptError || RETRYABLE_STATUS.includes(error.statusCode);
 }
 
 /**
@@ -103,6 +122,28 @@ export async function signInWithRecoveryCode(input: {
   code: string;
 }): Promise<LoginResponse> {
   const { data } = await api.post<LoginResponse>("/auth/login/recovery-code", input);
+  forgetViewAs();
+  return data;
+}
+
+/** Entrar registrando la primera: los códigos vienen aquí y no se vuelven a ver. */
+export interface SignedInWithNewPasskey extends LoginResponse {
+  recoveryCodes: string[];
+}
+
+export async function signInWithNewPasskey({
+  step,
+  name,
+}: {
+  step: PasskeySetupRequired;
+  name: string;
+}): Promise<SignedInWithNewPasskey> {
+  const response = await askDevice(() => startRegistration({ optionsJSON: step.options }));
+  const { data } = await api.post<SignedInWithNewPasskey>("/auth/login/new-passkey", {
+    challengeToken: step.challengeToken,
+    name,
+    response,
+  });
   forgetViewAs();
   return data;
 }

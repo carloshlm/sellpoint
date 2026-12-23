@@ -32,8 +32,12 @@ const phone: Passkey = {
 const CODES = Array.from({ length: 10 }, (_, i) => `AAAA-BBBB-000${i}`);
 const RENEWED = { accessToken: "jwt-renovado", expiresIn: 900 };
 
-function mockList(passkeys: Passkey[], recoveryCodesLeft = passkeys.length ? 10 : 0) {
-  getSpy.mockResolvedValue({ data: { passkeys, recoveryCodesLeft } });
+function mockList(
+  passkeys: Passkey[],
+  recoveryCodesLeft = passkeys.length ? 10 : 0,
+  required = false,
+) {
+  getSpy.mockResolvedValue({ data: { passkeys, recoveryCodesLeft, required } });
 }
 
 function renderCard() {
@@ -96,6 +100,24 @@ describe("Passkeys en «Mi perfil» (F10-PASSKEY)", () => {
     await user.click(screen.getByRole("button", { name: "Ya los guardé" }));
     expect(screen.queryByTestId("recovery-codes")).not.toBeInTheDocument();
     expect(screen.getByTestId("passkeys-notice")).toHaveTextContent("cerramos tus otras sesiones");
+  });
+
+  it("si su administrador se la exige, la última no se puede quitar y dice por qué", async () => {
+    mockList([phone], 10, true);
+    renderCard();
+
+    expect(await screen.findByRole("button", { name: "Quitar" })).toBeDisabled();
+    expect(screen.getByText(/te pide tener una passkey/)).toBeInTheDocument();
+  });
+
+  it("exigida pero con otra registrada, sí se puede quitar una", async () => {
+    mockList([phone, { ...phone, id: "pk2", name: "Mi Mac" }], 10, true);
+    renderCard();
+
+    for (const button of await screen.findAllByRole("button", { name: "Quitar" })) {
+      expect(button).toBeEnabled();
+    }
+    expect(screen.queryByText(/te pide tener una passkey/)).not.toBeInTheDocument();
   });
 
   it("los códigos se copian todos juntos", async () => {

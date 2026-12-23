@@ -136,6 +136,37 @@ export const START: Screen[] = [
     target: (page) => [card(page, "Passkeys")],
   },
   {
+    // Como la siguiente: a nadie de la demo se la exigen, así que se le responde
+    // al web lo que contestaría el API. El cuadro del equipo no se abre.
+    id: "passkey-setup",
+    chapter: "01-start/02-sign-in.md",
+    as: "visitor",
+    path: "/login",
+    prepare: async (page) => {
+      await page.route("**/auth/login", (route) =>
+        route.request().method() === "POST"
+          ? route.fulfill({
+              json: {
+                passkeySetupRequired: true,
+                challengeToken: "manual",
+                options: { challenge: "bWFudWFs" },
+              },
+              headers: {
+                "access-control-allow-origin": new URL(page.url()).origin,
+                "access-control-allow-credentials": "true",
+              },
+            })
+          : route.fallback(),
+      );
+      await page.getByLabel("Email").fill(DEMO.email);
+      await page.getByLabel("Contraseña", { exact: true }).fill(DEMO.password);
+      await page.getByRole("button", { name: "Entrar" }).click();
+      await page.getByText("Registra tu passkey", { exact: true }).waitFor();
+      await page.getByLabel("Nombre", { exact: true }).fill("Mi celular");
+    },
+    target: authColumn,
+  },
+  {
     // Nadie en la demo tiene passkey (las demás capturas no podrían entrar), así
     // que aquí se le responde al web lo que contestaría el API: falta la passkey.
     id: "passkey-second-step",

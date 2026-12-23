@@ -1,4 +1,4 @@
-import { startAuthentication, WebAuthnError } from "@simplewebauthn/browser";
+import { startAuthentication, startRegistration, WebAuthnError } from "@simplewebauthn/browser";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { createMemoryHistory, createRouter, RouterProvider } from "@tanstack/react-router";
 import { render, screen, waitFor } from "@testing-library/react";
@@ -21,9 +21,11 @@ vi.mock("@simplewebauthn/browser", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@simplewebauthn/browser")>()),
   browserSupportsWebAuthn: vi.fn(() => true),
   startAuthentication: vi.fn(),
+  startRegistration: vi.fn(),
 }));
 
 const deviceMock = vi.mocked(startAuthentication);
+const createMock = vi.mocked(startRegistration);
 const postSpy = vi.spyOn(api, "post");
 
 const OPTIONS = { challenge: "cmV0bw", allowCredentials: [] };
@@ -87,6 +89,7 @@ beforeEach(() => {
     return { data: response };
   });
   deviceMock.mockResolvedValue(SIGNED as never);
+  createMock.mockResolvedValue(SIGNED as never);
 });
 
 describe("Entrar con contraseña y passkey (F10-PASSKEY)", () => {
@@ -182,5 +185,86 @@ describe("Entrar con contraseña y passkey (F10-PASSKEY)", () => {
 
     await waitFor(() => expect(router.state.location.pathname).toBe("/dashboard"));
     expect(deviceMock).not.toHaveBeenCalled();
+  });
+});
+
+/** F10-PASSKEY-03 — su administrador se la exige y no tiene: la registra para entrar. */
+describe("Registrar la passkey al entrar", () => {
+  const CREATION = { challenge: "YWx0YQ", rp: { name: "SellPointy" } };
+  const CODES = Array.from({ length: 10 }, (_, i) => `AAAA-BBBB-000${i}`);
+
+  beforeEach(() => {
+    responses["/auth/login"] = {
+      passkeySetupRequired: true,
+      challengeToken: "reto-alta",
+      options: CREATION,
+    };
+    responses["/auth/login/new-passkey"] = { ...SESSION, recoveryCodes: CODES };
+  });
+
+  async function register(user: ReturnType<typeof userEvent.setup>) {
+    await user.type(await screen.findByLabelText("Nombre"), " Mi celular ");
+    await user.click(screen.getByRole("button", { name: "Registrar mi passkey" }));
+  }
+
+  it("explica qué le piden antes de abrir el cuadro del equipo, y sin nombre no avanza", async () => {
+    await submitPassword();
+
+    expect(await screen.findByText("Registra tu passkey")).toBeInTheDocument();
+    expect(screen.getByText(/pide que ana@acme\.mx entre con passkey/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Registrar mi passkey" })).toBeDisabled();
+    expect(createMock).not.toHaveBeenCalled();
+    expect(useAuthStore.getState().accessToken).toBeNull();
+  });
+
+  it("la registra, enseña los códigos y no pasa al panel hasta que dice que los guardó", async () => {
+    const { user, router } = await submitPassword();
+    await register(user);
+
+    const codes = await screen.findByTestId("recovery-codes");
+    expect(codes.querySelectorAll("li")).toHaveLength(10);
+    expect(createMock).toHaveBeenCalledWith({ optionsJSON: CREATION });
+    expect(calls("/auth/login/new-passkey")).toEqual([
+      { challengeToken: "reto-alta", name: "Mi celular", response: SIGNED },
+    ]);
+    expect(router.state.location.pathname).toBe("/login");
+
+    await user.click(screen.getByRole("button", { name: "Ya los guardé" }));
+    await waitFor(() => expect(router.state.location.pathname).toBe("/dashboard"));
+    expect(useAuthStore.getState().accessToken).toBe("jwt-nuevo");
+  });
+
+  it("si cierra el cuadro del equipo, lo explica y puede repetir con el mismo reto", async () => {
+    createMock.mockRejectedValueOnce(dismissedPrompt());
+    const { user } = await submitPassword();
+    await register(user);
+
+    expect(await screen.findByTestId("passkey-setup-error")).toHaveTextContent("No se completó");
+    await user.click(screen.getByRole("button", { name: "Registrar mi passkey" }));
+    expect(await screen.findByTestId("recovery-codes")).toBeInTheDocument();
+    expect(calls("/auth/login")).toHaveLength(1);
+  });
+
+  it("si el reto venció, vuelve a la contraseña con el motivo", async () => {
+    responses["/auth/login/new-passkey"] = {
+      statusCode: 400,
+      code: "auth.challenge_expired",
+      message: "Este paso venció. Vuelve a empezar",
+      error: "Bad Request",
+    };
+    const { user } = await submitPassword();
+    await register(user);
+
+    expect(await screen.findByTestId("login-api-error")).toHaveTextContent("Este paso venció");
+    expect(screen.getByLabelText("Email")).toHaveValue("ana@acme.mx");
+    expect(screen.getByLabelText("Contraseña")).toHaveValue("");
+  });
+
+  it("puede volver para entrar con otra cuenta", async () => {
+    const { user } = await submitPassword();
+    await user.click(await screen.findByRole("button", { name: "Entrar con otra cuenta" }));
+
+    expect(await screen.findByLabelText("Contraseña")).toHaveValue("");
+    expect(screen.queryByTestId("login-api-error")).not.toBeInTheDocument();
   });
 });

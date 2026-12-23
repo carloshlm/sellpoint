@@ -20,7 +20,8 @@ Cada usuario tiene uno de tres estados:
 | **Suspendido** | No puede entrar hasta que lo reactives. |
 
 Junto al estado aparece **Con passkey** en quien registró una: además de su
-contraseña, SellPointy le pide su huella, su rostro o su PIN (capítulo 2).
+contraseña, SellPointy le pide su huella, su rostro o su PIN (capítulo 2). **Falta
+su passkey** aparece en quien tiene que registrar una y todavía no lo hace.
 
 ## Invitar a alguien
 
@@ -33,7 +34,9 @@ contraseña, SellPointy le pide su huella, su rostro o su PIN (capítulo 2).
    en **Sin asignar**, tendrá que elegir sucursal cada vez.
 5. Marca al menos un rol en **Roles**. Para quien cobra en la caja, **Cajero**.
    Lo que puede hacer cada rol está en el capítulo 33 y en el apéndice B.
-6. Presiona **Crear usuario**.
+6. Si quieres que entre con passkey, marca **Exigir passkey**. Lo ves más abajo, en
+   **Exigir la passkey**.
+7. Presiona **Crear usuario**.
 
 ![Nuevo usuario, llenado como ejemplo](screen:user-new)
 
@@ -64,7 +67,7 @@ persona. Las opciones cambian según su estado.
 
 | Opción | Cuándo aparece | Qué hace |
 |---|---|---|
-| **Editar** | Siempre | Cambia su nombre, idioma, sucursal, roles y alcance. |
+| **Editar** | Siempre | Cambia su nombre, idioma, sucursal, roles y alcance, y si le exiges passkey. |
 | **Suspender** | Si está activo | Le quita el acceso y **cierra todas sus sesiones abiertas**. Te pide confirmar. No puedes suspenderte a ti mismo. |
 | **Reactivar** | Si está suspendido | Le devuelve el acceso con la misma contraseña. |
 | **Reenviar invitación** | Si está invitado | Le manda un correo nuevo con un enlace nuevo. |
@@ -75,13 +78,38 @@ Un usuario **no se borra**: se suspende. Así su nombre sigue en las ventas y
 los movimientos que hizo. Si intenta entrar, verá **Esta cuenta está
 suspendida**.
 
+## Exigir la passkey
+
+Con una passkey, saberse la contraseña de alguien no basta para entrar con su
+usuario: SellPointy le pide además su huella, su rostro o el PIN de su equipo. Tú
+decides a quién se la exiges. Te la recomendamos para quien puede cambiar precios,
+ver reportes o administrar usuarios.
+
+1. Abre sus **Acciones** y elige **Editar**. También puedes hacerlo al invitarlo.
+2. En **Seguridad al entrar**, marca **Exigir passkey**.
+3. Presiona **Guardar cambios**.
+
+![Exigir passkey, al editar un usuario](screen:user-passkey-required)
+
+- **Si todavía no tiene una passkey**, al guardar se cierra su sesión. La próxima vez
+  que entre, después de su contraseña le pedimos registrarla (capítulo 2). Hasta
+  entonces, en la lista aparece **Falta su passkey**. Avísale antes: si está
+  cobrando, tendrá que volver a entrar.
+- **Si ya tiene una**, sigue trabajando igual. Mientras se la exijas, no puede quedarse
+  sin ninguna.
+- **Para exigírtela a ti mismo**, primero registra la tuya en **Mi perfil**.
+- No puedes cambiarle esto a alguien que tiene más permisos que tú.
+
+En una caja que comparten varias personas, la passkey conviene guardarla en el celular
+de cada quien, no en la computadora.
+
 ### Si alguien perdió su passkey
 
 Cuando alguien pierde su celular y tampoco tiene sus códigos de respaldo, abre sus
 **Acciones**, elige **Passkeys** y presiona **Quitar passkeys**. Se quitan todas
 junto con sus códigos, se cierran sus sesiones y le llega un aviso por correo.
 Desde ese momento entra solo con su contraseña, y puede registrar otra passkey en
-**Mi perfil**.
+**Mi perfil**. Si se la exiges, la registra al volver a entrar.
 
 Antes de quitarlas, confirma que quien te lo pide es esa persona. No puedes
 quitárselas a alguien que tiene más permisos que tú, y las tuyas se quitan en **Mi

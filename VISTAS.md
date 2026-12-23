@@ -144,6 +144,12 @@
 - Ir a recuperación de password
 - Ir a registro
 
+**Después de la contraseña (F10-PASSKEY, 2026-12-22).** Con una passkey registrada, la misma
+ruta muestra «Confirma que eres tú» y abre sola la ventana del equipo; abajo, «Usar un código
+de respaldo». Si su administrador se la exige y no tiene (F10-PASSKEY-03), muestra «Registra
+tu passkey»: explica quién la pide, pide un nombre y abre la ventana del equipo al presionar
+«Registrar mi passkey». Los 10 códigos salen ahí mismo y el panel abre con «Ya los guardé».
+
 ---
 
 ### 3.2 Registro de Tenant
@@ -1848,6 +1854,11 @@ directos: usuarios, almacenes, vencimientos, tránsito).
 │                  [Cancelar]  [Crear y enviar invitación]       │
 └────────────────────────────────────────────────────────────────┘
 ```
+
+**«Exigir passkey» (F10-PASSKEY-03, 2026-12-22).** Última casilla del formulario, en «Seguridad
+al entrar», al invitar y al editar. Si la persona ya tiene cuenta y no tiene passkey, al marcarla
+avisa que se cierra su sesión. En uno mismo sin passkey, la casilla sale apagada y dice cómo
+registrarla. El listado muestra junto al estado «Con passkey» o «Falta su passkey».
 
 > **Nota:** si el rol asignado incluye `TenantAdmin`, la sección "Alcance por almacén" se deshabilita automáticamente con la leyenda: *"TenantAdmin tiene acceso a todos los almacenes (no se puede limitar)"*.
 

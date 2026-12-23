@@ -45,6 +45,8 @@ export const userFormSchema = z.object({
    * SÍ viaja en el alta: es una columna, no otro recurso.
    */
   defaultWarehouseId: z.string().optional(),
+  /** F10-PASSKEY-03. En la edición solo viaja si cambió: exigirla puede cerrar su sesión. */
+  passkeyRequired: z.boolean().optional(),
 });
 
 export const roleFormSchema = z.object({

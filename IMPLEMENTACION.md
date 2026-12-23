@@ -377,8 +377,8 @@ Ejemplos:
 - [x] **F10-PASSKEY-02** *(2026-12-22)* — Web: el segundo paso y la tarjeta «Passkeys»
   - **Salida:** segundo paso en `/login`; tarjeta en «Mi perfil»; «Quitar passkeys» en Usuarios y en el expediente del backoffice; manual y capturas.
   - **Depende de:** F10-PASSKEY-01
-- [ ] **F10-PASSKEY-03** *(2026-12-22)* — Exigirla por usuario
-  - **Salida:** `users.passkey_required`: quien no tenga una la registra al entrar, antes de abrir la sesión. Interruptor en el formulario de usuario y estado en el listado.
+- [x] **F10-PASSKEY-03** *(2026-12-22)* — Exigirla por usuario
+  - **Salida:** `users.passkey_required`: quien no tenga una la registra al entrar (`POST /auth/login/new-passkey`), antes de abrir la sesión, y recibe ahí sus códigos. Exigirla a quien no tiene cierra sus sesiones. Casilla en el formulario de usuario, «Falta su passkey» en el listado, y no se puede quitar la última mientras se exija.
   - **Depende de:** F10-PASSKEY-02
 - [x] **F10-PASSKEY-04** *(2026-12-22)* — El backoffice no abre sin passkey
   - **Salida:** `PlatformAdminGuard` exige además `mfa` en el access token (403 `billing.passkey_required`), y las cinco pantallas del backoffice explican cómo registrar una passkey. Carlos lo autorizó después de entrar en producción con la suya.

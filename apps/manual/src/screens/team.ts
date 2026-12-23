@@ -73,6 +73,24 @@ export const TEAM: Screen[] = [
     target: (page) => [page.locator("table"), page.getByRole("menu")],
   },
   {
+    id: "user-passkey-required",
+    chapter: USERS,
+    as: "owner",
+    path: "/system/users",
+    // Se marca como ejemplo, sin presionar «Guardar cambios».
+    prepare: async (page) => {
+      await cashierRow(page).getByRole("button").click();
+      await page.getByRole("menuitem", { name: "Editar" }).click();
+      await page.getByRole("checkbox", { name: "Exigir passkey" }).click();
+      await scrollToTop(page.getByText("Seguridad al entrar", { exact: true }));
+    },
+    target: (page) => [
+      page.getByText("Seguridad al entrar", { exact: true }),
+      page.getByText("Todavía no tiene una passkey", { exact: false }),
+      page.getByRole("button", { name: "Guardar cambios" }),
+    ],
+  },
+  {
     id: "user-store-scope",
     chapter: USERS,
     as: "owner",

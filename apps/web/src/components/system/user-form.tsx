@@ -37,6 +37,8 @@ interface UserFormProps {
   warehouses?: WarehouseOption[];
   /** Ids que el usuario YA tiene. Vacío = sin restricción (default permisivo). */
   warehouseScope?: string[];
+  /** Se edita a sí mismo: exigirse una passkey sin tenerla lo sacaría del sistema. */
+  isSelf?: boolean;
   isSubmitting: boolean;
   /** 409 `users.email_taken`, ya traducido por el backend (D10). */
   emailError?: string | null;
@@ -64,6 +66,7 @@ function UserForm({
   actorPermissionCodes,
   warehouses,
   warehouseScope,
+  isSelf = false,
   isSubmitting,
   emailError,
   formError,
@@ -92,6 +95,7 @@ function UserForm({
       roleIds: user?.roles.map((role) => role.id) ?? [],
       warehouseIds: warehouseScope ?? [],
       defaultWarehouseId: user?.defaultWarehouseId ?? "",
+      passkeyRequired: user?.passkeyRequired ?? false,
     }),
     [user, i18n.language, warehouseScope],
   );
@@ -356,6 +360,13 @@ function UserForm({
             </fieldset>
           )}
 
+          <PasskeyRule
+            user={user}
+            isSelf={isSelf}
+            checked={watch("passkeyRequired") ?? false}
+            onChange={(next) => setValue("passkeyRequired", next)}
+          />
+
           <div className="flex gap-2">
             <Button type="submit" disabled={isSubmitting}>
               {isSubmitting
@@ -369,6 +380,52 @@ function UserForm({
         </form>
       </CardContent>
     </Card>
+  );
+}
+
+/** F10-PASSKEY-03 — exigirle la passkey a esta persona, y qué pasa al guardarlo. */
+function PasskeyRule({
+  user,
+  isSelf,
+  checked,
+  onChange,
+}: {
+  user?: UserDetail;
+  isSelf: boolean;
+  checked: boolean;
+  onChange: (next: boolean) => void;
+}) {
+  const { t } = useTranslation();
+  const hasPasskey = (user?.passkeyCount ?? 0) > 0;
+  const blocked = isSelf && !hasPasskey && !user?.passkeyRequired;
+  // Solo quien ya tiene cuenta y no tiene passkey pierde la sesión, y solo al empezar a exigirla.
+  const closesSessions =
+    checked && user?.status === "active" && !hasPasskey && !user.passkeyRequired;
+
+  return (
+    <fieldset className="flex flex-col gap-2">
+      <legend className="text-sm font-medium">{t("users.form.passkey")}</legend>
+      <p id="passkey-required-hint" className="text-xs text-muted-foreground">
+        {t(blocked ? "users.form.passkeyRequiredSelfHint" : "users.form.passkeyRequiredHint")}
+      </p>
+      <div className="flex items-center gap-2">
+        <Checkbox
+          id="passkey-required"
+          aria-describedby="passkey-required-hint"
+          checked={checked}
+          disabled={blocked}
+          onCheckedChange={(next) => onChange(next === true)}
+        />
+        <Label htmlFor="passkey-required" className={blocked ? "text-muted-foreground" : undefined}>
+          {t("users.form.passkeyRequired")}
+        </Label>
+      </div>
+      {closesSessions && (
+        <p role="status" className="text-xs">
+          {t("users.form.passkeyRequiredClosesSessions")}
+        </p>
+      )}
+    </fieldset>
   );
 }
 

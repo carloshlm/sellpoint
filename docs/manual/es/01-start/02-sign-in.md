@@ -33,6 +33,7 @@ presionarlo para ocultarla.
 | Revisa tu correo: «Tu cuenta todavía no está verificada» | Abre el correo que te mandamos al crear tu cuenta y presiona **Verificar correo**. Si no lo encuentras, revisa la carpeta de correo no deseado; si tampoco está, o su enlace ya venció, escribe tu correo en esa misma pantalla y presiona **Reenviar el correo** (capítulo 1). |
 | Este negocio está desactivado | Escríbenos a contact@sellpointy.com. |
 | Confirma que eres tú | Tu contraseña está bien y falta tu passkey. Lo ves más abajo, en **Passkeys**. |
+| Registra tu passkey | El administrador de tu negocio te pide tener una. Lo ves más abajo, en **Si te piden registrarla al entrar**. |
 | Demasiados intentos | Espera unos minutos y vuelve a intentarlo. Los errores de otra persona con tu correo desde otro lugar cuentan aparte, así que por lo general tú sigues entrando con tu contraseña. |
 
 ## Si olvidaste tu contraseña
@@ -74,8 +75,9 @@ estás usando sigue abierta.
 
 Una **passkey** es tu huella, tu rostro o el PIN de tu celular o computadora. Si
 registras una, SellPointy la pide **después de tu contraseña**: quien se entere
-de tu contraseña no podrá entrar con ella. Es opcional, está en todos los planes
-y la recomendamos a quien administra el negocio.
+de tu contraseña no podrá entrar con ella. Está en todos los planes y la
+recomendamos a quien administra el negocio. Es opcional, salvo que el administrador
+de tu negocio te la exija.
 
 ### Registrar tu passkey
 
@@ -98,6 +100,22 @@ vez que se agrega o se quita una passkey de tu cuenta.
 > **Si compartes la computadora**, guarda la passkey en tu celular y no en ese
 > equipo: quien sepa el PIN de la computadora también podría usarla. Para entrar,
 > escaneas el código QR con tu celular; los dos necesitan internet y Bluetooth.
+
+### Si te piden registrarla al entrar
+
+Cuando el administrador de tu negocio te exige una passkey y todavía no tienes,
+después de tu contraseña aparece **Registra tu passkey**.
+
+![Registrar la passkey para poder entrar](screen:passkey-setup)
+
+1. Escribe un **Nombre** para reconocerla y presiona **Registrar mi passkey**.
+2. Sigue los pasos de tu equipo: tu huella, tu rostro, tu PIN o el código QR con tu
+   celular.
+3. Guarda tus **10 códigos de respaldo** fuera de ese equipo y presiona **Ya los
+   guardé**. Con eso ya entraste.
+
+Si tu equipo no puede registrarla, pide al administrador que por ahora deje de
+exigírtela.
 
 ### Entrar con tu passkey
 
@@ -124,7 +142,8 @@ administrador eres tú, escríbenos a contact@sellpointy.com.
 
 Si perdiste el equipo donde la tenías, entra con un código de respaldo y presiona
 **Quitar** junto a esa passkey. Cerramos tus otras sesiones. Si era la única,
-vuelves a entrar solo con tu contraseña. Para agregar o quitar passkeys cuando ya
+vuelves a entrar solo con tu contraseña; si el administrador de tu negocio te la
+exige, agrega otra antes de quitarla. Para agregar o quitar passkeys cuando ya
 tienes una, hay que haber entrado con ella o con un código.
 
 ## Dónde tienes la sesión abierta

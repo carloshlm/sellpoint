@@ -66,6 +66,7 @@ const USER: UserDetail = {
   locale: "es",
   defaultWarehouseId: null,
   passkeyCount: 0,
+  passkeyRequired: false,
   roles: [],
 };
 

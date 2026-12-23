@@ -10,6 +10,7 @@ import { UserForm } from "@/components/system/user-form";
 import { UserPasskeysDialog } from "@/components/system/user-passkeys-dialog";
 import { UsersTable } from "@/components/system/users-table";
 import { Button } from "@/components/ui/button";
+import { SuccessNotice } from "@/components/ui/success-notice";
 import { TableSkeleton } from "@/components/ui/table-skeleton";
 import type { ApiError } from "@/lib/api";
 import { apiErrorMessage } from "@/lib/api-error-message";
@@ -146,13 +147,20 @@ function SystemUsersContent() {
       // `warehouseIds` NO viaja (es otro recurso y el usuario aún no tiene id),
       // pero `defaultWarehouseId` SÍ: es una columna del usuario. `""` es
       // "sin asignar" y se traduce a `null` para el API.
-      const { warehouseIds: _scope, defaultWarehouseId, secondLastName, ...resto } = values;
+      const {
+        warehouseIds: _scope,
+        defaultWarehouseId,
+        secondLastName,
+        passkeyRequired,
+        ...resto
+      } = values;
       const alta = {
         ...resto,
         // F1-NAME-10: en el ALTA, vacío es «no lo capturé» y no viaja — nadie
         // nace con un `null` explícito redundante.
         ...(secondLastName ? { secondLastName } : {}),
         ...(defaultWarehouseId ? { defaultWarehouseId } : {}),
+        ...(passkeyRequired ? { passkeyRequired } : {}),
       };
       createUserMutation.mutate(alta, {
         onSuccess: () => {
@@ -169,6 +177,7 @@ function SystemUsersContent() {
       warehouseIds: scopeSeleccionado,
       defaultWarehouseId,
       secondLastName,
+      passkeyRequired,
       ...resto
     } = values;
     const warehouseIds = scopeSeleccionado ?? [];
@@ -185,6 +194,7 @@ function SystemUsersContent() {
       ...resto,
       ...(secondLastName !== segundoAnterior ? { secondLastName: secondLastName || null } : {}),
       ...(asignadoNuevo !== asignadoAnterior ? { defaultWarehouseId: asignadoNuevo || null } : {}),
+      ...(passkeyRequired !== formState.user.passkeyRequired ? { passkeyRequired } : {}),
     };
     const userId = formState.user.id;
     updateUserMutation.mutate(
@@ -298,13 +308,9 @@ function SystemUsersContent() {
         )}
       </div>
       {confirmation && (
-        <p
-          role="status"
-          data-testid="user-form-confirmation"
-          className="rounded-md bg-success-soft px-3 py-2 text-sm text-success"
-        >
-          {confirmation}
-        </p>
+        // El formulario es largo y se guarda desde abajo: el aviso se lleva el foco
+        // para que la pantalla suba hasta él y se vea la lista.
+        <SuccessNotice testId="user-form-confirmation">{confirmation}</SuccessNotice>
       )}
       {actionFeedback && (
         <p
@@ -343,6 +349,7 @@ function SystemUsersContent() {
           actorPermissionCodes={actorPermissionCodes}
           warehouses={warehousesData}
           warehouseScope={warehouseScopeQuery.data}
+          isSelf={editingUserId === actorId}
           isSubmitting={isSubmitting}
           emailError={emailError}
           formError={formError}

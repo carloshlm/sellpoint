@@ -2,12 +2,19 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 import { descargarBlob } from "@/lib/download";
-import { useAuthStore } from "@/stores/auth.store";
 
 /** F10-PASSKEY — los códigos de respaldo, la única vez que se ven. */
-export function RecoveryCodes({ codes, onDone }: { codes: string[]; onDone: () => void }) {
+export function RecoveryCodes({
+  codes,
+  email,
+  onDone,
+}: {
+  codes: string[];
+  /** De quién son: encabeza el archivo que se descarga. */
+  email: string;
+  onDone: () => void;
+}) {
   const { t } = useTranslation();
-  const email = useAuthStore((state) => state.user?.email ?? "");
   const [copy, setCopy] = useState<"idle" | "copied" | "failed">("idle");
 
   const copyAll = async () => {

@@ -1,4 +1,7 @@
-import type { PublicKeyCredentialRequestOptionsJSON } from "@simplewebauthn/browser";
+import type {
+  PublicKeyCredentialCreationOptionsJSON,
+  PublicKeyCredentialRequestOptionsJSON,
+} from "@simplewebauthn/browser";
 import { api } from "@/lib/api";
 import { forgetViewAs } from "@/lib/auth/view-as";
 import type { AuthUser } from "@/stores/auth.store";
@@ -22,6 +25,19 @@ export interface PasskeyRequired {
   challengeToken: string;
   options: PublicKeyCredentialRequestOptionsJSON;
 }
+
+/**
+ * F10-PASSKEY-03: la contraseña está bien, pero su administrador le exige una
+ * passkey y no tiene ninguna. Tampoco hay sesión: primero la registra.
+ */
+export interface PasskeySetupRequired {
+  passkeySetupRequired: true;
+  challengeToken: string;
+  options: PublicKeyCredentialCreationOptionsJSON;
+}
+
+/** Lo que sigue a acertar la contraseña. */
+export type LoginStep = LoginResponse | PasskeyRequired | PasskeySetupRequired;
 
 export interface RegisterTenantInput {
   email: string;
@@ -59,12 +75,12 @@ export async function acceptTerms(): Promise<TermsAcceptanceResponse> {
   return data;
 }
 
-export async function login(input: LoginInput): Promise<LoginResponse | PasskeyRequired> {
-  const { data } = await api.post<LoginResponse | PasskeyRequired>("/auth/login", input);
+export async function login(input: LoginInput): Promise<LoginStep> {
+  const { data } = await api.post<LoginStep>("/auth/login", input);
   // Entrar en una pestaña de «Ver como» ya terminada la vuelve normal: si no, la
   // siguiente recarga diría que la vista terminó. Si falta la passkey todavía no
   // se entró: lo hace el segundo paso (`lib/auth/passkeys.ts`).
-  if (!("passkeyRequired" in data)) {
+  if ("accessToken" in data) {
     forgetViewAs();
   }
   return data;

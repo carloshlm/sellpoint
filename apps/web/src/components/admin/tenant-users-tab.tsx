@@ -3,6 +3,7 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { PasskeyRescueDialog } from "@/components/admin/passkey-rescue-dialog";
 import { ViewAsDialog } from "@/components/admin/view-as-dialog";
+import { PasskeyBadge } from "@/components/system/passkey-badge";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { ROW_ACTIONS_CELL, RowActionsHead } from "@/components/ui/row-action";
@@ -77,7 +78,7 @@ export function TenantUsersTab({ tenantId }: { tenantId: string }) {
                     <Badge variant={TONO[user.status] ?? "default"}>
                       {t(`users.table.status.${user.status}`)}
                     </Badge>
-                    {user.passkeyCount > 0 && <Badge>{t("users.table.withPasskey")}</Badge>}
+                    <PasskeyBadge user={user} />
                   </div>
                 </TableCell>
                 <TableCell className={`px-2 ${ROW_ACTIONS_CELL}`}>

@@ -614,7 +614,7 @@ La aplicación puede tener errores; la base no debe dejar que se conviertan en f
 - **Tokens de un solo uso** (verificar el correo, restablecer la contraseña): aleatorios, y de ellos solo se guarda la huella SHA-256.
 - **Sin enumerar cuentas:** entrar, recuperar la contraseña y reenviar la verificación responden igual exista o no la cuenta, y al entrar se tarda lo mismo en ambos casos. La excepción es deliberada: el registro avisa si el correo ya tiene cuenta (F10-MANFIX-11).
 - **Límites de intentos en dos capas:** la app, por IP y por correo, con el contador en Redis; y nginx, delante de `/api/auth/`.
-- **El segundo paso (passkey) es opcional, salvo en el backoffice**: a quien no la registra le basta su contraseña para usar su negocio (SEGURIDAD §2.2 y §5).
+- **El segundo paso (passkey) lo decide cada negocio, salvo en el backoffice, que siempre lo exige**: el administrador lo exige por usuario (`users.passkey_required`), y a quien no la registra ni se la exigen le basta su contraseña (SEGURIDAD §2.2).
 
 ### 5.3 Autorización
 
@@ -669,7 +669,7 @@ La aplicación puede tener errores; la base no debe dejar que se conviertan en f
 | A04 Insecure Design | Candados en la base (RLS, solo escritura, `purge_tenant`), cerrado por omisión, idempotencia del cobro | Nadie ajeno al proyecto lo ha revisado |
 | A05 Security Misconfiguration | Cabeceras en nginx y Helmet, Postgres solo en `127.0.0.1`, contenedores sin `root`, candado del rol al arrancar, `/api/docs` cerrado en producción | — |
 | A06 Vulnerable Components | Dependabot semanal y Trivy en cada despliegue | Trivy solo informa; no hay `pnpm audit` que frene el despliegue |
-| A07 Identification/Auth Failures | Límites en dos capas, refresh rotativo con detección de reuso, revocación por época, sin enumeración, passkey después de la contraseña | La passkey solo se exige en el backoffice |
+| A07 Identification/Auth Failures | Límites en dos capas, refresh rotativo con detección de reuso, revocación por época, sin enumeración, passkey después de la contraseña | La passkey solo es obligatoria en el backoffice y para quien la exija su negocio |
 | A08 Data Integrity Failures | JWT firmado, transacciones atómicas, `Idempotency-Key`, pipeline único que prueba antes de desplegar | Imágenes sin firmar (cosign pospuesto) |
 | A09 Security Logging Failures | `audit_logs` inalterable, Sentry y monitores externos | No se registran las lecturas; sin logs centralizados |
 | A10 SSRF | El API no pide URLs que controle el usuario | — |

@@ -21,6 +21,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import type { UserDetail } from "@/lib/rbac/api";
+import { PasskeyBadge } from "./passkey-badge";
 import { UserRowActions } from "./user-row-actions";
 
 const PAGE_SIZE = 10;
@@ -97,7 +98,7 @@ function UsersTable({
         cell: ({ row }) => (
           <div className="flex flex-wrap gap-1">
             <StatusBadge status={row.original.status} />
-            {row.original.passkeyCount > 0 && <Badge>{t("users.table.withPasskey")}</Badge>}
+            <PasskeyBadge user={row.original} />
           </div>
         ),
       },

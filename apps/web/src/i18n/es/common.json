@@ -511,6 +511,7 @@
             "action": "Quitar passkeys",
             "title": "Quitar las passkeys de {{name}}",
             "body": "Hazlo solo si ya comprobaste que quien lo pide es {{name}}. Se quitan todas junto con sus códigos de respaldo, se cierran sus sesiones y entra solo con su contraseña. Le avisamos por correo y queda en la bitácora de SellPointy con tu motivo.",
+            "bodyRequired": "Hazlo solo si ya comprobaste que quien lo pide es {{name}}. Se quitan todas junto con sus códigos de respaldo y se cierran sus sesiones. Su negocio le exige passkey, así que registra otra al volver a entrar con su contraseña. Le avisamos por correo y queda en la bitácora de SellPointy con tu motivo.",
             "reasonLabel": "Motivo",
             "reasonHint": "Entre 5 y 300 caracteres. Por ejemplo: «perdió su celular; lo confirmé por teléfono».",
             "confirm": "Quitar passkeys"

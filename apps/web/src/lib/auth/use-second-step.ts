@@ -4,8 +4,8 @@ import type { LoginResponse, PasskeyRequired } from "@/lib/auth/api";
 import { usePasskeySignIn, useRecoveryCodeSignIn } from "@/lib/auth/passkey-hooks";
 import {
   cancelPasskeyPrompt,
+  canRetryPasskeyStep,
   type PasskeyError,
-  PasskeyPromptError,
   passkeyErrorMessage,
 } from "@/lib/auth/passkeys";
 
@@ -21,9 +21,6 @@ export interface SecondStepView {
   onSubmitCode: (code: string) => void;
   onBack: () => void;
 }
-
-/** Sin respuesta del servidor, passkey o código equivocados, o demasiados intentos. */
-const RETRYABLE_STATUS = [0, 401, 429];
 
 /**
  * F10-PASSKEY — lo que falta después de la contraseña.
@@ -56,9 +53,7 @@ export function useSecondStep({
     onSuccess: onSignedIn,
     onError: (failure: PasskeyError) => {
       const message = passkeyErrorMessage(t, failure);
-      // El reto venció, o suspendieron la cuenta o el negocio entre los dos
-      // pasos: repetir aquí no sirve, hay que empezar por la contraseña.
-      if (failure instanceof PasskeyPromptError || RETRYABLE_STATUS.includes(failure.statusCode)) {
+      if (canRetryPasskeyStep(failure)) {
         setError(message);
       } else {
         leave(message);

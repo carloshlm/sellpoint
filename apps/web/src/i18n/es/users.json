@@ -19,6 +19,7 @@
       "suspended": "Suspendido"
     },
     "withPasskey": "Con passkey",
+    "passkeyMissing": "Falta su passkey",
     "empty": "No hay usuarios que coincidan con la búsqueda.",
     "loading": "Cargando usuarios…",
     "error": "No pudimos cargar los usuarios. Intenta de nuevo.",
@@ -47,6 +48,7 @@
   "passkeys": {
     "title": "Passkeys de {{name}}",
     "body": "Quítalas si perdió su equipo o no puede entrar. Se quitan todas junto con sus códigos de respaldo, se cierran sus sesiones y entra solo con su contraseña hasta que registre otra.",
+    "bodyRequired": "Quítalas si perdió su equipo o no puede entrar. Se quitan todas junto con sus códigos de respaldo y se cierran sus sesiones. Como le exiges passkey, registra otra cuando vuelva a entrar.",
     "loading": "Cargando sus passkeys…",
     "error": "No pudimos cargar sus passkeys.",
     "confirm": "Quitar passkeys"
@@ -75,7 +77,12 @@
     "warehouseScopeAdminHint": "Sus roles administran el negocio, así que ve todas las sucursales. Esta lista no se le aplica.",
     "defaultWarehouse": "Sucursal asignada",
     "defaultWarehouseNone": "Sin asignar",
-    "defaultWarehouseHint": "Desde dónde opera por defecto. Sin asignar, tendrá que elegir sucursal en cada movimiento."
+    "defaultWarehouseHint": "Desde dónde opera por defecto. Sin asignar, tendrá que elegir sucursal en cada movimiento.",
+    "passkey": "Seguridad al entrar",
+    "passkeyRequired": "Exigir passkey",
+    "passkeyRequiredHint": "Después de su contraseña le pedimos su huella, su rostro o el PIN de su equipo. Si no tiene una passkey, la registra al entrar.",
+    "passkeyRequiredClosesSessions": "Todavía no tiene una passkey: al guardar cerramos su sesión, y la registra cuando vuelva a entrar.",
+    "passkeyRequiredSelfHint": "Para exigírtela, primero registra tu passkey en «Mi perfil»."
   },
   "roles": {
     "page": {

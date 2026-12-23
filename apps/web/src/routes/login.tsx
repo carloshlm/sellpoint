@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { useTranslation } from "react-i18next";
 import { AuthCard } from "@/components/auth/auth-card";
+import { PasskeySetup } from "@/components/auth/passkey-setup";
 import { SecondStep } from "@/components/auth/second-step";
 import { PasswordField } from "@/components/form/password-field";
 import { TextField } from "@/components/form/text-field";
@@ -12,6 +13,7 @@ import type { ApiError } from "@/lib/api";
 import type { LoginResponse } from "@/lib/auth/api";
 import { useLogin } from "@/lib/auth/hooks";
 import { type LoginFormValues, loginSchema } from "@/lib/auth/schemas";
+import { usePasskeySetup } from "@/lib/auth/use-passkey-setup";
 import { useSecondStep } from "@/lib/auth/use-second-step";
 import { useAuthStore } from "@/stores/auth.store";
 
@@ -39,18 +41,23 @@ function LoginPage() {
     navigate({ to: "/dashboard" });
   };
   const secondStep = useSecondStep({ onSignedIn: enter, onRestart: setApiError });
+  const passkeySetup = usePasskeySetup({ onSignedIn: enter, onRestart: setApiError });
 
   const onSubmit = handleSubmit((values) => {
     setApiError(null);
     loginMutation.mutate(values, {
       onSuccess: (data) => {
-        if ("passkeyRequired" in data) {
-          // El formulario vuelve si algo falla: el correo se queda, la contraseña no.
-          resetField("password");
-          secondStep.start(data, values.email);
+        if ("accessToken" in data) {
+          enter(data);
           return;
         }
-        enter(data);
+        // El formulario vuelve si algo falla: el correo se queda, la contraseña no.
+        resetField("password");
+        if ("passkeySetupRequired" in data) {
+          passkeySetup.start(data, values.email);
+        } else {
+          secondStep.start(data, values.email);
+        }
       },
       onError: (error: ApiError) => {
         // Cuenta sin verificar → la pantalla de verify explica qué hacer.
@@ -68,6 +75,9 @@ function LoginPage() {
 
   if (secondStep.view) {
     return <SecondStep {...secondStep.view} />;
+  }
+  if (passkeySetup.view) {
+    return <PasskeySetup {...passkeySetup.view} />;
   }
 
   return (

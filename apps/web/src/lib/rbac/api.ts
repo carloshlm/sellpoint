@@ -26,6 +26,8 @@ export interface UserDetail {
   roles: UserRoleRef[];
   /** F10-PASSKEY: cuántas tiene registradas; con una o más, su contraseña sola no abre sesión. */
   passkeyCount: number;
+  /** F10-PASSKEY-03: si no tiene ninguna, la registra la próxima vez que entre. */
+  passkeyRequired: boolean;
 }
 
 export interface CreateUserInput {
@@ -36,6 +38,7 @@ export interface CreateUserInput {
   locale?: "es" | "en";
   roleIds: string[];
   defaultWarehouseId?: string | null;
+  passkeyRequired?: boolean;
 }
 
 /**
@@ -50,6 +53,7 @@ export type UpdateUserInput = Partial<Pick<UserDetail, "firstName" | "lastName">
   roleIds?: string[];
   /** `null` explícito lo quita. */
   defaultWarehouseId?: string | null;
+  passkeyRequired?: boolean;
 };
 
 export interface RoleSummary {

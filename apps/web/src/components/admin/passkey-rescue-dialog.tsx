@@ -30,7 +30,7 @@ export function PasskeyRescueDialog({
     <ConfirmDialog
       data-testid="passkey-rescue-dialog"
       title={k("title")}
-      body={k("body")}
+      body={k(user.passkeyRequired ? "bodyRequired" : "body")}
       confirmLabel={k("confirm")}
       cancelLabel={t("common.form.cancel")}
       busy={rescue.isPending}

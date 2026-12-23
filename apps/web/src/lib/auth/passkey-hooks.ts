@@ -1,6 +1,11 @@
 import { type QueryClient, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { ApiError } from "@/lib/api";
-import type { LoginResponse, PasskeyRequired, RefreshResponse } from "@/lib/auth/api";
+import type {
+  LoginResponse,
+  PasskeyRequired,
+  PasskeySetupRequired,
+  RefreshResponse,
+} from "@/lib/auth/api";
 import { SESSIONS_QUERY_KEY } from "@/lib/auth/hooks";
 import {
   addPasskey,
@@ -12,6 +17,8 @@ import {
   removePasskey,
   renamePasskey,
   renewRecoveryCodes,
+  type SignedInWithNewPasskey,
+  signInWithNewPasskey,
   signInWithPasskey,
   signInWithRecoveryCode,
 } from "@/lib/auth/passkeys";
@@ -23,6 +30,14 @@ export function usePasskeySignIn() {
   return useMutation<LoginResponse, PasskeyError, PasskeyRequired>({
     mutationFn: signInWithPasskey,
   });
+}
+
+export function usePasskeySetupSignIn() {
+  return useMutation<
+    SignedInWithNewPasskey,
+    PasskeyError,
+    { step: PasskeySetupRequired; name: string }
+  >({ mutationFn: signInWithNewPasskey });
 }
 
 export function useRecoveryCodeSignIn() {

@@ -19,6 +19,7 @@
       "suspended": "Suspended"
     },
     "withPasskey": "With passkey",
+    "passkeyMissing": "Passkey missing",
     "empty": "No users match your search.",
     "loading": "Loading users…",
     "error": "We couldn't load the users. Try again.",
@@ -47,6 +48,7 @@
   "passkeys": {
     "title": "{{name}}'s passkeys",
     "body": "Remove them if this person lost their device or can't sign in. All of them are removed along with their backup codes, their sessions are closed, and they sign in with just their password until they register another one.",
+    "bodyRequired": "Remove them if this person lost their device or can't sign in. All of them are removed along with their backup codes, and their sessions are closed. Because you require a passkey, they register another one the next time they sign in.",
     "loading": "Loading their passkeys…",
     "error": "We couldn't load their passkeys.",
     "confirm": "Remove passkeys"
@@ -75,7 +77,12 @@
     "warehouseScopeAdminHint": "Their roles administer the business, so they see every store. This list does not apply to them.",
     "defaultWarehouse": "Assigned store",
     "defaultWarehouseNone": "Unassigned",
-    "defaultWarehouseHint": "Where they work from by default. Unassigned, they'll pick a store on every movement."
+    "defaultWarehouseHint": "Where they work from by default. Unassigned, they'll pick a store on every movement.",
+    "passkey": "Sign-in security",
+    "passkeyRequired": "Require a passkey",
+    "passkeyRequiredHint": "After their password, we ask for their fingerprint, their face, or their device PIN. If they don't have a passkey, they register it when they sign in.",
+    "passkeyRequiredClosesSessions": "They don't have a passkey yet: when you save, we close their session, and they register it the next time they sign in.",
+    "passkeyRequiredSelfHint": "To require it for yourself, first register your passkey in “My profile”."
   },
   "roles": {
     "page": {

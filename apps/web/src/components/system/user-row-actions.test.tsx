@@ -22,6 +22,7 @@ function makeUser(overrides: Partial<UserDetail>): UserDetail {
     locale: overrides.locale ?? "es",
     defaultWarehouseId: null,
     passkeyCount: overrides.passkeyCount ?? 0,
+    passkeyRequired: overrides.passkeyRequired ?? false,
     roles: overrides.roles ?? [{ id: "r1", name: "Cajero", systemKey: null }],
   };
 }

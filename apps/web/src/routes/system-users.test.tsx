@@ -75,6 +75,7 @@ const USERS: rbacApi.UserDetail[] = [
     locale: "es",
     defaultWarehouseId: null,
     passkeyCount: 0,
+    passkeyRequired: false,
     roles: [{ id: "r1", name: "Cajero", systemKey: null }],
   },
   {
@@ -87,6 +88,7 @@ const USERS: rbacApi.UserDetail[] = [
     locale: "es",
     defaultWarehouseId: null,
     passkeyCount: 0,
+    passkeyRequired: false,
     roles: [{ id: "r2", name: "Admin", systemKey: "admin" }],
   },
   {
@@ -99,6 +101,7 @@ const USERS: rbacApi.UserDetail[] = [
     locale: "es",
     defaultWarehouseId: null,
     passkeyCount: 0,
+    passkeyRequired: false,
     roles: [{ id: "r1", name: "Cajero", systemKey: null }],
   },
   {
@@ -111,6 +114,7 @@ const USERS: rbacApi.UserDetail[] = [
     locale: "es",
     defaultWarehouseId: null,
     passkeyCount: 0,
+    passkeyRequired: false,
     roles: [{ id: "r1", name: "Cajero", systemKey: null }],
   },
 ];
@@ -188,8 +192,13 @@ describe("/system/users", () => {
         },
       ],
       recoveryCodesLeft: 10,
+      required: false,
     });
-    mockedApi.resetUserPasskeys.mockResolvedValue({ passkeys: [], recoveryCodesLeft: 0 });
+    mockedApi.resetUserPasskeys.mockResolvedValue({
+      passkeys: [],
+      recoveryCodesLeft: 0,
+      required: false,
+    });
     await renderRoute("/system/users", "es");
 
     const row = (await screen.findByText(other.email)).closest("tr");
@@ -213,7 +222,11 @@ describe("/system/users", () => {
     const other = USERS.find((candidate) => candidate.id !== demoUser([]).id);
     if (!other) throw new Error("sin usuarios de prueba");
     mockedApi.listUsers.mockResolvedValue([{ ...other, passkeyCount: 1 }]);
-    mockedApi.getUserPasskeys.mockResolvedValue({ passkeys: [], recoveryCodesLeft: 10 });
+    mockedApi.getUserPasskeys.mockResolvedValue({
+      passkeys: [],
+      recoveryCodesLeft: 10,
+      required: false,
+    });
     mockedApi.resetUserPasskeys.mockRejectedValue({
       statusCode: 403,
       code: "users.cannot_reset_higher_passkeys",
@@ -353,6 +366,7 @@ describe("/system/users", () => {
         locale: "es",
         defaultWarehouseId: null,
         passkeyCount: 0,
+        passkeyRequired: false,
         roles: [{ id: "r1", name: "Cajero", systemKey: null }],
       };
       mockedApi.listUsers.mockResolvedValueOnce(USERS).mockResolvedValueOnce([...USERS, newUser]);
@@ -533,6 +547,89 @@ describe("/system/users", () => {
       );
     });
 
+    describe("«Exigir passkey» (F10-PASSKEY-03)", () => {
+      const MANAGER = ["users:read", "users:manage", "roles:read", "sales:read"];
+
+      async function openEditOf(name: string, actorId = "actor") {
+        const user = userEvent.setup();
+        useAuthStore
+          .getState()
+          .setAuth("jwt-demo", buildAuthUser({ id: actorId, permissions: MANAGER }));
+        await renderRoute("/system/users");
+        const row = (await screen.findByText(name)).closest("tr") as HTMLElement;
+        await user.click(within(row).getByRole("button", { name: /Acciones/ }));
+        await user.click(await screen.findByRole("menuitem", { name: "Editar" }));
+        return { user, box: await screen.findByRole("checkbox", { name: "Exigir passkey" }) };
+      }
+
+      it("al marcarla avisa que se cierra su sesión, y solo entonces viaja en el PATCH", async () => {
+        mockedApi.updateUser.mockResolvedValue({ ...USERS[2], passkeyRequired: true } as never);
+        const { user, box } = await openEditOf("Carla Ruiz");
+        expect(box).not.toBeChecked();
+        expect(screen.queryByText(/al guardar cerramos su sesión/)).not.toBeInTheDocument();
+
+        await user.click(box);
+        expect(screen.getByText(/al guardar cerramos su sesión/)).toBeInTheDocument();
+        await user.click(screen.getByRole("button", { name: "Guardar cambios" }));
+
+        await waitFor(() =>
+          expect(mockedApi.updateUser).toHaveBeenCalledWith(
+            "u3",
+            expect.objectContaining({ passkeyRequired: true }),
+          ),
+        );
+      });
+
+      it("si no cambió, no viaja", async () => {
+        mockedApi.updateUser.mockResolvedValue(USERS[2] as never);
+        const { user } = await openEditOf("Carla Ruiz");
+        await user.click(screen.getByRole("button", { name: "Guardar cambios" }));
+
+        await waitFor(() => expect(mockedApi.updateUser).toHaveBeenCalled());
+        expect(mockedApi.updateUser.mock.calls[0]?.[1]).not.toHaveProperty("passkeyRequired");
+      });
+
+      it("a quien ya tiene passkey no se le cierra nada, y no se avisa", async () => {
+        mockedApi.listUsers.mockResolvedValue([
+          { ...(USERS[2] as rbacApi.UserDetail), passkeyCount: 1 },
+        ]);
+        const { user, box } = await openEditOf("Carla Ruiz");
+        await user.click(box);
+
+        expect(box).toBeChecked();
+        expect(screen.queryByText(/al guardar cerramos su sesión/)).not.toBeInTheDocument();
+      });
+
+      it("nadie se la exige a sí mismo sin tener una: la casilla lo explica", async () => {
+        const { box } = await openEditOf("Ana García", "u1");
+        expect(box).toBeDisabled();
+        expect(screen.getByText(/primero registra tu passkey en «Mi perfil»/)).toBeInTheDocument();
+      });
+
+      it("en el alta viaja con la invitación, y sin marcarla no viaja", async () => {
+        const user = userEvent.setup();
+        useAuthStore.getState().setAuth("jwt-demo", demoUser(MANAGER));
+        mockedApi.createUser.mockResolvedValue(USERS[1] as never);
+        await renderRoute("/system/users");
+        for (const required of [true, false]) {
+          await user.click(await screen.findByRole("button", { name: "Nuevo usuario" }));
+          await user.type(screen.getByLabelText("Email"), "nuevo@acme.mx");
+          await user.type(screen.getByLabelText("Nombre"), "Eva");
+          await user.type(screen.getByLabelText("Apellido paterno"), "Paz");
+          await user.click(await screen.findByRole("checkbox", { name: "Cajero" }));
+          if (required) {
+            await user.click(screen.getByRole("checkbox", { name: "Exigir passkey" }));
+          }
+          await user.click(screen.getByRole("button", { name: "Crear usuario" }));
+          await screen.findByText(/Se invitó a nuevo@acme\.mx/);
+        }
+
+        const [first, second] = mockedApi.createUser.mock.calls.map(([input]) => input);
+        expect(first).toMatchObject({ passkeyRequired: true });
+        expect(second).not.toHaveProperty("passkeyRequired");
+      });
+    });
+
     it("con users:manage: un rol con permisos que el actor no posee aparece deshabilitado en el checklist (D8)", async () => {
       const user = userEvent.setup();
       useAuthStore
@@ -621,7 +718,8 @@ describe("/system/users", () => {
       expect(
         await screen.findByText("Hace falta el permiso roles:read para poder asignar roles."),
       ).toBeInTheDocument();
-      expect(screen.queryByRole("checkbox")).not.toBeInTheDocument();
+      // La única casilla que queda es la de la passkey: no hay roles que marcar.
+      expect(screen.getAllByRole("checkbox").map((box) => box.id)).toEqual(["passkey-required"]);
     });
   });
 
