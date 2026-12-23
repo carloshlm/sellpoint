@@ -2282,6 +2282,12 @@ Cómo leerlo: muchos «Cambió de país o idioma» = la sugerencia automática e
 > uno (Resumen, Usuarios, Plan y módulos, Panel, Reportes). Mismo candado que Cobros:
 > quien administra la plataforma.
 
+**Sin passkey no abre (F10-PASSKEY-04, 2026-12-22).** Las cinco pantallas del backoffice
+(Negocios, su expediente, Cobros, Prospectos y Números del sitio) muestran la tarjeta
+«Registra una passkey para abrir el backoffice», con el botón «Ir a «Mi perfil»», cuando el
+API responde 403 `billing.passkey_required`: quien pregunta sí administra la plataforma,
+pero entró solo con su contraseña. Al registrarla, el backoffice abre sin volver a entrar.
+
 **El tipo de negocio (F10-BIZTYPE-04, 2026-11-28).** La lista lleva la columna **Tipo de
 negocio** (la etiqueta del tipo o «Sin tipo») y, junto al buscador, el filtro **Tipo de
 negocio**: «Todos», «Sin tipo» y los trece tipos. Filtra en memoria, como el buscador; el

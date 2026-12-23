@@ -388,26 +388,30 @@ guiones están en `infrastructure/scripts/`.
 
 ### Recuperar el backoffice sin passkey ni códigos de respaldo
 
-Ninguna pantalla le quita la passkey a la cuenta del operador: así, quien controle otra cuenta no puede
-bajarle la protección. Si se pierden la passkey **y** los 10 códigos, se borran desde el servidor. Es la
-excepción a «no escribas a mano» (§5). En el sandbox cambian el contenedor y la base.
+Nadie más puede quitarle la passkey a la cuenta del operador desde la app: así, quien controle otra cuenta
+no puede bajarle la protección. Él mismo la quita en «Mi perfil», pero solo si entró con ella o con un
+código. Si se pierden la passkey **y** los 10 códigos, se borran desde el servidor. Es la excepción a «no
+escribas a mano» (§5). En el sandbox cambian los contenedores y la base.
 
 1. Abre la base: `docker exec -it sellpoint-postgres psql -U sellpoint -d sellpoint_prod`.
-2. Pega esto con tu correo. Los tres conteos tienen que ser de tu cuenta: una o más passkeys, hasta 10
-   códigos y las sesiones que tenías abiertas. Si algo no cuadra, `ROLLBACK;` en vez de `COMMIT;`.
+2. Pega esto con tu correo:
 
    ```sql
    \set correo 'TU_CORREO'
    BEGIN;
-   DELETE FROM user_passkeys WHERE user_id = (SELECT id FROM users WHERE email = :'correo' AND is_platform_admin);
-   DELETE FROM user_recovery_codes WHERE user_id = (SELECT id FROM users WHERE email = :'correo' AND is_platform_admin);
-   UPDATE refresh_tokens SET revoked_at = now()
-    WHERE revoked_at IS NULL AND user_id = (SELECT id FROM users WHERE email = :'correo' AND is_platform_admin);
-   COMMIT;
+   SELECT id FROM users WHERE email = :'correo' AND is_platform_admin \gset operador_
+   DELETE FROM user_passkeys WHERE user_id = :'operador_id';
+   DELETE FROM user_recovery_codes WHERE user_id = :'operador_id';
+   UPDATE refresh_tokens SET revoked_at = now() WHERE revoked_at IS NULL AND user_id = :'operador_id';
+   \echo :operador_id
    ```
 
-3. Entra con tu contraseña y registra otra passkey en «Mi perfil»: el backoffice abre en ese momento.
-   Guarda los códigos nuevos.
+3. Revisa los conteos: una o más passkeys, hasta 10 códigos y las sesiones que tenías abiertas. Si cuadran,
+   escribe `COMMIT;`; si no, `ROLLBACK;`. Anota el id que salió al final.
+4. Una pantalla que ya estaba abierta sigue sirviendo hasta 15 minutos. **Si fue un robo, córtala ya**,
+   dentro de Redis (§5): `SET perm-epoch:EL_ID LA_HORA`, donde la hora es la que da `date +%s`.
+5. Entra con tu contraseña y registra otra passkey en «Mi perfil» **enseguida**: hasta entonces, la
+   contraseña es lo único que protege la cuenta. El backoffice abre en ese momento. Guarda los códigos nuevos.
 
 ---
 

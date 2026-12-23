@@ -102,6 +102,43 @@ export async function login(email: string, password: string): Promise<string> {
   return accessToken;
 }
 
+/**
+ * La sesión de quien administra la plataforma. El backoffice no abre solo con
+ * la contraseña (F10-PASSKEY-04) y aquí no hay un equipo que ponga la huella:
+ * se marca en la base que esta sesión pasó el segundo paso y se renueva, que es
+ * cuando el token nuevo lo dice.
+ */
+export async function loginAsOperator(
+  sql: (statement: string) => void,
+  email: string,
+  password: string,
+): Promise<string> {
+  const response = await fetch(`${API_URL}/auth/login`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ email, password }),
+  });
+  if (!response.ok) {
+    throw new Error(`POST /auth/login respondió ${response.status}: ${await response.text()}`);
+  }
+  const cookie = response.headers
+    .getSetCookie()
+    .find((line) => line.startsWith("sp_refresh="))
+    ?.split(";")[0];
+  if (!cookie) throw new Error(`El inicio de sesión de ${email} no dejó la cookie de sesión.`);
+  sql(
+    `UPDATE refresh_tokens SET mfa_at = now() WHERE revoked_at IS NULL AND user_id = (SELECT id FROM users WHERE lower(email) = '${email.toLowerCase()}');`,
+  );
+  const { accessToken } = await http<{ accessToken: string }>(
+    "POST",
+    "/auth/refresh",
+    undefined,
+    undefined,
+    { Cookie: cookie },
+  );
+  return accessToken;
+}
+
 /** Una venta necesita su propia llave: la caja no cobra dos veces lo mismo. */
 export const idempotency = () => ({ "Idempotency-Key": randomUUID() });
 
@@ -233,16 +270,15 @@ export async function createNewcomer(stack: Stack): Promise<void> {
  * El negocio ya PAGÓ su plan Plus: lo registra un administrador de SellPointy
  * desde el backoffice, como pasa con un cliente real. Sin esto el negocio
  * seguiría en prueba gratis y cada captura llevaría el aviso de los 14 días.
- * El administrador necesita la marca en su usuario y su correo en
- * `BILLING_ADMIN_EMAILS`, que el API del manual ya trae.
+ * El administrador necesita la marca en su usuario, su correo en
+ * `BILLING_ADMIN_EMAILS`, que el API del manual ya trae, y el segundo paso.
  */
 export async function payPlusPlan(stack: Stack, demo: Demo): Promise<void> {
   await register(stack, BACKOFFICE);
   stack.sql(
     `UPDATE users SET is_platform_admin = true WHERE lower(email) = '${BACKOFFICE.email}';`,
   );
-  // Se entra de nuevo: la sesión de antes no sabía que era administrador.
-  const admin = await login(BACKOFFICE.email, BACKOFFICE.password);
+  const admin = await loginAsOperator(stack.sql, BACKOFFICE.email, BACKOFFICE.password);
   const plans = await http<{ code: string; prices: { country: string; priceMonthly: string }[] }[]>(
     "GET",
     "/admin/billing/plans",
