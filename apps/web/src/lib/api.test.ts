@@ -1,6 +1,8 @@
 import { AxiosError, type AxiosResponse } from "axios";
 import { i18n } from "@/i18n";
+import { useAuthStore } from "@/stores/auth.store";
 import { api } from "./api";
+import { __resetRefreshStateForTests } from "./auth/refresh-interceptor";
 
 const probe = await fetch("http://localhost:3000/health")
   .then((r) => r.ok)
@@ -102,5 +104,68 @@ describe.runIf(probe)("api /health (integración)", () => {
     // F6-RELEASE-04: además del estado, la versión y el build que corren.
     expect(data).toMatchObject({ status: "ok", db: "ok", redis: "ok" });
     expect(data).toMatchObject({ version: expect.any(String), build: expect.any(String) });
+  });
+});
+
+/**
+ * axios 1.22 busca la cookie `XSRF-TOKEN` con `cookieStore.get`, que es
+ * asíncrono, ANTES de enviar cada petición al mismo origen. Aquí nadie usa esa
+ * cookie, y la espera basta para que se pierda un «Guardar» si la persona
+ * cierra la pestaña en ese instante. Se prueba con el adaptador real (XHR) y
+ * pasa por los dos clientes: el principal y el que renueva la sesión.
+ */
+describe("api — ninguna petición espera a la cookie XSRF", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    __resetRefreshStateForTests();
+    useAuthStore.getState().clearAuth();
+  });
+
+  it("ni la petición, ni la renovación de la sesión, ni el reintento la buscan", async () => {
+    const readCookie = vi.fn(async () => null);
+    vi.stubGlobal("cookieStore", { get: readCookie });
+
+    const sent: string[] = [];
+    class FakeXhr {
+      status = 0;
+      statusText = "";
+      responseText = "";
+      response = "";
+      responseURL = "";
+      readyState = 0;
+      timeout = 0;
+      withCredentials = false;
+      onloadend: (() => void) | null = null;
+      private url = "";
+      private authorization = "";
+      open(_method: string, url: string) {
+        this.url = url;
+      }
+      setRequestHeader(name: string, value: string) {
+        if (name.toLowerCase() === "authorization") this.authorization = value;
+      }
+      getAllResponseHeaders() {
+        return "content-type: application/json";
+      }
+      abort() {}
+      send() {
+        const path = new URL(this.url).pathname;
+        sent.push(path);
+        const renewed = path === "/auth/refresh" || this.authorization === "Bearer nuevo";
+        this.readyState = 4;
+        this.status = renewed ? 200 : 401;
+        this.responseText = JSON.stringify(
+          renewed ? { accessToken: "nuevo", expiresIn: 900 } : { statusCode: 401 },
+        );
+        queueMicrotask(() => this.onloadend?.());
+      }
+    }
+    vi.stubGlobal("XMLHttpRequest", FakeXhr);
+    useAuthStore.getState().setToken("vencido");
+
+    await api.post("/pos/sales", { total: 1 }, { adapter: "xhr" });
+
+    expect(sent).toEqual(["/pos/sales", "/auth/refresh", "/pos/sales"]);
+    expect(readCookie).not.toHaveBeenCalled();
   });
 });

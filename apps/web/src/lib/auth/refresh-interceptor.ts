@@ -74,6 +74,8 @@ function createRefreshClient(api: AxiosInstance): AxiosInstance {
   return axios.create({
     baseURL: api.defaults.baseURL,
     withCredentials: true,
+    // Igual que en `lib/api.ts`: no hay cookie XSRF que esperar.
+    withXSRFToken: false,
     timeout: api.defaults.timeout,
     headers: { "Content-Type": "application/json" },
     // Hereda el adaptador del cliente principal. En producción es el default

@@ -31,6 +31,10 @@ export const api = axios.create({
   timeout: 10_000,
   // La cookie de refresh es httpOnly host-only: sin esto nunca viaja.
   withCredentials: true,
+  // Aquí nadie usa la cookie XSRF-TOKEN: el acceso viaja en `Authorization`.
+  // Sin esto, axios 1.22 la busca con `cookieStore.get` ANTES de enviar, y esa
+  // espera basta para perder un «Guardar» si la persona cierra la pestaña.
+  withXSRFToken: false,
 });
 
 // W2: sin esto el backend elige el idioma de la respuesta con la preferencia
