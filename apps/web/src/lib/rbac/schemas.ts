@@ -47,6 +47,8 @@ export const userFormSchema = z.object({
   defaultWarehouseId: z.string().optional(),
   /** F10-PASSKEY-03. En la edición solo viaja si cambió: exigirla puede cerrar su sesión. */
   passkeyRequired: z.boolean().optional(),
+  /** F10-PASSKEY-05. Igual: limitarlo puede cerrar lo que tenga abierto. */
+  trustedDeviceRequired: z.boolean().optional(),
 });
 
 export const roleFormSchema = z.object({

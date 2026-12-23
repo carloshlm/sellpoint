@@ -150,6 +150,11 @@ de respaldo». Si su administrador se la exige y no tiene (F10-PASSKEY-03), mues
 tu passkey»: explica quién la pide, pide un nombre y abre la ventana del equipo al presionar
 «Registrar mi passkey». Los 10 códigos salen ahí mismo y el panel abre con «Ya los guardé».
 
+**Equipo sin autorizar (F10-PASSKEY-05, 2026-12-22).** Si a la persona se le limitó a los equipos
+autorizados y este no lo es, después de la contraseña sale «Este equipo necesita autorización»
+con un código de 4 números y qué hacer con él. «Volver a entrar» regresa al formulario con el
+correo puesto; la contraseña se pide otra vez.
+
 ---
 
 ### 3.2 Registro de Tenant
@@ -1859,6 +1864,16 @@ directos: usuarios, almacenes, vencimientos, tránsito).
 al entrar», al invitar y al editar. Si la persona ya tiene cuenta y no tiene passkey, al marcarla
 avisa que se cierra su sesión. En uno mismo sin passkey, la casilla sale apagada y dice cómo
 registrarla. El listado muestra junto al estado «Con passkey» o «Falta su passkey».
+
+**«Solo desde equipos autorizados» (F10-PASSKEY-05, 2026-12-22).** Debajo de la anterior, solo si
+el negocio tiene el módulo `trusted_devices` (desde Pro). Se apaga cuando los roles marcados
+administran usuarios. El listado lo muestra como «Solo equipos autorizados».
+
+**Sistema → Equipos autorizados** (`/system/devices`, permiso `users:manage`). Arriba, las
+solicitudes en espera con su código, quién la pide, el navegador y la hora, con «Aprobar» y
+«Rechazar». Abajo, la tabla de equipos: nombre, navegador, último uso y quién lo autorizó, con
+«Cambiar nombre» y «Quitar». «Autorizar este equipo» aparece mientras el navegador en uso no lo
+esté. La lista se actualiza sola cada 20 s mientras la pantalla está a la vista.
 
 > **Nota:** si el rol asignado incluye `TenantAdmin`, la sección "Alcance por almacén" se deshabilita automáticamente con la leyenda: *"TenantAdmin tiene acceso a todos los almacenes (no se puede limitar)"*.
 

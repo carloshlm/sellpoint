@@ -6,6 +6,7 @@ import {
   Layers,
   LayoutGrid,
   Microscope,
+  MonitorCheck,
   NotebookText,
   Receipt,
   ReceiptText,
@@ -210,6 +211,13 @@ export const MODULE_NAV: Record<ModuleKey, ModuleNavGroup> = {
   variants: {
     labelKey: "common.layout.nav.modules.variants.group",
     icon: Layers,
+    links: [],
+  },
+  // F10-PASSKEY-05 — Equipos autorizados. Tampoco tiene grupo propio: su pantalla
+  // está en Sistema, junto a Usuarios (`app-layout.tsx`).
+  trusted_devices: {
+    labelKey: "common.layout.nav.modules.trusted_devices.group",
+    icon: MonitorCheck,
     links: [],
   },
 };

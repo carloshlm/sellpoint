@@ -16,6 +16,7 @@ import type { ApiError } from "@/lib/api";
 import { apiErrorMessage } from "@/lib/api-error-message";
 import { useForgotPassword } from "@/lib/auth/hooks";
 import { usePermissions } from "@/lib/auth/permissions";
+import { usePlan } from "@/lib/billing/use-plan";
 import type { UserDetail } from "@/lib/rbac/api";
 import {
   useCreateUser,
@@ -79,6 +80,7 @@ function SystemUsersContent() {
   const { has } = usePermissions();
   const canManage = has("users:manage");
   const canListRoles = has("roles:read");
+  const hasTrustedDevices = usePlan().hasModule("trusted_devices");
   const actorPermissionCodes = useAuthStore((state) => state.user?.permissions ?? []);
 
   const { data, isPending, isError, error: usersError } = useUsers();
@@ -152,6 +154,7 @@ function SystemUsersContent() {
         defaultWarehouseId,
         secondLastName,
         passkeyRequired,
+        trustedDeviceRequired,
         ...resto
       } = values;
       const alta = {
@@ -161,6 +164,7 @@ function SystemUsersContent() {
         ...(secondLastName ? { secondLastName } : {}),
         ...(defaultWarehouseId ? { defaultWarehouseId } : {}),
         ...(passkeyRequired ? { passkeyRequired } : {}),
+        ...(trustedDeviceRequired ? { trustedDeviceRequired } : {}),
       };
       createUserMutation.mutate(alta, {
         onSuccess: () => {
@@ -178,6 +182,7 @@ function SystemUsersContent() {
       defaultWarehouseId,
       secondLastName,
       passkeyRequired,
+      trustedDeviceRequired,
       ...resto
     } = values;
     const warehouseIds = scopeSeleccionado ?? [];
@@ -195,6 +200,9 @@ function SystemUsersContent() {
       ...(secondLastName !== segundoAnterior ? { secondLastName: secondLastName || null } : {}),
       ...(asignadoNuevo !== asignadoAnterior ? { defaultWarehouseId: asignadoNuevo || null } : {}),
       ...(passkeyRequired !== formState.user.passkeyRequired ? { passkeyRequired } : {}),
+      ...(trustedDeviceRequired !== formState.user.trustedDeviceRequired
+        ? { trustedDeviceRequired }
+        : {}),
     };
     const userId = formState.user.id;
     updateUserMutation.mutate(
@@ -349,6 +357,7 @@ function SystemUsersContent() {
           actorPermissionCodes={actorPermissionCodes}
           warehouses={warehousesData}
           warehouseScope={warehouseScopeQuery.data}
+          canLimitDevices={hasTrustedDevices}
           isSelf={editingUserId === actorId}
           isSubmitting={isSubmitting}
           emailError={emailError}
@@ -361,6 +370,7 @@ function SystemUsersContent() {
         <UsersTable
           users={data}
           canManage={canManage}
+          showDeviceRule={hasTrustedDevices}
           actorId={actorId}
           onEdit={openEdit}
           onSuspend={handleSuspend}

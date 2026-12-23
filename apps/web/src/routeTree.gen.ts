@@ -65,6 +65,7 @@ import { Route as SettingsBillingRouteImport } from './routes/settings.billing'
 import { Route as SuppliersIndexRouteImport } from './routes/suppliers.index'
 import { Route as SuppliersSupplierIdRouteImport } from './routes/suppliers.$supplierId'
 import { Route as SuppliersNewRouteImport } from './routes/suppliers.new'
+import { Route as SystemDevicesRouteImport } from './routes/system.devices'
 import { Route as SystemRolesRouteImport } from './routes/system.roles'
 import { Route as SystemUsersRouteImport } from './routes/system.users'
 import { Route as AdminSiteLeadsRouteImport } from './routes/admin.site.leads'
@@ -372,6 +373,11 @@ const SuppliersNewRoute = SuppliersNewRouteImport.update({
   path: '/suppliers/new',
   getParentRoute: () => rootRouteImport,
 } as any)
+const SystemDevicesRoute = SystemDevicesRouteImport.update({
+  id: '/system/devices',
+  path: '/system/devices',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const SystemRolesRoute = SystemRolesRouteImport.update({
   id: '/system/roles',
   path: '/system/roles',
@@ -560,6 +566,7 @@ export interface FileRoutesByFullPath {
   '/settings/billing': typeof SettingsBillingRoute
   '/suppliers/$supplierId': typeof SuppliersSupplierIdRoute
   '/suppliers/new': typeof SuppliersNewRoute
+  '/system/devices': typeof SystemDevicesRoute
   '/system/roles': typeof SystemRolesRoute
   '/system/users': typeof SystemUsersRoute
   '/expenses/': typeof ExpensesIndexRoute
@@ -643,6 +650,7 @@ export interface FileRoutesByTo {
   '/settings/billing': typeof SettingsBillingRoute
   '/suppliers/$supplierId': typeof SuppliersSupplierIdRoute
   '/suppliers/new': typeof SuppliersNewRoute
+  '/system/devices': typeof SystemDevicesRoute
   '/system/roles': typeof SystemRolesRoute
   '/system/users': typeof SystemUsersRoute
   '/expenses': typeof ExpensesIndexRoute
@@ -727,6 +735,7 @@ export interface FileRoutesById {
   '/settings/billing': typeof SettingsBillingRoute
   '/suppliers/$supplierId': typeof SuppliersSupplierIdRoute
   '/suppliers/new': typeof SuppliersNewRoute
+  '/system/devices': typeof SystemDevicesRoute
   '/system/roles': typeof SystemRolesRoute
   '/system/users': typeof SystemUsersRoute
   '/expenses/': typeof ExpensesIndexRoute
@@ -812,6 +821,7 @@ export interface FileRouteTypes {
     | '/settings/billing'
     | '/suppliers/$supplierId'
     | '/suppliers/new'
+    | '/system/devices'
     | '/system/roles'
     | '/system/users'
     | '/expenses/'
@@ -895,6 +905,7 @@ export interface FileRouteTypes {
     | '/settings/billing'
     | '/suppliers/$supplierId'
     | '/suppliers/new'
+    | '/system/devices'
     | '/system/roles'
     | '/system/users'
     | '/expenses'
@@ -978,6 +989,7 @@ export interface FileRouteTypes {
     | '/settings/billing'
     | '/suppliers/$supplierId'
     | '/suppliers/new'
+    | '/system/devices'
     | '/system/roles'
     | '/system/users'
     | '/expenses/'
@@ -1062,6 +1074,7 @@ export interface RootRouteChildren {
   SettingsBillingRoute: typeof SettingsBillingRoute
   SuppliersSupplierIdRoute: typeof SuppliersSupplierIdRoute
   SuppliersNewRoute: typeof SuppliersNewRoute
+  SystemDevicesRoute: typeof SystemDevicesRoute
   SystemRolesRoute: typeof SystemRolesRoute
   SystemUsersRoute: typeof SystemUsersRoute
   ExpensesIndexRoute: typeof ExpensesIndexRoute
@@ -1489,6 +1502,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SuppliersNewRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/system/devices': {
+      id: '/system/devices'
+      path: '/system/devices'
+      fullPath: '/system/devices'
+      preLoaderRoute: typeof SystemDevicesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/system/roles': {
       id: '/system/roles'
       path: '/system/roles'
@@ -1718,6 +1738,7 @@ const rootRouteChildren: RootRouteChildren = {
   SettingsBillingRoute: SettingsBillingRoute,
   SuppliersSupplierIdRoute: SuppliersSupplierIdRoute,
   SuppliersNewRoute: SuppliersNewRoute,
+  SystemDevicesRoute: SystemDevicesRoute,
   SystemRolesRoute: SystemRolesRoute,
   SystemUsersRoute: SystemUsersRoute,
   ExpensesIndexRoute: ExpensesIndexRoute,

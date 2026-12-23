@@ -84,6 +84,9 @@
         },
         "variants": {
           "group": "Modelos con tallas y colores"
+        },
+        "trusted_devices": {
+          "group": "Equipos autorizados"
         }
       },
       "suppliers": "Proveedores"

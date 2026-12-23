@@ -84,6 +84,9 @@
         },
         "variants": {
           "group": "Models with sizes and colors"
+        },
+        "trusted_devices": {
+          "group": "Authorized devices"
         }
       },
       "suppliers": "Suppliers"

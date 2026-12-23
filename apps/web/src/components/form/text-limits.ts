@@ -22,6 +22,8 @@ export const TEXT_LIMITS = {
   password: 256,
   /** Nombre de una passkey («Mi celular»). */
   passkeyName: 60,
+  /** Nombre de un equipo autorizado («Caja 1»). */
+  deviceName: 60,
   /** Nombre de un rol. */
   roleName: 100,
   /** Referencia de un documento de inventario (folio del proveedor). */

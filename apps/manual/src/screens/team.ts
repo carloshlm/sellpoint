@@ -91,6 +91,59 @@ export const TEAM: Screen[] = [
     ],
   },
   {
+    // La demo no tiene equipos: para que la caja se vea trabajando, se le
+    // responde al web lo que contestaría el API con dos y una solicitud.
+    id: "devices-list",
+    chapter: USERS,
+    as: "owner",
+    path: "/system/users",
+    prepare: async (page) => {
+      const ago = (minutes: number) => new Date(Date.now() - minutes * 60_000).toISOString();
+      const device = (id: string, name: string, usedAgo: number, current: boolean) => ({
+        id,
+        name,
+        browser: "Chrome",
+        os: "Windows",
+        authorizedAt: ago(60 * 24 * 12),
+        authorizedBy: "Ana Pérez",
+        lastUsedAt: ago(usedAgo),
+        lastUsedBy: current ? "Ana Pérez" : "Luis Ramírez",
+        current,
+      });
+      await page.route("**/auth/devices", (route) =>
+        route.request().method() === "GET"
+          ? route.fulfill({
+              json: {
+                devices: [device("1", "Caja 1", 35, true), device("2", "Caja 2", 190, false)],
+                requests: [
+                  {
+                    id: "3",
+                    code: "4821",
+                    browser: "Chrome",
+                    os: "Android",
+                    requestedAt: ago(2),
+                    requestedBy: "Luis Ramírez",
+                  },
+                ],
+              },
+              headers: {
+                "access-control-allow-origin": new URL(page.url()).origin,
+                "access-control-allow-credentials": "true",
+              },
+            })
+          : route.fallback(),
+      );
+      await page.getByRole("link", { name: "Equipos autorizados" }).click();
+      await page.waitForURL(/\/system\/devices/);
+      await page.getByText("Esperan tu autorización", { exact: true }).waitFor();
+    },
+    target: (page) => [
+      page.getByRole("heading", { name: "Equipos autorizados" }),
+      page.getByTestId("device-requests"),
+      page.getByRole("table"),
+    ],
+  },
+  {
     id: "user-store-scope",
     chapter: USERS,
     as: "owner",

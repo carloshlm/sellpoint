@@ -37,6 +37,8 @@ interface UserFormProps {
   warehouses?: WarehouseOption[];
   /** Ids que el usuario YA tiene. Vacío = sin restricción (default permisivo). */
   warehouseScope?: string[];
+  /** F10-PASSKEY-05: el negocio tiene «Equipos autorizados» (desde Pro). */
+  canLimitDevices?: boolean;
   /** Se edita a sí mismo: exigirse una passkey sin tenerla lo sacaría del sistema. */
   isSelf?: boolean;
   isSubmitting: boolean;
@@ -66,6 +68,7 @@ function UserForm({
   actorPermissionCodes,
   warehouses,
   warehouseScope,
+  canLimitDevices = false,
   isSelf = false,
   isSubmitting,
   emailError,
@@ -96,6 +99,7 @@ function UserForm({
       warehouseIds: warehouseScope ?? [],
       defaultWarehouseId: user?.defaultWarehouseId ?? "",
       passkeyRequired: user?.passkeyRequired ?? false,
+      trustedDeviceRequired: user?.trustedDeviceRequired ?? false,
     }),
     [user, i18n.language, warehouseScope],
   );
@@ -143,6 +147,10 @@ function UserForm({
     grantedPermissionCodes.has(code),
   );
 
+  // F10-PASSKEY-05: a quien administra usuarios no se le limita; siempre tiene
+  // que haber alguien que autorice los equipos. El API lo rechazaría.
+  const managesUsers = grantedPermissionCodes.has("users:manage");
+
   function toggleWarehouse(warehouseId: string, checked: boolean) {
     const next = checked
       ? [...selectedWarehouseIds, warehouseId]
@@ -154,7 +162,12 @@ function UserForm({
   // PERSISTIDO (el `defaultValue`), así que la comparación del caller no lo
   // manda. No hay que quitar la llave a mano — y mandar "" sería peor: en la
   // edición significa «bórralo».
-  const submit = handleSubmit((values) => onSubmit(values));
+  const submit = handleSubmit((values) =>
+    onSubmit({
+      ...values,
+      trustedDeviceRequired: values.trustedDeviceRequired === true && !managesUsers,
+    }),
+  );
 
   return (
     <Card>
@@ -360,12 +373,23 @@ function UserForm({
             </fieldset>
           )}
 
-          <PasskeyRule
-            user={user}
-            isSelf={isSelf}
-            checked={watch("passkeyRequired") ?? false}
-            onChange={(next) => setValue("passkeyRequired", next)}
-          />
+          <fieldset className="flex flex-col gap-4">
+            <legend className="mb-2 font-medium text-sm">{t("users.form.access")}</legend>
+            <PasskeyRule
+              user={user}
+              isSelf={isSelf}
+              checked={watch("passkeyRequired") ?? false}
+              onChange={(next) => setValue("passkeyRequired", next)}
+            />
+            {canLimitDevices && (
+              <DeviceRule
+                user={user}
+                managesUsers={managesUsers}
+                checked={watch("trustedDeviceRequired") ?? false}
+                onChange={(next) => setValue("trustedDeviceRequired", next)}
+              />
+            )}
+          </fieldset>
 
           <div className="flex gap-2">
             <Button type="submit" disabled={isSubmitting}>
@@ -403,29 +427,92 @@ function PasskeyRule({
     checked && user?.status === "active" && !hasPasskey && !user.passkeyRequired;
 
   return (
-    <fieldset className="flex flex-col gap-2">
-      <legend className="text-sm font-medium">{t("users.form.passkey")}</legend>
-      <p id="passkey-required-hint" className="text-xs text-muted-foreground">
-        {t(blocked ? "users.form.passkeyRequiredSelfHint" : "users.form.passkeyRequiredHint")}
-      </p>
+    <AccessRule
+      id="passkey-required"
+      label={t("users.form.passkeyRequired")}
+      hint={t(blocked ? "users.form.passkeyRequiredSelfHint" : "users.form.passkeyRequiredHint")}
+      warning={closesSessions ? t("users.form.passkeyRequiredClosesSessions") : undefined}
+      checked={checked}
+      disabled={blocked}
+      onChange={onChange}
+    />
+  );
+}
+
+/** F10-PASSKEY-05 — limitarla a los equipos autorizados, y qué pasa al guardarlo. */
+function DeviceRule({
+  user,
+  managesUsers,
+  checked,
+  onChange,
+}: {
+  user?: UserDetail;
+  managesUsers: boolean;
+  checked: boolean;
+  onChange: (next: boolean) => void;
+}) {
+  const { t } = useTranslation();
+  const limited = checked && !managesUsers;
+  const closesSessions = limited && user?.status === "active" && !user.trustedDeviceRequired;
+
+  return (
+    <AccessRule
+      id="trusted-device-required"
+      label={t("users.form.trustedDeviceRequired")}
+      hint={t(
+        managesUsers
+          ? "users.form.trustedDeviceRequiredAdminHint"
+          : "users.form.trustedDeviceRequiredHint",
+      )}
+      warning={closesSessions ? t("users.form.trustedDeviceRequiredClosesSessions") : undefined}
+      checked={limited}
+      disabled={managesUsers}
+      onChange={onChange}
+    />
+  );
+}
+
+/** Una regla de acceso: la casilla, qué significa y, si aplica, qué pasa al guardar. */
+function AccessRule({
+  id,
+  label,
+  hint,
+  warning,
+  checked,
+  disabled,
+  onChange,
+}: {
+  id: string;
+  label: string;
+  hint: string;
+  warning?: string;
+  checked: boolean;
+  disabled: boolean;
+  onChange: (next: boolean) => void;
+}) {
+  return (
+    <div className="flex flex-col gap-1">
       <div className="flex items-center gap-2">
         <Checkbox
-          id="passkey-required"
-          aria-describedby="passkey-required-hint"
+          id={id}
+          aria-describedby={`${id}-hint`}
           checked={checked}
-          disabled={blocked}
+          disabled={disabled}
           onCheckedChange={(next) => onChange(next === true)}
         />
-        <Label htmlFor="passkey-required" className={blocked ? "text-muted-foreground" : undefined}>
-          {t("users.form.passkeyRequired")}
+        <Label htmlFor={id} className={disabled ? "text-muted-foreground" : undefined}>
+          {label}
         </Label>
       </div>
-      {closesSessions && (
+      <p id={`${id}-hint`} className="text-xs text-muted-foreground">
+        {hint}
+      </p>
+      {warning && (
         <p role="status" className="text-xs">
-          {t("users.form.passkeyRequiredClosesSessions")}
+          {warning}
         </p>
       )}
-    </fieldset>
+    </div>
   );
 }
 

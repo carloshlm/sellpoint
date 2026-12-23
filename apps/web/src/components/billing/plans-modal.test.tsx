@@ -220,6 +220,7 @@ describe("el listado de lo que incluye cada plan", () => {
         "—Traspasos entre sucursales",
         "—Cotizaciones",
         "—Productos compuestos: recetas y kits",
+        "—Equipos autorizados",
         "—Compras",
         "—Órdenes de compra y recepciones parciales",
         "—Lotes y caducidades",

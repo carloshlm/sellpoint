@@ -615,6 +615,7 @@ La aplicación puede tener errores; la base no debe dejar que se conviertan en f
 - **Sin enumerar cuentas:** entrar, recuperar la contraseña y reenviar la verificación responden igual exista o no la cuenta, y al entrar se tarda lo mismo en ambos casos. La excepción es deliberada: el registro avisa si el correo ya tiene cuenta (F10-MANFIX-11).
 - **Límites de intentos en dos capas:** la app, por IP y por correo, con el contador en Redis; y nginx, delante de `/api/auth/`.
 - **El segundo paso (passkey) lo decide cada negocio, salvo en el backoffice, que siempre lo exige**: el administrador lo exige por usuario (`users.passkey_required`), y a quien no la registra ni se la exigen le basta su contraseña (SEGURIDAD §2.2).
+- **Desde qué equipo se entra es otra pieza, aparte de la passkey** (módulo `trusted_devices`, desde Pro): una passkey se copia sola entre los equipos de una misma cuenta de Apple o de Google, así que no sirve para limitarlos. La autorización es del navegador y del negocio, no de la persona, para que una caja compartida se autorice una sola vez. La revisa `DeviceGateService` al entrar y en cada renovación. Los candados se toman siempre en el mismo orden: la persona, el equipo y sus sesiones.
 
 ### 5.3 Autorización
 

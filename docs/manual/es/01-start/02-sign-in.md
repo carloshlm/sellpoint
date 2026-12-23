@@ -34,6 +34,7 @@ presionarlo para ocultarla.
 | Este negocio está desactivado | Escríbenos a contact@sellpointy.com. |
 | Confirma que eres tú | Tu contraseña está bien y falta tu passkey. Lo ves más abajo, en **Passkeys**. |
 | Registra tu passkey | El administrador de tu negocio te pide tener una. Lo ves más abajo, en **Si te piden registrarla al entrar**. |
+| Este equipo necesita autorización | Tu contraseña está bien, pero el administrador de tu negocio te deja entrar solo desde algunos equipos. Lo ves más abajo, en **Si tu equipo necesita autorización**. |
 | Demasiados intentos | Espera unos minutos y vuelve a intentarlo. Los errores de otra persona con tu correo desde otro lugar cuentan aparte, así que por lo general tú sigues entrando con tu contraseña. |
 
 ## Si olvidaste tu contraseña
@@ -145,6 +146,23 @@ Si perdiste el equipo donde la tenías, entra con un código de respaldo y presi
 vuelves a entrar solo con tu contraseña; si el administrador de tu negocio te la
 exige, agrega otra antes de quitarla. Para agregar o quitar passkeys cuando ya
 tienes una, hay que haber entrado con ella o con un código.
+
+## Si tu equipo necesita autorización
+
+El administrador de tu negocio puede decidir desde qué computadoras y celulares
+entras. Si intentas entrar desde otro, después de tu contraseña aparece **Este equipo
+necesita autorización** con un código de 4 números.
+
+![El código del equipo que espera autorización](screen:device-approval)
+
+1. Comparte ese código con tu administrador.
+2. Cuando te avise que lo aprobó, presiona **Volver a entrar** en ese mismo navegador
+   y escribe otra vez tu contraseña.
+
+**El código vale 24 horas.** Si se venció, vuelve a entrar y aparece otro.
+
+La autorización es del navegador. Si en esa misma computadora usas otro navegador, abres
+una ventana privada o borras los datos de navegación, hay que autorizarlo otra vez.
 
 ## Dónde tienes la sesión abierta
 

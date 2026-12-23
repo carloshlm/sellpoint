@@ -36,8 +36,22 @@ export interface PasskeySetupRequired {
   options: PublicKeyCredentialCreationOptionsJSON;
 }
 
+/**
+ * F10-PASSKEY-05: la contraseña está bien, pero su administrador lo limita a los
+ * equipos autorizados y este no lo es. El código es el que aprueba el
+ * administrador.
+ */
+export interface DeviceApprovalRequired {
+  deviceApprovalRequired: true;
+  code: string;
+}
+
 /** Lo que sigue a acertar la contraseña. */
-export type LoginStep = LoginResponse | PasskeyRequired | PasskeySetupRequired;
+export type LoginStep =
+  | LoginResponse
+  | PasskeyRequired
+  | PasskeySetupRequired
+  | DeviceApprovalRequired;
 
 export interface RegisterTenantInput {
   email: string;

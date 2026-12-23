@@ -51,6 +51,7 @@ function StatusBadge({ status }: { status: UserDetail["status"] }) {
 function UsersTable({
   users,
   canManage,
+  showDeviceRule = false,
   actorId,
   onEdit,
   onSuspend,
@@ -61,6 +62,8 @@ function UsersTable({
 }: {
   users: UserDetail[];
   canManage: boolean;
+  /** F10-PASSKEY-05: sin el módulo la regla no se aplica, así que no se anuncia. */
+  showDeviceRule?: boolean;
   /** id del actor autenticado — `UserRowActions` lo usa para bloquear la auto-suspensión. */
   actorId: string;
   onEdit: (user: UserDetail) => void;
@@ -99,6 +102,9 @@ function UsersTable({
           <div className="flex flex-wrap gap-1">
             <StatusBadge status={row.original.status} />
             <PasskeyBadge user={row.original} />
+            {showDeviceRule && row.original.trustedDeviceRequired && (
+              <Badge>{t("users.table.trustedDevicesOnly")}</Badge>
+            )}
           </div>
         ),
       },
@@ -127,6 +133,7 @@ function UsersTable({
   }, [
     actorId,
     canManage,
+    showDeviceRule,
     onEdit,
     onSuspend,
     onReactivate,

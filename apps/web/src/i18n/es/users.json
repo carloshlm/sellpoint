@@ -20,6 +20,7 @@
     },
     "withPasskey": "Con passkey",
     "passkeyMissing": "Falta su passkey",
+    "trustedDevicesOnly": "Solo equipos autorizados",
     "empty": "No hay usuarios que coincidan con la búsqueda.",
     "loading": "Cargando usuarios…",
     "error": "No pudimos cargar los usuarios. Intenta de nuevo.",
@@ -78,11 +79,67 @@
     "defaultWarehouse": "Sucursal asignada",
     "defaultWarehouseNone": "Sin asignar",
     "defaultWarehouseHint": "Desde dónde opera por defecto. Sin asignar, tendrá que elegir sucursal en cada movimiento.",
-    "passkey": "Seguridad al entrar",
+    "access": "Seguridad al entrar",
     "passkeyRequired": "Exigir passkey",
     "passkeyRequiredHint": "Después de su contraseña le pedimos su huella, su rostro o el PIN de su equipo. Si no tiene una passkey, la registra al entrar.",
     "passkeyRequiredClosesSessions": "Todavía no tiene una passkey: al guardar cerramos su sesión, y la registra cuando vuelva a entrar.",
-    "passkeyRequiredSelfHint": "Para exigírtela, primero registra tu passkey en «Mi perfil»."
+    "passkeyRequiredSelfHint": "Para exigírtela, primero registra tu passkey en «Mi perfil».",
+    "trustedDeviceRequired": "Solo desde equipos autorizados",
+    "trustedDeviceRequiredHint": "Entra únicamente desde las computadoras y los celulares que autorices en Sistema → Equipos autorizados. En cualquier otro ve un código, y tú decides si lo apruebas.",
+    "trustedDeviceRequiredAdminHint": "Con estos roles administra usuarios, así que no se le puede limitar: siempre tiene que haber alguien que autorice los equipos.",
+    "trustedDeviceRequiredClosesSessions": "Al guardar cerramos las sesiones que tenga abiertas en equipos sin autorizar."
+  },
+  "devices": {
+    "page": {
+      "title": "Equipos autorizados",
+      "subtitle": "Las computadoras y los celulares desde los que entran los usuarios que limitas con «Solo desde equipos autorizados»."
+    },
+    "notIncluded": "Autorizar desde qué equipos entra tu personal está incluido desde el plan Pro.",
+    "authorizeThis": "Autorizar este equipo",
+    "authorizeBody": "Quedará autorizado este navegador para todos los usuarios de tu negocio. Si aquí usan otro navegador, autorízalo también.",
+    "authorize": "Autorizar",
+    "nameLabel": "Nombre del equipo",
+    "nameHint": "Para reconocerlo después. Por ejemplo: Caja 1, Celular de Luis.",
+    "loading": "Cargando los equipos…",
+    "error": "No pudimos cargar los equipos. Intenta de nuevo.",
+    "empty": "Todavía no hay equipos autorizados. Entra con tu cuenta en la caja y pulsa «Autorizar este equipo», o espera a que alguien pida permiso al entrar.",
+    "columns": {
+      "name": "Equipo",
+      "browser": "Navegador",
+      "lastUsed": "Último uso",
+      "authorized": "Autorizado"
+    },
+    "current": "Este equipo",
+    "neverUsed": "Sin usar todavía",
+    "rename": "Cambiar nombre",
+    "remove": "Quitar",
+    "requests": {
+      "title": "Esperan tu autorización",
+      "hint": "Compara el código con el que ve esa persona en su pantalla. Si no reconoces una solicitud, recházala: alguien más sabe esa contraseña.",
+      "approve": "Aprobar",
+      "reject": "Rechazar"
+    },
+    "approveDialog": {
+      "title": "Autorizar el equipo",
+      "body": "¿{{name}} ve el código {{code}} en su pantalla? Al autorizarlo, ese equipo vale para todos los usuarios de tu negocio."
+    },
+    "rejectDialog": {
+      "title": "Rechazar la solicitud",
+      "body": "Ese equipo no podrá entrar con la cuenta de {{name}}. Si no fue {{name}} quien lo intentó, pídele que cambie su contraseña: alguien más la sabe."
+    },
+    "renameDialog": {
+      "title": "Cambiar el nombre"
+    },
+    "removeDialog": {
+      "title": "Quitar el equipo",
+      "body": "Se cierran las sesiones abiertas en «{{name}}», de cualquier usuario. Quienes estén limitados a equipos autorizados tendrán que pedir permiso para volver a entrar ahí.",
+      "current": "Es el equipo que estás usando: tu sesión sigue abierta."
+    },
+    "authorized": "«{{name}}» quedó autorizado.",
+    "approved": "«{{name}}» quedó autorizado. Ya pueden volver a entrar desde ahí.",
+    "renamed": "Ahora se llama «{{name}}».",
+    "rejected": "Rechazaste la solicitud.",
+    "removed": "Quitaste «{{name}}» y se cerraron sus sesiones."
   },
   "roles": {
     "page": {

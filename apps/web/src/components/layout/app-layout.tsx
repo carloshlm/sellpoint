@@ -24,6 +24,7 @@ import {
   Lock,
   LogOut,
   Menu,
+  MonitorCheck,
   Package,
   Receipt,
   Settings,
@@ -171,7 +172,9 @@ function AppLayout({ children }: { children: React.ReactNode }) {
   // dentro de cada página se gatean por separado con `:manage`.
   const canSeeUsersNav = has("users:read");
   const canSeeRolesNav = has("roles:read");
-  const canSeeSystemNav = canSeeUsersNav || canSeeRolesNav;
+  // F10-PASSKEY-05: autorizar equipos es de quien administra usuarios.
+  const canSeeDevicesNav = has("users:manage") && hasModule("trusted_devices");
+  const canSeeSystemNav = canSeeUsersNav || canSeeRolesNav || canSeeDevicesNav;
 
   // F2: mismo criterio que "Sistema" — el grupo se ve con cualquier `:read`
   // del dominio, y cada link se gatea por SU permiso.
@@ -649,6 +652,16 @@ function AppLayout({ children }: { children: React.ReactNode }) {
                 >
                   <Shield className="size-4 shrink-0" aria-hidden="true" />
                   {expanded && <span className="truncate">{t("users.roles.page.title")}</span>}
+                </Link>
+              )}
+              {canSeeDevicesNav && (
+                <Link
+                  to="/system/devices"
+                  aria-label={t("users.devices.page.title")}
+                  className="flex items-center gap-3 rounded-md px-3 py-2 text-sm font-medium hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:outline-2 focus-visible:outline-sidebar-ring [&.active]:bg-sidebar-accent [&.active]:text-sidebar-accent-foreground"
+                >
+                  <MonitorCheck className="size-4 shrink-0" aria-hidden="true" />
+                  {expanded && <span className="truncate">{t("users.devices.page.title")}</span>}
                 </Link>
               )}
             </fieldset>

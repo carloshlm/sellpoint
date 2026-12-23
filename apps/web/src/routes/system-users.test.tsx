@@ -76,6 +76,7 @@ const USERS: rbacApi.UserDetail[] = [
     defaultWarehouseId: null,
     passkeyCount: 0,
     passkeyRequired: false,
+    trustedDeviceRequired: false,
     roles: [{ id: "r1", name: "Cajero", systemKey: null }],
   },
   {
@@ -89,6 +90,7 @@ const USERS: rbacApi.UserDetail[] = [
     defaultWarehouseId: null,
     passkeyCount: 0,
     passkeyRequired: false,
+    trustedDeviceRequired: false,
     roles: [{ id: "r2", name: "Admin", systemKey: "admin" }],
   },
   {
@@ -102,6 +104,7 @@ const USERS: rbacApi.UserDetail[] = [
     defaultWarehouseId: null,
     passkeyCount: 0,
     passkeyRequired: false,
+    trustedDeviceRequired: false,
     roles: [{ id: "r1", name: "Cajero", systemKey: null }],
   },
   {
@@ -115,6 +118,7 @@ const USERS: rbacApi.UserDetail[] = [
     defaultWarehouseId: null,
     passkeyCount: 0,
     passkeyRequired: false,
+    trustedDeviceRequired: false,
     roles: [{ id: "r1", name: "Cajero", systemKey: null }],
   },
 ];
@@ -367,6 +371,7 @@ describe("/system/users", () => {
         defaultWarehouseId: null,
         passkeyCount: 0,
         passkeyRequired: false,
+        trustedDeviceRequired: false,
         roles: [{ id: "r1", name: "Cajero", systemKey: null }],
       };
       mockedApi.listUsers.mockResolvedValueOnce(USERS).mockResolvedValueOnce([...USERS, newUser]);
@@ -627,6 +632,89 @@ describe("/system/users", () => {
         const [first, second] = mockedApi.createUser.mock.calls.map(([input]) => input);
         expect(first).toMatchObject({ passkeyRequired: true });
         expect(second).not.toHaveProperty("passkeyRequired");
+      });
+    });
+
+    describe("«Solo desde equipos autorizados» (F10-PASSKEY-05)", () => {
+      const LABEL = "Solo desde equipos autorizados";
+
+      async function openEditOf(
+        name: string,
+        {
+          permissions = ["users:read", "users:manage", "roles:read", "sales:read"],
+          pro = true,
+        } = {},
+      ) {
+        const user = userEvent.setup();
+        const subscription = {
+          ...buildAuthUser().subscription,
+          modules: pro ? ["trusted_devices" as const] : [],
+        };
+        useAuthStore
+          .getState()
+          .setAuth("jwt-demo", buildAuthUser({ id: "actor", permissions, subscription }));
+        await renderRoute("/system/users");
+        const row = (await screen.findByText(name)).closest("tr") as HTMLElement;
+        await user.click(within(row).getByRole("button", { name: /Acciones/ }));
+        await user.click(await screen.findByRole("menuitem", { name: "Editar" }));
+        await screen.findByRole("checkbox", { name: "Exigir passkey" });
+        return { user, row };
+      }
+
+      it("al marcarla avisa qué se cierra, y solo si cambió viaja en el PATCH", async () => {
+        mockedApi.updateUser.mockResolvedValue(USERS[2] as never);
+        const { user } = await openEditOf("Carla Ruiz");
+        const box = screen.getByRole("checkbox", { name: LABEL });
+        expect(box).not.toBeChecked();
+
+        await user.click(box);
+        expect(screen.getByText(/Al guardar cerramos las sesiones/)).toBeInTheDocument();
+        await user.click(screen.getByRole("button", { name: "Guardar cambios" }));
+
+        await waitFor(() => expect(mockedApi.updateUser).toHaveBeenCalled());
+        const sent = mockedApi.updateUser.mock.calls[0]?.[1];
+        expect(sent).toMatchObject({ trustedDeviceRequired: true });
+        expect(sent).not.toHaveProperty("passkeyRequired");
+      });
+
+      it("sin el módulo no se ofrece ni se anuncia en la lista, y no viaja", async () => {
+        mockedApi.listUsers.mockResolvedValue([
+          { ...(USERS[2] as rbacApi.UserDetail), trustedDeviceRequired: true },
+        ]);
+        mockedApi.updateUser.mockResolvedValue(USERS[2] as never);
+        const { user, row } = await openEditOf("Carla Ruiz", { pro: false });
+
+        expect(screen.queryByRole("checkbox", { name: LABEL })).not.toBeInTheDocument();
+        expect(within(row).queryByText("Solo equipos autorizados")).not.toBeInTheDocument();
+        await user.click(screen.getByRole("button", { name: "Guardar cambios" }));
+        await waitFor(() => expect(mockedApi.updateUser).toHaveBeenCalled());
+        expect(mockedApi.updateUser.mock.calls[0]?.[1]).not.toHaveProperty("trustedDeviceRequired");
+      });
+
+      it("a quien administra usuarios no se le limita: al darle ese rol, la casilla se apaga y lo explica", async () => {
+        mockedApi.listUsers.mockResolvedValue([
+          { ...(USERS[2] as rbacApi.UserDetail), trustedDeviceRequired: true },
+        ]);
+        mockedApi.updateUser.mockResolvedValue(USERS[2] as never);
+        const { user, row } = await openEditOf("Carla Ruiz", {
+          permissions: ["users:read", "users:manage", "roles:read", "roles:manage", "sales:read"],
+        });
+        expect(within(row).getByText("Solo equipos autorizados")).toBeInTheDocument();
+        const box = screen.getByRole("checkbox", { name: LABEL });
+        expect(box).toBeChecked();
+
+        await user.click(await screen.findByRole("checkbox", { name: "Admin" }));
+        expect(box).toBeDisabled();
+        expect(box).not.toBeChecked();
+        expect(
+          screen.getByText(/siempre tiene que haber alguien que autorice/),
+        ).toBeInTheDocument();
+        await user.click(screen.getByRole("button", { name: "Guardar cambios" }));
+
+        await waitFor(() => expect(mockedApi.updateUser).toHaveBeenCalled());
+        expect(mockedApi.updateUser.mock.calls[0]?.[1]).toMatchObject({
+          trustedDeviceRequired: false,
+        });
       });
     });
 

@@ -21,7 +21,8 @@ Cada usuario tiene uno de tres estados:
 
 Junto al estado aparece **Con passkey** en quien registró una: además de su
 contraseña, SellPointy le pide su huella, su rostro o su PIN (capítulo 2). **Falta
-su passkey** aparece en quien tiene que registrar una y todavía no lo hace.
+su passkey** aparece en quien tiene que registrar una y todavía no lo hace. **Solo
+equipos autorizados** aparece en quien limitaste a los equipos que tú apruebas.
 
 ## Invitar a alguien
 
@@ -35,7 +36,8 @@ su passkey** aparece en quien tiene que registrar una y todavía no lo hace.
 5. Marca al menos un rol en **Roles**. Para quien cobra en la caja, **Cajero**.
    Lo que puede hacer cada rol está en el capítulo 33 y en el apéndice B.
 6. Si quieres que entre con passkey, marca **Exigir passkey**. Lo ves más abajo, en
-   **Exigir la passkey**.
+   **Exigir la passkey**. Desde el plan Pro, con **Solo desde equipos autorizados**
+   decides también desde qué equipos entra.
 7. Presiona **Crear usuario**.
 
 ![Nuevo usuario, llenado como ejemplo](screen:user-new)
@@ -67,7 +69,7 @@ persona. Las opciones cambian según su estado.
 
 | Opción | Cuándo aparece | Qué hace |
 |---|---|---|
-| **Editar** | Siempre | Cambia su nombre, idioma, sucursal, roles y alcance, y si le exiges passkey. |
+| **Editar** | Siempre | Cambia su nombre, idioma, sucursal, roles y alcance, si le exiges passkey y si lo limitas a los equipos autorizados. |
 | **Suspender** | Si está activo | Le quita el acceso y **cierra todas sus sesiones abiertas**. Te pide confirmar. No puedes suspenderte a ti mismo. |
 | **Reactivar** | Si está suspendido | Le devuelve el acceso con la misma contraseña. |
 | **Reenviar invitación** | Si está invitado | Le manda un correo nuevo con un enlace nuevo. |
@@ -115,6 +117,67 @@ Desde ese momento entra solo con su contraseña, y puede registrar otra passkey 
 Antes de quitarlas, confirma que quien te lo pide es esa persona. No puedes
 quitárselas a alguien que tiene más permisos que tú, y las tuyas se quitan en **Mi
 perfil**.
+
+## Decidir desde qué equipos entra alguien (desde Pro)
+
+Puedes hacer que un encargado o un cajero entre **solo desde las computadoras y los
+celulares que tú autorices**. Aunque alguien se entere de su contraseña, no podrá usarla
+en otro equipo.
+
+### Autorizar un equipo
+
+Los equipos se administran en el menú de la izquierda, en **Sistema** › **Equipos
+autorizados**. Los ve quien administra usuarios.
+
+![Equipos autorizados, con una solicitud por aprobar](screen:devices-list)
+
+Hay dos formas de autorizar uno:
+
+- **Estando en el equipo.** Entra ahí con tu usuario, abre **Equipos autorizados** y
+  presiona **Autorizar este equipo**. Ponle un nombre que reconozcas, como «Caja 1».
+- **A distancia.** Cuando alguien limitado intenta entrar desde un equipo nuevo, ve un
+  código de 4 números y a ti te aparece en **Esperan tu autorización**. Pídele el código:
+  si es el mismo, presiona **Aprobar**, ponle un nombre al equipo y avísale que vuelva a
+  entrar.
+
+> **Si no reconoces una solicitud, recházala** y pide a esa persona que cambie su
+> contraseña: alguien más la sabe.
+
+Un equipo se autoriza **una vez y vale para todos los usuarios de tu negocio**. Pueden
+turnarse en la misma caja: cerrar sesión no le quita la autorización.
+
+### Limitar a una persona
+
+Autoriza primero los equipos que usa. Después:
+
+1. En **Usuarios**, abre sus **Acciones** y elige **Editar**. También puedes hacerlo al
+   invitarla.
+2. En **Seguridad al entrar**, marca **Solo desde equipos autorizados**.
+3. Presiona **Guardar cambios**.
+
+Al guardar se cierran las sesiones que tenga abiertas en equipos sin autorizar. Avísale
+antes: si está cobrando en uno de ellos, tendrá que volver a entrar.
+
+- **Quien administra usuarios no se puede limitar**, para que siempre haya alguien que
+  autorice los equipos. A esas personas te recomendamos exigirles la passkey.
+- A quien no marques, sigue entrando desde cualquier equipo.
+
+### Quitar un equipo
+
+Si se perdió un celular o cambiaste una computadora, presiona **Quitar** en el renglón
+de ese equipo. Se cierran las sesiones abiertas ahí, de cualquier usuario, y quienes
+estén limitados tendrán que pedir permiso para volver a entrar en él.
+
+### Lo que conviene saber
+
+- La autorización es **del navegador**. Dos navegadores en la misma computadora cuentan
+  como dos equipos, y borrar los datos de navegación obliga a autorizarlo otra vez.
+- Es una protección fuerte contra una contraseña robada, pero no convierte al equipo en
+  una llave: alguien con conocimientos técnicos y acceso a esa computadora podría copiar
+  su autorización. Si SellPointy detecta que se usó en dos lugares, quita el equipo,
+  cierra sus sesiones y te avisa por correo.
+- Si cambias a Basic o tu plan vence, el límite deja de aplicarse para que nadie se quede
+  fuera. Tus equipos se conservan y el límite vuelve al recuperar un plan que lo incluya.
 
 ## Limitar a un usuario a algunas sucursales
 

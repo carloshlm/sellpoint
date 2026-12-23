@@ -383,8 +383,8 @@ Ejemplos:
 - [x] **F10-PASSKEY-04** *(2026-12-22)* — El backoffice no abre sin passkey
   - **Salida:** `PlatformAdminGuard` exige además `mfa` en el access token (403 `billing.passkey_required`), y las cinco pantallas del backoffice explican cómo registrar una passkey. Carlos lo autorizó después de entrar en producción con la suya.
   - **Depende de:** F10-PASSKEY-02
-- [ ] **F10-PASSKEY-05** *(2026-12-22)* — Equipos autorizados, desde Pro
-  - **Salida:** módulo de plan `trusted_devices`; el administrador autoriza un equipo estando en él o aprueba la solicitud de un encargado; se revisa al entrar y en cada renovación; quitar un equipo cierra sus sesiones. No se le puede poner a quien administra usuarios. Si el negocio baja de Pro, la restricción deja de aplicarse y los equipos se conservan.
+- [x] **F10-PASSKEY-05** *(2026-12-22)* — Equipos autorizados, desde Pro
+  - **Salida:** módulo de plan `trusted_devices`; el administrador autoriza un equipo estando en él o aprueba la solicitud de un encargado (`/auth/devices`, pantalla Sistema → Equipos autorizados); se revisa al entrar y en cada renovación; quitar un equipo cierra sus sesiones. Casilla «Solo desde equipos autorizados» en el formulario de usuario. No se le puede poner a quien administra usuarios. Si el negocio baja de Pro, la restricción deja de aplicarse y los equipos se conservan.
   - **Depende de:** F10-PASSKEY-01
 
 #### F10-SESS — Cerrar una sesión

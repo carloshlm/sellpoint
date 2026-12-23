@@ -20,6 +20,7 @@
     },
     "withPasskey": "With passkey",
     "passkeyMissing": "Passkey missing",
+    "trustedDevicesOnly": "Authorized devices only",
     "empty": "No users match your search.",
     "loading": "Loading users…",
     "error": "We couldn't load the users. Try again.",
@@ -78,11 +79,67 @@
     "defaultWarehouse": "Assigned store",
     "defaultWarehouseNone": "Unassigned",
     "defaultWarehouseHint": "Where they work from by default. Unassigned, they'll pick a store on every movement.",
-    "passkey": "Sign-in security",
+    "access": "Sign-in security",
     "passkeyRequired": "Require a passkey",
     "passkeyRequiredHint": "After their password, we ask for their fingerprint, their face, or their device PIN. If they don't have a passkey, they register it when they sign in.",
     "passkeyRequiredClosesSessions": "They don't have a passkey yet: when you save, we close their session, and they register it the next time they sign in.",
-    "passkeyRequiredSelfHint": "To require it for yourself, first register your passkey in “My profile”."
+    "passkeyRequiredSelfHint": "To require it for yourself, first register your passkey in “My profile”.",
+    "trustedDeviceRequired": "Only from authorized devices",
+    "trustedDeviceRequiredHint": "They can only sign in from the computers and phones you authorize in System → Authorized devices. On any other device they see a code, and you decide whether to approve it.",
+    "trustedDeviceRequiredAdminHint": "With these roles they manage users, so they can't be limited: there always has to be someone who can authorize devices.",
+    "trustedDeviceRequiredClosesSessions": "When you save, we'll close any sessions they have open on devices that aren't authorized."
+  },
+  "devices": {
+    "page": {
+      "title": "Authorized devices",
+      "subtitle": "The computers and phones where users limited with “Only from authorized devices” can sign in."
+    },
+    "notIncluded": "Choosing which devices your staff can sign in from is included starting with the Pro plan.",
+    "authorizeThis": "Authorize this device",
+    "authorizeBody": "This browser will be authorized for every user in your business. If you use another browser here, authorize it too.",
+    "authorize": "Authorize",
+    "nameLabel": "Device name",
+    "nameHint": "So you can recognize it later. For example: Register 1, Luis's phone.",
+    "loading": "Loading devices…",
+    "error": "We couldn't load the devices. Please try again.",
+    "empty": "There are no authorized devices yet. Sign in to your account on the register and select “Authorize this device”, or wait for someone to ask for permission when they sign in.",
+    "columns": {
+      "name": "Device",
+      "browser": "Browser",
+      "lastUsed": "Last used",
+      "authorized": "Authorized"
+    },
+    "current": "This device",
+    "neverUsed": "Not used yet",
+    "rename": "Rename",
+    "remove": "Remove",
+    "requests": {
+      "title": "Waiting for your authorization",
+      "hint": "Compare the code with the one that person sees on their screen. If you don't recognize a request, reject it: someone else knows that password.",
+      "approve": "Approve",
+      "reject": "Reject"
+    },
+    "approveDialog": {
+      "title": "Authorize the device",
+      "body": "Does {{name}} see the code {{code}} on their screen? Once authorized, that device works for every user in your business."
+    },
+    "rejectDialog": {
+      "title": "Reject the request",
+      "body": "That device won't be able to sign in to {{name}}'s account. If it wasn't {{name}} who tried, ask them to change their password: someone else knows it."
+    },
+    "renameDialog": {
+      "title": "Rename the device"
+    },
+    "removeDialog": {
+      "title": "Remove the device",
+      "body": "Every session open on “{{name}}” will be closed, whoever it belongs to. Users limited to authorized devices will have to ask for permission to sign in there again.",
+      "current": "This is the device you're using: your session stays open."
+    },
+    "authorized": "“{{name}}” is now authorized.",
+    "approved": "“{{name}}” is now authorized. They can sign in from it now.",
+    "renamed": "It's now called “{{name}}”.",
+    "rejected": "You rejected the request.",
+    "removed": "You removed “{{name}}” and its sessions were closed."
   },
   "roles": {
     "page": {

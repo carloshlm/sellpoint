@@ -21,6 +21,7 @@ Pro* o *En Plus*.
 | Traspasos entre sucursales | — | ✓ | ✓ |
 | Cotizaciones | — | ✓ | ✓ |
 | Productos compuestos: recetas y kits | — | ✓ | ✓ |
+| Equipos autorizados: desde dónde entra cada quien | — | ✓ | ✓ |
 | Compras | — | ✓ | ✓ |
 | Órdenes de compra y recepciones parciales | — | — | ✓ |
 | Lotes y caducidades | — | — | ✓ |

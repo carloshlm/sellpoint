@@ -1,5 +1,5 @@
 import type { Page } from "playwright";
-import { DEMO, NEWCOMER } from "../demo.js";
+import { CASHIER, DEMO, NEWCOMER } from "../demo.js";
 import { authColumn, card, type Screen } from "./kit.js";
 
 /** Quita el foco del último control que se tocó: el anillo azul distrae en el papel. */
@@ -197,6 +197,31 @@ export const START: Screen[] = [
       await page.getByLabel("Contraseña", { exact: true }).fill(DEMO.password);
       await page.getByRole("button", { name: "Entrar" }).click();
       await page.getByText("Confirma que eres tú", { exact: true }).waitFor();
+    },
+    target: authColumn,
+  },
+  {
+    // Como las dos anteriores: a nadie de la demo se le limitan los equipos.
+    id: "device-approval",
+    chapter: "01-start/02-sign-in.md",
+    as: "visitor",
+    path: "/login",
+    prepare: async (page) => {
+      await page.route("**/auth/login", (route) =>
+        route.request().method() === "POST"
+          ? route.fulfill({
+              json: { deviceApprovalRequired: true, code: "4821" },
+              headers: {
+                "access-control-allow-origin": new URL(page.url()).origin,
+                "access-control-allow-credentials": "true",
+              },
+            })
+          : route.fallback(),
+      );
+      await page.getByLabel("Email").fill(CASHIER.email);
+      await page.getByLabel("Contraseña", { exact: true }).fill(CASHIER.password);
+      await page.getByRole("button", { name: "Entrar" }).click();
+      await page.getByText("Este equipo necesita autorización", { exact: true }).waitFor();
     },
     target: authColumn,
   },

@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { useTranslation } from "react-i18next";
 import { AuthCard } from "@/components/auth/auth-card";
+import { DeviceApproval } from "@/components/auth/device-approval";
 import { PasskeySetup } from "@/components/auth/passkey-setup";
 import { SecondStep } from "@/components/auth/second-step";
 import { PasswordField } from "@/components/form/password-field";
@@ -28,6 +29,9 @@ function LoginPage() {
   const setAuth = useAuthStore((state) => state.setAuth);
   const loginMutation = useLogin();
   const [apiError, setApiError] = useState<string | null>(null);
+  const [deviceApproval, setDeviceApproval] = useState<{ email: string; code: string } | null>(
+    null,
+  );
 
   const {
     register,
@@ -53,7 +57,9 @@ function LoginPage() {
         }
         // El formulario vuelve si algo falla: el correo se queda, la contraseña no.
         resetField("password");
-        if ("passkeySetupRequired" in data) {
+        if ("deviceApprovalRequired" in data) {
+          setDeviceApproval({ email: values.email, code: data.code });
+        } else if ("passkeySetupRequired" in data) {
           passkeySetup.start(data, values.email);
         } else {
           secondStep.start(data, values.email);
@@ -73,6 +79,9 @@ function LoginPage() {
     });
   });
 
+  if (deviceApproval) {
+    return <DeviceApproval {...deviceApproval} onBack={() => setDeviceApproval(null)} />;
+  }
   if (secondStep.view) {
     return <SecondStep {...secondStep.view} />;
   }
