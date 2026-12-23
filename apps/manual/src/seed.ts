@@ -745,7 +745,7 @@ export async function seedBusiness(stack: Stack, demo: Demo): Promise<void> {
   );
   console.log("  · hoy: el turno de la dueña, abierto, con 9 ventas (una con tarjeta y efectivo)");
 
-  // Lo que quedó a medias: una salida sin confirmar y un conteo en curso. Van
+  // Lo que quedó a medias: dos salidas sin confirmar y un conteo en curso. Van
   // DESPUÉS de las ventas de hoy, porque el conteo compara con la existencia
   // de este momento: creado antes, esas ventas se volverían diferencias.
   await documento(
@@ -753,6 +753,18 @@ export async function seedBusiness(stack: Stack, demo: Demo): Promise<void> {
     centro,
     { reasonCode: "consumption", reasonNote: "Para la limpieza del local." },
     [{ productId: agua, quantity: 2 }],
+    false,
+  );
+  // Otra, con lotes (capítulo 26): un renglón se queda en el recomendado y el
+  // otro lleva un lote elegido, que es como se ven las dos cosas a la vez.
+  await documento(
+    "exit",
+    centro,
+    { reasonCode: "loss", reasonNote: "Envases golpeados al acomodar el refrigerador." },
+    [
+      { productId: leche, quantity: 4 },
+      { productId: leche, quantity: 2, lotCode: "L-1015" },
+    ],
     false,
   );
   // El conteo: lo que se contó difiere un poco de lo que dice el sistema.
@@ -768,7 +780,7 @@ export async function seedBusiness(stack: Stack, demo: Demo): Promise<void> {
     ],
     false,
   );
-  console.log("  · 1 salida en borrador y 1 conteo en curso");
+  console.log("  · 2 salidas en borrador y 1 conteo en curso");
 
   // 7. Hoy también cobra Luis, en SU turno de la Sucursal Centro: el turno es
   // de cada cajero, así que el suyo y el de Ana conviven en la misma

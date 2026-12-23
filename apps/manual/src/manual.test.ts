@@ -39,6 +39,7 @@ const TEXT_EXCEPTIONS: Record<string, { why: string; source?: string }> = {
   // Folios: los numera el API al crear cada documento de la demo, en el orden de seed.ts.
   "SAL-000001": { why: "folio de la primera salida de la demo: la merma de agua, confirmada" },
   "SAL-000003": { why: "folio del traspaso que sigue en camino a la Sucursal Norte" },
+  "SAL-000005": { why: "folio de la merma de leche en borrador, con un lote elegido" },
   "INV-000001": { why: "folio del conteo en curso de la demo" },
   "GAS-000002": { why: "folio del segundo gasto de la demo: el recibo de luz, por pagar" },
   "COM-000001": { why: "folio de la compra a Distribuidora del Valle" },

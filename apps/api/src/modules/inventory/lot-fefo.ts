@@ -41,6 +41,15 @@ import { loadUnlottedRemainder } from "./count-buckets";
  * con el anaquel lleno. Ahora se toma antes que cualquier lote, como una
  * línea sin `lotId` (el ledger solo mueve el total, que es justo lo que baja
  * el residuo), y después siguen los lotes en su orden de siempre.
+ *
+ * ── El lote que ELIGE la persona ────────────────────────────────────────
+ *
+ * «que sí te recomiende el próximo a vencer pero que puedas elegir el lote que
+ * pondrás en la salida» (Carlos, 2026-12-23). Una línea con `lotId` también
+ * pasa por este reparto, por dos razones: el saldo de un lote vive por
+ * UBICACIÓN y quien elige el lote no tiene por qué saber en cuál está, y lo
+ * que esa línea aparta no lo puede tomar otra que va en automático. Por eso
+ * las elegidas se reparten primero, aunque en el documento vayan después.
  */
 /** Un lote candidato con su saldo, ya ordenado FEFO. */
 interface LotCandidate {
@@ -50,6 +59,17 @@ interface LotCandidate {
   expires_at: Date | null;
   location: string;
   quantity: string;
+}
+
+/** Una línea por repartir. */
+export interface FefoLineRequest {
+  lineIndex: number;
+  productId: string;
+  quantityBase: Prisma.Decimal;
+  /** El lote que eligió la persona. Sin él, decide FEFO. */
+  lotId?: string;
+  /** Solo con `lotId`: la ubicación de donde sale. Vacía es «de cualquiera». */
+  location?: string;
 }
 
 /** Lo que una línea toma de UN lote concreto. */
@@ -133,7 +153,7 @@ async function fetchCandidates(
  */
 export function allocateFefo(
   candidatesByProduct: Map<string, LotCandidate[]>,
-  lines: { lineIndex: number; productId: string; quantityBase: Prisma.Decimal }[],
+  lines: readonly FefoLineRequest[],
   options: {
     /**
      * El «hoy» del negocio (`hoyDeCaducidad`). La comparación con `<` y no con
@@ -152,18 +172,32 @@ export function allocateFefo(
   // para cada lote y también para el residuo sin lote de cada producto.
   const comprometido = new Map<string, Prisma.Decimal>();
   const residuoComprometido = new Map<string, Prisma.Decimal>();
-  const planes: FefoLinePlan[] = [];
+  // En el orden de `lines`, aunque se repartan en otro: las que traen lote
+  // elegido van primero, para que una automática no tome lo que ya apartaron.
+  const planes = new Array<FefoLinePlan>(lines.length);
   const hoy = options.today;
+  const posiciones = lines.map((_, position) => position);
+  const turno = [
+    ...posiciones.filter((position) => lines[position]?.lotId !== undefined),
+    ...posiciones.filter((position) => lines[position]?.lotId === undefined),
+  ];
 
-  for (const line of lines) {
+  for (const position of turno) {
+    const line = lines[position] as FefoLineRequest;
+    const elegido = line.lotId !== undefined;
     // `todos` vs `candidatos` NO es una sutileza de estilo: el `shortfall` de
     // abajo distingue "este producto no lleva lotes" de "sí lleva, pero todos
     // están vencidos" mirando `todos`. Si el filtro se aplicara antes, un
     // producto con TODO su stock caducado se vería igual que uno sin lotes y
     // FEFO no reportaría faltante — la venta pasaría sin lote asignado.
     const todos = candidatesByProduct.get(line.productId) ?? [];
-    const candidatos =
-      options.excludeExpired === true
+    // Un lote ELEGIDO no se filtra por vencido: si el motivo no lo admite,
+    // `resolveLines` ya rechazó la línea nombrando el lote y su fecha.
+    const candidatos = elegido
+      ? todos.filter(
+          (c) => c.lot_id === line.lotId && (!line.location || c.location === line.location),
+        )
+      : options.excludeExpired === true
         ? todos.filter((c) => c.expires_at === null || c.expires_at >= hoy)
         : todos;
 
@@ -187,7 +221,8 @@ export function allocateFefo(
     // Solo si el producto tiene lotes con saldo: sin ellos no es asunto de
     // FEFO y la línea pasa entera, como siempre. Y solo el residuo POSITIVO:
     // si los lotes suman más que el producto, no hay nada sin lote que tomar.
-    if (todos.length > 0) {
+    // Quien eligió un lote pidió ESE lote: no se le da lo que no tiene.
+    if (todos.length > 0 && !elegido) {
       const residuo = options.unlottedByProduct?.get(line.productId) ?? new Prisma.Decimal(0);
       const usado = residuoComprometido.get(line.productId) ?? new Prisma.Decimal(0);
       const libre = Prisma.Decimal.max(residuo, 0).minus(usado);
@@ -222,17 +257,18 @@ export function allocateFefo(
       });
     }
 
-    planes.push({
+    planes[position] = {
       lineIndex: line.lineIndex,
       unlotted: sinLote,
       takes,
       // Un producto SIN lotes no es un faltante: simplemente no es asunto de
       // FEFO. Si controla lotes y no hay saldo, lo rechaza el ledger al validar.
       // Se mira `todos` y no `candidatos` justamente para que "sí lleva lotes,
-      // pero están todos vencidos" SÍ cuente como faltante.
-      shortfall: todos.length === 0 ? new Prisma.Decimal(0) : restante,
+      // pero están todos vencidos" SÍ cuente como faltante. Con un lote
+      // elegido lo que no cubre ese lote siempre es faltante.
+      shortfall: todos.length === 0 && !elegido ? new Prisma.Decimal(0) : restante,
       expiredSkipped: vencidoOmitido,
-    });
+    };
   }
 
   return planes;
@@ -262,7 +298,7 @@ export async function planLotsFefo(
   tx: Prisma.TransactionClient,
   tenantId: string,
   warehouseId: string,
-  lines: { lineIndex: number; productId: string; quantityBase: Prisma.Decimal }[],
+  lines: readonly FefoLineRequest[],
   reasonCode?: MovementReason | null,
 ): Promise<FefoLinePlan[]> {
   if (lines.length === 0) {
@@ -277,6 +313,50 @@ export async function planLotsFefo(
     excludeExpired: rejectsExpiredLots(reasonCode),
     unlottedByProduct: residuoPrimero(reasonCode, residuos),
   });
+}
+
+/** Un lote que se puede elegir en una salida. */
+export interface ExitLotOption {
+  lotCode: string;
+  expiresAt: Date | null;
+  /** Lo que hay en ese almacén, sumadas sus ubicaciones, en unidad base. */
+  quantity: string;
+  expired: boolean;
+}
+
+/**
+ * Los lotes con saldo que una salida puede elegir, por producto, en el mismo
+ * orden en que FEFO los tomaría: el primero es el recomendado.
+ *
+ * Los vencidos también van, marcados: una merma, un traspaso o una baja por
+ * caducado sí los pueden sacar (`rejectsExpiredLots` solo detiene la venta).
+ */
+export async function listExitLots(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  warehouseId: string,
+  productIds: string[],
+): Promise<Map<string, ExitLotOption[]>> {
+  const opciones = new Map<string, ExitLotOption[]>();
+  if (productIds.length === 0) {
+    return opciones;
+  }
+  const hoy = await hoyDeCaducidad(tx, tenantId);
+  const candidatos = await fetchCandidates(tx, tenantId, warehouseId, productIds);
+  for (const [productId, cubetas] of candidatos) {
+    const porLote = new Map<string, ExitLotOption>();
+    for (const cubeta of cubetas) {
+      const previo = porLote.get(cubeta.lot_id);
+      porLote.set(cubeta.lot_id, {
+        lotCode: cubeta.lot_code,
+        expiresAt: cubeta.expires_at,
+        quantity: new Prisma.Decimal(cubeta.quantity).plus(previo?.quantity ?? 0).toString(),
+        expired: cubeta.expires_at !== null && cubeta.expires_at < hoy,
+      });
+    }
+    opciones.set(productId, [...porLote.values()]);
+  }
+  return opciones;
 }
 
 export async function resolveLotsFefo(
@@ -295,10 +375,7 @@ export async function resolveLotsFefo(
   // él, se lee aquí con `hoyDeCaducidad`.
   options: { allowNegative?: boolean; today?: Date } = {},
 ): Promise<ExpandedLine[]> {
-  // Solo las líneas que NO traen lote forzado necesitan reparto. El resto
-  // pasa tal cual: si el usuario eligió un lote, sabe algo que el sistema no.
-  const necesitanFefo = lines.filter((l) => l.lotId === undefined);
-  if (necesitanFefo.length === 0) {
+  if (lines.length === 0) {
     return lines;
   }
 
@@ -315,17 +392,20 @@ export async function resolveLotsFefo(
     true,
   );
   const candidatos = await fetchCandidates(tx, tenantId, warehouseId, [
-    ...new Set(necesitanFefo.map((l) => l.productId)),
+    ...new Set(lines.map((l) => l.productId)),
   ]);
 
   // El MISMO reparto que ve la previa. Que sea una sola función es lo que
   // garantiza que lo previsualizado y lo asentado coincidan.
   const planes = allocateFefo(
     candidatos,
-    necesitanFefo.map((line, index) => ({
+    lines.map((line, index) => ({
       lineIndex: index,
       productId: line.productId,
       quantityBase: line.quantityBase,
+      // La ubicación solo acota un lote ELEGIDO: en una línea automática es la
+      // de referencia que alguien capturó, y FEFO nunca la ha mirado.
+      ...(line.lotId !== undefined && { lotId: line.lotId, location: line.location }),
     })),
     {
       today: options.today ?? (await hoyDeCaducidad(tx, tenantId)),
@@ -335,18 +415,31 @@ export async function resolveLotsFefo(
   );
 
   const resultado: ExpandedLine[] = [];
-  let siguiente = 0;
 
-  for (const line of lines) {
-    if (line.lotId !== undefined) {
-      resultado.push(line);
-      continue;
-    }
-
-    const plan = planes[siguiente] as FefoLinePlan;
-    siguiente += 1;
+  for (const [index, line] of lines.entries()) {
+    const plan = planes[index] as FefoLinePlan;
 
     if (plan.shortfall.greaterThan(0) && options.allowNegative !== true) {
+      // Con el lote elegido, lo que no alcanza es ESE lote: decir «no hay
+      // suficiente existencia» del producto, con otro lote lleno, confunde.
+      if (line.lotId !== undefined) {
+        const lote = await tx.productLot.findUnique({
+          where: { id: line.lotId },
+          select: { lotCode: true },
+        });
+        throw new UnprocessableEntityException({
+          message: "inventory.insufficient_lot_stock",
+          args: {
+            productId: line.productId,
+            sku: line.sku,
+            lotCode: lote?.lotCode ?? line.lotId,
+            available: line.quantityBase.minus(plan.shortfall).toString(),
+            requested: line.quantityBase.toString(),
+            lineIndex: line.lineIndex,
+          },
+        });
+      }
+
       // Decir "no hay stock" cuando el anaquel tiene doce cajas a la vista es
       // la peor forma de tener razón: quien lo lee concluye que el sistema
       // está roto y termina vendiéndolo por fuera. Si lo que falta es
@@ -398,6 +491,7 @@ export async function resolveLotsFefo(
         ...line,
         lineIndex: line.lineIndex,
         quantityBase: sinLote,
+        lotId: undefined,
       });
     }
 

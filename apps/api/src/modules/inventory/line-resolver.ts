@@ -43,7 +43,7 @@ export interface ResolvedLine {
   expand: boolean;
   lotId?: string;
   location?: string;
-  /** Solo en `preview`: el lote no existe todavía y se crearía al confirmar. */
+  /** Solo en `preview` de una entrada: el lote no existe todavía y se crearía al confirmar. */
   newLot?: boolean;
   /** Solo en `preview`: vacío si la línea está bien. */
   errors?: LineError[];
@@ -299,7 +299,16 @@ async function resolveOne(
     quantityBase = quantityInput.mul(new Prisma.Decimal(presentation.factor.toString()));
   }
 
-  const lot = await resolveLot(tx, tenantId, product, line, options, lineIndex, preview);
+  const lot = await resolveLot(
+    tx,
+    tenantId,
+    product,
+    line,
+    quantityBase,
+    options,
+    lineIndex,
+    preview,
+  );
 
   return {
     lineIndex,
@@ -339,6 +348,7 @@ async function resolveLot(
   tenantId: string,
   product: ProductRow,
   line: RawLine,
+  quantityBase: Prisma.Decimal,
   options: ResolveOptionsConHoy,
   lineIndex: number,
   preview: boolean,
@@ -462,11 +472,28 @@ async function resolveLot(
     return { lotId: existing.id, location };
   }
 
+  // Una SALIDA no crea lotes (Carlos, 2026-12-23): un código que no existe es
+  // un lote sin existencias. Antes la previa lo mostraba como «lote nuevo» y
+  // el confirm lo rechazaba con este mismo mensaje; ahora los dos dicen igual.
+  if (options.direction === "exit") {
+    throw new UnprocessableEntityException({
+      message: "inventory.insufficient_lot_stock",
+      args: {
+        sku: product.sku,
+        lotCode,
+        available: "0",
+        requested: quantityBase.toString(),
+        lineIndex,
+        field: "lotCode",
+      },
+    });
+  }
+
   // Un lote NUEVO nace con su caducidad o no nace (Carlos, 2026-09-01): sin
   // fecha, FEFO no lo puede ordenar y «próximos a vencer» nunca lo verá.
   // Misma obligatoriedad que el código del lote, y en el mismo momento: la
   // ENTRADA, que es cuando la partida llega al negocio.
-  if (options.direction === "entry" && !line.expiresAt) {
+  if (!line.expiresAt) {
     throw new UnprocessableEntityException({
       message: "inventory.expiry_required",
       args: { sku: product.sku, lotCode, lineIndex, field: "expiresAt" },
@@ -474,14 +501,11 @@ async function resolveLot(
   }
   // La fecha con que el lote NACE (Carlos, 2026-11-02): el año siempre —es
   // la que se le escribe—, y lo caducado cuando es mercancía que entra.
-  if (line.expiresAt) {
-    assertLotExpiry(line.expiresAt, {
-      rejectBefore:
-        options.direction === "entry" && options.rejectPastExpiry === true ? options.hoy : null,
-      namespace: "inventory",
-      args: { sku: product.sku, lotCode, lineIndex, field: "expiresAt" },
-    });
-  }
+  assertLotExpiry(line.expiresAt, {
+    rejectBefore: options.rejectPastExpiry === true ? options.hoy : null,
+    namespace: "inventory",
+    args: { sku: product.sku, lotCode, lineIndex, field: "expiresAt" },
+  });
 
   // En previa NO se crea: mirar no puede dejar lotes fantasma en la base. Se
   // marca `newLot` para que la pantalla lo muestre como "se creará al
@@ -495,7 +519,7 @@ async function resolveLot(
       tenantId,
       productId: product.id,
       lotCode,
-      expiresAt: line.expiresAt ? new Date(line.expiresAt) : null,
+      expiresAt: new Date(line.expiresAt),
     },
     select: { id: true },
   });

@@ -1,6 +1,6 @@
 import { QueryClientProvider } from "@tanstack/react-query";
 import { createMemoryHistory, createRouter, RouterProvider } from "@tanstack/react-router";
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { createEvent, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { I18nextProvider } from "react-i18next";
 import { buildAuthUser } from "@/test/auth-fixture";
@@ -500,6 +500,277 @@ describe("La cara de salida del documento (F3-EXIT-02)", () => {
 
       await screen.findByText("PAR-500");
       expect(screen.queryByText(/saldrá del lote/i)).not.toBeInTheDocument();
+    });
+  });
+
+  /**
+   * Carlos (2026-12-23): «que sí te recomiende el próximo a vencer pero que
+   * puedas elegir el lote que pondrás en la salida». Los números son los de su
+   * captura: 50 en ST2 y 130 en ST1.
+   */
+  describe("elegir el lote", () => {
+    const barras = (overrides: Partial<DocumentDetail["products"][number]> = {}) => ({
+      id: "p1",
+      sku: "PAR-500",
+      name: "Oatmeal Bars",
+      baseUnit: "unit",
+      isComposite: false,
+      tracksLots: true,
+      location: null,
+      availableUnits: null,
+      presentations: [],
+      lots: [
+        { lotCode: "ST2", expiresAt: "2027-02-28T00:00:00.000Z", quantity: "50", expired: false },
+        { lotCode: "ST1", expiresAt: "2027-05-28T00:00:00.000Z", quantity: "130", expired: false },
+      ],
+      ...overrides,
+    });
+    const conLotes = (
+      row: Partial<DocumentRow> = {},
+      overrides: Partial<DocumentDetail> = {},
+    ): DocumentDetail =>
+      detalle({
+        reasonCode: "adjustment",
+        reasonNote: "Prueba",
+        rows: [
+          fila({
+            quantityInput: "10",
+            quantityBase: "10",
+            lotPlan: [
+              { lotCode: "ST2", expiresAt: "2027-02-28", location: "O-01-02", quantity: "10" },
+            ],
+            ...row,
+          }),
+        ],
+        products: [barras()],
+        ...overrides,
+      });
+    const opciones = (select: HTMLElement) =>
+      within(select)
+        .getAllByRole("option")
+        .map((option) => option.textContent);
+
+    it("abre en el recomendado y ofrece cada lote con su caducidad y lo que hay", async () => {
+      mocked.getDocument.mockResolvedValue(conLotes());
+      await renderDoc();
+
+      const select = await screen.findByRole("combobox", { name: "Lote" });
+
+      expect(screen.getByRole("columnheader", { name: "Lote" })).toBeInTheDocument();
+      expect(select).toHaveDisplayValue("Recomendado: el que vence primero");
+      expect(opciones(select)).toEqual([
+        "Recomendado: el que vence primero",
+        "ST2 · vence 28/02/2027 · hay 50",
+        "ST1 · vence 28/05/2027 · hay 130",
+      ]);
+      expect(select.closest("td")).toHaveTextContent(
+        "Saldrá del lote: 10 de ST2 (vence 28/02/2027)",
+      );
+    });
+
+    it("elegir uno lo guarda solo y suelta la ubicación y la caducidad del anterior", async () => {
+      mocked.getDocument.mockResolvedValue(conLotes());
+      mocked.updateDocumentLine.mockResolvedValue({});
+      await renderDoc();
+      const select = await screen.findByRole("combobox", { name: "Lote" });
+
+      mocked.getDocument.mockResolvedValue(conLotes({ lotCode: "ST1", lotPlan: null }));
+      await userEvent.selectOptions(select, "ST1");
+
+      expect(mocked.updateDocumentLine).toHaveBeenCalledWith("doc-1", "line-1", {
+        lotCode: "ST1",
+        location: null,
+        expiresAt: null,
+      });
+      await waitFor(() =>
+        expect(screen.getByRole("combobox", { name: "Lote" })).toHaveDisplayValue(
+          "ST1 · vence 28/05/2027 · hay 130",
+        ),
+      );
+      expect(screen.queryByText(/saldrá del lote/i)).not.toBeInTheDocument();
+
+      await userEvent.selectOptions(screen.getByRole("combobox", { name: "Lote" }), "");
+      expect(mocked.updateDocumentLine).toHaveBeenLastCalledWith("doc-1", "line-1", {
+        lotCode: null,
+        location: null,
+        expiresAt: null,
+      });
+    });
+
+    /**
+     * La fila guarda sola lo que se teclea en una ENTRADA (lote, caducidad y
+     * ubicación). En una salida esos campos no existen, y su autoguardado
+     * devolvía la línea a lo de antes medio segundo después de elegir.
+     */
+    it("lo elegido se queda: la fila no vuelve a guardar lo de antes", async () => {
+      mocked.getDocument.mockResolvedValue(
+        conLotes({ lotCode: "ST2", location: "O-01-02", expiresAt: "2027-02-28", lotPlan: null }),
+      );
+      mocked.updateDocumentLine.mockResolvedValue({});
+      await renderDoc();
+      const select = await screen.findByRole("combobox", { name: "Lote" });
+
+      mocked.getDocument.mockResolvedValue(conLotes({ lotCode: "ST1", lotPlan: null }));
+      await userEvent.selectOptions(select, "ST1");
+      await waitFor(() => expect(mocked.getDocument).toHaveBeenCalledTimes(2));
+      // Más que la espera del autoguardado (400 ms).
+      await new Promise((resolve) => setTimeout(resolve, 700));
+
+      expect(mocked.updateDocumentLine.mock.calls).toEqual([
+        ["doc-1", "line-1", { lotCode: "ST1", location: null, expiresAt: null }],
+      ]);
+    });
+
+    it("si no se pudo guardar, lo dice y regresa al lote que estaba", async () => {
+      mocked.getDocument.mockResolvedValue(conLotes());
+      mocked.updateDocumentLine.mockRejectedValue({ message: "Se cayó la red." });
+      await renderDoc();
+
+      await userEvent.selectOptions(await screen.findByRole("combobox", { name: "Lote" }), "ST1");
+
+      expect(await screen.findByText("Se cayó la red.")).toBeInTheDocument();
+      expect(screen.getByRole("combobox", { name: "Lote" })).toHaveValue("");
+    });
+
+    it("un lote vencido se ofrece y dice que ya venció", async () => {
+      mocked.getDocument.mockResolvedValue(
+        conLotes(
+          {},
+          {
+            products: [
+              barras({
+                lots: [
+                  { lotCode: "ST0", expiresAt: "2026-01-31", quantity: "3", expired: true },
+                  { lotCode: "SF", expiresAt: null, quantity: "7", expired: false },
+                ],
+              }),
+            ],
+          },
+        ),
+      );
+      await renderDoc();
+
+      expect(opciones(await screen.findByRole("combobox", { name: "Lote" }))).toEqual([
+        "Recomendado: el que vence primero",
+        "ST0 · venció 31/01/2026 · hay 3",
+        "SF · hay 7",
+      ]);
+    });
+
+    it("un lote elegido que ya no tiene existencias sigue a la vista, con su aviso", async () => {
+      mocked.getDocument.mockResolvedValue(
+        conLotes({
+          lotCode: "ST9",
+          lotPlan: null,
+          errors: [
+            {
+              field: "lotCode",
+              code: "inventory.insufficient_lot_stock",
+              args: { lotCode: "ST9", available: "0", requested: "10" },
+            },
+          ],
+        }),
+      );
+      await renderDoc();
+
+      expect(await screen.findByRole("combobox", { name: "Lote" })).toHaveDisplayValue(
+        "ST9 · hay 0",
+      );
+      expect(screen.getByText("El lote «ST9» tiene 0 y se piden 10.")).toBeInTheDocument();
+    });
+
+    /** El lector escribe como un teclado: con el foco en el selector, sus dígitos cambiarían el lote. */
+    it("escanear con el foco en el selector no cambia el lote", async () => {
+      mocked.getDocument.mockResolvedValue(conLotes());
+      await renderDoc();
+      const select = await screen.findByRole("combobox", { name: "Lote" });
+
+      const letra = createEvent.keyDown(select, { key: "S" });
+      fireEvent(select, letra);
+      expect(letra.defaultPrevented).toBe(true);
+      for (const key of ["ArrowDown", "Tab", " ", "Enter"]) {
+        const tecla = createEvent.keyDown(select, { key });
+        fireEvent(select, tecla);
+        expect(tecla.defaultPrevented).toBe(false);
+      }
+    });
+
+    it("sin productos con lote no hay columna", async () => {
+      mocked.getDocument.mockResolvedValue(detalle({ reasonCode: "loss", reasonNote: "rota" }));
+      await renderDoc();
+
+      await screen.findByText("PAR-500");
+      expect(screen.queryByRole("columnheader", { name: "Lote" })).not.toBeInTheDocument();
+    });
+
+    it("solo el producto que lleva lote tiene selector; el que no tiene de dónde elegir, un guion", async () => {
+      mocked.getDocument.mockResolvedValue(
+        conLotes(
+          {},
+          {
+            rows: [
+              fila(),
+              fila({ id: "line-2", lineNo: 2, productId: "p2", sku: "AGUA" }),
+              fila({ id: "line-3", lineNo: 3, productId: "p3", sku: "SIN-SALDO" }),
+            ],
+            products: [
+              barras(),
+              barras({ id: "p2", sku: "AGUA", tracksLots: false, lots: undefined }),
+              barras({ id: "p3", sku: "SIN-SALDO", lots: [] }),
+            ],
+          },
+        ),
+      );
+      await renderDoc();
+
+      await screen.findByText("AGUA");
+      expect(screen.getAllByRole("combobox", { name: "Lote" })).toHaveLength(1);
+      for (const sku of ["AGUA", "SIN-SALDO"]) {
+        const renglon = screen.getByText(sku).closest("tr") as HTMLElement;
+        expect(within(renglon).getByRole("cell", { name: "—" })).toBeInTheDocument();
+      }
+    });
+
+    /** «Consulta» abre el documento con `inventory:read`, sin poder moverlo. */
+    it("quien solo consulta lee de qué lote saldrá el borrador, sin selector", async () => {
+      mocked.getDocument.mockResolvedValue(conLotes());
+      await renderDoc(["inventory:read"]);
+
+      expect(await screen.findByRole("columnheader", { name: "Lote" })).toBeInTheDocument();
+      expect(screen.queryByRole("combobox", { name: "Lote" })).not.toBeInTheDocument();
+      expect(
+        screen.getByRole("cell", { name: "Saldrá del lote: 10 de ST2 (vence 28/02/2027)" }),
+      ).toBeInTheDocument();
+    });
+
+    it("quien solo consulta lee también el lote que ya se eligió", async () => {
+      mocked.getDocument.mockResolvedValue(conLotes({ lotCode: "ST1", lotPlan: null }));
+      await renderDoc(["inventory:read"]);
+
+      expect(await screen.findByRole("cell", { name: "ST1" })).toBeInTheDocument();
+    });
+
+    it("en una salida confirmada se lee el lote elegido, sin selector", async () => {
+      mocked.getDocument.mockResolvedValue(
+        conLotes(
+          { lotCode: "ST1", lotPlan: null, available: null },
+          {
+            status: "confirmed",
+            confirmedAt: "2026-12-23T22:52:00.000Z",
+            rows: [
+              fila({ lotCode: "ST1", available: null }),
+              fila({ id: "line-2", lineNo: 2, available: null }),
+            ],
+            products: [barras({ lots: undefined })],
+          },
+        ),
+      );
+      await renderDoc();
+
+      expect(await screen.findByRole("columnheader", { name: "Lote" })).toBeInTheDocument();
+      expect(screen.queryByRole("combobox", { name: "Lote" })).not.toBeInTheDocument();
+      expect(screen.getByRole("cell", { name: "ST1" })).toBeInTheDocument();
+      expect(screen.getByRole("cell", { name: "El que vence primero" })).toBeInTheDocument();
     });
   });
 

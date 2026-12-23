@@ -24,7 +24,7 @@ import { bucketKeyByCode, loadCountBuckets, sumBuckets } from "./count-buckets";
 import type { ListDocumentsQueryDto, UpdateDocumentDto } from "./dto/document.dto";
 import { nextFolio } from "./folio";
 import { resolveLines } from "./line-resolver";
-import { planLotsFefo } from "./lot-fefo";
+import { type ExitLotOption, listExitLots, planLotsFefo } from "./lot-fefo";
 import {
   assertActiveWarehouse,
   assertRecordInScope,
@@ -564,10 +564,14 @@ export class DocumentsService {
         saldos.map((s) => [s.productId, new Prisma.Decimal(s.quantity.toString())]),
       );
 
-      // El reparto FEFO que se APLICARÍA, solo en salidas y solo para las líneas
-      // sin lote forzado. Sale del MISMO `allocateFefo` que usa el confirm: si
-      // fueran dos repartos podrían elegir lotes distintos y la previa mentiría
-      // justo en el dato por el que existe.
+      // El reparto FEFO que se APLICARÍA, solo en salidas. Sale del MISMO
+      // `allocateFefo` que usa el confirm: si fueran dos repartos podrían
+      // elegir lotes distintos y la previa mentiría justo en el dato por el
+      // que existe.
+      //
+      // Las líneas con lote ELEGIDO también entran (Carlos, 2026-12-23): lo que
+      // apartan no lo puede ofrecer una automática, y si su lote no alcanza se
+      // avisa aquí. Pero su reparto no se muestra: la persona ya sabe cuál es.
       //
       // Lo sin lote sale PRIMERO (Carlos, 2026-10-31) y la previa lo muestra
       // igual que el confirm lo asienta: como la primera toma, con
@@ -582,15 +586,21 @@ export class DocumentsService {
       // Lo que FEFO no alcanza a cubrir, por línea. El confirm lo rechaza
       // ANTES que el ledger, así que la previa tiene que avisarlo igual: sin
       // esto, decía «todo bien» y el confirm fallaba.
-      const faltantePorLinea = new Map<number, { available: string; requested: string }>();
+      const faltantePorLinea = new Map<
+        number,
+        { available: string; requested: string; lotCode?: string }
+      >();
+      let lotesPorProducto = new Map<string, ExitLotOption[]>();
       if (direction === "exit" && esBorrador) {
+        lotesPorProducto = await listExitLots(
+          tx,
+          user.tenantId,
+          document.warehouseId,
+          catalogo.filter((p) => p.tracksLots).map((p) => p.id),
+        );
         const conCantidad = document.lines
           .map((line, index) => ({ line, index, res: resolved[index] }))
-          // Con lote FORZADO no hay reparto que mostrar: el usuario ya eligió.
-          .filter(
-            (item) =>
-              item.line.lotCode === null && item.res !== undefined && item.res.errors?.length === 0,
-          );
+          .filter((item) => item.res !== undefined && item.res.errors?.length === 0);
 
         const planes = await planLotsFefo(
           tx,
@@ -600,6 +610,10 @@ export class DocumentsService {
             lineIndex: item.index,
             productId: item.line.productId,
             quantityBase: item.res?.quantityBase ?? new Prisma.Decimal(0),
+            ...(item.res?.lotId !== undefined && {
+              lotId: item.res.lotId,
+              location: item.res.location,
+            }),
           })),
           // El MISMO motivo que usará el confirm. Sin esto, una venta vería en
           // la previa un lote vencido que después el confirm se niega a tomar
@@ -607,6 +621,7 @@ export class DocumentsService {
           document.reasonCode,
         );
         for (const [i, plan] of planes.entries()) {
+          const elegido = conCantidad[i]?.line.lotCode ?? null;
           const tomas: TomaPrevia[] = plan.takes.map((take) => ({
             lotCode: take.lotCode,
             expiresAt: take.expiresAt,
@@ -621,7 +636,7 @@ export class DocumentsService {
               quantity: plan.unlotted.toString(),
             });
           }
-          if (tomas.length > 0) {
+          if (tomas.length > 0 && elegido === null) {
             planPorLinea.set(plan.lineIndex, tomas);
           }
           if (plan.shortfall.greaterThan(0)) {
@@ -629,6 +644,7 @@ export class DocumentsService {
             faltantePorLinea.set(plan.lineIndex, {
               available: pedido.minus(plan.shortfall).toString(),
               requested: pedido.toString(),
+              ...(elegido !== null && { lotCode: elegido }),
             });
           }
         }
@@ -901,7 +917,10 @@ export class DocumentsService {
         if (esBorrador && direction === "exit" && faltante !== undefined && errors.length === 0) {
           errors.push({
             field: "quantity",
-            code: "inventory.insufficient_stock",
+            code:
+              faltante.lotCode === undefined
+                ? "inventory.insufficient_stock"
+                : "inventory.insufficient_lot_stock",
             args: { sku: res?.sku ?? "", ...faltante },
           });
         }
@@ -982,6 +1001,11 @@ export class DocumentsService {
         products: catalogo.map((p) => ({
           ...p,
           availableUnits: unidadesArmables.get(p.id) ?? null,
+          // Los lotes para ELEGIR, solo donde se elige: el borrador de una
+          // salida (Carlos, 2026-12-23). El primero es el que saldría solo.
+          ...(document.type === "exit" &&
+            esBorrador &&
+            p.tracksLots && { lots: lotesPorProducto.get(p.id) ?? [] }),
           // `factor` sale como string decimal, igual que toda cantidad del
           // API: mandarlo como number lo redondearía en el JSON.
           presentations: p.presentations.map((pr) => ({

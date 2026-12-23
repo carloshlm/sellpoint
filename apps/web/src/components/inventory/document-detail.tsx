@@ -58,6 +58,7 @@ import {
 } from "./count-breakdown";
 import { CountPanel, CountSummary } from "./count-panel";
 import { DocumentHeaderForm } from "./document-header-form";
+import { ExitLotCell } from "./exit-lot-cell";
 import { PrintDocumentButton } from "./print-document-button";
 
 const DEBOUNCE_MS = 400;
@@ -201,11 +202,23 @@ export function DocumentDetail({ documentId }: DocumentDetailProps) {
    * NINGÚN lugar donde indicarlo. El usuario quedaba pidiéndole al Excel algo
    * que ya había fallado (Carlos, 2026-08-30).
    *
-   * La salida sigue fuera: ahí el lote lo elige FEFO, no la persona.
+   * La SALIDA tiene su propia columna (`conLoteDeSalida`): ahí el lote no se
+   * escribe, se elige de los que hay.
    */
   const conLote =
     (document.type === "entry" || document.type === "physical_count") &&
     document.products.some((p) => p.tracksLots === true);
+
+  /**
+   * En una salida el lote se ELIGE y viene recomendado el que vence primero
+   * (Carlos, 2026-12-23). En el borrador también lo lee quien solo consulta.
+   * Ya confirmada, la columna solo existe si alguien eligió uno: de dónde
+   * salió lo automático lo dicen el PDF y el kardex.
+   */
+  const conLoteDeSalida =
+    document.type === "exit" &&
+    document.products.some((p) => p.tracksLots === true) &&
+    (document.status === "draft" || document.rows.some((row) => row.lotCode !== null));
 
   /**
    * La UBICACIÓN no depende de los lotes: la decide el NEGOCIO.
@@ -233,6 +246,7 @@ export function DocumentDetail({ documentId }: DocumentDetailProps) {
     (esConteo ? 3 : 2) +
     (conCosto ? 1 : 0) +
     (conLote ? 2 : 0) +
+    (conLoteDeSalida ? 1 : 0) +
     (conUbicacion ? 1 : 0) +
     (conStock ? 1 : 0) +
     (conColumnaFinal ? 1 : 0);
@@ -449,6 +463,9 @@ export function DocumentDetail({ documentId }: DocumentDetailProps) {
                     </th>
                   </>
                 )}
+                {conLoteDeSalida && (
+                  <th className="px-2 py-2 font-medium">{t("inventory.document.lotCode")}</th>
+                )}
                 {conUbicacion && (
                   <th className="px-2 py-2 font-medium">{t("inventory.document.location")}</th>
                 )}
@@ -489,6 +506,7 @@ export function DocumentDetail({ documentId }: DocumentDetailProps) {
                         editable={editable}
                         conCosto={conCosto}
                         conLote={conLote}
+                        conLoteDeSalida={conLoteDeSalida}
                         conUbicacion={conUbicacion}
                         esSalida={document.type === "exit"}
                         esConteo={esConteo}
@@ -598,6 +616,7 @@ function LineRow({
   editable,
   conCosto,
   conLote,
+  conLoteDeSalida,
   conUbicacion,
   esSalida,
   esConteo,
@@ -614,6 +633,7 @@ function LineRow({
   editable: boolean;
   conCosto: boolean;
   conLote: boolean;
+  conLoteDeSalida: boolean;
   conUbicacion: boolean;
   esSalida: boolean;
   esConteo: boolean;
@@ -855,19 +875,23 @@ function LineRow({
     return () => clearTimeout(timer);
   }, [unitCost, row.unitCost, guardarCosto.mutate, costoInvalido]);
 
+  // El lote, la caducidad y la ubicación se TECLEAN en una entrada y en un
+  // conteo. En una salida el lote se elige (`ExitLotCell` lo guarda) y los
+  // otros dos son suyos: aquí se quedaría lo de antes, y el autoguardado lo
+  // regresaría medio segundo después de elegir otro.
   useEffect(() => {
     if (primeraCargaLote.current) {
       primeraCargaLote.current = false;
       return;
     }
-    if (lotCode === (row.lotCode ?? "")) {
+    if (esSalida || lotCode === (row.lotCode ?? "")) {
       return;
     }
     const timer = setTimeout(() => {
       guardarLote.mutate(lotCode.trim() === "" ? null : lotCode.trim());
     }, DEBOUNCE_MS);
     return () => clearTimeout(timer);
-  }, [lotCode, row.lotCode, guardarLote.mutate]);
+  }, [esSalida, lotCode, row.lotCode, guardarLote.mutate]);
 
   useEffect(() => {
     if (primeraCargaContado.current) {
@@ -891,28 +915,28 @@ function LineRow({
       primeraCargaUbicacion.current = false;
       return;
     }
-    if (location === (row.location ?? "")) {
+    if (esSalida || location === (row.location ?? "")) {
       return;
     }
     const timer = setTimeout(() => {
       guardarUbicacion.mutate(location.trim() === "" ? null : location.trim());
     }, DEBOUNCE_MS);
     return () => clearTimeout(timer);
-  }, [location, row.location, guardarUbicacion.mutate]);
+  }, [esSalida, location, row.location, guardarUbicacion.mutate]);
 
   useEffect(() => {
     if (primeraCargaCaducidad.current) {
       primeraCargaCaducidad.current = false;
       return;
     }
-    if (expiresAt === (row.expiresAt?.slice(0, 10) ?? "")) {
+    if (esSalida || expiresAt === (row.expiresAt?.slice(0, 10) ?? "")) {
       return;
     }
     const timer = setTimeout(() => {
       guardarCaducidad.mutate(expiresAt === "" ? null : expiresAt);
     }, DEBOUNCE_MS);
     return () => clearTimeout(timer);
-  }, [expiresAt, row.expiresAt, guardarCaducidad.mutate]);
+  }, [esSalida, expiresAt, row.expiresAt, guardarCaducidad.mutate]);
 
   // El foco aterriza UNA vez, al montar la línea recién agregada.
   useEffect(() => {
@@ -1156,7 +1180,6 @@ function LineRow({
               {esSalida && (
                 <Disponible row={row} product={product} locale={resolveUiLocale(i18n)} />
               )}
-              {esSalida && <RepartoFefo row={row} />}
               {esSalida && product?.isComposite === true && <Compuesto product={product} />}
             </td>
           </>
@@ -1195,8 +1218,8 @@ function LineRow({
           </td>
         )}
         {/*
-        F3-LOTS: la captura del lote vive en la ENTRADA — en la salida lo
-        elige FEFO (RepartoFefo) y en el conteo viene por la planilla. Sin
+        F3-LOTS: la captura del lote vive en la ENTRADA — en la salida se
+        elige de una lista (ExitLotCell) y en el conteo viene por la planilla. Sin
         estos inputs, `inventory.lot_required` pedía algo que la pantalla no
         dejaba dar. Encabezado en la columna, label sr-only en el input.
       */}
@@ -1262,6 +1285,11 @@ function LineRow({
               )}
             </td>
           </>
+        )}
+        {conLoteDeSalida && (
+          <td className="px-2 py-2">
+            <ExitLotCell documentId={documentId} row={row} product={product} editable={editable} />
+          </td>
         )}
         {/*
         La UBICACIÓN no se pregunta por el LOTE, se pregunta por el NEGOCIO.
@@ -1431,48 +1459,6 @@ function Disponible({
         unit: unidadDe(row.available),
         quantity: mostrado,
         presentation: presentacion.name,
-      })}
-    </span>
-  );
-}
-
-/**
- * De qué lote va a salir la mercancía.
- *
- * Sale del MISMO `allocateFefo` que usa el confirm, así que esto no es una
- * estimación: es el reparto que se va a asentar. La CADUCIDAD se muestra
- * porque es el dato por el que alguien querría forzar otro lote — sin ella,
- * "saldrá de st10" no le dice nada a quien está mirando la caja.
- */
-function RepartoFefo({ row }: { row: DocumentRow }) {
-  const { t, i18n } = useTranslation();
-
-  if (row.lotPlan === null || row.lotPlan.length === 0) {
-    return null;
-  }
-
-  // `formatCalendarDate` y no un `DateTimeFormat` a secas: una caducidad es
-  // una fecha de CALENDARIO, y el huso local la corría un día hacia atrás.
-  const fecha = (iso: string | null) =>
-    iso === null ? null : formatCalendarDate(iso, resolveUiLocale(i18n));
-
-  return (
-    <span className="mt-1 block text-muted-foreground text-xs">
-      {t("inventory.document.lotPlan")}:{" "}
-      {row.lotPlan.map((take, index) => {
-        const vence = fecha(take.expiresAt);
-        return (
-          <span key={`${take.lotCode ?? "sin-lote"}-${take.location}`}>
-            {index > 0 && " · "}
-            {take.lotCode === null
-              ? t("inventory.document.lotPlanTakeNoLot", { quantity: take.quantity })
-              : t("inventory.document.lotPlanTake", {
-                  quantity: take.quantity,
-                  lotCode: take.lotCode,
-                })}
-            {vence !== null && ` (${t("inventory.document.lotExpires", { date: vence })})`}
-          </span>
-        );
       })}
     </span>
   );

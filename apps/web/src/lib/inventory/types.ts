@@ -72,7 +72,7 @@ export interface DocumentRow {
   /**
    * El reparto FEFO que se APLICARÍA. Sale del mismo `allocateFefo` que usa el
    * confirm, así que es de donde realmente va a salir la mercancía. `null` en
-   * entradas, en líneas con lote forzado y en productos sin lotes.
+   * entradas, en líneas con lote elegido y en productos sin lotes.
    */
   lotPlan: LotPlanTake[] | null;
   /** Solo en un conteo (`physical_count`). `null` en las líneas sin contar. */
@@ -140,6 +140,15 @@ export interface LotPlanTake {
   quantity: string;
 }
 
+/** Un lote que una salida puede elegir (Carlos, 2026-12-23). */
+export interface ExitLotOption {
+  lotCode: string;
+  expiresAt: string | null;
+  /** Lo que hay en la sucursal del documento, en unidad base. */
+  quantity: string;
+  expired: boolean;
+}
+
 export interface DocumentProduct {
   id: string;
   sku: string;
@@ -156,6 +165,11 @@ export interface DocumentProduct {
    */
   availableUnits: number | null;
   presentations: DocumentPresentation[];
+  /**
+   * Los lotes con existencias para elegir, en el orden en que saldrían: el
+   * primero es el recomendado. Solo en el borrador de una salida.
+   */
+  lots?: ExitLotOption[];
 }
 
 export interface DocumentDetail extends DocumentSummary {

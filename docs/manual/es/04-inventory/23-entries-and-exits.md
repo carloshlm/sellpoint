@@ -113,10 +113,11 @@ Al confirmar una entrada con **Factura de compra**, el costo que escribiste pasa
 a ser el costo del producto en tu catálogo.
 
 Si el producto se controla por lote, la entrada te pide el **Lote** y su
-**Caducidad**, y la salida elige sola el lote que vence primero (capítulo 26,
-«Lotes y próximos a vencer»). En una entrada, la caducidad lleva el año
-completo, entre 2000 y 2099, y no puede ser de antes de hoy: SellPointy no da
-entrada a mercancía caducada, ni al capturar la línea ni al confirmar.
+**Caducidad**, y la salida te recomienda el lote que vence primero, aunque
+puedes elegir otro (capítulo 26, «Lotes y próximos a vencer»). En una entrada,
+la caducidad lleva el año completo, entre 2000 y 2099, y no puede ser de antes
+de hoy: SellPointy no da entrada a mercancía caducada, ni al capturar la línea
+ni al confirmar.
 
 ## Lo que ya no se puede cambiar
 

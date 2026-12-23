@@ -120,7 +120,7 @@ export class ConfirmService {
       // 2. Un compuesto sale como sus componentes (solo en salidas).
       const expanded = await expandComposition(tx, user.tenantId, resolved);
 
-      // 3. FEFO: las salidas sin lote elegido salen del que vence antes.
+      // 3. Los lotes: sale del elegido y, sin elegir, del que vence antes (FEFO).
       const conLotes =
         direction === "exit"
           ? await resolveLotsFefo(tx, user.tenantId, document.warehouseId, expanded, reasonCode)

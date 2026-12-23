@@ -33,9 +33,10 @@ marca con error si el producto es nuevo o todavía no llevaba lote.
   caducó).
 - **Al vender o dar salida**, SellPointy descuenta primero lo que no tiene lote
   (por ejemplo, lo que ya tenías cuando encendiste el control por lote) y
-  después el lote que vence antes. No tienes que elegirlo: la salida te muestra
-  de dónde va a salir. La excepción es una salida con motivo **Caducado**: esa
-  saca primero los lotes, porque lo que no tiene lote no tiene caducidad.
+  después el lote que vence antes. No tienes que elegirlo, aunque en una salida
+  puedes hacerlo («Elegir el lote de una salida», más abajo). La excepción es
+  una salida con motivo **Caducado**: esa saca primero los lotes, porque lo que
+  no tiene lote no tiene caducidad.
 - **Lo vencido no se vende.** El punto de venta no toma piezas de un lote
   vencido. Para sacarlas del inventario, dales salida con motivo **Caducado**.
 - **El día que caduca, el lote todavía sirve.** Cuenta como vencido a partir del
@@ -61,6 +62,28 @@ cada sucursal con su cantidad y su caducidad.
 - **Editar lote** corrige el código o la caducidad si se capturaron mal. Cuidado:
   la caducidad decide qué lote sale primero, así que cambiarla puede cambiar de
   qué partida sale la próxima venta.
+
+## Elegir el lote de una salida
+
+En una salida, y también en un traspaso, cada producto que lleva lote tiene la
+columna **Lote**:
+
+![Una salida con un renglón en el lote recomendado y otro con el lote elegido](screen:exit-lot-choice)
+
+- Empieza en **Recomendado: el que vence primero**, y debajo dice **Saldrá del
+  lote**, con la cantidad y la caducidad. Si ese lote no alcanza, sigue con el
+  que vence después.
+- Para sacar de otro, ábrelo y elige: cada lote dice cuándo vence y cuánto hay
+  en la sucursal. Un lote vencido también aparece, con la fecha en que
+  **venció**.
+- Con un lote elegido, el renglón sale solo de ese lote. Si pides más de lo que
+  tiene, el renglón te avisa y no puedes confirmar.
+- Para sacar de dos lotes a la vez, elige el lote del primer renglón y agrega
+  otra vez el producto: se abre otro renglón con su propio lote.
+- Para dejar de elegir, regresa a **Recomendado: el que vence primero**.
+
+En el punto de venta no se elige: la venta siempre toma primero lo que vence
+antes.
 
 ## Ponerle lote a lo que entró sin lote
 

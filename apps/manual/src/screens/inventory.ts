@@ -151,6 +151,17 @@ export const INVENTORY: Screen[] = [
     ],
   },
   {
+    id: "exit-lot-choice",
+    chapter: "04-inventory/26-lots-and-expiry.md",
+    as: "owner",
+    path: "/movements/exits",
+    prepare: async (page) => {
+      await openDocument(page, "SAL-000005");
+      await page.getByRole("combobox", { name: "Lote" }).first().waitFor();
+    },
+    target: (page) => [title(page, "SAL-000005"), page.locator("table")],
+  },
+  {
     id: "expiring-soon",
     chapter: "04-inventory/26-lots-and-expiry.md",
     as: "owner",
