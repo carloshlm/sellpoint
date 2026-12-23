@@ -47,6 +47,14 @@ const registrationResponse = z
 export const passkeyLoginSchema = z.object({ challengeToken, response: authenticationResponse });
 export type PasskeyLoginDto = z.infer<typeof passkeyLoginSchema>;
 
+// F10-PASSKEY-03: quien tiene que registrar una passkey para poder entrar.
+export const passkeySetupSchema = z.object({
+  challengeToken,
+  name,
+  response: registrationResponse,
+});
+export type PasskeySetupDto = z.infer<typeof passkeySetupSchema>;
+
 export const recoveryCodeLoginSchema = z.object({
   challengeToken,
   code: z.string().trim().min(1).max(64),

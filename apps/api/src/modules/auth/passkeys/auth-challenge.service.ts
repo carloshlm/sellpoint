@@ -4,7 +4,7 @@ import { CLOCK, type ClockPort } from "../../../infrastructure/clock/clock.port"
 import { PrismaService } from "../../../infrastructure/prisma/prisma.service";
 import { OneTimeTokenService } from "../services/one-time-token.service";
 
-export type ChallengePurpose = "login" | "register";
+export type ChallengePurpose = "login" | "register" | "setup";
 
 /** Lo que tarda alguien en buscar su celular, no más. */
 export const CHALLENGE_TTL_MS = 5 * 60 * 1000;
@@ -12,8 +12,9 @@ export const CHALLENGE_MAX_ATTEMPTS = 5;
 
 /**
  * F10-PASSKEY — el reto entre dos peticiones: entre la contraseña y la passkey
- * (`login`), o entre pedir y guardar una passkey nueva (`register`). Un reto de
- * un tipo no sirve para el otro.
+ * (`login`), entre pedir y guardar una passkey nueva en «Mi perfil»
+ * (`register`), o entre la contraseña y la passkey que alguien tiene que
+ * registrar para entrar (`setup`). Un reto de un tipo no sirve para otro.
  *
  * Vive en Postgres y no en Redis para que un Redis caído no deje sin entrar a
  * quien tiene passkey. Al navegador le llega un token aleatorio; en la base
@@ -86,6 +87,6 @@ export class AuthChallengeService {
   }
 }
 
-function challengeExpired(): BadRequestException {
+export function challengeExpired(): BadRequestException {
   return new BadRequestException({ message: "auth.challenge_expired" });
 }

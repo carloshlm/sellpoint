@@ -10,7 +10,7 @@ import {
   UnauthorizedException,
 } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
-import type { AuthenticationResponseJSON } from "@simplewebauthn/server";
+import type { AuthenticationResponseJSON, RegistrationResponseJSON } from "@simplewebauthn/server";
 import type { Redis } from "ioredis";
 import type { Env } from "../../config/env.schema";
 import { type AuthChallenge, Prisma, type User } from "../../generated/prisma/client";
@@ -34,6 +34,7 @@ import {
 } from "./auth-throttle.keys";
 import { passwordSchema } from "./dto/register-tenant.dto";
 import {
+  type PasskeySetupRequired,
   type SecondStepRequired,
   SecondStepService,
   type VerifiedSecondStep,
@@ -264,10 +265,14 @@ export class AuthService implements OnModuleInit {
    *
    * F10-PASSKEY: con una passkey registrada, acertar la contraseña no abre la
    * sesión: devuelve el reto que se completa en `loginWithPasskey` o
-   * `loginWithRecoveryCode`. Que la cuenta tiene passkey solo lo sabe quien ya
-   * acertó la contraseña.
+   * `loginWithRecoveryCode`. Si no tiene y su administrador se la exige, el reto
+   * es para registrarla (`loginWithNewPasskey`). Que la cuenta tiene passkey
+   * solo lo sabe quien ya acertó la contraseña.
    */
-  async login(input: LoginInput, meta: RequestMeta): Promise<LoginResult | SecondStepRequired> {
+  async login(
+    input: LoginInput,
+    meta: RequestMeta,
+  ): Promise<LoginResult | SecondStepRequired | PasskeySetupRequired> {
     const tenantId = await this.authRepository.resolveTenantByEmail(input.email);
 
     if (!tenantId) {
@@ -323,22 +328,23 @@ export class AuthService implements OnModuleInit {
 
   /**
    * Lo que sigue a acertar la contraseña: la sesión o, si la persona tiene
-   * passkeys, el segundo paso. Se cuentan dos veces a propósito: la primera
-   * passkey puede quedar registrada justo después de la primera cuenta, y una
-   * sesión abierta entonces seguiría viva sin haberla pedido.
+   * passkeys o se las exigen, el segundo paso. Se revisa dos veces a propósito:
+   * la primera passkey puede quedar registrada, o empezar a exigirse, justo
+   * después de la primera revisión, y una sesión abierta entonces seguiría viva
+   * sin haberla pedido.
    */
   private async continueAfterPassword(
     user: User,
     meta: RequestMeta,
-  ): Promise<LoginResult | SecondStepRequired> {
+  ): Promise<LoginResult | SecondStepRequired | PasskeySetupRequired> {
     const { tenantId } = user;
-    const pending = await this.secondStep.start(tenantId, user.id);
+    const pending = await this.secondStep.start(user);
 
     if (!pending) {
       const session = await this.prisma.withTenantContext(tenantId, async (tx) => {
         await this.authRepository.holdUserForSession(tx, user.id);
-        const passkeys = await this.authRepository.countPasskeys(tx, user.id);
-        return passkeys === 0 ? this.openSession(tx, user, meta) : null;
+        const needsMore = await this.authRepository.needsSecondStep(tx, user.id);
+        return needsMore ? null : this.openSession(tx, user, meta);
       });
       return session ?? this.continueAfterPassword(user, meta);
     }
@@ -349,7 +355,10 @@ export class AuthService implements OnModuleInit {
       this.auditService.record(tx, {
         tenantId,
         userId: user.id,
-        action: "auth.login.second_step_required",
+        action:
+          "passkeySetupRequired" in pending
+            ? "auth.login.passkey_setup_required"
+            : "auth.login.second_step_required",
         resourceType: "user",
         resourceId: user.id,
         ip: meta.ip,
@@ -367,8 +376,28 @@ export class AuthService implements OnModuleInit {
   ): Promise<LoginResult> {
     return this.finishSecondStep(
       challengeToken,
+      "login",
       (challenge) => this.secondStep.verifyPasskey(challenge, response),
       meta,
+    );
+  }
+
+  /**
+   * F10-PASSKEY-03: el segundo paso de quien no tiene passkey y su administrador
+   * se la exige: la registra y entra. Los códigos de respaldo van en la
+   * respuesta, porque es la única vez que se pueden ver.
+   */
+  async loginWithNewPasskey(
+    challengeToken: string,
+    input: { name: string; response: RegistrationResponseJSON },
+    meta: RequestMeta,
+  ): Promise<LoginResult> {
+    return this.finishSecondStep(
+      challengeToken,
+      "setup",
+      (challenge) => this.secondStep.verifyNewPasskey(challenge, input, meta),
+      meta,
+      (user) => this.secondStep.announceNewPasskey(user, input.name),
     );
   }
 
@@ -380,17 +409,21 @@ export class AuthService implements OnModuleInit {
   ): Promise<LoginResult> {
     return this.finishSecondStep(
       challengeToken,
+      "login",
       (challenge) => this.secondStep.verifyRecoveryCode(challenge, code),
       meta,
+      (user) => this.notifyRecoveryCodeUsed(user),
     );
   }
 
   private async finishSecondStep(
     challengeToken: string,
+    purpose: "login" | "setup",
     verify: (challenge: AuthChallenge) => Promise<VerifiedSecondStep>,
     meta: RequestMeta,
+    announce?: (user: User) => void,
   ): Promise<LoginResult> {
-    const challenge = await this.secondStep.claimAttempt(challengeToken);
+    const challenge = await this.secondStep.claimAttempt(challengeToken, purpose);
     const { tenantId, userId } = challenge;
 
     let verified: VerifiedSecondStep;
@@ -425,17 +458,21 @@ export class AuthService implements OnModuleInit {
 
     // El reto se canjea en la MISMA transacción que abre la sesión: usado dos
     // veces a la vez, abre una sola.
+    const openedAt = this.clock.now();
     const result = await this.prisma.withTenantContext(tenantId, async (tx) => {
-      await this.authRepository.holdUserForSession(tx, userId);
-      await verified.settle(tx);
-      return this.openSession(tx, user, meta, verified.kind);
+      const recoveryCodes = await verified.settle(tx);
+      const session = await this.openSession(tx, user, meta, verified.kind);
+      return { ...session, ...(recoveryCodes && { recoveryCodes }) };
     });
+    // La primera passkey cerró lo que se hubiera abierto solo con la contraseña.
+    // El corte es de ANTES de firmar: uno posterior mataría la sesión que nace.
+    if (verified.kind === "new_passkey") {
+      await this.bumpPermEpoch(userId, openedAt);
+    }
     // Como en el primer paso, acertar no gasta. Solo la IP: el segundo paso no
     // lleva correo, así que en el contador del correo no hay nada que devolver.
     await this.refundThrottle(authIpThrottleKey(meta.ip));
-    if (verified.kind === "recovery_code") {
-      this.notifyRecoveryCodeUsed(user);
-    }
+    announce?.(user);
     return result;
   }
 
@@ -468,8 +505,9 @@ export class AuthService implements OnModuleInit {
   /**
    * Abre la sesión: la familia de refresh, el access token y lo que la
    * aplicación necesita para arrancar. El único lugar que lo hace, con o sin
-   * segundo paso. Quien llama ya tomó a la persona (`holdUserForSession`) y ya
-   * comprobó, en esta transacción, que la sesión se puede abrir.
+   * segundo paso. Quien llama ya tomó a la persona (`holdUserForSession` o
+   * `lockPasskeys`) y ya comprobó, en esta transacción, que la sesión se puede
+   * abrir.
    */
   private async openSession(
     tx: Prisma.TransactionClient,
@@ -1159,6 +1197,8 @@ export interface LoginResult {
   expiresIn: number;
   refreshToken: string;
   refreshExpiresAt: Date;
+  /** Solo al registrar, para poder entrar, la primera passkey (F10-PASSKEY-03). */
+  recoveryCodes?: string[];
   user: {
     id: string;
     email: string;

@@ -13,5 +13,7 @@
   "cannot_reset_own_passkeys": "Remove your own passkeys from \"My profile\"",
   "cannot_reset_platform_passkeys": "This account's passkeys can't be removed from here",
   "cannot_reset_higher_passkeys": "You can't remove the passkeys of someone who has more permissions than you",
-  "no_passkeys": "This person has no passkeys"
+  "no_passkeys": "This person has no passkeys",
+  "cannot_change_higher_passkey_rule": "You can't change how someone with more permissions than you signs in",
+  "register_own_passkey_first": "First add your own passkey in “My profile”"
 }

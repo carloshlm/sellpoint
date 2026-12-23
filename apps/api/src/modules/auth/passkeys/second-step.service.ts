@@ -1,12 +1,17 @@
 import { Inject, Injectable, UnauthorizedException } from "@nestjs/common";
 import type {
   AuthenticationResponseJSON,
+  PublicKeyCredentialCreationOptionsJSON,
   PublicKeyCredentialRequestOptionsJSON,
+  RegistrationResponseJSON,
 } from "@simplewebauthn/server";
-import type { AuthChallenge, Prisma } from "../../../generated/prisma/client";
+import type { AuthChallenge, Prisma, User } from "../../../generated/prisma/client";
 import { CLOCK, type ClockPort } from "../../../infrastructure/clock/clock.port";
 import { PrismaService } from "../../../infrastructure/prisma/prisma.service";
-import { AuthChallengeService } from "./auth-challenge.service";
+import type { RequestMeta } from "../auth.service";
+import { AuthRepository } from "../repositories/auth.repository";
+import { AuthChallengeService, challengeExpired } from "./auth-challenge.service";
+import { PasskeysService } from "./passkeys.service";
 import { hashRecoveryCode } from "./recovery-codes";
 import { WebauthnService } from "./webauthn.service";
 
@@ -17,11 +22,25 @@ export interface SecondStepRequired {
   options: PublicKeyCredentialRequestOptionsJSON;
 }
 
+/**
+ * F10-PASSKEY-03: la contraseña está bien, pero su administrador le exige una
+ * passkey y todavía no tiene: la registra ahora, antes de abrir la sesión.
+ */
+export interface PasskeySetupRequired {
+  passkeySetupRequired: true;
+  challengeToken: string;
+  options: PublicKeyCredentialCreationOptionsJSON;
+}
+
 /** Un segundo paso ya comprobado, por canjear en la transacción que abre la sesión. */
 export interface VerifiedSecondStep {
-  kind: "passkey" | "recovery_code";
-  /** Canjea el reto y gasta la passkey o el código. Lanza si otro llegó antes. */
-  settle(tx: Prisma.TransactionClient): Promise<void>;
+  kind: "passkey" | "recovery_code" | "new_passkey";
+  /**
+   * Toma a la persona, canjea el reto y gasta la passkey o el código (o guarda
+   * la passkey nueva). Lanza si otro llegó antes. Devuelve los códigos de
+   * respaldo si acaban de nacer: es la única vez que se pueden ver.
+   */
+  settle(tx: Prisma.TransactionClient): Promise<string[] | undefined>;
 }
 
 /**
@@ -35,16 +54,26 @@ export class SecondStepService {
     private readonly prisma: PrismaService,
     private readonly webauthn: WebauthnService,
     private readonly challenges: AuthChallengeService,
+    private readonly authRepository: AuthRepository,
+    private readonly passkeys: PasskeysService,
     @Inject(CLOCK) private readonly clock: ClockPort,
   ) {}
 
-  /** `null` si la persona no tiene passkeys: su contraseña basta, como siempre. */
-  async start(tenantId: string, userId: string): Promise<SecondStepRequired | null> {
-    const passkeys = await this.prisma.withTenantContext(tenantId, (tx) =>
-      tx.userPasskey.findMany({ where: { userId }, orderBy: { createdAt: "asc" } }),
+  /**
+   * `null` si a la persona le basta su contraseña, como siempre: no tiene
+   * passkeys y nadie se la exige. Se lee de la base y no de `person`: pudo
+   * cambiar mientras se comprobaba la contraseña.
+   */
+  async start(person: User): Promise<SecondStepRequired | PasskeySetupRequired | null> {
+    const { tenantId, id: userId } = person;
+    const { passkeys, passkeyRequired } = await this.prisma.withTenantContext(tenantId, (tx) =>
+      tx.user.findUniqueOrThrow({
+        where: { id: userId },
+        select: { passkeyRequired: true, passkeys: { orderBy: { createdAt: "asc" } } },
+      }),
     );
     if (passkeys.length === 0) {
-      return null;
+      return passkeyRequired ? this.startSetup(person) : null;
     }
     const options = await this.webauthn.authenticationOptions(passkeys);
     const challengeToken = await this.challenges.issue({
@@ -56,8 +85,23 @@ export class SecondStepService {
     return { passkeyRequired: true, challengeToken, options };
   }
 
-  claimAttempt(challengeToken: string): Promise<AuthChallenge> {
-    return this.challenges.claimAttempt(challengeToken, "login");
+  announceNewPasskey(person: User, name: string): void {
+    this.passkeys.announceAdded(person, name);
+  }
+
+  private async startSetup(person: User): Promise<PasskeySetupRequired> {
+    const options = await this.passkeys.setupOptions(person);
+    const challengeToken = await this.challenges.issue({
+      tenantId: person.tenantId,
+      userId: person.id,
+      purpose: "setup",
+      challenge: options.challenge,
+    });
+    return { passkeySetupRequired: true, challengeToken, options };
+  }
+
+  claimAttempt(challengeToken: string, purpose: "login" | "setup"): Promise<AuthChallenge> {
+    return this.challenges.claimAttempt(challengeToken, purpose);
   }
 
   /** Al cambiar la contraseña: lo que se empezó con la anterior ya no se termina. */
@@ -86,6 +130,7 @@ export class SecondStepService {
     return {
       kind: "passkey",
       settle: async (tx) => {
+        await this.authRepository.holdUserForSession(tx, userId);
         await this.challenges.consume(tx, challenge.id);
         const { count } = await tx.userPasskey.updateMany({
           where: { id: passkey.id, userId },
@@ -95,6 +140,7 @@ export class SecondStepService {
         if (count !== 1) {
           throw new UnauthorizedException({ message: "auth.passkey_invalid" });
         }
+        return undefined;
       },
     };
   }
@@ -111,6 +157,7 @@ export class SecondStepService {
     return {
       kind: "recovery_code",
       settle: async (tx) => {
+        await this.authRepository.holdUserForSession(tx, userId);
         await this.challenges.consume(tx, challenge.id);
         const { count } = await tx.userRecoveryCode.updateMany({
           where,
@@ -119,6 +166,43 @@ export class SecondStepService {
         if (count !== 1) {
           throw new UnauthorizedException({ message: "auth.recovery_code_invalid" });
         }
+        return undefined;
+      },
+    };
+  }
+
+  /**
+   * La passkey que alguien registra para poder entrar. Solo vale como PRIMERA:
+   * si entre los dos pasos registró otra, desde ahora se entra firmando con
+   * ella, y saber la contraseña ya no alcanza para agregar una más.
+   */
+  async verifyNewPasskey(
+    challenge: AuthChallenge,
+    input: { name: string; response: RegistrationResponseJSON },
+    meta: RequestMeta,
+  ): Promise<VerifiedSecondStep> {
+    const { tenantId, userId } = challenge;
+    const verified = await this.webauthn.verifyRegistration(input.response, challenge.challenge);
+    if (!verified) {
+      throw new UnauthorizedException({ message: "auth.passkey_not_registered" });
+    }
+    return {
+      kind: "new_passkey",
+      settle: async (tx) => {
+        const { count } = await this.authRepository.lockPasskeys(tx, userId);
+        await this.challenges.consume(tx, challenge.id);
+        if (count > 0) {
+          throw challengeExpired();
+        }
+        const { recoveryCodes } = await this.passkeys.addFirst(
+          tx,
+          { tenantId, userId },
+          verified,
+          input.name,
+          null,
+          meta,
+        );
+        return recoveryCodes;
       },
     };
   }

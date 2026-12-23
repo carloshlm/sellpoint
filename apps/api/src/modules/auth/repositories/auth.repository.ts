@@ -261,8 +261,32 @@ export class AuthRepository {
     await tx.$queryRaw`SELECT id FROM users WHERE id = ${userId}::uuid FOR KEY SHARE`;
   }
 
-  countPasskeys(tx: Prisma.TransactionClient, userId: string): Promise<number> {
-    return tx.userPasskey.count({ where: { userId } });
+  /**
+   * Si a esta persona no le basta su contraseña: porque tiene una passkey o
+   * porque se la exigen. Leído con `holdUserForSession` ya puesto.
+   */
+  async needsSecondStep(tx: Prisma.TransactionClient, userId: string): Promise<boolean> {
+    const person = await tx.user.findUniqueOrThrow({
+      where: { id: userId },
+      select: { passkeyRequired: true, _count: { select: { passkeys: true } } },
+    });
+    return person.passkeyRequired || person._count.passkeys > 0;
+  }
+
+  /**
+   * Toma a la persona para cambiar con qué entra: con la fila tomada, dos
+   * pestañas no registran «la primera» a la vez, ni quitan las dos últimas
+   * creyendo que queda otra, ni se abre una sesión a medio cambio
+   * (`holdUserForSession` espera). Va antes que cualquier otro candado.
+   */
+  async lockPasskeys(
+    tx: Prisma.TransactionClient,
+    userId: string,
+  ): Promise<{ count: number; required: boolean }> {
+    const [person] = await tx.$queryRaw<{ required: boolean }[]>`
+      SELECT passkey_required AS required FROM users WHERE id = ${userId}::uuid FOR UPDATE`;
+    const count = await tx.userPasskey.count({ where: { userId } });
+    return { count, required: person?.required ?? false };
   }
 
   /** Cuándo pasó esta sesión el segundo paso, leído con `holdUserForSession` ya puesto. */

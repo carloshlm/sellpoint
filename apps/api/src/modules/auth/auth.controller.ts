@@ -39,7 +39,9 @@ import { type VerifyEmailDto, verifyEmailSchema } from "./dto/verify-email.dto";
 import { AuthEmailThrottlerGuard } from "./guards/auth-email-throttler.guard";
 import {
   type PasskeyLoginDto,
+  type PasskeySetupDto,
   passkeyLoginSchema,
+  passkeySetupSchema,
   type RecoveryCodeLoginDto,
   recoveryCodeLoginSchema,
 } from "./passkeys/passkey.schemas";
@@ -122,7 +124,7 @@ export class AuthController {
 
     // F10-PASSKEY: falta el segundo paso. Sin cookie y sin token: todavía no
     // hay sesión.
-    if ("passkeyRequired" in result) {
+    if ("passkeyRequired" in result || "passkeySetupRequired" in result) {
       return result;
     }
     return this.startSession(response, result);
@@ -141,6 +143,27 @@ export class AuthController {
       userAgent: request.headers["user-agent"],
     });
     return this.startSession(response, result);
+  }
+
+  // F10-PASSKEY-03: su administrador se la exige y no tenía. Entra y se lleva
+  // los códigos de respaldo, que no se vuelven a mostrar.
+  @Public()
+  @Post("login/new-passkey")
+  @HttpCode(HttpStatus.OK)
+  async loginWithNewPasskey(
+    @Body(new ZodValidationPipe(passkeySetupSchema, "auth.passkey_not_registered"))
+    dto: PasskeySetupDto,
+    @Req() request: Request,
+    @Res({ passthrough: true }) response: Response,
+  ) {
+    const result = await this.authService.loginWithNewPasskey(dto.challengeToken, dto, {
+      ip: request.ip,
+      userAgent: request.headers["user-agent"],
+    });
+    return {
+      ...this.startSession(response, result),
+      recoveryCodes: result.recoveryCodes,
+    };
   }
 
   @Public()

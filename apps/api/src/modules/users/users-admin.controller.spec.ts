@@ -22,6 +22,7 @@ const DETAIL: UserDetail = {
   defaultWarehouseId: null,
   roles: [],
   passkeyCount: 0,
+  passkeyRequired: false,
 };
 
 function buildController(overrides?: Partial<Record<keyof UsersAdminService, jest.Mock>>) {

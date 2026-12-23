@@ -1,6 +1,7 @@
 import {
   BadRequestException,
   ConflictException,
+  ForbiddenException,
   Inject,
   Injectable,
   NotFoundException,
@@ -11,6 +12,7 @@ import { PrismaService } from "../../infrastructure/prisma/prisma.service";
 import { PermEpochService } from "../../infrastructure/redis/perm-epoch.service";
 import { AuditService } from "../audit/audit.service";
 import type { RequestMeta } from "../auth/auth.service";
+import { AuthRepository } from "../auth/repositories/auth.repository";
 import type { AuthUser } from "../auth/types/auth-user";
 import { PlanLimitService } from "../billing/plan-limit.service";
 import { assertNoRoleAssignmentEscalation } from "../roles/role-assignment-guard";
@@ -55,6 +57,8 @@ export interface UserDetail {
   roles: UserRoleRef[];
   /** F10-PASSKEY: `0` = entra solo con su contraseña. */
   passkeyCount: number;
+  /** F10-PASSKEY-03: si no tiene passkey, la registra la próxima vez que entre. */
+  passkeyRequired: boolean;
 }
 
 /**
@@ -94,6 +98,7 @@ export class UsersAdminService {
     @Inject(CLOCK) private readonly clock: ClockPort,
     private readonly userInvitationService: UserInvitationService,
     private readonly planLimits: PlanLimitService,
+    private readonly authRepository: AuthRepository,
   ) {}
 
   async create(
@@ -120,6 +125,7 @@ export class UsersAdminService {
         secondLastName: string | null;
         status: string;
         locale: string;
+        passkeyRequired: boolean;
       };
 
       // El usuario nace sin alcance (lista vacía = todos), así que acá no hay
@@ -138,6 +144,7 @@ export class UsersAdminService {
             secondLastName: input.secondLastName,
             locale: input.locale ?? "es",
             defaultWarehouseId: input.defaultWarehouseId ?? null,
+            passkeyRequired: input.passkeyRequired ?? false,
             status: "invited",
           },
         });
@@ -158,7 +165,11 @@ export class UsersAdminService {
         action: "user.created",
         resourceType: "user",
         resourceId: user.id,
-        after: { email: input.email, roleIds: input.roleIds },
+        after: {
+          email: input.email,
+          roleIds: input.roleIds,
+          ...(input.passkeyRequired && { passkeyRequired: true }),
+        },
         ip: meta.ip,
         userAgent: meta.userAgent,
       });
@@ -278,14 +289,17 @@ export class UsersAdminService {
     input: UpdateUserDto,
     meta: RequestMeta,
   ): Promise<UserDetail> {
-    const now = this.clock.now();
-
-    const { detail, rolesChanged } = await this.prisma.withTenantContext(
+    const { detail, mustRenewSession } = await this.prisma.withTenantContext(
       actor.tenantId,
       async (tx) => {
         const before = await tx.user.findFirst({
           where: { id: userId, tenantId: actor.tenantId },
-          select: { id: true, status: true, roles: { select: { roleId: true } } },
+          select: {
+            id: true,
+            status: true,
+            passkeyRequired: true,
+            roles: { select: { roleId: true } },
+          },
         });
 
         if (!before) {
@@ -298,7 +312,21 @@ export class UsersAdminService {
           secondLastName?: string | null;
           locale?: "es" | "en";
           defaultWarehouseId?: string | null;
+          passkeyRequired?: boolean;
         } = {};
+
+        // Primero: toma a la persona, y ese candado va antes que cualquier otro.
+        // También antes de cambiar roles, para que nadie se los baje a alguien
+        // y le quite la exigencia en la misma petición.
+        let sessionsClosed = false;
+        if (
+          input.passkeyRequired !== undefined &&
+          input.passkeyRequired !== before.passkeyRequired
+        ) {
+          sessionsClosed = await this.changePasskeyRule(tx, actor, userId, input.passkeyRequired);
+          data.passkeyRequired = input.passkeyRequired;
+        }
+
         if (input.firstName !== undefined) data.firstName = input.firstName;
         if (input.lastName !== undefined) data.lastName = input.lastName;
         if (input.secondLastName !== undefined) data.secondLastName = input.secondLastName;
@@ -377,19 +405,50 @@ export class UsersAdminService {
             updated.roles.map((ur) => ur.role),
             updated._count.passkeys,
           ),
-          rolesChanged,
+          mustRenewSession: rolesChanged || sessionsClosed,
         };
       },
     );
 
     // Post-commit (mismo criterio que RolesService.update): cambiar los
     // roles de un user cambia sus permisos efectivos — se propaga sin
-    // esperar los 15 min del access token.
-    if (rolesChanged) {
-      await this.permEpochService.bumpUserEpoch(userId, now);
+    // esperar los 15 min del access token. Exigirle una passkey a quien no
+    // tiene cerró sus sesiones: también corta en el acto.
+    if (mustRenewSession) {
+      await this.permEpochService.bumpUserEpoch(userId, this.clock.now());
     }
 
     return detail;
+  }
+
+  /**
+   * F10-PASSKEY-03. Quien no tiene passkey deja de tener sesiones: las abrió
+   * solo con su contraseña, y al volver a entrar la registra. Devuelve si las
+   * cerró.
+   *
+   * Nadie cambia la regla de quien puede más que él, igual que con el rescate
+   * (`PasskeysService.resetOf`): un encargado que administra usuarios no le
+   * baja la protección a la dueña.
+   */
+  private async changePasskeyRule(
+    tx: Prisma.TransactionClient,
+    actor: AuthUser,
+    userId: string,
+    required: boolean,
+  ): Promise<boolean> {
+    const { count } = await this.authRepository.lockPasskeys(tx, userId);
+    const theirs = await this.authRepository.resolvePermissionCodes(tx, userId);
+    if (theirs.some((code) => !actor.permissions.includes(code))) {
+      throw new ForbiddenException({ message: "users.cannot_change_higher_passkey_rule" });
+    }
+    if (!required || count > 0) {
+      return false;
+    }
+    if (actor.userId === userId) {
+      throw new ConflictException({ message: "users.register_own_passkey_first" });
+    }
+    await this.authRepository.revokeAllRefreshTokensForUser(tx, userId, this.clock.now());
+    return true;
   }
 
   async suspend(actor: AuthUser, userId: string, meta: RequestMeta): Promise<UserDetail> {
@@ -560,6 +619,7 @@ export class UsersAdminService {
       status: string;
       locale: string;
       defaultWarehouseId?: string | null;
+      passkeyRequired: boolean;
     },
     roles: UserRoleRef[],
     passkeyCount: number,
@@ -578,6 +638,7 @@ export class UsersAdminService {
       // nunca debe filtrarse al DTO de respuesta.
       roles: roles.map((role) => ({ id: role.id, name: role.name, systemKey: role.systemKey })),
       passkeyCount,
+      passkeyRequired: user.passkeyRequired,
     };
   }
 }

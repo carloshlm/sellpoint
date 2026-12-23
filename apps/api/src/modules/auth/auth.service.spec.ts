@@ -97,7 +97,7 @@ function buildService(overrides?: {
       ),
     createRefreshToken: jest.fn().mockResolvedValue({ id: "rt-new" }),
     holdUserForSession: jest.fn().mockResolvedValue(undefined),
-    countPasskeys: jest.fn().mockResolvedValue(0),
+    needsSecondStep: jest.fn().mockResolvedValue(false),
     findSessionMfaAt: jest.fn().mockResolvedValue(null),
     findPasswordResetTokenByHash: jest
       .fn()
@@ -724,7 +724,7 @@ describe("AuthService.login y mustAcceptTerms (F11-SITE-LEGAL-03)", () => {
       { email: "owner@acme.test", password: "twelve-characters" },
       {},
     );
-    if ("passkeyRequired" in result) throw new Error("Esta cuenta no tiene passkey");
+    if (!("user" in result)) throw new Error("Esta cuenta no tiene segundo paso");
     return result;
   }
 

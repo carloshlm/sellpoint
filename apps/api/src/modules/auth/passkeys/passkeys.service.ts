@@ -32,7 +32,7 @@ import type { AuthUser } from "../types/auth-user";
 import { AuthChallengeService } from "./auth-challenge.service";
 import type { AddPasskeyDto } from "./passkey.schemas";
 import { generateRecoveryCode, hashRecoveryCode, RECOVERY_CODE_COUNT } from "./recovery-codes";
-import { WebauthnService } from "./webauthn.service";
+import { type NewPasskey, WebauthnService } from "./webauthn.service";
 
 /** Lo que se ve de una passkey. Nunca su identificador ni su llave. */
 export interface PasskeyView {
@@ -47,7 +47,12 @@ export interface PasskeyView {
 export interface PasskeyList {
   passkeys: PasskeyView[];
   recoveryCodesLeft: number;
+  /** Su administrador se la exige: no puede quedarse sin ninguna. */
+  required: boolean;
 }
+
+/** De quién es la passkey: la sesión abierta o, al entrar, la persona del reto. */
+export type PasskeyOwner = Pick<AuthUser, "tenantId" | "userId">;
 
 /** El token que reemplaza al de la sesión actual: el anterior quedó obsoleto. */
 export interface RenewedToken {
@@ -113,14 +118,7 @@ export class PasskeysService {
     assertCanManage(user, existing.length);
     assertHasRoom(existing.length);
 
-    const options = await this.webauthn.registrationOptions(
-      {
-        id: person.id,
-        email: person.email,
-        displayName: `${person.firstName} ${person.lastName}`,
-      },
-      existing,
-    );
+    const options = await this.webauthn.registrationOptions(toWebauthnUser(person), existing);
     const challengeToken = await this.challenges.issue({
       tenantId: user.tenantId,
       userId: user.userId,
@@ -156,39 +154,23 @@ export class PasskeysService {
     const { person, passkey, recoveryCodes } = await this.prisma.withTenantContext(
       user.tenantId,
       async (tx) => {
+        const { count } = await this.authRepository.lockPasskeys(tx, user.userId);
         await this.challenges.consume(tx, challenge.id);
-        const count = await lockAndCountPasskeys(tx, user.userId);
         // Otra vez, ya con el candado: entre pedir el reto y guardar pudo
         // registrarse la primera desde otra pestaña.
         assertCanManage(user, count);
         assertHasRoom(count);
 
-        const created = await this.createPasskey(tx, {
-          ...verified,
-          tenantId: user.tenantId,
-          userId: user.userId,
-          name: input.name,
-        });
-        const isFirst = count === 0;
-        const codes = isFirst ? await this.replaceRecoveryCodes(tx, user) : undefined;
-        if (isFirst) {
-          await this.authRepository.revokeOtherRefreshTokenFamiliesForUser(
-            tx,
-            user.userId,
-            familyId,
-            now,
-          );
+        if (count === 0) {
+          const first = await this.addFirst(tx, user, verified, input.name, familyId, meta);
           await this.authRepository.setMfaForUserSessions(tx, user.userId, now);
+          return { person: await readPerson(tx, user.userId), ...first };
         }
-        await this.audit(tx, user, "auth.passkey.added", meta, {
-          passkeyId: created.id,
-          name: created.name,
-          first: isFirst,
-        });
+        const passkey = await this.addPasskey(tx, user, verified, input.name, false, meta);
         return {
-          person: await tx.user.findUniqueOrThrow({ where: { id: user.userId } }),
-          passkey: created,
-          recoveryCodes: codes,
+          person: await readPerson(tx, user.userId),
+          passkey,
+          recoveryCodes: undefined,
         };
       },
     );
@@ -198,12 +180,49 @@ export class PasskeysService {
     if (recoveryCodes) {
       await this.permEpochService.bumpUserEpoch(user.userId, this.clock.now());
     }
-    this.notify(person, "passkey-added", { passkeyName: passkey.name });
+    this.announceAdded(person, passkey.name);
     return {
       passkey: toView(passkey),
       ...(recoveryCodes && { recoveryCodes }),
       ...(await this.renewToken(user, true)),
     };
+  }
+
+  /**
+   * F10-PASSKEY-03: el alta de quien tiene que registrar una para entrar. No
+   * hay sesión todavía: la persona es la del reto y ya acertó su contraseña.
+   */
+  async setupOptions(person: User): Promise<PublicKeyCredentialCreationOptionsJSON> {
+    return this.webauthn.registrationOptions(toWebauthnUser(person), []);
+  }
+
+  /**
+   * La primera passkey de alguien y sus códigos de respaldo, con la persona ya
+   * tomada (`lockPasskeys`). Cierra sus sesiones, que se abrieron solo con la
+   * contraseña, salvo la de `keepFamilyId`.
+   */
+  async addFirst(
+    tx: Prisma.TransactionClient,
+    owner: PasskeyOwner,
+    verified: NewPasskey,
+    name: string,
+    keepFamilyId: string | null,
+    meta: RequestMeta,
+  ): Promise<{ passkey: UserPasskey; recoveryCodes: string[] }> {
+    const passkey = await this.addPasskey(tx, owner, verified, name, true, meta);
+    const recoveryCodes = await this.replaceRecoveryCodes(tx, owner);
+    await this.authRepository.revokeOtherRefreshTokenFamiliesForUser(
+      tx,
+      owner.userId,
+      keepFamilyId,
+      this.clock.now(),
+    );
+    return { passkey, recoveryCodes };
+  }
+
+  /** El aviso por correo de que la cuenta tiene una passkey nueva. */
+  announceAdded(person: User, passkeyName: string): void {
+    this.notify(person, "passkey-added", { passkeyName });
   }
 
   async rename(user: AuthUser, passkeyId: string, name: string): Promise<PasskeyView> {
@@ -238,13 +257,16 @@ export class PasskeysService {
     const { removed, remaining } = await this.prisma.withTenantContext(
       user.tenantId,
       async (tx) => {
-        const count = await lockAndCountPasskeys(tx, user.userId);
+        const { count, required } = await this.authRepository.lockPasskeys(tx, user.userId);
         assertCanManage(user, count);
         const passkey = await tx.userPasskey.findFirst({
           where: { id: passkeyId, userId: user.userId },
         });
         if (!passkey) {
           throw new NotFoundException({ message: "auth.passkey_not_found" });
+        }
+        if (required && count === 1) {
+          throw new ConflictException({ message: "auth.passkey_required_by_admin" });
         }
         await tx.userPasskey.delete({ where: { id: passkey.id } });
         await this.authRepository.revokeOtherRefreshTokenFamiliesForUser(
@@ -278,7 +300,7 @@ export class PasskeysService {
   ): Promise<{ recoveryCodes: string[] }> {
     await this.confirmPassword(user, currentPassword, meta);
     const recoveryCodes = await this.prisma.withTenantContext(user.tenantId, async (tx) => {
-      const count = await lockAndCountPasskeys(tx, user.userId);
+      const { count } = await this.authRepository.lockPasskeys(tx, user.userId);
       if (count === 0) {
         throw new ConflictException({ message: "auth.passkey_none" });
       }
@@ -333,7 +355,7 @@ export class PasskeysService {
           throw new ForbiddenException({ message: "users.cannot_reset_higher_passkeys" });
         }
       }
-      const removed = await lockAndCountPasskeys(tx, userId);
+      const { count: removed } = await this.authRepository.lockPasskeys(tx, userId);
       if (removed === 0) {
         throw new ConflictException({ message: "users.no_passkeys" });
       }
@@ -358,7 +380,7 @@ export class PasskeysService {
 
     await this.permEpochService.bumpUserEpoch(userId, this.clock.now());
     this.notify(person, "passkeys-reset", {});
-    return { passkeys: [], recoveryCodesLeft: 0 };
+    return { passkeys: [], recoveryCodesLeft: 0, required: person.passkeyRequired };
   }
 
   // ── Piezas ───────────────────────────────────────────────────────────────
@@ -394,6 +416,20 @@ export class PasskeysService {
     return person;
   }
 
+  private async addPasskey(
+    tx: Prisma.TransactionClient,
+    owner: PasskeyOwner,
+    verified: NewPasskey,
+    name: string,
+    first: boolean,
+    meta: RequestMeta,
+  ): Promise<UserPasskey> {
+    const { tenantId, userId } = owner;
+    const passkey = await this.createPasskey(tx, { ...verified, tenantId, userId, name });
+    await this.audit(tx, owner, "auth.passkey.added", meta, { passkeyId: passkey.id, name, first });
+    return passkey;
+  }
+
   private async createPasskey(
     tx: Prisma.TransactionClient,
     data: Prisma.UserPasskeyUncheckedCreateInput,
@@ -410,7 +446,7 @@ export class PasskeysService {
 
   private async replaceRecoveryCodes(
     tx: Prisma.TransactionClient,
-    { tenantId, userId }: AuthUser,
+    { tenantId, userId }: PasskeyOwner,
   ): Promise<string[]> {
     const codes = Array.from({ length: RECOVERY_CODE_COUNT }, generateRecoveryCode);
     await tx.userRecoveryCode.deleteMany({ where: { userId } });
@@ -447,7 +483,7 @@ export class PasskeysService {
 
   private audit(
     tx: Prisma.TransactionClient,
-    user: AuthUser,
+    user: PasskeyOwner,
     action: string,
     meta: RequestMeta,
     after?: Prisma.InputJsonObject,
@@ -500,13 +536,12 @@ function assertHasRoom(passkeyCount: number): void {
   }
 }
 
-/**
- * Con la fila de la persona tomada, dos pestañas no registran «la primera» a la
- * vez ni quitan las dos últimas creyendo que queda otra.
- */
-async function lockAndCountPasskeys(tx: Prisma.TransactionClient, userId: string): Promise<number> {
-  await tx.$queryRaw`SELECT id FROM users WHERE id = ${userId}::uuid FOR UPDATE`;
-  return tx.userPasskey.count({ where: { userId } });
+function toWebauthnUser({ id, email, firstName, lastName }: User) {
+  return { id, email, displayName: `${firstName} ${lastName}` };
+}
+
+function readPerson(tx: Prisma.TransactionClient, userId: string): Promise<User> {
+  return tx.user.findUniqueOrThrow({ where: { id: userId } });
 }
 
 async function findPerson(
@@ -527,7 +562,8 @@ async function readPasskeys(tx: Prisma.TransactionClient, userId: string): Promi
     orderBy: { createdAt: "asc" },
   });
   const recoveryCodesLeft = await tx.userRecoveryCode.count({ where: { userId, usedAt: null } });
-  return { passkeys: passkeys.map(toView), recoveryCodesLeft };
+  const { passkeyRequired } = await readPerson(tx, userId);
+  return { passkeys: passkeys.map(toView), recoveryCodesLeft, required: passkeyRequired };
 }
 
 function toView(passkey: UserPasskey): PasskeyView {

@@ -15,6 +15,8 @@ export const updateUserSchema = z
     roleIds: z.array(z.uuid()).min(1).optional(),
     /** F3-HOME-01. `null` explícito lo quita. */
     defaultWarehouseId: z.uuid().nullish(),
+    /** F10-PASSKEY-03: si no tiene passkey, la registra al entrar. */
+    passkeyRequired: z.boolean().optional(),
   })
   .refine((data) => Object.values(data).some((value) => value !== undefined), {
     message: "users.invalid_body",

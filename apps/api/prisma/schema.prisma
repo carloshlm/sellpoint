@@ -279,6 +279,8 @@ model User {
   // updateUserSchema (un PATCH jamás lo escribe) y NUNCA viaja en el JWT —
   // se consulta por PK solo en /admin/*, para que revocarlo sea inmediato.
   isPlatformAdmin    Boolean    @default(false) @map("is_platform_admin")
+  // F10-PASSKEY-03: su administrador le exige una passkey para entrar.
+  passkeyRequired    Boolean    @default(false) @map("passkey_required")
   /// F11-SITE-LEGAL-02/03: la versión de los términos que este usuario aceptó,
   /// y cuándo. NULL en las dos = nunca aceptó — el estado de todos mientras
   /// `CURRENT_TERMS_VERSION` siga dormido. El CHECK que las obliga a viajar
@@ -483,8 +485,9 @@ model UserRecoveryCode {
   @@map("user_recovery_codes")
 }
 
-// F10-PASSKEY: el reto entre la contraseña y la passkey (`login`), o entre
-// pedir y guardar una passkey nueva (`register`). Dura 5 minutos y se canjea
+// F10-PASSKEY: el reto entre la contraseña y la passkey (`login`, o `setup` si
+// la persona tiene que registrarla para entrar), o entre pedir y guardar una
+// passkey nueva en «Mi perfil» (`register`). Dura 5 minutos y se canjea
 // una vez. tenantId + SIN RLS: mismo razonamiento que RefreshToken (AD-3) — el
 // segundo paso del login llega sin sesión, y el negocio sale de esta fila.
 model AuthChallenge {

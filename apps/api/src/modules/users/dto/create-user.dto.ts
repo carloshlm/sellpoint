@@ -19,6 +19,8 @@ export const createUserSchema = z.object({
    * escritura parcial posible si algo falla.
    */
   defaultWarehouseId: z.uuid().nullish(),
+  /** F10-PASSKEY-03: si no tiene passkey, la registra al entrar. */
+  passkeyRequired: z.boolean().optional(),
 });
 
 export type CreateUserDto = z.infer<typeof createUserSchema>;

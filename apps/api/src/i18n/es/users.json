@@ -13,5 +13,7 @@
   "cannot_reset_own_passkeys": "Tus passkeys se quitan desde «Mi perfil»",
   "cannot_reset_platform_passkeys": "Las passkeys de esta cuenta no se pueden quitar desde aquí",
   "cannot_reset_higher_passkeys": "No puedes quitar las passkeys de alguien que tiene más permisos que tú",
-  "no_passkeys": "Esta persona no tiene passkeys"
+  "no_passkeys": "Esta persona no tiene passkeys",
+  "cannot_change_higher_passkey_rule": "No puedes cambiar cómo entra alguien que tiene más permisos que tú",
+  "register_own_passkey_first": "Primero registra tu passkey en «Mi perfil»"
 }

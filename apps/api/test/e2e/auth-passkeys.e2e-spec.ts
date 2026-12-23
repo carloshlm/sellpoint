@@ -31,6 +31,13 @@ interface Session {
   cookie: string;
 }
 
+/** Acertó la contraseña, pero su administrador le exige una passkey y no tiene. */
+interface PasskeySetup {
+  passkeySetupRequired: true;
+  challengeToken: string;
+  options: PublicKeyCredentialCreationOptionsJSON;
+}
+
 interface SecondStep {
   passkeyRequired: true;
   challengeToken: string;
@@ -228,6 +235,55 @@ describe("Passkeys: segundo paso del login y «Mi perfil» (e2e)", () => {
       await new Promise((resolve) => setTimeout(resolve, 20));
     }
     throw new Error("La otra petición nunca esperó al alta de la passkey");
+  }
+
+  /** Un rol a la medida que solo administra usuarios, además del de caja. */
+  const grantUserManagement = (person: Person) =>
+    prisma.withTenantContext(person.tenantId, async (tx) => {
+      const permission = await tx.permission.findUniqueOrThrow({ where: { code: "users:manage" } });
+      const role = await tx.role.create({
+        data: {
+          tenantId: person.tenantId,
+          name: "Altas",
+          permissions: { create: { permissionId: permission.id } },
+        },
+      });
+      await tx.userRole.create({ data: { userId: person.userId, roleId: role.id } });
+    });
+
+  const setRequired = (actor: Session, person: Person, passkeyRequired: boolean) =>
+    http().patch(`/users/${person.userId}`).set(bearer(actor)).send({ passkeyRequired });
+
+  async function startSetup(email: string): Promise<PasskeySetup> {
+    const response = await http()
+      .post("/auth/login")
+      .send({ email, password: PASSWORD })
+      .expect(200);
+    expect(refreshCookie(response.headers)).toBeUndefined();
+    expect(Object.keys(response.body as object).sort()).toEqual([
+      "challengeToken",
+      "options",
+      "passkeySetupRequired",
+    ]);
+    return response.body as PasskeySetup;
+  }
+
+  const finishSetup = (setup: PasskeySetup, passkey: SoftwarePasskey) =>
+    http()
+      .post("/auth/login/new-passkey")
+      .send({
+        challengeToken: setup.challengeToken,
+        name: "Caja 1",
+        response: passkey.register(setup.options),
+      });
+
+  /** Una dueña y su cajero, a quien ya le exige la passkey. */
+  async function requiredCashier() {
+    const ownerPerson = await registerOwner();
+    const owner = await loginWithPassword(ownerPerson.email);
+    const cashier = await inviteCashier(owner);
+    await setRequired(owner, cashier, true).expect(200);
+    return { ownerPerson, owner, cashier };
   }
 
   /** Las sesiones vivas de la persona que no pasaron el segundo paso. */
@@ -683,18 +739,7 @@ describe("Passkeys: segundo paso del login y «Mi perfil» (e2e)", () => {
     const ownerPerson = await registerOwner();
     const { session: owner } = await registerPasskey(await loginWithPassword(ownerPerson.email));
     const cashier = await inviteCashier(owner);
-    // El cajero recibe un rol a la medida que solo administra usuarios.
-    await prisma.withTenantContext(cashier.tenantId, async (tx) => {
-      const permission = await tx.permission.findUniqueOrThrow({ where: { code: "users:manage" } });
-      const role = await tx.role.create({
-        data: {
-          tenantId: cashier.tenantId,
-          name: "Altas",
-          permissions: { create: { permissionId: permission.id } },
-        },
-      });
-      await tx.userRole.create({ data: { userId: cashier.userId, roleId: role.id } });
-    });
+    await grantUserManagement(cashier);
 
     const response = await http()
       .post(`/users/${ownerPerson.userId}/passkeys/reset`)
@@ -708,6 +753,216 @@ describe("Passkeys: segundo paso del login y «Mi perfil» (e2e)", () => {
     const stranger = await registerOwner();
     await http().get(`/users/${stranger.userId}/passkeys`).set(bearer(mine)).expect(404);
     await http().post(`/users/${stranger.userId}/passkeys/reset`).set(bearer(mine)).expect(404);
+  });
+
+  // ── S5: el administrador la exige ────────────────────────────────────────
+
+  it("a quien se la exigen y no tiene, la contraseña no le abre: primero la registra y recibe sus códigos", async () => {
+    const { owner, cashier } = await requiredCashier();
+
+    const setup = await startSetup(cashier.email);
+    expect(setup.options.authenticatorSelection?.userVerification).toBe("required");
+    const passkey = new SoftwarePasskey();
+    const opened = await finishSetup(setup, passkey).expect(200);
+    const body = opened.body as Session & { recoveryCodes: string[]; user: { id: string } };
+    expect(body.recoveryCodes).toHaveLength(10);
+    expect(body.user.id).toBe(cashier.userId);
+    expect(claimsOf(body).mfa).toBe(true);
+    expect(refreshCookie(opened.headers)).toBeDefined();
+    await http().get("/me").set(bearer(body)).expect(200);
+    const renewed = await http()
+      .post("/auth/refresh")
+      .set("Cookie", refreshCookie(opened.headers) ?? "")
+      .expect(200);
+    expect(claimsOf(renewed.body as Session).mfa).toBe(true);
+
+    // Desde entonces, contraseña y passkey, como cualquiera que tenga una.
+    await finishWithPasskey(await startSecondStep(cashier.email), passkey);
+    const step = await startSecondStep(cashier.email);
+    await http()
+      .post("/auth/login/recovery-code")
+      .send({ challengeToken: step.challengeToken, code: body.recoveryCodes[0] })
+      .expect(200);
+
+    const listed = await http().get("/users").set(bearer(owner)).expect(200);
+    expect(
+      (listed.body as { id: string }[]).find((user) => user.id === cashier.userId),
+    ).toMatchObject({ passkeyRequired: true, passkeyCount: 1 });
+    expect(await auditActions(cashier)).toEqual(
+      expect.arrayContaining(["auth.login.passkey_setup_required", "auth.passkey.added"]),
+    );
+    expect(mailer.sent.filter((m) => m.to === cashier.email).map((m) => m.template)).toContain(
+      "passkey-added",
+    );
+  });
+
+  it("exigirla cierra en el acto las sesiones de quien no tiene; a quien ya tiene no lo saca", async () => {
+    const owner = await loginWithPassword((await registerOwner()).email);
+    const without = await inviteCashier(owner);
+    const withOne = await inviteCashier(owner);
+    const open = await loginWithPassword(without.email);
+    const { session: protectedSession } = await registerPasskey(
+      await loginWithPassword(withOne.email),
+    );
+
+    const changed = await setRequired(owner, without, true).expect(200);
+    expect(changed.body).toMatchObject({ passkeyRequired: true, passkeyCount: 0 });
+    await setRequired(owner, withOne, true).expect(200);
+
+    await http().post("/auth/refresh").set("Cookie", open.cookie).expect(401);
+    expect(await liveWithoutSecondStep(without)).toBe(0);
+    await http().get("/me").set(bearer(protectedSession)).expect(200);
+    await http().post("/auth/refresh").set("Cookie", protectedSession.cookie).expect(200);
+  });
+
+  it("entrar con la contraseña mientras se la exigen no deja una sesión sin passkey", async () => {
+    const owner = await loginWithPassword((await registerOwner()).email);
+    const cashier = await inviteCashier(owner);
+    const repository = app.get(AuthRepository);
+    const original = repository.revokeAllRefreshTokensForUser.bind(repository);
+    let racing: Promise<request.Response> | undefined;
+    const spy = jest
+      .spyOn(repository, "revokeAllRefreshTokensForUser")
+      .mockImplementationOnce(async (tx, ...rest) => {
+        const [own] = await tx.$queryRaw<{ pid: number }[]>`SELECT pg_backend_pid() AS pid`;
+        racing = http()
+          .post("/auth/login")
+          .send({ email: cashier.email, password: PASSWORD })
+          .then((response) => response);
+        await waitUntilBlockedBy(own?.pid ?? 0);
+        return original(tx, ...rest);
+      });
+    await setRequired(owner, cashier, true).expect(200);
+    spy.mockRestore();
+
+    const raced = await racing;
+    expect(raced?.body).toMatchObject({ passkeySetupRequired: true });
+    expect(await liveWithoutSecondStep(cashier)).toBe(0);
+  });
+
+  it("el reto para registrarla solo sirve para eso, una vez, y deja de servir si ya registró otra", async () => {
+    const { cashier } = await requiredCashier();
+    const [first, second] = [await startSetup(cashier.email), await startSetup(cashier.email)];
+    const passkey = new SoftwarePasskey();
+
+    // Ni para entrar sin firmar un inicio de sesión, ni con otra página.
+    const asLogin = await http()
+      .post("/auth/login/recovery-code")
+      .send({ challengeToken: first.challengeToken, code: "AAAA-BBBB-CCCC" })
+      .expect(400);
+    expect(asLogin.body).toMatchObject({ code: "auth.challenge_expired" });
+    const phishing = await http()
+      .post("/auth/login/new-passkey")
+      .send({
+        challengeToken: first.challengeToken,
+        name: "Caja 1",
+        response: passkey.register(first.options, { origin: "https://sellpointy.example" }),
+      })
+      .expect(401);
+    expect(phishing.body).toMatchObject({ code: "auth.passkey_not_registered" });
+
+    await finishSetup(first, passkey).expect(200);
+    for (const used of [first, second]) {
+      const again = await finishSetup(used, new SoftwarePasskey()).expect(400);
+      expect(again.body).toMatchObject({ code: "auth.challenge_expired" });
+    }
+    // El de entrar tampoco sirve para registrar otra.
+    const step = await startSecondStep(cashier.email);
+    await http()
+      .post("/auth/login/new-passkey")
+      .send({
+        challengeToken: step.challengeToken,
+        name: "Otra",
+        response: new SoftwarePasskey().register(first.options),
+      })
+      .expect(400);
+    const passkeys = await prisma.withTenantContext(cashier.tenantId, (tx) =>
+      tx.userPasskey.count({ where: { userId: cashier.userId } }),
+    );
+    expect(passkeys).toBe(1);
+  });
+
+  it("no puede quitar su última passkey mientras se la exijan; si su administrador se la quita, registra otra al entrar", async () => {
+    const { owner, cashier } = await requiredCashier();
+    const passkey = new SoftwarePasskey();
+    const opened = await finishSetup(await startSetup(cashier.email), passkey).expect(200);
+    const session = {
+      ...(opened.body as Session),
+      cookie: refreshCookie(opened.headers) ?? "",
+    };
+    const mine = await http().get("/auth/passkeys").set(bearer(session)).expect(200);
+    const list = mine.body as { required: boolean; passkeys: { id: string }[] };
+    expect(list.required).toBe(true);
+
+    const remove = (id: string | undefined, from: Session) =>
+      http()
+        .post(`/auth/passkeys/${id}/remove`)
+        .set(bearer(from))
+        .set("Cookie", from.cookie)
+        .send({ currentPassword: PASSWORD });
+    const last = await remove(list.passkeys[0]?.id, session).expect(409);
+    expect(last.body).toMatchObject({ code: "auth.passkey_required_by_admin" });
+    const other = await registerPasskey(session, "Mi celular");
+    await remove(list.passkeys[0]?.id, other.session).expect(200);
+
+    await http().post(`/users/${cashier.userId}/passkeys/reset`).set(bearer(owner)).expect(200);
+    await startSetup(cashier.email);
+  });
+
+  it("dejar de exigirla devuelve la entrada con la pura contraseña a quien no llegó a registrarla", async () => {
+    const { owner, cashier } = await requiredCashier();
+    await startSetup(cashier.email);
+    await setRequired(owner, cashier, false).expect(200);
+    await loginWithPassword(cashier.email);
+  });
+
+  it("se puede exigir desde la invitación: la registra la primera vez que entra", async () => {
+    const owner = await loginWithPassword((await registerOwner()).email);
+    const roles = await http().get("/roles").set(bearer(owner)).expect(200);
+    const roleId = (roles.body as { id: string; systemKey: string }[]).find(
+      (role) => role.systemKey === "seller",
+    )?.id;
+    const email = `cashier-${randomUUID()}@example.com`;
+    const created = await http()
+      .post("/users")
+      .set(bearer(owner))
+      .send({
+        email,
+        firstName: "Luis",
+        lastName: "Gómez",
+        roleIds: [roleId],
+        passkeyRequired: true,
+      })
+      .expect(201);
+    expect(created.body).toMatchObject({ passkeyRequired: true, passkeyCount: 0 });
+    const link = mailer.sent.find((mail) => mail.to === email)?.vars.link;
+    await http()
+      .post("/auth/reset-password")
+      .send({ token: extractTokenFromLink(link), password: PASSWORD })
+      .expect(204);
+    await finishSetup(await startSetup(email), new SoftwarePasskey()).expect(200);
+  });
+
+  it("nadie se la exige a sí mismo sin tener una, ni se la cambia a quien tiene más permisos", async () => {
+    const ownerPerson = await registerOwner();
+    const owner = await loginWithPassword(ownerPerson.email);
+    const alone = await setRequired(owner, ownerPerson, true).expect(409);
+    expect(alone.body).toMatchObject({ code: "users.register_own_passkey_first" });
+    await http().get("/me").set(bearer(owner)).expect(200);
+
+    const { session } = await registerPasskey(owner);
+    await setRequired(session, ownerPerson, true).expect(200);
+
+    const cashier = await inviteCashier(session);
+    await grantUserManagement(cashier);
+    const helper = await loginWithPassword(cashier.email);
+    for (const passkeyRequired of [false, true]) {
+      const response = await setRequired(helper, ownerPerson, passkeyRequired);
+      // Mandar lo que ya tiene no cambia nada; cambiarlo, no puede.
+      expect(response.status).toBe(passkeyRequired ? 200 : 403);
+    }
+    const denied = await setRequired(helper, ownerPerson, false).expect(403);
+    expect(denied.body).toMatchObject({ code: "users.cannot_change_higher_passkey_rule" });
   });
 
   // ── S3: «Mi perfil» ──────────────────────────────────────────────────────
@@ -811,7 +1066,7 @@ describe("Passkeys: segundo paso del login y «Mi perfil» (e2e)", () => {
       .get("/auth/passkeys")
       .set(bearer(renewed.body as Session))
       .expect(200);
-    expect(empty.body).toEqual({ passkeys: [], recoveryCodesLeft: 0 });
+    expect(empty.body).toEqual({ passkeys: [], recoveryCodesLeft: 0, required: false });
 
     const plain = await loginWithPassword(owner.email);
     expect(claimsOf(plain).mfa).toBeUndefined();
