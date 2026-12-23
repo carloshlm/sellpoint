@@ -921,6 +921,10 @@ export class AuthService implements OnModuleInit {
       throw new UnauthorizedException({ message: "auth.invalid_credentials" });
     }
 
+    // Acertar la contraseña no gasta intentos, como al entrar: cinco cambios
+    // seguidos dejaban a la tienda entera sin poder iniciar sesión.
+    await this.refundThrottle(authIpThrottleKey(meta.ip));
+
     // Paso 2: MISMO validador que register y reset (AUTH-REQ-10 exige la
     // misma política en los tres) — importado del DTO, no reescrito acá.
     if (!passwordSchema.safeParse(input.newPassword).success) {

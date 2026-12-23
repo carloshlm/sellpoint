@@ -284,6 +284,31 @@ describe("Throttling de /auth/* (e2e)", () => {
     }
   });
 
+  it("cambiar la contraseña bien no gasta intentos; equivocarse con la actual sí", async () => {
+    const owner = await ownerWithoutThrottle();
+    const ip = nextFakeIp();
+    let token = owner.token;
+    const change = (currentPassword: string, newPassword: string) =>
+      request(app.getHttpServer())
+        .post("/auth/change-password")
+        .set("Authorization", `Bearer ${token}`)
+        .set("X-Forwarded-For", ip)
+        .send({ currentPassword, newPassword });
+
+    let current = BILLING_TEST_PASSWORD;
+    for (let i = 0; i < 6; i += 1) {
+      const next = `otra-contraseña-larga-${i}`;
+      const res = await change(current, next);
+      expect(res.status).toBe(200);
+      token = (res.body as { accessToken: string }).accessToken;
+      current = next;
+    }
+    for (let i = 0; i < 5; i += 1) {
+      expect((await change("no-es-esta-contraseña", "una-nueva-muy-larga")).status).toBe(401);
+    }
+    expect((await change("no-es-esta-contraseña", "una-nueva-muy-larga")).status).toBe(429);
+  });
+
   it("con los intentos agotados también se puede cerrar sesión, y queda cerrada", async () => {
     const owner = await ownerWithoutThrottle();
     const ip = nextFakeIp();
