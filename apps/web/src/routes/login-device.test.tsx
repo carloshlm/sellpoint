@@ -35,9 +35,10 @@ it("enseña el código sin abrir sesión, y al volver conserva el correo y no la
     history: createMemoryHistory({ initialEntries: ["/login"] }),
   });
   await router.load();
+  const queryClient = createQueryClient();
   render(
     <I18nextProvider i18n={createI18n()}>
-      <QueryClientProvider client={createQueryClient()}>
+      <QueryClientProvider client={queryClient}>
         <RouterProvider router={router} />
       </QueryClientProvider>
     </I18nextProvider>,
@@ -51,6 +52,8 @@ it("enseña el código sin abrir sesión, y al volver conserva el correo y no la
   expect(screen.getByTestId("device-code")).toHaveTextContent("0427");
   expect(screen.getByText(/^luis@acme\.mx solo puede entrar/)).toBeInTheDocument();
   expect(useAuthStore.getState().accessToken).toBeNull();
+  // Tampoco queda en la memoria de la pestaña, que en una caja compartida sigue abierta.
+  await waitFor(() => expect(queryClient.getMutationCache().getAll()).toEqual([]));
 
   await user.click(screen.getByRole("button", { name: "Volver a entrar" }));
   expect(await screen.findByLabelText("Email")).toHaveValue("luis@acme.mx");

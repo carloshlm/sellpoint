@@ -172,6 +172,10 @@ estén limitados tendrán que pedir permiso para volver a entrar en él.
 
 - La autorización es **del navegador**. Dos navegadores en la misma computadora cuentan
   como dos equipos, y borrar los datos de navegación obliga a autorizarlo otra vez.
+- **En un iPhone, un iPad o una Mac, instala SellPointy antes de autorizar el equipo**
+  (capítulo 3) y entra siempre desde la app instalada. Al instalarla desde Safari se
+  copia la autorización, y si después usas las dos, SellPointy la toma por copiada y
+  tendrás que autorizar el equipo otra vez.
 - Es una protección fuerte contra una contraseña robada, pero no convierte al equipo en
   una llave: alguien con conocimientos técnicos y acceso a esa computadora podría copiar
   su autorización. Si SellPointy detecta que se usó en dos lugares, quita el equipo,

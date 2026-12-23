@@ -645,6 +645,51 @@ describe("Equipos autorizados (e2e)", () => {
     expect(unused).toBe(10);
   });
 
+  it("agregar o quitar una passkey no alarga el acceso desde un equipo sin autorizar", async () => {
+    const { owner, cashier } = await scenario();
+    const { till, passkey } = await withPasskey(owner, cashier);
+    const step = (await till.signIn(cashier)).body as {
+      challengeToken: string;
+      options: PublicKeyCredentialRequestOptionsJSON;
+    };
+    await till.send("post", "/auth/login/passkey", {
+      challengeToken: step.challengeToken,
+      response: passkey.authenticate(step.options),
+    });
+
+    // Se lleva el acceso vigente a otra computadora: vale lo que le quede, y nada más.
+    const elsewhere = browser(SAFARI_IPHONE);
+    elsewhere.accessToken = till.accessToken;
+    const stored = () =>
+      prisma.withTenantContext(cashier.tenantId, (tx) =>
+        tx.userPasskey.findMany({ where: { userId: cashier.userId } }),
+      );
+    const [first] = await stored();
+    const removed = await elsewhere.send("post", `/auth/passkeys/${first?.id}/remove`, {
+      currentPassword: PASSWORD,
+    });
+    expect(removed.status).toBe(401);
+    expect(removed.body).toMatchObject({ code: "auth.token_stale" });
+
+    const start = (
+      await elsewhere.send("post", "/auth/passkeys/options", { currentPassword: PASSWORD })
+    ).body as { challengeToken: string; options: PublicKeyCredentialCreationOptionsJSON };
+    const added = await elsewhere.send("post", "/auth/passkeys", {
+      challengeToken: start.challengeToken,
+      name: "De otra persona",
+      response: new SoftwarePasskey().register(start.options),
+    });
+    expect(added.status).toBe(401);
+    expect(added.body).toMatchObject({ code: "auth.token_stale" });
+    expect((await stored()).map(({ id }) => id)).toEqual([first?.id]);
+
+    // En la caja autorizada, sí.
+    const fromTill = await till.send("post", `/auth/passkeys/${first?.id}/remove`, {
+      currentPassword: PASSWORD,
+    });
+    expect(fromTill.status).toBe(200);
+  });
+
   // ── Quién decide ─────────────────────────────────────────────────────────
 
   it("no se limita a quien administra usuarios, y al ascender a alguien se le quita el límite", async () => {
@@ -749,6 +794,64 @@ describe("Equipos autorizados (e2e)", () => {
     const { requests } = await devicesOf(owner);
     expect(requests.map((pending) => pending.code).sort()).toEqual(codes.slice(2).sort());
     expect(new Set(codes.slice(2)).size).toBe(5);
+  });
+
+  it("tampoco si lo intenta desde muchos equipos a la vez", async () => {
+    const { owner, cashier } = await scenario();
+    await Promise.all(Array.from({ length: 12 }, () => browser().signIn(cashier)));
+    expect((await devicesOf(owner)).requests).toHaveLength(5);
+  });
+
+  it("dos cajas con la solicitud vencida que entran a la vez reciben su código nuevo", async () => {
+    const { ownerPerson, owner, cashier } = await scenario();
+    const other = await invite(owner, ownerPerson, { trustedDeviceRequired: true });
+    const tills: [Browser, Person][] = [
+      [browser(), cashier],
+      [browser(), other],
+    ];
+    for (let round = 0; round < 6; round++) {
+      for (const [till, person] of tills) await till.signIn(person);
+      await prisma.withTenantContext(ownerPerson.tenantId, (tx) =>
+        tx.trustedDevice.updateMany({
+          where: { status: "pending" },
+          data: { expiresAt: new Date(Date.now() - 1000) },
+        }),
+      );
+      // `signIn` exige 200: un candado cruzado respondería 409.
+      const answers = await Promise.all(tills.map(([till, person]) => till.signIn(person)));
+      for (const { body } of answers) {
+        expect(body).toMatchObject({ deviceApprovalRequired: true });
+      }
+    }
+  });
+
+  it("un equipo que se está aprobando no se pierde porque esa persona abra otra solicitud", async () => {
+    const { ownerPerson, owner, cashier } = await scenario();
+    for (let attempt = 0; attempt < 5; attempt++) await browser().signIn(cashier);
+    // La más vieja, que es la que cedería su lugar.
+    const oldest = (await devicesOf(owner)).requests[0];
+    if (!oldest) throw new Error("Falta la solicitud");
+
+    let sixth: Promise<request.Response> | undefined;
+    await prisma.withTenantContext(ownerPerson.tenantId, async (tx) => {
+      await tx.trustedDevice.update({
+        where: { id: oldest.id },
+        data: {
+          status: "active",
+          name: "Caja 1",
+          code: null,
+          expiresAt: null,
+          authorizedAt: new Date(),
+          authorizedById: ownerPerson.userId,
+        },
+      });
+      sixth = browser().signIn(cashier);
+      await new Promise((resolve) => setTimeout(resolve, 600));
+    });
+    await sixth;
+    expect((await devicesOf(owner)).devices).toEqual([
+      expect.objectContaining({ id: oldest.id, name: "Caja 1" }),
+    ]);
   });
 
   // ── Plan ─────────────────────────────────────────────────────────────────

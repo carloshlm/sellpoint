@@ -134,8 +134,14 @@ export class DeviceGateService {
     }
     await this.rejectCopy(person, pass, meta);
     return this.prisma.withTenantContext(person.tenantId, async (tx) => {
+      if (!(await this.isRestricted(tx, person.id))) {
+        return null;
+      }
+      // De una en una por persona: si no, veinte intentos a la vez se cuentan antes
+      // de guardarse y pasan del tope.
+      await tx.$queryRaw`SELECT 1 FROM users WHERE id = ${person.id}::uuid FOR NO KEY UPDATE`;
       const device = await this.identify(tx, pass);
-      if (isAuthorized(device) || !(await this.isRestricted(tx, person.id))) {
+      if (isAuthorized(device)) {
         return null;
       }
       const request = await this.requestApproval(tx, person, device, meta);
@@ -317,8 +323,7 @@ export class DeviceGateService {
   }
 
   /**
-   * Leído con la persona ya tomada. Quien administra usuarios nunca queda
-   * limitado, aunque el permiso le haya llegado después por su rol: si no, el
+   * Quien administra usuarios nunca queda limitado, aunque el permiso le haya llegado después por su rol: si no, el
    * negocio podría quedarse sin nadie que apruebe.
    */
   private async isRestricted(tx: Prisma.TransactionClient, userId: string): Promise<boolean> {
@@ -357,16 +362,22 @@ export class DeviceGateService {
       return { deviceApprovalRequired: true, code: device.code };
     }
 
-    await tx.trustedDevice.deleteMany({ where: { status: "pending", expiresAt: { lte: now } } });
     const waiting = await tx.trustedDevice.findMany({
-      where: { status: "pending" },
+      where: { status: "pending", expiresAt: { gt: now } },
       orderBy: { createdAt: "desc" },
       select: { id: true, code: true, requestedById: true },
     });
     const surplus = waiting
       .filter((request) => request.requestedById === requestedById)
       .slice(MAX_REQUESTS_PER_PERSON - 1);
-    await tx.trustedDevice.deleteMany({ where: { id: { in: surplus.map(({ id }) => id) } } });
+    // Sin esperar a nadie: la que otro tiene tomada se está usando o aprobando en
+    // este momento, y esperarla cruzaría los candados de dos cajas que entran a la vez.
+    await tx.$executeRaw`
+      DELETE FROM trusted_devices WHERE id IN (
+        SELECT id FROM trusted_devices
+         WHERE status = 'pending'
+           AND (expires_at <= ${now} OR id = ANY(${surplus.map(({ id }) => id)}::uuid[]))
+           FOR UPDATE SKIP LOCKED)`;
 
     const series = this.oneTimeTokenService.generate();
     const secret = this.oneTimeTokenService.generate();

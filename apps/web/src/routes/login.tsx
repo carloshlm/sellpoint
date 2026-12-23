@@ -57,6 +57,7 @@ function LoginPage() {
         }
         // El formulario vuelve si algo falla: el correo se queda, la contraseña no.
         resetField("password");
+        loginMutation.reset();
         if ("deviceApprovalRequired" in data) {
           setDeviceApproval({ email: values.email, code: data.code });
         } else if ("passkeySetupRequired" in data) {

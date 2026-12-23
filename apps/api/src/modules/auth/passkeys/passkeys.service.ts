@@ -28,6 +28,11 @@ import { AuthRepository } from "../repositories/auth.repository";
 import { OneTimeTokenService } from "../services/one-time-token.service";
 import { resolveOwnFamilyId } from "../services/own-family";
 import { TokenService } from "../services/token.service";
+import {
+  DeviceGateService,
+  type DevicePass,
+  type SessionMeta,
+} from "../trusted-devices/device-gate.service";
 import type { AuthUser } from "../types/auth-user";
 import { AuthChallengeService } from "./auth-challenge.service";
 import type { AddPasskeyDto } from "./passkey.schemas";
@@ -90,6 +95,7 @@ export class PasskeysService {
     private readonly tokenService: TokenService,
     private readonly auditService: AuditService,
     private readonly permEpochService: PermEpochService,
+    private readonly deviceGate: DeviceGateService,
     @Inject(HASHER) private readonly hasher: HashPort,
     @Inject(CLOCK) private readonly clock: ClockPort,
     @Inject(MAILER) private readonly mailer: MailerPort,
@@ -137,7 +143,7 @@ export class PasskeysService {
     user: AuthUser,
     input: AddPasskeyDto,
     rawRefreshToken: string | undefined,
-    meta: RequestMeta,
+    meta: SessionMeta,
   ): Promise<PasskeyAdded> {
     const challenge = await this.challenges.claimAttempt(input.challengeToken, "register");
     const verified =
@@ -149,12 +155,14 @@ export class PasskeysService {
     }
 
     const familyId = await this.ownFamilyId(rawRefreshToken, user.userId);
+    const pass = await this.deviceGate.readPass(user.tenantId, meta);
     const now = this.clock.now();
 
     const { person, passkey, recoveryCodes } = await this.prisma.withTenantContext(
       user.tenantId,
       async (tx) => {
         const { count } = await this.authRepository.lockPasskeys(tx, user.userId);
+        await this.assertDeviceAllowed(tx, user, pass);
         await this.challenges.consume(tx, challenge.id);
         // Otra vez, ya con el candado: entre pedir el reto y guardar pudo
         // registrarse la primera desde otra pestaña.
@@ -248,16 +256,18 @@ export class PasskeysService {
     passkeyId: string,
     currentPassword: string,
     rawRefreshToken: string | undefined,
-    meta: RequestMeta,
+    meta: SessionMeta,
   ): Promise<RenewedToken> {
     const person = await this.confirmPassword(user, currentPassword, meta);
     const familyId = await this.ownFamilyId(rawRefreshToken, user.userId);
+    const pass = await this.deviceGate.readPass(user.tenantId, meta);
     const now = this.clock.now();
 
     const { removed, remaining } = await this.prisma.withTenantContext(
       user.tenantId,
       async (tx) => {
         const { count, required } = await this.authRepository.lockPasskeys(tx, user.userId);
+        await this.assertDeviceAllowed(tx, user, pass);
         assertCanManage(user, count);
         const passkey = await tx.userPasskey.findFirst({
           where: { id: passkeyId, userId: user.userId },
@@ -463,6 +473,21 @@ export class PasskeysService {
       rawRefreshToken,
       userId,
     );
+  }
+
+  /**
+   * Estas dos rutas terminan firmando un token nuevo (`renewToken`): sin esto, quien
+   * se llevó un acceso vigente a un equipo sin autorizar lo alargaría desde aquí.
+   */
+  private async assertDeviceAllowed(
+    tx: Prisma.TransactionClient,
+    { tenantId, userId }: AuthUser,
+    pass: DevicePass,
+  ): Promise<void> {
+    const { allowed } = await this.deviceGate.admit(tx, { tenantId, id: userId }, pass, "renewal");
+    if (!allowed) {
+      throw new UnauthorizedException({ message: "auth.token_stale" });
+    }
   }
 
   private async renewToken(user: AuthUser, mfa: boolean): Promise<RenewedToken> {

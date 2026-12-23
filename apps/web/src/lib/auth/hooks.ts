@@ -31,8 +31,9 @@ import {
  * el wiring React Query ↔ API con errores tipados como ApiError.
  */
 
+/** `gcTime: 0`: la contraseña viaja en las variables, y no debe sobrevivir al formulario. */
 export function useLogin() {
-  return useMutation<LoginStep, ApiError, LoginInput>({ mutationFn: login });
+  return useMutation<LoginStep, ApiError, LoginInput>({ mutationFn: login, gcTime: 0 });
 }
 
 export function useRegisterTenant() {

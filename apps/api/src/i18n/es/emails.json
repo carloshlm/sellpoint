@@ -127,7 +127,7 @@
   "deviceCopied": {
     "subject": "Quitamos un equipo autorizado de tu negocio en SellPointy",
     "greeting": "Hola {firstName},",
-    "body": "La autorización del equipo «{deviceName}» se usó desde dos lugares distintos, así que la quitamos y cerramos las sesiones abiertas en él. Puede ser que alguien la haya copiado, o que hayan restaurado un respaldo de esa computadora.",
+    "body": "La autorización del equipo «{deviceName}» se usó desde dos lugares distintos, así que la quitamos y cerramos las sesiones abiertas en él. Puede ser que alguien la haya copiado, que hayan restaurado un respaldo de ese equipo o que hayan instalado SellPointy desde Safari y usen las dos.",
     "cta": "Ver los equipos autorizados",
     "expiry": "Si reconoces el equipo, autorízalo otra vez. Si no, pide a quienes lo usan que cambien su contraseña."
   }

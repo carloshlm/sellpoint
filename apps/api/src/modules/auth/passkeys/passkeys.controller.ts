@@ -7,6 +7,8 @@ import { AllowedInFreeTier } from "../../billing/decorators/allowed-in-free-tier
 import { REFRESH_COOKIE_NAME } from "../cookie/refresh-cookie";
 import { CurrentUser } from "../decorators/current-user.decorator";
 import { AuthEmailThrottlerGuard } from "../guards/auth-email-throttler.guard";
+import { deviceCookieReader } from "../trusted-devices/device-credential";
+import type { SessionMeta } from "../trusted-devices/device-gate.service";
 import type { AuthUser } from "../types/auth-user";
 import {
   type AddPasskeyDto,
@@ -18,8 +20,12 @@ import {
 } from "./passkey.schemas";
 import { PasskeysService } from "./passkeys.service";
 
-function metaFrom(request: Request) {
-  return { ip: request.ip, userAgent: request.headers["user-agent"] };
+function metaFrom(request: Request): SessionMeta {
+  return {
+    ip: request.ip,
+    userAgent: request.headers["user-agent"],
+    deviceCookie: deviceCookieReader(request),
+  };
 }
 
 function refreshTokenOf(request: Request): string | undefined {
