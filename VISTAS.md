@@ -2378,7 +2378,7 @@ deja encendido en la misma transacción. El estado sale de
 | Pieza | Qué hace | Regla |
 |---|---|---|
 | **Tarjetas** (`tables-floor.tsx`) | Una por mesa ACTIVA, con borde y `Badge` del estado: libre (verde), ocupada (ámbar), por cobrar (rojo). La ocupada dice folio, personas, tiempo («25 min», «1 h 05 min») y el total ESTIMADO. | Se refresca cada 10 s (`FLOOR_REFRESH_MS`); el tiempo avanza solo cada 30 s sin pedir nada. |
-| **Sucursal** | `WarehouseSelect` con `source`: la lista del inventario si hay `warehouses:read`; si no (el Cajero), la de la caja (`GET /pos/warehouses`). | La asignada del usuario, o la única, llega elegida. |
+| **Sucursal** | `WarehouseSelect` con `source`: la lista del inventario si hay `warehouses:read`; si no (el Cajero y el Mesero), la del restaurante (`GET /restaurant/warehouses`, con `restaurant:read`). | La asignada del usuario, o la única, llega elegida. |
 | **Abrir una mesa** (`Dialog` con `GuestsForm`, el mismo molde de «Cambiar las personas») | Botones del 1 a los lugares de la mesa (hasta 8): un toque abre. «Personas» para escribir de 1 a 30. | `POST /restaurant/orders {tableId, guests}` y entra a `/restaurant/orders/$orderId`. 409 `restaurant.table_busy` con `orderId` → entra a esa cuenta; otro rechazo, su mensaje dentro del diálogo. |
 | **Mesa ocupada** | Enlace a su cuenta. | Sin `restaurant:attend` la libre no se toca; la ocupada sí se consulta. |
 | **Mesa unida** (F9-RESTO-36, `joinedTo`) | Con el `state` de la cuenta principal (ocupada o por cobrar), dice «Unida a Mesa 2» y el folio; ni personas, ni tiempo, ni total (son de la principal: no se cuentan dos veces). | Enlace a `/restaurant/orders/<joinedTo.orderId>`, también sin `restaurant:attend`. Cuenta como ocupada (o por cobrar) en el resumen. |

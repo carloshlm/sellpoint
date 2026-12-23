@@ -20,6 +20,7 @@ import { buildWarehouse } from "@/test/warehouse-fixture";
 
 vi.mock("@/lib/restaurant/api", () => ({
   listRestaurantTables: vi.fn(),
+  listRestaurantWarehouses: vi.fn(),
   createRestaurantTable: vi.fn(),
   bulkCreateRestaurantTables: vi.fn(),
   updateRestaurantTable: vi.fn(),
@@ -127,7 +128,7 @@ const tarjeta = (id: string) => screen.getByTestId(`restaurant-table-${id}`);
 
 beforeEach(() => {
   vi.mocked(warehousesApi.listWarehouses).mockResolvedValue([buildWarehouse()]);
-  vi.mocked(posApi.listPosWarehouses).mockResolvedValue([{ id: "w1", name: "Central" }]);
+  mocked.listRestaurantWarehouses.mockResolvedValue([{ id: "w1", name: "Central" }]);
   mocked.listRestaurantTables.mockImplementation(async () => salon());
   mocked.openRestaurantOrder.mockResolvedValue({ id: "o-9", folio: "CTA-000009" });
 });
@@ -328,11 +329,20 @@ describe("Mesas, el salón (F9-RESTO-22)", () => {
     expect(tarjeta("t5")).toHaveAttribute("href", "/restaurant/orders/o-2");
   });
 
-  it("el Cajero, sin `warehouses:read`, elige entre las sucursales de la caja", async () => {
-    await renderSalon(["restaurant:read", "restaurant:attend", "pos:sell"]);
+  // El Mesero (solo estos dos permisos) veía «No hay sucursales disponibles»:
+  // la lista se pedía a la caja, que exige `pos:sell`, y él no cobra.
+  it.each([
+    ["el Mesero", ["restaurant:read", "restaurant:attend"]],
+    ["el Cajero", ["restaurant:read", "restaurant:attend", "pos:sell"]],
+  ])(
+    "%s, sin `warehouses:read`, ve su salón con las sucursales del restaurante",
+    async (_rol, permisos) => {
+      await renderSalon(permisos);
 
-    expect(posApi.listPosWarehouses).toHaveBeenCalled();
-    expect(warehousesApi.listWarehouses).not.toHaveBeenCalled();
-    expect(tarjeta("t1").tagName).toBe("BUTTON");
-  });
+      expect(mocked.listRestaurantWarehouses).toHaveBeenCalled();
+      expect(posApi.listPosWarehouses).not.toHaveBeenCalled();
+      expect(warehousesApi.listWarehouses).not.toHaveBeenCalled();
+      expect(tarjeta("t1").tagName).toBe("BUTTON");
+    },
+  );
 });

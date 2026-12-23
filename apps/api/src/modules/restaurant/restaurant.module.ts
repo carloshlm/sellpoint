@@ -2,6 +2,7 @@ import { Module } from "@nestjs/common";
 import { AuditModule } from "../audit/audit.module";
 import { BillingModule } from "../billing/billing.module";
 import { PosModule } from "../pos/pos.module";
+import { WarehousesModule } from "../warehouses/warehouses.module";
 import { CheckCorrectionsService } from "./check-corrections.service";
 import { CheckTicketService } from "./check-ticket.service";
 import { ChecksController } from "./checks.controller";
@@ -19,6 +20,7 @@ import { RestaurantSettingsService } from "./settings.service";
 import { TableOccupancyService } from "./table-occupancy.service";
 import { TablesController } from "./tables.controller";
 import { TablesService } from "./tables.service";
+import { RestaurantWarehousesController } from "./warehouses.controller";
 
 /**
  * F9-RESTO — Restaurante: mesas, cuentas abiertas y cuentas separadas.
@@ -38,8 +40,15 @@ import { TablesService } from "./tables.service";
   // cotizaciones, su ticket, el registro de ganchos de la venta y la
   // anulación de una venta (`SalesService.anularParaModulo`).
   // Billing: la regla de vender sin existencias (`allowNegativeStock`) lee el plan.
-  imports: [AuditModule, PosModule, BillingModule],
-  controllers: [TablesController, RestaurantSettingsController, OrdersController, ChecksController],
+  // Warehouses: la lista de sucursales del salón (`listScoped`).
+  imports: [AuditModule, PosModule, BillingModule, WarehousesModule],
+  controllers: [
+    TablesController,
+    RestaurantSettingsController,
+    RestaurantWarehousesController,
+    OrdersController,
+    ChecksController,
+  ],
   providers: [
     TablesService,
     TableOccupancyService,

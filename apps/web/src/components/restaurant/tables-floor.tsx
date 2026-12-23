@@ -64,8 +64,8 @@ function useNow(ms: number): number {
  * la cuenta principal.
  *
  * La sucursal sale de la lista que el usuario puede leer: con
- * `warehouses:read`, la del inventario; el Cajero no lo tiene, y usa la de la
- * caja (`GET /pos/warehouses`), como «Abrir turno» (`useRestaurantWarehouses`).
+ * `warehouses:read`, la del inventario; el Cajero y el Mesero no lo tienen, y
+ * usan la del restaurante (`GET /restaurant/warehouses`, `useRestaurantWarehouses`).
  */
 export function TablesFloor() {
   const { t } = useTranslation();

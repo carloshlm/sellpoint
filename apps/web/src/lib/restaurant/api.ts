@@ -53,6 +53,22 @@ export type {
   RestaurantTableUpdate,
 };
 
+/** Lo que el salón y «Cuentas» necesitan de una sucursal para elegirla. */
+export interface RestaurantWarehouse {
+  id: string;
+  name: string;
+}
+
+/**
+ * Las sucursales del RESTAURANTE: las activas dentro del alcance del usuario,
+ * con `restaurant:read`. El Mesero no cobra (`pos:sell`) ni administra
+ * sucursales (`warehouses:read`), y las otras dos listas le respondían 403.
+ */
+export async function listRestaurantWarehouses(): Promise<RestaurantWarehouse[]> {
+  const { data } = await api.get<RestaurantWarehouse[]>("/restaurant/warehouses");
+  return data;
+}
+
 export interface ListRestaurantTablesParams {
   /** Sin él, las mesas de todas las sucursales del alcance del usuario. */
   warehouseId?: string;

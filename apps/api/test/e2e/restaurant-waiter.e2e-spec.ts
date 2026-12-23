@@ -16,6 +16,7 @@ import {
   registerTenant,
   type TenantFixture,
 } from "./support/billing-scenario";
+import { usuarioConRol } from "./support/medical-clinic-scenario";
 import {
   abrirCuenta,
   crearMesa,
@@ -246,6 +247,97 @@ describe("El rol Mesero (F10-TIPS-REG S13)", () => {
       .set("Authorization", bearer(cajero))
       .expect(200);
     expect(delCajero.body).toEqual(busqueda.body);
+  });
+
+  /**
+   * El salón y «Cuentas» no piden nada hasta saber la sucursal, y pedían la
+   * lista a la caja (`GET /pos/warehouses`, con `pos:sell`): el Mesero, que no
+   * cobra, recibía 403 y veía «No hay sucursales disponibles» con su sucursal
+   * bien asignada. El restaurante trae su propia lista, con `restaurant:read`.
+   * Aquí el usuario es REAL y tiene SOLO ese rol, que es lo que faltaba probar.
+   */
+  it("un usuario con SOLO el rol Mesero recibe sus sucursales y con ellas ve su salón y sus cuentas", async () => {
+    const fx = await registerTenant(app, "waiter-sucursales");
+    await encenderMesas(app, fx.token);
+    await tipo(fx.token, "restaurant");
+    const principal = await almacenInicial(prisma, fx.tenantId);
+    const { norte, sur } = await prisma.withTenantContext(fx.tenantId, async (tx) => {
+      const crear = (name: string) =>
+        tx.warehouse.create({
+          data: { tenantId: fx.tenantId, code: `WH-${randomUUID().slice(0, 8)}`, name },
+          select: { id: true },
+        });
+      return { norte: (await crear("Norte")).id, sur: (await crear("Sur")).id };
+    });
+    const mesa = await crearMesa(app, fx.token, norte, "Mesa Norte");
+    await crearMesa(app, fx.token, principal, "Mesa Principal");
+    const mesero = await usuarioConRol(app, fx, "waiter", "waiter-sucursales");
+    const { sub } = JSON.parse(Buffer.from(mesero.split(".")[1] ?? "", "base64url").toString()) as {
+      sub: string;
+    };
+    await http()
+      .put(`/users/${sub}/warehouse-scope`)
+      .set("Authorization", bearer(fx.token))
+      .send({ warehouseIds: [norte, sur] })
+      .expect(200);
+    // Sur se cierra DESPUÉS de asignarla: el alcance no acepta una inactiva.
+    await prisma.withTenantContext(fx.tenantId, (tx) =>
+      tx.warehouse.update({ where: { id: sur }, data: { isActive: false } }),
+    );
+
+    // Ni la principal (fuera de su alcance) ni Sur (cerrada); y de Norte, solo
+    // lo que se elige en pantalla: ni su correo, ni su teléfono, ni sus campos.
+    const sucursales = await http()
+      .get("/restaurant/warehouses")
+      .set("Authorization", bearer(mesero))
+      .expect(200);
+    expect(sucursales.body).toEqual([{ id: norte, name: "Norte" }]);
+
+    // Con lo que la lista ofrece, la pantalla pide el salón y las cuentas.
+    const salon = await http()
+      .get("/restaurant/tables")
+      .query({ warehouseId: norte, active: "true" })
+      .set("Authorization", bearer(mesero))
+      .expect(200);
+    expect((salon.body as { name: string }[]).map((m) => m.name)).toEqual(["Mesa Norte"]);
+    const cuenta = await abrirCuenta(app, mesero, mesa, 2);
+    const cuentas = await http()
+      .get("/restaurant/orders")
+      .query({ warehouseId: norte, status: "all" })
+      .set("Authorization", bearer(mesero))
+      .expect(200);
+    expect((cuentas.body as { items: { id: string }[] }).items.map((c) => c.id)).toEqual([cuenta]);
+
+    // Sin darle la llave de la caja ni la de la administración de sucursales.
+    await http().get("/pos/warehouses").set("Authorization", bearer(mesero)).expect(403);
+    await http()
+      .get("/warehouses")
+      .query({ scoped: "true" })
+      .set("Authorization", bearer(mesero))
+      .expect(403);
+  });
+
+  it("las sucursales del restaurante: el Cajero y la dueña las reciben; sin restaurant:read, 403", async () => {
+    const fx = await registerTenant(app, "waiter-sucursales-roles");
+    await encenderMesas(app, fx.token);
+    const principal = await almacenInicial(prisma, fx.tenantId);
+    const cajero = await usuarioConRol(app, fx, "seller", "waiter-sucursales-seller");
+
+    for (const token of [cajero, fx.token]) {
+      const res = await http()
+        .get("/restaurant/warehouses")
+        .set("Authorization", bearer(token))
+        .expect(200);
+      expect((res.body as { id: string }[]).map((w) => w.id)).toEqual([principal]);
+    }
+
+    const soloVende = tokens.signAccessToken({
+      sub: fx.userId,
+      tenantId: fx.tenantId,
+      permissions: ["pos:sell"],
+      locale: "es",
+    });
+    await http().get("/restaurant/warehouses").set("Authorization", bearer(soloVende)).expect(403);
   });
 
   it("el buscador de la cuenta: 404 con una cuenta ajena o inventada, 400 sin texto, 403 sin restaurant:attend, 409 con la cuenta cerrada", async () => {

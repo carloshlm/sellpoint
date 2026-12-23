@@ -22,6 +22,7 @@ import { buildTenantBlock } from "@/test/tenant-fixture";
 
 vi.mock("@/lib/restaurant/api", () => ({
   listRestaurantTables: vi.fn(),
+  listRestaurantWarehouses: vi.fn(),
   getRestaurantSettings: vi.fn(),
   listRestaurantOrders: vi.fn(),
   getRestaurantOrder: vi.fn(),
@@ -85,11 +86,11 @@ const mesa = (extra: Partial<RestaurantTable> = {}): RestaurantTable => ({
   ...extra,
 });
 
-async function renderCuentas(path = "/restaurant/orders") {
+async function renderCuentas(path = "/restaurant/orders", permissions = CAJERO) {
   useAuthStore.getState().setAuth(
     "jwt-demo",
     buildAuthUser({
-      permissions: CAJERO,
+      permissions,
       tenant: buildTenantBlock({ usesRestaurant: true }),
       subscription: { ...SUBSCRIPTION_PLUS, modules: ["restaurant"] },
     }),
@@ -112,7 +113,7 @@ async function renderCuentas(path = "/restaurant/orders") {
 const fila = (id: string) => screen.getByTestId(`restaurant-orders-row-${id}`);
 
 beforeEach(() => {
-  vi.mocked(posApi.listPosWarehouses).mockResolvedValue([{ id: "w1", name: "Sucursal Centro" }]);
+  mocked.listRestaurantWarehouses.mockResolvedValue([{ id: "w1", name: "Sucursal Centro" }]);
   mocked.listRestaurantTables.mockResolvedValue([
     mesa(),
     mesa({ id: "t9", name: "Terraza 1", sortOrder: 90, isActive: false }),
@@ -127,6 +128,14 @@ afterEach(() => {
 });
 
 describe("«Cuentas»: el historial (F9-RESTO-28)", () => {
+  it("el Mesero, que no cobra, ve las cuentas con las sucursales del restaurante y no con las de la caja", async () => {
+    await renderCuentas("/restaurant/orders", ["restaurant:read", "restaurant:attend"]);
+
+    await waitFor(() => expect(fila("o-1")).toBeInTheDocument());
+    expect(mocked.listRestaurantWarehouses).toHaveBeenCalled();
+    expect(posApi.listPosWarehouses).not.toHaveBeenCalled();
+  });
+
   it("lista las cuentas de la sucursal con su mesa, comensales, estado, lo cobrado y sus folios de venta", async () => {
     mocked.listRestaurantOrders.mockResolvedValue(
       pagina([

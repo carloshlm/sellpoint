@@ -138,6 +138,13 @@ describe("Restaurante: tener el módulo y encenderlo (F9-RESTO)", () => {
         .expect(402);
       expect(lectura.body).toMatchObject({ code: "billing.module_not_enabled" });
 
+      // La lista de sucursales del salón va detrás de la misma puerta.
+      const sucursales = await http()
+        .get("/restaurant/warehouses")
+        .set("Authorization", bearer(negocio.token))
+        .expect(402);
+      expect(sucursales.body).toMatchObject({ code: "billing.module_not_enabled" });
+
       await http()
         .post("/restaurant/tables")
         .set("Authorization", bearer(negocio.token))

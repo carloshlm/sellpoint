@@ -8,7 +8,7 @@ import {
 import type { ApiError } from "@/lib/api";
 import { usePermissions } from "@/lib/auth/permissions";
 import type { LookupResult } from "@/lib/pos/api";
-import { POS_QUOTES_KEY, POS_SALES_KEY, POS_SESSION_KEY, usePosWarehouses } from "@/lib/pos/hooks";
+import { POS_QUOTES_KEY, POS_SALES_KEY, POS_SESSION_KEY } from "@/lib/pos/hooks";
 import { useScopedWarehouses } from "@/lib/warehouses/hooks";
 import {
   addRestaurantOrderRound,
@@ -24,6 +24,7 @@ import {
   type ListRestaurantTablesParams,
   listRestaurantOrders,
   listRestaurantTables,
+  listRestaurantWarehouses,
   lookupRestaurantOrder,
   moveRestaurantOrder,
   type OpenRestaurantOrderInput,
@@ -47,6 +48,7 @@ import {
   type RestaurantTablesBulkInput,
   type RestaurantTablesBulkResult,
   type RestaurantTableUpdate,
+  type RestaurantWarehouse,
   removeRestaurantTable,
   splitRestaurantOrder,
   undoRestaurantCheck,
@@ -62,6 +64,7 @@ export const RESTAURANT_QUERY_KEY = ["restaurant"] as const;
 const TABLES_KEY = [...RESTAURANT_QUERY_KEY, "tables"] as const;
 const SETTINGS_KEY = [...RESTAURANT_QUERY_KEY, "settings"] as const;
 const ORDERS_KEY = [...RESTAURANT_QUERY_KEY, "orders"] as const;
+const WAREHOUSES_KEY = [...RESTAURANT_QUERY_KEY, "warehouses"] as const;
 
 /** La clave de la cuenta de una mesa: cada acción sobre ella la reemplaza con el detalle que responde. */
 export const restaurantOrderKey = (orderId: string) => [...ORDERS_KEY, orderId] as const;
@@ -70,16 +73,21 @@ const ORDERS_LIST_KEY = [...ORDERS_KEY, "list"] as const;
 
 /**
  * Las sucursales que el usuario puede elegir en el salón y en el historial:
- * con `warehouses:read`, las del inventario; el Cajero no lo tiene y usa las
- * de la caja (`GET /pos/warehouses`), como «Abrir turno». Se devuelve en la
- * forma que `WarehouseSelect` recibe por `source`.
+ * con `warehouses:read`, las del inventario; el Cajero y el Mesero no lo tienen
+ * y usan las del restaurante (`GET /restaurant/warehouses`, con
+ * `restaurant:read`). No las de la caja: exigen `pos:sell`, y el Mesero no
+ * cobra. Se devuelve en la forma que `WarehouseSelect` recibe por `source`.
  */
 export function useRestaurantWarehouses() {
   const { has } = usePermissions();
   const leeSucursales = has("warehouses:read");
   const delInventario = useScopedWarehouses(leeSucursales);
-  const deLaCaja = usePosWarehouses(!leeSucursales);
-  const sucursales = leeSucursales ? delInventario : deLaCaja;
+  const delRestaurante = useQuery<RestaurantWarehouse[], ApiError>({
+    queryKey: WAREHOUSES_KEY,
+    queryFn: listRestaurantWarehouses,
+    enabled: !leeSucursales,
+  });
+  const sucursales = leeSucursales ? delInventario : delRestaurante;
   return { data: sucursales.data, isPending: sucursales.isPending };
 }
 

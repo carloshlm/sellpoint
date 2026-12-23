@@ -6,7 +6,7 @@ import type { App } from "supertest/types";
 import type { PrismaService } from "../../../src/infrastructure/prisma/prisma.service";
 import { MAILER } from "../../../src/modules/mail/mailer.port";
 import type { NoopMailer } from "../../../src/modules/mail/noop.mailer";
-import type { TenantRoleKey } from "../../../src/modules/tenants/role-catalog";
+import type { TenantRoleKey, TraitRoleKey } from "../../../src/modules/tenants/role-catalog";
 import {
   BILLING_TEST_PASSWORD,
   bearer,
@@ -81,7 +81,7 @@ export async function adminDePlataforma(
 export async function usuarioConRol(
   app: INestApplication<App>,
   owner: TenantFixture,
-  rol: TenantRoleKey | { nombre: string },
+  rol: TenantRoleKey | TraitRoleKey | { nombre: string },
   prefix: string,
 ): Promise<string> {
   const roles = await request(app.getHttpServer())

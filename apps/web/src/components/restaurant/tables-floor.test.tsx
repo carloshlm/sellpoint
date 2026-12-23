@@ -4,7 +4,6 @@ import { createMemoryHistory, createRouter, RouterProvider } from "@tanstack/rea
 import { render, screen, waitFor } from "@testing-library/react";
 import { I18nextProvider } from "react-i18next";
 import { createI18n } from "@/i18n";
-import * as posApi from "@/lib/pos/api";
 import { createQueryClient } from "@/lib/query-client";
 import * as restaurantApi from "@/lib/restaurant/api";
 import * as warehousesApi from "@/lib/warehouses/api";
@@ -18,15 +17,12 @@ import { FLOOR_REFRESH_MS } from "./tables-floor";
 
 vi.mock("@/lib/restaurant/api", () => ({
   listRestaurantTables: vi.fn(),
+  listRestaurantWarehouses: vi.fn(),
   getRestaurantSettings: vi.fn(),
   openRestaurantOrder: vi.fn(),
 }));
 vi.mock("@/lib/warehouses/api", () => ({
   listWarehouses: vi.fn(),
-}));
-vi.mock("@/lib/pos/api", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@/lib/pos/api")>()),
-  listPosWarehouses: vi.fn(),
 }));
 const mocked = vi.mocked(restaurantApi);
 
@@ -75,7 +71,7 @@ const floorCalls = () => mocked.listRestaurantTables.mock.calls.length;
 
 beforeEach(() => {
   vi.mocked(warehousesApi.listWarehouses).mockResolvedValue([buildWarehouse()]);
-  vi.mocked(posApi.listPosWarehouses).mockResolvedValue([{ id: "w1", name: "Central" }]);
+  mocked.listRestaurantWarehouses.mockResolvedValue([{ id: "w1", name: "Central" }]);
   mocked.listRestaurantTables.mockResolvedValue([table]);
 });
 
