@@ -98,7 +98,8 @@ ver reportes o administrar usuarios.
 - **Si ya tiene una**, sigue trabajando igual. Mientras se la exijas, no puede quedarse
   sin ninguna.
 - **Para exigírtela a ti mismo**, primero registra la tuya en **Mi perfil**.
-- No puedes cambiarle esto a alguien que tiene más permisos que tú.
+- No puedes cambiarle esto a alguien que tiene más permisos que tú. Quien administra
+  usuarios sí puede dejar de exigírsela a sí mismo.
 
 En una caja que comparten varias personas, la passkey conviene guardarla en el celular
 de cada quien, no en la computadora.

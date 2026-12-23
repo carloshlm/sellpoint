@@ -815,6 +815,27 @@ describe("Passkeys: segundo paso del login y «Mi perfil» (e2e)", () => {
     await http().post("/auth/refresh").set("Cookie", protectedSession.cookie).expect(200);
   });
 
+  it("un token de antes de exigírsela no se renueva cambiando la contraseña", async () => {
+    const owner = await loginWithPassword((await registerOwner()).email);
+    const cashier = await inviteCashier(owner);
+    const session = await loginWithPassword(cashier.email);
+    // Por la base, sin cortar la época: el token que se emitió en ese mismo segundo.
+    await prisma.withTenantContext(cashier.tenantId, (tx) =>
+      tx.user.update({ where: { id: cashier.userId }, data: { passkeyRequired: true } }),
+    );
+
+    const refused = await http()
+      .post("/auth/change-password")
+      .set(bearer(session))
+      .set("Cookie", session.cookie)
+      .send({ currentPassword: PASSWORD, newPassword: "otra-contraseña-larga" })
+      .expect(401);
+    expect(refused.body).toMatchObject({ code: "auth.token_stale" });
+    expect(refused.body).not.toHaveProperty("accessToken");
+    // Y la contraseña sigue siendo la suya: con ella llega al alta de su passkey.
+    await startSetup(cashier.email);
+  });
+
   it("entrar con la contraseña mientras se la exigen no deja una sesión sin passkey", async () => {
     const owner = await loginWithPassword((await registerOwner()).email);
     const cashier = await inviteCashier(owner);

@@ -98,6 +98,7 @@ function buildService(overrides?: {
     createRefreshToken: jest.fn().mockResolvedValue({ id: "rt-new" }),
     holdUserForSession: jest.fn().mockResolvedValue(undefined),
     needsSecondStep: jest.fn().mockResolvedValue(false),
+    lockPasskeys: jest.fn().mockResolvedValue({ count: 0, required: false }),
     findSessionMfaAt: jest.fn().mockResolvedValue(null),
     findPasswordResetTokenByHash: jest
       .fn()

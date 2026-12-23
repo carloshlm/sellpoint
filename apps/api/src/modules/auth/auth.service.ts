@@ -980,6 +980,13 @@ export class AuthService implements OnModuleInit {
     );
 
     const permissions = await this.prisma.withTenantContext(user.tenantId, async (tx) => {
+      // Aquí se firma un token nuevo: si entre tanto le exigieron la passkey, o
+      // registró una desde otra sesión, uno que no la usó no se alarga por esta
+      // puerta. Vuelve a entrar, y ahí se le pide.
+      const { count, required } = await this.authRepository.lockPasskeys(tx, user.userId);
+      if (!user.mfa && (required || count > 0)) {
+        throw new UnauthorizedException({ message: "auth.token_stale" });
+      }
       await this.authRepository.updateUserPassword(tx, user.userId, passwordHash, null, false);
       await this.secondStep.cancelPending(tx, user.userId);
       await this.authRepository.revokeOtherRefreshTokenFamiliesForUser(
