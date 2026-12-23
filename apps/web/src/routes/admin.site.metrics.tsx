@@ -9,6 +9,7 @@ import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, Navigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
+import { BackofficeNeedsPasskey, needsPasskey } from "@/components/admin/backoffice-needs-passkey";
 import { OnboardingGate } from "@/components/auth/onboarding-gate";
 import { ProtectedRoute } from "@/components/auth/protected-route";
 import {
@@ -83,6 +84,9 @@ function SiteMetricsContent() {
 
   if (user && user.isPlatformAdmin !== true) {
     return <Navigate to="/dashboard" replace />;
+  }
+  if (needsPasskey(error)) {
+    return <BackofficeNeedsPasskey />;
   }
 
   return (

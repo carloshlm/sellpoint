@@ -4,6 +4,7 @@ import { createFileRoute, Link, Navigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { businessTypeLabelKey } from "@/business-types/labels";
+import { BackofficeNeedsPasskey, needsPasskey } from "@/components/admin/backoffice-needs-passkey";
 import { OnboardingGate } from "@/components/auth/onboarding-gate";
 import { ProtectedRoute } from "@/components/auth/protected-route";
 import { AppLayout } from "@/components/layout/app-layout";
@@ -18,7 +19,8 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { getAdminTenants } from "@/lib/billing/api";
+import type { ApiError } from "@/lib/api";
+import { type AdminTenants, getAdminTenants } from "@/lib/billing/api";
 import { formatDeadline } from "@/lib/billing/dates";
 import { formatBusinessDate } from "@/lib/inventory/format-date";
 import { MODULE_NAV } from "@/lib/modules/nav";
@@ -58,7 +60,7 @@ function TenantsContent() {
   const locale = i18n.language === "en" ? "en" : "es";
   const [busqueda, setBusqueda] = useState("");
   const [tipo, setTipo] = useState<BusinessTypeFilter | "">("");
-  const { data } = useQuery({
+  const { data, error } = useQuery<AdminTenants, ApiError>({
     queryKey: ["admin", "billing", "tenants"],
     queryFn: getAdminTenants,
     enabled: user?.isPlatformAdmin === true,
@@ -67,6 +69,9 @@ function TenantsContent() {
 
   if (user && user.isPlatformAdmin !== true) {
     return <Navigate to="/dashboard" replace />;
+  }
+  if (needsPasskey(error)) {
+    return <BackofficeNeedsPasskey />;
   }
 
   const texto = busqueda.trim().toLowerCase();

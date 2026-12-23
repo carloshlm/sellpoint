@@ -625,7 +625,7 @@ La aplicación puede tener errores; la base no debe dejar que se conviertan en f
 - **«El administrador ve todas las sucursales» se decide por permisos, no por nombre:** quien tiene a la vez `roles:manage` y `users:manage` (`TENANT_ADMIN_PERMISSION_CODES`) se salta el alcance. El resto, si tiene sucursales asignadas, queda filtrado a ellas en los repositorios, y sin ninguna asignada ve todas (§3.4; `infrastructure/warehouse-scope/`).
 - **Sin escalada de privilegios:** nadie da un permiso que no tiene ni asigna un rol con permisos que no tiene, y el último administrador activo no se puede quitar.
 - **El plan también es una barrera:** `@RequiresFeature` (402 si el plan no lo incluye) y `@RequiresModule` (un módulo apagado no responde ni para leer).
-- **El backoffice del operador** pide cuatro llaves a la vez, y la marca de administrador de plataforma no viaja en el token, así que revocarla es inmediato (SEGURIDAD §2.3).
+- **El backoffice del operador** pide cuatro llaves a la vez, y la marca de administrador de plataforma no viaja en el token, así que revocarla es inmediato. Además, la sesión tiene que haber pasado por el segundo paso: el access token trae `mfa` (SEGURIDAD §2.3).
 
 ### 5.4 El borde y la API
 

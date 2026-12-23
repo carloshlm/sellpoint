@@ -386,6 +386,29 @@ guiones están en `infrastructure/scripts/`.
 | Migrar la base de desarrollo | `pnpm test` migra solo `sellpoint_test`. La del servidor local va aparte: `cd apps/api && DATABASE_URL="postgresql://sellpoint:sellpoint@localhost:5432/sellpoint_dev" pnpm exec prisma migrate deploy` | ARQUITECTURA §9 |
 | Antes de un cambio grande de infraestructura | ⚠️ Hoy solo existe el respaldo de la base (§4). El snapshot de la máquina en Vultr está pospuesto (F6-DR-01) | IMPLEMENTACION, F6-DR-01 |
 
+### Recuperar el backoffice sin passkey ni códigos de respaldo
+
+Ninguna pantalla le quita la passkey a la cuenta del operador: así, quien controle otra cuenta no puede
+bajarle la protección. Si se pierden la passkey **y** los 10 códigos, se borran desde el servidor. Es la
+excepción a «no escribas a mano» (§5). En el sandbox cambian el contenedor y la base.
+
+1. Abre la base: `docker exec -it sellpoint-postgres psql -U sellpoint -d sellpoint_prod`.
+2. Pega esto con tu correo. Los tres conteos tienen que ser de tu cuenta: una o más passkeys, hasta 10
+   códigos y las sesiones que tenías abiertas. Si algo no cuadra, `ROLLBACK;` en vez de `COMMIT;`.
+
+   ```sql
+   \set correo 'TU_CORREO'
+   BEGIN;
+   DELETE FROM user_passkeys WHERE user_id = (SELECT id FROM users WHERE email = :'correo' AND is_platform_admin);
+   DELETE FROM user_recovery_codes WHERE user_id = (SELECT id FROM users WHERE email = :'correo' AND is_platform_admin);
+   UPDATE refresh_tokens SET revoked_at = now()
+    WHERE revoked_at IS NULL AND user_id = (SELECT id FROM users WHERE email = :'correo' AND is_platform_admin);
+   COMMIT;
+   ```
+
+3. Entra con tu contraseña y registra otra passkey en «Mi perfil»: el backoffice abre en ese momento.
+   Guarda los códigos nuevos.
+
 ---
 
 ## 9. Cuentas y accesos
@@ -406,7 +429,7 @@ Ningún valor secreto vive en este documento ni en el repo: aquí solo dice **d�
 | Sentry | Errores | `SENTRY_DSN` en el `.env` (API) y `VITE_SENTRY_DSN` horneado en el build (web) | Carlos |
 | UptimeRobot | Monitores | Cuenta de Carlos; avisa al correo personal de Carlos | Carlos |
 | Registrador de `sellpointy.com` | El dominio | ⚠️ **Por confirmar**: no consta en el repo | Carlos |
-| Backoffice de la plataforma | Operar cobros y negocios | La marca en la base más el correo en `BILLING_ADMIN_EMAILS` (SEGURIDAD §2.3) | Carlos |
+| Backoffice de la plataforma | Operar cobros y negocios | La marca en la base, el correo en `BILLING_ADMIN_EMAILS` y una passkey (SEGURIDAD §2.3). Producción y sandbox llevan passkeys distintas. Los 10 códigos de respaldo de cada una se guardan fuera del equipo; sin passkey ni códigos, §8 | Carlos |
 
 **Correos de contacto:** alertas al correo personal de Carlos (`ALERT_EMAIL` en el `.env` del servidor); privacidad, `privacy@sellpointy.com`.
 
@@ -416,7 +439,7 @@ Ningún valor secreto vive en este documento ni en el repo: aquí solo dice **d�
 
 - **Un push bloqueado por el clasificador del modo automático lo hace Carlos.** El asistente no debe buscar otra ruta para empujar.
 - Para entrar al servidor, el asistente usa el alias `sellpoint-prod` de `~/.ssh/config`, y solo con la autorización de Carlos para esa operación.
-- Tiene dos usuarios de prueba en la app: uno normal en producción y uno **administrador de plataforma** en el sandbox. El backoffice se prueba en el sandbox, no en producción. Sus contraseñas viven fuera del repo, en la carpeta de credenciales de Carlos.
+- Tiene dos usuarios de prueba en la app: uno normal en producción y uno **administrador de plataforma** en el sandbox. El backoffice se prueba en el sandbox, no en producción, y pide una passkey también ahí. Sus contraseñas viven fuera del repo, en la carpeta de credenciales de Carlos.
 
 ---
 

@@ -14,6 +14,7 @@
   "paid_at_in_future": "The payment date cannot be in the future: record what already happened.",
   "payment_already_voided": "This payment was already voided.",
   "payment_period_overlap": "That payment's period overlaps with one already recorded.",
+  "passkey_required": "To open the backoffice, add a passkey in “My profile”.",
   "plan_not_found": "That plan does not exist.",
   "plan_required": "Missing plan: this business has no previous subscription to inherit it from.",
   "reactivation_window_over": "The paid period is over: reactivation happens through a new payment.",

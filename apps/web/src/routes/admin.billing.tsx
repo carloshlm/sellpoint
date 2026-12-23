@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, Navigate } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { BackofficeNeedsPasskey, needsPasskey } from "@/components/admin/backoffice-needs-passkey";
 import { OnboardingGate } from "@/components/auth/onboarding-gate";
 import { ProtectedRoute } from "@/components/auth/protected-route";
 import { TenantDetailDialog } from "@/components/billing/tenant-detail-dialog";
@@ -21,6 +22,7 @@ import {
 } from "@/components/ui/table";
 import type { ApiError } from "@/lib/api";
 import {
+  type AdminTenants,
   getAdminTenants,
   getPaymentQuote,
   type PaymentQuote,
@@ -94,7 +96,7 @@ function AdminBilling() {
   // El diálogo de la última cotización aplicada: abrirlo de nuevo rehace todo.
   const pagandoAplicado = useRef<typeof pagando>(null);
 
-  const { data } = useQuery({
+  const { data, error: tenantsError } = useQuery<AdminTenants, ApiError>({
     queryKey: ["admin", "billing", "tenants"],
     queryFn: getAdminTenants,
     enabled: user?.isPlatformAdmin === true,
@@ -211,6 +213,9 @@ function AdminBilling() {
 
   if (user && user.isPlatformAdmin !== true) {
     return <Navigate to="/dashboard" replace />;
+  }
+  if (needsPasskey(tenantsError)) {
+    return <BackofficeNeedsPasskey />;
   }
 
   // El dueño de la plataforma ve la fecha DE CADA NEGOCIO en la zona de ese

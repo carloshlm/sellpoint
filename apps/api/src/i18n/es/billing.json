@@ -14,6 +14,7 @@
   "paid_at_in_future": "La fecha del pago no puede ser futura: se registra lo que ya ocurrió.",
   "payment_already_voided": "Este pago ya fue anulado.",
   "payment_period_overlap": "El período de ese pago se encima con uno ya registrado.",
+  "passkey_required": "Para abrir el backoffice, registra una passkey en «Mi perfil».",
   "plan_not_found": "Ese plan no existe.",
   "plan_required": "Falta el plan: este negocio no tiene una suscripción previa de la cual heredarlo.",
   "reactivation_window_over": "El período pagado ya venció: la reactivación es con un nuevo pago.",

@@ -4,6 +4,7 @@ import { ConfigService } from "@nestjs/config";
 import request from "supertest";
 import type { App } from "supertest/types";
 import type { PrismaService } from "../../../src/infrastructure/prisma/prisma.service";
+import { TokenService } from "../../../src/modules/auth/services/token.service";
 import { MAILER } from "../../../src/modules/mail/mailer.port";
 import type { NoopMailer } from "../../../src/modules/mail/noop.mailer";
 import { extractTokenFromLink } from "./extract-token-from-link";
@@ -74,6 +75,10 @@ export async function registerTenant(
  * `PlatformAdminGuard`: flag en la fila, email en la whitelist del env,
  * status active y email verificado (las dos últimas ya las trae el registro).
  *
+ * F10-PASSKEY-04: el backoffice pide además una sesión que pasó el segundo
+ * paso. El fixture cambia su `token` por el mismo con esa marca; registrar la
+ * passkey de verdad y entrar con ella lo prueba `admin-second-step`.
+ *
  * ⚠ La whitelist se prende con `ConfigService#set()` y NO con `process.env`:
  * `ConfigModule.forRoot()` valida y CONGELA el entorno en el instante en que
  * `AppModule` se importa —antes de cualquier `beforeAll`—, así que mutar
@@ -94,6 +99,10 @@ export async function makePlatformAdmin(
     tx.user.update({ where: { id: fixture.userId }, data: { isPlatformAdmin: true } }),
   );
   app.get(ConfigService).set("BILLING_ADMIN_EMAILS", fixture.email);
+
+  const tokens = app.get(TokenService);
+  const { sub, tenantId, permissions, locale } = tokens.verifyAccessToken(fixture.token);
+  fixture.token = tokens.signAccessToken({ sub, tenantId, permissions, locale, mfa: true });
 }
 
 /**

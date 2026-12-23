@@ -2,6 +2,7 @@ import type { Currency } from "@sellpoint/shared";
 import { createFileRoute, Navigate, useNavigate } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
 import { z } from "zod";
+import { BackofficeNeedsPasskey, needsPasskey } from "@/components/admin/backoffice-needs-passkey";
 import { TenantDangerZone } from "@/components/admin/tenant-danger-zone";
 import { TenantDashboardTab } from "@/components/admin/tenant-dashboard-tab";
 import { TenantInternalCard } from "@/components/admin/tenant-internal-card";
@@ -45,11 +46,14 @@ function TenantDetailContent() {
   const { tab } = Route.useSearch();
   const navigate = useNavigate();
   const user = useAuthStore((state) => state.user);
-  const { data: overview, isPending, isError } = useTenantOverview(tenantId);
+  const { data: overview, isPending, isError, error } = useTenantOverview(tenantId);
   const k = (sufijo: string) => t(`common.billing.admin.tenants.${sufijo}`);
 
   if (user && user.isPlatformAdmin !== true) {
     return <Navigate to="/dashboard" replace />;
+  }
+  if (needsPasskey(error)) {
+    return <BackofficeNeedsPasskey />;
   }
 
   const irA = (nueva: Tab) =>

@@ -403,6 +403,11 @@
     },
     "admin": {
       "title": "Billing",
+      "needsPasskey": {
+        "title": "Add a passkey to open the backoffice",
+        "body": "This section shows every business's data, so a password isn't enough. Add your passkey in “My profile” and come back: you don't need to sign out.",
+        "action": "Go to “My profile”"
+      },
       "noMrr": "No active payments yet.",
       "tenant": "Business",
       "plan": "Plan",

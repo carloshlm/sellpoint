@@ -159,7 +159,9 @@ La puerta es el **`PlatformAdminGuard`: cuatro llaves en AND** —
 `users.is_platform_admin` **y** email en `BILLING_ADMIN_EMAILS` (env,
 obligatoria en producción) **y** cuenta activa **y** email verificado. El
 flag no viaja en el JWT: se consulta por PK en cada request de `/admin/*`,
-así que revocarlo es inmediato.
+así que revocarlo es inmediato. Con las cuatro, la sesión tiene que haber
+pasado por el segundo paso (`mfa` en el access token: passkey o código de
+respaldo); si no, responde 403 `billing.passkey_required`.
 
 La operación semanal vive en la UI: **`app.sellpointy.com/admin/billing`**
 (tabla de negocios + expediente + modal "Registrar pago"). La tabla lista

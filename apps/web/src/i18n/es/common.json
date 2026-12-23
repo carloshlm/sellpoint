@@ -403,6 +403,11 @@
     },
     "admin": {
       "title": "Cobros",
+      "needsPasskey": {
+        "title": "Registra una passkey para abrir el backoffice",
+        "body": "Aquí se ven los datos de todos los negocios, así que no basta con la contraseña. Agrega tu passkey en «Mi perfil» y vuelve: no tienes que cerrar sesión.",
+        "action": "Ir a «Mi perfil»"
+      },
       "noMrr": "Sin pagos vigentes todavía.",
       "tenant": "Negocio",
       "plan": "Plan",

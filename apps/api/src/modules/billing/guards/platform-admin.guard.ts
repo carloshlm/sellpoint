@@ -25,6 +25,11 @@ type AuthenticatedRequest = { user?: AuthUser };
  * whitelist no sirve sin el flag. El flag NO viaja en el JWT a propósito: un
  * token de 15 minutos conservaría el privilegio tras revocarlo — se consulta
  * por PK en cada request, y solo /admin/* paga esa query.
+ *
+ * F10-PASSKEY-04: además, la SESIÓN tiene que haber pasado el segundo paso
+ * (passkey o código de respaldo). Las cuatro llaves dicen quién puede entrar;
+ * esta, que quien entra es esa persona y no alguien que supo su contraseña. Se
+ * revisa al final: a quien no administra la plataforma no se le explica nada.
  */
 @Injectable()
 export class PlatformAdminGuard implements CanActivate {
@@ -44,6 +49,9 @@ export class PlatformAdminGuard implements CanActivate {
       !(await holdsPlatformAdminKeys(this.prisma, this.configService, user))
     ) {
       throw new ForbiddenException({ message: "billing.not_platform_admin" });
+    }
+    if (!user.mfa) {
+      throw new ForbiddenException({ message: "billing.passkey_required" });
     }
 
     return true;
