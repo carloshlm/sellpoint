@@ -256,6 +256,51 @@ describe("Throttling de /auth/* (e2e)", () => {
     await loginAttempt(uniqueEmail(), ip).then((r) => expect(r.status).toBe(429));
   });
 
+  // Le pasó a Carlos en producción (2026-12-22) al probar su passkey: cerrar
+  // sesión gastaba un intento que nadie devolvía. En una caja compartida, donde
+  // salen y entran varias personas, dejaba fuera al siguiente.
+  const sessionCookie = (response: request.Response): string => {
+    const lines = (response.headers["set-cookie"] as unknown as string[] | undefined) ?? [];
+    const cookie = lines.find((line) => line.startsWith("sp_refresh="))?.split(";")[0];
+    if (!cookie) throw new Error("El login no dejó la cookie de sesión");
+    return cookie;
+  };
+  const logoutFrom = (ip: string, cookie: string) =>
+    request(app.getHttpServer())
+      .post("/auth/logout")
+      .set("X-Forwarded-For", ip)
+      .set("Cookie", cookie);
+
+  it("entrar y salir ocho veces en la misma máquina no deja fuera al siguiente", async () => {
+    const owner = await ownerWithoutThrottle();
+    const ip = nextFakeIp();
+
+    for (let i = 0; i < 8; i += 1) {
+      const login = await loginAttempt(owner.email, ip, BILLING_TEST_PASSWORD);
+      expect(login.status).toBe(200);
+      expect((await logoutFrom(ip, sessionCookie(login))).status).toBe(204);
+    }
+  });
+
+  it("con los intentos agotados también se puede cerrar sesión, y queda cerrada", async () => {
+    const owner = await ownerWithoutThrottle();
+    const ip = nextFakeIp();
+    const login = await loginAttempt(owner.email, ip, BILLING_TEST_PASSWORD);
+    const cookie = sessionCookie(login);
+    for (let i = 0; i < 6; i += 1) {
+      await loginAttempt(uniqueEmail(), ip);
+    }
+
+    expect((await logoutFrom(ip, cookie)).status).toBe(204);
+    await request(app.getHttpServer())
+      .post("/auth/refresh")
+      .set("X-Forwarded-For", ip)
+      .set("Cookie", cookie)
+      .expect(401);
+    // Salir no perdona los fallos: la IP sigue frenada para entrar.
+    expect((await loginAttempt(uniqueEmail(), ip)).status).toBe(429);
+  });
+
   it("forgot-password tiene su límite por correo (mismo email, IPs distintas): el 11º → 429", async () => {
     const email = uniqueEmail();
 

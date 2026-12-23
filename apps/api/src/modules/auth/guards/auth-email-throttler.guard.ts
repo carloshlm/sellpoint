@@ -82,8 +82,14 @@ const LOGIN_EMAIL_CAP_MULTIPLIER = 10;
  * un diálogo que NO se puede ignorar. Una oficina detrás de un mismo NAT
  * donde seis personas aceptan el mismo día dejaría a la sexta atrapada entre
  * un diálogo obligatorio y un 429 del que no puede salir.
+ *
+ * `logout` se sumó tras otro bloqueo REAL en producción (2026-12-22): cada
+ * cierre de sesión gastaba un intento que nadie devolvía, así que en una caja
+ * compartida cinco cambios de turno dejaban fuera al siguiente. Y con los
+ * intentos agotados salir respondía 429 SIN revocar la sesión ni borrar la
+ * cookie. No adivina nada: se identifica con la misma cookie que `refresh`.
  */
-const IP_THROTTLE_EXEMPT_HANDLERS = new Set(["listSessions", "refresh", "acceptTerms"]);
+const IP_THROTTLE_EXEMPT_HANDLERS = new Set(["listSessions", "refresh", "acceptTerms", "logout"]);
 
 /**
  * f1-auth AD-7 / U6-02: throttling de `/auth/*` — combina dimensiones

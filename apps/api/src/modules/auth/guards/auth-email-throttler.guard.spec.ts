@@ -67,7 +67,7 @@ describe("AuthEmailThrottlerGuard", () => {
 
   it("auth-ip aplica en CUALQUIER handler de /auth/* (no solo login/forgotPassword)", async () => {
     const { guard, storage } = buildGuard();
-    const context = buildContext({ handlerName: "logout" });
+    const context = buildContext({ handlerName: "resetPassword" });
 
     await expect(guard.canActivate(context)).resolves.toBe(true);
     expect(storage.increment).toHaveBeenCalledWith(
@@ -314,6 +314,16 @@ describe("AuthEmailThrottlerGuard", () => {
       increment: () => Promise.resolve({ isBlocked: true }),
     });
     const context = buildContext({ handlerName: "refresh" });
+
+    await expect(guard.canActivate(context)).resolves.toBe(true);
+    expect(storage.increment).not.toHaveBeenCalled();
+  });
+
+  it("logout queda EXENTO del throttle de IP: salir no gasta intentos ni se puede negar", async () => {
+    const { guard, storage } = buildGuard({
+      increment: () => Promise.resolve({ isBlocked: true }),
+    });
+    const context = buildContext({ handlerName: "logout" });
 
     await expect(guard.canActivate(context)).resolves.toBe(true);
     expect(storage.increment).not.toHaveBeenCalled();
