@@ -70,7 +70,11 @@ export const INVENTORY: Screen[] = [
     as: "owner",
     path: "/movements/exits",
     prepare: (page) => openDocument(page, "SAL-000001"),
-    target: (page) => [title(page, "SAL-000001"), page.locator("table")],
+    target: (page) => [
+      title(page, "SAL-000001"),
+      page.locator("table"),
+      page.getByTestId("line-counts"),
+    ],
   },
 
   // ── Capítulo 24 — Traspasos entre sucursales ───────────────────────────
@@ -123,8 +127,15 @@ export const INVENTORY: Screen[] = [
     chapter: "04-inventory/25-physical-count.md",
     as: "owner",
     path: "/movements/counts",
+    // El resumen queda al fondo de una ventana normal: con una alta caben
+    // también la tabla y su conteo sin desplazar la página.
+    viewport: { width: 1280, height: 1600 },
     prepare: (page) => openDocument(page, "INV-000001"),
-    target: (page) => [page.getByTestId("count-summary"), page.locator("table")],
+    target: (page) => [
+      page.getByTestId("count-summary"),
+      page.locator("table"),
+      page.getByTestId("line-counts"),
+    ],
   },
 
   // ── Capítulo 26 — Lotes y próximos a vencer ────────────────────────────

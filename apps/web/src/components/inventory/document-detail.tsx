@@ -22,6 +22,7 @@ import { Link } from "@tanstack/react-router";
 import { Fragment, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ConfirmDialog } from "@/components/common/confirm-dialog";
+import { LineCounts } from "@/components/common/line-counts";
 import { Money } from "@/components/common/money";
 import { MoneyInput } from "@/components/form/money-input";
 import { Button } from "@/components/ui/button";
@@ -511,6 +512,18 @@ export function DocumentDetail({ documentId }: DocumentDetailProps) {
             </tbody>
           </table>
         </ScrollableTable>
+      )}
+
+      {/* El documento ENTERO, aunque «solo discrepancias» esconda filas. En un
+          inventario físico las piezas son las contadas. */}
+      {!sinLineas && (
+        <LineCounts
+          lines={document.rows.map((row) => ({
+            quantity: esConteo ? (row.counted ?? null) : row.quantityInput,
+            presentationId: esConteo ? null : row.presentationId,
+            product: productosPorId.get(row.productId),
+          }))}
+        />
       )}
 
       {dialog === "confirm" && (

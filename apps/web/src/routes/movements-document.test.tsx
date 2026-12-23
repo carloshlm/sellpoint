@@ -1034,6 +1034,56 @@ describe("el queso en varios renglones (F10-BULK-06 y 08)", () => {
   });
 });
 
+describe("renglones, piezas y granel del documento (Carlos, 2026-12-23)", () => {
+  it("una caja cuenta 1 y lo que se pesa va en su propia fila", async () => {
+    const doc = detalle();
+    const fila = doc.rows[0] as DocumentRow;
+    const producto = doc.products[0] as DocumentDetail["products"][number];
+    mocked.getDocument.mockResolvedValue({
+      ...doc,
+      rows: [
+        { ...fila, quantityInput: "50.0000", quantityBase: "50.0000" },
+        {
+          ...fila,
+          id: "line-2",
+          lineNo: 2,
+          presentationId: "caja",
+          quantityInput: "3",
+          quantityBase: "36",
+        },
+        {
+          ...fila,
+          id: "line-3",
+          lineNo: 3,
+          productId: "p2",
+          quantityInput: "0.75",
+          quantityBase: "0.75",
+        },
+      ],
+      products: [
+        {
+          ...producto,
+          presentations: [
+            { id: "caja", name: "Caja ×12", factor: "12", allowFractionalInput: false },
+          ] as unknown as typeof producto.presentations,
+        },
+        { ...producto, id: "p2", sku: "QUE-1", name: "Queso", baseUnit: "kg" },
+      ],
+    });
+    await renderDoc();
+    expect(await screen.findByTestId("line-counts")).toHaveTextContent(
+      "Renglones3Piezas53Kilogramos0.750",
+    );
+  });
+
+  it("sin líneas no hay nada que contar", async () => {
+    mocked.getDocument.mockResolvedValue(detalle({ rows: [], lineCount: 0 }));
+    await renderDoc();
+    await screen.findByText("ENT-000042");
+    expect(screen.queryByTestId("line-counts")).not.toBeInTheDocument();
+  });
+});
+
 describe("Cabecera de una recepción de traspaso", () => {
   const recepcion = () =>
     detalle({

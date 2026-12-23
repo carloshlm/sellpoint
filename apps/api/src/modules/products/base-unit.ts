@@ -298,6 +298,15 @@ export async function basePresentationIds(
 }
 
 /**
+ * ¿El renglón va en un empaque? `bases` es lo que devolvió
+ * `basePresentationIds`. Sin presentación, va en la unidad base. Lo usan los
+ * papeles para contar piezas (`countItems` y `countDocumentLines`).
+ */
+export function isPackageLine(bases: ReadonlySet<string>, presentationId: string | null): boolean {
+  return presentationId !== null && !bases.has(presentationId);
+}
+
+/**
  * F10-BULK-14 — cuando la unidad base SÍ cambia (sin historial), la
  * presentación base la acompaña. Antes conservaba el nombre y el «Solo
  * enteros» de la unidad anterior: un producto pasado de pieza a kilogramo

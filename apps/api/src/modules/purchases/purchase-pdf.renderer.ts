@@ -1,5 +1,6 @@
 import {
   type Currency,
+  countDocumentLines,
   currencyName,
   formatAmount,
   formatQuantityWithDecimals,
@@ -10,6 +11,7 @@ import {
   totalMismatch,
 } from "@sellpoint/shared";
 import {
+  bloqueDeConteo,
   encabezadoNegocio,
   GRIS,
   type PdfTenant,
@@ -47,6 +49,9 @@ export interface PdfPurchaseLine {
   sku: string;
   description: string;
   presentationName: string | null;
+  /** Deciden si el renglón suma piezas o va a granel (`countDocumentLines`). */
+  baseUnit: string;
+  isPackage: boolean;
   quantity: string | null;
   /**
    * ¿La cantidad admite decimales? La decide la PRESENTACIÓN (y sin ella, la
@@ -233,6 +238,7 @@ export function buildPurchaseDefinition(input: PdfPurchaseInput, t: Translate) {
         layout: TABLA_COMPACTA,
         fontSize: 8,
       },
+      bloqueDeConteo(countDocumentLines(lines), t, locale),
       ...(charges.length > 0
         ? [
             {

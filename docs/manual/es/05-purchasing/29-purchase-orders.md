@@ -33,6 +33,11 @@ la factura (capítulo 28, «Compras con la factura del proveedor»).
    la factura del proveedor»).
 4. Presiona **Emitir orden** y confirma.
 
+Debajo de los productos, la orden dice cuántos **Renglones** y cuántas **Piezas**
+estás pidiendo, contados igual que en la compra (capítulo 28, «Compras con la
+factura del proveedor»). El PDF de la orden también los lleva, para que tu
+proveedor los coteje al surtir.
+
 Al emitirla, los productos y los costos acordados quedan fijos. Cada orden lleva
 su folio (`OCO-000001`), y con **Imprimir** bajas el PDF para mandárselo al
 proveedor.
@@ -59,6 +64,9 @@ Cada vez que llega mercancía de la orden:
 3. Si la mercancía trae **Remisión o packing slip**, anota su número para
    cotejarlo después con la factura.
 4. Presiona **Confirmar recepción**.
+
+Los **Renglones** y las **Piezas** de abajo son los de lo que llegó: compáralos
+con la remisión antes de confirmar.
 
 ![Una recepción: lo que llegó de la orden](screen:purchase-receipt)
 

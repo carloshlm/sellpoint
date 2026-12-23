@@ -6,6 +6,7 @@ import type { TDocumentDefinitions } from "pdfmake/interfaces";
 import { Prisma } from "../../generated/prisma/client";
 import { PrismaService } from "../../infrastructure/prisma/prisma.service";
 import type { AuthUser } from "../auth/types/auth-user";
+import { basePresentationIds, isPackageLine } from "../products/base-unit";
 import { TicketSettingsService } from "../tenants/ticket-settings.service";
 import { channelBriefOf } from "./sale-channels.service";
 import {
@@ -451,6 +452,7 @@ export class TicketService {
             select: { id: true, name: true, factor: true },
           });
     const presentacionPorId = new Map(presentaciones.map((p) => [p.id, p]));
+    const bases = await basePresentationIds(tx, presentationIds.length === 0 ? [] : productIds);
 
     const serviceIds = lines.map((l) => l.serviceId).filter((id): id is string => id !== null);
     const servicios =
@@ -480,6 +482,7 @@ export class TicketService {
         quantity: line.quantity.toString(),
         // Un servicio no sale del anaquel: sin unidad base.
         baseUnit: producto?.baseUnit ?? null,
+        isPackage: isPackageLine(bases, line.presentationId),
         presentation:
           presentacion === undefined
             ? null

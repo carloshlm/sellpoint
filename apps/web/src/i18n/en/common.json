@@ -4,6 +4,10 @@
     "welcome": "Hi, {{name}}",
     "placeholder": "Your dashboard will live here. We're building it."
   },
+  "lineCounts": {
+    "lines": "Lines",
+    "pieces": "Pieces"
+  },
   "captureUnit": {
     "label": "Enter the quantity in {{unit}}",
     "minimum": "The minimum quantity is {{min}}."

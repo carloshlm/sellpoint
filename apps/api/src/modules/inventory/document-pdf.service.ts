@@ -7,6 +7,7 @@ import { Prisma } from "../../generated/prisma/client";
 import { PrismaService } from "../../infrastructure/prisma/prisma.service";
 import type { UserScope } from "../../infrastructure/warehouse-scope/request-warehouse-scope";
 import type { AuthUser } from "../auth/types/auth-user";
+import { basePresentationIds, isPackageLine } from "../products/base-unit";
 import {
   buildDocumentDefinition,
   type PdfDocumentInput,
@@ -44,7 +45,7 @@ type PdfDocumentSource = {
     expiresAt: Date | null;
     location: string | null;
     product: { sku: string; name: string; baseUnit: string };
-    presentation: { name: string; factor: Prisma.Decimal } | null;
+    presentation: { id: string; name: string; factor: Prisma.Decimal } | null;
   }[];
   movements: {
     productId: string;
@@ -53,7 +54,7 @@ type PdfDocumentSource = {
     unitCost: Prisma.Decimal | null;
     location: string | null;
     product: { sku: string; name: string; baseUnit: string };
-    presentation: { name: string; factor: Prisma.Decimal } | null;
+    presentation: { id: string; name: string; factor: Prisma.Decimal } | null;
     lot: { lotCode: string; expiresAt: Date | null } | null;
   }[];
 };
@@ -113,7 +114,8 @@ function teoricoDeConteo(
   return (l.theoretical ?? l.quantity)?.toString() ?? null;
 }
 
-export function pdfRowsFor(document: PdfDocumentSource): PdfRow[] {
+/** `bases` son las presentaciones base de sus productos (`basePresentationIds`). */
+export function pdfRowsFor(document: PdfDocumentSource, bases: ReadonlySet<string>): PdfRow[] {
   const esConteo = document.type === "physical_count";
   // Una asignación de lote asienta la salida del saldo sin lote y la entrada a
   // cada lote con el mismo folio: el total no cambió. Lo que se imprime son
@@ -128,6 +130,8 @@ export function pdfRowsFor(document: PdfDocumentSource): PdfRow[] {
       sku: m.product.sku,
       name: m.product.name,
       presentationName: m.presentation?.name ?? null,
+      presentationFactor: m.presentation?.factor.toString() ?? null,
+      isPackage: isPackageLine(bases, m.presentation?.id ?? null),
       // Lo que se TECLEÓ, reconstruido con el factor (Carlos, 2026-09-02): el
       // movimiento vive en unidad base, pero quien lee el papel contó cajas.
       quantityInput:
@@ -150,6 +154,8 @@ export function pdfRowsFor(document: PdfDocumentSource): PdfRow[] {
     sku: l.product.sku,
     name: l.product.name,
     presentationName: l.presentation?.name ?? null,
+    presentationFactor: l.presentation?.factor.toString() ?? null,
+    isPackage: isPackageLine(bases, l.presentation?.id ?? null),
     quantityInput: l.quantity?.toString() ?? null,
     quantityBase: l.quantity?.toString() ?? null,
     baseUnit: l.product.baseUnit,
@@ -222,14 +228,14 @@ export class DocumentPdfService {
             orderBy: { lineNo: "asc" },
             include: {
               product: { select: { sku: true, name: true, baseUnit: true } },
-              presentation: { select: { name: true, factor: true } },
+              presentation: { select: { id: true, name: true, factor: true } },
             },
           },
           movements: {
             orderBy: { seq: "asc" },
             include: {
               product: { select: { sku: true, name: true, baseUnit: true } },
-              presentation: { select: { name: true, factor: true } },
+              presentation: { select: { id: true, name: true, factor: true } },
               lot: { select: { lotCode: true, expiresAt: true } },
             },
           },
@@ -256,7 +262,11 @@ export class DocumentPdfService {
       const nombre = (p: { firstName: string; lastName: string } | null) =>
         p === null ? null : shortName(p);
 
-      const rows = pdfRowsFor(document);
+      const bases = await basePresentationIds(
+        tx,
+        [...document.lines, ...document.movements].map((l) => l.productId),
+      );
+      const rows = pdfRowsFor(document, bases);
 
       return {
         folio: document.folio,

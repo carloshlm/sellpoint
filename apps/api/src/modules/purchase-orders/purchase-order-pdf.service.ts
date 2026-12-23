@@ -6,6 +6,7 @@ import { FONTS } from "../../common/pdf/pdf-blocks";
 import { PrismaService } from "../../infrastructure/prisma/prisma.service";
 import type { UserScope } from "../../infrastructure/warehouse-scope/request-warehouse-scope";
 import type { AuthUser } from "../auth/types/auth-user";
+import { basePresentationIds, isPackageLine } from "../products/base-unit";
 import { derivesFractionalInput } from "../products/products.service";
 import { buildPurchaseOrderDefinition } from "./purchase-order-pdf.renderer";
 import { PurchaseOrdersService } from "./purchase-orders.service";
@@ -35,7 +36,7 @@ export class PurchaseOrderPdfService {
       if (orden.status === "draft") {
         throw new ConflictException({ message: "purchase_orders.draft_has_no_document" });
       }
-      const [tenant, proveedor] = await Promise.all([
+      const [tenant, proveedor, bases] = await Promise.all([
         tx.tenant.findUniqueOrThrow({
           where: { id: user.tenantId },
           select: {
@@ -57,6 +58,10 @@ export class PurchaseOrderPdfService {
           where: { id: orden.supplierId },
           select: { name: true, taxId: true },
         }),
+        basePresentationIds(
+          tx,
+          orden.lines.map((l) => l.productId),
+        ),
       ]);
       const fecha = (d: Date | null) => (d === null ? null : d.toISOString().slice(0, 10));
       return {
@@ -92,6 +97,8 @@ export class PurchaseOrderPdfService {
               sku: l.product.sku,
               description: l.description,
               presentationName: l.presentation?.name ?? null,
+              baseUnit: l.product.baseUnit,
+              isPackage: isPackageLine(bases, l.presentationId),
               quantityOrdered: l.quantityOrdered.toString(),
               fractional:
                 l.presentation?.allowFractionalInput ?? derivesFractionalInput(l.product.baseUnit),

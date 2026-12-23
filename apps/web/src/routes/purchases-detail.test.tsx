@@ -137,6 +137,32 @@ describe("Compras — la ficha (F9-PURCH-11)", () => {
     expect(screen.getByLabelText("Fecha de recepción").getAttribute("max")).toMatch(hoy);
   });
 
+  /**
+   * Carlos (2026-12-23): los dos números al pie de la factura del proveedor,
+   * con lo que se está tecleando y sin esperar a «Guardar líneas».
+   */
+  it("dice cuántos renglones y piezas lleva, al momento de teclear", async () => {
+    const base = buildPurchase({ status: "draft", confirmedAt: null });
+    const linea = base.lines[0] as (typeof base.lines)[number];
+    mocked.getPurchase.mockResolvedValue({
+      ...base,
+      lines: [linea, { ...linea, id: "l2", lineNo: 2, quantity: null }],
+    });
+    await renderFicha(GESTOR);
+    const conteo = screen.getByTestId("line-counts");
+    // Dos cajas ×12 son dos; el renglón sin cantidad todavía no suma.
+    expect(conteo).toHaveTextContent("Renglones2Piezas2");
+
+    const user = userEvent.setup();
+    const segunda = screen.getByTestId("purchase-line-1");
+    await user.type(within(segunda).getByLabelText("Cantidad"), "10");
+    expect(conteo).toHaveTextContent("Renglones2Piezas12");
+    expect(mocked.replacePurchaseLines).not.toHaveBeenCalled();
+
+    await user.click(within(segunda).getByRole("button", { name: "Quitar" }));
+    expect(conteo).toHaveTextContent("Renglones1Piezas2");
+  });
+
   /** Igual que en la orden: «IVA 16%» ya dice su tasa y no se repite. */
   it("el impuesto del total no repite la tasa que su nombre ya dice", async () => {
     await renderFicha(GESTOR);

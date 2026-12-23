@@ -52,6 +52,12 @@ marca la línea y no deja confirmar hasta que lo corrijas.
 Si agregas otra vez la misma presentación del mismo producto (y del mismo lote),
 la cantidad se suma en su línea en vez de abrir una nueva.
 
+Debajo de las líneas, el documento dice cuántos **Renglones** lleva y cuántas
+**Piezas** se mueven. Las piezas se cuentan como las capturaste: 50 piezas suman
+50 y 3 «Caja con 12» suman 3. Lo que va a granel no suma piezas: lleva su propia
+fila en su unidad, por ejemplo **Kilogramos** o **Litros**. Una **Bolsa 1 Kg**
+sí es un empaque, así que 5 bolsas suman 5 piezas.
+
 ## El mismo producto en varias presentaciones
 
 Un producto a granel puede llegar en empaques y suelto a la vez. Por ejemplo,
@@ -123,8 +129,9 @@ diste salida a 5 piezas y eran 3, registra una **Entrada** con motivo **Ajuste**
 por 2 y explícalo en la nota. Así el kardex cuenta lo que pasó de verdad.
 
 Lo que sí puedes hacer con un documento confirmado es llevarte su papel, con sus
-líneas: **Imprimir** abre el cuadro de impresión de tu navegador, y **Guardar
-como PDF** baja el archivo con el folio por nombre, como `SAL-000003.pdf`.
+líneas y, al pie, sus **Renglones** y **Piezas**: **Imprimir** abre el cuadro
+de impresión de tu navegador, y **Guardar como PDF** baja el archivo con el folio
+por nombre, como `SAL-000003.pdf`.
 **Descargar Excel** baja las mismas líneas en una hoja de cálculo, con las
 cantidades como números para que puedas sumarlas: `SAL-000003.xlsx`.
 

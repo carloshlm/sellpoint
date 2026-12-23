@@ -4,6 +4,10 @@
     "welcome": "Hola, {{name}}",
     "placeholder": "Acá va a vivir tu panel. Estamos construyéndolo."
   },
+  "lineCounts": {
+    "lines": "Renglones",
+    "pieces": "Piezas"
+  },
   "captureUnit": {
     "label": "Escribir la cantidad en {{unit}}",
     "minimum": "La cantidad mínima es {{min}}."

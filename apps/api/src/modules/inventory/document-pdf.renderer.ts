@@ -1,6 +1,9 @@
 import {
   type Currency,
+  countDocumentLines,
   currencyName,
+  type DocumentCountLine,
+  type DocumentCounts,
   effectiveDocumentDate,
   formatAmount,
   formatQuantity,
@@ -18,7 +21,7 @@ import {
  * de hoja carta) y ya no tiene su copia local acá: la HORA salía con
  * «a.m./p.m.» y ahora es la del idioma plano, como el resto de la app.
  */
-import { fecha } from "../../common/pdf/pdf-blocks";
+import { bloqueDeConteo, fecha } from "../../common/pdf/pdf-blocks";
 import { Prisma } from "../../generated/prisma/client";
 
 /** Traduce una clave; lo inyecta el service con el locale del usuario. */
@@ -29,6 +32,9 @@ export interface PdfRow {
   sku: string;
   name: string;
   presentationName: string | null;
+  presentationFactor: string | null;
+  /** ¿Va en un empaque y no en la unidad base? Decide cómo se cuenta al pie. */
+  isPackage: boolean;
   quantityInput: string | null;
   quantityBase: string | null;
   baseUnit: string;
@@ -97,6 +103,47 @@ const dato = (label: string, value: string | null) =>
   value === null || value === "" ? [] : [{ text: [{ text: `${label}: `, bold: true }, value] }];
 
 /**
+ * Los renglones, las piezas y el granel del papel (Carlos, 2026-12-23).
+ *
+ * Los renglones son las filas impresas. Lo demás sigue la regla de la pantalla
+ * (`countDocumentLines`); en un inventario físico es lo CONTADO.
+ *
+ * Una salida confirmada se imprime por lote, así que una caja de 12 que salió
+ * de dos lotes son dos filas de fracción de caja. Esas partes se juntan en
+ * unidad base y se dividen una sola vez entre el factor: sumar las fracciones
+ * ya redondeadas (0.6667 × 3) no da el entero que alguien capturó.
+ */
+function conteoDelPapel(rows: readonly PdfRow[], esConteo: boolean): DocumentCounts {
+  const lineas: DocumentCountLine[] = [];
+  const partidas = new Map<string, { row: PdfRow; base: Prisma.Decimal }>();
+  for (const row of rows) {
+    const { baseUnit, isPackage, quantityInput, quantityBase } = row;
+    if (esConteo) {
+      // Lo contado va siempre en la unidad base del producto.
+      lineas.push({ quantity: row.counted, baseUnit, isPackage: false });
+      continue;
+    }
+    const esParteDeEmpaque =
+      isPackage &&
+      quantityInput !== null &&
+      quantityBase !== null &&
+      !new Prisma.Decimal(quantityInput).isInteger();
+    if (!esParteDeEmpaque) {
+      lineas.push({ quantity: quantityInput, baseUnit, isPackage });
+      continue;
+    }
+    const clave = `${row.sku}|${row.presentationName}`;
+    const previa = partidas.get(clave)?.base ?? new Prisma.Decimal(0);
+    partidas.set(clave, { row, base: previa.plus(quantityBase) });
+  }
+  for (const { row, base } of partidas.values()) {
+    const cantidad = base.dividedBy(row.presentationFactor ?? 1).toString();
+    lineas.push({ quantity: cantidad, baseUnit: row.baseUnit, isPackage: true });
+  }
+  return { ...countDocumentLines(lineas), lines: rows.length };
+}
+
+/**
  * F3-DOC-07 — el papel que alguien firma.
  *
  * Devuelve el `docDefinition` de `pdfmake` y no un binario, para que se pueda
@@ -108,11 +155,12 @@ const dato = (label: string, value: string | null) =>
  * repite el encabezado** en cada hoja (`headerRows`); con `pdfkit` habría que
  * llevar la cuenta del alto disponible a mano y decidir dónde cortar.
  *
- * ── El pie NO lleva un total de unidades ────────────────────────────────
+ * ── El pie no mezcla unidades ───────────────────────────────────────────
  *
- * Sumar 36 unidades + 2.5 kg + 400 ml da 438.5 de nada. Se cuentan **líneas**,
- * y la cantidad va por línea con su unidad. Un total que miente es peor que no
- * tenerlo — y en un papel firmado, mucho peor.
+ * Sumar 36 unidades + 2.5 kg + 400 ml da 438.5 de nada. Por eso el pie no
+ * llevaba total, hasta que Carlos lo pidió (2026-12-23): las piezas y los
+ * empaques se cuentan juntos, y lo que va a granel suma aparte, una fila por
+ * unidad (`countDocumentLines`).
  */
 export function buildDocumentDefinition(input: PdfDocumentInput, t: Translate) {
   const { tenant, document, rows } = input;
@@ -330,12 +378,7 @@ export function buildDocumentDefinition(input: PdfDocumentInput, t: Translate) {
         layout: "lightHorizontalLines",
         fontSize: 9,
       },
-      {
-        text: `${t("pdf.totalLines")}: ${rows.length}`,
-        bold: true,
-        fontSize: 9,
-        margin: [0, 10, 0, 0],
-      },
+      bloqueDeConteo(conteoDelPapel(rows, esConteo), t, input.locale),
       {
         columns: [t("pdf.deliveredBy"), t("pdf.receivedBy"), t("pdf.authorizedBy")].map(
           (label) => ({

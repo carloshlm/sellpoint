@@ -80,6 +80,11 @@ Marca **Solo discrepancias**
 para ver únicamente lo que no cuadra; es donde vale la pena volver a contar
 antes de confirmar.
 
+Debajo de la lista, **Renglones** dice cuántas filas tiene el conteo y **Piezas**
+cuántas contaste en total. Lo que se pesa o se mide va aparte, en su unidad: una
+fila **Kilogramos** con los kilos que contaste. Lo que falta por contar no suma.
+Los mismos números salen en el papel del conteo.
+
 ## Confirmar ajusta el inventario
 
 Cuando estés conforme, presiona **Confirmar inventario**, arriba a la derecha

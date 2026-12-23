@@ -113,6 +113,17 @@ describe("Recepción de una orden (F9-PO-13)", () => {
     await waitFor(() => expect(within(fila).getByLabelText("Caducidad")).toHaveValue("2028-05-31"));
   });
 
+  it("dice cuántos renglones y piezas llegaron, con lo que se va tecleando (Carlos, 2026-12-23)", async () => {
+    await renderRecepcion(GESTOR);
+    const conteo = await screen.findByTestId("line-counts");
+    expect(conteo).toHaveTextContent("Renglones1Piezas100");
+    const user = userEvent.setup();
+    const llego = within(screen.getByTestId("receipt-line-0")).getByLabelText("Llegó");
+    await user.clear(llego);
+    await user.type(llego, "40");
+    expect(conteo).toHaveTextContent("Renglones1Piezas40");
+  });
+
   it("autoguardar la remisión NO pisa la cantidad tecleada en la tabla (lo cazó el navegador)", async () => {
     mocked.updatePurchaseReceipt.mockImplementation(async () =>
       buildPurchaseReceipt({ packingSlip: "REM-889" }),

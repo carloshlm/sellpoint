@@ -121,7 +121,11 @@ export const PURCHASING: Screen[] = [
       await page.waitForURL(/\/receipts\//);
       await title(page, "Lo que llegó").waitFor();
     },
-    target: (page) => [title(page, /^Recepción RCP-000001/), page.locator("table")],
+    target: (page) => [
+      title(page, /^Recepción RCP-000001/),
+      page.locator("table"),
+      page.getByTestId("line-counts"),
+    ],
   },
   {
     id: "purchase-order-invoice",

@@ -2,6 +2,7 @@ import { Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ConfirmDialog } from "@/components/common/confirm-dialog";
+import { LineCounts } from "@/components/common/line-counts";
 import { DateField } from "@/components/form/date-field";
 import { TextField } from "@/components/form/text-field";
 import { LotCells } from "@/components/inventory/lot-cells";
@@ -459,15 +460,27 @@ export function PurchaseReceiptDetail({ receipt }: { receipt: PurchaseReceipt })
             </table>
           </ScrollableTable>
         )}
-        {borrador && puedeEditar && (
-          <div>
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          {borrador && puedeEditar && (
             <Button type="button" onClick={guardar} disabled={guardarLineas.isPending}>
               {guardarLineas.isPending
                 ? t("common.form.submitting")
                 : t("purchaseOrders.receipt.save")}
             </Button>
-          </div>
-        )}
+          )}
+          {/* La unidad y la presentación las dice la orden: hasta que llega, un
+              conteo a medias parpadearía con otro número. */}
+          {orden !== undefined && lineas.length > 0 && (
+            <LineCounts
+              lines={lineas.map((l) => ({
+                quantity: l.quantity,
+                presentationId:
+                  orden.lines.find((o) => o.id === l.purchaseOrderLineId)?.presentationId ?? null,
+                product: orden.products.find((p) => p.id === l.productId),
+              }))}
+            />
+          )}
+        </div>
       </section>
 
       {confirmando && (

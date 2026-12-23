@@ -44,6 +44,8 @@ describe("buildDocumentDefinition (F3-DOC-07)", () => {
         sku: "PAR-500",
         name: "Paracetamol",
         presentationName: "Caja ×12",
+        presentationFactor: "12",
+        isPackage: true,
         quantityInput: "3",
         quantityBase: "36",
         baseUnit: "unit",
@@ -331,7 +333,7 @@ describe("buildDocumentDefinition (F3-DOC-07)", () => {
   });
 
   describe("el pie", () => {
-    it("cuenta LÍNEAS y nunca un total de unidades", () => {
+    it("cuenta renglones y nunca suma cantidades de unidades distintas", () => {
       const json = textos(
         buildDocumentDefinition(
           {
@@ -345,10 +347,77 @@ describe("buildDocumentDefinition (F3-DOC-07)", () => {
         ),
       );
 
-      expect(json).toContain("pdf.totalLines");
+      expect(json).toContain("pdf.countLines: 2");
       // Sumar 36 unidades + 2.5 kg daría 38.5 de nada.
       expect(json).not.toContain("38.5");
       expect(json).not.toContain("pdf.totalUnits");
+    });
+
+    /** Carlos, 2026-12-23: los números al pie de una factura, y el granel en su unidad. */
+    describe("renglones, piezas y granel", () => {
+      const pie = (rows: PdfRow[], document = base.document) => {
+        const json = textos(buildDocumentDefinition({ ...base, document, rows }, t));
+        return [/pdf\.countLines: (\d+)/, /pdf\.countPieces: ([\d.]+)/, /Kilogramos: ([\d.]+)/].map(
+          (patron) => patron.exec(json)?.[1],
+        );
+      };
+      const suelta: PdfRow = {
+        ...fila,
+        presentationName: null,
+        presentationFactor: null,
+        isPackage: false,
+        quantityInput: "50",
+        quantityBase: "50",
+      };
+
+      it("las piezas se suman, una caja cuenta 1 y los kilos van en su fila", () => {
+        const granel = { ...suelta, baseUnit: "kg", quantityInput: "0.75", quantityBase: "0.75" };
+        // 50 piezas + 3 cajas; lo que se pesa, aparte.
+        expect(pie([suelta, fila, granel])).toEqual(["3", "53", "0.750"]);
+      });
+
+      it("una Bolsa 1 Kg repartida entre lotes suma sus bolsas, no kilos", () => {
+        const bolsas = (cantidad: string): PdfRow => ({
+          ...fila,
+          presentationName: "Bolsa 1 Kg",
+          presentationFactor: "1",
+          baseUnit: "kg",
+          quantityInput: cantidad,
+          quantityBase: cantidad,
+        });
+        expect(pie([bolsas("1.5"), bolsas("3.5")])).toEqual(["2", "5", undefined]);
+      });
+
+      it("una caja que salió de dos lotes son dos filas y una sola pieza", () => {
+        const parte = (quantityInput: string, quantityBase: string) => ({
+          ...fila,
+          quantityInput,
+          quantityBase,
+        });
+        // 2 cajas de 12 repartidas en tres lotes: 8 + 8 + 8. Sumar los
+        // redondeos (0.6666 × 3) no daría 2.
+        const tercio = "0.66666666666666666667";
+        expect(pie([parte(tercio, "8"), parte(tercio, "8"), parte(tercio, "8")])).toEqual([
+          "3",
+          "2",
+          undefined,
+        ]);
+      });
+
+      it("en un inventario físico son las piezas CONTADAS, no las teóricas", () => {
+        const contada = { ...suelta, quantityInput: "40", theoretical: "40", counted: "35" };
+        expect(
+          pie(
+            [
+              contada,
+              { ...contada, counted: null },
+              { ...contada, baseUnit: "kg", counted: "0" },
+              { ...contada, baseUnit: "kg", counted: "12.6" },
+            ],
+            { ...base.document, type: "physical_count" },
+          ),
+        ).toEqual(["4", "35", "12.600"]);
+      });
     });
 
     it("lleva las tres líneas de firma", () => {
@@ -421,6 +490,8 @@ describe("el papel dice lo que la pantalla (Carlos, 2026-09-02)", () => {
     sku: "064042603179",
     name: "Oatmeal Bars",
     presentationName: null,
+    presentationFactor: null,
+    isPackage: false,
     quantityInput: null,
     quantityBase: null,
     baseUnit: "unit",
@@ -525,6 +596,8 @@ describe("la equivalencia solo cuando aporta", () => {
     sku: "064042603179",
     name: "Oatmeal Bars",
     presentationName: "Pieza",
+    presentationFactor: "1",
+    isPackage: false,
     quantityInput: "50",
     quantityBase: "50.0000",
     baseUnit: "unit",

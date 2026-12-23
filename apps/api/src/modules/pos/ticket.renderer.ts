@@ -42,6 +42,8 @@ export interface TicketRow {
   quantity: string;
   /** La unidad BASE del producto. `null` en un servicio: no sale del anaquel. */
   baseUnit: string | null;
+  /** ¿Se vendió en un empaque y no en la unidad base? Lo usa el conteo del pie. */
+  isPackage: boolean;
   /**
    * La PRESENTACIÓN vendida (nombre y factor), para imprimir «1 Bolsa 10Kg
    * (10.000 kilogramos)» y no «1.000 kilogramo» (Carlos, 2026-09-12). `null`
@@ -535,14 +537,7 @@ function linea(ancho: number) {
 
 /** «Filas: 5 · Unidades: 9 · Servicios: 1»; sin la parte que quede en cero. */
 function lineaDeConteo(rows: readonly TicketRow[], t: Translate) {
-  const { lines, units, services } = countItems(
-    rows.map((row) => ({
-      kind: row.kind,
-      quantity: row.quantity,
-      baseUnit: row.baseUnit,
-      factor: row.presentation?.factor ?? null,
-    })),
-  );
+  const { lines, units, services } = countItems(rows);
   const partes = [
     `${t("ticket.countLines")}: ${lines}`,
     ...(units === "0" ? [] : [`${t("ticket.countUnits")}: ${units}`]),

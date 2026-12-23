@@ -53,6 +53,8 @@ const base: PdfPurchaseOrderInput = {
       sku: "PAR-500",
       description: "Paracetamol 500 mg",
       presentationName: "Caja ×12",
+      baseUnit: "unit",
+      isPackage: true,
       quantityOrdered: "10",
       fractional: false,
       unitCost: "100",
@@ -85,6 +87,33 @@ describe("el papel de la orden de compra (F9-PO-06)", () => {
       "Indique el número de orden OCO-000042 en su factura y en su remisión.",
     );
     expect(papel(base)).not.toContain("{folio}");
+  });
+
+  it("dice cuántos renglones, piezas y litros se piden (Carlos, 2026-12-23)", () => {
+    const linea = base.lines[0] as PdfPurchaseOrderInput["lines"][number];
+    const texto = papel({
+      ...base,
+      lines: [
+        linea,
+        {
+          ...linea,
+          lineNo: 2,
+          presentationName: null,
+          isPackage: false,
+          quantityOrdered: "200.0000",
+        },
+        {
+          ...linea,
+          lineNo: 3,
+          presentationName: null,
+          isPackage: false,
+          baseUnit: "l",
+          quantityOrdered: "20.0000",
+        },
+      ],
+    });
+
+    expect(texto).toContain("pdf.countLines: 3 | pdf.countPieces: 210 | Litros: 20");
   });
 
   it("los impuestos van marcados como estimados y el total es el esperado", () => {

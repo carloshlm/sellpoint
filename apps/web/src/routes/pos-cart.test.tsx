@@ -822,6 +822,19 @@ describe("Cobrar (F4-UI-01 / F4-UI-02)", () => {
       expect(within(panel).getByText("Filas: 3 · Unidades: 4 · Servicios: 2")).toBeInTheDocument();
     });
 
+    /** «Bolsa 1 Kg» vale lo mismo que el kilo, pero se cuenta por bolsas (Carlos, 2026-12-23). */
+    it("5 bolsas de 1 kg son 5 unidades; 2 kg a granel, una", async () => {
+      await renderPos();
+      const queso = { ...QUESO, presentations: [KILOGRAMO, BOLSA_1KG] };
+      const enBolsas = { ...queso, matchedPresentationId: BOLSA_1KG.id };
+      useCartStore.getState().add(enBolsas, { quantity: "5" });
+      useCartStore.getState().add(queso, { quantity: "2" });
+      await userEvent.click(await screen.findByRole("button", { name: "Cobrar" }));
+
+      const panel = await screen.findByTestId("checkout-panel");
+      expect(within(panel).getByText("Filas: 2 · Unidades: 6")).toBeInTheDocument();
+    });
+
     it("sin servicios el cobro no dice «Servicios»", async () => {
       const panel = await conCarrito();
 

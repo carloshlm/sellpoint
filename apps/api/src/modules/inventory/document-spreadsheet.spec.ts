@@ -15,6 +15,8 @@ describe("spreadsheetRowsFor", () => {
     sku: "AGUA1L001",
     name: "Agua 1L",
     presentationName: "Pieza",
+    presentationFactor: "1",
+    isPackage: false,
     quantityInput: "100",
     quantityBase: "100",
     baseUnit: "unit",

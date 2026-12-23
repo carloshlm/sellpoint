@@ -388,6 +388,16 @@ describe("Inventario físico: reconciliación y aprobación (F3-COUNT-05)", () =
     expect(resumen).toHaveTextContent("4");
   });
 
+  it("las piezas son las CONTADAS: ni las teóricas ni las que faltan por contar", async () => {
+    mocked.getDocument.mockResolvedValue(
+      detalle({
+        rows: [fila(), fila({ id: "line-2", lineNo: 2, counted: null, difference: null })],
+      }),
+    );
+    await renderCount();
+    expect(await screen.findByTestId("line-counts")).toHaveTextContent("Renglones2Piezas35");
+  });
+
   it("«solo discrepancias» esconde las líneas que coinciden", async () => {
     mocked.getDocument.mockResolvedValue(
       detalle({
@@ -680,6 +690,14 @@ describe("Inventario físico: contar por presentaciones (F10-BULK-10)", () => {
 
   beforeEach(() => {
     localStorage.clear();
+  });
+
+  it("de lo que se pesa dice los kilos contados, y no «Piezas: 0»", async () => {
+    mocked.getDocument.mockResolvedValue(conteoDeQueso({ counted: "12.6" }));
+    await renderCount();
+    expect((await screen.findByTestId("line-counts")).textContent).toBe(
+      "Renglones1Kilogramos12.600",
+    );
   });
 
   it("abre una fila por empaque y una de «Sueltos», sin la presentación base", async () => {

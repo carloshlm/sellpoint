@@ -52,6 +52,8 @@ const base: PdfPurchaseInput = {
       sku: "PAR-500",
       description: "Paracetamol 500 mg",
       presentationName: "Caja ×12",
+      baseUnit: "unit",
+      isPackage: true,
       quantity: "10",
       fractional: false,
       unitCost: "100",
@@ -94,6 +96,38 @@ describe("buildPurchaseDefinition (F9-PURCH-09)", () => {
     expect(texto).toContain("pdf.currency");
     expect(texto).toContain("MXN");
     expect(texto).not.toContain("$1,160");
+  });
+
+  /** Los números al pie de la factura del proveedor (Carlos, 2026-12-23). */
+  it("dice renglones, piezas y lo que va a granel, cada uno en su fila", () => {
+    const linea = base.lines[0] as PdfPurchaseInput["lines"][number];
+    const texto = papel({
+      ...base,
+      lines: [
+        linea,
+        { ...linea, lineNo: 2, presentationName: null, isPackage: false, quantity: "50" },
+        {
+          ...linea,
+          lineNo: 3,
+          presentationName: null,
+          isPackage: false,
+          baseUnit: "kg",
+          quantity: "2.5",
+        },
+      ],
+    });
+
+    // 10 cajas + 50 piezas; el granel va en su unidad, con el formato de la app.
+    expect(texto).toContain("pdf.countLines: 3 | pdf.countPieces: 60 | Kilogramos: 2.500");
+  });
+
+  it("una compra solo a granel dice sus kilos y no «Piezas: 0»", () => {
+    const linea = base.lines[0] as PdfPurchaseInput["lines"][number];
+    const granel = { ...linea, isPackage: false, presentationName: null, baseUnit: "kg" };
+    const texto = papel({ ...base, lines: [{ ...granel, quantity: "40" }] });
+
+    expect(texto).toContain("pdf.countLines: 1 | Kilogramos: 40");
+    expect(texto).not.toContain("pdf.countPieces");
   });
 
   it("con un total declarado DISTINTO aparece la leyenda con la diferencia", () => {

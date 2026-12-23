@@ -1,4 +1,11 @@
-import { formatAddress, type Locale, localeToBcp47 } from "@sellpoint/shared";
+import {
+  type DocumentCounts,
+  formatAddress,
+  formatQuantity,
+  type Locale,
+  localeToBcp47,
+  unitName,
+} from "@sellpoint/shared";
 import type PdfPrinter from "pdfmake";
 import type { TDocumentDefinitions } from "pdfmake/interfaces";
 
@@ -76,6 +83,26 @@ export function fechaDeCalendario(iso: string, locale: Locale): string {
 
 export const dato = (label: string, value: string | null) =>
   value === null || value === "" ? [] : [{ text: [{ text: `${label}: `, bold: true }, value] }];
+
+/**
+ * «Renglones» y «Piezas», una por fila, debajo de la tabla (Carlos,
+ * 2026-12-23): los mismos números que trae la factura del proveedor. Lo que va
+ * a granel lleva su propia fila, con el nombre de su unidad: «Kilogramos: 2.500».
+ */
+export function bloqueDeConteo(counts: DocumentCounts, t: Translate, locale: Locale) {
+  return {
+    stack: [
+      { text: `${t("pdf.countLines")}: ${counts.lines}` },
+      ...(counts.pieces === null ? [] : [{ text: `${t("pdf.countPieces")}: ${counts.pieces}` }]),
+      ...counts.measures.map(({ unit, quantity }) => ({
+        text: `${unitName(unit, locale, { plural: true })}: ${formatQuantity(quantity, unit)}`,
+      })),
+    ],
+    bold: true,
+    fontSize: 9,
+    margin: [0, 10, 0, 0] as [number, number, number, number],
+  };
+}
 
 export function encabezadoNegocio(tenant: PdfTenant, t: Translate) {
   return [

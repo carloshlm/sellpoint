@@ -2,6 +2,7 @@ import {
   addQuantities,
   countItems,
   type ItemCounts,
+  isPackagePresentation,
   multiplyMoney,
   parseQuantity,
   prorateDiscountCents,
@@ -635,7 +636,7 @@ export function totalDeLinea(line: CartLine): number {
 /**
  * Filas, unidades y servicios del carrito (Carlos, 2026-11-16): la MISMA
  * regla que el ticket (`countItems`), para que el cobro y el papel digan lo
- * mismo. La presentación elegida da el factor: dos cajas con 12 son 2.
+ * mismo. La presentación elegida dice si va en un empaque: dos cajas con 12 son 2.
  */
 export function conteoDelCarrito(lines: CartLine[]): ItemCounts {
   return countItems(
@@ -645,9 +646,11 @@ export function conteoDelCarrito(lines: CartLine[]): ItemCounts {
             kind: "product",
             quantity: line.quantity,
             baseUnit: line.baseUnit,
-            factor: line.presentations.find((p) => p.id === line.presentationId)?.factor ?? null,
+            isPackage: isPackagePresentation(
+              line.presentations.find((p) => p.id === line.presentationId),
+            ),
           }
-        : { kind: line.type, quantity: line.quantity, baseUnit: null, factor: null },
+        : { kind: line.type, quantity: line.quantity, baseUnit: null, isPackage: false },
     ),
   );
 }

@@ -67,6 +67,16 @@ Bajo el costo, cada línea dice de qué unidad es: **Costo por kilogramo** en la
 unidad base, o **Costo por Bolsa 10 Kg** si compraste el empaque. Así 600 g con
 un costo por kilo no se confunden: el costo sigue siendo el de un kilo.
 
+**Cotejar renglones y piezas.** Muchas facturas dicen al pie cuántos renglones y
+cuántas piezas llevan. Debajo de los productos, la compra muestra los mismos dos
+números, **Renglones** y **Piezas**, y cambian mientras capturas: si no
+coinciden con el papel, falta un producto o una cantidad está mal. Las piezas se
+cuentan como vienen en la columna **Cantidad**: 10 piezas suman 10 y 2 «Caja con
+12» suman 2. Lo que se compra a granel, por peso o por medida, no suma piezas:
+lleva su propia fila en su unidad, por ejemplo **Kilogramos: 2.500** o **Litros:
+20**. Si toda la compra va a granel, **Piezas** no aparece. Los mismos números
+salen al imprimir la compra.
+
 Al agregar un producto, SellPointy te recuerda el último costo al que se lo
 compraste a ese proveedor. Si escribiste el **Total que dice la factura** y no
 cuadra con la suma de las líneas, te avisa con la diferencia; la compra se puede

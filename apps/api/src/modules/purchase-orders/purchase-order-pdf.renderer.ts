@@ -1,5 +1,6 @@
 import {
   type Currency,
+  countDocumentLines,
   currencyName,
   formatAmount,
   formatQuantityWithDecimals,
@@ -9,6 +10,7 @@ import {
   taxLineLabel,
 } from "@sellpoint/shared";
 import {
+  bloqueDeConteo,
   encabezadoNegocio,
   GRIS,
   type PdfTenant,
@@ -20,6 +22,9 @@ export interface PdfPurchaseOrderLine {
   sku: string;
   description: string;
   presentationName: string | null;
+  /** Deciden si el renglón suma piezas o va a granel (`countDocumentLines`). */
+  baseUnit: string;
+  isPackage: boolean;
   quantityOrdered: string;
   /**
    * ¿La cantidad admite decimales? La decide la PRESENTACIÓN (y sin ella, la
@@ -172,6 +177,11 @@ export function buildPurchaseOrderDefinition(input: PdfPurchaseOrderInput, t: Tr
         layout: "lightHorizontalLines",
         fontSize: 8,
       },
+      bloqueDeConteo(
+        countDocumentLines(lines.map((l) => ({ ...l, quantity: l.quantityOrdered }))),
+        t,
+        locale,
+      ),
       {
         table: {
           widths: ["*", "auto"],

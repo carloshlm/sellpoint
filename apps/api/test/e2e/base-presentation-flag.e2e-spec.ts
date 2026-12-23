@@ -14,6 +14,7 @@ import {
   setTenantMarket,
   type TenantFixture,
 } from "./support/billing-scenario";
+import { textoDelPdf } from "./support/pdf-text";
 import { startTestApp } from "./support/start-test-app";
 
 /**
@@ -256,6 +257,91 @@ describe("La presentación base viaja marcada con `isBase`", () => {
     ).products.find((p) => p.id === quesoId);
 
     expect(flags(producto?.presentations)).toEqual(ESPERADO);
+  });
+
+  /**
+   * Carlos, 2026-12-23: el pie de los papeles cuenta «Bolsa 1 Kg» por bolsas y
+   * lo de a granel en su unidad. Las dos valen 1: si al papel no le llega cuál
+   * es la base, 5 bolsas salen como kilos sueltos (o como una sola pieza).
+   */
+  describe("el conteo de los papeles distingue la bolsa del kilo", () => {
+    const mercancia = () => [
+      { productId: quesoId, presentationId: bolsaUnoId, quantity: 5, unitCost: 180 },
+      { productId: quesoId, presentationId: bolsaDiezId, quantity: 2, unitCost: 1700 },
+      { productId: quesoId, presentationId: kiloId, quantity: 2.5, unitCost: 185 },
+    ];
+    const papel = async (ruta: string) =>
+      textoDelPdf((await api(negocio.token).get(ruta).expect(200)).body as Buffer);
+    const CONTEO = /Renglones:\s*3\s*Piezas:\s*7\s*Kilogramos:\s*2\.500/;
+
+    it("en la compra", async () => {
+      const compra = (
+        await api(negocio.token)
+          .post("/purchases", { supplierId: proveedorId, purchaseDate: "2026-11-20" })
+          .expect(201)
+      ).body as { id: string };
+      await api(negocio.token)
+        .put(`/purchases/${compra.id}/lines`, { lines: mercancia() })
+        .expect(200);
+      await api(negocio.token).post(`/purchases/${compra.id}/confirm`).expect(200);
+
+      expect(await papel(`/purchases/${compra.id}/document`)).toMatch(CONTEO);
+    });
+
+    it("en la orden de compra", async () => {
+      const orden = (
+        await api(negocio.token)
+          .post("/purchase-orders", { supplierId: proveedorId, orderDate: "2026-11-20" })
+          .expect(201)
+      ).body as { id: string };
+      await api(negocio.token)
+        .put(`/purchase-orders/${orden.id}/lines`, { lines: mercancia() })
+        .expect(200);
+      await api(negocio.token).post(`/purchase-orders/${orden.id}/issue`).expect(200);
+
+      expect(await papel(`/purchase-orders/${orden.id}/document`)).toMatch(CONTEO);
+    });
+
+    it("en una entrada confirmada", async () => {
+      const entrada = (
+        await api(negocio.token)
+          .post("/inventory/documents", { type: "entry", warehouseId: almacenId })
+          .expect(201)
+      ).body as { id: string };
+      await api(negocio.token)
+        .patch(`/inventory/documents/${entrada.id}`, {
+          reasonCode: "adjustment",
+          reasonNote: "Carga inicial",
+        })
+        .expect(200);
+      for (const { unitCost: _, ...linea } of mercancia()) {
+        await api(negocio.token)
+          .post(`/inventory/documents/${entrada.id}/lines`, linea)
+          .expect(201);
+      }
+      await api(negocio.token).post(`/inventory/documents/${entrada.id}/confirm`).expect(201);
+
+      expect(await papel(`/inventory/documents/${entrada.id}/pdf`)).toMatch(CONTEO);
+    });
+
+    it("y el ticket: 5 + 2 bolsas y 1 por lo de a granel", async () => {
+      await api(negocio.token)
+        .put("/tenants/me/ticket-settings", { showItemCounts: true })
+        .expect(200);
+      await api(negocio.token).post("/pos/session", { warehouseId: almacenId }).expect(201);
+      const venta = (
+        await api(negocio.token)
+          .post("/pos/sales", {
+            paymentMethod: "card",
+            lines: mercancia().map(({ unitCost: _, ...linea }) => linea),
+          })
+          .expect(201)
+      ).body as { id: string };
+
+      expect(await papel(`/pos/sales/${venta.id}/ticket?width=80mm`)).toMatch(
+        /Filas:\s*3\s*·\s*Unidades:\s*8/,
+      );
+    });
   });
 
   it("pasar la venta predeterminada a la «Bolsa 1 Kg» no le pasa la marca de base", async () => {

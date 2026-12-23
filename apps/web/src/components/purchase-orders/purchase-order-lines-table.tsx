@@ -2,6 +2,7 @@ import type { TaxMode } from "@sellpoint/shared";
 import { type Currency, formatMoney, unitName } from "@sellpoint/shared";
 import { forwardRef, useEffect, useImperativeHandle, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { LineCounts } from "@/components/common/line-counts";
 import { MoneyInput } from "@/components/form/money-input";
 import {
   CaptureQuantityField,
@@ -647,13 +648,16 @@ export const PurchaseOrderLinesTable = forwardRef<LineasHandle, { order: Purchas
           </ScrollableTable>
         )}
 
-        {editable && (
-          <div>
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          {editable && (
             <Button type="button" onClick={guardarLineas} disabled={guardar.isPending}>
               {guardar.isPending ? t("common.form.submitting") : t("purchaseOrders.lines.save")}
             </Button>
-          </div>
-        )}
+          )}
+          {lineas.length > 0 && (
+            <LineCounts lines={lineas.map((l) => ({ ...l, product: productoDe(l.productId) }))} />
+          )}
+        </div>
       </section>
     );
   },

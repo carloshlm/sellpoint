@@ -235,6 +235,11 @@ describe("Órdenes de compra — la ficha (F9-PO-12/13)", () => {
     expect(await screen.findByTestId("order-canceled")).toHaveTextContent("22/8/26 1:00");
   });
 
+  it("dice cuántos renglones y piezas se piden, también ya emitida (Carlos, 2026-12-23)", async () => {
+    await renderFicha(GESTOR);
+    expect(screen.getByTestId("line-counts")).toHaveTextContent("Renglones1Piezas100");
+  });
+
   it("el impuesto del total no repite la tasa que su nombre ya dice", async () => {
     await renderFicha(GESTOR);
     const totales = screen.getByTestId("purchase-order-totals");

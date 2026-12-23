@@ -69,8 +69,8 @@ Aplica al ticket de venta y a la cotización.
    La última casilla, **Número de filas, unidades y servicios**, viene apagada:
    si la marcas, arriba de los totales sale una línea como **Filas: 3 ·
    Unidades: 6 · Servicios: 1**. Las **filas** son los renglones del ticket.
-   Las **unidades** son lo que el cliente se lleva: cada pieza o caja cuenta
-   una, y lo que se vende a granel, como 0.750 kg de jitomate, cuenta una por
+   Las **unidades** son lo que el cliente se lleva: cada pieza, caja o bolsa
+   cuenta una, y lo que se vende a granel, como 0.750 kg de jitomate, cuenta una por
    renglón. Los **servicios** (y los cargos como un flete) van aparte, por su
    cantidad, y solo aparecen si la venta los trae.
 3. **Mensaje del pie.** Una línea de hasta 160 caracteres, como «¡Gracias por tu

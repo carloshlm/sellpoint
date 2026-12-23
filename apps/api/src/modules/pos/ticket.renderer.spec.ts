@@ -18,6 +18,7 @@ describe("buildTicketDefinition (F4-TICKET-01)", () => {
     description: "Paracetamol 500mg — Caja ×12",
     quantity: "2",
     baseUnit: "unit",
+    isPackage: false,
     unitPrice: "15.00",
     lineTotal: "30.00",
     lotCode: null,
@@ -153,6 +154,7 @@ describe("buildTicketDefinition (F4-TICKET-01)", () => {
                 ...fila,
                 baseUnit: "kg",
                 quantity: "1",
+                isPackage: true,
                 presentation: { name: "Bolsa 10Kg", factor: "10.0000" },
               },
             ],
@@ -597,6 +599,21 @@ describe("buildTicketDefinition (F4-TICKET-01)", () => {
       );
     });
 
+    it("5 bolsas de 1 kg son 5 unidades; lo de a granel sigue contando 1 por fila", () => {
+      const bolsa: TicketRow = {
+        ...fila,
+        quantity: "5",
+        baseUnit: "kg",
+        isPackage: true,
+        presentation: { name: "Bolsa 1 Kg", factor: "1.0000" },
+      };
+      const granel: TicketRow = { ...fila, quantity: "2", baseUnit: "kg" };
+      const json = textos(
+        buildTicketDefinition({ ...base, rows: [bolsa, granel], settings: conConteo }, t),
+      );
+      expect(json).toContain("ticket.countLines: 2 · ticket.countUnits: 6");
+    });
+
     it("sin servicios no dice «Servicios»", () => {
       const json = textos(buildTicketDefinition({ ...base, settings: conConteo }, t));
       expect(json).toContain("ticket.countLines: 1 · ticket.countUnits: 2");
@@ -832,6 +849,7 @@ describe("el código de barras del folio", () => {
     description: "Paracetamol 500mg",
     quantity: "1",
     baseUnit: "unit",
+    isPackage: false,
     unitPrice: "15.00",
     lineTotal: "15.00",
     lotCode: null,
@@ -1067,6 +1085,7 @@ describe("la marca de impuesto por línea (F4-TAXMARK-03)", () => {
     description,
     quantity: "1",
     baseUnit: null,
+    isPackage: false,
     unitPrice: "6.00",
     lineTotal: "6.00",
     lotCode: null,
@@ -1337,6 +1356,7 @@ describe("las anotaciones del ticket (F9-RECEP-24)", () => {
         description: "Consulta médica",
         quantity: "1",
         baseUnit: null,
+        isPackage: false,
         unitPrice: "500.00",
         lineTotal: "500.00",
         lotCode: null,
@@ -1428,6 +1448,7 @@ describe("el canal en el ticket (F10-CHANNEL-06)", () => {
         description: "Enchiladas verdes",
         quantity: "2",
         baseUnit: "unit",
+        isPackage: false,
         unitPrice: "85.00",
         lineTotal: "170.00",
         lotCode: null,
@@ -1513,6 +1534,7 @@ describe("el papel de la cuenta del restaurante (F9-RESTO-17)", () => {
         description: "Enchiladas verdes — Orden",
         quantity: "2",
         baseUnit: "unit",
+        isPackage: false,
         unitPrice: "95.00",
         lineTotal: "190.00",
         lotCode: null,
