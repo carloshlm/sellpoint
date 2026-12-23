@@ -10,6 +10,7 @@ import request from "supertest";
 import type { App } from "supertest/types";
 import { AppModule } from "../../src/app.module";
 import { PrismaService } from "../../src/infrastructure/prisma/prisma.service";
+import { AuthRepository } from "../../src/modules/auth/repositories/auth.repository";
 import { MAILER } from "../../src/modules/mail/mailer.port";
 import { NoopMailer } from "../../src/modules/mail/noop.mailer";
 import { extractTokenFromLink } from "./support/extract-token-from-link";
@@ -182,6 +183,59 @@ describe("Passkeys: segundo paso del login y «Mi perfil» (e2e)", () => {
     };
   }
 
+  /**
+   * Registra la primera passkey y, con el alta a medio guardar, lanza otra
+   * petición. El alta no termina hasta que Postgres dice que esa petición la
+   * está esperando: así el cruce es siempre el mismo, sin depender de tiempos.
+   */
+  async function registerDuring(session: Session, race: () => Promise<request.Response>) {
+    const start = await http()
+      .post("/auth/passkeys/options")
+      .set(bearer(session))
+      .send({ currentPassword: PASSWORD })
+      .expect(200);
+    const { challengeToken, options } = start.body as {
+      challengeToken: string;
+      options: PublicKeyCredentialCreationOptionsJSON;
+    };
+    const repository = app.get(AuthRepository);
+    const original = repository.revokeOtherRefreshTokenFamiliesForUser.bind(repository);
+    let racing: Promise<request.Response> | undefined;
+    const spy = jest
+      .spyOn(repository, "revokeOtherRefreshTokenFamiliesForUser")
+      .mockImplementationOnce(async (tx, ...rest) => {
+        const [own] = await tx.$queryRaw<{ pid: number }[]>`SELECT pg_backend_pid() AS pid`;
+        racing = race();
+        await waitUntilBlockedBy(own?.pid ?? 0);
+        return original(tx, ...rest);
+      });
+    const passkey = new SoftwarePasskey();
+    const created = await http()
+      .post("/auth/passkeys")
+      .set(bearer(session))
+      .set("Cookie", session.cookie)
+      .send({ challengeToken, name: "Mi celular", response: passkey.register(options) });
+    spy.mockRestore();
+    if (!racing) throw new Error("El alta no llegó a cerrar las demás sesiones");
+    return { created, raced: await racing, passkey };
+  }
+
+  async function waitUntilBlockedBy(pid: number): Promise<void> {
+    for (let attempt = 0; attempt < 150; attempt++) {
+      const waiting = await prisma.$queryRaw<unknown[]>`
+        SELECT 1 FROM pg_stat_activity WHERE ${pid}::int = ANY(pg_blocking_pids(pid))`;
+      if (waiting.length > 0) return;
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    }
+    throw new Error("La otra petición nunca esperó al alta de la passkey");
+  }
+
+  /** Las sesiones vivas de la persona que no pasaron el segundo paso. */
+  const liveWithoutSecondStep = (person: Person) =>
+    prisma.refreshToken.count({
+      where: { userId: person.userId, revokedAt: null, mfaAt: null },
+    });
+
   function claimsOf(session: Session): { mfa?: boolean } {
     return JSON.parse(
       Buffer.from(session.accessToken.split(".")[1] ?? "", "base64url").toString(),
@@ -299,6 +353,83 @@ describe("Passkeys: segundo paso del login y «Mi perfil» (e2e)", () => {
 
     await http().post("/auth/refresh").set("Cookie", other.cookie).expect(401);
     await http().post("/auth/refresh").set("Cookie", session.cookie).expect(200);
+  });
+
+  it("entrar con la contraseña mientras se registra la primera passkey no deja una sesión sin ella", async () => {
+    const owner = await registerOwner();
+    const { created, raced, passkey } = await registerDuring(
+      await loginWithPassword(owner.email),
+      () =>
+        http()
+          .post("/auth/login")
+          .send({ email: owner.email, password: PASSWORD })
+          .then((response) => response),
+    );
+
+    expect(created.status).toBe(201);
+    expect(raced.status).toBe(200);
+    expect(raced.body).toMatchObject({ passkeyRequired: true });
+    expect(raced.body).not.toHaveProperty("accessToken");
+    expect(refreshCookie(raced.headers)).toBeUndefined();
+    expect(await liveWithoutSecondStep(owner)).toBe(0);
+    // Lo que se le pidió sirve: con la passkey recién registrada, entra.
+    expect(claimsOf(await finishWithPasskey(raced.body as SecondStep, passkey)).mfa).toBe(true);
+  });
+
+  it("renovar otra sesión mientras se registra la primera passkey no la mantiene viva", async () => {
+    const owner = await registerOwner();
+    const other = await loginWithPassword(owner.email);
+    const { created, raced } = await registerDuring(await loginWithPassword(owner.email), () =>
+      http()
+        .post("/auth/refresh")
+        .set("Cookie", other.cookie)
+        .then((response) => response),
+    );
+
+    expect(created.status).toBe(201);
+    expect(raced.status).toBe(401);
+    expect(await liveWithoutSecondStep(owner)).toBe(0);
+  });
+
+  it("tampoco si esa sesión se había renovado hace un momento", async () => {
+    const owner = await registerOwner();
+    const other = await loginWithPassword(owner.email);
+    await http().post("/auth/refresh").set("Cookie", other.cookie).expect(200);
+    const { created, raced } = await registerDuring(await loginWithPassword(owner.email), () =>
+      http()
+        .post("/auth/refresh")
+        .set("Cookie", other.cookie)
+        .then((response) => response),
+    );
+
+    expect(created.status).toBe(201);
+    expect(raced.status).toBe(401);
+    expect(await liveWithoutSecondStep(owner)).toBe(0);
+  });
+
+  it("la sesión que registra la primera passkey conserva la marca aunque se renueve en ese momento", async () => {
+    const owner = await registerOwner();
+    const session = await loginWithPassword(owner.email);
+    const { created, raced } = await registerDuring(session, () =>
+      http()
+        .post("/auth/refresh")
+        .set("Cookie", session.cookie)
+        .then((response) => response),
+    );
+
+    expect(created.status).toBe(201);
+    expect(raced.status).toBe(200);
+    expect(claimsOf(raced.body as Session).mfa).toBe(true);
+    expect(await liveWithoutSecondStep(owner)).toBe(0);
+  });
+
+  it("acertar la contraseña y no terminar el segundo paso queda en la bitácora", async () => {
+    const owner = await registerOwner();
+    await registerPasskey(await loginWithPassword(owner.email));
+    expect(await auditActions(owner)).not.toContain("auth.login.second_step_required");
+
+    await startSecondStep(owner.email);
+    expect(await auditActions(owner)).toContain("auth.login.second_step_required");
   });
 
   // ── S2: varios usuarios en la misma máquina ──────────────────────────────

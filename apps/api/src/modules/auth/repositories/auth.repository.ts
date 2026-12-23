@@ -252,6 +252,29 @@ export class AuthRepository {
   }
 
   /**
+   * F10-PASSKEY: va PRIMERO en toda transacción que crea o renueva una sesión.
+   * Registrar o quitar una passkey toma esta misma fila con `FOR UPDATE`: la
+   * sesión espera a que termine y lo que se lea después ya lo incluye. Entre
+   * sesiones no estorba, y editar a la persona tampoco espera.
+   */
+  async holdUserForSession(tx: Prisma.TransactionClient, userId: string): Promise<void> {
+    await tx.$queryRaw`SELECT id FROM users WHERE id = ${userId}::uuid FOR KEY SHARE`;
+  }
+
+  countPasskeys(tx: Prisma.TransactionClient, userId: string): Promise<number> {
+    return tx.userPasskey.count({ where: { userId } });
+  }
+
+  /** Cuándo pasó esta sesión el segundo paso, leído con `holdUserForSession` ya puesto. */
+  async findSessionMfaAt(tx: Prisma.TransactionClient, tokenId: string): Promise<Date | null> {
+    const row = await tx.refreshToken.findUnique({
+      where: { id: tokenId },
+      select: { mfaAt: true },
+    });
+    return row?.mfaAt ?? null;
+  }
+
+  /**
    * F10-PASSKEY: marca (o desmarca, con `null`) las sesiones vivas de la
    * persona como verificadas con el segundo paso. Quien llama ya revocó las
    * demás familias, así que en la práctica es la sesión desde la que se

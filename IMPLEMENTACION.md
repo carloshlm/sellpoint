@@ -372,9 +372,9 @@ Ejemplos:
 >
 > ⚠️ **Riesgo alto (autenticación):** cada entrega lleva verificador independiente y sus pruebas de punta a punta antes del push.
 
-- [ ] **F10-PASSKEY-01** *(2026-12-22)* — API: contraseña y después passkey
+- [x] **F10-PASSKEY-01** *(2026-12-22)* — API: contraseña y después passkey
   - **Salida:** `login` responde un reto cuando la persona tiene passkey; `POST /auth/login/passkey` y `/auth/login/recovery-code` abren la sesión; `/auth/passkeys` para registrar, nombrar, quitar y pedir códigos; rescate desde Usuarios y desde el backoffice; avisos por correo. Migración aditiva con RLS.
-- [ ] **F10-PASSKEY-02** *(2026-12-22)* — Web: el segundo paso y la tarjeta «Passkeys»
+- [x] **F10-PASSKEY-02** *(2026-12-22)* — Web: el segundo paso y la tarjeta «Passkeys»
   - **Salida:** segundo paso en `/login`; tarjeta en «Mi perfil»; «Quitar passkeys» en Usuarios y en el expediente del backoffice; manual y capturas.
   - **Depende de:** F10-PASSKEY-01
 - [ ] **F10-PASSKEY-03** *(2026-12-22)* — Exigirla por usuario

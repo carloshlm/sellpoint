@@ -318,7 +318,45 @@ export class AuthService implements OnModuleInit {
     // de los demás (F10-SEC2-11): ver `clearAuthThrottle`.
     await this.clearAuthThrottle(meta.ip, input.email);
 
-    return (await this.secondStep.start(tenantId, user.id)) ?? this.openSession(user, meta);
+    return this.continueAfterPassword(user, meta);
+  }
+
+  /**
+   * Lo que sigue a acertar la contraseña: la sesión o, si la persona tiene
+   * passkeys, el segundo paso. Se cuentan dos veces a propósito: la primera
+   * passkey puede quedar registrada justo después de la primera cuenta, y una
+   * sesión abierta entonces seguiría viva sin haberla pedido.
+   */
+  private async continueAfterPassword(
+    user: User,
+    meta: RequestMeta,
+  ): Promise<LoginResult | SecondStepRequired> {
+    const { tenantId } = user;
+    const pending = await this.secondStep.start(tenantId, user.id);
+
+    if (!pending) {
+      const session = await this.prisma.withTenantContext(tenantId, async (tx) => {
+        await this.authRepository.holdUserForSession(tx, user.id);
+        const passkeys = await this.authRepository.countPasskeys(tx, user.id);
+        return passkeys === 0 ? this.openSession(tx, user, meta) : null;
+      });
+      return session ?? this.continueAfterPassword(user, meta);
+    }
+
+    // Alguien sabe la contraseña: si el segundo paso no se completa, esta es la
+    // única huella que queda.
+    await this.prisma.withTenantContext(tenantId, (tx) =>
+      this.auditService.record(tx, {
+        tenantId,
+        userId: user.id,
+        action: "auth.login.second_step_required",
+        resourceType: "user",
+        resourceId: user.id,
+        ip: meta.ip,
+        userAgent: meta.userAgent,
+      }),
+    );
+    return pending;
   }
 
   /** F10-PASSKEY: el segundo paso, con la passkey de quien acertó la contraseña. */
@@ -385,7 +423,13 @@ export class AuthService implements OnModuleInit {
     }
     await this.assertCanSignIn(user);
 
-    const result = await this.openSession(user, meta, verified);
+    // El reto se canjea en la MISMA transacción que abre la sesión: usado dos
+    // veces a la vez, abre una sola.
+    const result = await this.prisma.withTenantContext(tenantId, async (tx) => {
+      await this.authRepository.holdUserForSession(tx, userId);
+      await verified.settle(tx);
+      return this.openSession(tx, user, meta, verified.kind);
+    });
     // Como en el primer paso, acertar no gasta. Solo la IP: el segundo paso no
     // lleva correo, así que en el contador del correo no hay nada que devolver.
     await this.refundThrottle(authIpThrottleKey(meta.ip));
@@ -424,85 +468,82 @@ export class AuthService implements OnModuleInit {
   /**
    * Abre la sesión: la familia de refresh, el access token y lo que la
    * aplicación necesita para arrancar. El único lugar que lo hace, con o sin
-   * segundo paso. Si lo hubo, se canjea en ESTA transacción: un reto o un
-   * código usado dos veces a la vez abre una sola sesión.
+   * segundo paso. Quien llama ya tomó a la persona (`holdUserForSession`) y ya
+   * comprobó, en esta transacción, que la sesión se puede abrir.
    */
-  private openSession(
+  private async openSession(
+    tx: Prisma.TransactionClient,
     user: User,
     meta: RequestMeta,
-    verified?: VerifiedSecondStep,
+    secondStep?: VerifiedSecondStep["kind"],
   ): Promise<LoginResult> {
     const { tenantId } = user;
-
-    return this.prisma.withTenantContext(tenantId, async (tx) => {
-      await verified?.settle(tx);
-      const permissions = await this.authRepository.resolvePermissionCodes(tx, user.id);
-      const tenantRow = await tx.tenant.findUniqueOrThrow({
-        where: { id: tenantId },
-        select: TENANT_SELECT,
-      });
-      const { token: rawRefreshToken, tokenHash } = this.oneTimeTokenService.generate();
-      const refreshExpiresAt = this.refreshTokenService.buildExpiry();
-
-      await this.authRepository.createRefreshToken(tx, {
-        tenantId,
-        userId: user.id,
-        tokenHash,
-        familyId: randomUUID(),
-        expiresAt: refreshExpiresAt,
-        ...(verified && { mfaAt: this.clock.now() }),
-      });
-
-      await this.auditService.record(tx, {
-        tenantId,
-        userId: user.id,
-        action: "auth.login.success",
-        resourceType: "user",
-        resourceId: user.id,
-        ...(verified && { after: { secondStep: verified.kind } }),
-        ip: meta.ip,
-        userAgent: meta.userAgent,
-      });
-
-      const locale = user.locale as "es" | "en";
-      const accessToken = this.tokenService.signAccessToken({
-        sub: user.id,
-        tenantId,
-        permissions,
-        locale,
-        ...(verified && { mfa: true }),
-      });
-
-      return {
-        accessToken,
-        expiresIn: this.accessTtlSeconds,
-        refreshToken: rawRefreshToken,
-        refreshExpiresAt,
-        user: {
-          id: user.id,
-          email: user.email,
-          firstName: user.firstName,
-          lastName: user.lastName,
-          secondLastName: user.secondLastName,
-          locale,
-          permissions,
-          // F7-WEB-10: solo para MOSTRAR el link del backoffice — el guard
-          // del server re-verifica las cuatro llaves en cada request.
-          isPlatformAdmin: user.isPlatformAdmin,
-          tenant: toTenantBlock(tenantRow),
-          // F7-WEB-01: el MISMO mapper que GET /me (patrón A1) — el resolver
-          // ya viene cacheado de Redis, esto no agrega un roundtrip a la DB.
-          subscription: toSubscriptionBlock(
-            await this.entitlements.resolve(tenantId),
-            tenantRow.timezone,
-          ),
-          // F11-SITE-LEGAL-03: un BOOLEANO, no la versión. El front no tiene
-          // que saber comparar etiquetas de versión: solo si abre el diálogo.
-          // Dormido es siempre `false`, así que el front de hoy no cambia.
-          mustAcceptTerms: this.terms.mustAccept(user.termsVersion),
-        },
-      };
+    const permissions = await this.authRepository.resolvePermissionCodes(tx, user.id);
+    const tenantRow = await tx.tenant.findUniqueOrThrow({
+      where: { id: tenantId },
+      select: TENANT_SELECT,
     });
+    const { token: rawRefreshToken, tokenHash } = this.oneTimeTokenService.generate();
+    const refreshExpiresAt = this.refreshTokenService.buildExpiry();
+
+    await this.authRepository.createRefreshToken(tx, {
+      tenantId,
+      userId: user.id,
+      tokenHash,
+      familyId: randomUUID(),
+      expiresAt: refreshExpiresAt,
+      ...(secondStep && { mfaAt: this.clock.now() }),
+    });
+
+    await this.auditService.record(tx, {
+      tenantId,
+      userId: user.id,
+      action: "auth.login.success",
+      resourceType: "user",
+      resourceId: user.id,
+      ...(secondStep && { after: { secondStep } }),
+      ip: meta.ip,
+      userAgent: meta.userAgent,
+    });
+
+    const locale = user.locale as "es" | "en";
+    const accessToken = this.tokenService.signAccessToken({
+      sub: user.id,
+      tenantId,
+      permissions,
+      locale,
+      ...(secondStep && { mfa: true }),
+    });
+
+    return {
+      accessToken,
+      expiresIn: this.accessTtlSeconds,
+      refreshToken: rawRefreshToken,
+      refreshExpiresAt,
+      user: {
+        id: user.id,
+        email: user.email,
+        firstName: user.firstName,
+        lastName: user.lastName,
+        secondLastName: user.secondLastName,
+        locale,
+        permissions,
+        // F7-WEB-10: solo para MOSTRAR el link del backoffice — el guard
+        // del server re-verifica las cuatro llaves en cada request.
+        isPlatformAdmin: user.isPlatformAdmin,
+        tenant: toTenantBlock(tenantRow),
+        // F7-WEB-01: el MISMO mapper que GET /me (patrón A1) — el resolver
+        // ya viene cacheado de Redis, esto no agrega un roundtrip a la DB.
+        subscription: toSubscriptionBlock(
+          await this.entitlements.resolve(tenantId),
+          tenantRow.timezone,
+        ),
+        // F11-SITE-LEGAL-03: un BOOLEANO, no la versión. El front no tiene
+        // que saber comparar etiquetas de versión: solo si abre el diálogo.
+        // Dormido es siempre `false`, así que el front de hoy no cambia.
+        mustAcceptTerms: this.terms.mustAccept(user.termsVersion),
+      },
+    };
   }
 
   /**
@@ -565,6 +606,7 @@ export class AuthService implements OnModuleInit {
     const outcome = await this.prisma.withTenantContext(
       row.tenantId,
       async (tx): Promise<RefreshOutcome> => {
+        await this.authRepository.holdUserForSession(tx, row.userId);
         const user = await this.authRepository.findUserById(tx, row.userId);
 
         // AUTH-REQ-11: re-chequeo de estado EN CADA rotación — una
@@ -609,6 +651,10 @@ export class AuthService implements OnModuleInit {
           return { kind: "reused" };
         }
 
+        // F10-PASSKEY: renovar no pide la passkey otra vez, ni la olvida. Se
+        // lee de nuevo porque `row` es de antes del candado.
+        const mfaAt = await this.authRepository.findSessionMfaAt(tx, row.id);
+
         // Permisos re-resueltos FRESCOS desde DB (design §4): es lo que
         // hace que un epoch bumpeado (AD-8) propague apenas el usuario
         // refresca.
@@ -622,8 +668,7 @@ export class AuthService implements OnModuleInit {
           tokenHash: newTokenHash,
           familyId: row.familyId,
           expiresAt: refreshExpiresAt,
-          // F10-PASSKEY: renovar no pide la passkey otra vez, ni la olvida.
-          mfaAt: row.mfaAt,
+          mfaAt,
         });
 
         const locale = user.locale as "es" | "en";
@@ -632,7 +677,7 @@ export class AuthService implements OnModuleInit {
           tenantId: row.tenantId,
           permissions,
           locale,
-          ...(row.mfaAt && { mfa: true }),
+          ...(mfaAt && { mfa: true }),
         });
 
         return {

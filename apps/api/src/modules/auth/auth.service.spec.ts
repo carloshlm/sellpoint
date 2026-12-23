@@ -96,6 +96,9 @@ function buildService(overrides?: {
         overrides?.oldestFamilyCreatedAt === undefined ? NOW : overrides.oldestFamilyCreatedAt,
       ),
     createRefreshToken: jest.fn().mockResolvedValue({ id: "rt-new" }),
+    holdUserForSession: jest.fn().mockResolvedValue(undefined),
+    countPasskeys: jest.fn().mockResolvedValue(0),
+    findSessionMfaAt: jest.fn().mockResolvedValue(null),
     findPasswordResetTokenByHash: jest
       .fn()
       .mockResolvedValue(
