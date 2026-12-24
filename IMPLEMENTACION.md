@@ -410,7 +410,18 @@ Ejemplos:
   - **Salida:** **Cerrar** por renglón, con confirmación, y **Cerrar las demás sesiones**; en las acciones de un usuario, **Sesiones** con **Cerrar todas**. Capítulos 2, 4 y 32 del manual.
   - **Depende de:** F10-SESS-02
 
-**Orden de ejecución:** F10-PASSKEY-01 → 02 → 03 → 04 (con Carlos) → 05. F10-SESS, hecha el 2026-12-24.
+#### F10-SIGNINS — Inicios de sesión
+
+- [x] **F10-SIGNINS-01** *(2026-12-24)* — API: el historial de entradas, desde Plus
+  - **Por qué:** Carlos (2026-12-24): «que el administrador pueda ver los logins de sus usuarios con filtros por fecha y columnas que recomiendes como ubicacion, IP, dispositivo, navegador, etc. (desde plus)».
+  - **Salida:** módulo de plan `sign_in_history`; `GET /auth/sign-ins` con `users:manage`, sobre `audit_logs` y el índice parcial `audit_logs_sign_ins_idx`. Un intento con passkey deja dos registros y sale una sola vez. Se agregan a la bitácora el intento de una persona suspendida y el nombre del equipo autorizado. El país sale de `@ip-location-db/geo-whois-asn-country-mmdb` leída con `mmdb-lib`: la IP no sale del servidor.
+  - **Depende de:** F10-PASSKEY-05
+- [x] **F10-SIGNINS-02** *(2026-12-24)* — Web: Sistema → Inicios de sesión
+  - **Por qué:** es donde el administrador ya ve a su gente y sus equipos.
+  - **Salida:** `/system/sign-ins` con filtros por usuario, resultado y fecha; el país también en «Sesiones activas». Capítulo 32 y apéndice A del manual, y la línea en los planes del sitio.
+  - **Depende de:** F10-SIGNINS-01
+
+**Orden de ejecución:** F10-PASSKEY-01 → 02 → 03 → 04 (con Carlos) → 05. F10-SESS y F10-SIGNINS, hechas el 2026-12-24.
 
 **Pospuestos con nombre:** entrar solo con la passkey, sin contraseña; equipos por sucursal; aviso por correo de un inicio de sesión desde un equipo nuevo. **Descartados:** código por correo o por SMS (un correo o un chip robado da los dos factores).
 
@@ -467,25 +478,27 @@ Ejemplos:
 > 3. La copia es por negocio y usuario, y se borra en `watchSessionIdentity` junto a lo demás. **Un fallo de red nunca la borra.**
 > 4. «Ver como» del backoffice no baja la copia: el catálogo de un cliente no se guarda en el equipo del operador.
 >
-> **Para que Carlos decida al empezar:**
-> 1. En qué planes va.
-> 2. Cuánto vale una copia vieja. La propuesta: aviso en rojo a las 24 h y, a los 7 días, ya no muestra precios.
-> 3. Sin red no se puede comprobar quién abre la consulta: cualquiera con el equipo ve precios y ubicaciones, nunca costo ni existencias. La propuesta es aceptarlo.
+> **Decidido el 2026-12-24 (Carlos: «realízalas como lo recomiendes»):** en todos los planes; aviso en rojo a las 24 h y, a los 7 días, ya no muestra precios; y se acepta que, sin red, quien tenga el equipo vea precios y ubicaciones, nunca costo ni existencias.
+>
+> **Lo que cambió al construirla (2026-12-24):**
+> - La consulta va en el archivo de entrada (`codeSplitGroupings: []`) y no en uno propio que se precarga: una precarga que falla sin red hace que el router recargue la página al entrar, y ahí se pierde la sesión.
+> - `sw.js` v5 atiende toda navegación del sitio fuera de `/api`, red primero, y guarda el HTML junto con los archivos que pide. Antes guardaba el HTML una sola vez, al instalarse: después de un despliegue apuntaba a archivos que ya no existían y sin red salía una pantalla en blanco.
+> - La copia se baja entera una vez al día, porque un producto o una presentación que se borra no deja rastro. También cuando cambian los impuestos o la configuración del negocio, que cambian todos los precios.
 
-- [ ] **F10-OFFLINE-01** *(2026-12-22)* — API: la copia del catálogo para consultar sin red
+- [x] **F10-OFFLINE-01** *(2026-12-24)* — API: la copia del catálogo para consultar sin red
   - **Por qué:** `/pos/lookup` no trae la ubicación ni el modo de impuestos, trae existencias y tiene tope de 50.
   - **Salida:** `GET /pos/price-snapshot?since=` con `pos:sell`. Sin `since` devuelve todo; con `since`, solo lo que cambió en productos, presentaciones o modelos, incluidos los desactivados para que el equipo los quite. Por producto: id, SKU, nombre, unidad base, ubicación (null con `usesLocations` apagado), modelo y valores de variante, y sus presentaciones vendibles con id, nombre, factor, código de barras, código y precio final. Además: `generatedAt`, `taxMode` y la moneda. Nada de costo ni de existencias. Antes de construir, revisar si alguna presentación se BORRA en vez de desactivarse; si es así, el equipo baja todo una vez al día.
   - **Verificar:** e2e: los campos son exactamente los de la lista, sin costo ni existencias; otro negocio no ve nada; sin `pos:sell` responde 403; `since` trae un precio cambiado y un producto desactivado; la ubicación sale null con el interruptor apagado; el precio coincide con el de una venta en los dos modos de impuestos.
   - **Depende de:** nada · **Estimación:** 4 h
-- [ ] **F10-OFFLINE-02** *(2026-12-22)* — Web: guardar la copia en el equipo y mantenerla al día
+- [x] **F10-OFFLINE-02** *(2026-12-24)* — Web: guardar la copia en el equipo y mantenerla al día
   - **Salida:** `lib/offline/price-snapshot.ts` con IndexedDB, una llave por negocio y usuario, y la fecha de la copia. Baja todo al entrar y después lo que cambió: cada 15 minutos, al volver la red y al volver a la pestaña. Pide `navigator.storage.persist()`. Se borra en `watchSessionIdentity`, al lado de `purgeQuickCatalogDraft()`. No corre en «Ver como». Fila nueva en `SEGURIDAD.md`: qué guarda el equipo, cuándo se borra y qué nunca lleva.
   - **Verificar:** pruebas: un precio cambiado llega en la siguiente vuelta; el logout y el cambio de usuario la borran; un fallo de red y un arranque `unavailable` no la borran; «Ver como» no la crea.
   - **Depende de:** F10-OFFLINE-01 · **Estimación:** 4 h
-- [ ] **F10-OFFLINE-03** *(2026-12-22)* — Web: la pantalla «Consulta de precios»
+- [x] **F10-OFFLINE-03** *(2026-12-24)* — Web: la pantalla «Consulta de precios»
   - **Salida:** ruta `/price-check` fuera de `ProtectedRoute`, que solo lee la copia. Busca por nombre, SKU y código de barras, y el lector funciona igual que en la venta (lee el DOM al llegar el Enter). Cada resultado muestra el nombre, sus presentaciones con precio y la ubicación si el negocio las usa. Arriba: «Sin conexión · precios del 22 dic, 10:30 · no se puede cobrar». Sin copia, explica que se llena la próxima vez que haya red. Textos es/en y capítulo nuevo del manual con su captura.
   - **Verificar:** pruebas de la búsqueda, de una copia vacía y de una vieja; Playwright con la red cortada.
   - **Depende de:** F10-OFFLINE-02 · **Estimación:** 4 h
-- [ ] **F10-OFFLINE-04** *(2026-12-22)* — Web: llegar a la consulta sin red y con el servidor caído
+- [x] **F10-OFFLINE-04** *(2026-12-24)* — Web: llegar a la consulta sin red y con el servidor caído
   - **Salida:** el botón «Consultar precios» en `SessionUnavailable`, en `OfflineBanner` y en el error del buscador del POS, que es el que sale cuando el servidor no responde aunque `navigator.onLine` diga que hay red. Después de cada copia se precarga la ruta, para que el worker guarde su archivo. Texto nuevo del aviso, también en `docs/manual/es/01-start/03-the-screen.md`. Invariante nueva en `pwa-contract.test.ts`: la ruta se precarga; la de «el API nunca se cachea» sigue intacta.
   - **Verificar:** Playwright: con la app abierta una vez, recargar con la red cortada y con `/api` bloqueado; en los dos casos se llega a la consulta.
   - **Depende de:** F10-OFFLINE-03 · **Estimación:** 3 h
@@ -1002,6 +1015,8 @@ Las 3 previsiones son baratas si se anticipan; caras si se omiten. La primera ya
 - **2026-08-21 (DISCO DEL VPS AL 74% — la limpieza funcionaba; el problema era la ventana)** — Carlos vio 33 de 47 GB usados y preguntó si sobraban imágenes de Docker. **Sobraban 176, pero no por lo que parecía.** El `docker image prune -af --filter until=…` que se agregó tras el incidente del 2026-08-18 **corre y funciona**: ninguna imagen pasaba de 3 días y no había un solo contenedor detenido reteniendo nada. Lo que fallaba era el número: `IMAGE_RETENTION="168h"` —una semana— y en TRES días se acumularon 176 imágenes (59 api × 833 MB, 59 web, 58 migrate × 1.01 GB) = 24.94 GB, de los cuales `docker system df` daba **16.58 GB reclamables (66%)**. Al ritmo real de deploys, siete días no son un colchón: son un acumulador. **El argumento de fondo no es el disco:** aquella semana se eligió "para tener rollback disponible", y **a una imagen de hace una semana no se puede volver** — la base tiene siete días de migraciones aplicadas que ese código no conoce, y bajar la imagen no las deshace. La retención protegía un rollback que sería peligroso ejecutar. El rollback real es el de los primeros minutos, así que **24h** conserva todos los deploys del día, que son los únicos a los que volver es seguro. **Y el cambio destapó un defecto de siempre:** `docker image prune -af` borra CUALQUIER imagen sin contenedor vivo, así que se llevó `certbot/certbot` — un one-shot (`compose run --rm`) que por definición nunca tiene un contenedor corriendo. La semana de retención solo lo tapaba. No hubo caída (el `compose run` la vuelve a bajar sola, y el certificado vence el 5 de noviembre), pero quedaba algo que nadie eligió: **la renovación de los certificados pasando a depender de que Docker Hub responda a las 4:30 de la mañana**. Se cambió la limpieza para que toque SOLO los tres repositorios de `ghcr.io/carloshlm/` — comparando el nombre completo del registro y no un prefijo: `sellpoint-php-fpm:local` es un servicio del MISMO compose (lo afirmé como «de otro proyecto» sin verificarlo y era falso), pero se construye local y no lleva SHA — hay una sola copia, no se acumula, y borrarla obligaría a reconstruirla. Lo que se limpia es lo versionado por deploy, que es lo único que crece. Las dangling siguen barriéndose con `prune -f` SIN `-a`, que es lo que lo mantiene inofensivo. Probado en seco contra el servidor real antes de pushear. **Lección: la limpieza de un deploy no tiene por qué opinar sobre imágenes que el deploy no creó.** **Detalle que corrige una suposición:** el script NO tiene horario — no hay `schedule` ni cron, corre `on: push` a `main`, así que la limpieza vive DENTRO del deploy y el espacio se libera en el próximo push, no de un día para el otro. — `topic_key: sellpoint/retencion-imagenes-docker`
 - **2026-12-20** — F10-SEC2-07 (aprobación en GitHub para desplegar a producción) se retoma el 2027-03-01. Carlos, después de ver que cada despliegue a producción esperaría su clic: «por ahora no!! puedes programarme esta tarea para el 1ro de Marzo la retomamos». El resto de F10-SEC2 está hecho y pasó a IMPLEMENTACION-HECHO.md — afecta: F10-SEC2-07 (pospuesta)
 - **2026-12-20** — «Ver como este usuario» en el backoffice, en solo lectura. Carlos pidió entrar como cualquier usuario «sin dejar rastro de inicio de sesión, sólo permisos de lectura» y aprobó la propuesta: al cliente no le aparece nada (ni sesión, ni correos, ni se le cierra la suya), pero en la bitácora del operador sí queda quién miró, a quién, por qué y hasta cuándo. Un acceso sin ningún rastro no se hizo: ante una queja no habría forma de demostrar qué se vio. La solo lectura es un candado propio en todas las rutas (`ViewAsGuard`) y no el modo de plan vencido, que deja vender y abrir caja; por eso desde hoy un GET no puede escribir datos del negocio. El Consultorio queda fuera por el Anexo A9 — afecta: backoffice, SEGURIDAD.md §2.3
+- **2026-12-24** — Una tanda de ocho pedidos de Carlos, «como lo recomiendes sin preguntarme nada»: passkeys de 1 a 5 por usuario, equipos para algunas personas (F10-PASSKEY-06 y 07), cerrar sesiones (F10-SESS), inicios de sesión desde Plus (F10-SIGNINS), reportes «Costo contra precio» y «Agotados», y consulta de precios sin conexión (F10-OFFLINE) — `topic_key: odd/acceso-reportes-y-consulta/tasks`
+- **2026-12-24** — `POST /products/deactivate` desactiva hasta 100 con la regla y el rastro de siempre; `GET /products` trae solo activos salvo `?status=inactive|all`; el reporte de existencias oculta los desactivados salvo que su mercancía haya vuelto (entonces salen con la etiqueta «Desactivado»); el Excel de Catálogo y la plantilla de importación traen solo activos; y la bitácora dice cuándo un producto se desactivó o se reactivó
 
 ---
 

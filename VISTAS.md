@@ -1688,12 +1688,29 @@ Los movimientos se piden **al abrir el diálogo**, no al cargar la venta.
 
 **Casos de uso relacionados:** [CU-POS-04](CASOS_DE_USO.md#cu-pos-04--generar-una-cotización) · [CU-POS-05](CASOS_DE_USO.md#cu-pos-05--cargar-una-cotización-en-la-venta)
 
+**Consulta de precios** (`/price-check`; F10-OFFLINE, 2026-12-24). Para cuando no hay internet o el
+servidor no responde: busca por nombre, SKU, código de barras, modelo, talla y color en la copia
+que guarda el equipo, y muestra el precio de cada presentación y la ubicación. Es pública (sin
+`ProtectedRoute`), porque sin red no hay sesión que comprobar. Se llega con «Consultar precios»
+desde el aviso de sin conexión, la pantalla de «No pudimos confirmar tu sesión» y el buscador de la
+caja. Arriba dice de cuándo son los precios: en rojo después de 24 h y, a los 7 días, ya no los
+muestra. No vende ni cotiza.
+
 ---
 
 ## 10. Reportes
 
 **Ruta:** `/reports` · **Permiso:** `reports:read`
 
+> **Costo contra precio y Agotados (2026-12-24):** «Costo contra precio» (`/reports/margins`,
+> sección Utilidad) compara el precio y el costo de HOY, sin impuesto, por presentación: utilidad,
+> margen % y estado (Pierdes, Sin ganancia, Margen bajo, Bien, Sin costo, Sin precio). Abre con el
+> margen más bajo arriba; lo que no tiene margen va al final. «Agotados» (`/reports/out-of-stock`,
+> sección Inventario) lista lo activo y no compuesto sin existencias, tenga mínimo o no, con última
+> venta, vendido en 30 días y mínimo. Con `products:manage` se eligen varios y se desactivan con
+> confirmación. No es el «Agotados» del panel, que solo cuenta lo que tiene mínimo. El catálogo trae
+> solo los activos; «Solo desactivados» muestra los retirados y permite reactivarlos.
+>
 > **Ventas por canal (F10-CHANNEL-10, 2026-11-28):** en Reportes › Ventas, si el negocio
 > tiene canales: columna **«Canal»** (después de «Pago», con el número de pedido), filtro
 > **«Canal»** («Todos», cada canal, «Sin canal») y, debajo del pie de formas de pago, el pie
@@ -1876,6 +1893,13 @@ nombres), navegador, último uso y quién lo autorizó, con «Editar» y «Quita
 o editar, la casilla «Solo algunas personas» abre la lista de usuarios; quien pidió el permiso ya
 viene marcado (F10-PASSKEY-07, 2026-12-24). «Autorizar este equipo» aparece mientras el navegador en uso no lo
 esté. La lista se actualiza sola cada 20 s mientras la pantalla está a la vista.
+
+**Sistema → Inicios de sesión** (`/system/sign-ins`, permiso `users:manage`, módulo
+`sign_in_history` desde Plus; F10-SIGNINS, 2026-12-24). Filtros: usuario, resultado (Entró / No
+entró) y rango de fechas en la hora del negocio. Tabla, de lo más reciente a lo más antiguo: fecha y
+hora, usuario, resultado, dispositivo, navegador, ubicación (solo el país) e IP. En rojo, los
+intentos con la contraseña correcta que no entraron. Sin el módulo, el enlace no aparece y la URL
+dice desde qué plan se incluye.
 
 > **Nota:** si el rol asignado incluye `TenantAdmin`, la sección "Alcance por almacén" se deshabilita automáticamente con la leyenda: *"TenantAdmin tiene acceso a todos los almacenes (no se puede limitar)"*.
 

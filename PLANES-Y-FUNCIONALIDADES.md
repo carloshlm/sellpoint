@@ -66,13 +66,14 @@ Es la lista comercial que Carlos cerró el 2026-09-15, en el orden en que la ven
 | Lotes y caducidades | — | — | — | ✅ | ✅ |
 | Subcatálogos y campos propios | — | — | — | ✅ | ✅ |
 | Roles personalizados | — | — | — | ✅ | ✅ |
+| **Inicios de sesión** (módulo: quién entró, quién lo intentó y desde dónde) | — | — | — | ✅ | ✅ |
 | Módulos a la medida de tu negocio (Recepción, Consultorio médico…) | — | — | — | — | ✅ pactado |
 
 Turno de caja y ticket con logo no suben de plan: se listan porque son argumento de venta y hasta el 2026-09-15 no se decían. Las órdenes de compra dejaron de ir dentro de Compras: son el escalón de Plus (flag `purchase_orders`, en AND con el módulo), y se listan PEGADAS a Compras aunque rompan la escalera — se leen juntas (Carlos, 2026-09-15).
 
 **Cómo funcionan los módulos.** Hay dos clases:
 
-- **Módulo de plan.** Viene incluido desde un plan mínimo: Gastos desde Basic; Compras y Equipos autorizados desde Pro. También se puede pactar como extra en un plan menor sin subir de plan.
+- **Módulo de plan.** Viene incluido desde un plan mínimo: Gastos desde Basic; Compras y Equipos autorizados desde Pro; Restaurante, Modelos e Inicios de sesión desde Plus. También se puede pactar como extra en un plan menor sin subir de plan.
 - **Módulo vertical pactado.** Recepción y Consultorio médico no se incluyen en ningún plan público. Activar uno convierte al negocio en **Premium con precio pactado**.
 
 ### Lo que hoy lee el cliente al elegir plan
@@ -98,6 +99,7 @@ La columna **Hoy** dice el plan mínimo en el que vive cada funcionalidad. «Tod
 | Funcionalidad | Hoy |
 |---|---|
 | Venta con buscador por nombre, código o código de barras | Todos |
+| Consultar precios y ubicación sin conexión a internet (no se puede cobrar) | Todos |
 | Venta de productos, servicios y conceptos libres | Todos |
 | Presentaciones de venta (pieza, caja, kilo) con su precio | Todos |
 | Cantidades fraccionadas solo donde la unidad lo permite | Todos |
@@ -194,6 +196,8 @@ La columna **Hoy** dice el plan mínimo en el que vive cada funcionalidad. «Tod
 | Reportes de ventas por producto y por servicio, ticket por ticket | Basic |
 | Reporte de cierres de turno, con filtro por diferencia (con faltante, con sobrante, cuadró) y el total de faltantes y sobrantes | Basic |
 | Reporte de existencias | Basic |
+| Reporte de costo contra precio: margen de cada presentación con el precio y el costo de hoy | Basic |
+| Reporte de agotados, con última venta y desactivar varios productos a la vez | Basic |
 | Reporte de impuestos | Basic |
 | Exportación de reportes a Excel | Basic |
 
@@ -206,6 +210,7 @@ Nada de lo que agregó F10-KPI (2026-11-23) lleva candado de plan: el panel sigu
 | Invitación de usuarios por correo | Todos |
 | Roles de fábrica: Admin, Manager, Seller y Viewer | Todos |
 | Roles personalizados con permisos a elegir | Plus |
+| Inicios de sesión: fecha, usuario, resultado, dispositivo, navegador, país e IP, con filtros | Plus |
 | Alcance por sucursal: cada usuario opera solo las suyas | Todos |
 | Sucursal asignada por usuario | Todos |
 | Verificación de correo y recuperación de contraseña | Todos |
@@ -259,6 +264,7 @@ Regla de la casa: el flag del plan frena **mutaciones** en el servidor (crear, e
 | Lotes y caducidades | Plus | 402 al editar lotes | Candado en «Próximos a vencer» |
 | Subcatálogos y campos propios | Plus | 402 al crear o editar catálogos, campos y registros | Candado en menú y en las rutas |
 | Roles personalizados | Plus | 402 al crear, editar o borrar roles; la lista se lee para asignar | Página de solo lectura con la tarjeta de candado |
+| Inicios de sesión (módulo) | Plus | 402 sin el módulo. Se registran siempre, en todos los planes: al subir a Plus aparece también lo anterior | El enlace del menú no existe; la URL dice desde qué plan se incluye |
 | Órdenes de compra y recepciones | Plus | 402 al crear (módulo Compras en AND) | Candado en el enlace del menú y en las cuatro rutas; el ajuste de Mi perfil se ve deshabilitado |
 | Reportes y exportación | Basic | Nada: Free es de solo lectura y no llega | Menú por permiso |
 | Usuarios, sucursales, ventas diarias de Free, solo lectura | Todos | Sí | Sí |
