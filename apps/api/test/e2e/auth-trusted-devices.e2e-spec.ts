@@ -39,11 +39,19 @@ interface DeviceRow {
   authorizedBy: string | null;
   lastUsedBy: string | null;
   current: boolean;
+  /** `null`: todos. */
+  users: { id: string; name: string }[] | null;
 }
 
 interface DeviceList {
   devices: DeviceRow[];
-  requests: { id: string; code: string; browser: string | null; requestedBy: string | null }[];
+  requests: {
+    id: string;
+    code: string;
+    browser: string | null;
+    requestedById: string | null;
+    requestedBy: string | null;
+  }[];
 }
 
 type Method = "get" | "post" | "patch" | "delete";
@@ -476,6 +484,175 @@ describe("Equipos autorizados (e2e)", () => {
     expect(await liveSessions(cashier)).toBe(0);
   });
 
+  // ── Solo estas personas ──────────────────────────────────────────────────
+
+  const limit = (owner: Browser, deviceId: string, people: Person[] | null) =>
+    owner.send("patch", `/auth/devices/${deviceId}`, {
+      userIds: people?.map(({ userId }) => userId) ?? null,
+    });
+
+  it("un equipo aprobado para una persona no deja entrar a otra, aunque sepa su contraseña", async () => {
+    const { ownerPerson, owner, cashier } = await scenario();
+    const other = await invite(owner, ownerPerson, { trustedDeviceRequired: true });
+    const phone = browser(SAFARI_IPHONE);
+    const { code } = (await phone.signIn(cashier)).body as { code: string };
+    const pending = (await devicesOf(owner)).requests.find((item) => item.code === code);
+    expect(pending).toMatchObject({ requestedById: cashier.userId });
+    const approved = await owner.send("post", `/auth/devices/${pending?.id}/approve`, {
+      name: "Celular de Luis",
+      userIds: [cashier.userId],
+    });
+    expect(approved.status).toBe(200);
+    expect((approved.body as DeviceList).devices).toMatchObject([
+      { name: "Celular de Luis", users: [{ id: cashier.userId, name: "Luis Gómez" }] },
+    ]);
+    expect(isIn(await phone.signIn(cashier))).toBe(true);
+    await phone.signOut();
+    const cookie = phone.deviceCookie(cashier);
+
+    const refused = await phone.send("post", "/auth/login", {
+      email: other.email,
+      password: PASSWORD,
+    });
+    expect(refused.status).toBe(403);
+    expect(refused.body).toMatchObject({ code: "auth.device_not_for_user" });
+    expect(await liveSessions(other)).toBe(0);
+    expect(await audits(other, "auth.login.device_not_for_user")).toBe(1);
+    // No pide permiso para un equipo que ya está decidido, ni le quita la credencial.
+    expect((await devicesOf(owner)).requests).toEqual([]);
+    expect(phone.deviceCookie(cashier)).toBe(cookie);
+    expect(isIn(await phone.signIn(cashier))).toBe(true);
+  });
+
+  it("la lista vale también para quien no está limitado a equipos autorizados, pero no para quien administra usuarios", async () => {
+    const { ownerPerson, owner, cashier } = await scenario();
+    const free = await invite(owner, ownerPerson);
+    const { till, deviceId } = await approvedTill(owner, cashier);
+    expect((await limit(owner, deviceId, [cashier])).status).toBe(200);
+
+    const refused = await till.send("post", "/auth/login", {
+      email: free.email,
+      password: PASSWORD,
+    });
+    expect(refused.status).toBe(403);
+    expect(refused.body).toMatchObject({ code: "auth.device_not_for_user" });
+    // En otro navegador entra igual: para impedirlo hay que limitarlo a él.
+    expect(isIn(await browser().signIn(free))).toBe(true);
+    expect(isIn(await till.signIn(ownerPerson))).toBe(true);
+  });
+
+  it("limitar un equipo cierra en el acto las sesiones de los demás en él, y solo ahí", async () => {
+    const { ownerPerson, owner, cashier } = await scenario();
+    const other = await invite(owner, ownerPerson);
+    const { till, deviceId } = await approvedTill(owner, cashier);
+    const otherTab = browser();
+    otherTab.setDeviceCookie(cashier, till.deviceCookie(cashier) ?? "");
+    await otherTab.signIn(other);
+    const elsewhere = browser(SAFARI_IPHONE);
+    await elsewhere.signIn(other);
+    till.setDeviceCookie(cashier, otherTab.deviceCookie(cashier) ?? "");
+    await till.signIn(cashier);
+    // La época se mide en segundos: el token tiene que ser de uno anterior.
+    await new Promise((resolve) => setTimeout(resolve, 1100));
+
+    const limited = await limit(owner, deviceId, [cashier]);
+    expect(limited.status).toBe(200);
+    expect((limited.body as DeviceList).devices[0]?.users).toEqual([
+      { id: cashier.userId, name: "Luis Gómez" },
+    ]);
+    expect((await otherTab.send("get", "/me")).status).toBe(401);
+    expect((await otherTab.send("post", "/auth/refresh")).status).toBe(401);
+    expect((await elsewhere.send("post", "/auth/refresh")).status).toBe(200);
+    expect((await till.send("get", "/me")).status).toBe(200);
+    expect(await audits(cashier, "device.users_changed")).toBe(1);
+
+    // Y de vuelta: para todos otra vez.
+    const opened = await limit(owner, deviceId, null);
+    expect((opened.body as DeviceList).devices[0]?.users).toBeNull();
+    expect(isIn(await till.signIn(other))).toBe(true);
+  });
+
+  it("una sesión que ya estaba en ese navegador antes de autorizarlo tampoco se renueva", async () => {
+    const { ownerPerson, owner, cashier } = await scenario();
+    const free = await invite(owner, ownerPerson);
+    const tab = browser();
+    await tab.signIn(free);
+    const refreshToken = tab.cookies.get("sp_refresh") ?? "";
+    const { till, deviceId } = await approvedTill(owner, cashier);
+    await limit(owner, deviceId, [cashier]);
+
+    till.cookies.set("sp_refresh", refreshToken);
+    const refused = await till.send("post", "/auth/refresh");
+    expect(refused.status).toBe(403);
+    expect(refused.body).toMatchObject({ code: "auth.device_not_for_user" });
+    expect(await liveSessions(free)).toBe(0);
+    expect(await audits(free, "auth.refresh.device_not_for_user")).toBe(1);
+  });
+
+  it("entrar mientras limitan el equipo no deja una sesión abierta", async () => {
+    const { ownerPerson, owner, cashier } = await scenario();
+    const free = await invite(owner, ownerPerson);
+    const { till, deviceId } = await approvedTill(owner, cashier);
+    const gate = app.get(DeviceGateService);
+    const original = gate.closeSessions.bind(gate);
+    let racing: Promise<request.Response> | undefined;
+    const spy = jest.spyOn(gate, "closeSessions").mockImplementationOnce(async (tx, ...rest) => {
+      const [own] = await tx.$queryRaw<{ pid: number }[]>`SELECT pg_backend_pid() AS pid`;
+      racing = till.send("post", "/auth/login", { email: free.email, password: PASSWORD });
+      await waitUntilBlockedBy(own?.pid ?? 0);
+      return original(tx, ...rest);
+    });
+    expect((await limit(owner, deviceId, [cashier])).status).toBe(200);
+    spy.mockRestore();
+
+    expect((await racing)?.status).toBe(403);
+    expect(await liveSessions(free)).toBe(0);
+  });
+
+  it("autorizar el propio equipo solo para algunos no deja fuera a quien lo autoriza", async () => {
+    const { ownerPerson, owner, cashier } = await scenario();
+    const other = await invite(owner, ownerPerson);
+    const till = browser();
+    await till.signIn(ownerPerson);
+    const authorized = await till.send("post", "/auth/devices", {
+      name: "Caja 1",
+      userIds: [cashier.userId],
+    });
+    expect(authorized.status).toBe(201);
+    expect((await till.send("post", "/auth/refresh")).status).toBe(200);
+    await till.signOut();
+    expect(isIn(await till.signIn(cashier))).toBe(true);
+    await till.signOut();
+    expect(
+      (await till.send("post", "/auth/login", { email: other.email, password: PASSWORD })).status,
+    ).toBe(403);
+  });
+
+  it("la lista lleva al menos una persona, del mismo negocio, y cambiar el nombre no la toca", async () => {
+    const { owner, cashier } = await scenario();
+    const { deviceId } = await approvedTill(owner, cashier);
+    const stranger = await registerOwner();
+    expect((await limit(owner, deviceId, [])).status).toBe(400);
+    expect((await limit(owner, deviceId, [stranger])).status).toBe(404);
+    expect((await owner.send("patch", `/auth/devices/${deviceId}`, {})).status).toBe(400);
+    expect((await devicesOf(owner)).devices[0]?.users).toBeNull();
+
+    // Repetida cuenta una vez, y las dos cosas viajan juntas.
+    const both = await owner.send("patch", `/auth/devices/${deviceId}`, {
+      name: "Mostrador",
+      userIds: [cashier.userId, cashier.userId],
+    });
+    expect((both.body as DeviceList).devices).toMatchObject([
+      { name: "Mostrador", users: [{ id: cashier.userId }] },
+    ]);
+    const renamed = await owner.send("patch", `/auth/devices/${deviceId}`, { name: "Caja 2" });
+    expect((renamed.body as DeviceList).devices).toMatchObject([
+      { name: "Caja 2", users: [{ id: cashier.userId }] },
+    ]);
+    expect(await audits(cashier, "device.users_changed")).toBe(1);
+    expect(await audits(cashier, "device.renamed")).toBe(2);
+  });
+
   // ── Copias ───────────────────────────────────────────────────────────────
 
   it("una credencial ya reemplazada delata una copia: se quita el equipo, se cierran sus sesiones y se avisa", async () => {
@@ -885,12 +1062,17 @@ describe("Equipos autorizados (e2e)", () => {
 
   it("los equipos de un negocio no se ven desde otro (RLS)", async () => {
     const { owner, cashier } = await scenario();
-    await approvedTill(owner, cashier);
+    const { deviceId } = await approvedTill(owner, cashier);
+    await limit(owner, deviceId, [cashier]);
     const other = await registerOwner();
-    const seen = await prisma.withTenantContext(other.tenantId, (tx) =>
-      tx.trustedDevice.count({ where: { tenantId: cashier.tenantId } }),
-    );
-    expect(seen).toBe(0);
-    expect(await prisma.trustedDevice.count({ where: { tenantId: cashier.tenantId } })).toBe(0);
+    const where = { tenantId: cashier.tenantId };
+    const count = (tenantId: string) =>
+      prisma.withTenantContext(tenantId, (tx) =>
+        Promise.all([tx.trustedDevice.count({ where }), tx.trustedDeviceUser.count({ where })]),
+      );
+    expect(await count(cashier.tenantId)).toEqual([1, 1]);
+    expect(await count(other.tenantId)).toEqual([0, 0]);
+    expect(await prisma.trustedDevice.count({ where })).toBe(0);
+    expect(await prisma.trustedDeviceUser.count({ where })).toBe(0);
   });
 });

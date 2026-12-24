@@ -50,6 +50,8 @@ import {
   type DeviceAdmission,
   type DeviceApprovalRequired,
   DeviceGateService,
+  type DeviceRefusal,
+  deviceRefused,
   type SessionMeta,
 } from "./trusted-devices/device-gate.service";
 import type { AuthUser } from "./types/auth-user";
@@ -478,7 +480,7 @@ export class AuthService implements OnModuleInit {
       await verified.hold(tx);
       const device = await this.deviceGate.admit(tx, user, pass, "sign_in");
       if (!device.allowed) {
-        throw deviceNotAuthorized();
+        throw deviceRefused(device.refusal);
       }
       const recoveryCodes = await verified.settle(tx);
       const session = await this.openSession(tx, user, meta, device, verified.kind);
@@ -533,7 +535,7 @@ export class AuthService implements OnModuleInit {
     tx: Prisma.TransactionClient,
     user: User,
     meta: RequestMeta,
-    device: DeviceAdmission,
+    device: Extract<DeviceAdmission, { allowed: true }>,
     secondStep?: VerifiedSecondStep["kind"],
   ): Promise<LoginResult> {
     const { tenantId } = user;
@@ -659,7 +661,7 @@ export class AuthService implements OnModuleInit {
     const person = { tenantId: row.tenantId, id: row.userId };
     const pass = await this.deviceGate.readPass(row.tenantId, meta);
     if (await this.deviceGate.rejectCopy(person, pass, meta, row.familyId)) {
-      throw deviceNotAuthorized();
+      throw deviceRefused("device_not_authorized");
     }
 
     // C1 (verify #271): el `withTenantContext` de acá abajo es un
@@ -706,13 +708,13 @@ export class AuthService implements OnModuleInit {
           await this.auditService.record(tx, {
             tenantId: row.tenantId,
             userId: row.userId,
-            action: "auth.refresh.device_not_authorized",
+            action: `auth.refresh.${device.refusal}`,
             resourceType: "user",
             resourceId: row.userId,
             ip: meta.ip,
             userAgent: meta.userAgent,
           });
-          return { kind: "device_not_authorized" };
+          return { kind: "device_refused", refusal: device.refusal };
         }
 
         const rotation = await this.refreshTokenService.markUsedOrRevokeFamily(
@@ -783,8 +785,8 @@ export class AuthService implements OnModuleInit {
     if (outcome.kind === "tenant_suspended") {
       throw new ForbiddenException({ message: "auth.tenant_suspended" });
     }
-    if (outcome.kind === "device_not_authorized") {
-      throw deviceNotAuthorized();
+    if (outcome.kind === "device_refused") {
+      throw deviceRefused(outcome.refusal);
     }
     if (outcome.kind === "reused") {
       throw new UnauthorizedException({ message: "auth.token_reused" });
@@ -1248,14 +1250,6 @@ export class AuthService implements OnModuleInit {
   }
 }
 
-/**
- * 403 y no 401: con un 401 la web intentaría renovar la sesión, y lo que falta
- * no es una sesión sino permiso para este equipo.
- */
-function deviceNotAuthorized(): ForbiddenException {
-  return new ForbiddenException({ message: "auth.device_not_authorized" });
-}
-
 /** Lo que sigue a acertar la contraseña: la sesión, o lo que falta para abrirla. */
 export type LoginStep =
   | LoginResult
@@ -1322,6 +1316,6 @@ export interface ChangePasswordResult {
 type RefreshOutcome =
   | { kind: "suspended" }
   | { kind: "tenant_suspended" }
-  | { kind: "device_not_authorized" }
+  | { kind: "device_refused"; refusal: DeviceRefusal }
   | { kind: "reused" }
   | { kind: "ok"; result: RefreshResult };

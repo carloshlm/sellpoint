@@ -386,11 +386,14 @@ Ejemplos:
 - [x] **F10-PASSKEY-05** *(2026-12-22)* — Equipos autorizados, desde Pro
   - **Salida:** módulo de plan `trusted_devices`; el administrador autoriza un equipo estando en él o aprueba la solicitud de un encargado (`/auth/devices`, pantalla Sistema → Equipos autorizados); se revisa al entrar y en cada renovación; quitar un equipo cierra sus sesiones. Casilla «Solo desde equipos autorizados» en el formulario de usuario. No se le puede poner a quien administra usuarios. Si el negocio baja de Pro, la restricción deja de aplicarse y los equipos se conservan.
   - **Depende de:** F10-PASSKEY-01
-
 - [x] **F10-PASSKEY-06** *(2026-12-24)* — Cuántas passkeys puede tener cada quien
   - **Por qué:** Carlos pidió que el administrador defina el número. El tope fijo era de 10.
   - **Salida:** `users.max_passkeys` (de 1 a 5, 5 por omisión, con `CHECK`); selector «Passkeys que puede tener» en el formulario de usuario; al llegar al límite, «Mi perfil» lo dice y desactiva **Agregar passkey**. Bajarlo no borra ninguna.
   - **Depende de:** F10-PASSKEY-03
+- [x] **F10-PASSKEY-07** *(2026-12-24)* — Elegir quién entra desde cada equipo autorizado
+  - **Por qué:** Carlos: un cajero que se entera de la contraseña de otro podía entrar con ella desde su propio celular, si estaba autorizado.
+  - **Salida:** `trusted_devices.limited_to_users` y la tabla `trusted_device_users`; casilla «Solo algunas personas» al autorizar, aprobar o editar un equipo, y columna «Quién puede entrar». A quien no está en la lista, 403 `auth.device_not_for_user`. Opcional: sin marcarla, el equipo vale para todos, como hasta ahora.
+  - **Depende de:** F10-PASSKEY-05
 
 #### F10-SESS — Cerrar una sesión
 

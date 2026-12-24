@@ -1,5 +1,5 @@
 import { randomInt } from "node:crypto";
-import { Inject, Injectable, Logger } from "@nestjs/common";
+import { ForbiddenException, Inject, Injectable, Logger } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
 import type { Env } from "../../../config/env.schema";
 import type { Prisma } from "../../../generated/prisma/client";
@@ -54,16 +54,42 @@ export interface DeviceApprovalRequired {
   deviceCookie?: DeviceCookie;
 }
 
-export interface DeviceAdmission {
-  allowed: boolean;
-  /** `null`: un equipo sin autorizar. */
-  deviceId: string | null;
-  deviceCookie?: DeviceCookie;
+/**
+ * Por qué no se entra desde aquí: el equipo no está autorizado, o lo está solo
+ * para otras personas (F10-PASSKEY-07).
+ */
+export type DeviceRefusal = "device_not_authorized" | "device_not_for_user";
+
+export type DeviceAdmission =
+  | {
+      allowed: true;
+      /** `null`: un equipo sin autorizar. */
+      deviceId: string | null;
+      deviceCookie?: DeviceCookie;
+    }
+  | { allowed: false; refusal: DeviceRefusal };
+
+/**
+ * 403 y no 401: con un 401 la web intentaría renovar la sesión, y lo que falta
+ * no es una sesión sino permiso para este equipo.
+ */
+export function deviceRefused(refusal: DeviceRefusal): ForbiddenException {
+  return new ForbiddenException({ message: `auth.${refusal}` });
 }
+
+/** Quien administra usuarios: nunca queda fuera de un equipo, para que siempre haya quien autorice. */
+export const CAN_ADMIN_DEVICES = {
+  roles: {
+    some: {
+      role: { permissions: { some: { permission: { code: DEVICE_ADMIN_PERMISSION } } } },
+    },
+  },
+} satisfies Prisma.UserWhereInput;
 
 interface PresentedDevice {
   id: string;
   status: "pending" | "active";
+  limitedToUsers: boolean;
   name: string | null;
   code: string | null;
   secretHash: string;
@@ -123,6 +149,9 @@ export class DeviceGateService {
    * Justo después de la contraseña y ANTES de la passkey: en un equipo sin
    * permiso no se gasta un código de respaldo ni se registra nada. `null` = puede
    * seguir. No basta con esto: `admit` lo revisa otra vez al abrir la sesión.
+   *
+   * En un equipo que es solo de otras personas no se pide permiso: su
+   * administrador ya decidió, y una solicitud nueva le quitaría la credencial.
    */
   async screen(
     person: Person,
@@ -133,29 +162,35 @@ export class DeviceGateService {
       return null;
     }
     await this.rejectCopy(person, pass, meta);
-    return this.prisma.withTenantContext(person.tenantId, async (tx) => {
-      if (!(await this.isRestricted(tx, person.id))) {
-        return null;
+    const blocked = await this.prisma.withTenantContext(person.tenantId, async (tx) => {
+      if (await this.isRestricted(tx, person.id)) {
+        // De una en una por persona: si no, veinte intentos a la vez se cuentan antes
+        // de guardarse y pasan del tope.
+        await tx.$queryRaw`SELECT 1 FROM users WHERE id = ${person.id}::uuid FOR NO KEY UPDATE`;
       }
-      // De una en una por persona: si no, veinte intentos a la vez se cuentan antes
-      // de guardarse y pasan del tope.
-      await tx.$queryRaw`SELECT 1 FROM users WHERE id = ${person.id}::uuid FOR NO KEY UPDATE`;
       const device = await this.identify(tx, pass);
-      if (isAuthorized(device)) {
+      const refusal = await this.judge(tx, person.id, device);
+      if (!refusal) {
         return null;
       }
-      const request = await this.requestApproval(tx, person, device, meta);
       await this.auditService.record(tx, {
         tenantId: person.tenantId,
         userId: person.id,
-        action: "auth.login.device_not_authorized",
+        action: `auth.login.${refusal}`,
         resourceType: "user",
         resourceId: person.id,
         ip: meta.ip,
         userAgent: meta.userAgent,
       });
-      return request;
+      return refusal === "device_not_authorized"
+        ? this.requestApproval(tx, person, device, meta)
+        : refusal;
     });
+    // Fuera de la transacción: lanzarlo adentro borraría lo que se registró.
+    if (blocked === "device_not_for_user") {
+      throw deviceRefused(blocked);
+    }
+    return blocked;
   }
 
   /**
@@ -173,8 +208,12 @@ export class DeviceGateService {
       return { allowed: true, deviceId: null };
     }
     const device = await this.identify(tx, pass);
+    const refusal = await this.judge(tx, person.id, device);
+    if (refusal) {
+      return { allowed: false, refusal };
+    }
     if (!pass.credential || !isAuthorized(device)) {
-      return { allowed: !(await this.isRestricted(tx, person.id)), deviceId: null };
+      return { allowed: true, deviceId: null };
     }
 
     const now = this.clock.now();
@@ -241,15 +280,7 @@ export class DeviceGateService {
         userAgent: meta.userAgent,
       });
       const admins = await tx.user.findMany({
-        where: {
-          tenantId,
-          status: "active",
-          roles: {
-            some: {
-              role: { permissions: { some: { permission: { code: DEVICE_ADMIN_PERMISSION } } } },
-            },
-          },
-        },
+        where: { tenantId, status: "active", ...CAN_ADMIN_DEVICES },
         select: { email: true, firstName: true, locale: true },
       });
       return { deviceName: device.name ?? "", userIds, admins };
@@ -265,20 +296,22 @@ export class DeviceGateService {
   }
 
   /**
-   * Cierra lo que se abrió o se renovó alguna vez en este equipo. Devuelve de
-   * quiénes era, para cortarles también el acceso vigente (`cutAccess`) después
-   * de guardar.
+   * Cierra lo que se abrió o se renovó alguna vez en este equipo, menos lo de
+   * `exceptUserIds`. Devuelve de quiénes era, para cortarles también el acceso
+   * vigente (`cutAccess`) después de guardar.
    */
   async closeSessions(
     tx: Prisma.TransactionClient,
     deviceId: string,
     exceptFamilyId: string | null,
+    exceptUserIds: string[] = [],
   ): Promise<string[]> {
     const open = await tx.refreshToken.findMany({
       where: {
         deviceId,
         revokedAt: null,
         ...(exceptFamilyId && { familyId: { not: exceptFamilyId } }),
+        ...(exceptUserIds.length > 0 && { userId: { notIn: exceptUserIds } }),
       },
       distinct: ["familyId"],
       select: { familyId: true, userId: true },
@@ -306,7 +339,8 @@ export class DeviceGateService {
     }
     const seriesHash = this.oneTimeTokenService.hash(credential.series);
     const [device] = await tx.$queryRaw<Omit<PresentedDevice, "secret">[]>`
-      SELECT id, status, name, code, secret_hash AS "secretHash",
+      SELECT id, status, limited_to_users AS "limitedToUsers", name, code,
+             secret_hash AS "secretHash",
              previous_secret_hash AS "previousSecretHash", rotated_at AS "rotatedAt",
              expires_at AS "expiresAt"
         FROM trusted_devices WHERE series_hash = ${seriesHash} FOR UPDATE`;
@@ -323,19 +357,41 @@ export class DeviceGateService {
   }
 
   /**
-   * Quien administra usuarios nunca queda limitado, aunque el permiso le haya llegado después por su rol: si no, el
-   * negocio podría quedarse sin nadie que apruebe.
+   * La única regla de quién usa qué equipo, la misma al entrar y al renovar:
+   * `null` = puede. La lista de un equipo limitado vale para todos, también para
+   * quien no está limitado a equipos autorizados.
    */
+  private async judge(
+    tx: Prisma.TransactionClient,
+    userId: string,
+    device: PresentedDevice | null,
+  ): Promise<DeviceRefusal | null> {
+    if (!isAuthorized(device)) {
+      return (await this.isRestricted(tx, userId)) ? "device_not_authorized" : null;
+    }
+    if (!device.limitedToUsers) {
+      return null;
+    }
+    const listed = await tx.trustedDeviceUser.count({ where: { deviceId: device.id, userId } });
+    return listed > 0 || (await this.administersDevices(tx, userId)) ? null : "device_not_for_user";
+  }
+
   private async isRestricted(tx: Prisma.TransactionClient, userId: string): Promise<boolean> {
     const { trustedDeviceRequired } = await tx.user.findUniqueOrThrow({
       where: { id: userId },
       select: { trustedDeviceRequired: true },
     });
-    if (!trustedDeviceRequired) {
-      return false;
-    }
+    return trustedDeviceRequired && !(await this.administersDevices(tx, userId));
+  }
+
+  /**
+   * Quien administra usuarios nunca queda limitado, aunque el permiso le haya
+   * llegado después por su rol: si no, el negocio podría quedarse sin nadie que
+   * apruebe.
+   */
+  private async administersDevices(tx: Prisma.TransactionClient, userId: string): Promise<boolean> {
     const permissions = await this.authRepository.resolvePermissionCodes(tx, userId);
-    return !permissions.includes(DEVICE_ADMIN_PERMISSION);
+    return permissions.includes(DEVICE_ADMIN_PERMISSION);
   }
 
   private async requestApproval(

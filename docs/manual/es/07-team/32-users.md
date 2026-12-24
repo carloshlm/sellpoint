@@ -160,8 +160,29 @@ Hay dos formas de autorizar uno:
 > **Si no reconoces una solicitud, recházala** y pide a esa persona que cambie su
 > contraseña: alguien más la sabe.
 
-Un equipo se autoriza **una vez y vale para todos los usuarios de tu negocio**. Pueden
-turnarse en la misma caja: cerrar sesión no le quita la autorización.
+Un equipo se autoriza **una vez** y, si no eliges otra cosa, vale para todos tus
+usuarios. Pueden turnarse en la misma caja: cerrar sesión no le quita la autorización.
+
+### Elegir quién puede entrar desde un equipo
+
+El celular de un cajero no tiene por qué servirles a los demás. Si lo dejas solo para su
+dueño, nadie más entra desde ahí, aunque se sepa la contraseña de otra persona.
+
+1. Al autorizar el equipo, o con **Editar** en su renglón, marca **Solo algunas
+   personas**.
+2. Marca a quienes pueden entrar. Al aprobar una solicitud, quien la hizo ya viene
+   marcado.
+3. Presiona **Autorizar** o **Guardar**.
+
+![Un equipo solo para una persona](screen:device-people)
+
+- La columna **Quién puede entrar** dice **Todos** o los nombres que elegiste.
+- Al limitar un equipo que ya se usaba se cierran las sesiones de los demás en él.
+- A quien no esté en la lista le aparece **Este equipo está autorizado solo para otras
+  personas**, y a ti no te llega ninguna solicitud.
+- **Quien administra usuarios siempre puede entrar**, aunque no lo marques.
+- Esto decide quién usa **ese** equipo. Para que además la cuenta de alguien no se abra
+  en otros, márcale **Solo desde equipos autorizados**, como se explica enseguida.
 
 ### Limitar a una persona
 

@@ -95,11 +95,11 @@
   "devices": {
     "page": {
       "title": "Equipos autorizados",
-      "subtitle": "Las computadoras y los celulares desde los que entran los usuarios que limitas con «Solo desde equipos autorizados»."
+      "subtitle": "Las computadoras y los celulares desde los que entra tu personal. Cada uno puede valer para todos o solo para algunas personas."
     },
     "notIncluded": "Autorizar desde qué equipos entra tu personal está incluido desde el plan Pro.",
     "authorizeThis": "Autorizar este equipo",
-    "authorizeBody": "Quedará autorizado este navegador para todos los usuarios de tu negocio. Si aquí usan otro navegador, autorízalo también.",
+    "authorizeBody": "Quedará autorizado este navegador. Si aquí usan otro navegador, autorízalo también.",
     "authorize": "Autorizar",
     "nameLabel": "Nombre del equipo",
     "nameHint": "Para reconocerlo después. Por ejemplo: Caja 1, Celular de Luis.",
@@ -108,13 +108,25 @@
     "empty": "Todavía no hay equipos autorizados. Entra con tu cuenta en la caja y pulsa «Autorizar este equipo», o espera a que alguien pida permiso al entrar.",
     "columns": {
       "name": "Equipo",
+      "people": "Quién puede entrar",
       "browser": "Navegador",
       "lastUsed": "Último uso",
       "authorized": "Autorizado"
     },
+    "people": {
+      "all": "Todos",
+      "more": "{{names}} y {{count}} más",
+      "only": "Solo algunas personas",
+      "onlyHint": "Si no lo marcas, desde este equipo entran todos tus usuarios. En el celular de alguien, te conviene dejar solo a su dueño.",
+      "legend": "Quiénes pueden entrar desde este equipo",
+      "note": "Quien administra usuarios siempre puede entrar. Para que alguien tampoco use su cuenta en otro equipo, márcale «Solo desde equipos autorizados» en su usuario.",
+      "closes": "Al guardar se cierran las sesiones que los demás tengan abiertas en este equipo.",
+      "loading": "Cargando a tus usuarios…",
+      "error": "No pudimos cargar a tus usuarios. Cierra esta ventana e intenta de nuevo."
+    },
     "current": "Este equipo",
     "neverUsed": "Sin usar todavía",
-    "rename": "Cambiar nombre",
+    "edit": "Editar",
     "remove": "Quitar",
     "requests": {
       "title": "Esperan tu autorización",
@@ -124,14 +136,14 @@
     },
     "approveDialog": {
       "title": "Autorizar el equipo",
-      "body": "¿{{name}} ve el código {{code}} en su pantalla? Al autorizarlo, ese equipo vale para todos los usuarios de tu negocio."
+      "body": "¿{{name}} ve el código {{code}} en su pantalla? Si es el mismo, ponle un nombre al equipo y autorízalo."
     },
     "rejectDialog": {
       "title": "Rechazar la solicitud",
       "body": "Ese equipo no podrá entrar con la cuenta de {{name}}. Si no fue {{name}} quien lo intentó, pídele que cambie su contraseña: alguien más la sabe."
     },
-    "renameDialog": {
-      "title": "Cambiar el nombre"
+    "editDialog": {
+      "title": "Editar el equipo"
     },
     "removeDialog": {
       "title": "Quitar el equipo",
@@ -140,7 +152,7 @@
     },
     "authorized": "«{{name}}» quedó autorizado.",
     "approved": "«{{name}}» quedó autorizado. Ya pueden volver a entrar desde ahí.",
-    "renamed": "Ahora se llama «{{name}}».",
+    "saved": "Guardamos los cambios de «{{name}}».",
     "rejected": "Rechazaste la solicitud.",
     "removed": "Quitaste «{{name}}» y se cerraron sus sesiones."
   },

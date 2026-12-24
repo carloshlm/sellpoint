@@ -14,6 +14,7 @@ aquí el mensaje que ves, o el problema, y lo que hay que hacer.
 | Al entrar me pide registrar una passkey | El administrador de tu negocio te la exige. Escribe un nombre, presiona **Registrar mi passkey** y sigue los pasos de tu equipo (capítulo 2). |
 | Perdí el celular donde tenía mi passkey | Entra con tu contraseña y uno de tus códigos de respaldo, y quita esa passkey en **Mi perfil** (capítulo 2). Sin códigos, pide a un administrador de tu negocio que la quite (capítulo 32). |
 | No puedo agregar otra passkey | Llegaste al número que te permite tu administrador: de 1 a 5. Quita una que ya no uses (capítulo 2) o pídele que suba el límite (capítulo 32). |
+| Dice «Este equipo está autorizado solo para otras personas» | Tu administrador eligió quién entra desde ese equipo y no estás en la lista. Entra desde el tuyo o pídele que te agregue en **Equipos autorizados** (capítulo 32). |
 | Al entrar me aparece un código de 4 números | Tu administrador te deja entrar solo desde equipos autorizados. Compártele el código y, cuando lo apruebe, vuelve a entrar en ese mismo navegador (capítulo 2). |
 | Esta cuenta está suspendida | Quien administra tu negocio te suspendió. Pídele que te reactive desde **Usuarios** (capítulo 32). |
 | No me llegó la invitación | Busca en el correo no deseado un correo con el asunto «Te invitaron a SellPointy». Si no está o ya pasaron 7 días, pide que te la reenvíen con **Reenviar invitación**. Solo sirve el último enlace que te mandaron. |

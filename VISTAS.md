@@ -1871,8 +1871,10 @@ administran usuarios. El listado lo muestra como «Solo equipos autorizados».
 
 **Sistema → Equipos autorizados** (`/system/devices`, permiso `users:manage`). Arriba, las
 solicitudes en espera con su código, quién la pide, el navegador y la hora, con «Aprobar» y
-«Rechazar». Abajo, la tabla de equipos: nombre, navegador, último uso y quién lo autorizó, con
-«Cambiar nombre» y «Quitar». «Autorizar este equipo» aparece mientras el navegador en uso no lo
+«Rechazar». Abajo, la tabla de equipos: nombre, quién puede entrar («Todos» o los primeros dos
+nombres), navegador, último uso y quién lo autorizó, con «Editar» y «Quitar». Al autorizar, aprobar
+o editar, la casilla «Solo algunas personas» abre la lista de usuarios; quien pidió el permiso ya
+viene marcado (F10-PASSKEY-07, 2026-12-24). «Autorizar este equipo» aparece mientras el navegador en uso no lo
 esté. La lista se actualiza sola cada 20 s mientras la pantalla está a la vista.
 
 > **Nota:** si el rol asignado incluye `TenantAdmin`, la sección "Alcance por almacén" se deshabilita automáticamente con la leyenda: *"TenantAdmin tiene acceso a todos los almacenes (no se puede limitar)"*.

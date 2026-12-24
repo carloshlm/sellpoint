@@ -165,6 +165,9 @@ necesita autorización** con un código de 4 números.
 
 **El código vale 24 horas.** Si se venció, vuelve a entrar y aparece otro.
 
+Si en lugar del código dice **Este equipo está autorizado solo para otras personas**, es
+el equipo de alguien más: entra desde el tuyo o pide a tu administrador que te agregue.
+
 La autorización es del navegador. Si en esa misma computadora usas otro navegador, abres
 una ventana privada o borras los datos de navegación, hay que autorizarlo otra vez.
 

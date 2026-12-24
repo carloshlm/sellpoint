@@ -11,10 +11,16 @@ import { CurrentUser } from "../decorators/current-user.decorator";
 import { RequirePermissions } from "../decorators/require-permissions.decorator";
 import type { AuthUser } from "../types/auth-user";
 import { deviceCookieReader, parseCredential, sendDeviceCookie } from "./device-credential";
-import { type DeviceNameDto, deviceNameSchema } from "./trusted-device.schemas";
+import {
+  type AuthorizeDeviceDto,
+  authorizeDeviceSchema,
+  type UpdateDeviceDto,
+  updateDeviceSchema,
+} from "./trusted-device.schemas";
 import { type OwnBrowser, TrustedDevicesService } from "./trusted-devices.service";
 
-const deviceName = () => new ZodValidationPipe(deviceNameSchema, "auth.invalid_body");
+const authorizeBody = () => new ZodValidationPipe(authorizeDeviceSchema, "auth.invalid_body");
+const updateBody = () => new ZodValidationPipe(updateDeviceSchema, "auth.invalid_body");
 
 function metaFrom(request: Request) {
   return { ip: request.ip, userAgent: request.headers["user-agent"] };
@@ -55,14 +61,14 @@ export class TrustedDevicesController {
 
   @Post()
   async authorizeOwn(
-    @Body(deviceName()) dto: DeviceNameDto,
+    @Body(authorizeBody()) dto: AuthorizeDeviceDto,
     @CurrentUser() user: AuthUser,
     @Req() request: Request,
     @Res({ passthrough: true }) response: Response,
   ) {
     const { list, deviceCookie } = await this.devices.authorizeOwn(
       user,
-      dto.name,
+      dto,
       ownBrowser(request, user),
       metaFrom(request),
     );
@@ -74,23 +80,22 @@ export class TrustedDevicesController {
   @HttpCode(200)
   approve(
     @UuidParam("id") id: string,
-    @Body(deviceName()) dto: DeviceNameDto,
+    @Body(authorizeBody()) dto: AuthorizeDeviceDto,
     @CurrentUser() user: AuthUser,
     @Req() request: Request,
   ) {
     const { credential } = ownBrowser(request, user);
-    return this.devices.approve(user, id, dto.name, credential, metaFrom(request));
+    return this.devices.approve(user, id, dto, credential, metaFrom(request));
   }
 
   @Patch(":id")
-  rename(
+  update(
     @UuidParam("id") id: string,
-    @Body(deviceName()) dto: DeviceNameDto,
+    @Body(updateBody()) dto: UpdateDeviceDto,
     @CurrentUser() user: AuthUser,
     @Req() request: Request,
   ) {
-    const { credential } = ownBrowser(request, user);
-    return this.devices.rename(user, id, dto.name, credential, metaFrom(request));
+    return this.devices.update(user, id, dto, ownBrowser(request, user), metaFrom(request));
   }
 
   @Delete(":id")

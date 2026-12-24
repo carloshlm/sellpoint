@@ -11,7 +11,8 @@ import { resolveOwnFamilyId } from "../services/own-family";
 import type { AuthUser } from "../types/auth-user";
 import { describeBrowser } from "./describe-browser";
 import { type DeviceCookie, type DeviceCredential, serializeCredential } from "./device-credential";
-import { DeviceGateService } from "./device-gate.service";
+import { CAN_ADMIN_DEVICES, DeviceGateService } from "./device-gate.service";
+import type { AuthorizeDeviceDto, UpdateDeviceDto } from "./trusted-device.schemas";
 
 export interface TrustedDeviceSummary {
   id: string;
@@ -24,6 +25,8 @@ export interface TrustedDeviceSummary {
   lastUsedBy: string | null;
   /** Es el navegador desde el que se está mirando la lista. */
   current: boolean;
+  /** Quiénes pueden entrar desde él; `null` = todos (F10-PASSKEY-07). */
+  users: { id: string; name: string }[] | null;
 }
 
 export interface DeviceRequestSummary {
@@ -32,6 +35,7 @@ export interface DeviceRequestSummary {
   browser: string | null;
   os: string | null;
   requestedAt: string;
+  requestedById: string | null;
   requestedBy: string | null;
 }
 
@@ -71,7 +75,7 @@ export class TrustedDevicesService {
   /** «Autorizar este equipo»: el navegador desde el que el administrador entró. */
   async authorizeOwn(
     actor: AuthUser,
-    name: string,
+    { name, userIds }: AuthorizeDeviceDto,
     own: OwnBrowser,
     meta: RequestMeta,
   ): Promise<{ list: TrustedDeviceList; deviceCookie?: DeviceCookie }> {
@@ -115,7 +119,10 @@ export class TrustedDevicesService {
           data: { deviceId },
         });
       }
-      await this.audit(tx, actor, "device.authorized", deviceId, meta, { after: { name } });
+      await this.saveUsers(tx, actor.tenantId, deviceId, userIds);
+      await this.audit(tx, actor, "device.authorized", deviceId, meta, {
+        after: { name, userIds },
+      });
       return {
         list: await this.readList(tx, credential),
         ...(credential &&
@@ -129,7 +136,7 @@ export class TrustedDevicesService {
   approve(
     actor: AuthUser,
     id: string,
-    name: string,
+    { name, userIds }: AuthorizeDeviceDto,
     credential: DeviceCredential | null,
     meta: RequestMeta,
   ): Promise<TrustedDeviceList> {
@@ -141,28 +148,105 @@ export class TrustedDevicesService {
       if (count !== 1) {
         throw new NotFoundException({ message: "auth.device_request_not_found" });
       }
-      await this.audit(tx, actor, "device.authorized", id, meta, { after: { name } });
+      await this.saveUsers(tx, actor.tenantId, id, userIds);
+      await this.audit(tx, actor, "device.authorized", id, meta, { after: { name, userIds } });
       return this.readList(tx, credential);
     });
   }
 
-  rename(
+  /**
+   * El nombre, quién puede entrar, o las dos cosas. Al limitarlo se cierran en el
+   * acto las sesiones de los demás en ese equipo, menos las de quien administra
+   * usuarios, que no queda fuera de ninguno.
+   */
+  async update(
     actor: AuthUser,
     id: string,
-    name: string,
-    credential: DeviceCredential | null,
+    { name, userIds }: UpdateDeviceDto,
+    own: OwnBrowser,
     meta: RequestMeta,
   ): Promise<TrustedDeviceList> {
-    return this.prisma.withTenantContext(actor.tenantId, async (tx) => {
-      const { count } = await tx.trustedDevice.updateMany({
-        where: { id, status: "active" },
-        data: { name },
-      });
-      if (count !== 1) {
+    const familyId = await this.ownFamilyId(actor, own);
+    const { list, closed } = await this.prisma.withTenantContext(actor.tenantId, async (tx) => {
+      // Quien esté entrando desde él termina antes, o espera y ya ve la lista nueva.
+      const [device] = await tx.$queryRaw<{ name: string; limitedToUsers: boolean }[]>`
+        SELECT name, limited_to_users AS "limitedToUsers" FROM trusted_devices
+         WHERE id = ${id}::uuid AND status = 'active' FOR UPDATE`;
+      if (!device) {
         throw new NotFoundException({ message: "auth.device_not_found" });
       }
-      await this.audit(tx, actor, "device.renamed", id, meta, { after: { name } });
-      return this.readList(tx, credential);
+      if (name !== undefined && name !== device.name) {
+        await tx.trustedDevice.update({ where: { id }, data: { name } });
+        await this.audit(tx, actor, "device.renamed", id, meta, {
+          before: { name: device.name },
+          after: { name },
+        });
+      }
+      const affected =
+        userIds === undefined
+          ? []
+          : await this.changeUsers(tx, actor, { id, ...device }, userIds, familyId, meta);
+      return { list: await this.readList(tx, own.credential), closed: affected };
+    });
+    await this.gate.cutAccess(closed);
+    return list;
+  }
+
+  /** Devuelve a quiénes se les cerró la sesión en ese equipo. */
+  private async changeUsers(
+    tx: Prisma.TransactionClient,
+    actor: AuthUser,
+    device: { id: string; limitedToUsers: boolean },
+    userIds: string[] | null,
+    ownFamilyId: string | null,
+    meta: RequestMeta,
+  ): Promise<string[]> {
+    const listed = await tx.trustedDeviceUser.findMany({
+      where: { deviceId: device.id },
+      select: { userId: true },
+    });
+    const before = device.limitedToUsers ? listed.map(({ userId }) => userId).sort() : null;
+    const after = userIds && [...new Set(userIds)].sort();
+    if (JSON.stringify(before) === JSON.stringify(after)) {
+      return [];
+    }
+    await this.saveUsers(tx, actor.tenantId, device.id, after);
+    await this.audit(tx, actor, "device.users_changed", device.id, meta, {
+      before: { userIds: before },
+      after: { userIds: after },
+    });
+    if (!after) {
+      return [];
+    }
+    const admins = await tx.user.findMany({ where: CAN_ADMIN_DEVICES, select: { id: true } });
+    return this.gate.closeSessions(tx, device.id, ownFamilyId, [
+      ...after,
+      ...admins.map((admin) => admin.id),
+    ]);
+  }
+
+  /** `null` = todos. */
+  private async saveUsers(
+    tx: Prisma.TransactionClient,
+    tenantId: string,
+    deviceId: string,
+    userIds: string[] | null,
+  ): Promise<void> {
+    await tx.trustedDeviceUser.deleteMany({ where: { deviceId } });
+    await tx.trustedDevice.update({
+      where: { id: deviceId },
+      data: { limitedToUsers: userIds !== null },
+    });
+    if (!userIds) {
+      return;
+    }
+    const unique = [...new Set(userIds)];
+    // La llave foránea no mira el negocio (se revisa sin RLS): esta cuenta, sí.
+    if ((await tx.user.count({ where: { id: { in: unique } } })) !== unique.length) {
+      throw new NotFoundException({ message: "auth.device_user_not_found" });
+    }
+    await tx.trustedDeviceUser.createMany({
+      data: unique.map((userId) => ({ deviceId, userId, tenantId })),
     });
   }
 
@@ -221,7 +305,15 @@ export class TrustedDevicesService {
     const rows = await tx.trustedDevice.findMany({
       where: { OR: [{ status: "active" }, { expiresAt: { gt: this.clock.now() } }] },
       orderBy: { createdAt: "asc" },
-      include: { requestedBy: PERSON_NAME, authorizedBy: PERSON_NAME, lastUsedBy: PERSON_NAME },
+      include: {
+        requestedBy: PERSON_NAME,
+        authorizedBy: PERSON_NAME,
+        lastUsedBy: PERSON_NAME,
+        users: {
+          select: { userId: true, user: PERSON_NAME },
+          orderBy: [{ user: { firstName: "asc" } }, { userId: "asc" }],
+        },
+      },
     });
     const list: TrustedDeviceList = { devices: [], requests: [] };
     for (const row of rows) {
@@ -240,6 +332,9 @@ export class TrustedDevicesService {
             credential !== null &&
             row.seriesHash === seriesHash &&
             this.gate.compareSecret(row, credential) !== "replaced",
+          users: row.limitedToUsers
+            ? row.users.map(({ userId, user }) => ({ id: userId, name: fullName(user) }))
+            : null,
         });
       } else if (code !== null) {
         list.requests.push({
@@ -247,6 +342,7 @@ export class TrustedDevicesService {
           code,
           ...seenAs,
           requestedAt: row.createdAt.toISOString(),
+          requestedById: row.requestedById,
           requestedBy: row.requestedBy && fullName(row.requestedBy),
         });
       }

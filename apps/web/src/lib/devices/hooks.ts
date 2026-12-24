@@ -3,10 +3,11 @@ import type { ApiError } from "@/lib/api";
 import {
   approveDevice,
   authorizeThisDevice,
+  type DeviceSettings,
   getTrustedDevices,
   removeDevice,
-  renameDevice,
   type TrustedDeviceList,
+  updateDevice,
 } from "./api";
 
 const DEVICES_QUERY_KEY = ["auth", "devices"] as const;
@@ -36,9 +37,13 @@ function useDeviceMutation<Input>(mutationFn: (input: Input) => Promise<TrustedD
 export const useAuthorizeThisDevice = () => useDeviceMutation(authorizeThisDevice);
 
 export const useApproveDevice = () =>
-  useDeviceMutation(({ id, name }: { id: string; name: string }) => approveDevice(id, name));
+  useDeviceMutation(({ id, settings }: { id: string; settings: DeviceSettings }) =>
+    approveDevice(id, settings),
+  );
 
-export const useRenameDevice = () =>
-  useDeviceMutation(({ id, name }: { id: string; name: string }) => renameDevice(id, name));
+export const useUpdateDevice = () =>
+  useDeviceMutation(({ id, settings }: { id: string; settings: DeviceSettings }) =>
+    updateDevice(id, settings),
+  );
 
 export const useRemoveDevice = () => useDeviceMutation(removeDevice);

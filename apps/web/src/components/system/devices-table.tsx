@@ -34,14 +34,32 @@ function When({ at, by }: { at: string | null; by: string | null }) {
   );
 }
 
+const NAMES_SHOWN = 2;
+
+/** «Todos», o los primeros nombres y cuántos más; completos al pasar el cursor. */
+function People({ users }: { users: TrustedDevice["users"] }) {
+  const { t } = useTranslation();
+  if (!users) {
+    return <span className="text-muted-foreground">{t("users.devices.people.all")}</span>;
+  }
+  const all = users.map(({ name }) => name);
+  const names = all.slice(0, NAMES_SHOWN).join(", ");
+  const count = all.length - NAMES_SHOWN;
+  return (
+    <span title={all.join(", ")}>
+      {count > 0 ? t("users.devices.people.more", { names, count }) : names}
+    </span>
+  );
+}
+
 /** F10-PASSKEY-05 — los equipos desde los que puede entrar quien está limitado. */
 export function DevicesTable({
   devices,
-  onRename,
+  onEdit,
   onRemove,
 }: {
   devices: TrustedDevice[];
-  onRename: (device: TrustedDevice) => void;
+  onEdit: (device: TrustedDevice) => void;
   onRemove: (device: TrustedDevice) => void;
 }) {
   const { t } = useTranslation();
@@ -51,6 +69,7 @@ export function DevicesTable({
       <TableHeader>
         <TableRow>
           <TableHead>{t("users.devices.columns.name")}</TableHead>
+          <TableHead>{t("users.devices.columns.people")}</TableHead>
           <TableHead>{t("users.devices.columns.browser")}</TableHead>
           <TableHead>{t("users.devices.columns.lastUsed")}</TableHead>
           <TableHead>{t("users.devices.columns.authorized")}</TableHead>
@@ -66,6 +85,9 @@ export function DevicesTable({
                 {device.current && <Badge variant="success">{t("users.devices.current")}</Badge>}
               </div>
             </TableCell>
+            <TableCell>
+              <People users={device.users} />
+            </TableCell>
             <TableCell className="whitespace-nowrap">{browserLabel(device)}</TableCell>
             <TableCell>
               <When at={device.lastUsedAt} by={device.lastUsedBy} />
@@ -74,8 +96,8 @@ export function DevicesTable({
               <When at={device.authorizedAt} by={device.authorizedBy} />
             </TableCell>
             <TableCell className={ROW_ACTIONS_CELL}>
-              <RowAction intent="edit" onClick={() => onRename(device)}>
-                {t("users.devices.rename")}
+              <RowAction intent="edit" onClick={() => onEdit(device)}>
+                {t("users.devices.edit")}
               </RowAction>
               <RowAction intent="delete" onClick={() => onRemove(device)}>
                 {t("users.devices.remove")}

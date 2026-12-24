@@ -154,6 +154,7 @@ model Tenant {
   userRecoveryCodes       UserRecoveryCode[]
   authChallenges          AuthChallenge[]
   trustedDevices          TrustedDevice[]
+  trustedDeviceUsers      TrustedDeviceUser[]
   warehouseScopes         UserWarehouseScope[]
 
   // Motor de catálogos (Fase 2)
@@ -306,6 +307,7 @@ model User {
   devicesRequested          TrustedDevice[]          @relation("TrustedDeviceRequestedBy")
   devicesAuthorized         TrustedDevice[]          @relation("TrustedDeviceAuthorizedBy")
   devicesLastUsed           TrustedDevice[]          @relation("TrustedDeviceLastUsedBy")
+  allowedDevices            TrustedDeviceUser[]
   warehouseScopes           UserWarehouseScope[]
   defaultWarehouse          Warehouse?               @relation("UserDefaultWarehouse", fields: [defaultWarehouseId], references: [id], onDelete: Restrict)
   // Dos relaciones al mismo modelo: quién REGISTRÓ el movimiento (siempre) y
@@ -535,6 +537,8 @@ model TrustedDevice {
   tenantId           String    @map("tenant_id") @db.Uuid
   status             String    @db.VarChar(16)
   name               String?   @db.VarChar(60)
+  // `true`: solo entran las personas de `users`, aunque la lista quede vacía.
+  limitedToUsers     Boolean   @default(false) @map("limited_to_users")
   code               String?   @db.Char(4)
   seriesHash         String    @unique @map("series_hash")
   secretHash         String    @map("secret_hash")
@@ -556,9 +560,26 @@ model TrustedDevice {
   authorizedBy  User?          @relation("TrustedDeviceAuthorizedBy", fields: [authorizedById], references: [id], onDelete: SetNull)
   lastUsedBy    User?          @relation("TrustedDeviceLastUsedBy", fields: [lastUsedById], references: [id], onDelete: SetNull)
   refreshTokens RefreshToken[]
+  users         TrustedDeviceUser[]
 
   @@index([tenantId])
   @@map("trusted_devices")
+}
+
+// Quién puede entrar desde un equipo limitado (F10-PASSKEY-07).
+model TrustedDeviceUser {
+  deviceId String @map("device_id") @db.Uuid
+  userId   String @map("user_id") @db.Uuid
+  tenantId String @map("tenant_id") @db.Uuid
+
+  device TrustedDevice @relation(fields: [deviceId], references: [id], onDelete: Cascade)
+  user   User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tenant Tenant        @relation(fields: [tenantId], references: [id])
+
+  @@id([deviceId, userId])
+  @@index([userId])
+  @@index([tenantId])
+  @@map("trusted_device_users")
 }
 
 // Tabla MAESTRA de monedas (global, sin tenant_id, sin RLS). Datos de

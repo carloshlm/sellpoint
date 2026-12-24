@@ -95,11 +95,11 @@
   "devices": {
     "page": {
       "title": "Authorized devices",
-      "subtitle": "The computers and phones where users limited with “Only from authorized devices” can sign in."
+      "subtitle": "The computers and phones your staff signs in from. Each one can work for everyone or only for some people."
     },
     "notIncluded": "Choosing which devices your staff can sign in from is included starting with the Pro plan.",
     "authorizeThis": "Authorize this device",
-    "authorizeBody": "This browser will be authorized for every user in your business. If you use another browser here, authorize it too.",
+    "authorizeBody": "This browser will be authorized. If you use another browser here, authorize it too.",
     "authorize": "Authorize",
     "nameLabel": "Device name",
     "nameHint": "So you can recognize it later. For example: Register 1, Luis's phone.",
@@ -108,13 +108,25 @@
     "empty": "There are no authorized devices yet. Sign in to your account on the register and select “Authorize this device”, or wait for someone to ask for permission when they sign in.",
     "columns": {
       "name": "Device",
+      "people": "Who can sign in",
       "browser": "Browser",
       "lastUsed": "Last used",
       "authorized": "Authorized"
     },
+    "people": {
+      "all": "Everyone",
+      "more": "{{names}} and {{count}} more",
+      "only": "Only some people",
+      "onlyHint": "If you leave this off, all your users can sign in from this device. On someone's own phone, it's best to allow only its owner.",
+      "legend": "Who can sign in from this device",
+      "note": "Anyone who manages users can always sign in. To keep someone's account off other devices too, turn on “Only from authorized devices” for that user.",
+      "closes": "When you save, any sessions other people have open on this device will be closed.",
+      "loading": "Loading your users…",
+      "error": "We couldn't load your users. Close this window and try again."
+    },
     "current": "This device",
     "neverUsed": "Not used yet",
-    "rename": "Rename",
+    "edit": "Edit",
     "remove": "Remove",
     "requests": {
       "title": "Waiting for your authorization",
@@ -124,14 +136,14 @@
     },
     "approveDialog": {
       "title": "Authorize the device",
-      "body": "Does {{name}} see the code {{code}} on their screen? Once authorized, that device works for every user in your business."
+      "body": "Does {{name}} see the code {{code}} on their screen? If it's the same one, name the device and authorize it."
     },
     "rejectDialog": {
       "title": "Reject the request",
       "body": "That device won't be able to sign in to {{name}}'s account. If it wasn't {{name}} who tried, ask them to change their password: someone else knows it."
     },
-    "renameDialog": {
-      "title": "Rename the device"
+    "editDialog": {
+      "title": "Edit the device"
     },
     "removeDialog": {
       "title": "Remove the device",
@@ -140,7 +152,7 @@
     },
     "authorized": "“{{name}}” is now authorized.",
     "approved": "“{{name}}” is now authorized. They can sign in from it now.",
-    "renamed": "It's now called “{{name}}”.",
+    "saved": "We saved the changes to “{{name}}”.",
     "rejected": "You rejected the request.",
     "removed": "You removed “{{name}}” and its sessions were closed."
   },

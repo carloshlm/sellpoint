@@ -5,7 +5,7 @@ import { OnboardingGate } from "@/components/auth/onboarding-gate";
 import { PermissionGate } from "@/components/auth/permission-gate";
 import { ProtectedRoute } from "@/components/auth/protected-route";
 import { AppLayout } from "@/components/layout/app-layout";
-import { ConfirmDeviceRemoval, DeviceNameForm } from "@/components/system/device-dialogs";
+import { ConfirmDeviceRemoval, DeviceForm } from "@/components/system/device-dialogs";
 import { DeviceRequests } from "@/components/system/device-requests";
 import { DevicesTable } from "@/components/system/devices-table";
 import { Button } from "@/components/ui/button";
@@ -19,8 +19,8 @@ import {
   useApproveDevice,
   useAuthorizeThisDevice,
   useRemoveDevice,
-  useRenameDevice,
   useTrustedDevices,
+  useUpdateDevice,
 } from "@/lib/devices/hooks";
 
 export const Route = createFileRoute("/system/devices")({
@@ -64,7 +64,7 @@ type Action =
   | { kind: "authorize" }
   | { kind: "approve"; request: DeviceRequest }
   | { kind: "reject"; request: DeviceRequest }
-  | { kind: "rename"; device: TrustedDevice }
+  | { kind: "edit"; device: TrustedDevice }
   | { kind: "remove"; device: TrustedDevice };
 
 function SystemDevicesContent() {
@@ -97,7 +97,7 @@ function SystemDevicesContent() {
         )}
       </div>
       {notice && <SuccessNotice testId="devices-notice">{notice}</SuccessNotice>}
-      {isPending && <TableSkeleton columns={5} label={t("users.devices.loading")} />}
+      {isPending && <TableSkeleton columns={6} label={t("users.devices.loading")} />}
       {error && !data && (
         <p role="alert" className="text-destructive text-sm">
           {apiErrorMessage(t, error, "users.devices.error")}
@@ -116,7 +116,7 @@ function SystemDevicesContent() {
       {data && data.devices.length > 0 && (
         <DevicesTable
           devices={data.devices}
-          onRename={(device) => open({ kind: "rename", device })}
+          onEdit={(device) => open({ kind: "edit", device })}
           onRemove={(device) => open({ kind: "remove", device })}
         />
       )}
@@ -129,7 +129,7 @@ const DIALOG_TITLE: Record<Action["kind"], string> = {
   authorize: "users.devices.authorizeThis",
   approve: "users.devices.approveDialog.title",
   reject: "users.devices.rejectDialog.title",
-  rename: "users.devices.renameDialog.title",
+  edit: "users.devices.editDialog.title",
   remove: "users.devices.removeDialog.title",
 };
 
@@ -145,34 +145,35 @@ function DeviceAction({
   const { t } = useTranslation();
   const authorize = useAuthorizeThisDevice();
   const approve = useApproveDevice();
-  const rename = useRenameDevice();
+  const update = useUpdateDevice();
   const remove = useRemoveDevice();
 
   return (
     <Dialog open title={t(DIALOG_TITLE[action.kind])} closeOnOutside={false} onClose={onClose}>
       {action.kind === "authorize" && (
-        <DeviceNameForm
+        <DeviceForm
           submitLabel={t("users.devices.authorize")}
           saving={authorize}
           onCancel={onClose}
-          onSubmit={(name) =>
-            authorize.mutate(name, {
-              onSuccess: () => onDone(t("users.devices.authorized", { name })),
+          onSubmit={(settings) =>
+            authorize.mutate(settings, {
+              onSuccess: () => onDone(t("users.devices.authorized", { name: settings.name })),
             })
           }
         >
           <p className="text-sm">{t("users.devices.authorizeBody")}</p>
-        </DeviceNameForm>
+        </DeviceForm>
       )}
       {action.kind === "approve" && (
-        <DeviceNameForm
+        <DeviceForm
+          suggestedUserIds={action.request.requestedById ? [action.request.requestedById] : []}
           submitLabel={t("users.devices.authorize")}
           saving={approve}
           onCancel={onClose}
-          onSubmit={(name) =>
+          onSubmit={(settings) =>
             approve.mutate(
-              { id: action.request.id, name },
-              { onSuccess: () => onDone(t("users.devices.approved", { name })) },
+              { id: action.request.id, settings },
+              { onSuccess: () => onDone(t("users.devices.approved", { name: settings.name })) },
             )
           }
         >
@@ -182,18 +183,18 @@ function DeviceAction({
               name: action.request.requestedBy,
             })}
           </p>
-        </DeviceNameForm>
+        </DeviceForm>
       )}
-      {action.kind === "rename" && (
-        <DeviceNameForm
-          initialName={action.device.name}
+      {action.kind === "edit" && (
+        <DeviceForm
+          device={action.device}
           submitLabel={t("common.form.save")}
-          saving={rename}
+          saving={update}
           onCancel={onClose}
-          onSubmit={(name) =>
-            rename.mutate(
-              { id: action.device.id, name },
-              { onSuccess: () => onDone(t("users.devices.renamed", { name })) },
+          onSubmit={(settings) =>
+            update.mutate(
+              { id: action.device.id, settings },
+              { onSuccess: () => onDone(t("users.devices.saved", { name: settings.name })) },
             )
           }
         />

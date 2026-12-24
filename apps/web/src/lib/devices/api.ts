@@ -19,6 +19,14 @@ export interface TrustedDevice {
   lastUsedBy: string | null;
   /** El navegador desde el que se mira la lista. */
   current: boolean;
+  /** F10-PASSKEY-07: quiénes pueden entrar desde él; `null` = todos. */
+  users: { id: string; name: string }[] | null;
+}
+
+/** El nombre del equipo y quién entra desde él; `null` = todos. */
+export interface DeviceSettings {
+  name: string;
+  userIds: string[] | null;
 }
 
 /** Alguien intentó entrar desde un equipo sin autorizar y ve este código en su pantalla. */
@@ -28,6 +36,7 @@ export interface DeviceRequest {
   browser: string | null;
   os: string | null;
   requestedAt: string;
+  requestedById: string | null;
   requestedBy: string | null;
 }
 
@@ -41,18 +50,24 @@ export async function getTrustedDevices(): Promise<TrustedDeviceList> {
   return data;
 }
 
-export async function authorizeThisDevice(name: string): Promise<TrustedDeviceList> {
-  const { data } = await api.post<TrustedDeviceList>("/auth/devices", { name });
+export async function authorizeThisDevice(settings: DeviceSettings): Promise<TrustedDeviceList> {
+  const { data } = await api.post<TrustedDeviceList>("/auth/devices", settings);
   return data;
 }
 
-export async function approveDevice(id: string, name: string): Promise<TrustedDeviceList> {
-  const { data } = await api.post<TrustedDeviceList>(`/auth/devices/${id}/approve`, { name });
+export async function approveDevice(
+  id: string,
+  settings: DeviceSettings,
+): Promise<TrustedDeviceList> {
+  const { data } = await api.post<TrustedDeviceList>(`/auth/devices/${id}/approve`, settings);
   return data;
 }
 
-export async function renameDevice(id: string, name: string): Promise<TrustedDeviceList> {
-  const { data } = await api.patch<TrustedDeviceList>(`/auth/devices/${id}`, { name });
+export async function updateDevice(
+  id: string,
+  settings: DeviceSettings,
+): Promise<TrustedDeviceList> {
+  const { data } = await api.patch<TrustedDeviceList>(`/auth/devices/${id}`, settings);
   return data;
 }
 
