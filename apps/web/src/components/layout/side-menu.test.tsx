@@ -129,10 +129,12 @@ describe("las secciones del menú (F10-MENU)", () => {
       "Punto de venta",
       "Restaurante",
       "Catálogos",
+      // Una compra termina en una entrada: van juntos. Recepción y Consultorio
+      // son atender clientes, y también van seguidos (Carlos, 2026-12-24).
       "Movimientos",
+      "Compras y gastos",
       "Recepción",
       "Consultorio Médico",
-      "Compras y gastos",
       "Sistema",
     ]);
     // Los dos sueltos van antes que la primera sección, en este orden.

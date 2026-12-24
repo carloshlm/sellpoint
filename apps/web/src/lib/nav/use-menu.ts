@@ -151,9 +151,7 @@ export function useMenu(): Menu {
         link(has("inventory:read"), to, t(label), icon, feature),
       ),
     },
-    // F9-MOD-08: los demás módulos, en el orden de siempre. Sin el módulo la
-    // sección NO existe, ni con candado.
-    ...modules.filter((group) => !["restaurant", "purchases", "expenses"].includes(group.key)),
+    // Pegados a Movimientos: una compra se recibe con una entrada (Carlos, 2026-12-24).
     ...(spending.length > 1
       ? [
           {
@@ -163,6 +161,9 @@ export function useMenu(): Menu {
           },
         ]
       : spending),
+    // F9-MOD-08: los demás módulos, en el orden de siempre. Sin el módulo la
+    // sección NO existe, ni con candado.
+    ...modules.filter((group) => !["restaurant", "purchases", "expenses"].includes(group.key)),
     {
       key: "system",
       label: t("common.layout.nav.system"),
