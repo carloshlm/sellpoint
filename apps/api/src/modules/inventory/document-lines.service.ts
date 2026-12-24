@@ -172,16 +172,23 @@ export class DocumentLinesService {
       };
     }
 
-    const capture =
+    const presentation =
       presentationId === null
-        ? BASE_CAPTURE
+        ? null
         : await tx.productPresentation.findUniqueOrThrow({
             where: { id: presentationId },
-            select: { factor: true, allowFractionalInput: true },
+            select: { name: true, factor: true, allowFractionalInput: true },
           });
     const used = new Set(same.flatMap(({ source }) => (source === undefined ? [] : [source])));
-    const lot = nextLot(left, capture, used);
+    const lot = nextLot(left, presentation ?? BASE_CAPTURE, used);
     if (lot === undefined && lines.length > 0) {
+      // Les quedan piezas sueltas: decir que todos ya tienen renglón sería falso.
+      if (presentation !== null && nextLot(left, BASE_CAPTURE, used) !== undefined) {
+        throw new ConflictException({
+          message: "inventory.no_lot_fits_package",
+          args: { ...product, presentation: presentation.name },
+        });
+      }
       throw new ConflictException({ message: "inventory.lots_already_on_lines", args: product });
     }
     // El primer renglón entra aunque no haya de dónde: su aviso dice cuánto hay.

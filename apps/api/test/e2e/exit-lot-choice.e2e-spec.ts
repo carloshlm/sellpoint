@@ -478,6 +478,37 @@ describe("Elegir el lote de una salida (Carlos, 2026-12-23)", () => {
       expect((await detalle(id)).rows).toHaveLength(2);
     });
 
+    /** A ST3 le quedan 5 sueltas y no tiene renglón: «todos ya tienen el suyo» sería falso. */
+    it("en cajas, si a los demás lotes no les alcanza para una completa, dice eso", async () => {
+      const { productId } = await producto([
+        { lotCode: "ST2", expiresAt: ST2_VENCE, location: "", quantity: 50 },
+        { lotCode: "ST3", expiresAt: ST1_VENCE, location: "", quantity: 5 },
+      ]);
+      const presentationId = await presentacion(productId, "Caja con 12", 12);
+      const id = await salida();
+      await agregar(id, { productId, presentationId, quantity: 2 });
+
+      const res = await http()
+        .post(`/inventory/documents/${id}/lines`, { productId, presentationId })
+        .expect(409);
+      expect(res.body).toMatchObject({
+        code: "inventory.no_lot_fits_package",
+        message: expect.stringMatching(
+          /^A ningún otro lote de «BAR-.+» le alcanza para «Caja con 12»\. Cambia la cantidad en su renglón o usa otra presentación\.$/,
+        ),
+      });
+      expect((await detalle(id)).rows).toHaveLength(1);
+
+      // Por pieza sí sale: esas 5 abren su renglón.
+      await agregar(id, { productId, quantity: 26 });
+      await agregar(id, { productId });
+      expect(renglones(await detalle(id))).toEqual([
+        ["ST2", "2"],
+        ["ST2", "26"],
+        ["ST3", null],
+      ]);
+    });
+
     /** Lo que sobra de un lote vencido no se completa con mercancía buena. */
     it("en una salida por caducado, lo que falta solo pasa a otro lote vencido", async () => {
       const vencidos = [
