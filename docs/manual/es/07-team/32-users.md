@@ -214,7 +214,13 @@ usuarios. Pueden turnarse en la misma caja: cerrar sesión no le quita la autori
 ### Elegir quién puede entrar desde un equipo
 
 El celular de un cajero no tiene por qué servirles a los demás. Si lo dejas solo para su
-dueño, nadie más entra desde ahí, aunque se sepa la contraseña de otra persona.
+dueño, ese equipo rechaza la cuenta de cualquier otra persona, aunque la contraseña esté
+bien escrita.
+
+> **Hazlo junto con Solo desde equipos autorizados.** Si la cuenta de alguien puede abrirse
+> en cualquier equipo, quien sepa su contraseña podría usarla en otro navegador, o en una
+> ventana de incógnito, de ese mismo celular. Limita también a esa persona, como se explica
+> enseguida, y ya no podrá.
 
 1. Al autorizar el equipo, o con **Editar** en su renglón, marca **Solo algunas
    personas**.
@@ -229,8 +235,6 @@ dueño, nadie más entra desde ahí, aunque se sepa la contraseña de otra perso
 - A quien no esté en la lista le aparece **Este equipo está autorizado solo para otras
   personas**, y a ti no te llega ninguna solicitud.
 - **Quien administra usuarios siempre puede entrar**, aunque no lo marques.
-- Esto decide quién usa **ese** equipo. Para que además la cuenta de alguien no se abra
-  en otros, márcale **Solo desde equipos autorizados**, como se explica enseguida.
 
 ### Limitar a una persona
 
