@@ -9,6 +9,7 @@ import { TenantInternalCard } from "@/components/admin/tenant-internal-card";
 import { TenantOverviewTab } from "@/components/admin/tenant-overview-tab";
 import { TenantPlanTab } from "@/components/admin/tenant-plan-tab";
 import { TenantReportsTab } from "@/components/admin/tenant-reports-tab";
+import { TenantSignInsTab } from "@/components/admin/tenant-sign-ins-tab";
 import { TenantUsersTab } from "@/components/admin/tenant-users-tab";
 import { OnboardingGate } from "@/components/auth/onboarding-gate";
 import { ProtectedRoute } from "@/components/auth/protected-route";
@@ -18,7 +19,7 @@ import { useTenantOverview } from "@/lib/admin/hooks";
 import { AdminTenantScopeProvider } from "@/lib/admin/scope";
 import { useAuthStore } from "@/stores/auth.store";
 
-const TABS = ["overview", "users", "plan", "dashboard", "reports"] as const;
+const TABS = ["overview", "users", "signIns", "plan", "dashboard", "reports"] as const;
 type Tab = (typeof TABS)[number];
 
 export const Route = createFileRoute("/admin/tenants/$tenantId")({
@@ -110,6 +111,7 @@ function TenantDetailContent() {
             </>
           )}
           {tab === "users" && <TenantUsersTab tenantId={tenantId} />}
+          {tab === "signIns" && <TenantSignInsTab tenantId={tenantId} />}
           {tab === "plan" && <TenantPlanTab overview={overview} tenantId={tenantId} />}
           {tab === "dashboard" && <TenantDashboardTab />}
           {tab === "reports" && <TenantReportsTab />}

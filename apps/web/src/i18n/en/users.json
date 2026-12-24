@@ -208,7 +208,8 @@
       "recovery_code": "With a backup code",
       "new_passkey": "Created a passkey"
     },
-    "knewPassword": "The password was correct"
+    "knewPassword": "The password was correct",
+    "withoutSupport": "Doesn't include sign-ins by SellPointy support."
   },
   "roles": {
     "page": {

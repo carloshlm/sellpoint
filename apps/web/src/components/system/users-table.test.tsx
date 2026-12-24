@@ -25,6 +25,7 @@ function makeUser(overrides: Partial<UserDetail>): UserDetail {
     passkeyCount: overrides.passkeyCount ?? 0,
     passkeyRequired: overrides.passkeyRequired ?? false,
     maxPasskeys: 5,
+    isSupport: false,
     trustedDeviceRequired: overrides.trustedDeviceRequired ?? false,
     roles: overrides.roles ?? [{ id: "r1", name: "Cajero", systemKey: null }],
   };

@@ -21,6 +21,7 @@ import {
   reactivateTenant,
   reactivateTenantUser,
   resetTenantUserPasskeys,
+  setTenantUserSupport,
   suspendTenant,
   suspendTenantUser,
   type TenantInternalView,
@@ -67,6 +68,14 @@ export function useResetTenantUserPasskeys(tenantId: string) {
   const invalidate = useInvalidateTenant(tenantId);
   return useMutation<void, ApiError, { userId: string; reason: string }>({
     mutationFn: ({ userId, reason }) => resetTenantUserPasskeys(tenantId, userId, reason),
+    onSuccess: invalidate,
+  });
+}
+
+export function useSetTenantUserSupport(tenantId: string) {
+  const invalidate = useInvalidateTenant(tenantId);
+  return useMutation<void, ApiError, { userId: string; isSupport: boolean }>({
+    mutationFn: ({ userId, isSupport }) => setTenantUserSupport(tenantId, userId, isSupport),
     onSuccess: invalidate,
   });
 }

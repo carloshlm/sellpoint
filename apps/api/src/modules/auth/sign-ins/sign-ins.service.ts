@@ -1,4 +1,4 @@
-import { Injectable } from "@nestjs/common";
+import { Injectable, NotFoundException } from "@nestjs/common";
 import { endOfDayUtc, startOfDayUtc } from "@sellpoint/shared";
 import { Prisma } from "../../../generated/prisma/client";
 import { IpCountryService } from "../../../infrastructure/geo/ip-country.service";
@@ -40,7 +40,7 @@ export interface SignInRow {
   id: string;
   at: Date;
   /** `null` solo si la persona ya no existe: a un usuario se le suspende, no se borra. */
-  user: { id: string; name: string; email: string } | null;
+  user: { id: string; name: string; email: string; isSupport: boolean } | null;
   result: SignInResult;
   /** Con qué confirmó su identidad después de la contraseña, si se le pidió. */
   secondStep: VerifiedSecondStep["kind"] | null;
@@ -71,6 +71,7 @@ interface AuditRow {
   email: string | null;
   first_name: string | null;
   last_name: string | null;
+  is_support: boolean | null;
 }
 
 /**
@@ -89,6 +90,10 @@ interface AuditRow {
  * por navegador, dirección y hora, y solo con un segundo paso.
  *
  * Un correo que no es de nadie no sale: no se sabe de qué negocio sería.
+ *
+ * Los del usuario de soporte de SellPointy tampoco salen, y la pantalla lo dice
+ * al pie (F10-SIGNINS-02). Solo el backoffice los pide, con `withSupport`: quien
+ * lo olvide, los oculta.
  */
 @Injectable()
 export class SignInsService {
@@ -97,19 +102,26 @@ export class SignInsService {
     private readonly ipCountry: IpCountryService,
   ) {}
 
-  async list(actor: AuthUser, query: SignInsQueryDto): Promise<SignInPage> {
+  async list(
+    { tenantId }: Pick<AuthUser, "tenantId">,
+    query: SignInsQueryDto,
+    { withSupport = false }: { withSupport?: boolean } = {},
+  ): Promise<SignInPage> {
     const { page, pageSize } = query;
-    const { total, rows } = await this.prisma.withTenantContext(actor.tenantId, async (tx) => {
-      const { timezone } = await tx.tenant.findUniqueOrThrow({
-        where: { id: actor.tenantId },
+    const { total, rows } = await this.prisma.withTenantContext(tenantId, async (tx) => {
+      const tenant = await tx.tenant.findUnique({
+        where: { id: tenantId },
         select: { timezone: true },
       });
-      const matching = matchingSignIns(actor.tenantId, timezone, query);
+      if (!tenant) {
+        throw new NotFoundException({ message: "billing.tenant_not_found" });
+      }
+      const matching = matchingSignIns(tenantId, tenant.timezone, query, withSupport);
       const [count] = await tx.$queryRaw<{ total: number }[]>`
         SELECT COUNT(*)::int AS total ${matching}`;
       const found = await tx.$queryRaw<AuditRow[]>`
         SELECT a.id, a.created_at AS at, a.action, a.after, a.ip, a.user_agent, a.user_id,
-               u.email, u.first_name, u.last_name
+               u.email, u.first_name, u.last_name, u.is_support
         ${matching}
         ORDER BY a.created_at DESC, a.id DESC
         LIMIT ${pageSize} OFFSET ${(page - 1) * pageSize}`;
@@ -126,7 +138,12 @@ export class SignInsService {
       user:
         row.user_id === null || row.email === null
           ? null
-          : { id: row.user_id, name: `${row.first_name} ${row.last_name}`, email: row.email },
+          : {
+              id: row.user_id,
+              name: `${row.first_name} ${row.last_name}`,
+              email: row.email,
+              isSupport: row.is_support === true,
+            },
       result: RESULTS[row.action],
       secondStep: row.after?.secondStep ?? null,
       ...describeBrowser(row.user_agent),
@@ -142,6 +159,7 @@ function matchingSignIns(
   tenantId: string,
   timezone: string,
   { from, to, userId, result }: SignInsQueryDto,
+  withSupport: boolean,
 ): Prisma.Sql {
   const actions = ACTIONS.filter(
     (action) => result === undefined || (RESULTS[action] === "entered") === (result === "entered"),
@@ -156,6 +174,7 @@ function matchingSignIns(
       ${from ? Prisma.sql`AND a.created_at >= ${startOfDayUtc(from, timezone)}` : Prisma.empty}
       ${to ? Prisma.sql`AND a.created_at < ${endOfDayUtc(to, timezone)}` : Prisma.empty}
       ${userId ? Prisma.sql`AND a.user_id = ${userId}::uuid` : Prisma.empty}
+      ${withSupport ? Prisma.empty : Prisma.sql`AND u.is_support IS NOT TRUE`}
       AND NOT (
         a.action = ANY(${PENDING})
         AND EXISTS (

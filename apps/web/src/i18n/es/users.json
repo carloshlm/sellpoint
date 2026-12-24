@@ -208,7 +208,8 @@
       "recovery_code": "Con código de respaldo",
       "new_passkey": "Creó su passkey"
     },
-    "knewPassword": "La contraseña era correcta"
+    "knewPassword": "La contraseña era correcta",
+    "withoutSupport": "No incluye los accesos del soporte de SellPointy."
   },
   "roles": {
     "page": {

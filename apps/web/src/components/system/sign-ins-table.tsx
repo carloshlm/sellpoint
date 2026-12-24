@@ -1,4 +1,5 @@
 import { useTranslation } from "react-i18next";
+import { SupportBadge } from "@/components/admin/support-badge";
 import { Badge } from "@/components/ui/badge";
 import {
   Table,
@@ -8,10 +9,10 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { useScopedTimezone } from "@/lib/admin/scope";
 import { countryName } from "@/lib/country-name";
 import { formatBusinessDate } from "@/lib/inventory/format-date";
 import type { SignIn, SignInResult } from "@/lib/sign-ins/api";
-import { useAuthStore } from "@/stores/auth.store";
 
 /** En rojo, solo lo que hay que revisar: alguien sabe la contraseña y no entró. */
 const VARIANT: Record<SignInResult, "success" | "warning" | "destructive"> = {
@@ -47,7 +48,7 @@ function resultDetail(t: (key: string) => string, { result, secondStep }: SignIn
 export function SignInsTable({ rows }: { rows: SignIn[] }) {
   const { t, i18n } = useTranslation();
   // La hora del negocio: es con la que el API corta los filtros por fecha.
-  const timeZone = useAuthStore((s) => s.user?.tenant.timezone);
+  const timeZone = useScopedTimezone();
 
   return (
     <Table>
@@ -70,6 +71,7 @@ export function SignInsTable({ rows }: { rows: SignIn[] }) {
             </TableCell>
             <TableCell>
               <Lines main={row.user?.name ?? null} detail={row.user?.email} />
+              {row.user?.isSupport && <SupportBadge />}
             </TableCell>
             <TableCell>
               <div className="flex flex-col items-start gap-1">

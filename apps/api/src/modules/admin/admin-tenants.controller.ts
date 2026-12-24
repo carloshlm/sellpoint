@@ -29,6 +29,8 @@ import { UuidParam } from "../../common/http/uuid-param.decorator";
 import { ZodValidationPipe } from "../../common/pipes/zod-validation.pipe";
 import { getLocale, type RequestWithLocale } from "../../i18n/request-locale";
 import { CurrentUser } from "../auth/decorators/current-user.decorator";
+import { type SignInsQueryDto, signInsQuerySchema } from "../auth/sign-ins/sign-ins.dto";
+import { SignInsService } from "../auth/sign-ins/sign-ins.service";
 import type { AuthUser } from "../auth/types/auth-user";
 import { AllowedInFreeTier } from "../billing/decorators/allowed-in-free-tier.decorator";
 import { PlatformAdminGuard } from "../billing/guards/platform-admin.guard";
@@ -90,6 +92,7 @@ import { UsersAdminService } from "../users/users-admin.service";
 import { AdminTenantsService } from "./admin-tenants.service";
 import { PasskeyRescueService } from "./passkey-rescue.service";
 import { platformAdminActor, SCOPE_ALL } from "./platform-actor";
+import { SupportUserService } from "./support-user.service";
 import { ViewAsService } from "./view-as.service";
 
 function metaFrom(request: Request) {
@@ -137,6 +140,8 @@ export class AdminTenantsController {
     private readonly itemsExport: ItemsReportExportService,
     private readonly viewAsService: ViewAsService,
     private readonly passkeyRescue: PasskeyRescueService,
+    private readonly supportUser: SupportUserService,
+    private readonly signIns: SignInsService,
     private readonly i18n: I18nService,
   ) {}
 
@@ -275,6 +280,41 @@ export class AdminTenantsController {
     @Req() request: Request,
   ) {
     return this.passkeyRescue.reset(admin, tenantId, userId, body, metaFrom(request));
+  }
+
+  /** F10-SIGNINS-02: el negocio deja de ver los accesos de este usuario. */
+  @Post(":tenantId/users/:userId/support/mark")
+  @HttpCode(200)
+  markSupport(
+    @UuidParam("tenantId") tenantId: string,
+    @UuidParam("userId") userId: string,
+    @CurrentUser() admin: AuthUser,
+    @Req() request: Request,
+  ) {
+    return this.supportUser.set(admin, tenantId, userId, true, metaFrom(request));
+  }
+
+  @Post(":tenantId/users/:userId/support/unmark")
+  @HttpCode(200)
+  unmarkSupport(
+    @UuidParam("tenantId") tenantId: string,
+    @UuidParam("userId") userId: string,
+    @CurrentUser() admin: AuthUser,
+    @Req() request: Request,
+  ) {
+    return this.supportUser.set(admin, tenantId, userId, false, metaFrom(request));
+  }
+
+  // ── Inicios de sesión (F10-SIGNINS-02) ──────────────────────────────────
+
+  /** Todos, también los de soporte, que el negocio no ve. En cualquier plan. */
+  @Get(":tenantId/sign-ins")
+  signInHistory(
+    @UuidParam("tenantId") tenantId: string,
+    @Query(new ZodValidationPipe(signInsQuerySchema, "admin.invalid_body"))
+    query: SignInsQueryDto,
+  ) {
+    return this.signIns.list({ tenantId }, query, { withSupport: true });
   }
 
   // ── Dashboard (F9-ADMIN-04) ─────────────────────────────────────────────

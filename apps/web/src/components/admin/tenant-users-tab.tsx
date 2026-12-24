@@ -2,6 +2,8 @@ import { fullName } from "@sellpoint/shared";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { PasskeyRescueDialog } from "@/components/admin/passkey-rescue-dialog";
+import { SupportBadge } from "@/components/admin/support-badge";
+import { SupportUserDialog } from "@/components/admin/support-user-dialog";
 import { ViewAsDialog } from "@/components/admin/view-as-dialog";
 import { PasskeyBadge } from "@/components/system/passkey-badge";
 import { Badge } from "@/components/ui/badge";
@@ -16,7 +18,12 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { TableSkeleton } from "@/components/ui/table-skeleton";
-import { useReactivateTenantUser, useSuspendTenantUser, useTenantUsers } from "@/lib/admin/hooks";
+import {
+  useReactivateTenantUser,
+  useSetTenantUserSupport,
+  useSuspendTenantUser,
+  useTenantUsers,
+} from "@/lib/admin/hooks";
 import type { ApiError } from "@/lib/api";
 import type { UserDetail } from "@/lib/rbac/api";
 
@@ -28,17 +35,19 @@ const TONO: Record<string, "default" | "success" | "warning"> = {
 
 /**
  * F9-ADMIN-08 — los usuarios del negocio, con suspender, reactivar, «Ver
- * como» y quitar passkeys desde el backoffice. Una tabla propia y compacta: la de `/system/users` trae
- * invitaciones, alcance de almacenes y edición, que acá no aplican.
+ * como», quitar passkeys y marcar al de soporte desde el backoffice. Una tabla
+ * propia y compacta: la de `/system/users` trae invitaciones, alcance de almacenes y edición, que acá no aplican.
  */
 export function TenantUsersTab({ tenantId }: { tenantId: string }) {
   const { t } = useTranslation();
   const { data, isPending } = useTenantUsers(tenantId);
   const suspend = useSuspendTenantUser(tenantId);
   const reactivate = useReactivateTenantUser(tenantId);
+  const setSupport = useSetTenantUserSupport(tenantId);
   const [error, setError] = useState<string | null>(null);
   const [viewing, setViewing] = useState<UserDetail | null>(null);
   const [rescuing, setRescuing] = useState<UserDetail | null>(null);
+  const [marking, setMarking] = useState<UserDetail | null>(null);
   const onError = (apiError: ApiError) => setError(apiError.message);
   const k = (sufijo: string) => t(`common.billing.admin.tenants.users.${sufijo}`);
 
@@ -79,6 +88,7 @@ export function TenantUsersTab({ tenantId }: { tenantId: string }) {
                       {t(`users.table.status.${user.status}`)}
                     </Badge>
                     <PasskeyBadge user={user} />
+                    {user.isSupport && <SupportBadge />}
                   </div>
                 </TableCell>
                 <TableCell className={`px-2 ${ROW_ACTIONS_CELL}`}>
@@ -104,6 +114,23 @@ export function TenantUsersTab({ tenantId }: { tenantId: string }) {
                       {k("passkeys.action")}
                     </Button>
                   )}
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    className="mr-2"
+                    disabled={setSupport.isPending}
+                    onClick={() => {
+                      setError(null);
+                      if (user.isSupport) {
+                        setSupport.mutate({ userId: user.id, isSupport: false }, { onError });
+                      } else {
+                        setMarking(user);
+                      }
+                    }}
+                  >
+                    {k(user.isSupport ? "support.unmark" : "support.mark")}
+                  </Button>
                   {user.status === "suspended" ? (
                     <Button
                       type="button"
@@ -139,6 +166,9 @@ export function TenantUsersTab({ tenantId }: { tenantId: string }) {
       )}
       {viewing && (
         <ViewAsDialog tenantId={tenantId} user={viewing} onClose={() => setViewing(null)} />
+      )}
+      {marking && (
+        <SupportUserDialog tenantId={tenantId} user={marking} onClose={() => setMarking(null)} />
       )}
       {rescuing && (
         <PasskeyRescueDialog

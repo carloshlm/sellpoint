@@ -7,6 +7,7 @@ import { UsersModule } from "../users/users.module";
 import { AdminTenantsController } from "./admin-tenants.controller";
 import { AdminTenantsService } from "./admin-tenants.service";
 import { PasskeyRescueService } from "./passkey-rescue.service";
+import { SupportUserService } from "./support-user.service";
 import { ViewAsService } from "./view-as.service";
 
 /**
@@ -18,6 +19,6 @@ import { ViewAsService } from "./view-as.service";
 @Module({
   imports: [AuditModule, AuthModule, BillingModule, UsersModule, ReportsModule],
   controllers: [AdminTenantsController],
-  providers: [AdminTenantsService, ViewAsService, PasskeyRescueService],
+  providers: [AdminTenantsService, ViewAsService, PasskeyRescueService, SupportUserService],
 })
 export class AdminModule {}

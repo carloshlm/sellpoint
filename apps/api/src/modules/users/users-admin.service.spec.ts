@@ -74,6 +74,7 @@ function buildService() {
       locale: "es",
       passkeyRequired: false,
       maxPasskeys: 5,
+      isSupport: false,
       trustedDeviceRequired: false,
     }),
     findFirst: jest.fn(),
@@ -187,6 +188,7 @@ describe("UsersAdminService.create (F1-RBAC-03)", () => {
       passkeyCount: 0,
       passkeyRequired: false,
       maxPasskeys: 5,
+      isSupport: false,
       trustedDeviceRequired: false,
     });
   });
@@ -291,6 +293,7 @@ describe("UsersAdminService.resendInvitation — gap S1", () => {
       _count: { passkeys: 0 },
       passkeyRequired: false,
       maxPasskeys: 5,
+      isSupport: false,
       trustedDeviceRequired: false,
       roles: [{ role: { id: "role-1", name: "Encargado", systemKey: "manager" } }],
     });
@@ -404,6 +407,7 @@ describe("UsersAdminService.update (F1-RBAC-03)", () => {
       _count: { passkeys: 0 },
       passkeyRequired: false,
       maxPasskeys: 5,
+      isSupport: false,
       trustedDeviceRequired: false,
       roles: [{ role: { id: "role-2", name: "Consulta", systemKey: "viewer" } }],
     });
@@ -529,6 +533,7 @@ describe("UsersAdminService.update — W1b hardening (verify #274 pasada 2): esc
       _count: { passkeys: 0 },
       passkeyRequired: false,
       maxPasskeys: 5,
+      isSupport: false,
       trustedDeviceRequired: false,
       roles: [{ role: { id: "role-1", name: "Encargado", systemKey: "manager" } }],
     });
@@ -564,6 +569,7 @@ describe("UsersAdminService.suspend/reactivate (F1-RBAC-03)", () => {
       _count: { passkeys: 0 },
       passkeyRequired: false,
       maxPasskeys: 5,
+      isSupport: false,
       trustedDeviceRequired: false,
       roles: [],
     });
@@ -615,6 +621,7 @@ describe("UsersAdminService.suspend/reactivate (F1-RBAC-03)", () => {
       _count: { passkeys: 0 },
       passkeyRequired: false,
       maxPasskeys: 5,
+      isSupport: false,
       trustedDeviceRequired: false,
       roles: [],
     });
@@ -636,6 +643,7 @@ describe("UsersAdminService.suspend/reactivate (F1-RBAC-03)", () => {
       _count: { passkeys: 0 },
       passkeyRequired: false,
       maxPasskeys: 5,
+      isSupport: false,
       trustedDeviceRequired: false,
       roles: [],
     });
@@ -668,6 +676,7 @@ describe("UsersAdminService.suspend/reactivate (F1-RBAC-03)", () => {
       _count: { passkeys: 0 },
       passkeyRequired: false,
       maxPasskeys: 5,
+      isSupport: false,
       trustedDeviceRequired: false,
       roles: [],
     };
@@ -697,6 +706,7 @@ describe("UsersAdminService.suspend — W2 hardening (verify #274): protege al �
       _count: { passkeys: 0 },
       passkeyRequired: false,
       maxPasskeys: 5,
+      isSupport: false,
       trustedDeviceRequired: false,
       roles: [{ role: { id: "role-1", name: "Administrador", systemKey: "admin" } }],
     });
@@ -731,6 +741,7 @@ describe("UsersAdminService.suspend — W2 hardening (verify #274): protege al �
       _count: { passkeys: 0 },
       passkeyRequired: false,
       maxPasskeys: 5,
+      isSupport: false,
       trustedDeviceRequired: false,
       roles: [{ role: { id: "role-1", name: "Administrador", systemKey: "admin" } }],
     });
@@ -775,6 +786,7 @@ describe("UsersAdminService.list/findOne (F1-RBAC-03)", () => {
         _count: { passkeys: 2 },
         passkeyRequired: false,
         maxPasskeys: 5,
+        isSupport: false,
         trustedDeviceRequired: false,
         roles: [
           { role: { id: "role-1", name: "Encargado", systemKey: "manager" } },
@@ -803,6 +815,7 @@ describe("UsersAdminService.list/findOne (F1-RBAC-03)", () => {
         passkeyCount: 2,
         passkeyRequired: false,
         maxPasskeys: 5,
+        isSupport: false,
         trustedDeviceRequired: false,
       }),
     ]);

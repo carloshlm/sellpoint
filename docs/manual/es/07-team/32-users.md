@@ -100,7 +100,8 @@ perfil** (capítulo 2).
 ## Ver quién entró y quién lo intentó (en Plus)
 
 En el menú de la izquierda, en **Sistema** › **Inicios de sesión**, ves cada vez que alguien
-entró a tu negocio y cada vez que lo intentó y no pudo, de la más reciente a la más antigua.
+de tu equipo entró a tu negocio y cada vez que lo intentó y no pudo, de la más reciente a la
+más antigua.
 Lo ve quien administra usuarios.
 
 ![Los inicios de sesión](screen:sign-ins)
@@ -126,6 +127,9 @@ la cambie y cierra sus sesiones.
   falla seguido, sobre todo en un celular. Con una red privada (VPN) puede decir otro país.
 - **Una raya (—)** quiere decir que ese dato no se sabe.
 - No aparecen los intentos con un correo que no es de nadie en tu negocio.
+- **No incluye los accesos del soporte de SellPointy**, y la pantalla lo dice al final. Si
+  soporte tiene un usuario en tu negocio, lo ves en **Usuarios** como a los demás, y lo puedes
+  suspender cuando ya no lo necesites.
 - La lista no se puede editar ni borrar.
 
 ## Exigir la passkey

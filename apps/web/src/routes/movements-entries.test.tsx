@@ -164,6 +164,7 @@ beforeEach(() => {
       passkeyCount: 0,
       passkeyRequired: false,
       maxPasskeys: 5,
+      isSupport: false,
       trustedDeviceRequired: false,
       roles: [],
     },

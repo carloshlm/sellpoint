@@ -61,6 +61,13 @@ import { TrustedDevicesService } from "./trusted-devices/trusted-devices.service
   // MISMO generador de tokens que forgot-password — nunca por SQL propio.
   // PasskeysService (F10-PASSKEY): el rescate desde Usuarios y el backoffice.
   // SessionsService (F10-SESS): las sesiones de alguien, desde Usuarios.
-  exports: [TokenService, AuthRepository, OneTimeTokenService, PasskeysService, SessionsService],
+  exports: [
+    TokenService,
+    AuthRepository,
+    OneTimeTokenService,
+    PasskeysService,
+    SessionsService,
+    SignInsService,
+  ],
 })
 export class AuthModule {}

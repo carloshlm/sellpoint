@@ -33,6 +33,8 @@ export interface UserDetail {
   trustedDeviceRequired: boolean;
   /** F10-PASSKEY-06: cuántas passkeys puede tener, de 1 a 5. */
   maxPasskeys: number;
+  /** F10-SIGNINS-02: es de SellPointy, para dar soporte. Solo lo cambia el backoffice. */
+  isSupport: boolean;
 }
 
 export interface CreateUserInput {

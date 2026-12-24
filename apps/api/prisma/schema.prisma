@@ -281,6 +281,10 @@ model User {
   // updateUserSchema (un PATCH jamás lo escribe) y NUNCA viaja en el JWT —
   // se consulta por PK solo en /admin/*, para que revocarlo sea inmediato.
   isPlatformAdmin       Boolean    @default(false) @map("is_platform_admin")
+  // F10-SIGNINS-02: el usuario con el que SellPointy entra a dar soporte. Sus
+  // accesos no salen en los «Inicios de sesión» del negocio. Solo se escribe
+  // desde el backoffice: excluido a propósito de updateUserSchema.
+  isSupport             Boolean    @default(false) @map("is_support")
   // F10-PASSKEY-03: su administrador le exige una passkey para entrar.
   passkeyRequired       Boolean    @default(false) @map("passkey_required")
   // Cuántas passkeys puede tener, de 1 a 5 (CHECK en la base).

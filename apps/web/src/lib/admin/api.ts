@@ -158,6 +158,16 @@ export async function resetTenantUserPasskeys(
   await api.post(`/admin/tenants/${tenantId}/users/${userId}/passkeys/reset`, { reason });
 }
 
+/** F10-SIGNINS-02: el negocio deja de ver, o vuelve a ver, los accesos de este usuario. */
+export async function setTenantUserSupport(
+  tenantId: string,
+  userId: string,
+  isSupport: boolean,
+): Promise<void> {
+  const action = isSupport ? "mark" : "unmark";
+  await api.post(`/admin/tenants/${tenantId}/users/${userId}/support/${action}`);
+}
+
 export async function reactivateTenantUser(tenantId: string, userId: string): Promise<UserDetail> {
   const { data } = await api.post<UserDetail>(
     `/admin/tenants/${tenantId}/users/${userId}/reactivate`,

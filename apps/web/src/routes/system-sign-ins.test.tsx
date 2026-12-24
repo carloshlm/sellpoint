@@ -16,7 +16,7 @@ vi.mock("@/lib/rbac/api", () => ({ listUsers: vi.fn() }));
 
 const mocked = vi.mocked(signInsApi);
 
-const LUIS = { id: "luis", name: "Luis Mora", email: "luis@example.com" };
+const LUIS = { id: "luis", name: "Luis Mora", email: "luis@example.com", isSupport: false };
 
 const signIn = (id: string, overrides: Partial<signInsApi.SignIn> = {}): signInsApi.SignIn => ({
   id,
@@ -158,6 +158,21 @@ describe("Sistema → Inicios de sesión (F10-SIGNINS)", () => {
     expect(
       await screen.findByText("No hay inicios de sesión con estos filtros."),
     ).toBeInTheDocument();
+  });
+
+  it("al pie dice que no incluye a soporte, haya o no renglones, y el filtro no lo ofrece", async () => {
+    mocked.getSignIns.mockResolvedValue(page([]));
+    vi.mocked(rbacApi.listUsers).mockResolvedValue([
+      { id: "luis", firstName: "Luis", lastName: "Mora", isSupport: false },
+      { id: "soporte", firstName: "Sellpointy", lastName: "Soporte", isSupport: true },
+    ] as rbacApi.UserDetail[]);
+    await open();
+    expect(
+      await screen.findByText("No incluye los accesos del soporte de SellPointy."),
+    ).toBeInTheDocument();
+    const people = await screen.findByLabelText("Usuario");
+    await within(people).findByRole("option", { name: "Luis Mora" });
+    expect(within(people).queryByRole("option", { name: /Soporte/ })).not.toBeInTheDocument();
   });
 
   it("sin el módulo dice desde qué plan está, no pide nada y no sale en el menú", async () => {

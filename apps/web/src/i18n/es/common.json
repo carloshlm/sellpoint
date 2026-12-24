@@ -483,6 +483,7 @@
         "tabs": {
           "overview": "Resumen",
           "users": "Usuarios",
+          "signIns": "Inicios de sesión",
           "plan": "Plan y módulos",
           "dashboard": "Panel",
           "reports": "Reportes"
@@ -525,6 +526,13 @@
             "reasonLabel": "Motivo",
             "reasonHint": "Entre 5 y 300 caracteres. Por ejemplo: «perdió su celular; lo confirmé por teléfono».",
             "confirm": "Quitar passkeys"
+          },
+          "support": {
+            "badge": "Soporte de SellPointy",
+            "mark": "Marcar como soporte",
+            "unmark": "Quitar de soporte",
+            "title": "Marcar a {{name}} como soporte de SellPointy",
+            "body": "En «Inicios de sesión», el negocio deja de ver los accesos de {{name}}, también los anteriores y los intentos que fallaron. Aquí los sigues viendo todos. Hazlo solo con usuarios de SellPointy, nunca con alguien del negocio. Queda en la bitácora de SellPointy."
           }
         },
         "plan": {

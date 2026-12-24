@@ -67,6 +67,8 @@ export interface UserDetail {
   trustedDeviceRequired: boolean;
   /** F10-PASSKEY-06: cuántas passkeys puede tener. */
   maxPasskeys: number;
+  /** F10-SIGNINS-02: es de SellPointy, para dar soporte. Lo marca el backoffice. */
+  isSupport: boolean;
 }
 
 /**
@@ -147,6 +149,7 @@ export class UsersAdminService {
         passkeyRequired: boolean;
         trustedDeviceRequired: boolean;
         maxPasskeys: number;
+        isSupport: boolean;
       };
 
       // El usuario nace sin alcance (lista vacía = todos), así que acá no hay
@@ -721,6 +724,7 @@ export class UsersAdminService {
       passkeyRequired: boolean;
       trustedDeviceRequired: boolean;
       maxPasskeys: number;
+      isSupport: boolean;
     },
     roles: UserRoleRef[],
     passkeyCount: number,
@@ -742,6 +746,7 @@ export class UsersAdminService {
       passkeyRequired: user.passkeyRequired,
       trustedDeviceRequired: user.trustedDeviceRequired,
       maxPasskeys: user.maxPasskeys,
+      isSupport: user.isSupport,
     };
   }
 }

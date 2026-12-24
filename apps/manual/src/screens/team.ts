@@ -218,6 +218,7 @@ export const TEAM: Screen[] = [
     target: (page) => [
       page.getByRole("heading", { name: "Inicios de sesión" }),
       page.getByRole("table"),
+      page.getByText("No incluye los accesos del soporte de SellPointy."),
     ],
   },
   {

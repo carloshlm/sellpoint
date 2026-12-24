@@ -9,6 +9,7 @@ import * as billingApi from "@/lib/billing/api";
 import * as dashboardApi from "@/lib/dashboard/api";
 import { createQueryClient } from "@/lib/query-client";
 import * as reportsApi from "@/lib/reports/api";
+import * as signInsApi from "@/lib/sign-ins/api";
 import { routeTree } from "@/routeTree.gen";
 import { type AuthUser, useAuthStore } from "@/stores/auth.store";
 import { buildAuthUser } from "@/test/auth-fixture";
@@ -39,7 +40,9 @@ vi.mock("@/lib/admin/api", () => ({
   unmarkTenantInternal: vi.fn(),
   viewTenantUserAs: vi.fn(),
   resetTenantUserPasskeys: vi.fn(),
+  setTenantUserSupport: vi.fn(),
 }));
+vi.mock("@/lib/sign-ins/api", () => ({ getSignIns: vi.fn() }));
 vi.mock("@/lib/dashboard/api", async (importOriginal) => ({
   ...(await importOriginal<typeof dashboardApi>()),
   getDashboardKpis: vi.fn(),
@@ -81,6 +84,8 @@ const mockedUnmarkInternal = vi.mocked(adminApi.unmarkTenantInternal);
 const mockedUsers = vi.mocked(adminApi.listTenantUsers);
 const mockedSuspend = vi.mocked(adminApi.suspendTenantUser);
 const mockedViewAs = vi.mocked(adminApi.viewTenantUserAs);
+const mockedSetSupport = vi.mocked(adminApi.setTenantUserSupport);
+const mockedSignIns = vi.mocked(signInsApi.getSignIns);
 const mockedPasskeyReset = vi.mocked(adminApi.resetTenantUserPasskeys);
 const mockedEnable = vi.mocked(billingApi.enableModule);
 const mockedCustomPrice = vi.mocked(billingApi.updateCustomPrice);
@@ -214,6 +219,7 @@ beforeEach(() => {
       passkeyCount: 0,
       passkeyRequired: false,
       maxPasskeys: 5,
+      isSupport: false,
       trustedDeviceRequired: false,
       roles: [{ id: "r1", name: "Manager", systemKey: "manager" }],
     },
@@ -230,6 +236,7 @@ beforeEach(() => {
     passkeyCount: 0,
     passkeyRequired: false,
     maxPasskeys: 5,
+    isSupport: false,
     trustedDeviceRequired: false,
     roles: [],
   });
@@ -414,6 +421,100 @@ describe("el expediente (F9-ADMIN-07..11)", () => {
       expect(screen.queryByTestId("passkey-rescue-dialog")).not.toBeInTheDocument(),
     );
     expect(mockedPasskeyReset).toHaveBeenCalledWith("t1", "u2", "perdió su celular");
+  });
+
+  describe("El usuario de soporte (F10-SIGNINS-02)", () => {
+    const conSoporte = async () => {
+      const [ana] = (await mockedUsers("t1")) ?? [];
+      if (!ana) throw new Error("sin usuarios de prueba");
+      mockedUsers.mockResolvedValue([
+        ana,
+        { ...ana, id: "u9", firstName: "Sellpointy", lastName: "Soporte", isSupport: true },
+      ]);
+    };
+
+    it("Usuarios: marcar explica qué deja de ver el negocio; quitar es de un clic", async () => {
+      await conSoporte();
+      mockedSetSupport.mockResolvedValue(undefined);
+      await renderEn("/admin/tenants/t1?tab=users");
+      const user = userEvent.setup();
+      const ana = await screen.findByTestId("tenant-user-u2");
+      const soporte = screen.getByTestId("tenant-user-u9");
+      expect(within(ana).queryByText("Soporte de SellPointy")).not.toBeInTheDocument();
+      expect(within(soporte).getByText("Soporte de SellPointy")).toBeInTheDocument();
+
+      await user.click(within(ana).getByRole("button", { name: "Marcar como soporte" }));
+      const dialog = await screen.findByTestId("support-user-dialog");
+      expect(dialog).toHaveTextContent("el negocio deja de ver los accesos de Ana Pérez");
+      expect(mockedSetSupport).not.toHaveBeenCalled();
+      await user.click(within(dialog).getByRole("button", { name: "Marcar como soporte" }));
+      await waitFor(() =>
+        expect(screen.queryByTestId("support-user-dialog")).not.toBeInTheDocument(),
+      );
+      expect(mockedSetSupport).toHaveBeenLastCalledWith("t1", "u2", true);
+
+      await user.click(within(soporte).getByRole("button", { name: "Quitar de soporte" }));
+      await waitFor(() => expect(mockedSetSupport).toHaveBeenLastCalledWith("t1", "u9", false));
+    });
+
+    it("Usuarios: si el servidor falla al marcar, el diálogo lo dice y no se cierra", async () => {
+      mockedSetSupport.mockRejectedValue({ message: "No encontramos a ese usuario." });
+      await renderEn("/admin/tenants/t1?tab=users");
+      const user = userEvent.setup();
+      const ana = await screen.findByTestId("tenant-user-u2");
+      await user.click(within(ana).getByRole("button", { name: "Marcar como soporte" }));
+      const dialog = await screen.findByTestId("support-user-dialog");
+      await user.click(within(dialog).getByRole("button", { name: "Marcar como soporte" }));
+      expect(await within(dialog).findByRole("alert")).toHaveTextContent(
+        "No encontramos a ese usuario.",
+      );
+    });
+
+    it("Inicios de sesión: pide los del negocio mirado, con soporte marcado y sin la nota del cliente", async () => {
+      await conSoporte();
+      mockedSignIns.mockResolvedValue({
+        rows: [
+          {
+            id: "s1",
+            at: "2026-12-24T18:30:00.000Z",
+            user: {
+              id: "u9",
+              name: "Sellpointy Soporte",
+              email: "soporte@example.com",
+              isSupport: true,
+            },
+            result: "entered",
+            secondStep: null,
+            browser: "Chrome",
+            os: "macOS",
+            deviceName: null,
+            ip: "142.112.0.1",
+            country: "CA",
+          },
+        ],
+        total: 1,
+        page: 1,
+        pageSize: 20,
+      });
+      await renderEn("/admin/tenants/t1");
+      const user = userEvent.setup();
+      await user.click(await screen.findByRole("tab", { name: "Inicios de sesión" }));
+
+      const row = await screen.findByTestId("sign-in-s1");
+      expect(row).toHaveTextContent("Soporte de SellPointy");
+      // En la hora del negocio, no en la del operador.
+      expect(row).toHaveTextContent("24/12/26 12:30");
+      expect(mockedSignIns).toHaveBeenLastCalledWith({ page: 1 }, "/admin/tenants/t1/sign-ins");
+      expect(screen.queryByText(/No incluye los accesos/)).not.toBeInTheDocument();
+
+      await user.selectOptions(screen.getByLabelText("Usuario"), "Sellpointy Soporte");
+      await waitFor(() =>
+        expect(mockedSignIns).toHaveBeenLastCalledWith(
+          { page: 1, userId: "u9" },
+          "/admin/tenants/t1/sign-ins",
+        ),
+      );
+    });
   });
 
   describe("Usuarios: Ver como", () => {

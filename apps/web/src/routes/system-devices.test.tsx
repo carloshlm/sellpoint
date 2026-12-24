@@ -38,6 +38,7 @@ const person = (id: string, firstName: string, status: rbacApi.UserDetail["statu
     passkeyRequired: false,
     trustedDeviceRequired: false,
     maxPasskeys: 5,
+    isSupport: false,
   }) satisfies rbacApi.UserDetail;
 
 const TILL: devicesApi.TrustedDevice = {
