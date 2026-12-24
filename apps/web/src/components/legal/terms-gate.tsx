@@ -3,7 +3,7 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { LegalConsentFields } from "@/components/legal/legal-links";
 import { Button } from "@/components/ui/button";
-import { Dialog } from "@/components/ui/dialog";
+import { Dialog, DialogFooter } from "@/components/ui/dialog";
 import { useAcceptTerms, useLogout } from "@/lib/auth/hooks";
 import { termsEnabled } from "@/lib/legal/terms";
 import { useAuthStore } from "@/stores/auth.store";
@@ -93,7 +93,7 @@ export function TermsGate() {
             {t("auth.legal.gate.error")}
           </p>
         )}
-        <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+        <DialogFooter className="flex-col-reverse flex-nowrap sm:flex-row sm:justify-end">
           <Button variant="outline" onClick={onCerrarSesion} disabled={aceptar.isPending}>
             {t("auth.legal.gate.logout")}
           </Button>
@@ -103,7 +103,7 @@ export function TermsGate() {
           >
             {aceptar.isPending ? t("auth.legal.gate.accepting") : t("auth.legal.gate.accept")}
           </Button>
-        </div>
+        </DialogFooter>
       </div>
     </Dialog>
   );

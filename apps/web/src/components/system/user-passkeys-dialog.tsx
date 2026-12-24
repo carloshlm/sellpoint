@@ -2,7 +2,7 @@ import { fullName } from "@sellpoint/shared";
 import { useTranslation } from "react-i18next";
 import { PasskeyDetails } from "@/components/profile/passkey-details";
 import { Button } from "@/components/ui/button";
-import { Dialog } from "@/components/ui/dialog";
+import { Dialog, DialogFooter } from "@/components/ui/dialog";
 import { passkeyErrorMessage } from "@/lib/auth/passkeys";
 import type { UserDetail } from "@/lib/rbac/api";
 import { useResetUserPasskeys, useUserPasskeys } from "@/lib/rbac/hooks";
@@ -64,7 +64,7 @@ export function UserPasskeysDialog({
             ))}
           </ul>
         )}
-        <div className="flex flex-wrap gap-2">
+        <DialogFooter>
           <Button
             type="button"
             variant="destructive"
@@ -76,7 +76,7 @@ export function UserPasskeysDialog({
           <Button type="button" variant="outline" onClick={onClose}>
             {t("common.form.cancel")}
           </Button>
-        </div>
+        </DialogFooter>
       </div>
     </Dialog>
   );

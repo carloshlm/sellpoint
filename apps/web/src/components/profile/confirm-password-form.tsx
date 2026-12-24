@@ -2,6 +2,7 @@ import { type ReactNode, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { TextField } from "@/components/form/text-field";
 import { Button } from "@/components/ui/button";
+import { DialogFooter } from "@/components/ui/dialog";
 import { useAuthStore } from "@/stores/auth.store";
 
 interface ConfirmPasswordFormProps {
@@ -61,7 +62,7 @@ export function ConfirmPasswordForm({
         value={password}
         onChange={(event) => setPassword(event.target.value)}
       />
-      <div className="flex flex-wrap gap-2">
+      <DialogFooter>
         <Button
           type="submit"
           variant={destructive ? "destructive" : "default"}
@@ -72,7 +73,7 @@ export function ConfirmPasswordForm({
         <Button type="button" variant="outline" disabled={busy} onClick={onCancel}>
           {t("common.form.cancel")}
         </Button>
-      </div>
+      </DialogFooter>
     </form>
   );
 }

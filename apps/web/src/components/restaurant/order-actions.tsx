@@ -9,7 +9,7 @@ import { useTranslation } from "react-i18next";
 import { ConfirmDialog } from "@/components/common/confirm-dialog";
 import { TextAreaField } from "@/components/form/text-area-field";
 import { Button } from "@/components/ui/button";
-import { Dialog } from "@/components/ui/dialog";
+import { Dialog, DialogFooter } from "@/components/ui/dialog";
 import { SuccessNotice } from "@/components/ui/success-notice";
 import { apiErrorMessage } from "@/lib/api-error-message";
 import {
@@ -216,11 +216,11 @@ function MoveTableDialog({
             {apiErrorMessage(t, move.error, "restaurant.order.move.failed")}
           </p>
         )}
-        <div>
+        <DialogFooter>
           <Button type="button" variant="outline" onClick={onClose} disabled={move.isPending}>
             {t("common.form.cancel")}
           </Button>
-        </div>
+        </DialogFooter>
       </div>
     </Dialog>
   );
@@ -335,11 +335,11 @@ function JoinTableDialog({
                 ))}
               </ul>
             )}
-            <div>
+            <DialogFooter>
               <Button type="button" variant="outline" onClick={onClose}>
                 {t("common.form.cancel")}
               </Button>
-            </div>
+            </DialogFooter>
           </>
         ) : (
           <>
@@ -359,7 +359,7 @@ function JoinTableDialog({
                 {apiErrorMessage(t, join.error, "restaurant.order.join.failed")}
               </p>
             )}
-            <div className="flex flex-wrap gap-2">
+            <DialogFooter>
               <Button
                 type="button"
                 disabled={join.isPending}
@@ -383,7 +383,7 @@ function JoinTableDialog({
               >
                 {t("restaurant.order.join.back")}
               </Button>
-            </div>
+            </DialogFooter>
           </>
         )}
       </div>

@@ -4,7 +4,7 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { SelectField } from "@/components/form/select-field";
 import { Button } from "@/components/ui/button";
-import { Dialog } from "@/components/ui/dialog";
+import { Dialog, DialogFooter } from "@/components/ui/dialog";
 import { resolveUiLocale } from "@/lib/accept-language";
 import type { ProductDetail } from "@/lib/products/api";
 import { useBaseUnitCorrectionPreview, useCorrectBaseUnit } from "@/lib/products/hooks";
@@ -120,7 +120,7 @@ function CorrectionBody({
           {corregir.error.message}
         </p>
       )}
-      <div className="flex gap-2">
+      <DialogFooter>
         <Button
           type="button"
           disabled={!preview.data || corregir.isPending}
@@ -131,7 +131,7 @@ function CorrectionBody({
         <Button type="button" variant="outline" onClick={onCancel}>
           {t("common.form.cancel")}
         </Button>
-      </div>
+      </DialogFooter>
     </div>
   );
 }

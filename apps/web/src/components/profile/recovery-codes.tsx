@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
+import { DialogFooter } from "@/components/ui/dialog";
 import { descargarBlob } from "@/lib/download";
 
 /** F10-PASSKEY — los códigos de respaldo, la única vez que se ven. */
@@ -50,7 +51,7 @@ export function RecoveryCodes({
           {t("auth.passkeys.codes.copyFailed")}
         </p>
       )}
-      <div className="flex flex-wrap gap-2">
+      <DialogFooter>
         <Button type="button" variant="outline" onClick={() => void copyAll()}>
           <span aria-live="polite">
             {t(copy === "copied" ? "auth.passkeys.codes.copied" : "auth.passkeys.codes.copy")}
@@ -62,7 +63,7 @@ export function RecoveryCodes({
         <Button type="button" onClick={onDone}>
           {t("auth.passkeys.codes.done")}
         </Button>
-      </div>
+      </DialogFooter>
     </div>
   );
 }

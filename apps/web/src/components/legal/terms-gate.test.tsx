@@ -24,7 +24,10 @@ vi.mock("@/lib/legal/terms", async (importOriginal) => {
 });
 
 const navigateMock = vi.hoisted(() => vi.fn());
-vi.mock("@tanstack/react-router", () => ({ useNavigate: () => navigateMock }));
+vi.mock("@tanstack/react-router", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@tanstack/react-router")>()),
+  useNavigate: () => navigateMock,
+}));
 
 vi.mock("@/lib/auth/api", () => ({
   acceptTerms: vi.fn(),

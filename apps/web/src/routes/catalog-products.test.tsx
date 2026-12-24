@@ -1614,6 +1614,8 @@ describe("abrir un producto deja las pestañas a la vista", () => {
 /**
  * Carlos (2026-09-02): el nombre del producto también abre la ficha, igual
  * que «Ver», con la mano del cursor — y sin cambiarle el estilo al texto.
+ * Desde el 2026-12-24 se subraya al pasar el cursor, como en los reportes; en
+ * reposo sigue siendo texto normal.
  */
 describe("el nombre del producto abre la ficha", () => {
   beforeEach(() => {
@@ -1630,7 +1632,7 @@ describe("el nombre del producto abre la ficha", () => {
     mockedCatalogs.listFields.mockResolvedValue([]);
   });
 
-  it("clic en el nombre = clic en «Ver», con cursor de mano y el texto tal cual", async () => {
+  it("clic en el nombre = clic en «Ver», con cursor de mano y subrayado solo al pasar el cursor", async () => {
     useAuthStore.getState().setAuth("jwt", demoUser(["products:read", "products:manage"]));
     const router = createRouter({
       routeTree,
@@ -1647,7 +1649,9 @@ describe("el nombre del producto abre la ficha", () => {
     const user = userEvent.setup();
     const nombre = await screen.findByRole("button", { name: "Azucar" });
     expect(nombre).toHaveClass("cursor-pointer");
-    expect(nombre.className).not.toMatch(/underline|text-primary|font-/);
+    expect(nombre).toHaveClass("hover:underline");
+    expect(nombre).not.toHaveClass("underline");
+    expect(nombre.className).not.toMatch(/text-primary|font-/);
 
     await user.click(nombre);
 

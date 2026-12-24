@@ -2386,3 +2386,23 @@
   -webkit-backdrop-filter: blur(6px);
   backdrop-filter: blur(6px);
 }
+
+/* F10-DIALOG-PHONE — en un teléfono, los botones de una ventana (`DialogFooter`)
+   se quedan pegados abajo. Los 1.5rem son el relleno del panel (`p-6`): lo que
+   se pega se mide desde adentro de ese relleno, y la barra tiene que cubrirlo de
+   orilla a orilla. En una capa, para que una clase de Tailwind pueda ajustarla. */
+@layer components {
+  @media (width < 40rem) {
+    [data-slot="dialog-content"] [data-slot="dialog-footer"] {
+      position: sticky;
+      bottom: -1.5rem;
+      z-index: 1;
+      align-self: stretch;
+      margin-inline: -1.5rem;
+      margin-bottom: -1.5rem;
+      border-top: 1px solid var(--border);
+      background-color: var(--popover);
+      padding: 0.75rem 1.5rem 1.5rem;
+    }
+  }
+}

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
-import { Dialog } from "@/components/ui/dialog";
+import { Dialog, DialogFooter } from "@/components/ui/dialog";
 import { formatBusinessDate } from "@/lib/inventory/format-date";
 import { printTurnTicket, type Turn } from "@/lib/reception/api";
 import { useAuthStore } from "@/stores/auth.store";
@@ -70,14 +70,14 @@ export function TurnNumberDialog({ turn, onClose }: { turn: Turn; onClose: () =>
             {t("reception.turns.printFailed")}
           </p>
         )}
-        <div className="flex gap-2">
+        <DialogFooter className="justify-center">
           <Button type="button" variant="outline" disabled={busy} onClick={imprimir}>
             {t("reception.turns.print")}
           </Button>
           <Button type="button" onClick={onClose}>
             {t("reception.turns.close")}
           </Button>
-        </div>
+        </DialogFooter>
       </div>
     </Dialog>
   );

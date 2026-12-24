@@ -12,7 +12,7 @@ import { useTranslation } from "react-i18next";
 import { SelectField } from "@/components/form/select-field";
 import { TextField } from "@/components/form/text-field";
 import { Button } from "@/components/ui/button";
-import { Dialog } from "@/components/ui/dialog";
+import { Dialog, DialogFooter } from "@/components/ui/dialog";
 import { apiErrorMessage } from "@/lib/api-error-message";
 import { useSplitRestaurantOrder } from "@/lib/restaurant/hooks";
 
@@ -265,7 +265,7 @@ export function SplitDialog({
           </p>
         )}
 
-        <div className="flex flex-wrap gap-2">
+        <DialogFooter>
           <Button
             type="button"
             className="h-11"
@@ -283,7 +283,7 @@ export function SplitDialog({
           >
             {t("common.form.cancel")}
           </Button>
-        </div>
+        </DialogFooter>
       </div>
     </Dialog>
   );

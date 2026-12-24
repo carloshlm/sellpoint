@@ -1,6 +1,9 @@
-import { type ReactNode, useEffect, useId, useRef } from "react";
+import { type ComponentProps, type ReactNode, useEffect, useId, useRef } from "react";
 import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
+import { useCloseOnBack } from "@/lib/use-close-on-back";
+import { useKeyboardInset } from "@/lib/use-keyboard-inset";
+import { cn } from "@/lib/utils";
 
 /**
  * F7-WEB-03 — el primitivo de diálogo modal de la casa. Antes de F7 los
@@ -12,6 +15,11 @@ import { useTranslation } from "react-i18next";
  *
  * Cerrado se DESMONTA por completo (no `display:none`): sin foco fantasma,
  * sin lectores anunciando contenido invisible.
+ *
+ * F10-DIALOG-PHONE — en un teléfono es un panel pegado ABAJO, a todo el ancho y
+ * al alcance del pulgar; desde 640 px sigue centrada. En los dos, el teclado no
+ * la tapa y regresar la cierra sin salir de la pantalla. Los botones del final
+ * van en `DialogFooter`, para que en el teléfono estén siempre a la vista.
  */
 /**
  * Los elementos que pueden recibir el foco dentro del panel. Se consulta en
@@ -62,7 +70,13 @@ export function Dialog({
 }) {
   const { t } = useTranslation();
   const titleId = useId();
+  const overlayRef = useRef<HTMLDivElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
+
+  useKeyboardInset(open, overlayRef);
+  // La obligatoria no: regresar no puede cerrar lo que no se cierra, y quedarse
+  // con el botón dejaría a la persona sin salida.
+  useCloseOnBack(open && dismissible, onClose);
 
   /**
    * El callback vive en una ref para que el listener de Escape no dependa de
@@ -166,9 +180,10 @@ export function Dialog({
     // biome-ignore lint/a11y/noStaticElementInteractions: el backdrop es superficie de cierre, no un control — el diálogo interno es el elemento interactivo anunciado
     // biome-ignore lint/a11y/useKeyWithClickEvents: el teclado ya cierra por Escape (listener global de este componente); duplicar un keydown en el backdrop no aporta accesibilidad
     <div
+      ref={overlayRef}
       data-testid="dialog-backdrop"
       data-slot="dialog-overlay"
-      className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/50 p-4"
+      className="fixed inset-0 z-50 flex items-end justify-center overflow-y-auto bg-black/50 pt-[calc(2rem+var(--dialog-inset-top,0px))] pb-[var(--dialog-inset-bottom,0px)] sm:items-center sm:px-4 sm:pt-[calc(1rem+var(--dialog-inset-top,0px))] sm:pb-[calc(1rem+var(--dialog-inset-bottom,0px))]"
       onClick={(event) => {
         // Solo el click DIRECTO al fondo cierra: un click dentro del panel
         // burbujea hasta acá pero su target no es el backdrop.
@@ -184,7 +199,9 @@ export function Dialog({
         aria-labelledby={titleId}
         tabIndex={-1}
         data-slot="dialog-content"
-        className="max-h-full w-full max-w-3xl overflow-y-auto rounded-lg border bg-background p-6 shadow-lg outline-none"
+        // El `!` gana al radio del tema, que va fuera de las capas de Tailwind.
+        // `scroll-pb`: el campo enfocado no se queda detrás de los botones.
+        className="max-h-full w-full max-w-3xl overflow-y-auto overscroll-contain rounded-lg border bg-background p-6 shadow-lg outline-none max-sm:scroll-pb-24 max-sm:rounded-b-none! max-sm:border-x-0 max-sm:border-b-0"
       >
         <div className="mb-4 flex items-start justify-between gap-4">
           <h2 id={titleId} className="font-semibold text-lg">
@@ -210,5 +227,21 @@ export function Dialog({
       </div>
     </div>,
     document.body,
+  );
+}
+
+/**
+ * F10-DIALOG-PHONE — los botones del final de una ventana. En un teléfono se
+ * quedan pegados abajo mientras lo demás se desliza: sin esto, con el teclado
+ * afuera, «Guardar» queda fuera de la vista. En una pantalla más grande es la
+ * fila de siempre.
+ *
+ * El estilo pegado vive en `index.css` (`data-slot="dialog-footer"`) y solo
+ * aplica DENTRO de una ventana: un formulario que también se usa en una página
+ * puede llevarlo sin cambiar ahí.
+ */
+export function DialogFooter({ className, ...props }: ComponentProps<"div">) {
+  return (
+    <div data-slot="dialog-footer" className={cn("flex flex-wrap gap-2", className)} {...props} />
   );
 }

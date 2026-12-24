@@ -6,6 +6,7 @@ import { TEXT_LIMITS } from "@/components/form/text-limits";
 import { AccessRule } from "@/components/system/access-rule";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
+import { DialogFooter } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
 import type { ApiError } from "@/lib/api";
 import type { DeviceSettings, TrustedDevice } from "@/lib/devices/api";
@@ -89,7 +90,7 @@ export function DeviceForm({
           {t("users.devices.people.closes")}
         </p>
       )}
-      <div className="flex flex-wrap gap-2">
+      <DialogFooter>
         <Button
           type="submit"
           disabled={saving.isPending || name.trim() === "" || (limited && chosen.length === 0)}
@@ -99,7 +100,7 @@ export function DeviceForm({
         <Button type="button" variant="outline" disabled={saving.isPending} onClick={onCancel}>
           {t("common.form.cancel")}
         </Button>
-      </div>
+      </DialogFooter>
     </form>
   );
 }
@@ -174,14 +175,14 @@ export function ConfirmDeviceRemoval({
     <div className="flex flex-col gap-4">
       <DialogError error={saving.error} />
       {children}
-      <div className="flex flex-wrap gap-2">
+      <DialogFooter>
         <Button type="button" variant="destructive" disabled={saving.isPending} onClick={onConfirm}>
           {saving.isPending ? t("common.form.submitting") : submitLabel}
         </Button>
         <Button type="button" variant="outline" disabled={saving.isPending} onClick={onCancel}>
           {t("common.form.cancel")}
         </Button>
-      </div>
+      </DialogFooter>
     </div>
   );
 }

@@ -3,6 +3,7 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { NumberField } from "@/components/form/number-field";
 import { Button } from "@/components/ui/button";
+import { DialogFooter } from "@/components/ui/dialog";
 
 /** Cuántos botones de «cuántos son» se ofrecen, a lo más, antes de teclear el número. */
 export const QUICK_GUESTS_MAX = 8;
@@ -87,14 +88,14 @@ export function GuestsForm({
           {error}
         </p>
       )}
-      <div className="flex gap-2">
+      <DialogFooter>
         <Button type="submit" disabled={pending}>
           {pending ? t("common.form.submitting") : submitLabel}
         </Button>
         <Button type="button" variant="outline" onClick={onCancel} disabled={pending}>
           {t("common.form.cancel")}
         </Button>
-      </div>
+      </DialogFooter>
     </form>
   );
 }

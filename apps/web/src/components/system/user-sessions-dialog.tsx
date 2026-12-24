@@ -2,7 +2,7 @@ import { fullName } from "@sellpoint/shared";
 import { useTranslation } from "react-i18next";
 import { SessionList } from "@/components/profile/session-list";
 import { Button } from "@/components/ui/button";
-import { Dialog } from "@/components/ui/dialog";
+import { Dialog, DialogFooter } from "@/components/ui/dialog";
 import { apiErrorMessage } from "@/lib/api-error-message";
 import type { UserDetail } from "@/lib/rbac/api";
 import { useCloseUserSessions, useUserSessions } from "@/lib/rbac/hooks";
@@ -49,7 +49,7 @@ export function UserSessionsDialog({ user, onClose }: { user: UserDetail; onClos
             onClose={(session) => close.mutate(session.familyId)}
           />
         )}
-        <div className="flex flex-wrap gap-2">
+        <DialogFooter>
           {(isSupport || (data && data.length > 0)) && (
             <Button
               type="button"
@@ -67,7 +67,7 @@ export function UserSessionsDialog({ user, onClose }: { user: UserDetail; onClos
           <Button type="button" variant="outline" onClick={onClose}>
             {t("users.sessions.done")}
           </Button>
-        </div>
+        </DialogFooter>
       </div>
     </Dialog>
   );

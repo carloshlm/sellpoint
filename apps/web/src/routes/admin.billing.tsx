@@ -9,7 +9,7 @@ import { ProtectedRoute } from "@/components/auth/protected-route";
 import { TenantDetailDialog } from "@/components/billing/tenant-detail-dialog";
 import { AppLayout } from "@/components/layout/app-layout";
 import { Button } from "@/components/ui/button";
-import { Dialog } from "@/components/ui/dialog";
+import { Dialog, DialogFooter } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
 import { ROW_ACTIONS_CELL, RowActionsHead } from "@/components/ui/row-action";
 import {
@@ -607,9 +607,11 @@ function AdminBilling() {
               className="w-full rounded-md border p-2 text-sm"
             />
           </div>
-          <Button type="submit" disabled={registrar.isPending}>
-            {t("common.billing.admin.confirmPayment")}
-          </Button>
+          <DialogFooter>
+            <Button type="submit" className="flex-1" disabled={registrar.isPending}>
+              {t("common.billing.admin.confirmPayment")}
+            </Button>
+          </DialogFooter>
         </form>
       </Dialog>
     </div>

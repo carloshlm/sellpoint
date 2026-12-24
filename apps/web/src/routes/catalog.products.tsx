@@ -355,11 +355,11 @@ function ProductsContent() {
                   <TableCell className="font-medium">{product.sku}</TableCell>
                   <TableCell>
                     {/* El nombre abre la ficha como «Ver» (Carlos, 2026-09-02): un
-                        botón sin estilo propio —hereda fuente y color— con la
-                        mano del cursor como única señal. */}
+                        botón que hereda fuente y color. Se subraya al pasar el
+                        cursor, como en Costo contra precio (2026-12-24). */}
                     <button
                       type="button"
-                      className="cursor-pointer text-left"
+                      className="cursor-pointer text-left underline-offset-2 hover:underline"
                       onClick={() => navigate({ search: { ...conModelo, open: product.id } })}
                     >
                       {product.name}

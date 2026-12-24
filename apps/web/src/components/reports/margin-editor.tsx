@@ -10,7 +10,7 @@ import { useTranslation } from "react-i18next";
 import { MoneyField } from "@/components/form/money-field";
 import { MarginStatusBadge } from "@/components/reports/margin-status";
 import { Button } from "@/components/ui/button";
-import { Dialog } from "@/components/ui/dialog";
+import { Dialog, DialogFooter } from "@/components/ui/dialog";
 import { useScopedCurrency } from "@/lib/admin/scope";
 import { mismoImporte, moneyInitialValue, moneyInputError } from "@/lib/money";
 import { useUpdatePresentation } from "@/lib/products/hooks";
@@ -174,14 +174,14 @@ export function MarginEditor({
             </div>
           </dl>
         </div>
-        <div className="flex flex-wrap gap-2">
+        <DialogFooter>
           <Button type="submit" disabled={!canSave || update.isPending}>
             {update.isPending ? t("common.form.submitting") : t("common.form.save")}
           </Button>
           <Button type="button" variant="outline" disabled={update.isPending} onClick={onCancel}>
             {t("common.form.cancel")}
           </Button>
-        </div>
+        </DialogFooter>
       </form>
     </Dialog>
   );

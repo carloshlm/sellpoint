@@ -6,7 +6,7 @@ import { PasskeyNameField, SharedComputerNote } from "@/components/profile/passk
 import { RecoveryCodes } from "@/components/profile/recovery-codes";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Dialog } from "@/components/ui/dialog";
+import { Dialog, DialogFooter } from "@/components/ui/dialog";
 import { SuccessNotice } from "@/components/ui/success-notice";
 import {
   useAddPasskey,
@@ -263,14 +263,14 @@ function RenamePasskey({
         </p>
       )}
       <PasskeyNameField value={name} onChange={setName} className="sm:max-w-sm" />
-      <div className="flex flex-wrap gap-2">
+      <DialogFooter>
         <Button type="submit" disabled={rename.isPending || name.trim() === ""}>
           {rename.isPending ? t("common.form.submitting") : t("common.form.save")}
         </Button>
         <Button type="button" variant="outline" disabled={rename.isPending} onClick={onCancel}>
           {t("common.form.cancel")}
         </Button>
-      </div>
+      </DialogFooter>
     </form>
   );
 }

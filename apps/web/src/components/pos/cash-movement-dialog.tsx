@@ -7,7 +7,7 @@ import { SelectField } from "@/components/form/select-field";
 import { TextField } from "@/components/form/text-field";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Dialog } from "@/components/ui/dialog";
+import { Dialog, DialogFooter } from "@/components/ui/dialog";
 import { RowAction } from "@/components/ui/row-action";
 import { SuccessNotice } from "@/components/ui/success-notice";
 import { usePlan } from "@/lib/billing/use-plan";
@@ -469,7 +469,7 @@ function CashMovementForm({ onClose }: { onClose: () => void }) {
         </div>
       )}
 
-      <div className="flex flex-wrap gap-2">
+      <DialogFooter>
         <Button type="submit" disabled={bloquea}>
           {enviando ? t("common.form.submitting") : t(textoBoton)}
         </Button>
@@ -478,7 +478,7 @@ function CashMovementForm({ onClose }: { onClose: () => void }) {
         <Button type="button" variant="outline" onClick={onClose}>
           {t("common.dialog.close")}
         </Button>
-      </div>
+      </DialogFooter>
     </form>
   );
 }

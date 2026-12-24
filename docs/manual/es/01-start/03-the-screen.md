@@ -85,6 +85,12 @@ debajo de la tabla dice **Desliza la tabla para ver más columnas.** Un aviso qu
 se abre dentro de una tabla, como el de **Cancelar** una venta, aparece completo
 y con sus botones a la vista, aunque hayas deslizado la tabla.
 
+Las ventanas que se abren encima de la pantalla, como **Entradas y retiros de
+efectivo**, salen desde abajo en el celular, y sus botones quedan a la vista
+aunque tengas el teclado abierto. Para cerrar una, toca la **✕** o usa el botón
+o el gesto de regresar de tu celular: se cierra la ventana y te quedas en la
+misma pantalla. Lo que no hayas guardado se pierde.
+
 ## El idioma
 
 SellPointy está en español y en inglés. Cada persona elige el suyo: cambiarlo
