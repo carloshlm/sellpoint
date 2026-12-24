@@ -287,6 +287,7 @@ describe("POST /auth/change-password + GET /auth/sessions (e2e)", () => {
     for (const session of sessions) {
       expect(Object.keys(session).sort()).toEqual([
         "browser",
+        "country",
         "createdAt",
         "current",
         "deviceName",
