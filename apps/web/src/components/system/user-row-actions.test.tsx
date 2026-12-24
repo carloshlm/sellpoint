@@ -24,7 +24,7 @@ function makeUser(overrides: Partial<UserDetail>): UserDetail {
     passkeyCount: overrides.passkeyCount ?? 0,
     passkeyRequired: overrides.passkeyRequired ?? false,
     maxPasskeys: 5,
-    isSupport: false,
+    isSupport: overrides.isSupport ?? false,
     trustedDeviceRequired: overrides.trustedDeviceRequired ?? false,
     roles: overrides.roles ?? [{ id: "r1", name: "Cajero", systemKey: null }],
   };
@@ -86,6 +86,25 @@ describe("UserRowActions", () => {
       expect(screen.queryByRole("menuitem", { name: "Sesiones" })).not.toBeInTheDocument();
       close();
     }
+  });
+
+  it("soporte de SellPointy: el negocio no lo edita ni le restablece la contraseña, ni ve sus passkeys o sesiones; solo le corta el acceso", async () => {
+    const itemsOf = async (user: UserDetail) => {
+      const { unmount } = renderActions(user, "me");
+      await openMenu();
+      const names = (await screen.findAllByRole("menuitem")).map((item) => item.textContent);
+      unmount();
+      return names;
+    };
+    const support = { id: "other", isSupport: true, passkeyCount: 1 };
+
+    expect(await itemsOf(makeUser(support))).toEqual(["Suspender"]);
+    expect(await itemsOf(makeUser({ ...support, status: "suspended" }))).toEqual(["Reactivar"]);
+    // En su propia fila, soporte conserva las dos.
+    expect(await itemsOf(makeUser({ ...support, id: "me" }))).toEqual([
+      "Editar",
+      "Restablecer contraseña",
+    ]);
   });
 
   it("F10-PASSKEY: «Passkeys» solo aparece en quien tiene alguna, y nunca en la fila propia", async () => {

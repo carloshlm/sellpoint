@@ -14,7 +14,7 @@ export interface Person {
   email: string;
 }
 
-type Method = "get" | "post" | "patch" | "delete";
+type Method = "get" | "post" | "put" | "patch" | "delete";
 
 /** Un navegador: guarda sus cookies y su sesión, como lo haría Chrome en una caja. */
 export class Browser {

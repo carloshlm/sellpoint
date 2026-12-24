@@ -7,15 +7,13 @@ import { apiErrorMessage } from "@/lib/api-error-message";
 import type { UserDetail } from "@/lib/rbac/api";
 import { useCloseUserSessions, useUserSessions } from "@/lib/rbac/hooks";
 
-/**
- * F10-SESS — dónde tiene abierta su cuenta alguien del negocio, y cerrársela. Las
- * del soporte de SellPointy solo se cierran: no se dice dónde están (F10-SIGNINS-02).
- */
+/** F10-SESS — dónde tiene abierta su cuenta alguien del negocio, y cerrársela. */
 export function UserSessionsDialog({ user, onClose }: { user: UserDetail; onClose: () => void }) {
   const { t } = useTranslation();
-  const { data, isPending, error } = useUserSessions(user.id, { enabled: !user.isSupport });
-  // Lo pudieron marcar con esta lista ya abierta: entonces lo avisa el API.
-  const isSupport = user.isSupport || error?.code === "users.support_sessions_hidden";
+  const { data, isPending, error } = useUserSessions(user.id);
+  // Al soporte de SellPointy no se le abre esta ventana. Si lo marcaron con la lista ya
+  // abierta, lo avisa el API: no se dice dónde están, pero se pueden cerrar.
+  const isSupport = error?.code === "users.support_sessions_hidden";
   const loadError = isSupport ? null : error;
   const close = useCloseUserSessions(user.id);
   const name = fullName(user);
@@ -29,11 +27,6 @@ export function UserSessionsDialog({ user, onClose }: { user: UserDetail; onClos
           </p>
         )}
         <p className="text-sm">{t(`users.sessions.${isSupport ? "support" : "body"}`)}</p>
-        {isSupport && close.isSuccess && (
-          <p role="status" className="text-muted-foreground text-sm">
-            {t("users.sessions.supportClosed")}
-          </p>
-        )}
         {!isSupport && isPending && (
           <p role="status" className="text-muted-foreground text-sm">
             {t("users.sessions.loading")}
@@ -57,7 +50,7 @@ export function UserSessionsDialog({ user, onClose }: { user: UserDetail; onClos
           />
         )}
         <div className="flex flex-wrap gap-2">
-          {(isSupport ? !close.isSuccess : data && data.length > 0) && (
+          {(isSupport || (data && data.length > 0)) && (
             <Button
               type="button"
               variant="destructive"

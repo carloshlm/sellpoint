@@ -77,6 +77,10 @@ persona. Las opciones cambian según su estado.
 | **Passkeys** | Si tiene alguna y no eres tú | Muestra sus passkeys y te deja quitárselas. |
 | **Sesiones** | Si está activo y no eres tú | Muestra dónde está abierta su cuenta y te deja cerrarla. |
 
+El usuario de soporte de SellPointy es distinto: en sus **Acciones** solo aparece **Suspender**, o
+**Reactivar** si ya está suspendido. No puedes editarlo, pero sí quitarle el acceso cuando quieras:
+al suspenderlo se cierran todas sus sesiones.
+
 Un usuario **no se borra**: se suspende. Así su nombre sigue en las ventas y
 los movimientos que hizo. Si intenta entrar, verá **Esta cuenta está
 suspendida**.
@@ -91,9 +95,6 @@ autorizado, su nombre.
 
 - **Cerrar**, en un renglón, la cierra en ese equipo.
 - **Cerrar todas** la cierra en todos.
-
-Si es el usuario de soporte de SellPointy, no ves dónde está abierta su cuenta, pero sí puedes
-**Cerrar todas**.
 
 Te pide confirmar. La sesión se corta en ese momento, pero la persona puede volver a entrar
 con su contraseña. Si ya no debe entrar, usa **Suspender**: también cierra todas sus sesiones, y
@@ -186,8 +187,6 @@ Cuando alguien pierde su celular y tampoco tiene sus códigos de respaldo, abre 
 junto con sus códigos, se cierran sus sesiones y le llega un aviso por correo.
 Desde ese momento entra solo con su contraseña, y puede registrar otra passkey en
 **Mi perfil**. Si se la exiges, la registra al volver a entrar.
-
-Si es el usuario de soporte de SellPointy, no ves cuáles tiene, pero sí se las puedes quitar.
 
 Antes de quitarlas, confirma que quien te lo pide es esa persona. No puedes
 quitárselas a alguien que tiene más permisos que tú, y las tuyas se quitan en **Mi

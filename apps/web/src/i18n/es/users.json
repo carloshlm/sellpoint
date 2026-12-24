@@ -65,8 +65,7 @@
     "closeAll": "Cerrar todas",
     "confirmCloseAll": "¿Cerrar todas las sesiones de {{name}}? En cada equipo tendrá que volver a entrar.",
     "done": "Listo",
-    "support": "Es el usuario de soporte de SellPointy, y sus sesiones no se muestran. Puedes cerrarlas todas, o suspenderlo si ya no lo necesitas.",
-    "supportClosed": "Cerramos todas sus sesiones."
+    "support": "Es el usuario de soporte de SellPointy, y sus sesiones no se muestran. Puedes cerrarlas todas, o suspenderlo si ya no lo necesitas."
   },
   "form": {
     "newUser": "Nuevo usuario",

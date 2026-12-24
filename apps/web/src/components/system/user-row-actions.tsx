@@ -43,14 +43,18 @@ function UserRowActions({
 }: UserRowActionsProps) {
   const { t } = useTranslation();
 
+  // Al usuario de soporte de SellPointy el negocio solo le corta o le devuelve el acceso:
+  // suspenderlo ya cierra sus sesiones. En su propia fila, soporte tiene lo de todos.
+  const isTheirSupport = user.isSupport && user.id !== actorId;
+  const canEdit = !isTheirSupport;
   const canSuspend = user.status === "active" && user.id !== actorId;
   const canReactivate = user.status === "suspended";
   const canResendInvitation = user.status === "invited";
-  const canResetPassword = user.status === "active";
+  const canResetPassword = user.status === "active" && canEdit;
   // Las propias se quitan en «Mi perfil», con la contraseña.
-  const canSeePasskeys = user.passkeyCount > 0 && user.id !== actorId;
+  const canSeePasskeys = user.passkeyCount > 0 && user.id !== actorId && !isTheirSupport;
   // Las propias, también en «Mi perfil»; quien no está activo no tiene ninguna.
-  const canSeeSessions = user.status === "active" && user.id !== actorId;
+  const canSeeSessions = user.status === "active" && user.id !== actorId && !isTheirSupport;
 
   function handleSuspend() {
     const confirmed = window.confirm(t("users.actions.confirmSuspend", { name: fullName(user) }));
@@ -70,7 +74,11 @@ function UserRowActions({
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent>
-        <DropdownMenuItem onSelect={() => onEdit(user)}>{t("users.actions.edit")}</DropdownMenuItem>
+        {canEdit && (
+          <DropdownMenuItem onSelect={() => onEdit(user)}>
+            {t("users.actions.edit")}
+          </DropdownMenuItem>
+        )}
         {canSuspend && (
           <DropdownMenuItem variant="destructive" onSelect={handleSuspend}>
             {t("users.actions.suspend")}

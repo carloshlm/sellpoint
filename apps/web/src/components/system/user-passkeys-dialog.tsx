@@ -10,7 +10,7 @@ import { useResetUserPasskeys, useUserPasskeys } from "@/lib/rbac/hooks";
 /**
  * F10-PASSKEY — las passkeys de alguien del negocio, y el rescate: quitárselas
  * todas cuando perdió su equipo. El diálogo es la confirmación: dice qué pasa y
- * enseña cuáles son antes del botón, menos las del soporte de SellPointy (F10-SIGNINS-02).
+ * enseña cuáles son antes del botón.
  */
 export function UserPasskeysDialog({
   user,
@@ -22,9 +22,10 @@ export function UserPasskeysDialog({
   onReset: () => void;
 }) {
   const { t } = useTranslation();
-  const { data, isPending, error } = useUserPasskeys(user.id, { enabled: !user.isSupport });
-  // Lo pudieron marcar con esta lista ya abierta: entonces lo avisa el API.
-  const isSupport = user.isSupport || error?.code === "users.support_passkeys_hidden";
+  const { data, isPending, error } = useUserPasskeys(user.id);
+  // Al soporte de SellPointy no se le abre esta ventana. Si lo marcaron con la lista ya
+  // abierta, lo avisa el API: no se dice cuáles son, pero se pueden quitar.
+  const isSupport = error?.code === "users.support_passkeys_hidden";
   const reset = useResetUserPasskeys();
 
   return (

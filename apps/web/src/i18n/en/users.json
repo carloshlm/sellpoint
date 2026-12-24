@@ -65,8 +65,7 @@
     "closeAll": "Close all",
     "confirmCloseAll": "Close all of {{name}}'s sessions? They'll have to sign in again on every device.",
     "done": "Done",
-    "support": "This is SellPointy's support user, and their sessions aren't shown. You can close all of them, or suspend the user if you no longer need them.",
-    "supportClosed": "We closed all their sessions."
+    "support": "This is SellPointy's support user, and their sessions aren't shown. You can close all of them, or suspend the user if you no longer need them."
   },
   "form": {
     "newUser": "New user",

@@ -169,6 +169,68 @@ describe("El usuario de soporte y los inicios de sesión (e2e)", () => {
     expect((await attempt(support)).status).toBe(403);
   });
 
+  it("el negocio no lo puede editar ni cambiarle sus sucursales; soporte sí se edita a sí mismo", async () => {
+    const { ownerPerson, owner, cashier, support } = await scenario();
+    const supportBrowser = new Browser(app);
+    await supportBrowser.signIn(support);
+    const warehouse = await prisma.withTenantContext(ownerPerson.tenantId, (tx) =>
+      tx.warehouse.findFirstOrThrow({ select: { id: true } }),
+    );
+    const scopeOf = ({ userId }: Person) => `/users/${userId}/warehouse-scope`;
+    const scope = { warehouseIds: [warehouse.id] };
+    const before = (await owner.send("get", `/users/${support.userId}`)).body;
+    await setSupport(support, "mark").expect(200);
+
+    const sellerRole = await people.roleId(owner, "seller");
+    for (const change of [
+      { firstName: "Otro" },
+      { roleIds: [sellerRole] },
+      { passkeyRequired: true },
+      { maxPasskeys: 1 },
+    ]) {
+      const { status, body } = await owner.send("patch", `/users/${support.userId}`, change);
+      expect({ change, status, code: (body as { code: string }).code }).toEqual({
+        change,
+        status: 403,
+        code: "users.cannot_edit_support",
+      });
+    }
+    const scoped = await owner.send("put", scopeOf(support), scope);
+    expect(scoped.status).toBe(403);
+    expect(scoped.body).toMatchObject({ code: "users.cannot_edit_support" });
+    expect((await owner.send("get", scopeOf(support))).body).toEqual([]);
+    expect((await owner.send("get", `/users/${support.userId}`)).body).toEqual({
+      ...(before as object),
+      isSupport: true,
+    });
+    // Sigue dentro: nada de lo anterior le cerró la sesión.
+    expect((await supportBrowser.send("get", "/me")).status).toBe(200);
+
+    const own = await supportBrowser.send("patch", `/users/${support.userId}`, {
+      firstName: "Soporte",
+    });
+    expect(own.status).toBe(200);
+    expect((await supportBrowser.send("put", scopeOf(support), scope)).status).toBe(200);
+    // Con los demás, el negocio edita como siempre.
+    expect(
+      (await owner.send("patch", `/users/${cashier.userId}`, { firstName: "Beto" })).status,
+    ).toBe(200);
+    expect((await owner.send("put", scopeOf(cashier), scope)).status).toBe(200);
+
+    await setSupport(support, "unmark").expect(200);
+    expect(
+      (await owner.send("patch", `/users/${support.userId}`, { firstName: "Otro" })).status,
+    ).toBe(200);
+  });
+
+  it("suspendido, el negocio lo puede reactivar", async () => {
+    const { owner, support } = await scenario();
+    await setSupport(support, "mark").expect(200);
+    expect((await owner.send("post", `/users/${support.userId}/suspend`)).status).toBe(200);
+    expect((await owner.send("post", `/users/${support.userId}/reactivate`)).status).toBe(200);
+    expect((await attempt(support)).status).toBe(200);
+  });
+
   it("el negocio no ve dónde tiene abierta su sesión, pero se la puede cerrar; él sí ve las suyas", async () => {
     const { owner, support } = await scenario();
     const tab = new Browser(app);

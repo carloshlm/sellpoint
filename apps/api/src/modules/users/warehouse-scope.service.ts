@@ -4,6 +4,7 @@ import { PrismaService } from "../../infrastructure/prisma/prisma.service";
 import { AuditService } from "../audit/audit.service";
 import type { RequestMeta } from "../auth/auth.service";
 import type { AuthUser } from "../auth/types/auth-user";
+import { assertCanEditSupport } from "./support-user-guard";
 
 /**
  * F2-SCOPE-02 — alcance por almacén de un usuario (CU-SYS-04).
@@ -41,7 +42,7 @@ export class WarehouseScopeService {
     meta: RequestMeta,
   ): Promise<string[]> {
     return this.prisma.withTenantContext(actor.tenantId, async (tx) => {
-      await this.findUserOrFail(tx, actor, userId);
+      assertCanEditSupport(actor, await this.findUserOrFail(tx, actor, userId));
 
       // Todos los almacenes tienen que existir, estar activos y ser del mismo
       // tenant. La FK garantiza lo último; que estén VIVOS no, y asignar un
@@ -101,10 +102,10 @@ export class WarehouseScopeService {
     tx: Prisma.TransactionClient,
     actor: AuthUser,
     userId: string,
-  ): Promise<{ id: string }> {
+  ): Promise<{ id: string; isSupport: boolean }> {
     const user = await tx.user.findFirst({
       where: { id: userId, tenantId: actor.tenantId },
-      select: { id: true },
+      select: { id: true, isSupport: true },
     });
 
     if (!user) {

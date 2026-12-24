@@ -23,6 +23,7 @@ import { assertNoRoleAssignmentEscalation } from "../roles/role-assignment-guard
 import { assertTenantRetainsAdmin } from "../roles/tenant-admin-guard";
 import type { CreateUserDto } from "./dto/create-user.dto";
 import type { UpdateUserDto } from "./dto/update-user.dto";
+import { assertCanEditSupport } from "./support-user-guard";
 import { UserInvitationService } from "./user-invitation.service";
 
 export interface UserRoleRef {
@@ -331,6 +332,7 @@ export class UsersAdminService {
             passkeyRequired: true,
             trustedDeviceRequired: true,
             maxPasskeys: true,
+            isSupport: true,
             roles: { select: { roleId: true } },
           },
         });
@@ -338,6 +340,7 @@ export class UsersAdminService {
         if (!before) {
           throw new NotFoundException({ message: "users.not_found" });
         }
+        assertCanEditSupport(actor, before);
 
         const data: {
           firstName?: string;

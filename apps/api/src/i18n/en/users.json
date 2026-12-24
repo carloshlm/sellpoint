@@ -18,6 +18,7 @@
   "device_rule_not_for_admins": "You can't limit someone who manages users to authorized devices: there always has to be someone who can approve them",
   "register_own_passkey_first": "First add your own passkey in “My profile”",
   "cannot_close_own_sessions": "Close your own sessions from “My profile”",
+  "cannot_edit_support": "You can't edit SellPointy's support user, but you can suspend them",
   "support_sessions_hidden": "SellPointy support's sessions aren't shown. You can close all of them or suspend the user",
   "support_passkeys_hidden": "SellPointy support's passkeys aren't shown. You can remove them or suspend the user"
 }
