@@ -2,6 +2,7 @@
   "hub": {
     "title": "Reportes",
     "back": "Volver a Reportes",
+    "backTo": "Volver a {{report}}",
     "downloadFailed": "No pudimos generar el archivo. Vuelve a intentarlo.",
     "stock": {
       "title": "Stock por sucursal",

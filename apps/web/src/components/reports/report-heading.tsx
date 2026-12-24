@@ -8,11 +8,20 @@ import { useAdminTenantScope } from "@/lib/admin/scope";
  * 2026-11-02: «agrega un link para regresar a la pantalla donde están todos
  * los reportes»). Es el mismo patrón que «Volver a la lista» en Productos.
  *
+ * `parent` es para el reporte que es detalle de otro y no tiene tarjeta en
+ * Reportes: regresa a ese otro, que es de donde se llega (2026-12-24).
+ *
  * Desde el expediente del backoffice el enlace no va: ahí estos componentes
  * viven en una pestaña y `/reports` sería la app propia del admin, no el hub
  * del negocio que mira.
  */
-export function ReportHeading({ title }: { title: string }) {
+export function ReportHeading({
+  title,
+  parent,
+}: {
+  title: string;
+  parent?: { to: "/reports/margins"; title: string };
+}) {
   const { t } = useTranslation();
   const { tenantId: negocioAjeno } = useAdminTenantScope();
 
@@ -21,7 +30,11 @@ export function ReportHeading({ title }: { title: string }) {
       <h1 className="font-semibold text-xl">{title}</h1>
       {negocioAjeno === null && (
         <Button asChild variant="outline">
-          <Link to="/reports">{t("reports.hub.back")}</Link>
+          {parent === undefined ? (
+            <Link to="/reports">{t("reports.hub.back")}</Link>
+          ) : (
+            <Link to={parent.to}>{t("reports.hub.backTo", { report: parent.title })}</Link>
+          )}
         </Button>
       )}
     </header>

@@ -146,21 +146,38 @@ describe("Reportes por artículo (F10-RPT-04)", () => {
 
   describe("las tres vistas", () => {
     it.each([
-      { path: "/reports/top-sold", view: "top-sold", titulo: "Más vendidos" },
-      { path: "/reports/top-profit", view: "top-profit", titulo: "Mayor utilidad" },
-      { path: "/reports/below-cost", view: "below-cost", titulo: "Vendidos bajo su costo" },
+      {
+        path: "/reports/top-sold",
+        view: "top-sold",
+        titulo: "Más vendidos",
+        regreso: { name: "Volver a Reportes", href: "/reports" },
+      },
+      {
+        path: "/reports/top-profit",
+        view: "top-profit",
+        titulo: "Mayor utilidad",
+        regreso: { name: "Volver a Reportes", href: "/reports" },
+      },
+      // No tiene tarjeta en Reportes: es el detalle de «Costo contra precio», y
+      // ahí regresa (Carlos, 2026-12-24).
+      {
+        path: "/reports/below-cost",
+        view: "below-cost",
+        titulo: "Vendidos bajo su costo",
+        regreso: { name: "Volver a Costo contra precio", href: "/reports/margins" },
+      },
     ] as const)(
-      "$titulo pide su vista, abre en el mes en curso y regresa a Reportes",
-      async ({ path, view, titulo }) => {
+      "$titulo pide su vista, abre en el mes en curso y regresa a su pantalla",
+      async ({ path, view, titulo, regreso }) => {
         await renderRuta(path);
 
         const encabezado = (await screen.findByRole("heading", { level: 1, name: titulo })).closest(
           "header",
         ) as HTMLElement;
-        expect(within(encabezado).getByRole("link", { name: "Volver a Reportes" })).toHaveAttribute(
-          "href",
-          "/reports",
-        );
+        const enlaces = within(encabezado).getAllByRole("link");
+        expect(enlaces).toHaveLength(1);
+        expect(enlaces[0]).toHaveAccessibleName(regreso.name);
+        expect(enlaces[0]).toHaveAttribute("href", regreso.href);
         await waitFor(() =>
           expect(mocked.getItemsReport).toHaveBeenCalledWith({
             view,

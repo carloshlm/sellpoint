@@ -313,6 +313,8 @@ tarjeta propia; llegas a él de dos maneras:
 - En el panel, en el aviso de lo que se vendió por debajo de su costo, con **Ver
   todos** (capítulo 30). Abre con las fechas del periodo que elegiste ahí.
 
+Arriba a la derecha, **Volver a Costo contra precio** te lleva a ese reporte.
+
 Aquí aparecen pérdidas que **Costo contra precio** no puede ver, porque compara
 el precio y el costo de hoy: lo que vendiste con un **descuento** tan grande que
 quedó por debajo de su costo, los **servicios**, y lo que perdiste con un precio
