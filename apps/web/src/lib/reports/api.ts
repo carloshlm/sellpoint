@@ -524,6 +524,8 @@ export interface MarginsReportRow {
   name: string;
   /** Los montos son de UNA de estas: una pieza, una caja, un kilogramo. */
   presentation: string;
+  /** La que se vende por omisión: su precio y su costo son los de la ficha del producto. */
+  isDefaultSale: boolean;
   /** Sin impuesto, como el precio; null si no se sabe cuánto cuesta. */
   cost: string | null;
   /** Null si no tiene precio. */

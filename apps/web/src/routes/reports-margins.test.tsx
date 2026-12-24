@@ -27,6 +27,7 @@ const buildRow = (
   sku: "PAN-001",
   name: "Pan de caja",
   presentation: "Pieza",
+  isDefaultSale: true,
   cost: "12.00",
   price: "10.00",
   profit: "-2.00",
@@ -57,6 +58,7 @@ const ROWS: reportsApi.MarginsReportRow[] = [
   buildRow({
     name: "Refresco",
     presentation: "Caja",
+    isDefaultSale: false,
     cost: "150.00",
     price: "200.00",
     profit: "50.00",
@@ -286,10 +288,19 @@ describe("Reporte de costo contra precio (S6)", () => {
     );
   });
 
-  it("el nombre abre las presentaciones del producto, donde se corrige su precio", async () => {
+  it("el nombre abre la ficha del producto, donde están su costo y su precio", async () => {
     await renderReport();
 
     expect(await screen.findByRole("link", { name: "Pan de caja" })).toHaveAttribute(
+      "href",
+      `/catalog/products?open=${BREAD_ID}&tab=info`,
+    );
+  });
+
+  it("en otra presentación, el nombre abre Presentaciones: su precio no está en la ficha", async () => {
+    await renderReport();
+
+    expect(await screen.findByRole("link", { name: "Refresco" })).toHaveAttribute(
       "href",
       `/catalog/products?open=${BREAD_ID}&tab=presentations`,
     );

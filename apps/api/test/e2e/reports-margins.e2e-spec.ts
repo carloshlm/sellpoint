@@ -23,6 +23,7 @@ interface Row {
   sku: string;
   name: string;
   presentation: string;
+  isDefaultSale: boolean;
   cost: string | null;
   price: string | null;
   profit: string | null;
@@ -301,12 +302,15 @@ describe("GET /reports/margins (S6)", () => {
         sku: skus.Refresco,
         name: "Refresco",
         presentation: "Pieza",
+        isDefaultSale: true,
         cost: "15.00",
         price: "20.00",
         profit: "5.00",
         margin: 25,
         status: "healthy",
       });
+      // La caja no es la que edita la ficha del producto: la pantalla manda a otra pestaña.
+      expect(findRow(p, "Refresco", "Caja")?.isDefaultSale).toBe(false);
       const byLabel = Object.fromEntries(
         p.rows.map((row) => [
           `${row.name} · ${row.presentation}`,

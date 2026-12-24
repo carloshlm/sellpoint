@@ -286,8 +286,10 @@ Arriba de la tabla está el resumen de todo lo filtrado: en cuántos renglones
 **Pierdes**, cuántos están **Sin costo** y el **Margen promedio**, que es el que
 tendrías si vendieras una de cada una.
 
-Presiona el nombre de un producto para abrir su pestaña **Presentaciones**
-(capítulo 16) y corregir ahí su precio o su costo.
+Presiona el nombre de un producto para corregirlo. En la presentación que vendes
+por omisión, casi siempre la pieza, se abre **Información**, donde están su costo
+y su precio. En las demás, como una caja, se abre **Presentaciones**
+(capítulo 16), donde está su precio.
 
 ## Cierres de turno
 

@@ -92,13 +92,14 @@ export function MarginsReport() {
     { key: "status", header: t("reports.margins.status") },
   ];
 
-  // El nombre lleva a las presentaciones del producto: ahí se corrige el precio
-  // o el costo del renglón que se está leyendo.
+  // El nombre lleva a donde se corrige ESE renglón: la ficha guarda el costo y
+  // el precio de la presentación que se vende por omisión; el precio de las
+  // demás está en Presentaciones, que no tiene costo.
   const productName = (row: MarginsReportRow) =>
     canOpenProducts ? (
       <Link
         to="/catalog/products"
-        search={{ open: row.productId, tab: "presentations" }}
+        search={{ open: row.productId, tab: row.isDefaultSale ? "info" : "presentations" }}
         className="underline-offset-2 hover:underline"
       >
         {row.name}

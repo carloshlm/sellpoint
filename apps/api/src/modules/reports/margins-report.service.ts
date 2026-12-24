@@ -20,6 +20,8 @@ export interface MarginsReportRow {
   name: string;
   /** Cómo se vende: «Pieza», «Caja», «Kilogramo». Los montos son de UNA de estas. */
   presentation: string;
+  /** La que se vende por omisión: su precio y su costo son los de la ficha del producto. */
+  isDefaultSale: boolean;
   /** Sin impuesto; null si no se sabe cuánto cuesta. */
   cost: string | null;
   /** Sin impuesto; null si no tiene precio. */
@@ -66,6 +68,7 @@ interface RawRow {
   sku: string;
   name: string;
   presentation: string;
+  is_default_sale: boolean;
   cost: string | null;
   price: string | null;
   profit: string | null;
@@ -197,7 +200,8 @@ export class MarginsReportService {
            GROUP BY g.id
         ), sellable AS (
           SELECT p.id AS product_id, p.sku, p.name, pp.id AS presentation_id,
-                 pp.name AS presentation, pp.factor, pp.price AS catalog_price,
+                 pp.name AS presentation, pp.is_default_sale, pp.factor,
+                 pp.price AS catalog_price,
                  pp.cost AS catalog_cost, t.tax_mode, t.cost_tax_mode,
                  -- El grupo del producto o, sin él, el del negocio: la regla de grupoDe().
                  COALESCE(own.rate, fallback.rate, 0) AS tax_rate
@@ -214,6 +218,7 @@ export class MarginsReportService {
         ), purchases AS (${averages}
         ), amounts AS (
           SELECT s.product_id, s.sku, s.name, s.presentation_id, s.presentation,
+                 s.is_default_sale,
                  ${netSql(Prisma.sql`s.catalog_price`, Prisma.sql`s.tax_mode`)} AS price,
                  COALESCE(
                    ${netSql(Prisma.sql`s.catalog_cost`, Prisma.sql`s.cost_tax_mode`)},
@@ -252,6 +257,7 @@ export class MarginsReportService {
         )
         SELECT r.total, r.losing, r.without_cost, r.total_price, r.total_profit,
                pg.product_id, pg.presentation_id, pg.sku, pg.name, pg.presentation,
+               pg.is_default_sale,
                ROUND(pg.cost, 2)::text AS cost, pg.price::text AS price,
                pg.profit::text AS profit, pg.margin::text AS margin, pg.status
           FROM summary r
@@ -272,6 +278,7 @@ export class MarginsReportService {
                 sku: record.sku,
                 name: record.name,
                 presentation: record.presentation,
+                isDefaultSale: record.is_default_sale,
                 cost: record.cost,
                 price: record.price,
                 profit: record.profit,
