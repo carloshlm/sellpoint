@@ -95,6 +95,27 @@ export function resolvePeriodWindow(
   };
 }
 
+/** Las fechas del periodo en el calendario del negocio (`YYYY-MM-DD`), para enlazar los reportes. */
+export interface PeriodRange {
+  from: string;
+  to: string;
+}
+
+/**
+ * La ventana `[desde, hasta)` en días del negocio: el último día es el del
+ * instante anterior a `hasta` (el mes anterior termina el 28 o el 31, no el 1).
+ */
+export function localPeriodRange(
+  { desde, hasta }: Pick<PeriodWindow, "desde" | "hasta">,
+  zona: string,
+): PeriodRange {
+  const from = localCalendarDate(zona, desde);
+  if (hasta.getTime() <= desde.getTime()) {
+    return { from, to: from };
+  }
+  return { from, to: localCalendarDate(zona, new Date(hasta.getTime() - 1)) };
+}
+
 /** «2026-03-15» → «2026-02»; enero retrocede de año. */
 export function mesAnteriorIso(isoConDia: string): string {
   const [year, month] = isoConDia.split("-").map(Number);

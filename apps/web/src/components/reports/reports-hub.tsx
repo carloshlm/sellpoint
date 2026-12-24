@@ -12,7 +12,6 @@ import {
   Scale,
   ScrollText,
   Timer,
-  TrendingDown,
   TrendingUp,
   Truck,
   Users,
@@ -98,8 +97,8 @@ const SECCIONES: readonly SeccionDeReportes[] = [
     key: "profit",
     tarjetas: [
       { key: "topProfit", icon: Coins, to: "/reports/top-profit", permiso: "reports:read" },
-      { key: "belowCost", icon: TrendingDown, to: "/reports/below-cost", permiso: "reports:read" },
-      // S6: lo de HOY; los dos de arriba leen lo ya vendido.
+      // S6: lo de HOY; el de arriba lee lo ya vendido. «Vendidos bajo su costo» no
+      // tiene tarjeta: es su detalle, y se abre desde ahí y desde el Panel.
       { key: "margins", icon: Scale, to: "/reports/margins", permiso: "reports:read" },
     ],
   },

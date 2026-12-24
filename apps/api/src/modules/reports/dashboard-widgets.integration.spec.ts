@@ -914,6 +914,7 @@ describe("Los widgets del dashboard (integration)", () => {
         { itemId: ctx.productoA, kind: "product", sku, name: "Agua 1L", revenue: "84.00" },
       ],
       uncostedCount: 1,
+      range: { from: "2026-03-01", to: "2026-03-15" },
     });
   });
 
@@ -1091,6 +1092,17 @@ describe("Los widgets del dashboard (integration)", () => {
       "Sin costo 2",
     ]);
     expect(r.uncostedCount).toBe(6);
+  });
+
+  it("S6: dice las fechas del periodo en días del negocio, para abrir el reporte con las mismas", async () => {
+    const ctx = await escenario();
+    const rango = async (periodo: "today" | "week" | "month" | "prev_month") =>
+      (await productos.products(USER(ctx), TODO, periodo)).range;
+
+    expect(await rango("today")).toEqual({ from: "2026-03-15", to: "2026-03-15" });
+    expect(await rango("week")).toEqual({ from: "2026-03-09", to: "2026-03-15" });
+    expect(await rango("month")).toEqual({ from: "2026-03-01", to: "2026-03-15" });
+    expect(await rango("prev_month")).toEqual({ from: "2026-02-01", to: "2026-02-28" });
   });
 
   it("F10-KPI-01: productos y servicios vendidos sin costo van a `uncosted`; un concepto no", async () => {

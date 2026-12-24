@@ -176,6 +176,12 @@ export function MarginsReport() {
         {t("reports.margins.notice")}
       </p>
 
+      {/* Lo ya vendido puede perder aunque el precio de hoy esté bien: por un
+          descuento, por ejemplo. Ese detalle vive en su propio reporte. */}
+      <Link to="/reports/below-cost" className="w-fit text-primary text-sm hover:underline">
+        {t("reports.margins.belowCostLink")} →
+      </Link>
+
       <div className="flex flex-wrap items-end gap-3">
         <label htmlFor="margins-search" className="flex flex-col gap-1 text-sm">
           <span className="text-muted-foreground">{t("reports.margins.search")}</span>

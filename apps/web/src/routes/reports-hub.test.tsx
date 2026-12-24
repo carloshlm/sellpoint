@@ -91,7 +91,7 @@ describe("Hub de reportes (F5-HUB-02)", () => {
     await renderRuta("/reports", ["reports:read", "inventory:read"]);
 
     const hub = await screen.findByTestId("reports-hub");
-    expect(within(hub).getAllByRole("listitem")).toHaveLength(17);
+    expect(within(hub).getAllByRole("listitem")).toHaveLength(16);
   });
 
   /**
@@ -119,7 +119,7 @@ describe("Hub de reportes (F5-HUB-02)", () => {
       },
       {
         titulo: "Utilidad",
-        tarjetas: ["Mayor utilidad", "Vendidos bajo su costo", "Costo contra precio"],
+        tarjetas: ["Mayor utilidad", "Costo contra precio"],
       },
       { titulo: "Caja e impuestos", tarjetas: ["Cierres de turno", "Impuestos cobrados"] },
       {
@@ -153,7 +153,7 @@ describe("Hub de reportes (F5-HUB-02)", () => {
   });
 
   /** F10-RPT-04 — las tres pantallas nuevas, con su detalle. */
-  it("Más vendidos, Mayor utilidad y Vendidos bajo su costo llevan a su pantalla", async () => {
+  it("Más vendidos y Mayor utilidad llevan a su pantalla", async () => {
     await renderRuta("/reports", ["reports:read"]);
 
     const hub = await screen.findByTestId("reports-hub");
@@ -165,13 +165,16 @@ describe("Hub de reportes (F5-HUB-02)", () => {
       "href",
       "/reports/top-profit",
     );
-    expect(within(hub).getByRole("link", { name: "Vendidos bajo su costo" })).toHaveAttribute(
-      "href",
-      "/reports/below-cost",
-    );
-    expect(
-      within(hub).getByText("Lo que vendiste por menos de lo que te costó y cuánto perdiste."),
-    ).toBeInTheDocument();
+  });
+
+  /** Carlos (2026-12-24): es el detalle de «Costo contra precio», no otra tarjeta. */
+  it("«Vendidos bajo su costo» ya no tiene tarjeta", async () => {
+    await renderRuta("/reports", ["reports:read"]);
+
+    const hub = await screen.findByTestId("reports-hub");
+    expect(within(hub).getByRole("link", { name: "Costo contra precio" })).toBeInTheDocument();
+    expect(within(hub).queryByText("Vendidos bajo su costo")).not.toBeInTheDocument();
+    expect(hub.querySelector('a[href="/reports/below-cost"]')).toBeNull();
   });
 
   /** S6 — el margen de hoy, junto a los dos reportes de lo ya vendido. */
@@ -322,7 +325,7 @@ describe("Hub de reportes (F5-HUB-02)", () => {
 
     const hub = await screen.findByTestId("reports-hub");
     expect(within(hub).queryByRole("link", { name: /vencimientos/i })).not.toBeInTheDocument();
-    expect(within(hub).getAllByRole("listitem")).toHaveLength(15);
+    expect(within(hub).getAllByRole("listitem")).toHaveLength(14);
     // Inventario sigue: le quedan Stock por sucursal, Agotados y Kardex.
     expect(
       within(within(hub).getByRole("region", { name: "Inventario" })).getAllByRole("listitem"),

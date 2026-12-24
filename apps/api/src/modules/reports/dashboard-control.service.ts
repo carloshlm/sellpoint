@@ -1,11 +1,15 @@
 import { Inject, Injectable } from "@nestjs/common";
-import { localCalendarDate } from "@sellpoint/shared";
 import { Prisma } from "../../generated/prisma/client";
 import { CLOCK, type ClockPort } from "../../infrastructure/clock/clock.port";
 import { PrismaService } from "../../infrastructure/prisma/prisma.service";
 import type { UserScope } from "../../infrastructure/warehouse-scope/request-warehouse-scope";
 import type { AuthUser } from "../auth/types/auth-user";
-import { type DashboardPeriod, resolvePeriodWindow } from "./dashboard-period";
+import {
+  type DashboardPeriod,
+  localPeriodRange,
+  type PeriodRange,
+  resolvePeriodWindow,
+} from "./dashboard-period";
 
 /** Un lado del arqueo: cuánto y en cuántos turnos. */
 export interface DashboardControlCashSide {
@@ -31,17 +35,11 @@ export interface DashboardControlCancellations {
   amount: string;
 }
 
-/** Las fechas del periodo en el calendario del negocio (`YYYY-MM-DD`), para enlazar los reportes. */
-export interface DashboardControlRange {
-  from: string;
-  to: string;
-}
-
 export interface DashboardControl {
   cash: DashboardControlCash;
   discounts: DashboardControlDiscounts;
   cancellations: DashboardControlCancellations;
-  range: DashboardControlRange;
+  range: PeriodRange;
 }
 
 const dinero = (valor: Prisma.Decimal | null | undefined) =>
@@ -148,20 +146,8 @@ export class DashboardControlService {
           count: canceladas._count._all,
           amount: dinero(canceladas._sum.total),
         },
-        range: rangoLocal(ventana.desde, ventana.hasta, zona),
+        range: localPeriodRange(ventana, zona),
       };
     });
   }
-}
-
-/**
- * La ventana `[desde, hasta)` en días del negocio: el último día es el del
- * instante anterior a `hasta` (el mes anterior termina el 28 o el 31, no el 1).
- */
-function rangoLocal(desde: Date, hasta: Date, zona: string): DashboardControlRange {
-  const from = localCalendarDate(zona, desde);
-  if (hasta.getTime() <= desde.getTime()) {
-    return { from, to: from };
-  }
-  return { from, to: localCalendarDate(zona, new Date(hasta.getTime() - 1)) };
 }

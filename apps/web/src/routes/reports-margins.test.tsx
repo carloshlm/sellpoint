@@ -169,6 +169,15 @@ describe("Reporte de costo contra precio (S6)", () => {
     );
   });
 
+  it("lleva a lo que ya se vendió perdiendo, que este reporte no ve", async () => {
+    await renderReport();
+
+    const report = await screen.findByTestId("margins-report");
+    expect(
+      within(report).getByRole("link", { name: "Ver lo que ya vendiste perdiendo →" }),
+    ).toHaveAttribute("href", "/reports/below-cost");
+  });
+
   it("cada presentación dice su costo, su precio, su utilidad, su margen y su estado", async () => {
     await renderReport();
     const report = await screen.findByTestId("margins-report");

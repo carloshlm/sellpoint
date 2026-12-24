@@ -59,6 +59,7 @@
     "profitNone": "Nada dejó utilidad en este período.",
     "belowCost_one": "{{count}} se vendió por debajo de su costo",
     "belowCost": "{{count}} se vendieron por debajo de su costo",
+    "belowCostAll": "Ver todos",
     "uncosted_one": "{{count}} se vendió sin costo: no cuenta en tu utilidad",
     "uncosted": "{{count}} se vendieron sin costo: no cuentan en tu utilidad",
     "more": "y {{count}} más",

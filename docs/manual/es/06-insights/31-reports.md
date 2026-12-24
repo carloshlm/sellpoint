@@ -37,7 +37,6 @@ de una sección, esa sección no aparece.
 | Tarjeta | Qué hace |
 |---|---|
 | **Mayor utilidad** | Abre los productos y servicios que más te dejan. |
-| **Vendidos bajo su costo** | Abre lo que vendiste por menos de lo que te costó. |
 | **Costo contra precio** | Abre qué margen te deja cada producto con su precio y su costo de hoy, y con cuáles pierdes. |
 
 ### Caja e impuestos
@@ -225,28 +224,18 @@ El Excel trae los mismos artículos y, además de las columnas de la pantalla, e
 **Tipo** y el **Código** de cada uno. La cantidad va como número y su unidad en
 su propia columna, **Unidad**, para que puedas sumarla.
 
-## Vendidos bajo su costo
-
-![El reporte de lo vendido bajo su costo](screen:reports-below-cost)
-
-Deja solo lo que vendiste por menos de lo que te costó, de la pérdida más
-grande a la más pequeña. La **Utilidad** sale en rojo: es lo que perdiste. Tiene
-las mismas columnas, filtros, pie y Excel que **Más vendidos**, y el nombre de
-cada artículo también abre sus tickets.
-
-Arriba verás el aviso **Solo aparecen los artículos con costo capturado: sin su
-costo no se puede saber si se vendieron por debajo de él.** Un artículo sin
-costo no sale aquí aunque lo hayas vendido muy barato; para que salga, captura
-su costo.
-
 ## Costo contra precio
 
 ![El reporte de costo contra precio](screen:reports-margins)
 
-Los dos reportes anteriores hablan de lo que ya vendiste. Este habla de **hoy**:
-con el precio y el costo que tienen ahora tus productos, cuánto te deja vender
-cada uno. Úsalo cuando cambies precios o cuando tu proveedor te suba el costo,
-para corregir antes de vender perdiendo.
+**Mayor utilidad** habla de lo que ya vendiste. Este habla de **hoy**: con el
+precio y el costo que tienen ahora tus productos, cuánto te deja vender cada uno.
+Úsalo cuando cambies precios o cuando tu proveedor te suba el costo, para
+corregir antes de vender perdiendo.
+
+No toma en cuenta los descuentos que das en la caja. Para saber con qué perdiste
+de verdad, presiona **Ver lo que ya vendiste perdiendo**: abre **Vendidos bajo su
+costo**, que está más abajo en este capítulo.
 
 Hay un renglón por cada presentación que vendes: si un producto se vende por
 pieza y por caja, tiene dos. Los montos son de **una** de ellas, una pieza o una
@@ -311,6 +300,35 @@ factura, el costo de la factura lo reemplaza.
 Para ver lo demás del producto, presiona su nombre. En la presentación que vendes
 por omisión, casi siempre la pieza, se abre **Información**; en las demás, como
 una caja, se abre **Presentaciones** (capítulo 16).
+
+## Vendidos bajo su costo
+
+![El reporte de lo vendido bajo su costo](screen:reports-below-cost)
+
+Es el detalle de lo que ya vendiste por menos de lo que te costó. No tiene
+tarjeta propia; llegas a él de dos maneras:
+
+- En **Costo contra precio**, con **Ver lo que ya vendiste perdiendo**. Abre con
+  el mes en curso.
+- En el panel, en el aviso de lo que se vendió por debajo de su costo, con **Ver
+  todos** (capítulo 30). Abre con las fechas del periodo que elegiste ahí.
+
+Aquí aparecen pérdidas que **Costo contra precio** no puede ver, porque compara
+el precio y el costo de hoy: lo que vendiste con un **descuento** tan grande que
+quedó por debajo de su costo, los **servicios**, y lo que perdiste con un precio
+que después corregiste.
+
+Los artículos van de la pérdida más grande a la más pequeña. La **Utilidad** sale
+en rojo: es lo que perdiste. Tiene las mismas columnas, filtros, pie y Excel que
+**Más vendidos**, y el nombre de cada artículo también abre sus tickets.
+
+Cada artículo suma todas sus ventas de esas fechas. Si con una perdiste y con las
+demás ganaste más, no aparece: en conjunto te dejó utilidad.
+
+Arriba verás el aviso **Solo aparecen los artículos con costo capturado: sin su
+costo no se puede saber si se vendieron por debajo de él.** Un artículo sin
+costo no sale aquí aunque lo hayas vendido muy barato; para que salga, captura
+su costo.
 
 ## Cierres de turno
 

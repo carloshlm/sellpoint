@@ -4,7 +4,12 @@ import { CLOCK, type ClockPort } from "../../infrastructure/clock/clock.port";
 import { PrismaService } from "../../infrastructure/prisma/prisma.service";
 import type { UserScope } from "../../infrastructure/warehouse-scope/request-warehouse-scope";
 import type { AuthUser } from "../auth/types/auth-user";
-import { type DashboardPeriod, resolvePeriodWindow } from "./dashboard-period";
+import {
+  type DashboardPeriod,
+  localPeriodRange,
+  type PeriodRange,
+  resolvePeriodWindow,
+} from "./dashboard-period";
 import {
   type ItemsRankingQuery,
   ItemsRankingService,
@@ -75,6 +80,8 @@ export interface DashboardProducts {
     revenue: string;
   }[];
   uncostedCount: number;
+  /** Con qué fechas abre «Vendidos bajo su costo» desde el aviso del Panel. */
+  range: PeriodRange;
 }
 
 /** Hasta cuántos renglones trae cada lista de avisos. */
@@ -117,7 +124,8 @@ export class DashboardProductsService {
       where: { id: user.tenantId },
       select: { timezone: true },
     });
-    const ventana = resolvePeriodWindow(period, tenant?.timezone ?? "UTC", this.clock.now());
+    const zona = tenant?.timezone ?? "UTC";
+    const ventana = resolvePeriodWindow(period, zona, this.clock.now());
     const almacenes = scope.warehouseIds === "all" ? null : [...scope.warehouseIds];
     // Sentry SELLPOINT-API-7 (2026-11-25): las cinco consultas van en fila
     // dentro de UNA transacción. Con un `Promise.all` de cinco transacciones,
@@ -242,6 +250,7 @@ export class DashboardProductsService {
         revenue: f.revenue,
       })),
       uncostedCount: sinCosto[0]?.total ?? 0,
+      range: localPeriodRange(ventana, zona),
     };
   }
 }

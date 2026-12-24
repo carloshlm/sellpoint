@@ -82,8 +82,7 @@
       "detail": "Los que más te dejan: venta, costo, utilidad y margen de cada uno."
     },
     "belowCost": {
-      "title": "Vendidos bajo su costo",
-      "detail": "Lo que vendiste por menos de lo que te costó y cuánto perdiste."
+      "title": "Vendidos bajo su costo"
     },
     "margins": {
       "title": "Costo contra precio",
@@ -250,6 +249,7 @@
   },
   "margins": {
     "notice": "Compara el precio y el costo de hoy, sin impuesto, de una pieza o un empaque. El costo es el mismo que guarda cada venta: el de la ficha del producto o, si no lo tiene, el promedio de tus compras.",
+    "belowCostLink": "Ver lo que ya vendiste perdiendo",
     "product": "Producto",
     "presentation": "Presentación",
     "cost": "Costo",

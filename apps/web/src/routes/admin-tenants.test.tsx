@@ -768,6 +768,7 @@ describe("el expediente (F9-ADMIN-07..11)", () => {
       belowCostCount: 1,
       uncosted: [],
       uncostedCount: 0,
+      range: { from: "2026-12-01", to: "2026-12-24" },
     });
     const user = userEvent.setup();
     await renderEn("/admin/tenants/t1?tab=dashboard", true, [
@@ -782,6 +783,8 @@ describe("el expediente (F9-ADMIN-07..11)", () => {
 
     expect(screen.getByText("Leche 1L")).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "Leche 1L" })).not.toBeInTheDocument();
+    // `/reports/below-cost` sería el del negocio propio; el del mirado está en su pestaña.
+    expect(screen.queryByRole("link", { name: "Ver todos →" })).not.toBeInTheDocument();
   });
 
   it("Panel: «Control» carga por el espejo y no enlaza a los reportes propios (F10-KPI-15)", async () => {

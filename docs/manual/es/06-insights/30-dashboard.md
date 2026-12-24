@@ -181,8 +181,10 @@ Debajo de **Mayor utilidad** pueden aparecer dos avisos, cada uno con cuántos
 son. Presiona uno para ver su lista:
 
 - **Se vendieron por debajo de su costo**: lo que te hizo perder dinero en el
-  periodo, de la mayor pérdida a la menor, con su margen. Revisa su precio o su
-  costo.
+  periodo, de la mayor pérdida a la menor, con su margen. Revisa su precio, su
+  costo o el descuento que diste. Con **Ver todos** abres **Vendidos bajo su
+  costo** (capítulo 31) con las mismas fechas: ahí están completos, con lo que
+  cobraste, lo que te costó y su Excel.
 - **Se vendieron sin costo: no cuentan en tu utilidad**: los productos y
   servicios que vendiste sin costo capturado. Captúralo para que tu utilidad
   esté completa.

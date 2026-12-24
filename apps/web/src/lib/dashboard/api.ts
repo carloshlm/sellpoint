@@ -165,6 +165,11 @@ export interface DashboardProducts {
     revenue: string;
   }[];
   uncostedCount?: number;
+  /**
+   * El periodo en el calendario del negocio (`YYYY-MM-DD`): con él se abre
+   * «Vendidos bajo su costo». Opcional por la misma razón que los avisos.
+   */
+  range?: { from: string; to: string };
 }
 
 export interface DashboardInventory {

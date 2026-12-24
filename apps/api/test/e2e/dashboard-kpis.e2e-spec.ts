@@ -142,6 +142,7 @@ describe("GET /reports/dashboard/kpis (F5-DASH-03)", () => {
       belowCostCount: 0,
       uncosted: [],
       uncostedCount: 0,
+      range: { from: expect.any(String), to: expect.any(String) },
     });
 
     const payments = await request(app.getHttpServer())

@@ -116,7 +116,7 @@ function TopProducts({ period }: { period: DashboardPeriod }) {
   const { has } = usePermissions();
   const currency = useScopedCurrency();
   const locale = useAuthStore((s) => s.user?.locale ?? "es");
-  const { forcePermission } = useAdminTenantScope();
+  const { forcePermission, tenantId } = useAdminTenantScope();
   const puedeVer = forcePermission || has("reports:read");
   const { data, isError } = useDashboardProducts(period, puedeVer);
 
@@ -232,6 +232,17 @@ function TopProducts({ period }: { period: DashboardPeriod }) {
                   <p className="text-muted-foreground text-xs">
                     {t("dashboard.top.more", { count: masPerdidas })}
                   </p>
+                )}
+                {/* El reporte trae todas, con su costo y su Excel. Sin las fechas (un API
+                    anterior) abriría otro periodo, y desde el backoffice, otro negocio. */}
+                {tenantId === null && data.range !== undefined && (
+                  <Link
+                    to="/reports/below-cost"
+                    search={data.range}
+                    className="w-fit text-primary text-sm hover:underline"
+                  >
+                    {t("dashboard.top.belowCostAll")} →
+                  </Link>
                 )}
               </AvisoPlegable>
             )}

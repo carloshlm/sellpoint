@@ -605,6 +605,40 @@ describe("F10-KPI-02: «Mayor utilidad» avisa lo que pierde y lo que no tiene c
     expect(screen.getByText("80% margen")).toBeInTheDocument();
   });
 
+  it("«Ver todos» abre lo vendido bajo su costo con las fechas del periodo", async () => {
+    mocked.getDashboardProducts.mockResolvedValue({
+      ...PRODUCTS,
+      ...MARGENES,
+      range: { from: "2026-08-01", to: "2026-08-31" },
+    });
+    const user = userEvent.setup();
+    await renderDashboard(CON_CATALOGO);
+
+    const aviso = await screen.findByRole("button", {
+      name: "2 se vendieron por debajo de su costo",
+    });
+    expect(screen.queryByRole("link", { name: "Ver todos →" })).not.toBeInTheDocument();
+    await user.click(aviso);
+
+    expect(screen.getByRole("link", { name: "Ver todos →" })).toHaveAttribute(
+      "href",
+      "/reports/below-cost?from=2026-08-01&to=2026-08-31",
+    );
+  });
+
+  it("sin las fechas del periodo (un API anterior) no hay «Ver todos»: abriría otras", async () => {
+    mocked.getDashboardProducts.mockResolvedValue({ ...PRODUCTS, ...MARGENES });
+    const user = userEvent.setup();
+    await renderDashboard(CON_CATALOGO);
+
+    await user.click(
+      await screen.findByRole("button", { name: "2 se vendieron por debajo de su costo" }),
+    );
+
+    expect(screen.getByText("Leche 1L")).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Ver todos →" })).not.toBeInTheDocument();
+  });
+
   it("lo vendido sin costo se avisa, y dice cuántos más hay fuera de la lista", async () => {
     mocked.getDashboardProducts.mockResolvedValue({ ...PRODUCTS, ...MARGENES });
     const user = userEvent.setup();

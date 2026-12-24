@@ -59,6 +59,7 @@
     "profitNone": "Nothing made a profit in this period.",
     "belowCost_one": "{{count}} sold below cost",
     "belowCost": "{{count}} sold below cost",
+    "belowCostAll": "View all",
     "uncosted_one": "{{count}} sold without a cost: not counted in your profit",
     "uncosted": "{{count}} sold without a cost: not counted in your profit",
     "more": "and {{count}} more",

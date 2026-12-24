@@ -82,8 +82,7 @@
       "detail": "The ones that earn you the most: sales, cost, profit, and margin for each."
     },
     "belowCost": {
-      "title": "Sold below cost",
-      "detail": "What you sold for less than it cost you, and how much you lost."
+      "title": "Sold below cost"
     },
     "margins": {
       "title": "Cost vs. price",
@@ -250,6 +249,7 @@
   },
   "margins": {
     "notice": "Compares today's price and cost, before tax, for one unit or one pack. The cost is the one every sale records: the product's own cost or, if it has none, the average of your purchases.",
+    "belowCostLink": "See what you already sold at a loss",
     "product": "Product",
     "presentation": "Presentation",
     "cost": "Cost",
