@@ -1,4 +1,10 @@
-import { ConflictException, Inject, Injectable, NotFoundException } from "@nestjs/common";
+import {
+  ConflictException,
+  ForbiddenException,
+  Inject,
+  Injectable,
+  NotFoundException,
+} from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
 import type { Env } from "../../../config/env.schema";
 import type { Prisma } from "../../../generated/prisma/client";
@@ -92,9 +98,17 @@ export class SessionsService {
 
   // ── Las de su gente ──────────────────────────────────────────────────────
 
+  /**
+   * Las del usuario de soporte de SellPointy no: el negocio no ve desde dónde
+   * entra (F10-SIGNINS-02). Se responde que no se muestran, no una lista vacía,
+   * que se leería como que no hay ninguna.
+   */
   listOf(actor: AuthUser, userId: string): Promise<SessionSummary[]> {
     return this.prisma.withTenantContext(actor.tenantId, async (tx) => {
-      await this.assertPerson(tx, userId);
+      const { isSupport } = await this.findPerson(tx, userId);
+      if (isSupport) {
+        throw new ForbiddenException({ message: "users.support_sessions_hidden" });
+      }
       return this.read(tx, userId, actor.sessionId ?? null);
     });
   }
@@ -102,7 +116,7 @@ export class SessionsService {
   /**
    * Una, o todas si no se dice cuál. Sin mirar si esa persona puede más: cerrar
    * una sesión no quita ni da permisos, y suspenderla, que hace más, tampoco lo
-   * mira.
+   * mira. Las de soporte también se cierran, sin decir cuáles quedan.
    */
   async closeOf(
     actor: AuthUser,
@@ -113,8 +127,9 @@ export class SessionsService {
     if (actor.userId === userId) {
       throw new ConflictException({ message: "users.cannot_close_own_sessions" });
     }
-    return this.closeAndList(actor.tenantId, userId, null, async (tx) => {
-      await this.assertPerson(tx, userId);
+    let hidden = false;
+    const left = await this.closeAndList(actor.tenantId, userId, null, async (tx) => {
+      hidden = (await this.findPerson(tx, userId)).isSupport;
       const closed = await this.close(tx, userId, familyId ? { familyId } : {});
       if (familyId && closed.length === 0) {
         throw new NotFoundException({ message: "auth.session_not_found" });
@@ -123,6 +138,7 @@ export class SessionsService {
       await this.audit(tx, actor, userId, action, closed, meta);
       return closed;
     });
+    return hidden ? [] : left;
   }
 
   // ── Para quien ya tiene su transacción (suspender) ───────────────────────
@@ -194,10 +210,18 @@ export class SessionsService {
   }
 
   /** `refresh_tokens` no tiene RLS: que la persona sea de este negocio se revisa aquí. */
-  private async assertPerson(tx: Prisma.TransactionClient, userId: string): Promise<void> {
-    if ((await tx.user.count({ where: { id: userId } })) === 0) {
+  private async findPerson(
+    tx: Prisma.TransactionClient,
+    userId: string,
+  ): Promise<{ isSupport: boolean }> {
+    const person = await tx.user.findUnique({
+      where: { id: userId },
+      select: { isSupport: true },
+    });
+    if (!person) {
       throw new NotFoundException({ message: "users.not_found" });
     }
+    return person;
   }
 
   /** Por el token; por la cookie, si se firmó antes de que llevara la sesión. */

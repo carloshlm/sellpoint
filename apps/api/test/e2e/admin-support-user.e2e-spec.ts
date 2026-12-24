@@ -7,6 +7,7 @@ import type { App } from "supertest/types";
 import { AppModule } from "../../src/app.module";
 import { PrismaService } from "../../src/infrastructure/prisma/prisma.service";
 import type { SignInPage } from "../../src/modules/auth/sign-ins/sign-ins.service";
+import type { TrustedDeviceList } from "../../src/modules/auth/trusted-devices/trusted-devices.service";
 import { MAILER } from "../../src/modules/mail/mailer.port";
 import { NoopMailer } from "../../src/modules/mail/noop.mailer";
 import {
@@ -164,6 +165,124 @@ describe("El usuario de soporte y los inicios de sesión (e2e)", () => {
 
     expect((await owner.send("post", `/users/${support.userId}/suspend`)).status).toBe(200);
     expect((await attempt(support)).status).toBe(403);
+  });
+
+  it("el negocio no ve dónde tiene abierta su sesión, pero se la puede cerrar; él sí ve las suyas", async () => {
+    const { owner, support } = await scenario();
+    const tab = new Browser(app);
+    const other = new Browser(app);
+    await tab.signIn(support);
+    await other.signIn(support);
+    const path = `/users/${support.userId}/sessions`;
+    const seen = (await owner.send("get", path)).body as { familyId: string }[];
+    expect(seen).toHaveLength(2);
+
+    await setSupport(support, "mark").expect(200);
+    const hidden = await owner.send("get", path);
+    expect(hidden.status).toBe(403);
+    expect(hidden.body).toMatchObject({ code: "users.support_sessions_hidden" });
+    expect(JSON.stringify(hidden.body)).not.toContain("127.0.0.1");
+    expect((await tab.send("get", "/auth/sessions")).body).toHaveLength(2);
+
+    // Con una ventana abierta desde antes de marcarlo: cierra esa y no enseña la otra.
+    const one = await owner.send("delete", `${path}/${seen[0]?.familyId}`);
+    expect([one.status, one.body]).toEqual([200, []]);
+    const open = async () =>
+      (await Promise.all([tab, other].map((each) => each.send("get", "/me")))).map(
+        ({ status }) => status,
+      );
+    expect((await open()).sort()).toEqual([200, 401]);
+
+    const all = await owner.send("delete", path);
+    expect([all.status, all.body]).toEqual([200, []]);
+    expect(await open()).toEqual([401, 401]);
+
+    await setSupport(support, "unmark").expect(200);
+    await tab.signIn(support);
+    expect((await owner.send("get", path)).body).toHaveLength(1);
+  });
+
+  it("en Equipos autorizados, el último uso es el de su propia gente", async () => {
+    const { ownerPerson, owner, cashier, support } = await scenario();
+    const till = new Browser(app);
+    const lastUse = async (name = "Caja 1") => {
+      const { devices } = (await owner.send("get", "/auth/devices")).body as TrustedDeviceList;
+      const { lastUsedAt, lastUsedBy } = devices.find((device) => device.name === name) ?? {};
+      return { lastUsedAt, lastUsedBy };
+    };
+    await till.signIn(ownerPerson);
+    expect((await till.send("post", "/auth/devices", { name: "Caja 1" })).status).toBe(201);
+    await till.signOut();
+    await till.signIn(cashier);
+    await till.signOut();
+    const byCashier = await lastUse();
+    expect(byCashier.lastUsedBy).toBe("Luis Gómez");
+
+    await till.signIn(support);
+    const bySupport = await lastUse();
+    expect(Date.parse(bySupport.lastUsedAt ?? "")).toBeGreaterThan(
+      Date.parse(byCashier.lastUsedAt ?? ""),
+    );
+
+    await setSupport(support, "mark").expect(200);
+    const hidden = await lastUse();
+    expect(hidden.lastUsedBy).toBe("Luis Gómez");
+    // La hora sale de la sesión del cajero, que se guarda un instante antes o después.
+    expect(
+      Math.abs(Date.parse(hidden.lastUsedAt ?? "") - Date.parse(byCashier.lastUsedAt ?? "")),
+    ).toBeLessThan(2_000);
+    expect(Date.parse(hidden.lastUsedAt ?? "")).toBeLessThan(
+      Date.parse(bySupport.lastUsedAt ?? ""),
+    );
+
+    // Uno que solo ha usado soporte: no hay nada de su gente que enseñar.
+    const own = new Browser(app);
+    await own.signIn(support);
+    expect((await own.send("post", "/auth/devices", { name: "Soporte" })).status).toBe(201);
+    expect(await lastUse("Soporte")).toEqual({ lastUsedAt: null, lastUsedBy: null });
+
+    await setSupport(support, "unmark").expect(200);
+    expect(await lastUse()).toEqual(bySupport);
+  });
+
+  it("el negocio no ve sus passkeys, pero se las puede quitar; él sí ve las suyas", async () => {
+    const { owner, support } = await scenario();
+    const { tenantId, userId } = support;
+    const tab = new Browser(app);
+    await tab.signIn(support);
+    await prisma.withTenantContext(tenantId, (tx) =>
+      tx.userPasskey.create({
+        data: {
+          tenantId,
+          userId,
+          credentialId: randomUUID(),
+          publicKey: Buffer.from("llave"),
+          name: "iPhone de soporte",
+          deviceType: "multiDevice",
+          backedUp: true,
+          lastUsedAt: new Date(),
+        },
+      }),
+    );
+    const path = `/users/${userId}/passkeys`;
+    expect((await owner.send("get", path)).body).toMatchObject({
+      passkeys: [{ name: "iPhone de soporte" }],
+    });
+
+    await setSupport(support, "mark").expect(200);
+    const hidden = await owner.send("get", path);
+    expect(hidden.status).toBe(403);
+    expect(hidden.body).toMatchObject({ code: "users.support_passkeys_hidden" });
+    expect(JSON.stringify(hidden.body)).not.toContain("iPhone");
+    expect((await tab.send("get", "/auth/passkeys")).body).toMatchObject({
+      passkeys: [{ name: "iPhone de soporte" }],
+    });
+
+    const removed = await owner.send("post", `${path}/reset`);
+    expect([removed.status, removed.body]).toEqual([
+      200,
+      expect.objectContaining({ passkeys: [] }),
+    ]);
   });
 
   it("nadie del negocio puede marcar a alguien ni ver la lista del backoffice", async () => {

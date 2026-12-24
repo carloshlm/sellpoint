@@ -330,9 +330,13 @@ export class PasskeysService {
 
   // ── El administrador y el backoffice ─────────────────────────────────────
 
+  /** Las del soporte de SellPointy no: dicen cuándo entró (F10-SIGNINS-02). */
   async listOf(actor: AuthUser, userId: string): Promise<PasskeyList> {
     return this.prisma.withTenantContext(actor.tenantId, async (tx) => {
-      await findPerson(tx, actor.tenantId, userId);
+      const { isSupport } = await findPerson(tx, actor.tenantId, userId);
+      if (isSupport) {
+        throw new ForbiddenException({ message: "users.support_passkeys_hidden" });
+      }
       return readPasskeys(tx, userId);
     });
   }

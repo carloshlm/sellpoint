@@ -53,7 +53,8 @@
     "bodyRequired": "Remove them if this person lost their device or can't sign in. All of them are removed along with their backup codes, and their sessions are closed. Because you require a passkey, they register another one the next time they sign in.",
     "loading": "Loading their passkeys…",
     "error": "We couldn't load their passkeys.",
-    "confirm": "Remove passkeys"
+    "confirm": "Remove passkeys",
+    "support": "This is SellPointy's support user, and their passkeys aren't shown."
   },
   "sessions": {
     "title": "{{name}}'s sessions",
@@ -63,7 +64,9 @@
     "empty": "{{name}} has no open sessions.",
     "closeAll": "Close all",
     "confirmCloseAll": "Close all of {{name}}'s sessions? They'll have to sign in again on every device.",
-    "done": "Done"
+    "done": "Done",
+    "support": "This is SellPointy's support user, and their sessions aren't shown. You can close all of them, or suspend the user if you no longer need them.",
+    "supportClosed": "We closed all their sessions."
   },
   "form": {
     "newUser": "New user",
@@ -136,7 +139,8 @@
       "error": "We couldn't load your users. Close this window and try again."
     },
     "current": "This device",
-    "neverUsed": "Not used yet",
+    "noRecentUse": "No recent use",
+    "withoutSupport": "Last used doesn't include SellPointy support.",
     "edit": "Edit",
     "remove": "Remove",
     "requests": {

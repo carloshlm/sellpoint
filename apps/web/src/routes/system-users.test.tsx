@@ -1,4 +1,4 @@
-import { QueryClientProvider } from "@tanstack/react-query";
+import { onlineManager, QueryClientProvider } from "@tanstack/react-query";
 import { createMemoryHistory, createRouter, RouterProvider } from "@tanstack/react-router";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -272,6 +272,119 @@ describe("/system/users", () => {
     expect(mockedApi.closeUserSessions).toHaveBeenLastCalledWith(other.id, null);
     expect(within(dialog).queryByRole("button", { name: "Cerrar todas" })).not.toBeInTheDocument();
   });
+
+  it("F10-SIGNINS-02: las sesiones de soporte no se piden ni se muestran, y se pueden cerrar", async () => {
+    vi.spyOn(window, "confirm").mockReturnValue(true);
+    const user = userEvent.setup();
+    useAuthStore.getState().setAuth("jwt-demo", demoUser(["users:read", "users:manage"]));
+    const other = USERS.find(
+      (candidate) => candidate.id !== demoUser([]).id && candidate.status === "active",
+    );
+    if (!other) throw new Error("sin usuarios de prueba");
+    mockedApi.listUsers.mockResolvedValue([{ ...other, isSupport: true }]);
+    mockedApi.closeUserSessions.mockResolvedValue([]);
+    await renderRoute("/system/users", "es");
+
+    const row = (await screen.findByText(other.email)).closest("tr");
+    await user.click(within(row as HTMLElement).getByRole("button", { name: "Acciones" }));
+    await user.click(await screen.findByRole("menuitem", { name: "Sesiones" }));
+
+    const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).getByText(/sus sesiones no se muestran/)).toBeInTheDocument();
+    expect(within(dialog).queryByText(/Cargando/)).not.toBeInTheDocument();
+    expect(within(dialog).queryByText(/no tiene ninguna sesión abierta/)).not.toBeInTheDocument();
+
+    await user.click(within(dialog).getByRole("button", { name: "Cerrar todas" }));
+    expect(await within(dialog).findByText("Cerramos todas sus sesiones.")).toBeInTheDocument();
+    expect(mockedApi.closeUserSessions).toHaveBeenLastCalledWith(other.id, null);
+    expect(mockedApi.getUserSessions).not.toHaveBeenCalled();
+  });
+
+  it("F10-SIGNINS-02: si lo marcaron con la lista ya abierta, dice lo mismo y se pueden cerrar", async () => {
+    vi.spyOn(window, "confirm").mockReturnValue(true);
+    const user = userEvent.setup();
+    useAuthStore.getState().setAuth("jwt-demo", demoUser(["users:read", "users:manage"]));
+    const other = USERS.find(({ id, status }) => id !== demoUser([]).id && status === "active");
+    if (!other) throw new Error("sin usuarios de prueba");
+    mockedApi.getUserSessions.mockRejectedValue({
+      statusCode: 403,
+      code: "users.support_sessions_hidden",
+      message: "Las sesiones del soporte de SellPointy no se muestran",
+      error: "Forbidden",
+    });
+    mockedApi.closeUserSessions.mockResolvedValue([]);
+    await renderRoute("/system/users", "es");
+
+    const row = (await screen.findByText(other.email)).closest("tr");
+    await user.click(within(row as HTMLElement).getByRole("button", { name: "Acciones" }));
+    await user.click(await screen.findByRole("menuitem", { name: "Sesiones" }));
+
+    const dialog = await screen.findByRole("dialog");
+    expect(await within(dialog).findByText(/sus sesiones no se muestran/)).toBeInTheDocument();
+    expect(within(dialog).queryByRole("alert")).not.toBeInTheDocument();
+
+    await user.click(within(dialog).getByRole("button", { name: "Cerrar todas" }));
+    expect(await within(dialog).findByText(/no tiene ninguna sesión abierta/)).toBeInTheDocument();
+    expect(mockedApi.closeUserSessions).toHaveBeenLastCalledWith(other.id, null);
+  });
+
+  it("F10-SESS: sin internet, la ventana dice que está cargando en vez de quedarse vacía", async () => {
+    const user = userEvent.setup();
+    useAuthStore.getState().setAuth("jwt-demo", demoUser(["users:read", "users:manage"]));
+    const other = USERS.find(({ id, status }) => id !== demoUser([]).id && status === "active");
+    if (!other) throw new Error("sin usuarios de prueba");
+    await renderRoute("/system/users", "es");
+    const row = (await screen.findByText(other.email)).closest("tr");
+    onTestFinished(() => onlineManager.setOnline(true));
+    onlineManager.setOnline(false);
+
+    await user.click(within(row as HTMLElement).getByRole("button", { name: "Acciones" }));
+    await user.click(await screen.findByRole("menuitem", { name: "Sesiones" }));
+
+    const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).getByText("Cargando sus sesiones…")).toBeInTheDocument();
+  });
+
+  it.each([
+    ["ya marcado", true],
+    ["marcado con la lista ya abierta", false],
+  ])(
+    "F10-SIGNINS-02: las passkeys de soporte no se muestran y se pueden quitar (%s)",
+    async (_, isSupport) => {
+      const user = userEvent.setup();
+      useAuthStore.getState().setAuth("jwt-demo", demoUser(["users:read", "users:manage"]));
+      const other = USERS.find((candidate) => candidate.id !== demoUser([]).id);
+      if (!other) throw new Error("sin usuarios de prueba");
+      mockedApi.listUsers.mockResolvedValue([{ ...other, passkeyCount: 1, isSupport }]);
+      mockedApi.getUserPasskeys.mockRejectedValue({
+        statusCode: 403,
+        code: "users.support_passkeys_hidden",
+        message: "Las passkeys del soporte de SellPointy no se muestran",
+        error: "Forbidden",
+      });
+      mockedApi.resetUserPasskeys.mockResolvedValue({
+        passkeys: [],
+        recoveryCodesLeft: 0,
+        required: false,
+        max: 5,
+      });
+      await renderRoute("/system/users", "es");
+
+      const row = (await screen.findByText(other.email)).closest("tr");
+      await user.click(within(row as HTMLElement).getByRole("button", { name: "Acciones" }));
+      await user.click(await screen.findByRole("menuitem", { name: "Passkeys" }));
+
+      const dialog = await screen.findByRole("dialog");
+      expect(await within(dialog).findByText(/sus passkeys no se muestran/)).toBeInTheDocument();
+      expect(within(dialog).queryByRole("alert")).not.toBeInTheDocument();
+      expect(within(dialog).queryByText(/Cargando/)).not.toBeInTheDocument();
+      expect(mockedApi.getUserPasskeys).toHaveBeenCalledTimes(isSupport ? 0 : 1);
+
+      await user.click(within(dialog).getByRole("button", { name: "Quitar passkeys" }));
+      await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+      expect(mockedApi.resetUserPasskeys.mock.calls[0]?.[0]).toBe(other.id);
+    },
+  );
 
   it("F10-PASSKEY: si el servidor no lo permite, el motivo se lee en el diálogo", async () => {
     const user = userEvent.setup();

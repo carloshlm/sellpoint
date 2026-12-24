@@ -114,11 +114,15 @@ function SystemDevicesContent() {
         <p className="text-muted-foreground text-sm">{t("users.devices.empty")}</p>
       )}
       {data && data.devices.length > 0 && (
-        <DevicesTable
-          devices={data.devices}
-          onEdit={(device) => open({ kind: "edit", device })}
-          onRemove={(device) => open({ kind: "remove", device })}
-        />
+        <>
+          <DevicesTable
+            devices={data.devices}
+            onEdit={(device) => open({ kind: "edit", device })}
+            onRemove={(device) => open({ kind: "remove", device })}
+          />
+          {/* Siempre, como en «Inicios de sesión»: sin esto, el dato parecería completo. */}
+          <p className="text-muted-foreground text-xs">{t("users.devices.withoutSupport")}</p>
+        </>
       )}
       {action && <DeviceAction action={action} onDone={finish} onClose={() => setAction(null)} />}
     </div>

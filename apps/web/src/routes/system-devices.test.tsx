@@ -187,6 +187,15 @@ describe("Sistema → Equipos autorizados (F10-PASSKEY-05)", () => {
     expect(screen.getByTestId("device-d4")).toHaveTextContent("Luis Mora, Eva Mora y 2 más");
   });
 
+  it("F10-SIGNINS-02: dice que el último uso no incluye al soporte de SellPointy", async () => {
+    await open();
+    expect(
+      await screen.findByText("El último uso no incluye al soporte de SellPointy."),
+    ).toBeInTheDocument();
+    // Sin nada de su gente que enseñar: pudo usarlo soporte, o hace más de un mes.
+    expect(screen.getByTestId("device-d1")).toHaveTextContent("Sin uso reciente");
+  });
+
   it("editar cambia quién puede entrar, avisa que cierra sesiones y exige al menos una persona", async () => {
     const limited = { ...TILL, users: [{ id: "luis", name: "Luis Mora" }] };
     mocked.getTrustedDevices.mockResolvedValue({ devices: [limited], requests: [] });

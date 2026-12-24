@@ -155,8 +155,9 @@ export function useReactivateUser() {
 }
 
 /** F10-PASSKEY: se pide al abrir el diálogo, no por cada fila del listado. */
-export function useUserPasskeys(userId: string) {
+export function useUserPasskeys(userId: string, { enabled }: { enabled: boolean }) {
   return useQuery<PasskeyList, ApiError>({
+    enabled,
     queryKey: [...USERS_QUERY_KEY, userId, "passkeys"],
     queryFn: () => getUserPasskeys(userId),
   });
@@ -175,8 +176,9 @@ export function useResetUserPasskeys() {
 const userSessionsKey = (userId: string) => [...USERS_QUERY_KEY, userId, "sessions"] as const;
 
 /** F10-SESS: se pide al abrir el diálogo, y siempre al día. */
-export function useUserSessions(userId: string) {
+export function useUserSessions(userId: string, { enabled }: { enabled: boolean }) {
   return useQuery<ActiveSession[], ApiError>({
+    enabled,
     queryKey: userSessionsKey(userId),
     queryFn: () => getUserSessions(userId),
     staleTime: 0,

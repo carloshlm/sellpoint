@@ -10,7 +10,7 @@ import { useResetUserPasskeys, useUserPasskeys } from "@/lib/rbac/hooks";
 /**
  * F10-PASSKEY — las passkeys de alguien del negocio, y el rescate: quitárselas
  * todas cuando perdió su equipo. El diálogo es la confirmación: dice qué pasa y
- * enseña cuáles son antes del botón.
+ * enseña cuáles son antes del botón, menos las del soporte de SellPointy (F10-SIGNINS-02).
  */
 export function UserPasskeysDialog({
   user,
@@ -22,7 +22,9 @@ export function UserPasskeysDialog({
   onReset: () => void;
 }) {
   const { t } = useTranslation();
-  const { data, isPending, isError } = useUserPasskeys(user.id);
+  const { data, isPending, error } = useUserPasskeys(user.id, { enabled: !user.isSupport });
+  // Lo pudieron marcar con esta lista ya abierta: entonces lo avisa el API.
+  const isSupport = user.isSupport || error?.code === "users.support_passkeys_hidden";
   const reset = useResetUserPasskeys();
 
   return (
@@ -39,17 +41,20 @@ export function UserPasskeysDialog({
         <p className="text-sm">
           {t(user.passkeyRequired ? "users.passkeys.bodyRequired" : "users.passkeys.body")}
         </p>
-        {isPending && (
+        {isSupport && (
+          <p className="text-muted-foreground text-sm">{t("users.passkeys.support")}</p>
+        )}
+        {!isSupport && isPending && (
           <p role="status" className="text-muted-foreground text-sm">
             {t("users.passkeys.loading")}
           </p>
         )}
-        {isError && (
+        {!isSupport && error && (
           <p role="alert" className="text-destructive text-sm">
             {t("users.passkeys.error")}
           </p>
         )}
-        {data && (
+        {!isSupport && data && (
           <ul className="flex flex-col gap-3" data-testid="user-passkeys">
             {data.passkeys.map((passkey) => (
               <li key={passkey.id} className="rounded-md border border-border p-3">

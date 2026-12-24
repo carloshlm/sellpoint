@@ -532,7 +532,7 @@
             "mark": "Marcar como soporte",
             "unmark": "Quitar de soporte",
             "title": "Marcar a {{name}} como soporte de SellPointy",
-            "body": "En «Inicios de sesión», el negocio deja de ver los accesos de {{name}}, también los anteriores y los intentos que fallaron. Aquí los sigues viendo todos. Hazlo solo con usuarios de SellPointy, nunca con alguien del negocio. Queda en la bitácora de SellPointy."
+            "body": "El negocio deja de ver los inicios de sesión de {{name}}, también los anteriores y los que fallaron. Tampoco ve sus sesiones abiertas, sus passkeys ni cuándo usó un equipo autorizado. Aquí sigues viendo todos sus inicios de sesión. Hazlo solo con usuarios de SellPointy, nunca con alguien del negocio. Queda en la bitácora de SellPointy."
           }
         },
         "plan": {

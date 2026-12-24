@@ -20,7 +20,7 @@ export function browserLabel({ browser, os }: { browser: string | null; os: stri
 function When({ at, by }: { at: string | null; by: string | null }) {
   const { t, i18n } = useTranslation();
   if (!at) {
-    return <span className="text-muted-foreground">{t("users.devices.neverUsed")}</span>;
+    return <span className="text-muted-foreground">{t("users.devices.noRecentUse")}</span>;
   }
   return (
     <div className="flex flex-col">

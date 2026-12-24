@@ -17,5 +17,7 @@
   "cannot_change_higher_passkey_rule": "No puedes cambiar cómo entra alguien que tiene más permisos que tú",
   "device_rule_not_for_admins": "A quien administra usuarios no se le puede limitar a equipos autorizados: siempre tiene que haber alguien que los apruebe",
   "register_own_passkey_first": "Primero registra tu passkey en «Mi perfil»",
-  "cannot_close_own_sessions": "Tus propias sesiones se cierran en «Mi perfil»"
+  "cannot_close_own_sessions": "Tus propias sesiones se cierran en «Mi perfil»",
+  "support_sessions_hidden": "Las sesiones del soporte de SellPointy no se muestran. Puedes cerrarlas todas o suspender al usuario",
+  "support_passkeys_hidden": "Las passkeys del soporte de SellPointy no se muestran. Puedes quitárselas o suspender al usuario"
 }

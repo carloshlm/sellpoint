@@ -532,7 +532,7 @@
             "mark": "Mark as support",
             "unmark": "Remove from support",
             "title": "Mark {{name}} as SellPointy support",
-            "body": "In “Sign-in history”, the business stops seeing {{name}}'s sign-ins, including past ones and failed attempts. You still see all of them here. Do this only for SellPointy users, never for someone at the business. It's recorded in SellPointy's log."
+            "body": "The business stops seeing {{name}}'s sign-ins, including past ones and failed attempts. It also stops seeing their open sessions, their passkeys, and when they used an authorized device. You still see all their sign-ins here. Do this only for SellPointy users, never for someone at the business. It's recorded in SellPointy's log."
           }
         },
         "plan": {

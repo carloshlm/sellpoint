@@ -92,6 +92,9 @@ autorizado, su nombre.
 - **Cerrar**, en un renglón, la cierra en ese equipo.
 - **Cerrar todas** la cierra en todos.
 
+Si es el usuario de soporte de SellPointy, no ves dónde está abierta su cuenta, pero sí puedes
+**Cerrar todas**.
+
 Te pide confirmar. La sesión se corta en ese momento, pero la persona puede volver a entrar
 con su contraseña. Si ya no debe entrar, usa **Suspender**: también cierra todas sus sesiones, y
 al reactivarla tiene que iniciar sesión otra vez. Tus propias sesiones se cierran en **Mi
@@ -183,6 +186,8 @@ junto con sus códigos, se cierran sus sesiones y le llega un aviso por correo.
 Desde ese momento entra solo con su contraseña, y puede registrar otra passkey en
 **Mi perfil**. Si se la exiges, la registra al volver a entrar.
 
+Si es el usuario de soporte de SellPointy, no ves cuáles tiene, pero sí se las puedes quitar.
+
 Antes de quitarlas, confirma que quien te lo pide es esa persona. No puedes
 quitárselas a alguien que tiene más permisos que tú, y las tuyas se quitan en **Mi
 perfil**.
@@ -214,6 +219,9 @@ Hay dos formas de autorizar uno:
 
 Un equipo se autoriza **una vez** y, si no eliges otra cosa, vale para todos tus
 usuarios. Pueden turnarse en la misma caja: cerrar sesión no le quita la autorización.
+
+La columna **Último uso** dice cuándo se usó ese equipo y quién lo usó. No incluye al
+soporte de SellPointy, y la pantalla lo dice al final.
 
 ### Elegir quién puede entrar desde un equipo
 

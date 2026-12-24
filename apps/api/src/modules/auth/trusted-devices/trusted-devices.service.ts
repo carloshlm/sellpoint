@@ -52,6 +52,14 @@ export interface OwnBrowser {
 
 const PERSON_NAME = { select: { firstName: true, lastName: true, secondLastName: true } } as const;
 
+type PersonName = Parameters<typeof fullName>[0];
+
+interface LastUse {
+  id: string;
+  lastUsedAt: Date | null;
+  lastUsedBy: (PersonName & { isSupport: boolean }) | null;
+}
+
 /**
  * F10-PASSKEY-05 — la administración de los equipos autorizados: verlos,
  * autorizar el propio, aprobar las solicitudes, nombrarlos y quitarlos. Quién
@@ -308,7 +316,7 @@ export class TrustedDevicesService {
       include: {
         requestedBy: PERSON_NAME,
         authorizedBy: PERSON_NAME,
-        lastUsedBy: PERSON_NAME,
+        lastUsedBy: { select: { ...PERSON_NAME.select, isSupport: true } },
         users: {
           select: { userId: true, user: PERSON_NAME },
           orderBy: [{ user: { firstName: "asc" } }, { userId: "asc" }],
@@ -320,14 +328,15 @@ export class TrustedDevicesService {
       const { id, name, code, authorizedAt } = row;
       const seenAs = describeBrowser(row.userAgent);
       if (name !== null && authorizedAt !== null) {
+        const { lastUsedAt, lastUsedBy } = await this.lastUseByStaff(tx, row);
         list.devices.push({
           id,
           name,
           ...seenAs,
           authorizedAt: authorizedAt.toISOString(),
           authorizedBy: row.authorizedBy && fullName(row.authorizedBy),
-          lastUsedAt: row.lastUsedAt?.toISOString() ?? null,
-          lastUsedBy: row.lastUsedBy && fullName(row.lastUsedBy),
+          lastUsedAt: lastUsedAt?.toISOString() ?? null,
+          lastUsedBy: lastUsedBy && fullName(lastUsedBy),
           current:
             credential !== null &&
             row.seriesHash === seriesHash &&
@@ -348,6 +357,25 @@ export class TrustedDevicesService {
       }
     }
     return list;
+  }
+
+  /**
+   * El negocio no ve cuándo entra el soporte de SellPointy (F10-SIGNINS-02): si fue
+   * el último en usarlo, se busca la última sesión de alguien más en ese equipo.
+   */
+  private async lastUseByStaff(
+    tx: Prisma.TransactionClient,
+    { id, lastUsedAt, lastUsedBy }: LastUse,
+  ): Promise<Pick<LastUse, "lastUsedAt"> & { lastUsedBy: PersonName | null }> {
+    if (!lastUsedBy?.isSupport) {
+      return { lastUsedAt, lastUsedBy };
+    }
+    const session = await tx.refreshToken.findFirst({
+      where: { deviceId: id, user: { isSupport: false } },
+      orderBy: { createdAt: "desc" },
+      select: { createdAt: true, user: PERSON_NAME },
+    });
+    return { lastUsedAt: session?.createdAt ?? null, lastUsedBy: session?.user ?? null };
   }
 
   private ownFamilyId(actor: AuthUser, { refreshToken }: OwnBrowser): Promise<string | null> {
