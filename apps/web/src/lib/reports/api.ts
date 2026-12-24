@@ -37,6 +37,8 @@ export interface StockReportRow {
   catalogPrice: string | null;
   /** El precio del catálogo por la cantidad; `null` sin precio. */
   valueAtPrice: string | null;
+  /** `false`: está desactivado y aun así tiene existencias (volvieron). */
+  isActive: boolean;
   /** Solo con `detail=lots`. */
   lotCode?: string;
   expiresAt?: string | null;
@@ -506,6 +508,111 @@ export function downloadItemsReport(
   basePath = "/reports",
 ): Promise<void> {
   return bajar(`${basePath}/items/export`, ARCHIVO_DE_LA_VISTA[query.view], format, query);
+}
+
+// ─────────────────────────────────────────────────────────────────────────
+// Costo contra precio (S6): el margen de hoy, por presentación
+// ─────────────────────────────────────────────────────────────────────────
+
+/** Qué pasa al vender hoy esa presentación; el API lo decide. */
+export type MarginStatus = "loss" | "break-even" | "low" | "healthy" | "no-cost" | "no-price";
+
+export interface MarginsReportRow {
+  productId: string;
+  presentationId: string;
+  sku: string;
+  name: string;
+  /** Los montos son de UNA de estas: una pieza, una caja, un kilogramo. */
+  presentation: string;
+  /** Sin impuesto, como el precio; null si no se sabe cuánto cuesta. */
+  cost: string | null;
+  /** Null si no tiene precio. */
+  price: string | null;
+  profit: string | null;
+  /** En %, con un decimal; null sin costo, sin precio o con precio en $0. */
+  margin: number | null;
+  status: MarginStatus;
+}
+
+export interface MarginsReportQuery {
+  search?: string;
+  status?: MarginStatus;
+  /** «Margen menor que … %», como texto: el API lo compara como decimal. */
+  maxMargin?: string;
+  sortBy?: "margin" | "profit" | "name";
+  sortDir?: "asc" | "desc";
+  page?: number;
+  pageSize?: number;
+}
+
+export interface MarginsReportPage {
+  rows: MarginsReportRow[];
+  /** De TODO lo filtrado, no de la página. */
+  summary: { losing: number; withoutCost: number; averageMargin: number | null };
+  /** Debajo de este %, «Margen bajo». */
+  lowMarginPct: number;
+  total: number;
+  page: number;
+  pageSize: number;
+}
+
+export async function getMarginsReport(query: MarginsReportQuery): Promise<MarginsReportPage> {
+  const { data } = await api.get<MarginsReportPage>("/reports/margins", { params: query });
+  return data;
+}
+
+/** El mismo reporte en Excel o CSV, con los MISMOS filtros y orden, sin paginar. */
+export function downloadMarginsReport(
+  query: Omit<MarginsReportQuery, "page" | "pageSize">,
+  format: ReportFormat = "xlsx",
+): Promise<void> {
+  return bajar("/reports/margins/export", "costo-contra-precio", format, query);
+}
+
+// ─────────────────────────────────────────────────────────────────────────
+// Agotados (S7): lo activo y sin existencias, para resurtirlo o retirarlo
+// ─────────────────────────────────────────────────────────────────────────
+
+export interface OutOfStockReportRow {
+  productId: string;
+  sku: string;
+  name: string;
+  baseUnit: string;
+  /** «2026-12-20», el día del negocio; null si nunca se vendió. */
+  lastSaleOn: string | null;
+  /** En unidad base, en las sucursales que se miran. */
+  soldLast30Days: string;
+  /** «0» es «no llevo control». */
+  stockMin: string;
+}
+
+export interface OutOfStockReportQuery {
+  search?: string;
+  warehouseId?: string;
+  page?: number;
+  pageSize?: number;
+}
+
+export interface OutOfStockReportPage {
+  rows: OutOfStockReportRow[];
+  total: number;
+  page: number;
+  pageSize: number;
+}
+
+export async function getOutOfStockReport(
+  query: OutOfStockReportQuery,
+): Promise<OutOfStockReportPage> {
+  const { data } = await api.get<OutOfStockReportPage>("/reports/out-of-stock", { params: query });
+  return data;
+}
+
+/** El mismo reporte en Excel o CSV, con los MISMOS filtros y sin paginar. */
+export function downloadOutOfStockReport(
+  query: Omit<OutOfStockReportQuery, "page" | "pageSize">,
+  format: ReportFormat = "xlsx",
+): Promise<void> {
+  return bajar("/reports/out-of-stock/export", "agotados", format, query);
 }
 
 // ─────────────────────────────────────────────────────────────────────────

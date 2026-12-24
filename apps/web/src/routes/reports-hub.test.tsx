@@ -32,6 +32,8 @@ const RUTAS_EXISTENTES = [
   "/movements/transfers",
   "/reports",
   "/reports/below-cost",
+  "/reports/margins",
+  "/reports/out-of-stock",
   "/reports/sales",
   "/reports/sales-by-product",
   "/reports/sales-by-service",
@@ -85,11 +87,11 @@ describe("Hub de reportes (F5-HUB-02)", () => {
     mocked.downloadCatalogReport.mockResolvedValue(undefined);
   });
 
-  it("con `reports:read` e `inventory:read` se ven las quince tarjetas", async () => {
+  it("con `reports:read` e `inventory:read` se ven las dieciséis tarjetas", async () => {
     await renderRuta("/reports", ["reports:read", "inventory:read"]);
 
     const hub = await screen.findByTestId("reports-hub");
-    expect(within(hub).getAllByRole("listitem")).toHaveLength(15);
+    expect(within(hub).getAllByRole("listitem")).toHaveLength(17);
   });
 
   /**
@@ -115,11 +117,14 @@ describe("Hub de reportes (F5-HUB-02)", () => {
         titulo: "Ventas",
         tarjetas: ["Ventas", "Ventas por producto", "Ventas por servicio", "Más vendidos"],
       },
-      { titulo: "Utilidad", tarjetas: ["Mayor utilidad", "Vendidos bajo su costo"] },
+      {
+        titulo: "Utilidad",
+        tarjetas: ["Mayor utilidad", "Vendidos bajo su costo", "Costo contra precio"],
+      },
       { titulo: "Caja e impuestos", tarjetas: ["Cierres de turno", "Impuestos cobrados"] },
       {
         titulo: "Inventario",
-        tarjetas: ["Stock por sucursal", "Kardex", "Vencimientos", "En tránsito"],
+        tarjetas: ["Stock por sucursal", "Agotados", "Kardex", "Vencimientos", "En tránsito"],
       },
       { titulo: "Catálogos para descargar", tarjetas: ["Catálogo", "Usuarios", "Sucursales"] },
     ]);
@@ -167,6 +172,33 @@ describe("Hub de reportes (F5-HUB-02)", () => {
     expect(
       within(hub).getByText("Lo que vendiste por menos de lo que te costó y cuánto perdiste."),
     ).toBeInTheDocument();
+  });
+
+  /** S6 — el margen de hoy, junto a los dos reportes de lo ya vendido. */
+  it("«Costo contra precio» lleva a su pantalla", async () => {
+    await renderRuta("/reports", ["reports:read"]);
+
+    const hub = await screen.findByTestId("reports-hub");
+    expect(within(hub).getByRole("link", { name: "Costo contra precio" })).toHaveAttribute(
+      "href",
+      "/reports/margins",
+    );
+    expect(
+      within(hub).getByText(
+        "Qué margen te deja cada producto con su precio y su costo de hoy, y con cuáles pierdes.",
+      ),
+    ).toBeInTheDocument();
+  });
+
+  /** S7 — qué resurtir y qué retirar, junto a las existencias. */
+  it("«Agotados» lleva a su pantalla", async () => {
+    await renderRuta("/reports", ["reports:read"]);
+
+    const hub = await screen.findByTestId("reports-hub");
+    expect(within(hub).getByRole("link", { name: "Agotados" })).toHaveAttribute(
+      "href",
+      "/reports/out-of-stock",
+    );
   });
 
   /**
@@ -290,11 +322,11 @@ describe("Hub de reportes (F5-HUB-02)", () => {
 
     const hub = await screen.findByTestId("reports-hub");
     expect(within(hub).queryByRole("link", { name: /vencimientos/i })).not.toBeInTheDocument();
-    expect(within(hub).getAllByRole("listitem")).toHaveLength(13);
-    // Inventario sigue: le quedan Stock por sucursal y Kardex.
+    expect(within(hub).getAllByRole("listitem")).toHaveLength(15);
+    // Inventario sigue: le quedan Stock por sucursal, Agotados y Kardex.
     expect(
       within(within(hub).getByRole("region", { name: "Inventario" })).getAllByRole("listitem"),
-    ).toHaveLength(2);
+    ).toHaveLength(3);
   });
 
   /**

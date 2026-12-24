@@ -7,6 +7,7 @@ import { type CatalogUnitAmounts, catalogUnitAmounts } from "../cost/catalog-uni
 import { WeightedCostService } from "../cost/weighted-cost.service";
 import { assertWarehouseInScope } from "../inventory/warehouse-scope.helpers";
 import type { StockReportQueryDto } from "./dto/stock-report.dto";
+import { likePattern } from "./like-pattern";
 
 export interface StockReportRow {
   productId: string;
@@ -31,6 +32,8 @@ export interface StockReportRow {
   catalogPrice: string | null;
   /** El precio del catálogo por la cantidad de la fila; `null` sin precio. */
   valueAtPrice: string | null;
+  /** `false`: está desactivado, pero su mercancía volvió. Ver la nota 4 del servicio. */
+  isActive: boolean;
 }
 
 export interface StockLotReportRow {
@@ -52,11 +55,8 @@ export interface StockLotReportRow {
    * ubicación, porque ninguna de las tres existe para ese saldo.
    */
   unlotted: boolean;
-}
-
-/** `%`, `_` y `\` valen como texto literal dentro de un LIKE. */
-function likePattern(needle: string): string {
-  return `%${needle.replace(/[\\%_]/g, "\\$&")}%`;
+  /** Como en `StockReportRow`. */
+  isActive: boolean;
 }
 
 /**
@@ -64,7 +64,7 @@ function likePattern(needle: string): string {
  *
  * Hasta hoy el stock solo se podía preguntar producto por producto (la tab de
  * la ficha). Este servicio hace la pregunta transversal —«qué hay en mis
- * bodegas»— y eso trae tres cosas que la ficha no necesitaba:
+ * bodegas»— y eso trae cuatro cosas que la ficha no necesitaba:
  *
  *  1. **Alcance por almacén.** Un Manager de una bodega no puede enterarse de
  *     lo que hay en otra: se filtra por el alcance SIEMPRE, y pedir un almacén
@@ -78,6 +78,12 @@ function likePattern(needle: string): string {
  *     cantidad (Carlos, 2026-11-14; antes era a costo promedio). El promedio
  *     ponderado de F5-COST-01 sigue en su columna, junto al costo y al precio
  *     del catálogo por unidad base.
+ *  4. **Los desactivados.** No salen (S7.4): solo se desactiva en cero, así que
+ *     sus filas serían puros ceros. Pero la mercancía puede volver después —se
+ *     cancela la venta, se anula una salida, se recibe un traspaso—, y ahí
+ *     esconderla sería perderla de vista: la fila que NO está en cero sale, con
+ *     `isActive` en falso. Los filtros de reposición («Solo bajo mínimo» y
+ *     «Agotados») siguen siendo solo de activos: lo retirado no se compra.
  *
  * ── Qué significa `belowMin` ────────────────────────────────────────────
  *
@@ -113,7 +119,9 @@ export class StockReportService {
       const rows = await tx.stockByWarehouse.findMany({
         where,
         include: {
-          product: { select: { sku: true, name: true, baseUnit: true, stockMin: true } },
+          product: {
+            select: { sku: true, name: true, baseUnit: true, stockMin: true, isActive: true },
+          },
           warehouse: { select: { name: true } },
         },
         // El desempate NO es estético: ver la nota 2 del docblock.
@@ -158,6 +166,7 @@ export class StockReportService {
           // Se multiplica el precio ENTERO, no el redondeado de la celda: a
           // $35 el kilo, 2 500 g valen $87.50 y no los $100 de «$0.04 × 2500».
           valueAtPrice: price === null ? null : price.mul(fila.quantity).toFixed(2),
+          isActive: fila.product.isActive,
         };
       }),
       total,
@@ -220,12 +229,13 @@ export class StockReportService {
           location: string;
           quantity: string;
           unlotted: boolean;
+          is_active: boolean;
         }[]
       >`
         SELECT d.product_id, p.sku, p.name, p.base_unit, d.warehouse_id,
                w.name AS warehouse_name, d.lot_code,
                to_char(d.expires_at, 'YYYY-MM-DD') AS expires_at, d.location,
-               d.quantity::text AS quantity, d.lot_id IS NULL AS unlotted
+               d.quantity::text AS quantity, d.lot_id IS NULL AS unlotted, p.is_active
         ${desde}
          ORDER BY d.expires_at ASC NULLS LAST, d.lot_id ASC NULLS LAST, p.name ASC,
                   d.product_id ASC, d.warehouse_id ASC, d.location ASC
@@ -250,6 +260,7 @@ export class StockReportService {
         // la columna.
         quantity: new Prisma.Decimal(fila.quantity).toString(),
         unlotted: fila.unlotted,
+        isActive: fila.is_active,
       })),
       total,
       page: query.page,
@@ -376,7 +387,7 @@ export class StockReportService {
   private async productosBajoMinimo(tenantId: string, scope: UserScope): Promise<string[]> {
     return this.prisma.withTenantContext(tenantId, async (tx) => {
       const conMinimo = await tx.product.findMany({
-        where: { tenantId, stockMin: { gt: 0 } },
+        where: { tenantId, stockMin: { gt: 0 }, isActive: true },
         select: { id: true, stockMin: true },
       });
       if (conMinimo.length === 0) {
@@ -439,6 +450,8 @@ export class StockReportService {
       // `product:` en el mismo objeto se pisan en silencio y el filtro que
       // quedó atrás simplemente deja de existir.
       ...(Object.keys(filtroProducto).length > 0 && { product: filtroProducto }),
+      // S7.4: de un desactivado, solo la fila que no está en cero (nota 4).
+      OR: [{ product: { isActive: true } }, { quantity: { not: 0 } }],
       ...(productos !== undefined && { productId: { in: [...productos] } }),
     };
   }
@@ -455,6 +468,9 @@ export class StockReportService {
    *
    * Solo los productos que manejan lote dan fila sin lote: en los demás TODO
    * es «sin lote» y el detalle por lote no es su lugar.
+   *
+   * Los desactivados no piden condición: aquí cada fila ya tiene existencia, y
+   * la que un desactivado conserve se enseña (nota 4 del servicio).
    */
   private detalleDesde(
     tenantId: string,

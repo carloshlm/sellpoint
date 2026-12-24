@@ -67,6 +67,12 @@ export const updateProductSchema = z
 export const listProductsQuerySchema = z.object({
   query: z.string().trim().max(200).optional(),
   composite: z.enum(["true", "false"]).optional(),
+  /**
+   * S7.4: sin decir nada, solo los ACTIVOS. De este listado salen también los
+   * buscadores de compras, pedidos y movimientos, y un desactivado no se
+   * vuelve a comprar ni a mover. Quien quiera verlos lo pide.
+   */
+  status: z.enum(["active", "inactive", "all"]).default("active"),
   // F10-VARIANT-11: solo las variantes de un modelo. El modelo de otro
   // negocio no se encuentra (RLS) y el listado sale vacío, sin 404. Vacío
   // es «sin filtro»; un texto que no es uuid, 400 `common.invalid_id`.

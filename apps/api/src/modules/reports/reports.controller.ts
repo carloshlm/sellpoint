@@ -27,6 +27,18 @@ import {
 } from "./dto/items-report.dto";
 import { type KardexExportQueryDto, kardexExportQuerySchema } from "./dto/kardex-export.dto";
 import {
+  type MarginsExportQueryDto,
+  type MarginsReportQueryDto,
+  marginsExportQuerySchema,
+  marginsReportQuerySchema,
+} from "./dto/margins-report.dto";
+import {
+  type OutOfStockExportQueryDto,
+  type OutOfStockReportQueryDto,
+  outOfStockExportQuerySchema,
+  outOfStockReportQuerySchema,
+} from "./dto/out-of-stock-report.dto";
+import {
   type SalesExportQueryDto,
   type SalesLinesExportQueryDto,
   type SalesLinesQueryDto,
@@ -57,6 +69,10 @@ import {
 import { ItemsReportService } from "./items-report.service";
 import { ItemsReportExportService } from "./items-report-export.service";
 import { KardexExportService } from "./kardex-export.service";
+import { MarginsExportService } from "./margins-export.service";
+import { MarginsReportService } from "./margins-report.service";
+import { OutOfStockExportService } from "./out-of-stock-export.service";
+import { OutOfStockReportService } from "./out-of-stock-report.service";
 import { ReportsService } from "./reports.service";
 import { SalesExportService } from "./sales-export.service";
 import { SalesLinesExportService } from "./sales-lines-export.service";
@@ -111,6 +127,10 @@ export class ReportsController {
     private readonly dashboardControl: DashboardControlService,
     private readonly itemsReport: ItemsReportService,
     private readonly itemsExport: ItemsReportExportService,
+    private readonly marginsReport: MarginsReportService,
+    private readonly marginsExport: MarginsExportService,
+    private readonly outOfStockReport: OutOfStockReportService,
+    private readonly outOfStockExport: OutOfStockExportService,
   ) {}
 
   @Get()
@@ -423,6 +443,65 @@ export class ReportsController {
     @Res() response: Response,
   ) {
     this.descargar(response, await this.itemsExport.build(user, scope, query, getLocale(request)));
+  }
+
+  /**
+   * S6 — «Costo contra precio»: el margen de cada presentación con el precio y
+   * el costo de HOY. Sin `UserScope`, como el catálogo: el precio y el costo son
+   * del negocio y aquí no hay ningún dato de una sucursal.
+   */
+  @Get("margins")
+  @RequirePermissions("reports:read")
+  margins(
+    @CurrentUser() user: AuthUser,
+    @Query(new ZodValidationPipe(marginsReportQuerySchema, "reports.invalid_query"))
+    query: MarginsReportQueryDto,
+  ) {
+    return this.marginsReport.list(user, query);
+  }
+
+  @Get("margins/export")
+  @RequirePermissions("reports:read")
+  async marginsExportFile(
+    @CurrentUser() user: AuthUser,
+    @Query(new ZodValidationPipe(marginsExportQuerySchema, "reports.invalid_query"))
+    query: MarginsExportQueryDto,
+    @Req() request: RequestWithLocale,
+    @Res() response: Response,
+  ) {
+    this.descargar(response, await this.marginsExport.build(user, query, getLocale(request)));
+  }
+
+  /**
+   * S7 — «Agotados»: lo activo y sin existencias, con su última venta, para
+   * resurtirlo o retirarlo. Desactivar NO vive aquí: es una edición del
+   * catálogo (`POST /products/deactivate`, `products:manage`).
+   */
+  @Get("out-of-stock")
+  @RequirePermissions("reports:read")
+  outOfStock(
+    @CurrentUser() user: AuthUser,
+    @CurrentUserScope() scope: UserScope,
+    @Query(new ZodValidationPipe(outOfStockReportQuerySchema, "reports.invalid_query"))
+    query: OutOfStockReportQueryDto,
+  ) {
+    return this.outOfStockReport.list(user, scope, query);
+  }
+
+  @Get("out-of-stock/export")
+  @RequirePermissions("reports:read")
+  async outOfStockExportFile(
+    @CurrentUser() user: AuthUser,
+    @CurrentUserScope() scope: UserScope,
+    @Query(new ZodValidationPipe(outOfStockExportQuerySchema, "reports.invalid_query"))
+    query: OutOfStockExportQueryDto,
+    @Req() request: RequestWithLocale,
+    @Res() response: Response,
+  ) {
+    this.descargar(
+      response,
+      await this.outOfStockExport.build(user, scope, query, getLocale(request)),
+    );
   }
 
   /**

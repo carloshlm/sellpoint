@@ -3,6 +3,8 @@ import { useAdminTenantScope } from "@/lib/admin/scope";
 import type { ApiError } from "@/lib/api";
 import {
   getItemsReport,
+  getMarginsReport,
+  getOutOfStockReport,
   getSalesLinesReport,
   getSalesReport,
   getShiftDetail,
@@ -11,6 +13,10 @@ import {
   getTaxReport,
   type ItemsReportPage,
   type ItemsReportQuery,
+  type MarginsReportPage,
+  type MarginsReportQuery,
+  type OutOfStockReportPage,
+  type OutOfStockReportQuery,
   type SalesLineKind,
   type SalesLinesPage,
   type SalesLinesQuery,
@@ -117,6 +123,28 @@ export function useItemsReport(query: ItemsReportQuery) {
   return useQuery<ItemsReportPage, ApiError>({
     queryKey: [...ITEMS_REPORT_KEY, tenantId, query],
     queryFn: () => (tenantId === null ? getItemsReport(query) : getItemsReport(query, reportsPath)),
+    placeholderData: (previous) => previous,
+  });
+}
+
+export const MARGINS_REPORT_KEY = ["reports", "margins"] as const;
+
+/** S6 — «Costo contra precio». Solo del negocio propio: el expediente no lo muestra. */
+export function useMarginsReport(query: MarginsReportQuery) {
+  return useQuery<MarginsReportPage, ApiError>({
+    queryKey: [...MARGINS_REPORT_KEY, query],
+    queryFn: () => getMarginsReport(query),
+    placeholderData: (previous) => previous,
+  });
+}
+
+export const OUT_OF_STOCK_REPORT_KEY = ["reports", "out-of-stock"] as const;
+
+/** S7 — «Agotados». Solo del negocio propio, como «Costo contra precio». */
+export function useOutOfStockReport(query: OutOfStockReportQuery) {
+  return useQuery<OutOfStockReportPage, ApiError>({
+    queryKey: [...OUT_OF_STOCK_REPORT_KEY, query],
+    queryFn: () => getOutOfStockReport(query),
     placeholderData: (previous) => previous,
   });
 }

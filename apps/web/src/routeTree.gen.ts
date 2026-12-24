@@ -52,6 +52,8 @@ import { Route as PurchasesNewRouteImport } from './routes/purchases.new'
 import { Route as ReceptionTurnsRouteImport } from './routes/reception.turns'
 import { Route as ReportsIndexRouteImport } from './routes/reports.index'
 import { Route as ReportsBelowCostRouteImport } from './routes/reports.below-cost'
+import { Route as ReportsMarginsRouteImport } from './routes/reports.margins'
+import { Route as ReportsOutOfStockRouteImport } from './routes/reports.out-of-stock'
 import { Route as ReportsSalesRouteImport } from './routes/reports.sales'
 import { Route as ReportsSalesByProductRouteImport } from './routes/reports.sales-by-product'
 import { Route as ReportsSalesByServiceRouteImport } from './routes/reports.sales-by-service'
@@ -309,6 +311,16 @@ const ReportsBelowCostRoute = ReportsBelowCostRouteImport.update({
   path: '/reports/below-cost',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ReportsMarginsRoute = ReportsMarginsRouteImport.update({
+  id: '/reports/margins',
+  path: '/reports/margins',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ReportsOutOfStockRoute = ReportsOutOfStockRouteImport.update({
+  id: '/reports/out-of-stock',
+  path: '/reports/out-of-stock',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ReportsSalesRoute = ReportsSalesRouteImport.update({
   id: '/reports/sales',
   path: '/reports/sales',
@@ -560,6 +572,8 @@ export interface FileRoutesByFullPath {
   '/purchases/new': typeof PurchasesNewRoute
   '/reception/turns': typeof ReceptionTurnsRoute
   '/reports/below-cost': typeof ReportsBelowCostRoute
+  '/reports/margins': typeof ReportsMarginsRoute
+  '/reports/out-of-stock': typeof ReportsOutOfStockRoute
   '/reports/sales': typeof ReportsSalesRoute
   '/reports/sales-by-product': typeof ReportsSalesByProductRoute
   '/reports/sales-by-service': typeof ReportsSalesByServiceRoute
@@ -645,6 +659,8 @@ export interface FileRoutesByTo {
   '/purchases/new': typeof PurchasesNewRoute
   '/reception/turns': typeof ReceptionTurnsRoute
   '/reports/below-cost': typeof ReportsBelowCostRoute
+  '/reports/margins': typeof ReportsMarginsRoute
+  '/reports/out-of-stock': typeof ReportsOutOfStockRoute
   '/reports/sales': typeof ReportsSalesRoute
   '/reports/sales-by-product': typeof ReportsSalesByProductRoute
   '/reports/sales-by-service': typeof ReportsSalesByServiceRoute
@@ -731,6 +747,8 @@ export interface FileRoutesById {
   '/purchases/new': typeof PurchasesNewRoute
   '/reception/turns': typeof ReceptionTurnsRoute
   '/reports/below-cost': typeof ReportsBelowCostRoute
+  '/reports/margins': typeof ReportsMarginsRoute
+  '/reports/out-of-stock': typeof ReportsOutOfStockRoute
   '/reports/sales': typeof ReportsSalesRoute
   '/reports/sales-by-product': typeof ReportsSalesByProductRoute
   '/reports/sales-by-service': typeof ReportsSalesByServiceRoute
@@ -818,6 +836,8 @@ export interface FileRouteTypes {
     | '/purchases/new'
     | '/reception/turns'
     | '/reports/below-cost'
+    | '/reports/margins'
+    | '/reports/out-of-stock'
     | '/reports/sales'
     | '/reports/sales-by-product'
     | '/reports/sales-by-service'
@@ -903,6 +923,8 @@ export interface FileRouteTypes {
     | '/purchases/new'
     | '/reception/turns'
     | '/reports/below-cost'
+    | '/reports/margins'
+    | '/reports/out-of-stock'
     | '/reports/sales'
     | '/reports/sales-by-product'
     | '/reports/sales-by-service'
@@ -988,6 +1010,8 @@ export interface FileRouteTypes {
     | '/purchases/new'
     | '/reception/turns'
     | '/reports/below-cost'
+    | '/reports/margins'
+    | '/reports/out-of-stock'
     | '/reports/sales'
     | '/reports/sales-by-product'
     | '/reports/sales-by-service'
@@ -1074,6 +1098,8 @@ export interface RootRouteChildren {
   PurchasesNewRoute: typeof PurchasesNewRoute
   ReceptionTurnsRoute: typeof ReceptionTurnsRoute
   ReportsBelowCostRoute: typeof ReportsBelowCostRoute
+  ReportsMarginsRoute: typeof ReportsMarginsRoute
+  ReportsOutOfStockRoute: typeof ReportsOutOfStockRoute
   ReportsSalesRoute: typeof ReportsSalesRoute
   ReportsSalesByProductRoute: typeof ReportsSalesByProductRoute
   ReportsSalesByServiceRoute: typeof ReportsSalesByServiceRoute
@@ -1424,6 +1450,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ReportsBelowCostRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/reports/margins': {
+      id: '/reports/margins'
+      path: '/reports/margins'
+      fullPath: '/reports/margins'
+      preLoaderRoute: typeof ReportsMarginsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/reports/out-of-stock': {
+      id: '/reports/out-of-stock'
+      path: '/reports/out-of-stock'
+      fullPath: '/reports/out-of-stock'
+      preLoaderRoute: typeof ReportsOutOfStockRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/reports/sales': {
       id: '/reports/sales'
       path: '/reports/sales'
@@ -1746,6 +1786,8 @@ const rootRouteChildren: RootRouteChildren = {
   PurchasesNewRoute: PurchasesNewRoute,
   ReceptionTurnsRoute: ReceptionTurnsRoute,
   ReportsBelowCostRoute: ReportsBelowCostRoute,
+  ReportsMarginsRoute: ReportsMarginsRoute,
+  ReportsOutOfStockRoute: ReportsOutOfStockRoute,
   ReportsSalesRoute: ReportsSalesRoute,
   ReportsSalesByProductRoute: ReportsSalesByProductRoute,
   ReportsSalesByServiceRoute: ReportsSalesByServiceRoute,

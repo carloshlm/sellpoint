@@ -25,7 +25,7 @@
     },
     "products": {
       "title": "Catálogo",
-      "detail": "Todos los productos con sus campos personalizados."
+      "detail": "Todos los productos activos con sus campos personalizados."
     },
     "users": {
       "title": "Usuarios",
@@ -84,6 +84,14 @@
     "belowCost": {
       "title": "Vendidos bajo su costo",
       "detail": "Lo que vendiste por menos de lo que te costó y cuánto perdiste."
+    },
+    "margins": {
+      "title": "Costo contra precio",
+      "detail": "Qué margen te deja cada producto con su precio y su costo de hoy, y con cuáles pierdes."
+    },
+    "outOfStock": {
+      "title": "Agotados",
+      "detail": "Productos sin existencias y cuándo se vendieron por última vez, para resurtirlos o desactivarlos."
     }
   },
   "sales": {
@@ -149,6 +157,7 @@
     "byLot": "Detalle por lote y ubicación",
     "catalogCost": "Costo de catálogo",
     "catalogPrice": "Precio de venta",
+    "deactivated": "Desactivado",
     "expiresAt": "Caducidad",
     "location": "Ubicación",
     "lot": "Lote",
@@ -238,5 +247,54 @@
   "nav": {
     "group": "Reportes",
     "general": "Reportes generales"
+  },
+  "margins": {
+    "notice": "Compara el precio y el costo de hoy, sin impuesto, de una pieza o un empaque. El costo es el mismo que guarda cada venta: el de la ficha del producto o, si no lo tiene, el promedio de tus compras.",
+    "product": "Producto",
+    "presentation": "Presentación",
+    "cost": "Costo",
+    "price": "Precio sin impuesto",
+    "profit": "Utilidad",
+    "margin": "Margen",
+    "status": "Estado",
+    "search": "Buscar producto",
+    "searchPlaceholder": "Nombre o código interno",
+    "maxMargin": "Margen menor que (%)",
+    "allStatuses": "Todos",
+    "lowMarginOption": "Margen bajo (menos de {{percent}}%)",
+    "statuses": {
+      "loss": "Pierdes",
+      "break-even": "Sin ganancia",
+      "low": "Margen bajo",
+      "healthy": "Bien",
+      "no-cost": "Sin costo",
+      "no-price": "Sin precio"
+    },
+    "summaryLabel": "Resumen de lo filtrado",
+    "averageMargin": "Margen promedio",
+    "averageMarginHint": "Como si vendieras una de cada una."
+  },
+  "outOfStock": {
+    "notice": "Productos activos sin existencias, tengan mínimo o no. Resurte los que sigues vendiendo y desactiva los que ya no: dejan de salir aquí, en el inventario y en el catálogo.",
+    "product": "Producto",
+    "lastSale": "Última venta",
+    "neverSold": "Nunca",
+    "sold": "Vendido en 30 días",
+    "min": "Mínimo",
+    "search": "Buscar producto",
+    "searchPlaceholder": "Nombre o código interno",
+    "warehouse": "Sucursal",
+    "empty": "No hay productos agotados.",
+    "selectAll": "Seleccionar toda la página",
+    "selectOne": "Seleccionar {{name}}",
+    "deactivateCount": "Desactivar ({{count}})",
+    "deactivateCount_one": "Desactivar ({{count}})",
+    "confirmTitle": "Desactivar productos",
+    "confirmBody": "Vas a desactivar {{count}} productos: {{names}}. Ya no saldrán en el catálogo, la caja, las compras ni el inventario. Sus ventas y movimientos se conservan, y puedes reactivarlos desde el catálogo.",
+    "confirmBody_one": "Vas a desactivar «{{names}}». Ya no saldrá en el catálogo, la caja, las compras ni el inventario. Sus ventas y movimientos se conservan, y puedes reactivarlo desde el catálogo.",
+    "done": "Se desactivaron {{count}} productos.",
+    "done_one": "Se desactivó {{count}} producto.",
+    "rejected": "{{count}} productos siguen activos porque no se pudieron desactivar:",
+    "rejected_one": "{{count}} producto sigue activo porque no se pudo desactivar:"
   }
 }

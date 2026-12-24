@@ -171,7 +171,8 @@ export class CatalogExportService {
   }
 
   /**
-   * F5-CAT-03 — el catálogo completo, campos dinámicos incluidos.
+   * F5-CAT-03 — el catálogo, campos dinámicos incluidos. Solo lo activo, como
+   * la pantalla de productos (S7.4).
    *
    * Reusa `catalogRows` de la importación para que las columnas no puedan
    * divergir de las de la plantilla: lo que se exporta tiene que poder

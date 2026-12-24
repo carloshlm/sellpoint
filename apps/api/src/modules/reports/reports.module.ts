@@ -13,6 +13,10 @@ import { ItemsRankingService } from "./items-ranking.service";
 import { ItemsReportService } from "./items-report.service";
 import { ItemsReportExportService } from "./items-report-export.service";
 import { KardexExportService } from "./kardex-export.service";
+import { MarginsExportService } from "./margins-export.service";
+import { MarginsReportService } from "./margins-report.service";
+import { OutOfStockExportService } from "./out-of-stock-export.service";
+import { OutOfStockReportService } from "./out-of-stock-report.service";
 import { ReportsController } from "./reports.controller";
 import { ReportsService } from "./reports.service";
 import { SalesExportService } from "./sales-export.service";
@@ -59,6 +63,10 @@ import { TaxReportService } from "./tax-report.service";
     ItemsRankingService,
     ItemsReportService,
     ItemsReportExportService,
+    MarginsReportService,
+    MarginsExportService,
+    OutOfStockReportService,
+    OutOfStockExportService,
   ],
   // F9-ADMIN-01: el expediente del backoffice reusa estos services con un
   // actor sintético (`admin/platform-actor.ts`).

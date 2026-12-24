@@ -13,7 +13,8 @@ de barras; e **Importar**, con una hoja de Excel (capítulo 20).
 
 En **Buscar** puedes escribir el código, el nombre o el código de barras. Con
 **Solo compuestos** ves solo los que se arman con otros productos (capítulo 17).
-Para abrir un producto, presiona **Ver** en su renglón.
+La lista trae los productos activos; con **Solo desactivados** ves los que ya
+retiraste. Para abrir un producto, presiona **Ver** en su renglón.
 
 Si tu negocio usa los modelos con tallas y colores (plan Plus, capítulo 36),
 arriba de la lista también tienes **Agregar modelo**, para dar de alta unos
@@ -211,7 +212,14 @@ presionas **Guardar**.
   corregir a **Pieza** si alguna cantidad registrada tiene decimales, porque
   eso dice que sí medías en la unidad anterior, ni si el producto forma parte
   de un producto compuesto.
-- **Desactivar** lo deja de ofrecer sin perder su historia. Primero sus
-  existencias tienen que estar en cero en todas las sucursales.
+- **Desactivar** lo retira sin perder su historia. Deja de salir en la lista de
+  productos y su plantilla de Excel, en la caja, en las compras, los pedidos y
+  los movimientos, en el conteo de inventario y en los reportes de existencias. Sus ventas y sus
+  movimientos se conservan. Primero sus existencias tienen que estar en cero en
+  todas las sucursales; si no, el aviso te dice en cuál quedan y cuántas.
+  También lo haces desde la lista, sin abrir el producto. Para retirar varios de
+  una vez, usa el reporte **Agotados** (capítulo 31).
+- **Reactivar** lo regresa a todos esos lugares. En la lista, marca **Solo
+  desactivados**, búscalo y presiona **Reactivar** en su renglón.
 - **Eliminar** lo borra para siempre, con sus presentaciones. Solo se puede si
   nunca tuvo movimientos de inventario y no es parte de otro producto.

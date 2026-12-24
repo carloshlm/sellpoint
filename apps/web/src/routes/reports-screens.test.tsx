@@ -78,6 +78,7 @@ const filaStock = (
   catalogCost: "9.50",
   catalogPrice: "15.00",
   valueAtPrice: "600.00",
+  isActive: true,
   ...overrides,
 });
 
@@ -335,6 +336,30 @@ describe("Pantallas de reporte (F5-STK-04 / F5-SALES-03)", () => {
       const celdas = within(fila).getAllByRole("cell");
       expect(celdas[3]).toHaveTextContent(/^2\.500 kilograms$/);
       expect(celdas[4]).toHaveTextContent(/^1 kilogram$/);
+    });
+
+    /**
+     * S7: un desactivado se oculta porque está en cero. Si su mercancía vuelve
+     * (se canceló la venta), el reporte lo trae otra vez, y sin decirlo
+     * parecería que nadie lo retiró.
+     */
+    it("un producto desactivado que tiene existencias lo dice junto a su nombre", async () => {
+      mocked.getStockReport.mockResolvedValue({
+        rows: [
+          filaStock({ sku: "RET-1", name: "Retirado", isActive: false }),
+          filaStock({ productId: "p2", sku: "VIG-1", name: "Vigente" }),
+        ],
+        total: 2,
+        page: 1,
+        pageSize: 20,
+      });
+      await renderRuta("/reports/stock");
+
+      const nameCell = (sku: string) =>
+        within(screen.getByText(sku).closest("tr") as HTMLElement).getAllByRole("cell")[1];
+      await screen.findByText("RET-1");
+      expect(nameCell("RET-1")).toHaveTextContent(/^RetiradoDesactivado$/);
+      expect(nameCell("VIG-1")).toHaveTextContent(/^Vigente$/);
     });
 
     /**

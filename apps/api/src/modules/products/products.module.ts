@@ -6,6 +6,7 @@ import { BarcodeCatalogService } from "./barcode-catalog.service";
 import { BarcodeContributionService } from "./barcode-contribution.service";
 import { BaseUnitCorrectionService } from "./base-unit-correction.service";
 import { CompositionService } from "./composition.service";
+import { DeactivateProductsService } from "./deactivate-products.service";
 import { ImportService } from "./import.service";
 import { PresentationsService } from "./presentations.service";
 import { ProductModelsController } from "./product-models.controller";
@@ -30,6 +31,7 @@ import { QuickAddService } from "./quick-add.service";
   providers: [
     ProductsService,
     BaseUnitCorrectionService,
+    DeactivateProductsService,
     PresentationsService,
     CompositionService,
     ImportService,

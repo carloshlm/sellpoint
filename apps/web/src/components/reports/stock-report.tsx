@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import { WarehouseSelect } from "@/components/inventory/warehouse-select";
 import { ReportHeading } from "@/components/reports/report-heading";
 import { type ReportQuery, ReportTable } from "@/components/reports/report-table";
+import { Badge } from "@/components/ui/badge";
 import { resolveUiLocale } from "@/lib/accept-language";
 import { useAdminTenantScope, useScopedCurrency } from "@/lib/admin/scope";
 import { downloadStockReport, type StockReportQuery } from "@/lib/reports/api";
@@ -122,6 +123,19 @@ export function StockReport({
 
   const filas = (data?.rows ?? []).map((fila) => ({
     ...fila,
+    // Un desactivado sale solo si su mercancía volvió. Sin decirlo, parecería
+    // que nadie lo retiró. `=== false`: un API de antes no manda el dato.
+    name:
+      fila.isActive === false ? (
+        <>
+          {fila.name}
+          <Badge variant="default" className="ml-2">
+            {t("reports.stock.deactivated")}
+          </Badge>
+        </>
+      ) : (
+        fila.name
+      ),
     quantity: cantidad(fila.quantity, fila.baseUnit),
     stockMin: cantidad(fila.stockMin, fila.baseUnit),
     // Lo que no tiene lote llega con el código vacío, y una celda de lote

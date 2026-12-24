@@ -51,6 +51,7 @@ import { resolveUiLocale } from "@/lib/accept-language";
 import type { ApiError } from "@/lib/api";
 import { usePermissions } from "@/lib/auth/permissions";
 import { usePlan } from "@/lib/billing/use-plan";
+import { useDeactivatedProducts } from "@/lib/catalog/hooks";
 import { useCatalogFields, useCatalogs } from "@/lib/catalogs/hooks";
 import { fieldErrorsOf } from "@/lib/field-errors";
 import { languageName } from "@/lib/language-name";
@@ -140,6 +141,8 @@ function ProductsContent() {
 
   const [query, setQuery] = useState("");
   const [onlyComposite, setOnlyComposite] = useState(false);
+  // S7.5 — el listado trae solo los activos; los desactivados se ven aquí.
+  const [onlyDeactivated, setOnlyDeactivated] = useState(false);
   const [page, setPage] = useState(1);
   // El producto abierto sale de la URL, no del estado: ver el docblock de
   // `Route`. `creating` sí es estado — un formulario a medio llenar no es un
@@ -164,6 +167,9 @@ function ProductsContent() {
   // El nombre del producto que se acaba de borrar desde su ficha: al volver
   // a la lista, el éxito tiene que VERSE (Carlos, 2026-09-12).
   const [deleted, setDeleted] = useState<string | null>(null);
+  // Desactivar o reactivar saca el renglón de la lista que se está viendo: sin
+  // decir a dónde se fue, parecería que se borró.
+  const [statusNotice, setStatusNotice] = useState<string | null>(null);
   const [importing, setImporting] = useState(false);
 
   const listParams = {
@@ -172,14 +178,22 @@ function ProductsContent() {
     page,
     pageSize: PAGE_SIZE,
   };
-  // Las dos consultas existen siempre (un hook no vive detrás de un `if`) y
-  // solo una está encendida: la de siempre, o la del modelo elegido.
-  const allProducts = useProducts(listParams, { enabled: modelFilter === undefined });
+  // Las tres consultas existen siempre (un hook no vive detrás de un `if`) y
+  // solo una está encendida: la de siempre, la del modelo elegido o la de los
+  // desactivados (que también se filtra por modelo).
+  const allProducts = useProducts(listParams, {
+    enabled: !onlyDeactivated && modelFilter === undefined,
+  });
   const modelProducts = useModelProducts(
     { ...listParams, modelId: modelFilter ?? "" },
-    { enabled: modelFilter !== undefined },
+    { enabled: !onlyDeactivated && modelFilter !== undefined },
   );
-  const { data, isPending } = modelFilter === undefined ? allProducts : modelProducts;
+  const deactivatedProducts = useDeactivatedProducts(
+    { ...listParams, ...(modelFilter !== undefined && { modelId: modelFilter }) },
+    { enabled: onlyDeactivated },
+  );
+  const activeProducts = modelFilter === undefined ? allProducts : modelProducts;
+  const { data, isPending } = onlyDeactivated ? deactivatedProducts : activeProducts;
 
   const totalPages = Math.max(1, Math.ceil((data?.total ?? 0) / PAGE_SIZE));
 
@@ -271,6 +285,18 @@ function ProductsContent() {
           />
           <Label htmlFor="only-composite">{t("products.onlyComposite")}</Label>
         </div>
+        <div className="flex h-9 items-center gap-2">
+          <Checkbox
+            id="only-deactivated"
+            checked={onlyDeactivated}
+            onCheckedChange={(checked) => {
+              setOnlyDeactivated(checked === true);
+              setStatusNotice(null);
+              setPage(1);
+            }}
+          />
+          <Label htmlFor="only-deactivated">{t("products.onlyDeactivated")}</Label>
+        </div>
         {variantsOn && (
           <ProductModelFilter
             value={modelFilter ?? null}
@@ -297,13 +323,16 @@ function ProductsContent() {
           {t("products.removeDialog.done", { name: deleted })}
         </SuccessNotice>
       )}
+      {statusNotice !== null && (
+        <SuccessNotice testId="product-status-changed">{statusNotice}</SuccessNotice>
+      )}
 
       {isPending ? (
         // SKU, nombre, [modelo], precio, [armables] y acciones: las mismas de la tabla.
         <TableSkeleton columns={4 + (variantsOn ? 1 : 0) + (onlyComposite ? 1 : 0)} />
       ) : (data?.items ?? []).length === 0 ? (
         <p className="text-sm text-muted-foreground" data-testid="products-empty">
-          {t("products.empty")}
+          {t(onlyDeactivated ? "products.emptyDeactivated" : "products.empty")}
         </p>
       ) : (
         <>
@@ -371,9 +400,25 @@ function ProductsContent() {
                         disabled={toggleActive.isPending}
                         onClick={() => {
                           setErrorAcción(null);
+                          setStatusNotice(null);
                           toggleActive.mutate(
                             { id: product.id, input: { isActive: !product.isActive } },
                             {
+                              onSuccess: () => {
+                                setStatusNotice(
+                                  t(
+                                    product.isActive
+                                      ? "products.deactivatedNotice"
+                                      : "products.reactivatedNotice",
+                                    { name: product.name },
+                                  ),
+                                );
+                                // Era el único de la última página: la que
+                                // sigue en su lugar es la anterior.
+                                if (data?.items.length === 1) {
+                                  setPage((current) => Math.max(1, current - 1));
+                                }
+                              },
                               onError: (apiError) => {
                                 // El mensaje dice CUÁNTOS almacenes; el detalle
                                 // dice cuáles y con cuánto, que es lo que el

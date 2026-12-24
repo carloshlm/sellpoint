@@ -7,7 +7,9 @@ import {
   FileSpreadsheet,
   Package,
   PackageSearch,
+  PackageX,
   Percent,
+  Scale,
   ScrollText,
   Timer,
   TrendingDown,
@@ -97,6 +99,8 @@ const SECCIONES: readonly SeccionDeReportes[] = [
     tarjetas: [
       { key: "topProfit", icon: Coins, to: "/reports/top-profit", permiso: "reports:read" },
       { key: "belowCost", icon: TrendingDown, to: "/reports/below-cost", permiso: "reports:read" },
+      // S6: lo de HOY; los dos de arriba leen lo ya vendido.
+      { key: "margins", icon: Scale, to: "/reports/margins", permiso: "reports:read" },
     ],
   },
   {
@@ -112,6 +116,13 @@ const SECCIONES: readonly SeccionDeReportes[] = [
     key: "inventory",
     tarjetas: [
       { key: "stock", icon: Package, to: "/reports/stock", permiso: "reports:read" },
+      // S7: qué resurtir y qué retirar del catálogo.
+      {
+        key: "outOfStock",
+        icon: PackageX,
+        to: "/reports/out-of-stock",
+        permiso: "reports:read",
+      },
       // El kardex necesita un producto ELEGIDO, así que la tarjeta lleva al
       // catálogo: desde ahí se abre la ficha y su pestaña de Kardex, donde
       // está el botón de exportar (F5-KDX-02). Una pantalla nueva acá pediría

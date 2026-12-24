@@ -38,6 +38,7 @@ de una sección, esa sección no aparece.
 |---|---|
 | **Mayor utilidad** | Abre los productos y servicios que más te dejan. |
 | **Vendidos bajo su costo** | Abre lo que vendiste por menos de lo que te costó. |
+| **Costo contra precio** | Abre qué margen te deja cada producto con su precio y su costo de hoy, y con cuáles pierdes. |
 
 ### Caja e impuestos
 
@@ -51,6 +52,7 @@ de una sección, esa sección no aparece.
 | Tarjeta | Qué hace |
 |---|---|
 | **Stock por sucursal** | Abre el reporte de existencias, con sus costos, su precio y su valor a precio de venta. |
+| **Agotados** | Abre los productos sin existencias y cuándo se vendieron por última vez, para resurtirlos o desactivarlos. |
 | **Kardex** | Te lleva a **Productos**: abre un producto y su pestaña de kardex, que tiene su propio botón de Excel (capítulo 22). Desde Pro. |
 | **Vencimientos** | Te lleva a **Próximos a vencer** (capítulo 26). En Plus. |
 | **En tránsito** | Te lleva a **Traspasos** (capítulo 24). Desde Pro. |
@@ -59,7 +61,7 @@ de una sección, esa sección no aparece.
 
 | Tarjeta | Qué hace |
 |---|---|
-| **Catálogo** | Baja en ese momento un Excel con todos tus productos y sus campos propios. |
+| **Catálogo** | Baja en ese momento un Excel con tus productos activos y sus campos propios. |
 | **Usuarios** | Baja un Excel con quién tiene acceso, con qué rol y a qué sucursales. |
 | **Sucursales** | Baja un Excel con tus sucursales y cuántos productos guarda cada una. |
 
@@ -237,6 +239,56 @@ costo no se puede saber si se vendieron por debajo de él.** Un artículo sin
 costo no sale aquí aunque lo hayas vendido muy barato; para que salga, captura
 su costo.
 
+## Costo contra precio
+
+![El reporte de costo contra precio](screen:reports-margins)
+
+Los dos reportes anteriores hablan de lo que ya vendiste. Este habla de **hoy**:
+con el precio y el costo que tienen ahora tus productos, cuánto te deja vender
+cada uno. Úsalo cuando cambies precios o cuando tu proveedor te suba el costo,
+para corregir antes de vender perdiendo.
+
+Hay un renglón por cada presentación que vendes: si un producto se vende por
+pieza y por caja, tiene dos. Los montos son de **una** de ellas, una pieza o una
+caja:
+
+- **Costo** y **Precio sin impuesto**: los dos van sin impuestos, para que la
+  resta sea justa aunque tus precios ya los incluyan.
+- **Utilidad**: el precio sin impuesto menos el costo. Si pierdes, sale en rojo.
+- **Margen**: qué parte del precio sin impuesto te queda.
+- **Estado**: el resultado en una o dos palabras.
+
+| Estado | Qué significa |
+|---|---|
+| **Pierdes** | El precio es menor que el costo. |
+| **Sin ganancia** | El precio y el costo son iguales. |
+| **Margen bajo** | Te queda algo, pero menos de 10%. |
+| **Bien** | Te queda 10% o más. |
+| **Sin costo** | Falta su costo: no se puede saber cuánto te deja. |
+| **Sin precio** | Falta su precio, así que todavía no se puede vender. |
+
+El costo es el mismo que se guarda en cada venta: el de la ficha del producto o,
+si la ficha no lo tiene, el promedio de lo que has pagado en tus compras. Por
+eso, lo que aquí dice **Pierdes** es lo que, al venderlo, saldría en **Vendidos
+bajo su costo**. Un producto compuesto usa el costo de su propia ficha, no la
+suma de sus componentes. Lo que falta se marca con «—», nunca con un cero.
+
+El reporte abre con el margen más bajo arriba. Presiona **Margen**, **Utilidad**
+o **Producto** en el encabezado de la tabla para ordenar por esa columna, y otra
+vez para invertir el orden. Lo que no tiene margen queda siempre al final.
+
+Para quedarte con una parte, usa los filtros: **Buscar producto** (por nombre o
+código interno), **Estado** y **Margen menor que (%)**. Por ejemplo, con 15
+verás lo que te deja menos de 15%. Este reporte no tiene **Sucursal** ni fechas:
+el precio y el costo son los mismos en todo el negocio.
+
+Arriba de la tabla está el resumen de todo lo filtrado: en cuántos renglones
+**Pierdes**, cuántos están **Sin costo** y el **Margen promedio**, que es el que
+tendrías si vendieras una de cada una.
+
+Presiona el nombre de un producto para abrir su pestaña **Presentaciones**
+(capítulo 16) y corregir ahí su precio o su costo.
+
 ## Cierres de turno
 
 ![El reporte de cierres de turno](screen:reports-shifts)
@@ -331,7 +383,8 @@ Tres casillas cambian el reporte:
   nada en tus sucursales: la suma está en cero. Es la misma regla de
   **Agotados** en el panel. Un producto que nunca ha tenido existencias en tus
   sucursales no tiene renglón en este reporte, así que el panel lo cuenta pero
-  aquí no aparece.
+  aquí no aparece. Para verlos todos, tengan mínimo o no, abre el reporte
+  **Agotados**, que está más abajo en este capítulo.
 - **Detalle por lote y ubicación** separa cada producto por lote, caducidad y
   ubicación. Lo que un producto con lote tiene sin lote en una sucursal sale en
   su propio renglón, con **Sin lote** en la columna del lote y la caducidad
@@ -339,6 +392,46 @@ Tres casillas cambian el reporte:
 
 Si a un producto le falta un costo o el precio, esa celda queda vacía en lugar
 de contar como cero. Sin precio tampoco hay valor.
+
+Los productos desactivados no salen en este reporte, salvo que su mercancía haya
+vuelto: si cancelas la venta de uno, sale otra vez con la etiqueta
+**Desactivado**, para que no la pierdas de vista.
+
+## Agotados
+
+![El reporte de agotados](screen:reports-out-of-stock)
+
+Los productos activos que no tienen existencias, tengan mínimo o no, y también
+los que nunca has surtido. Sirve para dos cosas: ver qué te falta comprar y
+retirar de tu catálogo lo que ya no vendes. Un producto compuesto no sale,
+porque se arma al venderlo y no tiene existencias propias.
+
+Cada renglón trae lo que necesitas para decidir:
+
+- **Última venta**: el día en que se vendió por última vez, o **Nunca**.
+- **Vendido en 30 días**: cuánto salió en los últimos 30 días. Cuenta también lo
+  que se vendió dentro de un producto compuesto; una venta cancelada no cuenta.
+- **Mínimo**: el stock mínimo de su ficha, o «—» si no tiene.
+
+Con **Buscar producto** encuentras uno por su nombre o su código interno. Con
+**Sucursal** ves lo que falta en una sola: ahí puede salir un producto que sí
+tiene existencias en otra.
+
+### Desactivar lo que ya no vendes
+
+1. Marca la casilla de cada producto. La casilla del encabezado marca toda la
+   página.
+2. Presiona **Desactivar**, que dice cuántos elegiste.
+3. Lee el aviso, con los nombres, y presiona **Desactivar** para confirmar.
+
+Los productos desactivados dejan de salir aquí, en el inventario, en la caja y
+en tu catálogo; sus ventas y movimientos se conservan. Si te equivocas,
+reactívalos desde **Productos** con **Solo desactivados** (capítulo 16).
+
+Un producto solo se desactiva si tiene existencias en cero en **todas** las
+sucursales. Si alguno tiene mercancía en otra, o quedó en negativo, los demás sí
+se desactivan y un aviso te dice cuál faltó y en qué sucursal. Las casillas y el
+botón los ve quien tiene el permiso **Editar productos**.
 
 ## Bajar a Excel
 

@@ -172,6 +172,21 @@ export const INSIGHTS: Screen[] = [
     target: (page) => [page.getByTestId("below-cost-report")],
   },
   {
+    id: "reports-margins",
+    chapter: REPORTS,
+    as: "owner",
+    path: "/reports/margins",
+    // S6: la frase del costo, los filtros, el resumen y los primeros renglones,
+    // que son los de menor margen.
+    prepare: async (page) => {
+      await page.getByTestId("margins-report-summary").waitFor();
+    },
+    target: (page) => [
+      page.getByTestId("margins-report").locator("h1"),
+      page.getByRole("row").nth(6),
+    ],
+  },
+  {
     id: "reports-shifts",
     chapter: REPORTS,
     as: "owner",
@@ -197,5 +212,20 @@ export const INSIGHTS: Screen[] = [
     as: "owner",
     path: "/reports/taxes",
     target: (page) => [page.getByTestId("tax-report")],
+  },
+  {
+    id: "reports-out-of-stock",
+    chapter: REPORTS,
+    as: "owner",
+    path: "/reports/out-of-stock",
+    // S7: con toda la página marcada, el botón dice cuántos se desactivan.
+    // Marcar no guarda nada.
+    prepare: async (page) => {
+      await page.getByRole("checkbox", { name: "Seleccionar toda la página" }).click();
+    },
+    target: (page) => [
+      page.getByTestId("out-of-stock-report").locator("h1"),
+      page.getByTestId("out-of-stock-report").getByRole("table"),
+    ],
   },
 ];

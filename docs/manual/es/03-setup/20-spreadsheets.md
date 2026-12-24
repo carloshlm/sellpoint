@@ -44,6 +44,10 @@ es el **Código interno**):
 - Un código **repetido dentro del mismo archivo** es un error: dos renglones no
   pueden describir el mismo registro.
 
+En productos, la plantilla trae solo los activos. Si subes un renglón con el
+código de un producto desactivado, se actualizan sus datos y sigue desactivado;
+para volver a venderlo, reactívalo (capítulo 16).
+
 En proveedores el código puede ir vacío: el renglón da de alta uno nuevo con el
 siguiente PROV-… .
 
@@ -136,5 +140,5 @@ te pide esperar unos segundos y volver a intentarlo.
 ## Exportar
 
 La plantilla de cada pantalla ya es una copia de lo que tienes. Además, en
-**Reportes generales** el reporte **Catálogo** descarga todos tus productos con
+**Reportes generales** el reporte **Catálogo** descarga tus productos activos con
 sus campos propios (capítulo 31, «Reportes y exportarlos a Excel»).

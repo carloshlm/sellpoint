@@ -10,6 +10,7 @@ import { expectRowActionsColumn } from "@/test/row-actions";
 import { SUBSCRIPTION_PLUS } from "@/test/subscription-fixture";
 import { buildTenantBlock } from "@/test/tenant-fixture";
 import { createI18n } from "../i18n";
+import * as catalogApi from "../lib/catalog/api";
 import * as catalogsApi from "../lib/catalogs/api";
 import * as productsApi from "../lib/products/api";
 import { createQueryClient } from "../lib/query-client";
@@ -37,6 +38,11 @@ vi.mock("../lib/products/api", () => ({
   lookupBarcode: vi.fn(),
   previewBaseUnitCorrection: vi.fn(),
   correctBaseUnit: vi.fn(),
+}));
+
+vi.mock("../lib/catalog/api", () => ({
+  listDeactivatedProducts: vi.fn(),
+  deactivateProducts: vi.fn(),
 }));
 
 vi.mock("../lib/catalogs/api", () => ({
@@ -390,6 +396,107 @@ describe("Desactivar y reactivar un producto", () => {
     );
 
     expect(await screen.findByText("Inactivo")).toBeInTheDocument();
+  });
+
+  /**
+   * S7.5 (Carlos, 2026-12-24): un producto desactivado ya no sale en el
+   * catálogo. Sin un filtro para verlo, desactivar sería perderlo.
+   */
+  describe("el filtro «Solo desactivados»", () => {
+    const DEACTIVATED_PRODUCT = {
+      ...PRODUCT,
+      id: "prod-9",
+      sku: "RET-9",
+      name: "Retirado",
+      price: "5.00",
+      isActive: false,
+    };
+
+    async function openCatalog() {
+      useAuthStore.getState().setAuth("jwt", demoUser(["products:read", "products:manage"]));
+      const router = createRouter({
+        routeTree,
+        history: createMemoryHistory({ initialEntries: ["/catalog/products"] }),
+      });
+      await router.load();
+      render(
+        <I18nextProvider i18n={createI18n()}>
+          <QueryClientProvider client={createQueryClient()}>
+            <RouterProvider router={router} />
+          </QueryClientProvider>
+        </I18nextProvider>,
+      );
+      return userEvent.setup();
+    }
+
+    beforeEach(() => {
+      vi.mocked(catalogApi.listDeactivatedProducts).mockResolvedValue({
+        total: 1,
+        page: 1,
+        pageSize: 20,
+        items: [DEACTIVATED_PRODUCT],
+      });
+    });
+
+    it("apagado no se piden; encendido trae solo los desactivados y conserva la búsqueda", async () => {
+      const user = await openCatalog();
+      await screen.findByTestId(`product-${PRODUCT.sku}`);
+      expect(catalogApi.listDeactivatedProducts).not.toHaveBeenCalled();
+
+      await user.click(screen.getByRole("checkbox", { name: "Solo desactivados" }));
+
+      expect(await screen.findByTestId("product-RET-9")).toBeInTheDocument();
+      expect(screen.queryByTestId(`product-${PRODUCT.sku}`)).not.toBeInTheDocument();
+      await user.type(screen.getByLabelText("Buscar"), "ret");
+      await waitFor(() =>
+        expect(catalogApi.listDeactivatedProducts).toHaveBeenLastCalledWith({
+          query: "ret",
+          page: 1,
+          pageSize: 20,
+        }),
+      );
+    });
+
+    it("desde ahí se reactiva, y la lista dice qué pasó", async () => {
+      mockedProducts.updateProduct.mockResolvedValue({ ...PRODUCT, id: "prod-9" });
+      const user = await openCatalog();
+      await user.click(await screen.findByRole("checkbox", { name: "Solo desactivados" }));
+      await screen.findByTestId("product-RET-9");
+
+      await user.click(screen.getByRole("button", { name: "Reactivar" }));
+
+      await waitFor(() =>
+        expect(mockedProducts.updateProduct).toHaveBeenCalledWith("prod-9", { isActive: true }),
+      );
+      expect(await screen.findByTestId("product-status-changed")).toHaveTextContent(
+        "«Retirado» está activo otra vez.",
+      );
+    });
+
+    it("al desactivar uno, dice dónde quedó: ya no sale en la lista", async () => {
+      mockedProducts.updateProduct.mockResolvedValue({ ...PRODUCT, isActive: false });
+      const user = await openCatalog();
+      await screen.findByTestId(`product-${PRODUCT.sku}`);
+
+      await user.click(screen.getByRole("button", { name: "Desactivar" }));
+
+      expect(await screen.findByTestId("product-status-changed")).toHaveTextContent(
+        `«${PRODUCT.name}» se desactivó. Para verlo o reactivarlo, marca «Solo desactivados».`,
+      );
+    });
+
+    it("sin ninguno desactivado lo dice, en vez de «todavía no registraste productos»", async () => {
+      vi.mocked(catalogApi.listDeactivatedProducts).mockResolvedValue({
+        total: 0,
+        page: 1,
+        pageSize: 20,
+        items: [],
+      });
+      const user = await openCatalog();
+      await user.click(await screen.findByRole("checkbox", { name: "Solo desactivados" }));
+
+      expect(await screen.findByText("No hay productos desactivados.")).toBeInTheDocument();
+    });
   });
 });
 

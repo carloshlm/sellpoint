@@ -24,11 +24,16 @@ import { RequiresFeature } from "../billing/decorators/requires-feature.decorato
 import { BarcodeCatalogService } from "./barcode-catalog.service";
 import { BaseUnitCorrectionService } from "./base-unit-correction.service";
 import { CompositionService } from "./composition.service";
+import { DeactivateProductsService } from "./deactivate-products.service";
 import { type BarcodeLookupQuery, barcodeLookupQuerySchema } from "./dto/barcode-lookup.dto";
 import {
   type BaseUnitCorrectionDto,
   baseUnitCorrectionSchema,
 } from "./dto/base-unit-correction.dto";
+import {
+  type DeactivateProductsDto,
+  deactivateProductsSchema,
+} from "./dto/deactivate-products.dto";
 import { type ImportProductsDto, importProductsSchema } from "./dto/import-products.dto";
 import { type QuickAddDto, quickAddSchema } from "./dto/quick-add.dto";
 import {
@@ -74,6 +79,7 @@ export class ProductsController {
     private readonly barcodeCatalogService: BarcodeCatalogService,
     private readonly quickAddService: QuickAddService,
     private readonly baseUnitCorrectionService: BaseUnitCorrectionService,
+    private readonly deactivateProductsService: DeactivateProductsService,
   ) {}
 
   /**
@@ -212,6 +218,28 @@ export class ProductsController {
     @Req() request: Request,
   ) {
     return this.productsService.create(user, dto, metaFrom(request));
+  }
+
+  /**
+   * S7.3. `POST /products/deactivate` — varios productos fuera del catálogo de
+   * una vez, desde «Agotados». El mismo permiso y la misma regla que
+   * desactivar uno; responde 200 aunque alguno no se pueda, diciendo cuál.
+   */
+  @Post("deactivate")
+  @HttpCode(200)
+  @RequirePermissions("products:manage")
+  deactivate(
+    @Body(new ZodValidationPipe(deactivateProductsSchema, "products.invalid_body"))
+    dto: DeactivateProductsDto,
+    @CurrentUser() user: AuthUser,
+    @Req() request: Request,
+  ) {
+    return this.deactivateProductsService.run(
+      user,
+      dto.ids,
+      metaFrom(request),
+      getLocale(request as Request & RequestWithLocale),
+    );
   }
 
   @Patch(":id")

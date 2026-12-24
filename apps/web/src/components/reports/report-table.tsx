@@ -36,6 +36,11 @@ type Fila = Record<string, unknown>;
 export interface ReportColumn {
   key: string;
   header: string;
+  /**
+   * Lo que se pinta en el encabezado en lugar del texto: la casilla de
+   * «Seleccionar toda la página». El texto sigue siendo el nombre de la columna.
+   */
+  headerContent?: ReactNode;
   /** Solo algunas: ordenar por una columna que el API no sabe ordenar mentiría. */
   sortable?: boolean;
   /** Los números se leen mejor a la derecha y con cifras de ancho fijo. */
@@ -181,7 +186,7 @@ export function ReportTable({
                             )}
                           </button>
                         ) : (
-                          (header.column.columnDef.header as string)
+                          (columna?.headerContent ?? (header.column.columnDef.header as string))
                         )}
                       </th>
                     );

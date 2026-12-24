@@ -76,33 +76,48 @@ export class WeightedCostService {
       return new Map();
     }
 
-    // La suma la hace Postgres en `numeric`: acumular en JavaScript traería
-    // el error de coma flotante justo al número que después se multiplica por
-    // el stock entero para valorizar el inventario.
-    //
-    // `COALESCE(factor, 1)`: el LEFT JOIN no encuentra presentación cuando el
-    // movimiento se capturó en la unidad base, y ahí el costo ya está en base.
+    const averages = purchaseAveragesSql(tenantId, Prisma.sql`= ANY(${[...productIds]}::uuid[])`);
     const filas = await this.prisma.withTenantContext(
       tenantId,
       (tx) =>
         tx.$queryRaw<{ product_id: string; average: string }[]>`
+        SELECT c.product_id, c.average::text AS average FROM (${averages}) c`,
+    );
+
+    return new Map(filas.map((fila) => [fila.product_id, new Prisma.Decimal(fila.average)]));
+  }
+}
+
+/**
+ * La consulta del promedio, como un pedazo de SQL: `product_id` y `average` (por
+ * unidad base). La usa el servicio de arriba y, dentro de su propia consulta,
+ * «Costo contra precio», que tiene que ORDENAR por un margen calculado con este
+ * costo: traerlo aparte obligaría a ordenar el catálogo entero en JavaScript.
+ *
+ * `products` es la condición sobre `m.product_id`: `= ANY(…)` o `IN (SELECT …)`.
+ *
+ * La suma la hace Postgres en `numeric`: acumular en JavaScript traería el
+ * error de coma flotante justo al número que después se multiplica por el stock
+ * entero para valorizar el inventario.
+ *
+ * `COALESCE(factor, 1)`: el LEFT JOIN no encuentra presentación cuando el
+ * movimiento se capturó en la unidad base, y ahí el costo ya está en base.
+ */
+export function purchaseAveragesSql(tenantId: string, products: Prisma.Sql): Prisma.Sql {
+  return Prisma.sql`
         SELECT m.product_id,
-               (SUM(m.quantity * (m.unit_cost / COALESCE(p.factor, 1)))
-                  / SUM(m.quantity))::text AS average
+               SUM(m.quantity * (m.unit_cost / COALESCE(p.factor, 1)))
+                 / SUM(m.quantity) AS average
           FROM stock_movements m
           LEFT JOIN product_presentations p ON p.id = m.presentation_id
          WHERE m.tenant_id = ${tenantId}::uuid
-           AND m.product_id = ANY(${[...productIds]}::uuid[])
-           -- Sin filtro de direction A PROPÓSITO: ver la nota del docblock.
+           AND m.product_id ${products}
+           -- Sin filtro de direction A PROPÓSITO: ver el docblock del servicio.
            AND m.reason_code = 'invoice'
            AND m.unit_cost IS NOT NULL
            -- Una compra de cantidad cero no aporta peso y volvería indefinida
            -- la división. No debería existir, pero el promedio no es el lugar
            -- para descubrirlo.
            AND m.quantity > 0
-         GROUP BY m.product_id`,
-    );
-
-    return new Map(filas.map((fila) => [fila.product_id, new Prisma.Decimal(fila.average)]));
-  }
+         GROUP BY m.product_id`;
 }

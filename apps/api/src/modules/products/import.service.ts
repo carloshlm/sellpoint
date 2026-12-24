@@ -300,8 +300,10 @@ export class ImportService {
   }
 
   /**
-   * El catálogo COMPLETO como filas, con sus campos dinámicos resueltos a
-   * códigos legibles.
+   * El catálogo como filas, con sus campos dinámicos resueltos a códigos
+   * legibles. Solo los productos ACTIVOS: uno desactivado ya no sale en el
+   * catálogo (S7.4), y estos archivos son el catálogo. Un archivo de antes que
+   * lo nombre se importa como siempre: `run` lo encuentra por su código.
    *
    * Lo comparten la plantilla de importación (F2) y el reporte de catálogo
    * (F5-CAT-03) para que las columnas no puedan divergir: si fueran dos
@@ -331,6 +333,7 @@ export class ImportService {
 
     const products = await this.prisma.withTenantContext(user.tenantId, (tx) =>
       tx.product.findMany({
+        where: { isActive: true },
         orderBy: { sku: "asc" },
         include: {
           presentations: {

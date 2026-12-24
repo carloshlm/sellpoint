@@ -25,7 +25,7 @@
     },
     "products": {
       "title": "Catalog",
-      "detail": "Every product with its custom fields."
+      "detail": "Every active product with its custom fields."
     },
     "users": {
       "title": "Users",
@@ -84,6 +84,14 @@
     "belowCost": {
       "title": "Sold below cost",
       "detail": "What you sold for less than it cost you, and how much you lost."
+    },
+    "margins": {
+      "title": "Cost vs. price",
+      "detail": "The margin each product leaves you at today's price and cost, and which ones lose money."
+    },
+    "outOfStock": {
+      "title": "Out of stock",
+      "detail": "Products with no stock and when they last sold, so you can restock or deactivate them."
     }
   },
   "sales": {
@@ -149,6 +157,7 @@
     "byLot": "Detail by lot and location",
     "catalogCost": "Catalog cost",
     "catalogPrice": "Price",
+    "deactivated": "Deactivated",
     "expiresAt": "Expires",
     "location": "Location",
     "lot": "Lot",
@@ -238,5 +247,54 @@
   "nav": {
     "group": "Reports",
     "general": "General reports"
+  },
+  "margins": {
+    "notice": "Compares today's price and cost, before tax, for one unit or one pack. The cost is the one every sale records: the product's own cost or, if it has none, the average of your purchases.",
+    "product": "Product",
+    "presentation": "Presentation",
+    "cost": "Cost",
+    "price": "Price before tax",
+    "profit": "Profit",
+    "margin": "Margin",
+    "status": "Status",
+    "search": "Search products",
+    "searchPlaceholder": "Name or internal code",
+    "maxMargin": "Margin below (%)",
+    "allStatuses": "All",
+    "lowMarginOption": "Low margin (under {{percent}}%)",
+    "statuses": {
+      "loss": "Losing money",
+      "break-even": "No profit",
+      "low": "Low margin",
+      "healthy": "Good",
+      "no-cost": "No cost",
+      "no-price": "No price"
+    },
+    "summaryLabel": "Summary of the filtered results",
+    "averageMargin": "Average margin",
+    "averageMarginHint": "As if you sold one of each."
+  },
+  "outOfStock": {
+    "notice": "Active products with no stock, whether or not they have a minimum. Restock the ones you still sell and deactivate the rest: they stop showing up here, in inventory, and in the catalog.",
+    "product": "Product",
+    "lastSale": "Last sale",
+    "neverSold": "Never",
+    "sold": "Sold in 30 days",
+    "min": "Minimum",
+    "search": "Search products",
+    "searchPlaceholder": "Name or internal code",
+    "warehouse": "Store",
+    "empty": "Nothing is out of stock.",
+    "selectAll": "Select the whole page",
+    "selectOne": "Select {{name}}",
+    "deactivateCount": "Deactivate ({{count}})",
+    "deactivateCount_one": "Deactivate ({{count}})",
+    "confirmTitle": "Deactivate products",
+    "confirmBody": "You are about to deactivate {{count}} products: {{names}}. They will no longer show up in the catalog, the register, purchases, or inventory. Their sales and movements are kept, and you can reactivate them from the catalog.",
+    "confirmBody_one": "You are about to deactivate \"{{names}}\". It will no longer show up in the catalog, the register, purchases, or inventory. Its sales and movements are kept, and you can reactivate it from the catalog.",
+    "done": "{{count}} products were deactivated.",
+    "done_one": "{{count}} product was deactivated.",
+    "rejected": "{{count}} products are still active because they could not be deactivated:",
+    "rejected_one": "{{count}} product is still active because it could not be deactivated:"
   }
 }

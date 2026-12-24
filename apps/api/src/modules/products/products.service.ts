@@ -93,6 +93,8 @@ export class ProductsService {
    * `?modelId=` deja solo las de ese modelo. No pide el módulo `variants`:
    * apagarlo no borra nada y las variantes se siguen listando como
    * productos (invariante 4); el web esconde la columna y el filtro.
+   *
+   * S7.4: solo los activos, salvo que `?status=` pida los desactivados o todos.
    */
   async list(
     user: AuthUser,
@@ -103,6 +105,7 @@ export class ProductsService {
       const needle = query.query?.trim();
 
       const where: Prisma.ProductWhereInput = {
+        ...(query.status === "all" ? {} : { isActive: query.status === "active" }),
         ...(query.composite !== undefined ? { isComposite: query.composite === "true" } : {}),
         ...(query.modelId !== undefined ? { modelId: query.modelId } : {}),
         ...(needle
@@ -501,14 +504,25 @@ export class ProductsService {
         });
       }
 
+      // Desactivar o reactivar tiene que poder leerse en la bitácora: sin esto,
+      // era igual que corregir un precio.
+      const statusChanged = product.isActive !== current.isActive;
       await this.auditService.record(tx, {
         tenantId: user.tenantId,
         userId: user.userId,
         action: "products.update",
         resourceType: "product",
         resourceId: id,
-        before: { sku: current.sku, name: current.name },
-        after: { sku: product.sku, name: product.name },
+        before: {
+          sku: current.sku,
+          name: current.name,
+          ...(statusChanged && { isActive: current.isActive }),
+        },
+        after: {
+          sku: product.sku,
+          name: product.name,
+          ...(statusChanged && { isActive: product.isActive }),
+        },
         ip: meta.ip,
         userAgent: meta.userAgent,
       });
