@@ -1,0 +1,25 @@
+{
+  "title": "Consulta de precios",
+  "open": "Consultar precios",
+  "back": "Volver a la caja",
+  "status": {
+    "offline": "Sin conexión · precios del {{date}} · no se puede cobrar",
+    "online": "Precios del {{date}}",
+    "old": "Tienen más de un día y pueden haber cambiado.",
+    "expired": "Tienen más de una semana: conéctate a internet para volver a verlos."
+  },
+  "taxIncluded": "Los precios ya incluyen impuestos.",
+  "search": "Buscar producto",
+  "searchPlaceholder": "Escanea o escribe el nombre, el SKU o el código de barras",
+  "searchPlaceholderShort": "Nombre, SKU o código",
+  "saved": "{{count}} productos guardados en este equipo.",
+  "saved_one": "{{count}} producto guardado en este equipo.",
+  "noResults": "Ningún producto guardado coincide con «{{query}}».",
+  "more": "Se muestran {{shown}} de {{total}}. Escribe más para encontrarlo.",
+  "location": "Ubicación: {{location}}",
+  "noPrice": "Sin precio",
+  "empty": {
+    "title": "Este equipo todavía no tiene precios guardados",
+    "body": "Se guardan solos cuando alguien que vende en caja entra con internet."
+  }
+}

@@ -1,0 +1,25 @@
+{
+  "title": "Price check",
+  "open": "Check prices",
+  "back": "Back to the register",
+  "status": {
+    "offline": "Offline · prices as of {{date}} · you can't charge",
+    "online": "Prices as of {{date}}",
+    "old": "They are more than a day old and may have changed.",
+    "expired": "They are more than a week old: connect to the internet to see them again."
+  },
+  "taxIncluded": "Prices already include taxes.",
+  "search": "Search product",
+  "searchPlaceholder": "Scan or type the name, SKU, or barcode",
+  "searchPlaceholderShort": "Name, SKU, or barcode",
+  "saved": "{{count}} products saved on this device.",
+  "saved_one": "{{count}} product saved on this device.",
+  "noResults": "No saved product matches “{{query}}”.",
+  "more": "Showing {{shown}} of {{total}}. Type more to find it.",
+  "location": "Location: {{location}}",
+  "noPrice": "No price",
+  "empty": {
+    "title": "This device has no saved prices yet",
+    "body": "They are saved automatically when someone who sells at the register signs in online."
+  }
+}

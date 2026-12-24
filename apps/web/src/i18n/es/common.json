@@ -96,7 +96,7 @@
       "suppliers": "Proveedores"
     },
     "navLabel": "Navegación principal",
-    "offline": "Sin conexión. Puedes consultar lo que ya cargaste, pero no cobrar ni cotizar hasta que vuelva la red.",
+    "offline": "Sin conexión. No puedes cobrar ni cotizar hasta que vuelva la red.",
     "sidebarClose": "Cerrar el menú",
     "sidebarToggle": "Abrir o cerrar el menú",
     "userMenu": {
@@ -280,7 +280,7 @@
   "session": {
     "loading": "Cargando tu sesión…",
     "unavailableTitle": "No pudimos confirmar tu sesión",
-    "unavailableBody": "Tu sesión sigue abierta: solo no pudimos confirmarla ahora mismo. Suele pasar al recargar muchas veces seguidas. Espera unos segundos y reintenta.",
+    "unavailableBody": "Tu sesión sigue abierta: solo no pudimos confirmarla ahora mismo. Puede ser tu conexión a internet, o que recargaste muchas veces seguidas. Espera unos segundos y reintenta.",
     "retry": "Reintentar"
   },
   "table": {

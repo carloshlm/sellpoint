@@ -3,6 +3,7 @@ import {
   Body,
   Controller,
   Get,
+  Header,
   Headers,
   HttpCode,
   Param,
@@ -12,6 +13,7 @@ import {
   Res,
 } from "@nestjs/common";
 import { ApiTags } from "@nestjs/swagger";
+import type { PriceSnapshotResponse } from "@sellpoint/shared";
 import type { Request, Response } from "express";
 import { I18nService } from "nestjs-i18n";
 import { UuidParam } from "../../common/http/uuid-param.decorator";
@@ -62,6 +64,7 @@ import {
   type OpenSessionDto,
   openSessionSchema,
 } from "./dto/open-session.dto";
+import { type PriceSnapshotQuery, priceSnapshotQuerySchema } from "./dto/price-snapshot.dto";
 import {
   type CancelQuoteDto,
   type CreateQuoteDto,
@@ -71,6 +74,7 @@ import {
   listQuotesQuerySchema,
 } from "./dto/quote.dto";
 import { LookupService } from "./lookup.service";
+import { PriceSnapshotService } from "./price-snapshot.service";
 import { QuotesService } from "./quotes.service";
 import { SalesService } from "./sales.service";
 import type { TicketWidth } from "./ticket.renderer";
@@ -101,6 +105,7 @@ export class PosController {
     private readonly warehouses: WarehousesService,
     private readonly shiftPdf: ShiftPdfService,
     private readonly cashMovements: CashMovementsService,
+    private readonly priceSnapshots: PriceSnapshotService,
   ) {}
 
   /**
@@ -275,6 +280,25 @@ export class PosController {
     query: LookupQuery,
   ) {
     return this.lookup.searchForPos(user, scope, query);
+  }
+
+  /**
+   * F10-OFFLINE-01 — la copia del catálogo que el equipo guarda para consultar
+   * precios y ubicación sin conexión. Mismo permiso que el buscador de la caja
+   * y en todos los planes (Carlos, 2026-12-24).
+   *
+   * `no-store`: el único que la guarda es el web, en un lugar que borra al
+   * cerrar sesión. La caché del navegador no sabe de sesiones.
+   */
+  @Get("price-snapshot")
+  @RequirePermissions("pos:sell")
+  @Header("Cache-Control", "no-store")
+  priceSnapshot(
+    @CurrentUser() user: AuthUser,
+    @Query(new ZodValidationPipe(priceSnapshotQuerySchema, "pos.invalid_query"))
+    query: PriceSnapshotQuery,
+  ): Promise<PriceSnapshotResponse> {
+    return this.priceSnapshots.snapshot(user.tenantId, query.since);
   }
 
   /**

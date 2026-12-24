@@ -1,4 +1,5 @@
 import { useTranslation } from "react-i18next";
+import { PriceCheckLink } from "@/components/offline/price-check-link";
 import { Button } from "@/components/ui/button";
 
 /**
@@ -12,6 +13,9 @@ import { Button } from "@/components/ui/button";
  *
  * Recargar es la acción correcta y la única que hace falta: el bootstrap
  * corre una vez por carga de página, así que un reload reintenta limpio.
+ *
+ * Aquí se llega también al abrir la app sin red (F10-OFFLINE-04), y entonces
+ * reintentar no sirve: lo útil es consultar los precios que guardó el equipo.
  */
 export function SessionUnavailable() {
   const { t } = useTranslation();
@@ -26,9 +30,12 @@ export function SessionUnavailable() {
       <p className="max-w-md text-muted-foreground text-sm">
         {t("common.session.unavailableBody")}
       </p>
-      <Button type="button" onClick={() => window.location.reload()}>
-        {t("common.session.retry")}
-      </Button>
+      <div className="flex flex-wrap justify-center gap-2">
+        <Button type="button" onClick={() => window.location.reload()}>
+          {t("common.session.retry")}
+        </Button>
+        <PriceCheckLink variant="outline" />
+      </div>
     </div>
   );
 }

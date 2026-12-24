@@ -9,6 +9,7 @@ import enDashboard from "./en/dashboard.json";
 import enExpenses from "./en/expenses.json";
 import enInventory from "./en/inventory.json";
 import enMedicalClinic from "./en/medicalClinic.json";
+import enOffline from "./en/offline.json";
 import enOnboarding from "./en/onboarding.json";
 import enPos from "./en/pos.json";
 import enProducts from "./en/products.json";
@@ -29,6 +30,7 @@ import esDashboard from "./es/dashboard.json";
 import esExpenses from "./es/expenses.json";
 import esInventory from "./es/inventory.json";
 import esMedicalClinic from "./es/medicalClinic.json";
+import esOffline from "./es/offline.json";
 import esOnboarding from "./es/onboarding.json";
 import esPos from "./es/pos.json";
 import esProducts from "./es/products.json";
@@ -71,6 +73,7 @@ const resources = {
       auth: esAuth,
       validation: esValidation,
       users: esUsers,
+      offline: esOffline,
       onboarding: esOnboarding,
       catalogs: esCatalogs,
       warehouses: esWarehouses,
@@ -95,6 +98,7 @@ const resources = {
       auth: enAuth,
       validation: enValidation,
       users: enUsers,
+      offline: enOffline,
       onboarding: enOnboarding,
       catalogs: enCatalogs,
       warehouses: enWarehouses,

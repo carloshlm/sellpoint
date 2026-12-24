@@ -3,6 +3,7 @@ import { createRootRoute, Outlet } from "@tanstack/react-router";
 import { SandboxBanner } from "@/components/layout/sandbox-banner";
 import { ViewAsBanner } from "@/components/layout/view-as-banner";
 import { useSessionBootstrap } from "@/lib/auth/session-bootstrap";
+import { usePriceSnapshotSync } from "@/lib/offline/use-price-snapshot-sync";
 
 export const Route = createRootRoute({
   component: RootLayout,
@@ -16,6 +17,7 @@ export const Route = createRootRoute({
  */
 function RootLayout() {
   useSessionBootstrap();
+  usePriceSnapshotSync();
 
   return (
     <>

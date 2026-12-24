@@ -200,6 +200,267 @@ describe("El service worker NO cachea el API (F4-PWA-01)", () => {
 });
 
 /**
+ * F10-OFFLINE-04 (2026-12-24) — abrir la app sin red, en la pantalla que sea.
+ *
+ * Hasta la v4 el worker solo atendía la navegación a «/»: recargar en `/pos`
+ * sin red daba la página de error del navegador. Y el «/» se guardaba una sola
+ * vez, al instalarse, así que tras un despliegue apuntaba a archivos que ya no
+ * existían: pantalla en blanco.
+ *
+ * Aquí el worker corre completo, con una caché en memoria y un servidor de
+ * mentira, y lo que se afirma es qué VE la persona y qué queda guardado.
+ */
+const page = (version: string) => `<!doctype html>
+<html><head>
+<link rel="icon" href="/favicon.svg" />
+<script src="/zod-jitless.js"></script>
+<script type="module" crossorigin src="/assets/index-${version}.js"></script>
+<link rel="stylesheet" crossorigin href="/assets/index-${version}.css">
+</head><body><div id="root"></div></body></html>`;
+
+/** Un despliegue: el HTML, su archivo de entrada y lo que ese archivo importa. */
+const deploy = (version: string): Record<string, string> => ({
+  "/": page(version),
+  "/manifest.webmanifest": "{}",
+  "/favicon-32.png": "icono",
+  "/zod-jitless.js": `zod-${version}`,
+  [`/assets/index-${version}.js`]: `import{a}from"./vendor-${version}.js";import"./side-${version}.js";const p=()=>import("./pos-${version}.js");`,
+  [`/assets/vendor-${version}.js`]: `import{b}from"./deep-${version}.js";export{b as a};`,
+  [`/assets/side-${version}.js`]: "",
+  [`/assets/deep-${version}.js`]: "",
+  [`/assets/pos-${version}.js`]: "",
+  [`/assets/index-${version}.css`]: "",
+});
+
+const TYPES: Record<string, string> = { js: "text/javascript", css: "text/css" };
+
+function runWorker(files: Record<string, string>) {
+  const network = { files, online: true, failing: new Set<string>() };
+  const stores = new Map<string, Map<string, Response>>();
+  const key = (request: string | { url: string }) =>
+    new URL(typeof request === "string" ? request : request.url, BASE).href;
+
+  const fetchFake = (request: string | { url: string }): Promise<Response> => {
+    const { pathname } = new URL(key(request));
+    if (!network.online || network.failing.has(pathname)) {
+      return Promise.reject(new TypeError("Failed to fetch"));
+    }
+    // Como el nginx de la app: un archivo que falta es 404 y una pantalla es el HTML.
+    const isFile = pathname.startsWith("/assets/") || /\.\w+$/.test(pathname);
+    const body = network.files[pathname] ?? (isFile ? undefined : network.files["/"]);
+    if (body === undefined) return Promise.resolve(new Response("404", { status: 404 }));
+    const type = isFile ? (TYPES[pathname.split(".").pop() ?? ""] ?? "text/plain") : "text/html";
+    return Promise.resolve(new Response(body, { headers: { "content-type": type } }));
+  };
+
+  const open = (name: string) => {
+    const store = stores.get(name) ?? new Map<string, Response>();
+    stores.set(name, store);
+    const cache = {
+      match: async (request: string | { url: string }) => store.get(key(request))?.clone(),
+      put: async (request: string | { url: string }, response: Response) => {
+        store.set(key(request), response);
+      },
+      addAll: async (requests: string[]) => {
+        for (const request of requests) {
+          const response = await fetchFake(request);
+          if (!response.ok) throw new TypeError("addAll");
+          store.set(key(request), response);
+        }
+      },
+    };
+    return cache;
+  };
+  const cachesFake = {
+    open: async (name: string) => open(name),
+    match: async (request: string | { url: string }) => {
+      for (const store of stores.values()) {
+        const found = store.get(key(request));
+        if (found !== undefined) return found.clone();
+      }
+      return undefined;
+    },
+    keys: async () => [...stores.keys()],
+    delete: async (name: string) => stores.delete(name),
+  };
+
+  const listeners: Record<string, (event: unknown) => void> = {};
+  new Function("self", "caches", "fetch", "Response", serviceWorker())(
+    {
+      addEventListener: (name: string, fn: (event: unknown) => void) => {
+        listeners[name] = fn;
+      },
+      location: { origin: BASE },
+      skipWaiting: () => Promise.resolve(),
+      clients: { claim: () => Promise.resolve() },
+    },
+    cachesFake,
+    fetchFake,
+    Response,
+  );
+
+  /** Dispara un evento y espera TODO lo que dejó pendiente, también lo de fondo. */
+  async function dispatch(name: string, request?: { url: string; method: string; mode: string }) {
+    const pending: Promise<unknown>[] = [];
+    let answer: Promise<Response> | undefined;
+    listeners[name]?.({
+      request,
+      respondWith: (response: Promise<Response>) => {
+        answer = Promise.resolve(response);
+        pending.push(answer);
+      },
+      waitUntil: (work: Promise<unknown>) => pending.push(work),
+    });
+    for (let i = 0; i < pending.length; i += 1) await pending[i];
+    return answer;
+  }
+
+  return {
+    network,
+    install: () => dispatch("install"),
+    /** `undefined` si el worker no se metió: la petición sigue sola a la red. */
+    visit: (path: string) =>
+      dispatch("fetch", { url: BASE + path, method: "GET", mode: "navigate" }),
+    request: (path: string) => dispatch("fetch", { url: BASE + path, method: "GET", mode: "cors" }),
+    saved: () =>
+      [...stores.values()].flatMap((s) => [...s.keys()].map((url) => new URL(url).pathname)),
+  };
+}
+
+describe("La app abre sin red en cualquier pantalla (F10-OFFLINE-04)", () => {
+  it.each(["/", "/pos", "/price-check", "/pos?folio=COT-1"])(
+    "recargar en %s sin red da la app guardada",
+    async (path) => {
+      const worker = runWorker(deploy("A"));
+      await worker.install();
+      worker.network.online = false;
+
+      const response = await worker.visit(path);
+
+      expect(await response?.text()).toBe(page("A"));
+    },
+  );
+
+  it("con red, la persona ve lo que contesta el servidor y no lo guardado", async () => {
+    const worker = runWorker(deploy("A"));
+    await worker.install();
+    worker.network.files = deploy("B");
+
+    expect(await (await worker.visit("/pos"))?.text()).toBe(page("B"));
+  });
+
+  it("una respuesta de error del servidor no se tapa, ni se guarda", async () => {
+    const worker = runWorker(deploy("A"));
+    await worker.install();
+    // Sin HTML que dar, el servidor de mentira contesta 404 en toda pantalla.
+    worker.network.files = {};
+
+    const response = await worker.visit("/pos");
+    expect(response?.status).toBe(404);
+
+    worker.network.online = false;
+    expect(await (await worker.visit("/pos"))?.text()).toBe(page("A"));
+  });
+
+  it("el API no se atiende nunca, tampoco al abrirlo como página", async () => {
+    const worker = runWorker(deploy("A"));
+    await worker.install();
+    const before = worker.saved();
+
+    for (const path of [
+      "/api",
+      "/api/",
+      "/api/pos/sales/1/ticket",
+      "/api/pos/price-snapshot",
+      "/api/tenant/logo.png",
+    ]) {
+      expect(await worker.visit(path)).toBeUndefined();
+      expect(await worker.request(path)).toBeUndefined();
+    }
+
+    expect(worker.saved()).toEqual(before);
+    expect(worker.saved().filter((path) => path.startsWith("/api"))).toEqual([]);
+  });
+
+  it("al instalarse guarda el HTML con TODO lo que pide para arrancar", async () => {
+    const worker = runWorker(deploy("A"));
+    await worker.install();
+
+    expect(worker.saved().sort()).toEqual(
+      [
+        "/",
+        "/manifest.webmanifest",
+        "/favicon-32.png",
+        "/zod-jitless.js",
+        "/assets/index-A.js",
+        "/assets/index-A.css",
+        // Lo que el de entrada importa, y lo que importa lo importado. Sin uno
+        // solo de estos, la pantalla sale en blanco. `pos-A.js` no: se pide al
+        // entrar a la caja.
+        "/assets/vendor-A.js",
+        "/assets/side-A.js",
+        "/assets/deep-A.js",
+      ].sort(),
+    );
+  });
+
+  it("tras un despliegue, sin red abre la última versión que se abrió con red", async () => {
+    const worker = runWorker(deploy("A"));
+    await worker.install();
+    worker.network.files = deploy("B");
+    // Entró directo a la caja, no a «/»: el HTML es el mismo en toda pantalla.
+    await worker.visit("/pos");
+    worker.network.online = false;
+
+    expect(await (await worker.visit("/"))?.text()).toBe(page("B"));
+    for (const path of ["index-B.js", "index-B.css", "vendor-B.js", "side-B.js", "deep-B.js"]) {
+      expect((await worker.request(`/assets/${path}`))?.status).toBe(200);
+    }
+    // Este no lleva hash: tiene que ser el de la versión nueva.
+    expect(await (await worker.request("/zod-jitless.js"))?.text()).toBe("zod-B");
+  });
+
+  it("si un archivo de la versión nueva no bajó, se queda la anterior completa", async () => {
+    const worker = runWorker(deploy("A"));
+    await worker.install();
+    worker.network.files = deploy("B");
+    worker.network.failing.add("/assets/deep-B.js");
+    await worker.visit("/pos");
+    worker.network.online = false;
+
+    expect(await (await worker.visit("/pos"))?.text()).toBe(page("A"));
+    expect(await (await worker.request("/zod-jitless.js"))?.text()).toBe("zod-A");
+    expect((await worker.request("/assets/deep-A.js"))?.status).toBe(200);
+  });
+
+  it("una página que no es la app (un aviso del servidor) no ocupa su lugar", async () => {
+    const worker = runWorker(deploy("A"));
+    await worker.install();
+    worker.network.files = { "/": "<html><body>En mantenimiento</body></html>" };
+    expect(await (await worker.visit("/pos"))?.text()).toContain("mantenimiento");
+    worker.network.online = false;
+
+    expect(await (await worker.visit("/pos"))?.text()).toBe(page("A"));
+  });
+
+  it("el «/» solo se guarda con sus archivos: pedirlo suelto no pasa por el worker", async () => {
+    const worker = runWorker(deploy("A"));
+    await worker.install();
+    expect(await worker.request("/")).toBeUndefined();
+  });
+
+  /**
+   * `autoCodeSplitting` parte cada ruta en su archivo, y el worker solo guarda
+   * lo que ve pasar: una ruta que nadie abrió no existe sin red. La consulta va
+   * en el de entrada, que el worker guarda con el HTML.
+   */
+  it("la consulta de precios no depende de un archivo aparte", () => {
+    const route = readFileSync(join(__dirname, "../../routes/price-check.tsx"), "utf8");
+    expect(route).toMatch(/\bcodeSplitGroupings: \[\]/);
+  });
+});
+
+/**
  * Carlos (2026-09-14): con el service worker controlando la página, Chrome
  * avisaba «A preload for … is not used because it is a cross-world service
  * worker resource mismatch». La precarga y la carga real del mismo chunk se

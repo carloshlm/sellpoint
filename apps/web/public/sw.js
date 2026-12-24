@@ -28,6 +28,12 @@
  * versiones viejas: sin eso, cada despliegue dejaría un caché huérfano
  * ocupando espacio en el dispositivo para siempre.
  *
+ * **v5 (2026-12-24): la app abre sin red en cualquier pantalla
+ * (F10-OFFLINE-04).** La v4 solo atendía la navegación a «/», y ese HTML se
+ * guardaba una vez, al instalarse: tras un despliegue apuntaba a archivos que
+ * ya no estaban y sin red salía una pantalla en blanco. Subir la versión tira
+ * ese HTML viejo.
+ *
  * **v4 (2026-09-18): la marca cambió de color (F11-SITE-BASE-07).** El mismo
  * caso que la v3, y por eso vale repetirlo: `/favicon-32.png` pasó de negro a
  * azul conservando su nombre, así que sin subir la versión los equipos ya
@@ -44,10 +50,102 @@
  * seguirían sirviendo stock viejo aunque el código nuevo ya no cachee nada
  * del API.
  */
-const CACHE = "sellpoint-shell-v4";
+const CACHE = "sellpoint-shell-v5";
 
-/** El cascarón mínimo: sin esto la app no arranca. */
-const SHELL = ["/", "/manifest.webmanifest", "/favicon-32.png"];
+/**
+ * Lo que acompaña a la app y no cambia con cada versión. El «/» no está aquí a
+ * propósito: se guarda junto con sus archivos (`saveShell`) o no se guarda.
+ */
+const SHELL = ["/manifest.webmanifest", "/favicon-32.png"];
+
+/** La lista BLANCA de lo que se guarda. Ver el manejador de `fetch`. */
+function isShellFile(pathname) {
+  return (
+    // Los assets de Vite llevan hash: su URL cambia cuando cambia el
+    // contenido, así que cachearlos no puede servir código viejo.
+    pathname.startsWith("/assets/") ||
+    SHELL.includes(pathname) ||
+    /\.(?:css|js|woff2?|ttf|svg|png|ico|webmanifest)$/.test(pathname)
+  );
+}
+
+/** Los programas y estilos que un documento pide para arrancar. */
+function documentFiles(html) {
+  const tags = html.match(/<script\b[^>]*>|<link\b[^>]*rel="stylesheet"[^>]*>/g) ?? [];
+  return tags
+    .map((tag) => /\b(?:src|href)="(\/[^"]+)"/.exec(tag)?.[1])
+    .filter((path) => path !== undefined && isShellFile(path));
+}
+
+/**
+ * Lo que un archivo de Vite importa sí o sí al cargar: `from"./x.js"` e
+ * `import"./x.js"`. Lo que se pide después, al entrar a una pantalla, lleva
+ * paréntesis —`import("./x.js")`— y no cuenta.
+ */
+function staticImports(code, path) {
+  return [...code.matchAll(/\b(?:from|import)\s*"(\.{1,2}\/[^"]+\.js)"/g)].map(
+    ([, relative]) => new URL(relative, self.location.origin + path).pathname,
+  );
+}
+
+/**
+ * Guarda el HTML de la app JUNTO con todo lo que pide para arrancar, para que
+ * sin red abra la última versión que la persona usó con red.
+ *
+ * Primero se baja todo y al final se escribe, con el HTML de último: si algo no
+ * bajó, se queda la versión anterior completa. Un HTML con un solo archivo
+ * faltante es una pantalla en blanco.
+ */
+async function saveShell(response) {
+  const isHtml = (response.headers.get("content-type") ?? "").includes("text/html");
+  if (!response.ok || response.redirected || !isHtml) {
+    return;
+  }
+  const page = response.clone();
+  const html = await response.text();
+  // Un aviso de mantenimiento también es HTML y contesta 200.
+  if (!html.includes('id="root"')) {
+    return;
+  }
+  const cache = await caches.open(CACHE);
+  const saved = await cache.match("/");
+  if (saved !== undefined && (await saved.text()) === html) {
+    return;
+  }
+
+  const downloaded = new Map();
+  const download = async (path, required) => {
+    if (downloaded.has(path)) {
+      return;
+    }
+    downloaded.set(path, null);
+    // Con hash en el nombre, lo guardado sirve tal cual. Sin hash
+    // (`/zod-jitless.js`) hay que preguntar: pudo cambiar con la versión.
+    const previous = path.startsWith("/assets/") ? await cache.match(path) : undefined;
+    const file = previous ?? (await fetch(path, { cache: "no-cache" }));
+    if (!file.ok) {
+      // Un import que no existe es texto que solo lo parecía. Lo que pide el
+      // documento, en cambio, tiene que estar.
+      if (required) {
+        throw new Error(`${path}: ${file.status}`);
+      }
+      return;
+    }
+    if (previous === undefined) {
+      downloaded.set(path, file.clone());
+    }
+    if (path.endsWith(".js")) {
+      const imports = staticImports(await file.text(), path);
+      await Promise.all(imports.map((importedPath) => download(importedPath, false)));
+    }
+  };
+  await Promise.all(documentFiles(html).map((path) => download(path, true)));
+
+  await Promise.all(
+    [...downloaded].filter(([, copy]) => copy).map(([path, copy]) => cache.put(path, copy)),
+  );
+  await cache.put("/", page);
+}
 
 self.addEventListener("install", (event) => {
   // `skipWaiting` para que una versión nueva tome control sin esperar a que se
@@ -57,6 +155,8 @@ self.addEventListener("install", (event) => {
     caches
       .open(CACHE)
       .then((cache) => cache.addAll(SHELL))
+      .then(() => fetch("/", { cache: "no-cache" }))
+      .then(saveShell)
       .then(() => self.skipWaiting()),
   );
 });
@@ -96,27 +196,42 @@ self.addEventListener("fetch", (event) => {
   // API para que algo nuevo entre a la caché sin que nadie lo decida. La
   // lista BLANCA falla hacia el lado seguro: lo que no está nombrado va a la
   // red, y el costo de equivocarse es una petición de más.
-  const esDelSitio = url.origin === self.location.origin;
-  const esCascaron =
-    esDelSitio &&
-    // Los assets de Vite llevan hash: su URL cambia cuando cambia el
-    // contenido, así que cachearlos no puede servir código viejo.
-    (url.pathname.startsWith("/assets/") ||
-      SHELL.includes(url.pathname) ||
-      /\.(?:css|js|woff2?|ttf|svg|png|ico|webmanifest)$/.test(url.pathname));
-
-  if (!esCascaron) {
+  //
+  // Y el API queda fuera antes que nada, no solo por no estar en la lista: una
+  // dirección suya que termine en `.png`, o un PDF que se abre como página,
+  // pasarían por cascarón.
+  if (
+    url.origin !== self.location.origin ||
+    url.pathname === "/api" ||
+    url.pathname.startsWith("/api/")
+  ) {
     return;
   }
 
   // ── Navegación: red primero, cascarón si no hay ───────────────────────
   //
   // Red primero y no caché primero: con red, el usuario tiene que ver la
-  // versión desplegada hoy. El caché es la red de emergencia, no la fuente.
+  // versión desplegada hoy. El caché es la red de emergencia, no la fuente, y
+  // solo entra si la red FALLA: un error que contesta el servidor se ve tal cual.
+  //
+  // Toda pantalla es el mismo HTML, así que la lista blanca no aplica por
+  // nombre: se guarda siempre como «/», nunca con la dirección que se abrió
+  // (`/verify-email?token=…` lleva un secreto).
   if (request.mode === "navigate") {
     event.respondWith(
-      fetch(request).catch(() => caches.match("/").then((cached) => cached ?? Response.error())),
+      fetch(request).then(
+        (response) => {
+          // De fondo: la persona no espera a que se guarde.
+          event.waitUntil(saveShell(response.clone()).catch(() => undefined));
+          return response;
+        },
+        () => caches.match("/").then((cached) => cached ?? Response.error()),
+      ),
     );
+    return;
+  }
+
+  if (!isShellFile(url.pathname)) {
     return;
   }
 

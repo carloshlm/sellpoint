@@ -96,7 +96,7 @@
       "suppliers": "Suppliers"
     },
     "navLabel": "Main navigation",
-    "offline": "You're offline. You can review what's already loaded, but you can't charge or quote until the connection returns.",
+    "offline": "You're offline. You can't charge or quote until the connection returns.",
     "sidebarClose": "Close the menu",
     "sidebarToggle": "Open or close the menu",
     "userMenu": {
@@ -280,7 +280,7 @@
   "session": {
     "loading": "Loading your session…",
     "unavailableTitle": "We could not confirm your session",
-    "unavailableBody": "Your session is still open — we just could not confirm it right now. This usually happens after reloading many times in a row. Wait a few seconds and try again.",
+    "unavailableBody": "Your session is still open — we just could not confirm it right now. It may be your internet connection, or too many reloads in a row. Wait a few seconds and try again.",
     "retry": "Try again"
   },
   "table": {

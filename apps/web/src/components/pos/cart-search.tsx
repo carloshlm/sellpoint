@@ -7,11 +7,13 @@ import {
 } from "@sellpoint/shared";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { PriceCheckLink } from "@/components/offline/price-check-link";
 import { BarcodeScanner } from "@/components/pos/barcode-scanner";
 import { type QuoteLoadedHow, QuoteLoadPanel } from "@/components/pos/quote-load-panel";
 import { type PickedModel, VariantPicker } from "@/components/pos/variant-picker";
 import { Button } from "@/components/ui/button";
 import { usePermissions } from "@/lib/auth/permissions";
+import { isServerUnreachable } from "@/lib/offline/price-snapshot";
 import { type LookupItem, type LookupProductItem, lookup, type QuoteForSale } from "@/lib/pos/api";
 import { displayedPrice } from "@/lib/pos/displayed-price";
 import { useLookup } from "@/lib/pos/hooks";
@@ -146,7 +148,12 @@ export function CartSearch({
   );
   // F10-VARIANT-14 — con el renglón del modelo arriba, la lista no repite sus
   // variantes: el API deja fuera las de esos mismos modelos (`groupModels`).
-  const { data, isFetching } = useLookup(termino, true, warehouseId ?? undefined, buscaModelos);
+  const { data, error, isFetching } = useLookup(
+    termino,
+    true,
+    warehouseId ?? undefined,
+    buscaModelos,
+  );
   // Sin lo que escribir, la lista anterior se va: la consulta guarda la
   // respuesta previa mientras llega la nueva, también al apagarse.
   const modelosALaVista = buscaModelos
@@ -406,6 +413,19 @@ export function CartSearch({
       )}
 
       {isFetching && <p role="status">{t("common.form.loading")}</p>}
+
+      {/* F10-OFFLINE-04 — con el servidor caído, el equipo dice que hay red y
+          el aviso de «Sin conexión» no sale: sin esto, el buscador se quedaba
+          mudo. */}
+      {!isFetching && isServerUnreachable(error) && (
+        <div
+          role="alert"
+          className="flex flex-wrap items-center justify-between gap-2 rounded-md bg-destructive/10 px-3 py-2 text-destructive text-sm"
+        >
+          <span>{t("pos.cart.unreachable")}</span>
+          <PriceCheckLink variant="outline" size="sm" className="text-foreground" />
+        </div>
+      )}
 
       {data !== undefined &&
         data.items.length === 0 &&

@@ -1,5 +1,6 @@
 import { QueryClient } from "@tanstack/react-query";
 import type { ApiError } from "@/lib/api";
+import { purgePriceSnapshot, snapshotOwner } from "@/lib/offline/price-snapshot";
 import { useAuthStore } from "@/stores/auth.store";
 import { purgeQuickCatalogDraft } from "@/stores/quick-catalog-draft";
 
@@ -103,7 +104,7 @@ function shouldRetryQuery(failureCount: number, error: unknown): boolean {
  * extra por cada reload (1 -> 2 `getSessions`, medido en el re-verify). Con
  * varias listas montadas a la vez —F1-WEB-USERS— se multiplica.
  *
- * La condición es entonces `previousUserId !== null`: solo se limpia lo que
+ * La condición es entonces «había alguien antes»: solo se limpia lo que
  * pudo haber quedado de ALGUIEN. El caso peligroso (`A -> B` sin logout) lo
  * cubre igual, porque ahí el anterior no era null.
  *
@@ -114,24 +115,27 @@ function shouldRetryQuery(failureCount: number, error: unknown): boolean {
  * pantalla viva.
  */
 function watchSessionIdentity(queryClient: QueryClient): void {
-  let previousUserId = useAuthStore.getState().user?.id ?? null;
+  let previousUser = useAuthStore.getState().user;
 
   useAuthStore.subscribe((state) => {
-    const currentUserId = state.user?.id ?? null;
-    if (currentUserId === previousUserId) {
+    if ((state.user?.id ?? null) === (previousUser?.id ?? null)) {
       return;
     }
 
     // Se DEJA una identidad (había alguien): lo cacheado es suyo y no debe
     // sobrevivirle. `null -> A` no entra acá — ver el comentario de arriba.
-    const abandonaIdentidad = previousUserId !== null;
-    previousUserId = currentUserId;
+    const abandoned = previousUser;
+    previousUser = state.user;
 
-    if (abandonaIdentidad) {
+    if (abandoned !== null) {
       queryClient.clear();
       // F10-SEC2-24: el borrador de la carga rápida tampoco sobrevive a la
       // sesión, aunque su pantalla no se haya abierto en esta carga de página.
       purgeQuickCatalogDraft();
+      // F10-OFFLINE-02: la copia de precios de quien sale. Solo la SUYA: el
+      // disco lo comparten las pestañas, y al terminar una vista de «Ver como»
+      // la del operador se queda.
+      void purgePriceSnapshot(snapshotOwner(abandoned));
     }
   });
 }

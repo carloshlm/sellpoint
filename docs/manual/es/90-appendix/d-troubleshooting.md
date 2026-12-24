@@ -35,6 +35,9 @@ aquí el mensaje que ves, o el problema, y lo que hay que hacer.
 | No hay suficiente existencia de «…»: hay … y se piden … (en una salida, el renglón dice solo «Hay … y se piden …») | El inventario de esa sucursal no alcanza. Registra la entrada de la mercancía que llegó (capítulo 23), o enciende **Vender sin existencias** en **Mi perfil** › **Datos del negocio** (capítulo 12). |
 | De … hay … en existencia, pero está vencido: no se puede vender. | Lo que queda de ese producto ya caducó. Sácalo del inventario con una salida por **Caducado** (capítulos 23 y 26). |
 | No encontramos nada que se pueda vender desde esta sucursal. | El producto o servicio no existe con ese nombre o código, está desactivado o no se vende en esta sucursal. Revisa su ficha (capítulos 16 y 18). |
+| Sin conexión. No puedes cobrar ni cotizar hasta que vuelva la red. | Tu equipo se quedó sin internet. Mientras vuelve, presiona **Consultar precios** para ver cuánto cuesta un producto y dónde está (capítulo 11B). |
+| El servidor no responde. | Tu equipo tiene red, pero SellPointy no contesta. Vuelve a buscar en un momento; mientras, usa **Consultar precios** (capítulo 11B). |
+| Este equipo todavía no tiene precios guardados | La copia se guarda cuando alguien que vende en caja entra con internet en ese equipo, y se borra al cerrar sesión (capítulo 11B). |
 | El lector no agrega el producto | Haz clic en el campo de búsqueda antes de escanear; revisa que el código esté capturado en el **Código de barras** del producto y que el lector funcione como teclado (apéndice C). |
 | El código de autorización no es correcto. | Escribe de nuevo el código de autorización; lo define el administrador en **Mi perfil** (capítulo 14). |
 | Demasiados intentos con el código de autorización. Espera 15 minutos. | Después de cinco códigos equivocados, los descuentos y los retiros de efectivo se bloquean 15 minutos. |

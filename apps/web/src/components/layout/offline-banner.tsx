@@ -1,5 +1,7 @@
-import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { PriceCheckLink } from "@/components/offline/price-check-link";
+import { usePermissions } from "@/lib/auth/permissions";
+import { useOnline } from "@/lib/offline/use-online";
 
 /**
  * F4-PWA-01 — el aviso de sin conexión.
@@ -22,36 +24,34 @@ import { useTranslation } from "react-i18next";
  * elegir a cuál de los dos clientes decepcionar. El día que haga falta, eso se
  * resuelve con reserva de stock y cola de sincronización — no escondiendo el
  * problema.
+ *
+ * Lo que sí se puede (F10-OFFLINE) es consultar precios y ubicación en la copia
+ * del equipo, y se ofrece aquí a quien vende en caja, que es quien la tiene.
  */
 export function OfflineBanner() {
   const { t } = useTranslation();
-  // `navigator.onLine` como estado INICIAL y no solo por eventos: si la
-  // pestaña se abre ya sin red, ningún `offline` va a dispararse nunca y el
-  // aviso no aparecería jamás.
-  const [online, setOnline] = useState(() => navigator.onLine);
-
-  useEffect(() => {
-    const alConectar = () => setOnline(true);
-    const alDesconectar = () => setOnline(false);
-    window.addEventListener("online", alConectar);
-    window.addEventListener("offline", alDesconectar);
-    return () => {
-      window.removeEventListener("online", alConectar);
-      window.removeEventListener("offline", alDesconectar);
-    };
-  }, []);
+  const { has } = usePermissions();
+  const online = useOnline();
 
   if (online) {
     return null;
   }
 
   return (
-    <p
+    <div
       role="alert"
       data-testid="offline-banner"
-      className="bg-destructive px-4 py-2 text-center font-medium text-destructive-foreground text-sm"
+      className="flex flex-wrap items-center justify-center gap-x-3 gap-y-2 bg-destructive px-4 py-2 text-center font-medium text-destructive-foreground text-sm"
     >
-      {t("common.layout.offline")}
-    </p>
+      <p>{t("common.layout.offline")}</p>
+      {has("pos:sell") && (
+        // Con los colores de la página y no los de un botón secundario: en el
+        // tema oscuro ese es translúcido y sobre el rojo no se lee.
+        <PriceCheckLink
+          size="sm"
+          className="bg-background text-foreground hover:bg-background/80"
+        />
+      )}
+    </div>
   );
 }

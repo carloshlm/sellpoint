@@ -9,6 +9,7 @@ const HISTORY = "02-sell/08-sales-history.md";
 const QUOTES = "02-sell/09-quotes.md";
 const DRAWER = "02-sell/10-drawer-expenses.md";
 const PANEL = "02-sell/11-seller-dashboard.md";
+const PRICES = "02-sell/11b-check-prices.md";
 
 /**
  * La caja de Luis ANTES de abrir su turno. Para las demás capturas su turno
@@ -470,5 +471,26 @@ export const SELL: Screen[] = [
     viewport: NARROW,
     apiOverrides: NO_SHIFT,
     target: (page) => [page.getByTestId("seller-panel")],
+  },
+
+  // ── Capítulo 11B — Consultar precios sin conexión ───────────────────────
+  {
+    id: "price-check",
+    chapter: PRICES,
+    as: "cashier",
+    path: "/price-check",
+    viewport: { width: 760, height: 620 },
+    // La copia se baja al abrir, con red. Después esta pestaña cree que se fue:
+    // cortarla de verdad se la quitaría a las demás capturas del cajero.
+    prepare: async (page) => {
+      await page.getByTestId("price-check-status").waitFor();
+      await page.evaluate(() => {
+        Object.defineProperty(navigator, "onLine", { configurable: true, get: () => false });
+        window.dispatchEvent(new Event("offline"));
+      });
+      await page.getByLabel("Buscar producto").fill("agua");
+      await page.getByText("Ubicación: Pasillo 1", { exact: true }).waitFor();
+      await blur(page);
+    },
   },
 ];

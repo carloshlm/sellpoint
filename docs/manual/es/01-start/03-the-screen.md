@@ -62,8 +62,9 @@ completo.
 - Debajo de la barra puede aparecer un aviso de tu plan: durante la prueba
   gratis, los días que te quedan (capítulo 1); si tu pago venció, los días de
   gracia que te quedan (capítulo 34). Presiónalo para ver los planes.
-- Si se va el internet, arriba de todo aparece **Sin conexión. Puedes consultar
-  lo que ya cargaste, pero no cobrar ni cotizar hasta que vuelva la red.**
+- Si se va el internet, arriba de todo aparece **Sin conexión. No puedes cobrar
+  ni cotizar hasta que vuelva la red.** Si vendes en caja, ahí mismo está
+  **Consultar precios** (capítulo 11B).
 
 ## En el celular
 

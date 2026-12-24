@@ -68,6 +68,7 @@
     "integersOnly": "Esta presentación solo admite enteros.",
     "maxDecimals": "Hasta cuatro decimales.",
     "noResults": "No encontramos nada que se pueda vender desde esta sucursal.",
+    "unreachable": "El servidor no responde.",
     "outOfStock": "Más de lo que hay en esta sucursal",
     "presentation": "Presentación",
     "quantity": "Cantidad",

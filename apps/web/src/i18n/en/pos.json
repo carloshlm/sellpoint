@@ -68,6 +68,7 @@
     "integersOnly": "This presentation only takes whole numbers.",
     "maxDecimals": "Up to four decimals.",
     "noResults": "We found nothing sellable from this store.",
+    "unreachable": "The server isn't responding.",
     "outOfStock": "More than what's in this store",
     "presentation": "Presentation",
     "quantity": "Quantity",

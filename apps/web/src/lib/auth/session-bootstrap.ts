@@ -2,6 +2,7 @@ import { useEffect } from "react";
 import { create } from "zustand";
 import { getMe, refreshSession } from "@/lib/auth/api";
 import { closeViewAs, isViewAsTab, VIEW_AS_PATH, viewAsToken } from "@/lib/auth/view-as";
+import { purgeAllPriceSnapshots } from "@/lib/offline/price-snapshot";
 import { useAuthStore } from "@/stores/auth.store";
 import { purgeQuickCatalogDraft } from "@/stores/quick-catalog-draft";
 
@@ -118,6 +119,10 @@ async function runBootstrap(): Promise<void> {
         // «dejó» en esta), así que el borrador de la anterior se borra aquí.
         // Un fallo temporal, más abajo, NO lo borra: la sesión puede seguir viva.
         purgeQuickCatalogDraft();
+        // F10-OFFLINE-02: tampoco se queda la copia de precios. En la pestaña
+        // de «Ver como» la sesión que terminó es la de la vista, y la copia que
+        // haya en el equipo es de la otra.
+        if (!isViewAsTab()) void purgeAllPriceSnapshots();
         useSessionStore.setState({ status: "anonymous" });
         return;
       }

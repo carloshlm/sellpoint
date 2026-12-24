@@ -12,6 +12,7 @@ import { CashMovementsService } from "./cash-movements.service";
 import { CashboxService } from "./cashbox.service";
 import { LookupService } from "./lookup.service";
 import { PosController } from "./pos.controller";
+import { PriceSnapshotService } from "./price-snapshot.service";
 import { QuotesService } from "./quotes.service";
 import { SaleChannelsController } from "./sale-channels.controller";
 import { SaleChannelsService } from "./sale-channels.service";
@@ -62,6 +63,7 @@ import { TicketService } from "./ticket.service";
     AuthorizationCodeService,
     SalesService,
     LookupService,
+    PriceSnapshotService,
     QuotesService,
     TicketService,
     SaleHooksRegistry,

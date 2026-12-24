@@ -6,7 +6,7 @@ semana y un PDF con capturas pegadas a mano envejece en días.
 
 | Pieza | Dónde vive | Estado |
 |---|---|---|
-| Textos, un archivo por capítulo | `docs/manual/es/` | Los 39: «Cómo leer este manual», los 35 capítulos y los 4 apéndices |
+| Textos, un archivo por capítulo | `docs/manual/es/` | Los 42: «Cómo leer este manual», los 37 capítulos y los 4 apéndices |
 | El registro de pantallas: qué captura cita cada capítulo y cómo se toma | `apps/manual/src/screens/`, un archivo por parte | Listo |
 | El generador: levanta un SellPointy aparte, crea el negocio de demostración, toma las capturas y arma el PDF | `apps/manual/` | Listo |
 | El PDF y las capturas | `docs/manual/dist/` (no se versiona) | Se genera |
@@ -125,6 +125,7 @@ La **Parte 2 se puede imprimir sola** como guía corta del cajero.
 | 9 | Cotizaciones | `02-sell/09-quotes.md` | cajero | Desde Pro |
 | 10 | Gastos pagados desde el cajón | `02-sell/10-drawer-expenses.md` | cajero | Desde Basic |
 | 11 | Tu panel de vendedor | `02-sell/11-seller-dashboard.md` | cajero | — |
+| 11B | Consultar precios sin conexión | `02-sell/11b-check-prices.md` | cajero | — |
 | | **Parte 3 — Preparar tu negocio** | | | |
 | 12 | Datos del negocio y el ticket | `03-setup/12-business-and-ticket.md` | dueño | — |
 | 13 | Impuestos | `03-setup/13-taxes.md` | dueño | — |

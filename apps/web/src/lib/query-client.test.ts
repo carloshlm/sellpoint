@@ -5,6 +5,9 @@ import type { AuthUser } from "@/stores/auth.store";
 import { useAuthStore } from "@/stores/auth.store";
 import { buildAuthUser } from "@/test/auth-fixture";
 import { buildTenantBlock } from "@/test/tenant-fixture";
+import { memorySnapshotStore } from "./offline/memory-snapshot-store";
+import { __setSnapshotStoreForTests, snapshotOwner } from "./offline/price-snapshot";
+import { storedSnapshot } from "./offline/price-snapshot-fixture";
 import { createQueryClient } from "./query-client";
 
 const DEMO_TENANT = buildTenantBlock();
@@ -72,6 +75,36 @@ describe("createQueryClient — la caché muere con la sesión (C1)", () => {
 
     expect(localStorage.getItem("sellpoint.quickCatalog")).toBe("{}");
     localStorage.removeItem("sellpoint.quickCatalog");
+  });
+
+  describe("la copia de precios para consultar sin conexión (F10-OFFLINE-02)", () => {
+    let store: ReturnType<typeof memorySnapshotStore>;
+
+    beforeEach(async () => {
+      store = memorySnapshotStore();
+      __setSnapshotStoreForTests(store);
+      createQueryClient();
+      useAuthStore.getState().setAuth("jwt-ana", ana);
+      await store.replace(storedSnapshot({ owner: snapshotOwner(ana) }));
+    });
+
+    it("cerrar sesión la borra del equipo", async () => {
+      useAuthStore.getState().clearAuth();
+      await vi.waitFor(() => expect(store.owners()).toEqual([]));
+    });
+
+    it("si entra OTRO usuario, se borra la del anterior", async () => {
+      useAuthStore.getState().setAuth("jwt-beto", beto);
+      await vi.waitFor(() => expect(store.owners()).toEqual([]));
+    });
+
+    it("renovar el token o cambiar de idioma NO la borra", async () => {
+      useAuthStore.getState().setToken("jwt-ana-2");
+      useAuthStore.getState().setUser({ ...ana, locale: "en" });
+      // Un borrado tardaría una vuelta del bucle de eventos: se le da tiempo.
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      expect(store.owners()).toEqual([snapshotOwner(ana)]);
+    });
   });
 
   it("si entra OTRO usuario sin logout de por medio, tampoco hereda la caché", () => {
