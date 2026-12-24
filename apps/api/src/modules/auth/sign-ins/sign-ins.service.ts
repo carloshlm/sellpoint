@@ -31,6 +31,10 @@ const PENDING: SignInAction[] = [
   "auth.login.second_step_required",
   "auth.login.passkey_setup_required",
 ];
+/** Los que cierran un intento a medias: completó el segundo paso o lo falló. */
+const SETTLED: SignInAction[] = ["auth.login.success", "auth.login.second_step_failed"];
+/** El reto se canjea antes de vencer, pero su registro se escribe un poco después. */
+const SETTLED_WITHIN_MS = CHALLENGE_TTL_MS + 60_000;
 
 export interface SignInRow {
   id: string;
@@ -77,8 +81,12 @@ interface AuditRow {
  * Con passkey, un intento deja DOS registros: acertar la contraseña y completar
  * el segundo paso. Si se completó, el primero sobra y no sale; si no, es lo más
  * importante de la lista, porque alguien que no tiene la passkey sabe la
- * contraseña. Son el mismo intento si vienen del mismo navegador y dirección
- * antes de que venza el reto.
+ * contraseña. Son el mismo intento si llevan el mismo reto, y nada más: si
+ * bastara con venir del mismo equipo, un ladrón borraría su huella fallando la
+ * contraseña, o se la borraría la persona al entrar enseguida.
+ *
+ * Los registros anteriores al 2026-12-24 no dicen su reto. Esos sí se emparejan
+ * por navegador, dirección y hora, y solo con un segundo paso.
  *
  * Un correo que no es de nadie no sale: no se sabe de qué negocio sería.
  */
@@ -154,12 +162,17 @@ function matchingSignIns(
           SELECT 1 FROM audit_logs b
           WHERE b.tenant_id = a.tenant_id
             AND b.action LIKE 'auth.login.%'
-            AND NOT (b.action = ANY(${PENDING}))
+            AND b.action = ANY(${SETTLED})
             AND b.user_id = a.user_id
-            AND b.ip IS NOT DISTINCT FROM a.ip
-            AND b.user_agent IS NOT DISTINCT FROM a.user_agent
             AND b.created_at > a.created_at
-            AND b.created_at <= a.created_at + ${CHALLENGE_TTL_MS} * INTERVAL '1 millisecond'
+            AND b.created_at <= a.created_at + ${SETTLED_WITHIN_MS} * INTERVAL '1 millisecond'
+            AND CASE
+              WHEN a.after->>'challengeId' IS NOT NULL
+                THEN b.after->>'challengeId' = a.after->>'challengeId'
+              ELSE b.ip IS NOT DISTINCT FROM a.ip
+                AND b.user_agent IS NOT DISTINCT FROM a.user_agent
+                AND (b.action <> 'auth.login.success' OR b.after->>'secondStep' IS NOT NULL)
+            END
         )
       )`;
 }

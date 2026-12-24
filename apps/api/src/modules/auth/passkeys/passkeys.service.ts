@@ -130,7 +130,7 @@ export class PasskeysService {
     });
 
     const options = await this.webauthn.registrationOptions(toWebauthnUser(person), existing);
-    const challengeToken = await this.challenges.issue({
+    const { token: challengeToken } = await this.challenges.issue({
       tenantId: user.tenantId,
       userId: user.userId,
       purpose: "register",

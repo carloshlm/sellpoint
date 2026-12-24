@@ -10,6 +10,7 @@ import { MAILER } from "../../src/modules/mail/mailer.port";
 import { NoopMailer } from "../../src/modules/mail/noop.mailer";
 import { Browser, CHROME_WINDOWS, PASSWORD, type Person, SAFARI_IPHONE } from "./support/browser";
 import * as people from "./support/people";
+import { SoftwarePasskey } from "./support/software-authenticator";
 import { startTestApp } from "./support/start-test-app";
 
 /** Direcciones públicas de un proveedor de México y uno de Canadá. */
@@ -170,6 +171,65 @@ describe("Inicios de sesión (e2e)", () => {
       "entered",
     ]);
     expect(page.total).toBe(5);
+  });
+
+  /**
+   * Quien sabe la contraseña de otro podía borrar su huella: bastaba con fallarla
+   * después, o con que la persona entrara enseguida desde ese mismo equipo. Lo
+   * encontró la verificación del 2026-12-24.
+   */
+  it("acertar la contraseña sin completar la passkey no se borra con nada que pase después", async () => {
+    const { owner, cashier } = await scenario({ passkeyRequired: true });
+    const till = new Browser(app);
+
+    // Alguien acierta la contraseña en la caja, no tiene la passkey y la falla.
+    await till.signIn(cashier);
+    await attempt(cashier, "contraseña-equivocada");
+    expect(results(of(await read(owner), cashier))).toEqual([
+      "wrong_password",
+      "passkey_setup_pending",
+    ]);
+
+    // Y enseguida la persona de verdad entra desde ESA caja: es otro intento.
+    const setup = (await till.signIn(cashier)).body as {
+      challengeToken: string;
+      options: Parameters<SoftwarePasskey["register"]>[0];
+    };
+    const answer = (response: object) =>
+      till.send("post", "/auth/login/new-passkey", {
+        challengeToken: setup.challengeToken,
+        name: "Celular",
+        response,
+      });
+    const passkey = new SoftwarePasskey();
+    // Falla una vez y luego completa: el paso a medias de ESTE intento ya sobra.
+    expect((await answer(passkey.register(setup.options, { userVerified: false }))).status).toBe(
+      401,
+    );
+    expect((await answer(passkey.register(setup.options))).status).toBe(200);
+
+    const rows = of(await read(owner), cashier);
+    expect(results(rows)).toEqual([
+      "entered",
+      "passkey_failed",
+      "wrong_password",
+      "passkey_setup_pending",
+    ]);
+    expect(rows[0]).toMatchObject({ secondStep: "new_passkey" });
+  });
+
+  it("los registros de antes de ligar los dos pasos se emparejan por equipo y hora", async () => {
+    const { owner, cashier } = await scenario();
+    await record(cashier, "second_step_required", "2026-03-01T18:00:00Z");
+    await record(cashier, "failed", "2026-03-01T18:00:30Z");
+    // Entró sin passkey: no pudo ser el mismo intento.
+    await record(cashier, "success", "2026-03-01T18:01:00Z");
+
+    expect(results(of(await read(owner), cashier))).toEqual([
+      "entered",
+      "wrong_password",
+      "passkey_pending",
+    ]);
   });
 
   // ── Filtros ──────────────────────────────────────────────────────────────

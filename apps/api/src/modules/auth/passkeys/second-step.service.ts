@@ -32,6 +32,12 @@ export interface PasskeySetupRequired {
   options: PublicKeyCredentialCreationOptionsJSON;
 }
 
+/** Lo que falta para entrar, y el reto con el que se reconoce ese intento en la auditoría. */
+export interface PendingSecondStep {
+  challengeId: string;
+  request: SecondStepRequired | PasskeySetupRequired;
+}
+
 /** Un segundo paso ya comprobado, por canjear en la transacción que abre la sesión. */
 export interface VerifiedSecondStep {
   kind: "passkey" | "recovery_code" | "new_passkey";
@@ -66,7 +72,7 @@ export class SecondStepService {
    * passkeys y nadie se la exige. Se lee de la base y no de `person`: pudo
    * cambiar mientras se comprobaba la contraseña.
    */
-  async start(person: User): Promise<SecondStepRequired | PasskeySetupRequired | null> {
+  async start(person: User): Promise<PendingSecondStep | null> {
     const { tenantId, id: userId } = person;
     const { passkeys, passkeyRequired } = await this.prisma.withTenantContext(tenantId, (tx) =>
       tx.user.findUniqueOrThrow({
@@ -78,28 +84,28 @@ export class SecondStepService {
       return passkeyRequired ? this.startSetup(person) : null;
     }
     const options = await this.webauthn.authenticationOptions(passkeys);
-    const challengeToken = await this.challenges.issue({
+    const { id: challengeId, token: challengeToken } = await this.challenges.issue({
       tenantId,
       userId,
       purpose: "login",
       challenge: options.challenge,
     });
-    return { passkeyRequired: true, challengeToken, options };
+    return { challengeId, request: { passkeyRequired: true, challengeToken, options } };
   }
 
   announceNewPasskey(person: User, name: string): void {
     this.passkeys.announceAdded(person, name);
   }
 
-  private async startSetup(person: User): Promise<PasskeySetupRequired> {
+  private async startSetup(person: User): Promise<PendingSecondStep> {
     const options = await this.passkeys.setupOptions(person);
-    const challengeToken = await this.challenges.issue({
+    const { id: challengeId, token: challengeToken } = await this.challenges.issue({
       tenantId: person.tenantId,
       userId: person.id,
       purpose: "setup",
       challenge: options.challenge,
     });
-    return { passkeySetupRequired: true, challengeToken, options };
+    return { challengeId, request: { passkeySetupRequired: true, challengeToken, options } };
   }
 
   claimAttempt(challengeToken: string, purpose: "login" | "setup"): Promise<AuthChallenge> {

@@ -359,10 +359,11 @@ export class AuthService implements OnModuleInit {
 
     // Alguien sabe la contraseña: si el segundo paso no se completa, esta es la
     // única huella que queda.
+    const { challengeId, request } = pending;
     const step =
-      "passkeySetupRequired" in pending ? "passkey_setup_required" : "second_step_required";
-    await this.recordRefusal(user, step, meta);
-    return pending;
+      "passkeySetupRequired" in request ? "passkey_setup_required" : "second_step_required";
+    await this.recordRefusal(user, step, meta, challengeId);
+    return request;
   }
 
   /** F10-PASSKEY: el segundo paso, con la passkey de quien acertó la contraseña. */
@@ -428,7 +429,12 @@ export class AuthService implements OnModuleInit {
       verified = await verify(challenge);
     } catch (error) {
       if (error instanceof UnauthorizedException) {
-        await this.recordRefusal({ id: userId, tenantId }, "second_step_failed", meta);
+        await this.recordRefusal(
+          { id: userId, tenantId },
+          "second_step_failed",
+          meta,
+          challenge.id,
+        );
       }
       throw error;
     }
@@ -455,7 +461,10 @@ export class AuthService implements OnModuleInit {
         throw deviceRefused(device.refusal);
       }
       const recoveryCodes = await verified.settle(tx);
-      const session = await this.openSession(tx, user, meta, device, verified.kind);
+      const session = await this.openSession(tx, user, meta, device, {
+        kind: verified.kind,
+        challengeId: challenge.id,
+      });
       return { ...session, ...(recoveryCodes && { recoveryCodes }) };
     });
     // La primera passkey cerró lo que se hubiera abierto solo con la contraseña.
@@ -473,7 +482,7 @@ export class AuthService implements OnModuleInit {
   /**
    * Un intento que todavía no abrió la sesión, en su propia transacción. Son los
    * que lee «Inicios de sesión» (F10-SIGNINS), junto con `auth.login.success` y
-   * los del equipo.
+   * los del equipo. `challengeId` dice de qué intento es, si lleva segundo paso.
    */
   private async recordRefusal(
     { id, tenantId }: Pick<User, "id" | "tenantId">,
@@ -484,6 +493,7 @@ export class AuthService implements OnModuleInit {
       | "passkey_setup_required"
       | "second_step_failed",
     meta: RequestMeta,
+    challengeId?: string,
   ): Promise<void> {
     await this.prisma.withTenantContext(tenantId, (tx) =>
       this.auditService.record(tx, {
@@ -492,6 +502,7 @@ export class AuthService implements OnModuleInit {
         action: `auth.login.${step}`,
         resourceType: "user",
         resourceId: id,
+        ...(challengeId && { after: { challengeId } }),
         ip: meta.ip,
         userAgent: meta.userAgent,
       }),
@@ -536,7 +547,7 @@ export class AuthService implements OnModuleInit {
     user: User,
     meta: RequestMeta,
     device: Extract<DeviceAdmission, { allowed: true }>,
-    secondStep?: VerifiedSecondStep["kind"],
+    secondStep?: { kind: VerifiedSecondStep["kind"]; challengeId: string },
   ): Promise<LoginResult> {
     const { tenantId } = user;
     // Se leyó antes de esperar a la persona: si entre tanto la suspendieron, esta
@@ -576,7 +587,10 @@ export class AuthService implements OnModuleInit {
       resourceId: user.id,
       ...((secondStep || device.deviceName) && {
         after: {
-          ...(secondStep && { secondStep }),
+          ...(secondStep && {
+            secondStep: secondStep.kind,
+            challengeId: secondStep.challengeId,
+          }),
           ...(device.deviceName && { device: device.deviceName }),
         },
       }),

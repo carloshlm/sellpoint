@@ -43,7 +43,10 @@ export async function invite(
   mailer: NoopMailer,
   owner: Browser,
   { tenantId }: Person,
-  { roleKey = "seller", ...rule }: { roleKey?: string; trustedDeviceRequired?: boolean } = {},
+  {
+    roleKey = "seller",
+    ...rule
+  }: { roleKey?: string; trustedDeviceRequired?: boolean; passkeyRequired?: boolean } = {},
 ): Promise<Person> {
   const email = `cashier-${randomUUID()}@example.com`;
   const created = await owner.send("post", "/users", {

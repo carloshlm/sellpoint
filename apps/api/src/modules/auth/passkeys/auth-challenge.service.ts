@@ -28,21 +28,23 @@ export class AuthChallengeService {
     @Inject(CLOCK) private readonly clock: ClockPort,
   ) {}
 
+  /** El `token` va al navegador; el `id`, que no abre nada, puede quedar en la auditoría. */
   async issue(input: {
     tenantId: string;
     userId: string;
     purpose: ChallengePurpose;
     challenge: string;
-  }): Promise<string> {
+  }): Promise<{ id: string; token: string }> {
     const { token, tokenHash } = this.oneTimeTokenService.generate();
-    await this.prisma.authChallenge.create({
+    const { id } = await this.prisma.authChallenge.create({
       data: {
         ...input,
         tokenHash,
         expiresAt: new Date(this.clock.now().getTime() + CHALLENGE_TTL_MS),
       },
+      select: { id: true },
     });
-    return token;
+    return { id, token };
   }
 
   /**
