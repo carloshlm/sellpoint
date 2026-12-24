@@ -1,5 +1,6 @@
 import { QueryClient } from "@tanstack/react-query";
 import type { ApiError } from "@/lib/api";
+import { clearPendingLogout } from "@/lib/auth/pending-logout";
 import { purgePriceSnapshot, snapshotOwner } from "@/lib/offline/price-snapshot";
 import { useAuthStore } from "@/stores/auth.store";
 import { purgeQuickCatalogDraft } from "@/stores/quick-catalog-draft";
@@ -126,6 +127,10 @@ function watchSessionIdentity(queryClient: QueryClient): void {
     // sobrevivirle. `null -> A` no entra acá — ver el comentario de arriba.
     const abandoned = previousUser;
     previousUser = state.user;
+
+    // Entró alguien: su cookie ya reemplazó a la de quien salió sin red, y
+    // terminar aquel cierre lo sacaría a él.
+    if (state.user !== null) clearPendingLogout();
 
     if (abandoned !== null) {
       queryClient.clear();

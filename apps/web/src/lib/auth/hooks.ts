@@ -26,6 +26,7 @@ import {
   updateMyProfile,
   verifyEmail,
 } from "@/lib/auth/api";
+import { clearPendingLogout, markPendingLogout } from "@/lib/auth/pending-logout";
 
 /**
  * Mutaciones de auth: capa de lógica para los containers (rutas). La
@@ -48,8 +49,20 @@ export function useVerifyEmail() {
   return useMutation<void, ApiError, string>({ mutationFn: verifyEmail });
 }
 
+/**
+ * Cerrar sesión también sin red: React Query detiene por omisión lo que no
+ * tiene red, y el botón no hacía nada. El cierre se anota ANTES de pedirlo, así
+ * que si no llega al servidor se termina en cuanto se pueda (`pending-logout`).
+ */
 export function useLogout() {
-  return useMutation<void, ApiError, void>({ mutationFn: logout });
+  return useMutation<void, ApiError, void>({
+    mutationFn: async () => {
+      markPendingLogout();
+      await logout();
+      clearPendingLogout();
+    },
+    networkMode: "always",
+  });
 }
 
 export function useForgotPassword() {

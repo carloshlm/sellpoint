@@ -1,6 +1,7 @@
 import { useEffect } from "react";
 import { create } from "zustand";
-import { getMe, refreshSession } from "@/lib/auth/api";
+import { getMe, logout, refreshSession } from "@/lib/auth/api";
+import { clearPendingLogout, hasPendingLogout } from "@/lib/auth/pending-logout";
 import { closeViewAs, isViewAsTab, VIEW_AS_PATH, viewAsToken } from "@/lib/auth/view-as";
 import { purgeAllPriceSnapshots } from "@/lib/offline/price-snapshot";
 import { useAuthStore } from "@/stores/auth.store";
@@ -105,6 +106,14 @@ async function runBootstrap(): Promise<void> {
     return;
   }
 
+  // Alguien cerró esta sesión sin red: la cookie todavía vale, pero renovarla
+  // sería devolverle la cuenta a quien abra la app ahora.
+  if (hasPendingLogout()) {
+    await finishPendingLogout();
+    if (!signedInMeanwhile()) useSessionStore.setState({ status: "anonymous" });
+    return;
+  }
+
   for (let intento = 0; intento <= REINTENTOS_TEMPORALES; intento += 1) {
     try {
       const accessToken = await startingToken();
@@ -157,6 +166,16 @@ function signedInMeanwhile(): boolean {
   return true;
 }
 
+/** Si no llega al servidor, queda anotado para la próxima. */
+async function finishPendingLogout(): Promise<void> {
+  try {
+    await logout();
+    clearPendingLogout();
+  } catch {
+    // Sigue sin haber red, o el servidor no contesta.
+  }
+}
+
 let retrying = false;
 
 /**
@@ -165,6 +184,10 @@ let retrying = false;
  * precios) siga ahí y deje de decir que no hay conexión.
  */
 async function retryUnavailableSession(): Promise<void> {
+  if (hasPendingLogout() && useAuthStore.getState().user === null) {
+    await finishPendingLogout();
+    return;
+  }
   if (retrying || useSessionStore.getState().status !== "unavailable") return;
   retrying = true;
   bootstrapPromise = runBootstrap().finally(() => {

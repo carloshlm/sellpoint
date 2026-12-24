@@ -1,5 +1,6 @@
 import { renderHook } from "@testing-library/react";
-import { getMe, refreshSession } from "@/lib/auth/api";
+import { getMe, logout, refreshSession } from "@/lib/auth/api";
+import { hasPendingLogout, markPendingLogout } from "@/lib/auth/pending-logout";
 import { useAuthStore } from "@/stores/auth.store";
 import { buildAuthUser } from "@/test/auth-fixture";
 import {
@@ -13,6 +14,7 @@ import { closeViewAs, isViewAsTab, startViewAs, viewAsToken } from "./view-as";
 vi.mock("@/lib/auth/api", () => ({
   refreshSession: vi.fn(),
   getMe: vi.fn(),
+  logout: vi.fn(),
 }));
 
 const refreshSessionMock = vi.mocked(refreshSession);
@@ -322,6 +324,63 @@ describe("bootstrapSession (bootstrap de sesión tras reload)", () => {
       expect(useAuthStore.getState().accessToken).toBe("jwt-de-quien-entró");
       expect(useSessionStore.getState().status).toBe("authenticated");
       unmount();
+    });
+  });
+
+  /**
+   * Cerró su sesión sin red: la cookie sigue ahí, porque solo el servidor puede
+   * borrarla. Sin esto, el siguiente que abriera la app entraría a su cuenta.
+   */
+  describe("una sesión que se cerró sin red", () => {
+    const logoutMock = vi.mocked(logout);
+    beforeEach(() => markPendingLogout());
+    afterEach(() => localStorage.clear());
+
+    it("se termina de cerrar al abrir la app con red, y no revive", async () => {
+      logoutMock.mockResolvedValue(undefined);
+
+      await bootstrapSession();
+
+      expect(logoutMock).toHaveBeenCalledTimes(1);
+      expect(refreshSessionMock).not.toHaveBeenCalled();
+      expect(useSessionStore.getState().status).toBe("anonymous");
+      expect(hasPendingLogout()).toBe(false);
+    });
+
+    it("si todavía no hay red tampoco revive, y se cierra en cuanto vuelve", async () => {
+      logoutMock.mockRejectedValue(new Error("Network Error"));
+      const { unmount } = renderHook(() => useSessionBootstrap());
+      await vi.waitFor(() => expect(useSessionStore.getState().status).toBe("anonymous"));
+      expect(refreshSessionMock).not.toHaveBeenCalled();
+      expect(hasPendingLogout()).toBe(true);
+
+      logoutMock.mockResolvedValue(undefined);
+      window.dispatchEvent(new Event("online"));
+
+      await vi.waitFor(() => expect(hasPendingLogout()).toBe(false));
+      unmount();
+    });
+
+    it("la pestaña de «Ver como» no deja anotado un cierre que le tocaría al operador", () => {
+      localStorage.clear();
+      startViewAs("jwt-vista");
+
+      markPendingLogout();
+
+      closeViewAs();
+      sessionStorage.clear();
+      expect(hasPendingLogout()).toBe(false);
+    });
+
+    it("la pestaña de «Ver como» no cierra la sesión del operador", async () => {
+      startViewAs("jwt-vista");
+      getMeMock.mockResolvedValue({ ...demoUser, viewAs: { by: "Soporte" } } as never);
+
+      await bootstrapSession();
+
+      expect(logoutMock).not.toHaveBeenCalled();
+      expect(useSessionStore.getState().status).toBe("authenticated");
+      sessionStorage.clear();
     });
   });
 

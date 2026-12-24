@@ -5,6 +5,7 @@ import type { AuthUser } from "@/stores/auth.store";
 import { useAuthStore } from "@/stores/auth.store";
 import { buildAuthUser } from "@/test/auth-fixture";
 import { buildTenantBlock } from "@/test/tenant-fixture";
+import { hasPendingLogout, markPendingLogout } from "./auth/pending-logout";
 import { memorySnapshotStore } from "./offline/memory-snapshot-store";
 import { __setSnapshotStoreForTests, snapshotOwner } from "./offline/price-snapshot";
 import { storedSnapshot } from "./offline/price-snapshot-fixture";
@@ -64,6 +65,19 @@ describe("createQueryClient — la caché muere con la sesión (C1)", () => {
     useAuthStore.getState().clearAuth();
 
     expect(localStorage.getItem("sellpoint.quickCatalog")).toBeNull();
+  });
+
+  it("quien entra después de un cierre sin red no hereda el cierre pendiente", () => {
+    createQueryClient();
+    useAuthStore.getState().setAuth("jwt-ana", ana);
+    markPendingLogout();
+    // Ana sale sin red: su cierre sigue pendiente.
+    useAuthStore.getState().clearAuth();
+    expect(hasPendingLogout()).toBe(true);
+
+    // Beto entra: su cookie ya reemplazó a la de Ana, y recargar no lo saca.
+    useAuthStore.getState().setAuth("jwt-beto", beto);
+    expect(hasPendingLogout()).toBe(false);
   });
 
   it("renovar el token NO borra el borrador de la carga rápida", () => {

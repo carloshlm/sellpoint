@@ -1,5 +1,5 @@
 import type { QueryClient } from "@tanstack/react-query";
-import { QueryClientProvider } from "@tanstack/react-query";
+import { onlineManager, QueryClientProvider } from "@tanstack/react-query";
 import { createMemoryHistory, createRouter, RouterProvider } from "@tanstack/react-router";
 import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -22,6 +22,7 @@ import {
   verifyEmail,
 } from "./lib/auth/api";
 import { SESSIONS_QUERY_KEY } from "./lib/auth/hooks";
+import { hasPendingLogout } from "./lib/auth/pending-logout";
 import { __resetSessionBootstrapForTests } from "./lib/auth/session-bootstrap";
 import { createQueryClient } from "./lib/query-client";
 import { routeTree } from "./routeTree.gen";
@@ -296,6 +297,28 @@ describe("Flujos de auth", () => {
     });
     expect(useAuthStore.getState().accessToken).toBeNull();
     expect(useAuthStore.getState().user).toBeNull();
+  });
+
+  // React Query detiene lo que no tiene red: el botón no hacía nada, y la copia
+  // de precios se quedaba en el equipo (verificación del 2026-12-24).
+  it("sin red, cerrar sesión saca a la persona en el acto y deja anotado el cierre", async () => {
+    useAuthStore.getState().setAuth("jwt-demo", demoUser);
+    logoutMock.mockRejectedValue({ statusCode: 0, message: "Network Error", error: "" });
+    const router = await renderRoute("/dashboard");
+    const user = userEvent.setup();
+    await screen.findByRole("button", { name: "Ana" });
+    onTestFinished(() => {
+      onlineManager.setOnline(true);
+      localStorage.removeItem("sellpoint.pendingLogout");
+    });
+    onlineManager.setOnline(false);
+
+    await user.click(screen.getByRole("button", { name: "Ana" }));
+    await user.click(await screen.findByRole("menuitem", { name: "Cerrar sesión" }));
+
+    await waitFor(() => expect(router.state.location.pathname).toBe("/login"));
+    expect(useAuthStore.getState().user).toBeNull();
+    expect(hasPendingLogout()).toBe(true);
   });
 
   it("el nav placeholder de F0 tampoco aparece en las páginas de auth", async () => {

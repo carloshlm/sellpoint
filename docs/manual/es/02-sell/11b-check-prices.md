@@ -52,8 +52,9 @@ tienes SellPointy a la vista.
 
 - Cada equipo guarda la suya. Uno donde nadie ha entrado dice **Este equipo
   todavía no tiene precios guardados**.
-- **Al cerrar sesión, la copia se borra.** Si en tu tienda se va seguido el
-  internet, no cierres sesión en la caja al terminar el día.
+- **Al cerrar sesión, la copia se borra**, también si en ese momento no hay
+  internet. Si en tu tienda se va seguido, no cierres sesión en la caja al
+  terminar el día.
 
 > **Cualquiera que use ese equipo sin conexión puede ver los precios**, sin
 > escribir una contraseña: sin internet no hay cómo comprobar quién es. La copia
