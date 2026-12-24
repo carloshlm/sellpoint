@@ -500,8 +500,8 @@ describe("buscador de sucursales (Carlos, 2026-09-01)", () => {
   });
 });
 
-describe("el menú CATÁLOGOS (Carlos, 2026-09-01 y 2026-09-12)", () => {
-  it("Catálogos ordena Sucursales, Productos y Servicios; Campos y Subcatálogos van en Catálogos personalizados", async () => {
+describe("el menú CATÁLOGOS (Carlos, 2026-09-01, 2026-09-12 y 2026-12-24)", () => {
+  it("ordena Sucursales, Productos y Servicios, y al final Campos y Subcatálogos", async () => {
     mockedCatalogs.listCatalogs.mockResolvedValue(CATALOGOS_SISTEMA);
     mockedCatalogs.listFields.mockResolvedValue([]);
     mockedApi.listWarehouses.mockResolvedValue([almacen({})]);
@@ -518,13 +518,7 @@ describe("el menú CATÁLOGOS (Carlos, 2026-09-01 y 2026-09-12)", () => {
       .getAllByRole("link")
       .map((enlace) => enlace.textContent);
     // Sin `suppliers:read` (y sin Compras ni Gastos) Proveedores no aparece.
-    expect(enlaces).toEqual(["Sucursales", "Productos", "Servicios"]);
-    const motor = screen.getByRole("group", { name: "Catálogos personalizados" });
-    expect(
-      within(motor)
-        .getAllByRole("link")
-        .map((enlace) => enlace.textContent),
-    ).toEqual(["Campos", "Subcatálogos"]);
+    expect(enlaces).toEqual(["Sucursales", "Productos", "Servicios", "Campos", "Subcatálogos"]);
   });
 });
 

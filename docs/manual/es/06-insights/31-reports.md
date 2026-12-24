@@ -9,11 +9,11 @@ cada día, qué te deja más utilidad, cómo cerró cada turno, cuánto impuesto
 cobraste. Todos se pueden
 bajar a Excel para guardarlos, enviarlos a tu contador o trabajarlos a tu modo.
 
-Entra desde el menú de la izquierda, en **Reportes** › **Reportes generales**.
+Entra desde el menú de la izquierda, en **Reportes**, debajo de **Panel**.
 Los ve quien tiene el permiso **Ver reportes**; de fábrica, los roles
 **Administrador**, **Encargado** y **Consulta** (apéndice B).
 
-![Reportes generales](screen:reports-hub)
+![Los reportes, por sección](screen:reports-hub)
 
 ## Qué hay en cada sección
 

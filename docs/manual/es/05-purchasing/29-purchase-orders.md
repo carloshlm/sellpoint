@@ -15,8 +15,8 @@ de lo que de verdad recibiste.
 Las órdenes de compra son del plan Plus y cada negocio decide si las usa. Se
 encienden en **Mi perfil › Datos del negocio** con el interruptor **Usar órdenes
 de compra** (capítulo 12, «Datos del negocio y el ticket»). Al encenderlo
-aparece **Órdenes de compra** en el menú **Compras**. Apagado, una compra es solo
-la factura (capítulo 28, «Compras con la factura del proveedor»).
+aparece **Órdenes de compra** en el menú, en **Compras y gastos**. Apagado, una
+compra es solo la factura (capítulo 28, «Compras con la factura del proveedor»).
 
 ## Hacer el pedido
 

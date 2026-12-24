@@ -244,8 +244,7 @@
     "totalsLabel": "Totales del período"
   },
   "nav": {
-    "group": "Reportes",
-    "general": "Reportes generales"
+    "item": "Reportes"
   },
   "margins": {
     "notice": "Compara el precio y el costo de hoy, sin impuesto, de una pieza o un empaque. El costo es el mismo que guarda cada venta: el de la ficha del producto o, si no lo tiene, el promedio de tus compras.",

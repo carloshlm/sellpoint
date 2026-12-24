@@ -234,7 +234,7 @@ describe("Listado de documentos (F3-DOC-08)", () => {
     await renderRuta("/movements/entries");
     await screen.findByText("ENT-000042");
 
-    await user.type(screen.getByRole("searchbox"), "42");
+    await user.type(screen.getByRole("searchbox", { name: /buscar por folio/i }), "42");
 
     await waitFor(
       () => {
@@ -372,7 +372,7 @@ describe("Listado de documentos (F3-DOC-08)", () => {
 
       expect(await screen.findByText(/todavía no hay/i)).toBeInTheDocument();
 
-      await user.type(screen.getByRole("searchbox"), "999");
+      await user.type(screen.getByRole("searchbox", { name: /buscar por folio/i }), "999");
       await waitFor(
         () => {
           expect(screen.getByText(/coincide/i)).toBeInTheDocument();

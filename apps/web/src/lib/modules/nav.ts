@@ -23,7 +23,7 @@ import {
 import type * as React from "react";
 import type { TenantBlock } from "@/lib/tenant/api";
 
-type NavIcon = React.ComponentType<{
+export type NavIcon = React.ComponentType<{
   className?: string;
   "aria-hidden"?: boolean | "true" | "false";
 }>;

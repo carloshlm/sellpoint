@@ -145,7 +145,7 @@ describe("Categorías de gasto (F9-EXP-03)", () => {
     await renderCategorias(["expenses:read", "expenses:manage"]);
     await screen.findAllByTestId(/^expense-category-/);
 
-    expect(screen.getByRole("link", { name: "Categorías" })).toHaveClass("active");
+    expect(screen.getByRole("link", { name: "Categorías de gastos" })).toHaveClass("active");
     expect(screen.getByRole("link", { name: "Gastos" })).not.toHaveClass("active");
   });
 

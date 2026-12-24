@@ -234,6 +234,6 @@ describe("el registro filtra por fecha de alta (F9-RECEP-20)", () => {
         expect.objectContaining({ query: "rosa@yopmail.com" }),
       ),
     );
-    expect(screen.getByLabelText(/Buscar/)).toHaveValue("rosa@yopmail.com");
+    expect(screen.getByLabelText(/^Buscar (?!en el menú)/)).toHaveValue("rosa@yopmail.com");
   });
 });

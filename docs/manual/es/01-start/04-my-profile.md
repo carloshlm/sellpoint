@@ -4,8 +4,7 @@ who: todos
 ---
 
 **Mi perfil** es tu página dentro de SellPointy. Para abrirla, presiona tu
-nombre, arriba a la derecha, y elige **Mi perfil**; también está en el menú de
-la izquierda, debajo de **Panel**.
+nombre, arriba a la derecha, y elige **Mi perfil**.
 
 Todas las personas ven estas cinco tarjetas:
 

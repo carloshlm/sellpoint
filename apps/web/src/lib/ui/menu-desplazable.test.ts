@@ -32,7 +32,7 @@ import { join } from "node:path";
  * Mismo criterio que `tablas-responsivas.test.ts`: se arregla la CLASE de
  * error, no la instancia.
  */
-const LAYOUT = join(__dirname, "../../components/layout/app-layout.tsx");
+const MENU = join(__dirname, "../../components/layout/side-menu.tsx");
 
 /**
  * La etiqueta de apertura del `<nav>` del menú, tal como está escrita.
@@ -43,10 +43,12 @@ const LAYOUT = join(__dirname, "../../components/layout/app-layout.tsx");
  * cae por el formato es un test que alguien va a terminar borrando.
  */
 function navDelMenu(): string {
-  const fuente = readFileSync(LAYOUT, "utf8");
-  const apertura = /<nav\b[^>]*>/.exec(fuente);
+  const fuente = readFileSync(MENU, "utf8");
+  // Hasta su `className`, y no hasta el primer `>`: el `onScroll` lleva una
+  // flecha (`=>`) que cortaría la etiqueta antes de llegar a las clases.
+  const apertura = /<nav\b[\s\S]*?className="[^"]*"/.exec(fuente);
   if (apertura === null) {
-    throw new Error("No se encontró el <nav> del menú en app-layout.tsx");
+    throw new Error("No se encontró el <nav> del menú en side-menu.tsx");
   }
   return apertura[0];
 }
@@ -67,9 +69,23 @@ describe("menú lateral desplazable (LEY de layout)", () => {
    * clases de arriba dejarían de servir sin que nada se ponga rojo.
    */
   it("el <aside> sigue anclado a la altura de la pantalla en móvil", () => {
-    const fuente = readFileSync(LAYOUT, "utf8");
+    const fuente = readFileSync(MENU, "utf8");
     const aside = fuente.slice(fuente.indexOf("<aside"), fuente.indexOf("</aside>"));
 
     expect(aside).toContain("inset-y-0");
+  });
+
+  /**
+   * F10-MENU — en la computadora también: pegado arriba y de la altura de la
+   * pantalla. Con `md:static` el menú medía lo que la página, y para llegar a
+   * Sistema había que desplazarla entera (Carlos, 2026-12-24).
+   */
+  it("en la computadora el menú se queda fijo mientras la página se mueve", () => {
+    const fuente = readFileSync(MENU, "utf8");
+    const aside = fuente.slice(fuente.indexOf("<aside"), fuente.indexOf("</aside>"));
+
+    expect(aside).toContain("md:sticky");
+    expect(aside).toContain("md:h-[calc(100dvh-");
+    expect(aside).not.toContain("md:static");
   });
 });

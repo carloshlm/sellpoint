@@ -13,7 +13,7 @@ La mercancía que compras para revender no va aquí: va en **Compras** (capítul
 
 ## El listado
 
-En el menú **Gastos › Gastos** está el listado, con un resumen arriba que suma
+En el menú, en **Compras y gastos › Gastos**, está el listado, con un resumen arriba que suma
 lo que tengas filtrado: el total, el impuesto, lo **Pendiente de pago**, lo
 **Pagado** y cuánto va en cada categoría. Los gastos van del día más reciente al
 más viejo, y los del mismo día, del último que registraste al primero.
@@ -101,8 +101,8 @@ anularlo; tú lo anulas aquí, como cualquier gasto.
 
 ## Las categorías
 
-En **Gastos › Categorías** hay tres clases de categorías, cada una en su
-pestaña: **De gastos** (la pantalla abre en esta), **De entradas de efectivo** y
+En el menú, en **Compras y gastos › Categorías de gastos**, hay tres clases de
+categorías, cada una en su pestaña: **De gastos** (la pantalla abre en esta), **De entradas de efectivo** y
 **De retiros de efectivo**. En las tres puedes agregar las tuyas con **Nueva
 categoría**, cambiarles el nombre con **Editar**, o **Desactivar** las que no
 uses: dejan de ofrecerse, pero conservan su historial. **Eliminar** solo

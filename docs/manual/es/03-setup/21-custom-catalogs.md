@@ -10,9 +10,9 @@ Cada negocio guarda datos distintos de sus cosas. Una ferretería quiere la
 formularios, y con los **subcatálogos** creas tus propias listas para elegir de
 ellas.
 
-Los dos están en el menú de la izquierda, en **Catálogos personalizados**. En
-los planes Basic y Pro aparecen con un candado, y al presionarlos te muestran
-los planes.
+Los dos están en el menú de la izquierda, en **Catálogos**: **Campos** y
+**Subcatálogos**. En los planes Basic y Pro aparecen con un candado, y al
+presionarlos te muestran los planes.
 
 ## Agregar un campo
 

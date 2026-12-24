@@ -1,6 +1,6 @@
 import { fullName } from "@sellpoint/shared";
 import { Eye } from "lucide-react";
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { closeViewAs } from "@/lib/auth/view-as";
 import { keepLinksInView } from "@/lib/auth/view-as-links";
@@ -35,6 +35,23 @@ export function ViewAsBanner() {
 
   useEffect(() => (expiresAt ? keepLinksInView() : undefined), [expiresAt]);
 
+  // El aviso se queda arriba al desplazar la página, y el menú lateral también:
+  // le dice cuánto mide para que empiece debajo de él (`side-menu.tsx`).
+  const bannerRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const banner = bannerRef.current;
+    if (!expiresAt || !banner) return;
+    const root = document.documentElement;
+    const observer = new ResizeObserver(() =>
+      root.style.setProperty("--view-as-height", `${banner.offsetHeight}px`),
+    );
+    observer.observe(banner);
+    return () => {
+      observer.disconnect();
+      root.style.removeProperty("--view-as-height");
+    };
+  }, [expiresAt]);
+
   if (!user || !expiresAt) {
     return null;
   }
@@ -46,6 +63,7 @@ export function ViewAsBanner() {
 
   return (
     <div
+      ref={bannerRef}
       role="status"
       data-testid="view-as-banner"
       className="sticky top-0 z-50 flex flex-wrap items-center justify-center gap-x-3 gap-y-1 bg-foreground px-3 py-1.5 text-center text-background text-sm"

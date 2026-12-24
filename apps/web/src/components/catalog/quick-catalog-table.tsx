@@ -27,6 +27,7 @@ import { moneyInputError } from "@/lib/money";
 import { lookupBarcode } from "@/lib/products/api";
 import { useQuickAddProducts } from "@/lib/products/hooks";
 import { useScannerBurst } from "@/lib/scanner/use-scanner-burst";
+import { useIsDesktop } from "@/lib/ui/use-is-desktop";
 import {
   QUICK_MAX_LINES,
   type QuickLine,
@@ -103,19 +104,7 @@ export function QuickCatalogTable({ owner }: { owner: string }) {
    * dejaría ids duplicados en el documento — el defecto que ya arreglamos en
    * el editor de lotes. Solo uno de los dos existe a la vez.
    */
-  const [enPantallaAncha, setEnPantallaAncha] = useState(
-    () => window.matchMedia?.("(min-width: 768px)")?.matches ?? true,
-  );
-
-  useEffect(() => {
-    const consulta = window.matchMedia?.("(min-width: 768px)");
-    if (consulta === undefined) {
-      return;
-    }
-    const alCambiar = (evento: MediaQueryListEvent) => setEnPantallaAncha(evento.matches);
-    consulta.addEventListener("change", alCambiar);
-    return () => consulta.removeEventListener("change", alCambiar);
-  }, []);
+  const enPantallaAncha = useIsDesktop();
 
   const escanerRef = useRef<HTMLInputElement | null>(null);
   const camposRef = useRef(

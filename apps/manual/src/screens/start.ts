@@ -251,6 +251,19 @@ export const START: Screen[] = [
     },
   },
   {
+    // Solo el menú, en una ventana baja: los resultados son pocos y debajo no hay nada.
+    id: "menu-search",
+    chapter: "01-start/03-the-screen.md",
+    as: "owner",
+    path: "/dashboard",
+    viewport: { width: 1024, height: 420 },
+    prepare: async (page) => {
+      await page.getByLabel("Buscar en el menú").fill("margen");
+      await page.getByText("Costo contra precio", { exact: true }).waitFor();
+    },
+    target: (page) => [page.locator("#app-sidebar")],
+  },
+  {
     // Un celular chico: el menú del cajero cabe entero y no sobra media pantalla en blanco.
     id: "menu-phone",
     chapter: "01-start/03-the-screen.md",

@@ -244,8 +244,7 @@
     "totalsLabel": "Period totals"
   },
   "nav": {
-    "group": "Reports",
-    "general": "General reports"
+    "item": "Reports"
   },
   "margins": {
     "notice": "Compares today's price and cost, before tax, for one unit or one pack. The cost is the one every sale records: the product's own cost or, if it has none, the average of your purchases.",

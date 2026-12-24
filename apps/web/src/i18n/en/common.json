@@ -54,7 +54,6 @@
     "build": "Build {{build}}",
     "nav": {
       "dashboard": "Dashboard",
-      "profile": "My profile",
       "system": "System",
       "backoffice": "Backoffice",
       "modules": {
@@ -78,7 +77,7 @@
         "expenses": {
           "group": "Expenses",
           "expenses": "Expenses",
-          "categories": "Categories"
+          "categories": "Expense categories"
         },
         "restaurant": {
           "group": "Restaurant",
@@ -96,7 +95,8 @@
           "group": "Sign-in history"
         }
       },
-      "suppliers": "Suppliers"
+      "suppliers": "Suppliers",
+      "purchasesAndExpenses": "Purchases and expenses"
     },
     "navLabel": "Main navigation",
     "offline": "You're offline. You can't charge or quote until the connection returns.",
@@ -106,6 +106,59 @@
       "label": "User menu",
       "profile": "My profile",
       "logout": "Log out"
+    },
+    "menuSearch": {
+      "label": "Search the menu",
+      "clear": "Clear the search",
+      "empty": "Nothing in the menu matches \"{{query}}\".",
+      "keywords": {
+        "dashboard": "home, overview, summary, alerts",
+        "reports": "download, export, excel, statistics",
+        "sell": "register, cash, checkout, charge, sales, receipt",
+        "quotes": "quotes, estimates",
+        "sales": "sales, receipts, cancel, reprint, returns, refunds",
+        "shiftClose": "cash count, close out, till, end of day",
+        "tables": "dining room, orders",
+        "orders": "orders, checks, bills",
+        "tableSetup": "areas, dining room",
+        "warehouses": "warehouses, branches, locations",
+        "products": "items, merchandise, prices, barcode, ledger, recipes, kits, sizes, colors, models",
+        "services": "labor, prices",
+        "suppliers": "vendors, purchases",
+        "schema": "custom catalogs, custom fields",
+        "lists": "custom catalogs, lists, brands",
+        "entries": "receive, restock, stock",
+        "exits": "waste, shrinkage, expired, write off, stock",
+        "transfers": "in transit, send, move",
+        "counts": "physical inventory, count, stock",
+        "expiring": "lots, batches, expiration, expiry",
+        "customers": "customers, patients",
+        "turns": "tickets, queue, turns",
+        "labStudies": "tests",
+        "diagnosticStudies": "x-rays, ultrasound",
+        "attend": "consultation, prescription, patients",
+        "records": "patients, files, history",
+        "purchases": "invoices, bills, suppliers, vendors",
+        "purchaseOrders": "suppliers, vendors",
+        "expenses": "payments, rent, bills",
+        "expenseCategories": "types",
+        "users": "employees, staff, cashiers, sessions",
+        "roles": "permissions",
+        "devices": "computers, phones, security",
+        "signIns": "access, logins, security",
+        "billing": "subscription, plans, payments, upgrade",
+        "profile": "my details, password, language, passkey, sessions, printer, settings, preferences",
+        "business": "business details, logo, theme, colors, taxes, discounts, receipt",
+        "reportSales": "sold, revenue, income",
+        "reportSalesByProduct": "items",
+        "reportTopSold": "best, popular",
+        "reportTopProfit": "earnings",
+        "reportMargins": "margin, profit, earnings, losses, losing",
+        "reportShifts": "cash count, till",
+        "reportTaxes": "gst, hst, filing",
+        "reportStock": "on hand, inventory",
+        "reportOutOfStock": "missing, restock, reorder"
+      }
     }
   },
   "permissionGate": {

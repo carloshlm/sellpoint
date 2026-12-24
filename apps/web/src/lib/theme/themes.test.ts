@@ -344,6 +344,25 @@ describe("la piel por componente (temas skinned)", () => {
     expect(THEMES["sellpointy-light"].isDark).toBe(false);
   });
 
+  /**
+   * Hay temas de página clara y menú oscuro (Café Expreso, Esmeralda Bosque,
+   * Marino y SellPointy Claro). El pozo de los campos es el de la página: sin
+   * uno propio, el buscador del menú sale blanco con la letra clara del menú
+   * encima, y lo escrito no se lee.
+   */
+  it("el buscador del menú toma sus colores del menú, no de los campos de la página", () => {
+    const rule = css.match(/\.skinned \[data-slot="sidebar"\] \{([^}]*)\}/)?.[1] ?? "";
+
+    for (const token of ["--skin-well", "--skin-well-focus", "--skin-hair"]) {
+      const value = rule.match(new RegExp(`${token}:\\s*([^;]+);`))?.[1] ?? "";
+      expect(value, token).toContain("var(--sidebar-foreground)");
+    }
+    for (const token of ["--skin-accent-ring", "--skin-accent-wash"]) {
+      const value = rule.match(new RegExp(`${token}:\\s*([^;]+);`))?.[1] ?? "";
+      expect(value, token).toContain("var(--sidebar-ring)");
+    }
+  });
+
   it("la piel lee tokens: si esto falla, el barrido no está mirando nada", () => {
     expect(tokensDeLaPiel.length).toBeGreaterThan(10);
   });

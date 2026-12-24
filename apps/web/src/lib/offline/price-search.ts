@@ -1,4 +1,5 @@
 import { barcodeSearchForms, type PriceSnapshotProduct } from "@sellpoint/shared";
+import { fold } from "@/lib/text/fold";
 
 /** Cuántos resultados se pintan: más que eso no lo recorre nadie, se escribe otra palabra. */
 export const PRICE_RESULTS_LIMIT = 50;
@@ -27,14 +28,6 @@ export interface PriceIndex {
   rows: { product: PriceSnapshotProduct; name: string; text: string }[];
   /** Todo lo que identifica a UN producto: SKU, código de barras y código interno. */
   codes: Map<string, PriceResult>;
-}
-
-/** Sin acentos ni mayúsculas: quien busca «jabon» quiere «Jabón». */
-function fold(text: string): string {
-  return text
-    .normalize("NFD")
-    .replace(/\p{Diacritic}/gu, "")
-    .toLowerCase();
 }
 
 /**

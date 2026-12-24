@@ -140,5 +140,5 @@ te pide esperar unos segundos y volver a intentarlo.
 ## Exportar
 
 La plantilla de cada pantalla ya es una copia de lo que tienes. Además, en
-**Reportes generales** el reporte **Catálogo** descarga tus productos activos con
+**Reportes** el reporte **Catálogo** descarga tus productos activos con
 sus campos propios (capítulo 31, «Reportes y exportarlos a Excel»).

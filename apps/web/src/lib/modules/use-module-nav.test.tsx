@@ -54,7 +54,7 @@ describe("useModuleNav — Proveedores ya no es de Compras ni de Gastos (2026-09
     const resultado = grupos();
     expect(resultado.map((g) => g.key)).toEqual(["expenses"]);
     expect(resultado[0]?.links.map((l) => l.to)).toEqual(["/expenses", "/expenses/categories"]);
-    expect(resultado[0]?.links.map((l) => l.label)).toEqual(["Gastos", "Categorías"]);
+    expect(resultado[0]?.links.map((l) => l.label)).toEqual(["Gastos", "Categorías de gastos"]);
 
     useAuthStore.getState().setAuth("jwt", usuario([], ["expenses:read", "suppliers:read"]));
     expect(grupos()).toEqual([]);

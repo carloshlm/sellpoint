@@ -1,6 +1,6 @@
 import { QueryClientProvider } from "@tanstack/react-query";
 import { createMemoryHistory, createRouter, RouterProvider } from "@tanstack/react-router";
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { I18nextProvider } from "react-i18next";
 import { createI18n } from "@/i18n";
@@ -128,6 +128,35 @@ describe("la pestaña de «Ver como»", () => {
       expect(franja).toHaveTextContent("Ana Pérez");
       expect(franja).toHaveTextContent("Farmacia La Paz");
       expect(franja).toHaveTextContent(/solo lectura/i);
+    });
+
+    it("dice cuánto mide, para que el menú fijo empiece debajo de ella", async () => {
+      const measured: ResizeObserverCallback[] = [];
+      vi.stubGlobal(
+        "ResizeObserver",
+        class {
+          constructor(callback: ResizeObserverCallback) {
+            measured.push(callback);
+          }
+          observe() {}
+          unobserve() {}
+          disconnect() {}
+        },
+      );
+      const height = () => document.documentElement.style.getPropertyValue("--view-as-height");
+
+      try {
+        await entrar();
+        const franja = await screen.findByTestId("view-as-banner");
+        Object.defineProperty(franja, "offsetHeight", { value: 36 });
+        for (const callback of measured) callback([], {} as ResizeObserver);
+        expect(height()).toBe("36px");
+
+        cleanup();
+        expect(height()).toBe("");
+      } finally {
+        vi.unstubAllGlobals();
+      }
     });
 
     it("una sesión normal no la tiene", async () => {

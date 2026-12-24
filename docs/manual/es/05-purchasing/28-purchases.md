@@ -9,7 +9,7 @@ vendió, a qué costo y cuánto le debes. Registrarla te deja saber cuánto
 compras, a quién y a qué precio, y cuando la mercancía llega a la sucursal, la
 misma compra la mete al inventario sin volver a teclear nada.
 
-Están en el menú **Compras › Compras**. Cada compra lleva su folio (`COM-000001`).
+Están en el menú **Compras y gastos › Compras**. Cada compra lleva su folio (`COM-000001`).
 
 ![El listado de compras](screen:purchases-list)
 

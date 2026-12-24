@@ -4,9 +4,8 @@ who: dueño
 ---
 
 Los datos de tu negocio y lo que sale impreso en el ticket se configuran en
-**Mi perfil**: presiona tu nombre, arriba a la derecha, y elige **Mi perfil**, o
-entra desde el menú de la izquierda. Estas tarjetas solo las ve quien administra
-el negocio.
+**Mi perfil**: presiona tu nombre, arriba a la derecha, y elige **Mi perfil**.
+Estas tarjetas solo las ve quien administra el negocio.
 
 ## Datos del negocio
 

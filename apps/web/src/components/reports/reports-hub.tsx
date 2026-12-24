@@ -1,22 +1,4 @@
 import { Link } from "@tanstack/react-router";
-import {
-  Boxes,
-  ClipboardCheck,
-  ClipboardList,
-  Coins,
-  FileSpreadsheet,
-  Package,
-  PackageSearch,
-  PackageX,
-  Percent,
-  Scale,
-  ScrollText,
-  Timer,
-  TrendingUp,
-  Truck,
-  Users,
-  Wrench,
-} from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { usePermissions } from "@/lib/auth/permissions";
@@ -25,6 +7,14 @@ import {
   downloadUsersReport,
   downloadWarehousesReport,
 } from "@/lib/reports/api";
+import { REPORT_SECTIONS, type ReportCard } from "@/lib/reports/report-cards";
+
+/** Qué baja cada tarjeta que descarga sin moverse, por su clave. */
+const DOWNLOADS: Record<string, () => Promise<void>> = {
+  products: downloadCatalogReport,
+  users: downloadUsersReport,
+  warehouses: downloadWarehousesReport,
+};
 
 /**
  * F5-HUB-02 — el hub de Reportes.
@@ -40,117 +30,6 @@ import {
  *    pantalla, que ya existe y ya sabe filtrar. Construir una nueva acá sería
  *    mantener dos que dicen lo mismo.
  */
-interface TarjetaDeReporte {
-  key: string;
-  icon: typeof Package;
-  /** Adónde lleva. Ausente en las que descargan sin moverse. */
-  to?: string;
-  /** Qué baja. Ausente en las que navegan. */
-  descargar?: () => Promise<void>;
-  /**
-   * El permiso que hace falta. Vencimientos y tránsito piden `inventory:read`
-   * y no `reports:read`: exportar la pantalla que ya estás viendo no puede
-   * exigir un permiso nuevo (mismo criterio que «reimprimir es leer»).
-   */
-  permiso: string;
-}
-
-/**
- * F10-RPT-05 — las tarjetas van en cinco secciones (Carlos, 2026-11-25: «se
- * pueden agrupar los reportes de ventas, otra agrupación por control de
- * Inventario … y otras agrupaciones que me recomiendes»). Cada sección tiene
- * su título y una línea de ayuda (`reports.hub.sections.<key>`).
- */
-interface SeccionDeReportes {
-  key: "sales" | "profit" | "cash" | "inventory" | "downloads";
-  tarjetas: readonly TarjetaDeReporte[];
-}
-
-const SECCIONES: readonly SeccionDeReportes[] = [
-  {
-    key: "sales",
-    tarjetas: [
-      // Con sus pantallas ya construidas (F5-SALES-03) vuelven a ser enlaces:
-      // ahí se filtra y desde ahí se exporta con los filtros puestos, que es
-      // más útil que bajar el universo entero desde el hub.
-      { key: "sales", icon: FileSpreadsheet, to: "/reports/sales", permiso: "reports:read" },
-      // Ventas con más resolución: una línea de ticket por renglón. Mismo
-      // permiso que Ventas; el catálogo de servicios solo pide un permiso
-      // (`services:read`) y Ventas por producto tampoco pide el de productos.
-      {
-        key: "salesByProduct",
-        icon: PackageSearch,
-        to: "/reports/sales-by-product",
-        permiso: "reports:read",
-      },
-      {
-        key: "salesByService",
-        icon: Wrench,
-        to: "/reports/sales-by-service",
-        permiso: "reports:read",
-      },
-      // F10-RPT-04: el reporte por artículo, en sus tres vistas.
-      { key: "topSold", icon: TrendingUp, to: "/reports/top-sold", permiso: "reports:read" },
-    ],
-  },
-  {
-    key: "profit",
-    tarjetas: [
-      { key: "topProfit", icon: Coins, to: "/reports/top-profit", permiso: "reports:read" },
-      // S6: lo de HOY; el de arriba lee lo ya vendido. «Vendidos bajo su costo» no
-      // tiene tarjeta: es su detalle, y se abre desde ahí y desde el Panel.
-      { key: "margins", icon: Scale, to: "/reports/margins", permiso: "reports:read" },
-    ],
-  },
-  {
-    key: "cash",
-    tarjetas: [
-      // F5-SHIFT-04: cada turno con su arqueo; quien lee ventas lee cierres.
-      { key: "shifts", icon: ClipboardCheck, to: "/reports/shifts", permiso: "reports:read" },
-      // F4-TAX-21: lo cobrado por impuesto y tasa; quien lee ventas lo declara.
-      { key: "taxes", icon: Percent, to: "/reports/taxes", permiso: "reports:read" },
-    ],
-  },
-  {
-    key: "inventory",
-    tarjetas: [
-      { key: "stock", icon: Package, to: "/reports/stock", permiso: "reports:read" },
-      // S7: qué resurtir y qué retirar del catálogo.
-      {
-        key: "outOfStock",
-        icon: PackageX,
-        to: "/reports/out-of-stock",
-        permiso: "reports:read",
-      },
-      // El kardex necesita un producto ELEGIDO, así que la tarjeta lleva al
-      // catálogo: desde ahí se abre la ficha y su pestaña de Kardex, donde
-      // está el botón de exportar (F5-KDX-02). Una pantalla nueva acá pediría
-      // el mismo buscador de productos que el catálogo ya tiene.
-      { key: "kardex", icon: ScrollText, to: "/catalog/products", permiso: "reports:read" },
-      { key: "expiring", icon: Timer, to: "/movements/expiring", permiso: "inventory:read" },
-      { key: "inTransit", icon: Truck, to: "/movements/transfers", permiso: "inventory:read" },
-    ],
-  },
-  {
-    key: "downloads",
-    tarjetas: [
-      {
-        key: "products",
-        icon: ClipboardList,
-        descargar: downloadCatalogReport,
-        permiso: "reports:read",
-      },
-      { key: "users", icon: Users, descargar: downloadUsersReport, permiso: "reports:read" },
-      {
-        key: "warehouses",
-        icon: Boxes,
-        descargar: downloadWarehousesReport,
-        permiso: "reports:read",
-      },
-    ],
-  },
-];
-
 export function ReportsHub() {
   const { t } = useTranslation();
   const { has } = usePermissions();
@@ -159,19 +38,20 @@ export function ReportsHub() {
 
   // Una sección sin tarjetas visibles por permisos no se muestra: un título
   // con nada debajo se lee como un error.
-  const secciones = SECCIONES.map((seccion) => ({
+  const secciones = REPORT_SECTIONS.map((seccion) => ({
     ...seccion,
-    tarjetas: seccion.tarjetas.filter((tarjeta) => has(tarjeta.permiso)),
-  })).filter((seccion) => seccion.tarjetas.length > 0);
+    cards: seccion.cards.filter((tarjeta) => has(tarjeta.permission)),
+  })).filter((seccion) => seccion.cards.length > 0);
 
-  async function descargar(tarjeta: TarjetaDeReporte) {
-    if (tarjeta.descargar === undefined) {
+  async function descargar(tarjeta: ReportCard) {
+    const bajar = DOWNLOADS[tarjeta.key];
+    if (bajar === undefined) {
       return;
     }
     setError(null);
     setBajando(tarjeta.key);
     try {
-      await tarjeta.descargar();
+      await bajar();
     } catch {
       // El fallo se DICE. Una descarga que no ocurre y no avisa deja a la
       // persona esperando un archivo que nunca va a llegar.
@@ -209,7 +89,7 @@ export function ReportsHub() {
             </p>
           </div>
           <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            {seccion.tarjetas.map((tarjeta) => {
+            {seccion.cards.map((tarjeta) => {
               const Icono = tarjeta.icon;
               const titulo = t(`reports.hub.${tarjeta.key}.title`);
               const detalle = t(`reports.hub.${tarjeta.key}.detail`);

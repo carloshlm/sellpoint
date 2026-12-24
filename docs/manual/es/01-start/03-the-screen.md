@@ -10,49 +10,79 @@ barra arriba y, en medio, lo que estás haciendo.
 
 ## El menú
 
-Arriba de todo están **Panel** y **Mi perfil**. El **Panel** es lo primero que
-ves al entrar: a quien administra el negocio le muestra cómo va (capítulo 30),
-y a quien cobra, cómo van sus ventas (capítulo 11). **Mi perfil** tiene tus
-datos y tus preferencias (capítulo 4).
+Arriba de todo está el buscador, y debajo, **Panel** y **Reportes**. El
+**Panel** es lo primero que ves al entrar: a quien administra el negocio le
+muestra cómo va (capítulo 30), y a quien cobra, cómo van sus ventas
+(capítulo 11). **Reportes** tiene todos los reportes (capítulo 31).
 
-Debajo, las opciones se agrupan así:
+Lo demás se agrupa en secciones:
 
 - **Punto de venta**: **Venta**, **Cotización**, **Historial** y **Cierre de
   turno** (Parte 2).
 - **Restaurante**: **Mesas**, **Cuentas** y **Configurar mesas** (capítulo 35),
   solo si el negocio usa mesas y cuentas.
 - **Catálogos**: **Sucursales**, **Productos**, **Servicios** y
-  **Proveedores** (Parte 3).
-- **Catálogos personalizados**: **Campos** y **Subcatálogos** (capítulo 21).
+  **Proveedores** (Parte 3), y **Campos** y **Subcatálogos** (capítulo 21).
 - **Movimientos**: **Entradas**, **Salidas**, **Traspasos**, **Inventario** y
   **Próximos a vencer** (Parte 4).
-- **Reportes**: **Reportes generales** (capítulo 31).
-- **Compras**: **Compras** y **Órdenes de compra** (capítulos 28 y 29).
-- **Gastos**: **Gastos** y **Categorías** (capítulo 27).
-- **Sistema**: **Usuarios**, **Roles** y **Mi plan** (Parte 7).
+- **Compras y gastos**: **Compras** y **Órdenes de compra** (capítulos 28
+  y 29), y **Gastos** y **Categorías de gastos** (capítulo 27).
+- **Sistema**: **Usuarios**, **Equipos autorizados** e **Inicios de sesión**
+  (capítulo 32), **Roles** (capítulo 33) y **Mi plan** (capítulo 34).
+
+**Mi perfil** no está en el menú: se abre desde tu nombre, arriba a la derecha
+(capítulo 4).
 
 No todas las personas ven lo mismo:
 
 - **Tu rol decide qué opciones aparecen.** Con el rol de fábrica **Cajero**,
-  por ejemplo, solo se ven **Panel**, **Mi perfil**, **Punto de venta** y, en
-  **Catálogos**, **Productos** y **Servicios**. Qué puede hacer cada rol está
-  en el apéndice B.
+  por ejemplo, solo se ven **Panel**, **Punto de venta** y, en **Catálogos**,
+  **Productos** y **Servicios**. Qué puede hacer cada rol está en el
+  apéndice B.
 - **Tu plan decide qué opciones funcionan.** Lo que tu plan no incluye aparece
   con un candado: al presionarlo se abre la comparación de planes, para que
-  veas cuál lo trae (capítulo 34). Los grupos **Compras** y **Gastos**, en
-  cambio, no aparecen si tu plan no los incluye.
+  veas cuál lo trae (capítulo 34). **Compras**, **Gastos**, **Equipos
+  autorizados** e **Inicios de sesión**, en cambio, no aparecen si tu plan no
+  los incluye. Si solo incluye **Gastos**, la sección se llama así.
 - **Órdenes de compra** aparece solo si están encendidas en **Mi perfil** ›
   **Datos del negocio** (capítulo 12).
 
-Si el menú no cabe en tu pantalla, desliza la lista hacia abajo. Al final está
-la versión de SellPointy que estás usando.
+### Abrir una sección
+
+El menú muestra abierta la sección de la pantalla en la que estás, y **Punto de
+venta** siempre. Para ver las opciones de otra, presiona su nombre: se abre esa
+y se cierra la anterior. Si cierras la sección en la que estás, un punto junto a
+su nombre te recuerda que ahí sigues.
+
+Si ves pocas opciones, como un cajero, todas las secciones están siempre
+abiertas.
+
+El menú se queda en su lugar aunque te desplaces por la página. Si sus opciones
+no caben en tu pantalla, desliza la lista del menú hacia abajo. Al final está la
+versión de SellPointy que estás usando.
+
+### Buscar en el menú
+
+Cuando no recuerdes dónde está algo, escríbelo en **Buscar en el menú**. No
+importan los acentos ni las mayúsculas, y también puedes usar otras palabras:
+
+- «lote» encuentra **Próximos a vencer**;
+- «margen» encuentra el reporte **Costo contra precio**;
+- «contraseña» encuentra **Mi perfil**.
+
+Presiona el resultado que buscas o, para abrir el primero, la tecla **Enter**.
+Solo aparece lo que tú puedes abrir. El buscador encuentra pantallas, no
+productos ni ventas: esos se buscan en su propia pantalla.
+
+![El buscador del menú también encuentra los reportes](screen:menu-search)
 
 ### Contraer el menú
 
 En la computadora, el botón de las tres rayas, arriba a la izquierda, reduce el
-menú a sus íconos y te deja más espacio para trabajar. Presiónalo otra vez para
-ver el menú completo. Al abrir otra pantalla, el menú vuelve a aparecer
-completo.
+menú a sus íconos y te deja más espacio para trabajar. Al poner el mouse sobre
+un ícono ves su nombre, y la lupa abre el menú completo para buscar. Presiona el
+botón otra vez para regresar al menú completo. Esa computadora recuerda cómo lo
+dejaste.
 
 ## La barra de arriba
 
@@ -73,7 +103,7 @@ En una pantalla angosta, como la de un celular, el menú se esconde para dejarle
 el espacio a lo que estás haciendo:
 
 1. Presiona el botón de las tres rayas, arriba a la izquierda. El menú se abre
-   encima de la pantalla.
+   encima de la pantalla, en la sección donde estás.
 2. Elige una opción y el menú se cierra solo. Para cerrarlo sin elegir nada,
    toca fuera de él.
 

@@ -54,7 +54,6 @@
     "build": "Compilación {{build}}",
     "nav": {
       "dashboard": "Panel",
-      "profile": "Mi perfil",
       "system": "Sistema",
       "backoffice": "Backoffice",
       "modules": {
@@ -78,7 +77,7 @@
         "expenses": {
           "group": "Gastos",
           "expenses": "Gastos",
-          "categories": "Categorías"
+          "categories": "Categorías de gastos"
         },
         "restaurant": {
           "group": "Restaurante",
@@ -96,7 +95,8 @@
           "group": "Inicios de sesión"
         }
       },
-      "suppliers": "Proveedores"
+      "suppliers": "Proveedores",
+      "purchasesAndExpenses": "Compras y gastos"
     },
     "navLabel": "Navegación principal",
     "offline": "Sin conexión. No puedes cobrar ni cotizar hasta que vuelva la red.",
@@ -106,6 +106,59 @@
       "label": "Menú de usuario",
       "profile": "Mi perfil",
       "logout": "Cerrar sesión"
+    },
+    "menuSearch": {
+      "label": "Buscar en el menú",
+      "clear": "Borrar la búsqueda",
+      "empty": "Nada en el menú coincide con «{{query}}».",
+      "keywords": {
+        "dashboard": "inicio, resumen, tablero, indicadores, avisos",
+        "reports": "descargar, exportar, excel, estadísticas",
+        "sell": "caja, cobrar, cobro, vender, ventas, ticket",
+        "quotes": "cotizaciones, presupuestos",
+        "sales": "ventas, tickets, cancelar, reimprimir, devoluciones",
+        "shiftClose": "corte de caja, arqueo, turnos, cerrar",
+        "tables": "salón, comandas",
+        "orders": "comandas, mesas",
+        "tableSetup": "mesas, áreas, salón",
+        "warehouses": "almacenes, tiendas, bodegas, ubicaciones",
+        "products": "artículos, mercancía, precios, código de barras, kardex, recetas, kits, tallas, colores, modelos",
+        "services": "mano de obra, precios",
+        "suppliers": "compras",
+        "schema": "catálogos personalizados, campos propios",
+        "lists": "catálogos personalizados, listas, marcas",
+        "entries": "recibir mercancía, surtir, existencias",
+        "exits": "merma, caducados, dar de baja, existencias",
+        "transfers": "transferencias, en tránsito, enviar, mover",
+        "counts": "inventario físico, conteo, contar, existencias",
+        "expiring": "lotes, caducidad, caducan, vencimientos",
+        "customers": "clientes, pacientes",
+        "turns": "turnos, fila",
+        "labStudies": "análisis",
+        "diagnosticStudies": "rayos x, ultrasonido",
+        "attend": "consulta, receta, pacientes",
+        "records": "expedientes, pacientes",
+        "purchases": "facturas, proveedores",
+        "purchaseOrders": "pedidos, proveedores",
+        "expenses": "pagos, renta, luz",
+        "expenseCategories": "tipos de gasto",
+        "users": "empleados, cajeros, personal, sesiones",
+        "roles": "permisos",
+        "devices": "computadoras, celulares, seguridad",
+        "signIns": "accesos, historial, seguridad",
+        "billing": "suscripción, planes, pagos, contratar",
+        "profile": "mis datos, contraseña, idioma, passkey, sesiones, impresora, ajustes, configuración, preferencias",
+        "business": "datos del negocio, logotipo, tema, colores, impuestos, iva, descuentos, ticket",
+        "reportSales": "vendido, ingresos",
+        "reportSalesByProduct": "artículos",
+        "reportTopSold": "mejores, populares",
+        "reportTopProfit": "ganancia",
+        "reportMargins": "margen, utilidad, ganancia, pérdidas, perdiendo",
+        "reportShifts": "cortes de caja, arqueo",
+        "reportTaxes": "iva, declarar",
+        "reportStock": "existencias, inventario",
+        "reportOutOfStock": "faltantes, resurtir, sin existencias"
+      }
     }
   },
   "permissionGate": {

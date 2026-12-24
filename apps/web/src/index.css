@@ -2154,6 +2154,14 @@
 .skinned [data-slot="sidebar"] {
   border-color: var(--skin-sidebar-line);
   background: var(--skin-sidebar-bg);
+  /* Su buscador es un campo como los demás, pero hundido en el color del menú:
+     con el de la página, en un bitono salía blanco con la letra clara. */
+  --skin-well: color-mix(in srgb, var(--sidebar-foreground) 6%, transparent);
+  --skin-well-focus: color-mix(in srgb, var(--sidebar-foreground) 3%, transparent);
+  --skin-well-shadow: 0 0 transparent;
+  --skin-hair: color-mix(in srgb, var(--sidebar-foreground) 22%, transparent);
+  --skin-accent-ring: var(--sidebar-ring);
+  --skin-accent-wash: color-mix(in srgb, var(--sidebar-ring) 22%, transparent);
 }
 .skinned [data-slot="topbar"] {
   border-color: var(--skin-hair);

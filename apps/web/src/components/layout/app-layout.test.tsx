@@ -120,6 +120,8 @@ async function renderLayout(usuario: AuthUser = usuarioDemo()) {
 
 afterEach(() => {
   useAuthStore.getState().clearAuth();
+  // El menú recuerda si se quedó contraído (F10-MENU).
+  localStorage.clear();
 });
 
 /** F6-RELEASE-04 — el pie del menú dice qué versión corre; el build va en el title. */
