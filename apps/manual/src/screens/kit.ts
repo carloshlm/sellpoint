@@ -16,6 +16,35 @@ import type { Locator, Page } from "playwright";
  */
 export type Actor = "visitor" | "owner" | "cashier" | "newcomer";
 
+/**
+ * Dónde está abierta una cuenta, como lo contesta el API: la caja del negocio y
+ * un celular. En la demo cada captura abre su propia sesión, desde la misma
+ * máquina y sin país: la lista saldría larga, repetida y sin nada que reconocer.
+ */
+export function demoSessions({ current }: { current: boolean }): object[] {
+  const ago = (minutes: number) => new Date(Date.now() - minutes * 60_000).toISOString();
+  const session = (familyId: string, startedAgo: number, usedAgo: number, origin: object) => ({
+    familyId,
+    createdAt: ago(startedAgo),
+    lastUsedAt: ago(usedAgo),
+    expiresAt: ago(-60 * 24 * 7),
+    deviceName: null,
+    country: "MX",
+    current: false,
+    ...origin,
+  });
+  return [
+    session("1", 190, 4, {
+      browser: "Chrome",
+      os: "Windows",
+      deviceName: "Caja 1",
+      ip: "189.203.0.10",
+      current,
+    }),
+    session("2", 60 * 26, 95, { browser: "Safari", os: "iPhone", ip: "201.141.0.22" }),
+  ];
+}
+
 /** Lo que una captura de PDF puede preguntarle al API, con la sesión de quien la toma. */
 export interface ApiSession {
   /** Un GET al API; devuelve su JSON. */

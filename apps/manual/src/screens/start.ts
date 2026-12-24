@@ -1,6 +1,6 @@
 import type { Page } from "playwright";
 import { CASHIER, DEMO, NEWCOMER } from "../demo.js";
-import { authColumn, card, type Screen } from "./kit.js";
+import { authColumn, card, demoSessions, type Screen } from "./kit.js";
 
 /** Quita el foco del último control que se tocó: el anillo azul distrae en el papel. */
 const blur = (page: Page) =>
@@ -230,6 +230,7 @@ export const START: Screen[] = [
     chapter: "01-start/02-sign-in.md",
     as: "owner",
     path: "/profile",
+    apiOverrides: { "/auth/sessions": demoSessions({ current: true }) },
     target: (page) => [card(page, "Sesiones activas")],
   },
 

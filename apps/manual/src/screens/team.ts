@@ -1,5 +1,5 @@
 import type { Locator, Page } from "playwright";
-import { card, type Screen } from "./kit.js";
+import { card, demoSessions, type Screen } from "./kit.js";
 
 const USERS = "07-team/32-users.md";
 const ROLES = "07-team/33-roles.md";
@@ -198,6 +198,11 @@ export const TEAM: Screen[] = [
     as: "owner",
     path: "/system/users",
     prepare: async (page) => {
+      await page.route(/\/users\/[^/]+\/sessions$/, async (route) =>
+        route.request().method() === "GET"
+          ? route.fulfill({ response: await route.fetch(), json: demoSessions({ current: false }) })
+          : route.fallback(),
+      );
       await cashierRow(page).getByRole("button").click();
       await page.getByRole("menuitem", { name: "Sesiones" }).click();
       await page.getByRole("button", { name: "Cerrar todas" }).waitFor();
@@ -212,7 +217,6 @@ export const TEAM: Screen[] = [
     prepare: openSignIns,
     target: (page) => [
       page.getByRole("heading", { name: "Inicios de sesión" }),
-      page.getByLabel("Usuario", { exact: true }),
       page.getByRole("table"),
     ],
   },

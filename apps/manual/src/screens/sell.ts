@@ -485,7 +485,8 @@ export const SELL: Screen[] = [
     prepare: async (page) => {
       await page.getByTestId("price-check-status").waitFor();
       await page.evaluate(() => {
-        Object.defineProperty(navigator, "onLine", { configurable: true, get: () => false });
+        // Un valor y no una función: tsx le agrega un ayudante que aquí no existe.
+        Object.defineProperty(navigator, "onLine", { configurable: true, value: false });
         window.dispatchEvent(new Event("offline"));
       });
       await page.getByLabel("Buscar producto").fill("agua");
