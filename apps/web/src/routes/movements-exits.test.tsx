@@ -568,6 +568,95 @@ describe("La cara de salida del documento (F3-EXIT-02)", () => {
       );
     });
 
+    /**
+     * Carlos, 2026-12-23: con dos renglones del mismo lote, la lista decía «hay
+     * 130» y el aviso «tiene 100». Son los renglones de su captura.
+     */
+    it("la lista resta lo que ya apartaron los renglones de arriba", async () => {
+      const renglon = (lineNo: number, quantity: string, lotCode: string | null) =>
+        fila({
+          id: `line-${lineNo}`,
+          lineNo,
+          quantityInput: quantity,
+          quantityBase: quantity,
+          lotCode,
+        });
+      mocked.getDocument.mockResolvedValue(
+        conLotes(
+          {},
+          {
+            rows: [
+              renglon(1, "10", "ST2"),
+              renglon(2, "30", "ST1"),
+              renglon(3, "130", "ST1"),
+              renglon(4, "40", null),
+            ],
+          },
+        ),
+      );
+      await renderDoc();
+
+      const selectores = await screen.findAllByRole("combobox", { name: "Lote" });
+      expect(selectores.map((select) => opciones(select).slice(1))).toEqual([
+        ["ST2 · vence 28/02/2027 · hay 50", "ST1 · vence 28/05/2027 · hay 130"],
+        ["ST2 · vence 28/02/2027 · quedan 40", "ST1 · vence 28/05/2027 · hay 130"],
+        ["ST2 · vence 28/02/2027 · quedan 40", "ST1 · vence 28/05/2027 · quedan 100"],
+        // Lo que el renglón 3 pide de más no deja el lote en negativo.
+        ["ST2 · vence 28/02/2027 · quedan 40", "ST1 · vence 28/05/2027 · quedan 0"],
+      ]);
+    });
+
+    it("un renglón en automático no aparta, y otro producto con el mismo código de lote tampoco", async () => {
+      mocked.getDocument.mockResolvedValue(
+        conLotes(
+          {},
+          {
+            rows: [
+              fila({ quantityBase: "10" }),
+              fila({ id: "line-2", lineNo: 2, productId: "p2", lotCode: "ST2", quantityBase: "5" }),
+              fila({ id: "line-3", lineNo: 3, lotCode: "ST2", quantityBase: "49" }),
+              fila({ id: "line-4", lineNo: 4 }),
+            ],
+            products: [barras(), barras({ id: "p2", sku: "OTRO" })],
+          },
+        ),
+      );
+      await renderDoc();
+
+      const selectores = await screen.findAllByRole("combobox", { name: "Lote" });
+      expect(selectores.map((select) => opciones(select)[1])).toEqual([
+        "ST2 · vence 28/02/2027 · hay 50",
+        "ST2 · vence 28/02/2027 · hay 50",
+        "ST2 · vence 28/02/2027 · hay 50",
+        "ST2 · vence 28/02/2027 · queda 1",
+      ]);
+    });
+
+    it("a granel resta sin perder decimales", async () => {
+      mocked.getDocument.mockResolvedValue(
+        conLotes(
+          {},
+          {
+            rows: [
+              fila({ lotCode: "Q1", quantityBase: "0.1" }),
+              fila({ id: "line-2", lineNo: 2, lotCode: "Q1", quantityBase: "0.2" }),
+              fila({ id: "line-3", lineNo: 3 }),
+            ],
+            products: [
+              barras({
+                baseUnit: "kg",
+                lots: [{ lotCode: "Q1", expiresAt: null, quantity: "2.5", expired: false }],
+              }),
+            ],
+          },
+        ),
+      );
+      await renderDoc();
+
+      const selectores = await screen.findAllByRole("combobox", { name: "Lote" });
+      expect(opciones(selectores[2] as HTMLElement)[1]).toBe("Q1 · quedan 2.200");
+    });
+
     it("elegir uno lo guarda solo y suelta la ubicación y la caducidad del anterior", async () => {
       mocked.getDocument.mockResolvedValue(conLotes());
       mocked.updateDocumentLine.mockResolvedValue({});

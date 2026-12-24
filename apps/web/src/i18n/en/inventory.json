@@ -137,6 +137,8 @@
     "lotPlanTakeNoLot": "{{quantity}} with no lot",
     "lotExpires": "expires {{date}}",
     "lotExpired": "expired {{date}}",
+    "lotLeft_one": "{{quantity}} left",
+    "lotLeft": "{{quantity}} left",
     "lotOnHand": "{{quantity}} on hand",
     "lotRecommended": "Recommended: first to expire",
     "lotAutomatic": "First to expire",

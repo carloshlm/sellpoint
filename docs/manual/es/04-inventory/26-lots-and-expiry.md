@@ -75,9 +75,11 @@ columna **Lote**:
   que vence después.
 - Para sacar de otro, ábrelo y elige: cada lote dice cuándo vence y cuánto hay
   en la sucursal. Un lote vencido también aparece, con la fecha en que
-  **venció**.
+  **venció**. Si un renglón de arriba ya eligió ese lote, dice cuánto
+  **queda**.
 - Con un lote elegido, el renglón sale solo de ese lote. Si pides más de lo que
-  tiene, el renglón te avisa y no puedes confirmar.
+  tiene, sumando todos los renglones que lo usan, el renglón te avisa y no
+  puedes confirmar.
 - Para sacar de dos lotes a la vez, elige el lote del primer renglón y agrega
   otra vez el producto: se abre otro renglón con su propio lote.
 - Para dejar de elegir, regresa a **Recomendado: el que vence primero**.

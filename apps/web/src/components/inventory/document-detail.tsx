@@ -58,7 +58,7 @@ import {
 } from "./count-breakdown";
 import { CountPanel, CountSummary } from "./count-panel";
 import { DocumentHeaderForm } from "./document-header-form";
-import { ExitLotCell } from "./exit-lot-cell";
+import { ExitLotCell, lotsTakenAbove } from "./exit-lot-cell";
 import { PrintDocumentButton } from "./print-document-button";
 
 const DEBOUNCE_MS = 400;
@@ -235,6 +235,8 @@ export function DocumentDetail({ documentId }: DocumentDetailProps) {
   const conUbicacion =
     usaUbicaciones && (document.type === "entry" || document.type === "physical_count");
   const productosPorId = new Map(document.products.map((p) => [p.id, p]));
+  // Lo que cada renglón ya no puede tomar de un lote porque lo apartó otro.
+  const takenAbove = conLoteDeSalida ? lotsTakenAbove(document.rows) : undefined;
   // F10-BULK-08: el total de cada producto con varios renglones. Es de
   // entradas, salidas y traspasos: el conteo tiene su propio resumen.
   const summaries = esConteo
@@ -507,6 +509,7 @@ export function DocumentDetail({ documentId }: DocumentDetailProps) {
                         conCosto={conCosto}
                         conLote={conLote}
                         conLoteDeSalida={conLoteDeSalida}
+                        takenAbove={takenAbove?.get(row.id)}
                         conUbicacion={conUbicacion}
                         esSalida={document.type === "exit"}
                         esConteo={esConteo}
@@ -617,6 +620,7 @@ function LineRow({
   conCosto,
   conLote,
   conLoteDeSalida,
+  takenAbove,
   conUbicacion,
   esSalida,
   esConteo,
@@ -634,6 +638,8 @@ function LineRow({
   conCosto: boolean;
   conLote: boolean;
   conLoteDeSalida: boolean;
+  /** Lo que los renglones de arriba apartaron de cada lote; solo en una salida. */
+  takenAbove: ReadonlyMap<string, string> | undefined;
   conUbicacion: boolean;
   esSalida: boolean;
   esConteo: boolean;
@@ -1288,7 +1294,13 @@ function LineRow({
         )}
         {conLoteDeSalida && (
           <td className="px-2 py-2">
-            <ExitLotCell documentId={documentId} row={row} product={product} editable={editable} />
+            <ExitLotCell
+              documentId={documentId}
+              row={row}
+              product={product}
+              takenAbove={takenAbove}
+              editable={editable}
+            />
           </td>
         )}
         {/*

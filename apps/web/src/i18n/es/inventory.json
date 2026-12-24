@@ -137,6 +137,8 @@
     "lotPlanTakeNoLot": "{{quantity}} sin lote",
     "lotExpires": "vence {{date}}",
     "lotExpired": "venció {{date}}",
+    "lotLeft_one": "queda {{quantity}}",
+    "lotLeft": "quedan {{quantity}}",
     "lotOnHand": "hay {{quantity}}",
     "lotRecommended": "Recomendado: el que vence primero",
     "lotAutomatic": "El que vence primero",

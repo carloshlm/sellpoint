@@ -1,4 +1,4 @@
-import { formatQuantity } from "@sellpoint/shared";
+import { addQuantities, formatQuantity } from "@sellpoint/shared";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { resolveUiLocale } from "@/lib/accept-language";
@@ -7,6 +7,30 @@ import { updateDocumentLine } from "@/lib/inventory/api";
 import { formatCalendarDate } from "@/lib/inventory/format-date";
 import { DOCUMENTS_QUERY_KEY } from "@/lib/inventory/hooks";
 import type { DocumentProduct, DocumentRow, ExitLotOption } from "@/lib/inventory/types";
+
+/** Lo apartado de cada lote de un producto, por código y en unidad base. */
+type TakenByLot = ReadonlyMap<string, string>;
+
+/**
+ * Lo que los renglones de ARRIBA ya apartaron de cada lote, por renglón. Va en
+ * el orden del documento, como «Disponible» y «Stock», y como cuenta el API.
+ *
+ * Solo cuentan los que ELIGIERON lote: uno en automático cede el suyo si otro
+ * lo elige (`allocateFefo`), así que no se lo quita a nadie.
+ */
+export function lotsTakenAbove(rows: readonly DocumentRow[]): Map<string, TakenByLot> {
+  const byProduct = new Map<string, TakenByLot>();
+  const byRow = new Map<string, TakenByLot>();
+  for (const row of rows) {
+    const taken = byProduct.get(row.productId) ?? new Map<string, string>();
+    byRow.set(row.id, taken);
+    if (row.lotCode !== null) {
+      const total = addQuantities(taken.get(row.lotCode) ?? "0", row.quantityBase ?? "0");
+      byProduct.set(row.productId, new Map(taken).set(row.lotCode, total));
+    }
+  }
+  return byRow;
+}
 
 /**
  * De qué lote sale una línea de SALIDA (Carlos, 2026-12-23): «que sí te
@@ -17,16 +41,21 @@ import type { DocumentProduct, DocumentRow, ExitLotOption } from "@/lib/inventor
  * siempre (primero lo que vence antes): si se pide más de lo que tiene el
  * primero, sigue con el siguiente. Debajo se lee de dónde va a salir. Elegir
  * un lote saca SOLO de ese, y si no alcanza la fila lo dice.
+ *
+ * Cada lote dice lo que queda para ESTE renglón: lo que hay menos lo que ya
+ * apartaron los de arriba (`takenAbove`). Es el mismo número del aviso.
  */
 export function ExitLotCell({
   documentId,
   row,
   product,
+  takenAbove,
   editable,
 }: {
   documentId: string;
   row: DocumentRow;
   product: DocumentProduct | undefined;
+  takenAbove: TakenByLot | undefined;
   editable: boolean;
 }) {
   const { t, i18n } = useTranslation();
@@ -64,8 +93,12 @@ export function ExitLotCell({
   }
 
   const selected = save.isPending ? save.variables : row.lotCode;
-  const describe = (lot: ExitLotOption) =>
-    [
+  const describe = (lot: ExitLotOption) => {
+    const taken = takenAbove?.get(lot.lotCode) ?? "0";
+    const left = addQuantities(lot.quantity, `-${taken}`);
+    // Si los de arriba piden de más, el lote se acaba: no queda en negativo.
+    const quantity = formatQuantity(left.startsWith("-") ? "0" : left, product.baseUnit);
+    return [
       lot.lotCode,
       ...(lot.expiresAt === null
         ? []
@@ -74,10 +107,11 @@ export function ExitLotCell({
               date: formatCalendarDate(lot.expiresAt, locale),
             }),
           ]),
-      t("inventory.document.lotOnHand", {
-        quantity: formatQuantity(lot.quantity, product.baseUnit),
-      }),
+      taken === "0"
+        ? t("inventory.document.lotOnHand", { quantity })
+        : t("inventory.document.lotLeft", { quantity, count: Number(quantity) }),
     ].join(" · ");
+  };
   // Un lote elegido que se quedó sin existencias ya no viene en la lista, pero
   // la línea lo sigue teniendo: sin su opción, el selector diría otro.
   const options =
