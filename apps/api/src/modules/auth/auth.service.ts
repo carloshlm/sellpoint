@@ -43,8 +43,8 @@ import { AuthRepository } from "./repositories/auth.repository";
 import { OneTimeTokenService } from "./services/one-time-token.service";
 import { resolveOwnFamilyId } from "./services/own-family";
 import { RefreshTokenService } from "./services/refresh-token.service";
-import { groupSessionsByFamily, type SessionSummary } from "./services/session-list";
 import { TokenService } from "./services/token.service";
+import { sessionOrigin } from "./sessions/session-list";
 import type { DeviceCookie } from "./trusted-devices/device-credential";
 import {
   type DeviceAdmission,
@@ -539,6 +539,15 @@ export class AuthService implements OnModuleInit {
     secondStep?: VerifiedSecondStep["kind"],
   ): Promise<LoginResult> {
     const { tenantId } = user;
+    // Se leyó antes de esperar a la persona: si entre tanto la suspendieron, esta
+    // sesión nacería después de que se cerraron las suyas.
+    const { status } = await tx.user.findUniqueOrThrow({
+      where: { id: user.id },
+      select: { status: true },
+    });
+    if (status === "suspended") {
+      throw new ForbiddenException({ message: "auth.account_suspended" });
+    }
     const permissions = await this.authRepository.resolvePermissionCodes(tx, user.id);
     const tenantRow = await tx.tenant.findUniqueOrThrow({
       where: { id: tenantId },
@@ -546,14 +555,16 @@ export class AuthService implements OnModuleInit {
     });
     const { token: rawRefreshToken, tokenHash } = this.oneTimeTokenService.generate();
     const refreshExpiresAt = this.refreshTokenService.buildExpiry();
+    const familyId = randomUUID();
 
     await this.authRepository.createRefreshToken(tx, {
       tenantId,
       userId: user.id,
       tokenHash,
-      familyId: randomUUID(),
+      familyId,
       expiresAt: refreshExpiresAt,
       deviceId: device.deviceId,
+      ...sessionOrigin(meta),
       ...(secondStep && { mfaAt: this.clock.now() }),
     });
 
@@ -575,6 +586,7 @@ export class AuthService implements OnModuleInit {
       permissions,
       locale,
       ...(secondStep && { mfa: true }),
+      sid: familyId,
     });
 
     return {
@@ -756,6 +768,7 @@ export class AuthService implements OnModuleInit {
           expiresAt: refreshExpiresAt,
           mfaAt,
           deviceId: device.deviceId,
+          ...sessionOrigin(meta),
         });
 
         const locale = user.locale as "es" | "en";
@@ -765,6 +778,7 @@ export class AuthService implements OnModuleInit {
           permissions,
           locale,
           ...(mfaAt && { mfa: true }),
+          sid: row.familyId,
         });
 
         return {
@@ -1080,39 +1094,17 @@ export class AuthService implements OnModuleInit {
     // distinguir el orden de forma determinista.
     await this.bumpPermEpoch(user.userId, this.clock.now());
 
+    const sessionId = user.sessionId ?? currentFamilyId;
     const accessToken = this.tokenService.signAccessToken({
       sub: user.userId,
       tenantId: user.tenantId,
       permissions,
       locale: row.locale as "es" | "en",
       ...(user.mfa && { mfa: true }),
+      ...(sessionId && { sid: sessionId }),
     });
 
     return { accessToken, expiresIn: this.accessTtlSeconds };
-  }
-
-  /**
-   * F1-WEB-AUTH-10: sesiones activas del usuario = familias de refresh vivas.
-   * `RefreshToken` no guarda userAgent ni IP, así que se devuelve solo lo que
-   * existe; el agrupado por familia vive en una función pura testeada aparte.
-   */
-  async listSessions(
-    user: AuthUser,
-    rawRefreshToken: string | undefined,
-  ): Promise<SessionSummary[]> {
-    const rows = await this.authRepository.findActiveRefreshTokensForUser(
-      user.tenantId,
-      user.userId,
-      this.clock.now(),
-    );
-    const currentFamilyId = await resolveOwnFamilyId(
-      this.authRepository,
-      this.oneTimeTokenService,
-      rawRefreshToken,
-      user.userId,
-    );
-
-    return groupSessionsByFamily(rows, currentFamilyId);
   }
 
   /**

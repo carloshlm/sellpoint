@@ -41,6 +41,7 @@ function renderTable(
     onResendInvitation: (user: UserDetail) => void;
     onResetPassword: (user: UserDetail) => void;
     onPasskeys: (user: UserDetail) => void;
+    onSessions: (user: UserDetail) => void;
   }> = {},
 ) {
   return render(
@@ -55,6 +56,7 @@ function renderTable(
         onResendInvitation={overrides.onResendInvitation ?? vi.fn()}
         onResetPassword={overrides.onResetPassword ?? vi.fn()}
         onPasskeys={overrides.onPasskeys ?? vi.fn()}
+        onSessions={overrides.onSessions ?? vi.fn()}
       />
     </I18nextProvider>,
   );

@@ -1,4 +1,5 @@
 import type { PasskeysService } from "../auth/passkeys/passkeys.service";
+import type { SessionsService } from "../auth/sessions/sessions.service";
 import type { AuthUser } from "../auth/types/auth-user";
 import { UsersAdminController } from "./users-admin.controller";
 import type { UserDetail, UsersAdminService } from "./users-admin.service";
@@ -55,7 +56,17 @@ function buildController(overrides?: Partial<Record<keyof UsersAdminService, jes
     resetOf: jest.fn().mockResolvedValue({ passkeys: [], recoveryCodesLeft: 0 }),
   } as unknown as PasskeysService;
 
-  const controller = new UsersAdminController(usersAdminService, warehouseScopeService, passkeys);
+  const sessions = {
+    listOf: jest.fn().mockResolvedValue([]),
+    closeOf: jest.fn().mockResolvedValue([]),
+  } as unknown as SessionsService;
+
+  const controller = new UsersAdminController(
+    usersAdminService,
+    warehouseScopeService,
+    passkeys,
+    sessions,
+  );
   const request = { ip: "1.2.3.4", headers: { "user-agent": "jest" } } as never;
   return { controller, usersAdminService, warehouseScopeService, request };
 }

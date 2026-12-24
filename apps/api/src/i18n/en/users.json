@@ -16,5 +16,6 @@
   "no_passkeys": "This person has no passkeys",
   "cannot_change_higher_passkey_rule": "You can't change how someone with more permissions than you signs in",
   "device_rule_not_for_admins": "You can't limit someone who manages users to authorized devices: there always has to be someone who can approve them",
-  "register_own_passkey_first": "First add your own passkey in “My profile”"
+  "register_own_passkey_first": "First add your own passkey in “My profile”",
+  "cannot_close_own_sessions": "Close your own sessions from “My profile”"
 }

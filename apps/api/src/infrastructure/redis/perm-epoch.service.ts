@@ -2,6 +2,11 @@ import { Inject, Injectable, Logger } from "@nestjs/common";
 import type { Redis } from "ioredis";
 import { REDIS_CLIENT } from "./redis.tokens";
 
+/** F10-SESS: existe mientras pueda quedar un access token de una sesión cerrada. */
+export function closedSessionKey(familyId: string): string {
+  return `closed-session:${familyId}`;
+}
+
 /**
  * f1-auth AD-8: contrato de invalidación de permisos vigentes. Extraído acá
  * (F1-RBAC-04) desde `AuthService.bumpPermEpoch` (que sigue existiendo,
@@ -28,6 +33,30 @@ export class PermEpochService {
 
   async bumpUserEpoch(userId: string, now: Date): Promise<void> {
     await this.bump(`perm-epoch:${userId}`, now);
+  }
+
+  /**
+   * F10-SESS: corta el acceso de estas sesiones sin tocar las demás de esa
+   * persona. A diferencia de la época, es exacto: también alcanza a un token
+   * firmado en este mismo segundo. Dura lo que puede vivir ese token.
+   */
+  async closeSessions(familyIds: string[], accessTtlSeconds: number): Promise<void> {
+    if (familyIds.length === 0) {
+      return;
+    }
+    try {
+      const pipeline = this.redis.pipeline();
+      for (const familyId of familyIds) {
+        pipeline.set(closedSessionKey(familyId), "1", "EX", accessTtlSeconds);
+      }
+      await pipeline.exec();
+    } catch (error) {
+      this.logger.warn(
+        `Redis inalcanzable al cerrar ${familyIds.length} sesiones, fail-open: ${
+          error instanceof Error ? error.message : String(error)
+        }`,
+      );
+    }
   }
 
   private async bump(key: string, now: Date): Promise<void> {

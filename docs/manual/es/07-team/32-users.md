@@ -75,10 +75,27 @@ persona. Las opciones cambian según su estado.
 | **Reenviar invitación** | Si está invitado | Le manda un correo nuevo con un enlace nuevo. |
 | **Restablecer contraseña** | Si está activo | Le manda el correo para elegir una contraseña nueva, el mismo de «¿Olvidaste tu contraseña?». |
 | **Passkeys** | Si tiene alguna y no eres tú | Muestra sus passkeys y te deja quitárselas. |
+| **Sesiones** | Si está activo y no eres tú | Muestra dónde está abierta su cuenta y te deja cerrarla. |
 
 Un usuario **no se borra**: se suspende. Así su nombre sigue en las ventas y
 los movimientos que hizo. Si intenta entrar, verá **Esta cuenta está
 suspendida**.
+
+## Ver dónde está abierta su cuenta
+
+En sus **Acciones**, elige **Sesiones**. Ves cada navegador donde tiene abierta su cuenta, con
+su último uso, cuándo entró, su dirección en internet (IP) y, si es un equipo autorizado, su
+nombre.
+
+![Las sesiones de un usuario](screen:user-sessions)
+
+- **Cerrar**, en un renglón, la cierra en ese equipo.
+- **Cerrar todas** la cierra en todos.
+
+Te pide confirmar. La sesión se corta en ese momento, pero la persona puede volver a entrar
+con su contraseña. Si ya no debe entrar, usa **Suspender**: también cierra todas sus sesiones, y
+al reactivarla tiene que iniciar sesión otra vez. Tus propias sesiones se cierran en **Mi
+perfil** (capítulo 2).
 
 ## Exigir la passkey
 

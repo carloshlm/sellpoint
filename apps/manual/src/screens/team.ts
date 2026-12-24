@@ -150,6 +150,18 @@ export const TEAM: Screen[] = [
     ],
   },
   {
+    id: "user-sessions",
+    chapter: USERS,
+    as: "owner",
+    path: "/system/users",
+    prepare: async (page) => {
+      await cashierRow(page).getByRole("button").click();
+      await page.getByRole("menuitem", { name: "Sesiones" }).click();
+      await page.getByRole("button", { name: "Cerrar todas" }).waitFor();
+    },
+    target: (page) => [page.getByRole("dialog")],
+  },
+  {
     // Se marca como ejemplo, sin presionar «Autorizar».
     id: "device-people",
     chapter: USERS,

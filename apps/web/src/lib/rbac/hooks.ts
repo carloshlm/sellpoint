@@ -1,15 +1,18 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { ApiError } from "@/lib/api";
+import type { ActiveSession } from "@/lib/auth/api";
 import type { PasskeyList } from "@/lib/auth/passkeys";
 import { resyncSession } from "@/lib/auth/session-resync";
 import { useAuthStore } from "@/stores/auth.store";
 import {
   type CreateRoleInput,
   type CreateUserInput,
+  closeUserSessions,
   createRole,
   createUser,
   deleteRole,
   getUserPasskeys,
+  getUserSessions,
   getWarehouseScope,
   listPermissions,
   listRoles,
@@ -165,6 +168,29 @@ export function useResetUserPasskeys() {
     mutationFn: resetUserPasskeys,
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: USERS_QUERY_KEY });
+    },
+  });
+}
+
+const userSessionsKey = (userId: string) => [...USERS_QUERY_KEY, userId, "sessions"] as const;
+
+/** F10-SESS: se pide al abrir el diálogo, y siempre al día. */
+export function useUserSessions(userId: string) {
+  return useQuery<ActiveSession[], ApiError>({
+    queryKey: userSessionsKey(userId),
+    queryFn: () => getUserSessions(userId),
+    staleTime: 0,
+  });
+}
+
+/** Una por su `familyId`, o todas con `null`. */
+export function useCloseUserSessions(userId: string) {
+  const queryClient = useQueryClient();
+  return useMutation<ActiveSession[], ApiError, string | null>({
+    mutationFn: (familyId) => closeUserSessions(userId, familyId),
+    onSuccess: (sessions) => queryClient.setQueryData(userSessionsKey(userId), sessions),
+    onError: () => {
+      void queryClient.invalidateQueries({ queryKey: userSessionsKey(userId) });
     },
   });
 }

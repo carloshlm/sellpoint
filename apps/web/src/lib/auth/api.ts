@@ -171,19 +171,37 @@ export async function changePassword(input: ChangePasswordInput): Promise<Refres
 }
 
 /**
- * Sesión activa = FAMILIA de refresh tokens viva. El backend no guarda
- * userAgent ni IP, así que no hay "Chrome en Windows" para mostrar: solo
- * cuándo empezó, cuándo vence y si es la sesión desde la que estás mirando.
+ * F10-SESS — una sesión es una FAMILIA de refresh tokens viva. Lo que falta en
+ * `null` es de una sesión de antes de guardarlo, hasta que se renueva.
  */
 export interface ActiveSession {
   familyId: string;
   createdAt: string;
+  lastUsedAt: string;
   expiresAt: string;
+  browser: string | null;
+  os: string | null;
+  /** El nombre del equipo autorizado, si se usa desde uno. */
+  deviceName: string | null;
+  ip: string | null;
+  /** La sesión desde la que estás mirando. */
   current: boolean;
 }
 
 export async function getSessions(): Promise<ActiveSession[]> {
   const { data } = await api.get<ActiveSession[]>("/auth/sessions");
+  return data;
+}
+
+/** Cierra una. Devuelve las que quedan, como las demás de sesiones. */
+export async function closeSession(familyId: string): Promise<ActiveSession[]> {
+  const { data } = await api.delete<ActiveSession[]>(`/auth/sessions/${familyId}`);
+  return data;
+}
+
+/** Cierra todas menos desde la que se pide. */
+export async function closeOtherSessions(): Promise<ActiveSession[]> {
+  const { data } = await api.post<ActiveSession[]>("/auth/sessions/close-others");
   return data;
 }
 

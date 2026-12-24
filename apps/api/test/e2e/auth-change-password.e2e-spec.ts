@@ -286,10 +286,15 @@ describe("POST /auth/change-password + GET /auth/sessions (e2e)", () => {
     expect(sessions.filter((s) => s.current)).toHaveLength(1);
     for (const session of sessions) {
       expect(Object.keys(session).sort()).toEqual([
+        "browser",
         "createdAt",
         "current",
+        "deviceName",
         "expiresAt",
         "familyId",
+        "ip",
+        "lastUsedAt",
+        "os",
       ]);
     }
     expect(JSON.stringify(sessions)).not.toContain("tokenHash");

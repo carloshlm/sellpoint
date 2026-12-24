@@ -28,6 +28,8 @@ vi.mock("../lib/rbac/api", () => ({
   reactivateUser: vi.fn(),
   resendInvitation: vi.fn(),
   getUserPasskeys: vi.fn(),
+  getUserSessions: vi.fn(),
+  closeUserSessions: vi.fn(),
   resetUserPasskeys: vi.fn(),
   listRoles: vi.fn(),
   createRole: vi.fn(),
@@ -224,6 +226,46 @@ describe("/system/users", () => {
     );
     expect(mockedApi.resetUserPasskeys).toHaveBeenCalledWith(other.id, expect.anything());
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+
+  it("F10-SESS: el administrador ve dónde está abierta la cuenta de alguien y cierra una o todas", async () => {
+    const user = userEvent.setup();
+    vi.spyOn(window, "confirm").mockReturnValue(true);
+    useAuthStore.getState().setAuth("jwt-demo", demoUser(["users:read", "users:manage"]));
+    const other = USERS.find(({ id, status }) => id !== demoUser([]).id && status === "active");
+    if (!other) throw new Error("sin usuarios de prueba");
+    const till = {
+      familyId: "f1",
+      createdAt: "2026-12-01T15:00:00.000Z",
+      lastUsedAt: "2026-12-02T15:00:00.000Z",
+      expiresAt: "2026-12-09T15:00:00.000Z",
+      browser: "Chrome",
+      os: "Windows",
+      deviceName: "Caja 1",
+      ip: "189.1.2.3",
+      current: false,
+    };
+    const phone = { ...till, familyId: "f2", browser: "Safari", os: "iPhone", deviceName: null };
+    mockedApi.getUserSessions.mockResolvedValue([till, phone]);
+    mockedApi.closeUserSessions.mockResolvedValueOnce([till]).mockResolvedValueOnce([]);
+    await renderRoute("/system/users", "es");
+
+    const row = (await screen.findByText(other.email)).closest("tr");
+    await user.click(within(row as HTMLElement).getByRole("button", { name: "Acciones" }));
+    await user.click(await screen.findByRole("menuitem", { name: "Sesiones" }));
+
+    const dialog = await screen.findByRole("dialog");
+    expect(await within(dialog).findByText("Equipo autorizado: Caja 1")).toBeInTheDocument();
+    await user.click(
+      within(dialog).getByRole("button", { name: "Cerrar la sesión de Safari · iPhone" }),
+    );
+    await waitFor(() => expect(within(dialog).getAllByRole("listitem")).toHaveLength(1));
+    expect(mockedApi.closeUserSessions).toHaveBeenLastCalledWith(other.id, "f2");
+
+    await user.click(within(dialog).getByRole("button", { name: "Cerrar todas" }));
+    expect(await within(dialog).findByText(/no tiene ninguna sesión abierta/)).toBeInTheDocument();
+    expect(mockedApi.closeUserSessions).toHaveBeenLastCalledWith(other.id, null);
+    expect(within(dialog).queryByRole("button", { name: "Cerrar todas" })).not.toBeInTheDocument();
   });
 
   it("F10-PASSKEY: si el servidor no lo permite, el motivo se lee en el diálogo", async () => {

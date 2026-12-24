@@ -16,6 +16,8 @@ import { AuthRepository } from "./repositories/auth.repository";
 import { OneTimeTokenService } from "./services/one-time-token.service";
 import { RefreshTokenService } from "./services/refresh-token.service";
 import { TokenService } from "./services/token.service";
+import { SessionsController } from "./sessions/sessions.controller";
+import { SessionsService } from "./sessions/sessions.service";
 import { DeviceGateService } from "./trusted-devices/device-gate.service";
 import { TrustedDevicesController } from "./trusted-devices/trusted-devices.controller";
 import { TrustedDevicesService } from "./trusted-devices/trusted-devices.service";
@@ -27,7 +29,7 @@ import { TrustedDevicesService } from "./trusted-devices/trusted-devices.service
 // AppModule, sin duplicar el provider.
 @Module({
   imports: [TenantsModule, MailModule, AuditModule, BillingModule, LegalModule],
-  controllers: [AuthController, PasskeysController, TrustedDevicesController],
+  controllers: [AuthController, PasskeysController, SessionsController, TrustedDevicesController],
   providers: [
     AuthService,
     AuthRepository,
@@ -39,6 +41,7 @@ import { TrustedDevicesService } from "./trusted-devices/trusted-devices.service
     AuthChallengeService,
     SecondStepService,
     PasskeysService,
+    SessionsService,
     DeviceGateService,
     TrustedDevicesService,
   ],
@@ -47,6 +50,7 @@ import { TrustedDevicesService } from "./trusted-devices/trusted-devices.service
   // `PasswordResetToken` real y debe pasar por el MISMO repositorio y el
   // MISMO generador de tokens que forgot-password — nunca por SQL propio.
   // PasskeysService (F10-PASSKEY): el rescate desde Usuarios y el backoffice.
-  exports: [TokenService, AuthRepository, OneTimeTokenService, PasskeysService],
+  // SessionsService (F10-SESS): las sesiones de alguien, desde Usuarios.
+  exports: [TokenService, AuthRepository, OneTimeTokenService, PasskeysService, SessionsService],
 })
 export class AuthModule {}

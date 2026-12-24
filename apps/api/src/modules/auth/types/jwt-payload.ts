@@ -19,6 +19,11 @@ export interface JwtPayload {
    * Se omite si no; nunca viaja en `false`.
    */
   mfa?: true;
+  /**
+   * F10-SESS: la familia de refresh a la que pertenece, para poder cortar una
+   * sesión sin tocar las demás. Falta en «Ver como», que no abre sesión.
+   */
+  sid?: string;
   iss: string;
   aud: string;
   iat: number;
@@ -27,5 +32,5 @@ export interface JwtPayload {
 
 export type AccessTokenClaims = Pick<
   JwtPayload,
-  "sub" | "tenantId" | "permissions" | "locale" | "viewAs" | "mfa"
+  "sub" | "tenantId" | "permissions" | "locale" | "viewAs" | "mfa" | "sid"
 >;

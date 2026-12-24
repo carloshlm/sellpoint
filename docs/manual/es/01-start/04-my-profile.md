@@ -15,7 +15,7 @@ Todas las personas ven estas cinco tarjetas:
 | **Preferencias** | Tu idioma y el ancho del papel de los tickets en esa computadora. | Aquí |
 | **Cambiar contraseña** | Cambiar tu contraseña. | Capítulo 2 |
 | **Passkeys** | Pedir tu huella, tu rostro o tu PIN después de la contraseña. | Capítulo 2 |
-| **Sesiones activas** | Ver dónde tienes la sesión abierta. | Capítulo 2 |
+| **Sesiones activas** | Ver dónde tienes la sesión abierta y cerrarla en los demás equipos. | Capítulo 2 |
 
 Quien administra el negocio ve además **Datos del negocio** y **Configuración
 del ticket** (capítulo 12), **Impuestos** (capítulo 13), **Descuentos en caja**

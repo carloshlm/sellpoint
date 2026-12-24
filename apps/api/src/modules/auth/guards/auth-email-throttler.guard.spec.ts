@@ -288,21 +288,6 @@ describe("AuthEmailThrottlerGuard", () => {
     await expect(guard.canActivate(context)).resolves.toBe(true);
   });
 
-  // F1-WEB-AUTH-10: `GET /auth/sessions` es una LECTURA autenticada que la
-  // página de perfil dispara en cada visita. Con 5/900s por IP, tres visitas
-  // dejarían al usuario (y a toda su oficina detrás del mismo NAT) sin poder
-  // ni siquiera loguearse. El throttle de IP existe para el adivinado de
-  // credenciales SIN autenticar; esta ruta ya exige un JWT válido.
-  it("listSessions queda EXENTO del throttle de IP (lectura autenticada, no superficie de adivinado)", async () => {
-    const { guard, storage } = buildGuard({
-      increment: () => Promise.resolve({ isBlocked: true }),
-    });
-    const context = buildContext({ handlerName: "listSessions" });
-
-    await expect(guard.canActivate(context)).resolves.toBe(true);
-    expect(storage.increment).not.toHaveBeenCalled();
-  });
-
   // REGRESIÓN de un self-DoS real en producción (2026-08-14): el bootstrap de
   // sesión del front llama `/auth/refresh` en CADA carga de página, así que 5
   // navegaciones en 15 min dejaban a la IP sin poder loguearse NI verificar su

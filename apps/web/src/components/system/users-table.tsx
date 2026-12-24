@@ -59,6 +59,7 @@ function UsersTable({
   onResendInvitation,
   onResetPassword,
   onPasskeys,
+  onSessions,
 }: {
   users: UserDetail[];
   canManage: boolean;
@@ -72,6 +73,7 @@ function UsersTable({
   onResendInvitation: (user: UserDetail) => void;
   onResetPassword: (user: UserDetail) => void;
   onPasskeys: (user: UserDetail) => void;
+  onSessions: (user: UserDetail) => void;
 }) {
   const { t } = useTranslation();
   const [globalFilter, setGlobalFilter] = React.useState("");
@@ -124,6 +126,7 @@ function UsersTable({
             onResendInvitation={onResendInvitation}
             onResetPassword={onResetPassword}
             onPasskeys={onPasskeys}
+            onSessions={onSessions}
           />
         ),
       });
@@ -140,6 +143,7 @@ function UsersTable({
     onResendInvitation,
     onResetPassword,
     onPasskeys,
+    onSessions,
     t,
   ]);
 

@@ -173,12 +173,19 @@ una ventana privada o borras los datos de navegación, hay que autorizarlo otra 
 
 ## Dónde tienes la sesión abierta
 
-Al final de **Mi perfil** aparece **Sesiones activas**: cada navegador o dispositivo donde
-entraste, con la fecha en que iniciaste y la fecha en que vence. **Esta
-sesión** es la que estás usando. Si ves una que no reconoces, cambia tu
-contraseña: eso la cierra.
+Al final de **Mi perfil** aparece **Sesiones activas**: cada navegador donde está abierta tu
+cuenta, con su último uso, cuándo entraste y su dirección en internet (IP). Si es un equipo
+autorizado, dice también su nombre. **Esta sesión** es la que estás usando.
 
 ![Sesiones activas](screen:active-sessions)
+
+- **Para cerrar una**, por ejemplo la de un celular que perdiste, presiona **Cerrar** en su
+  renglón y confirma. En ese equipo hay que volver a entrar, desde ese momento.
+- **Para cerrar todas menos la que estás usando**, presiona **Cerrar las demás sesiones**.
+- **La que estás usando** se cierra con **Cerrar sesión**, como se explica abajo.
+
+Si ves una que no reconoces, ciérrala y cambia tu contraseña: si alguien la sabe, podría
+volver a entrar. Una sesión que no se usa en 7 días se cierra sola.
 
 ## Salir
 

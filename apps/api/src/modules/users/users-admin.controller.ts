@@ -1,4 +1,4 @@
-import { Body, Controller, Get, HttpCode, Patch, Post, Put, Req } from "@nestjs/common";
+import { Body, Controller, Delete, Get, HttpCode, Patch, Post, Put, Req } from "@nestjs/common";
 import { ApiTags } from "@nestjs/swagger";
 import type { Request } from "express";
 import { UuidParam } from "../../common/http/uuid-param.decorator";
@@ -6,6 +6,7 @@ import { ZodValidationPipe } from "../../common/pipes/zod-validation.pipe";
 import { CurrentUser } from "../auth/decorators/current-user.decorator";
 import { RequirePermissions } from "../auth/decorators/require-permissions.decorator";
 import { PasskeysService } from "../auth/passkeys/passkeys.service";
+import { SessionsService } from "../auth/sessions/sessions.service";
 import type { AuthUser } from "../auth/types/auth-user";
 import { AllowedInFreeTier } from "../billing/decorators/allowed-in-free-tier.decorator";
 import { CheckPlanLimit } from "../billing/decorators/check-plan-limit.decorator";
@@ -32,6 +33,7 @@ export class UsersAdminController {
     private readonly usersAdminService: UsersAdminService,
     private readonly warehouseScopeService: WarehouseScopeService,
     private readonly passkeys: PasskeysService,
+    private readonly sessions: SessionsService,
   ) {}
 
   @CheckPlanLimit("users")
@@ -94,6 +96,37 @@ export class UsersAdminController {
     @Req() request: Request,
   ) {
     return this.passkeys.resetOf(user, id, metaFrom(request));
+  }
+
+  /** F10-SESS: dónde tiene abierta su cuenta. */
+  @Get(":id/sessions")
+  @RequirePermissions("users:manage")
+  listSessions(@UuidParam("id") id: string, @CurrentUser() user: AuthUser) {
+    return this.sessions.listOf(user, id);
+  }
+
+  /** F10-SESS: cerrarlas todas, sin suspenderlo. Se permite sin plan vigente. */
+  @Delete(":id/sessions")
+  @RequirePermissions("users:manage")
+  @AllowedInFreeTier()
+  closeSessions(
+    @UuidParam("id") id: string,
+    @CurrentUser() user: AuthUser,
+    @Req() request: Request,
+  ) {
+    return this.sessions.closeOf(user, id, null, metaFrom(request));
+  }
+
+  @Delete(":id/sessions/:familyId")
+  @RequirePermissions("users:manage")
+  @AllowedInFreeTier()
+  closeSession(
+    @UuidParam("id") id: string,
+    @UuidParam("familyId") familyId: string,
+    @CurrentUser() user: AuthUser,
+    @Req() request: Request,
+  ) {
+    return this.sessions.closeOf(user, id, familyId, metaFrom(request));
   }
 
   @Get(":id")

@@ -13,4 +13,6 @@ export interface AuthUser {
   viewAs?: ViewAsClaim & { expiresAt: string };
   /** F10-PASSKEY: presente si esta sesión pasó el segundo paso del login. */
   mfa?: true;
+  /** F10-SESS: la sesión de esta petición (`RefreshToken.familyId`). */
+  sessionId?: string;
 }

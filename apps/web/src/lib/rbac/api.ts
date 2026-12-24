@@ -1,4 +1,5 @@
 import { api } from "@/lib/api";
+import type { ActiveSession } from "@/lib/auth/api";
 import type { PasskeyList } from "@/lib/auth/passkeys";
 
 /**
@@ -133,6 +134,23 @@ export async function getUserPasskeys(id: string): Promise<PasskeyList> {
 /** Le quita TODAS las passkeys y los códigos, y cierra sus sesiones. */
 export async function resetUserPasskeys(id: string): Promise<PasskeyList> {
   const { data } = await api.post<PasskeyList>(`/users/${id}/passkeys/reset`);
+  return data;
+}
+
+/** F10-SESS: dónde tiene abierta su cuenta alguien del negocio. */
+export async function getUserSessions(id: string): Promise<ActiveSession[]> {
+  const { data } = await api.get<ActiveSession[]>(`/users/${id}/sessions`);
+  return data;
+}
+
+/** Le cierra una, o todas con `null`. Devuelve las que quedan. */
+export async function closeUserSessions(
+  id: string,
+  familyId: string | null,
+): Promise<ActiveSession[]> {
+  const { data } = await api.delete<ActiveSession[]>(
+    familyId ? `/users/${id}/sessions/${familyId}` : `/users/${id}/sessions`,
+  );
   return data;
 }
 

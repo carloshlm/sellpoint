@@ -402,6 +402,10 @@ model RefreshToken {
   // F10-PASSKEY-05: desde qué equipo autorizado se abrió o se renovó. NULL = uno
   // sin autorizar. Quitar el equipo cierra las sesiones que lo llevan.
   deviceId  String?   @map("device_id") @db.Uuid
+  // F10-SESS: lo que dijo el navegador y desde qué dirección, en esta apertura o
+  // renovación. Solo para que su dueño la reconozca: nada se decide con esto.
+  userAgent String?   @map("user_agent") @db.VarChar(512)
+  ip        String?   @db.VarChar(45)
   createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
 
   tenant Tenant         @relation(fields: [tenantId], references: [id])

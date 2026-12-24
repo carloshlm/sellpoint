@@ -1,4 +1,3 @@
-import { randomUUID } from "node:crypto";
 import type { INestApplication } from "@nestjs/common";
 import { Test, type TestingModule } from "@nestjs/testing";
 import type {
@@ -15,21 +14,10 @@ import { DeviceGateService } from "../../src/modules/auth/trusted-devices/device
 import { EntitlementsService } from "../../src/modules/billing/entitlements.service";
 import { MAILER } from "../../src/modules/mail/mailer.port";
 import { NoopMailer } from "../../src/modules/mail/noop.mailer";
-import { extractTokenFromLink } from "./support/extract-token-from-link";
+import { Browser, PASSWORD, type Person, SAFARI_IPHONE } from "./support/browser";
+import * as people from "./support/people";
 import { SoftwarePasskey } from "./support/software-authenticator";
 import { startTestApp } from "./support/start-test-app";
-
-const PASSWORD = "twelve-characters";
-const CHROME_WINDOWS =
-  "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36";
-const SAFARI_IPHONE =
-  "Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile/15E148 Safari/604.1";
-
-interface Person {
-  tenantId: string;
-  userId: string;
-  email: string;
-}
 
 interface DeviceRow {
   id: string;
@@ -52,61 +40,6 @@ interface DeviceList {
     requestedById: string | null;
     requestedBy: string | null;
   }[];
-}
-
-type Method = "get" | "post" | "patch" | "delete";
-
-/** Un navegador: guarda sus cookies y su sesión, como lo haría Chrome en una caja. */
-class Browser {
-  readonly cookies = new Map<string, string>();
-  accessToken: string | undefined;
-
-  constructor(
-    private readonly app: INestApplication<App>,
-    private readonly userAgent = CHROME_WINDOWS,
-  ) {}
-
-  async send(method: Method, path: string, body?: object): Promise<request.Response> {
-    const call = request(this.app.getHttpServer())[method](path).set("User-Agent", this.userAgent);
-    if (this.accessToken) call.set("Authorization", `Bearer ${this.accessToken}`);
-    if (this.cookies.size > 0) {
-      call.set("Cookie", [...this.cookies].map(([name, value]) => `${name}=${value}`).join("; "));
-    }
-    const response = await (body ? call.send(body) : call);
-    for (const line of (response.headers["set-cookie"] as unknown as string[] | undefined) ?? []) {
-      const [pair = ""] = line.split(";");
-      const [name = "", value = ""] = pair.split("=");
-      if (value === "") this.cookies.delete(name);
-      else this.cookies.set(name, value);
-    }
-    const { accessToken } = response.body as { accessToken?: string };
-    if (accessToken) this.accessToken = accessToken;
-    return response;
-  }
-
-  /** La contraseña y nada más: lo que siga lo decide quien llama. */
-  async signIn(person: Person): Promise<request.Response> {
-    this.accessToken = undefined;
-    const response = await this.send("post", "/auth/login", {
-      email: person.email,
-      password: PASSWORD,
-    });
-    expect(response.status).toBe(200);
-    return response;
-  }
-
-  async signOut(): Promise<void> {
-    expect((await this.send("post", "/auth/logout")).status).toBe(204);
-    this.accessToken = undefined;
-  }
-
-  deviceCookie(person: Person): string | undefined {
-    return this.cookies.get(`sp_device_${person.tenantId}`);
-  }
-
-  setDeviceCookie(person: Person, value: string): void {
-    this.cookies.set(`sp_device_${person.tenantId}`, value);
-  }
 }
 
 /**
@@ -139,56 +72,12 @@ describe("Equipos autorizados (e2e)", () => {
 
   const browser = (userAgent?: string) => new Browser(app, userAgent);
 
-  const linkFor = (email: string) =>
-    extractTokenFromLink(mailer.sent.find((mail) => mail.to === email)?.vars.link);
-
-  async function registerOwner(): Promise<Person> {
-    const email = `owner-${randomUUID()}@example.com`;
-    const { body } = await request(app.getHttpServer())
-      .post("/auth/register-tenant")
-      .send({ email, password: PASSWORD, firstName: "Ana", lastName: "Pérez", locale: "es" })
-      .expect(201);
-    await request(app.getHttpServer())
-      .post("/auth/verify-email")
-      .send({ token: linkFor(email) })
-      .expect(200);
-    return { ...(body as { tenantId: string; userId: string }), email };
-  }
-
-  async function roleId(owner: Browser, systemKey: string): Promise<string> {
-    const { body } = await owner.send("get", "/roles");
-    const role = (body as { id: string; systemKey: string | null }[]).find(
-      (candidate) => candidate.systemKey === systemKey,
-    );
-    if (!role) throw new Error(`Falta el rol ${systemKey}`);
-    return role.id;
-  }
-
-  async function invite(
+  const registerOwner = () => people.registerOwner(app, mailer);
+  const invite = (
     owner: Browser,
     ownerPerson: Person,
     extra: { trustedDeviceRequired?: boolean; roleKey?: string } = {},
-  ): Promise<Person> {
-    const { roleKey = "seller", ...rule } = extra;
-    const email = `cashier-${randomUUID()}@example.com`;
-    const created = await owner.send("post", "/users", {
-      email,
-      firstName: "Luis",
-      lastName: "Gómez",
-      roleIds: [await roleId(owner, roleKey)],
-      ...rule,
-    });
-    expect(created.status).toBe(201);
-    await request(app.getHttpServer())
-      .post("/auth/reset-password")
-      .send({ token: linkFor(email), password: PASSWORD })
-      .expect(204);
-    return {
-      tenantId: ownerPerson.tenantId,
-      userId: (created.body as { id: string }).id,
-      email,
-    };
-  }
+  ) => people.invite(app, mailer, owner, ownerPerson, extra);
 
   const setRule = (owner: Browser, person: Person, trustedDeviceRequired: boolean) =>
     owner.send("patch", `/users/${person.userId}`, { trustedDeviceRequired });
@@ -875,7 +764,7 @@ describe("Equipos autorizados (e2e)", () => {
     expect(refused.status).toBe(409);
     expect(refused.body).toMatchObject({ code: "users.device_rule_not_for_admins" });
 
-    const admin = await roleId(owner, "admin");
+    const admin = await people.roleId(owner, "admin");
     const both = await owner.send("patch", `/users/${cashier.userId}`, {
       roleIds: [admin],
       trustedDeviceRequired: true,

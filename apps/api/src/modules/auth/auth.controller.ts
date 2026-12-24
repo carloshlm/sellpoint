@@ -1,14 +1,4 @@
-import {
-  Body,
-  Controller,
-  Get,
-  HttpCode,
-  HttpStatus,
-  Post,
-  Req,
-  Res,
-  UseGuards,
-} from "@nestjs/common";
+import { Body, Controller, HttpCode, HttpStatus, Post, Req, Res, UseGuards } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
 import { ApiTags } from "@nestjs/swagger";
 import type { Request, Response } from "express";
@@ -361,13 +351,5 @@ export class AuthController {
       ip: request.ip,
       userAgent: request.headers["user-agent"],
     });
-  }
-
-  @Get("sessions")
-  listSessions(@CurrentUser() user: AuthUser, @Req() request: Request) {
-    return this.authService.listSessions(
-      user,
-      request.cookies?.[REFRESH_COOKIE_NAME] as string | undefined,
-    );
   }
 }

@@ -1,10 +1,12 @@
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { ApiError } from "@/lib/api";
 import {
   type ActiveSession,
   acceptTerms,
   type ChangePasswordInput,
   changePassword,
+  closeOtherSessions,
+  closeSession,
   forgotPassword,
   getSessions,
   type LoginInput,
@@ -80,6 +82,29 @@ export function useActiveSessions(enabled = true) {
     queryFn: getSessions,
     enabled,
   });
+}
+
+/**
+ * El API devuelve las que quedan: con eso se actualiza la lista. Si falla, se
+ * vuelve a pedir, porque lo más común es que esa sesión ya estuviera cerrada.
+ */
+function useSessionsMutation<T>(mutationFn: (input: T) => Promise<ActiveSession[]>) {
+  const queryClient = useQueryClient();
+  return useMutation<ActiveSession[], ApiError, T>({
+    mutationFn: (input) => mutationFn(input),
+    onSuccess: (sessions) => queryClient.setQueryData(SESSIONS_QUERY_KEY, sessions),
+    onError: () => {
+      void queryClient.invalidateQueries({ queryKey: SESSIONS_QUERY_KEY });
+    },
+  });
+}
+
+export function useCloseSession() {
+  return useSessionsMutation<string>(closeSession);
+}
+
+export function useCloseOtherSessions() {
+  return useSessionsMutation<void>(closeOtherSessions);
 }
 
 export function useUpdateLocale() {

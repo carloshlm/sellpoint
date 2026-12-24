@@ -250,7 +250,7 @@ describe("AuthController.resendVerification — F10-MANFIX-11", () => {
   });
 });
 
-describe("AuthController.changePassword/listSessions — F1-WEB-AUTH-10 (W1 f1-auth)", () => {
+describe("AuthController.changePassword — F1-WEB-AUTH-10 (W1 f1-auth)", () => {
   const authUser = {
     userId: "user-1",
     tenantId: "tenant-1",
@@ -261,7 +261,6 @@ describe("AuthController.changePassword/listSessions — F1-WEB-AUTH-10 (W1 f1-a
   function buildController(authServiceOverrides: Partial<AuthService> = {}) {
     const authService = {
       changePassword: jest.fn().mockResolvedValue({ accessToken: "access-nuevo", expiresIn: 900 }),
-      listSessions: jest.fn().mockResolvedValue([]),
       ...authServiceOverrides,
     } as unknown as AuthService;
     const controller = new AuthController(authService, buildConfigService(), buildTermsService());
@@ -307,24 +306,6 @@ describe("AuthController.changePassword/listSessions — F1-WEB-AUTH-10 (W1 f1-a
       undefined,
       expect.anything(),
     );
-  });
-
-  it("listSessions: delega con el user y la cookie, y devuelve las sesiones tal cual (sin hashes)", async () => {
-    const sessions = [
-      {
-        familyId: "fam-b",
-        createdAt: new Date("2026-08-12T10:00:00Z"),
-        expiresAt: new Date("2026-08-19T10:00:00Z"),
-        current: true,
-      },
-    ];
-    const { controller, authService } = buildController({
-      listSessions: jest.fn().mockResolvedValue(sessions),
-    });
-    const request = { headers: {}, cookies: { sp_refresh: "raw-refresh-1" } } as never;
-
-    await expect(controller.listSessions(authUser, request)).resolves.toEqual(sessions);
-    expect(authService.listSessions).toHaveBeenCalledWith(authUser, "raw-refresh-1");
   });
 });
 

@@ -26,6 +26,9 @@ export interface CreateRefreshTokenInput {
   mfaAt?: Date | null;
   /** F10-PASSKEY-05: el equipo autorizado desde el que se abre; ausente si no lo está. */
   deviceId?: string | null;
+  /** F10-SESS: para que su dueño la reconozca (`sessionOrigin`). */
+  userAgent: string | null;
+  ip: string | null;
 }
 
 export interface CreatePasswordResetTokenInput {
@@ -281,6 +284,15 @@ export class AuthRepository {
   }
 
   /**
+   * La otra mitad de `holdUserForSession`: quien cierra las sesiones de alguien
+   * espera a las que se estén abriendo o renovando, y las que lleguen después
+   * esperan a que termine. Va antes que cualquier otro candado.
+   */
+  async blockNewSessions(tx: Prisma.TransactionClient, userId: string): Promise<void> {
+    await tx.$queryRaw`SELECT id FROM users WHERE id = ${userId}::uuid FOR UPDATE`;
+  }
+
+  /**
    * Si a esta persona no le basta su contraseña: porque tiene una passkey o
    * porque se la exigen. Leído con `holdUserForSession` ya puesto.
    */
@@ -334,26 +346,5 @@ export class AuthRepository {
     mfaAt: Date | null,
   ): Promise<void> {
     await tx.refreshToken.updateMany({ where: { userId, revokedAt: null }, data: { mfaAt } });
-  }
-
-  /**
-   * `GET /auth/sessions`: filas de refresh VIVAS (no revocadas, no vencidas)
-   * del usuario. `refresh_tokens` no tiene RLS (AD-3), así que el filtro por
-   * `tenantId` va explícito además del `userId` — defensa en profundidad, no
-   * confianza en el aislamiento de la fila.
-   *
-   * `select` acotado a propósito: NUNCA sale `tokenHash` del repositorio.
-   * Se devuelven todas las filas de cada familia (la rotación crea varias);
-   * agruparlas es trabajo de `groupSessionsByFamily`.
-   */
-  findActiveRefreshTokensForUser(
-    tenantId: string,
-    userId: string,
-    now: Date,
-  ): Promise<{ familyId: string; createdAt: Date; expiresAt: Date }[]> {
-    return this.prisma.refreshToken.findMany({
-      where: { tenantId, userId, revokedAt: null, expiresAt: { gt: now } },
-      select: { familyId: true, createdAt: true, expiresAt: true },
-    });
   }
 }

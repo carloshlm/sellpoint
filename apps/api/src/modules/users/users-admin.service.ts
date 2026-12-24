@@ -13,6 +13,7 @@ import { PermEpochService } from "../../infrastructure/redis/perm-epoch.service"
 import { AuditService } from "../audit/audit.service";
 import type { RequestMeta } from "../auth/auth.service";
 import { AuthRepository } from "../auth/repositories/auth.repository";
+import { SessionsService } from "../auth/sessions/sessions.service";
 import { DEVICE_ADMIN_PERMISSION } from "../auth/trusted-devices/device-gate.service";
 import type { AuthUser } from "../auth/types/auth-user";
 import { EntitlementsService } from "../billing/entitlements.service";
@@ -107,6 +108,7 @@ export class UsersAdminService {
     private readonly planLimits: PlanLimitService,
     private readonly authRepository: AuthRepository,
     private readonly entitlements: EntitlementsService,
+    private readonly sessions: SessionsService,
   ) {}
 
   async create(
@@ -548,6 +550,7 @@ export class UsersAdminService {
     }
 
     const now = this.clock.now();
+    let closed: string[] = [];
 
     const detail = await this.prisma.withTenantContext(actor.tenantId, async (tx) => {
       const user = await tx.user.findFirst({
@@ -558,6 +561,10 @@ export class UsersAdminService {
       if (!user) {
         throw new NotFoundException({ message: "users.not_found" });
       }
+
+      // F10-SESS: revocadas de verdad y no solo cortadas. Si no, la de un celular
+      // que se quedó apagado volvería a servir al reactivarlo.
+      closed = await this.sessions.closeAll(tx, userId);
 
       const updated = await tx.user.update({
         where: { id: userId },
@@ -589,6 +596,7 @@ export class UsersAdminService {
       );
     });
 
+    await this.sessions.cutAccess(closed);
     await this.permEpochService.bumpUserEpoch(userId, now);
 
     return detail;

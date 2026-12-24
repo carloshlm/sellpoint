@@ -2048,8 +2048,11 @@ esté. La lista se actualiza sola cada 20 s mientras la pantalla está a la vist
 │                                                                │
 │  ─── Sesiones activas ────                                     │
 │                                                                │
-│   • Chrome — macOS · CDMX · ahora (sesión actual)              │
-│   • Safari — iPhone · CDMX · hace 2h    [Cerrar]              │
+│   • Chrome · macOS  (Esta sesión)                              │
+│     Último uso · Entró · IP                                    │
+│   • Safari · iPhone                                   [Cerrar] │
+│     Equipo autorizado: Celular de Ana · Último uso · Entró · IP│
+│   [Cerrar las demás sesiones]                                  │
 │                                                                │
 │  ─── Preferencias ────────                                     │
 │                                                                │

@@ -397,20 +397,20 @@ Ejemplos:
 
 #### F10-SESS — Cerrar una sesión
 
-- [ ] **F10-SESS-01** *(2026-11-17)* — Reconocer cada sesión
-  - **Por qué:** para cerrar «la del celular perdido» hay que poder distinguirla; hoy cada sesión solo dice cuándo empezó y cuándo vence.
-  - **Salida:** migración aditiva con `refresh_tokens.user_agent VARCHAR(255)` y `last_used_at`; el login guarda el user agent que ya recibe y la renovación lo copia y actualiza `last_used_at`; `GET /auth/sessions` devuelve `device` (navegador y sistema, interpretados sin dependencia nueva) y `lastUsedAt`. Las sesiones de antes dicen «Dispositivo desconocido».
-  - **Depende de:** nada · **Estimación:** 3 h
-- [ ] **F10-SESS-02** *(2026-11-17)* — API para cerrar una sesión o las demás
-  - **Por qué:** hoy solo se cierran todas, y solo cambiando la contraseña.
-  - **Salida:** `DELETE /auth/sessions/:familyId` (solo las familias del propio usuario; la actual responde 409, porque esa se cierra con «Cerrar sesión») y `POST /auth/sessions/revoke-others`. Claim `sid` en el access token y llave `revoked-session:{familyId}` en Redis, con la vida del access token, revisada por `JwtAuthGuard`, para que el corte sea inmediato. Auditoría `auth.session.revoked`. e2e: la sesión cerrada ya no renueva ni usa su access token; la familia de otro usuario da 404.
-  - **Depende de:** F10-SESS-01 · **Estimación:** 4 h
-- [ ] **F10-SESS-03** *(2026-11-17)* — Web: «Cerrar» en «Sesiones activas»
-  - **Por qué:** es donde el usuario ya ve sus sesiones.
-  - **Salida:** cada fila dice el dispositivo, cuándo empezó y su último uso; las que no son la actual tienen **Cerrar**, con confirmación, y arriba va **Cerrar las demás**. Textos es/en; capítulo 4 del manual con su captura; `SEGURIDAD.md` §2.2 («Sesiones a la vista»).
-  - **Depende de:** F10-SESS-02 · **Estimación:** 3 h
+- [x] **F10-SESS-01** *(2026-12-24)* — Reconocer cada sesión
+  - **Por qué:** para cerrar «la del celular perdido» hay que poder distinguirla.
+  - **Salida:** `refresh_tokens.user_agent` e `ip`, que se guardan al entrar y en cada renovación. `GET /auth/sessions` dice navegador, sistema, equipo autorizado, IP, cuándo entró y último uso. Las sesiones de antes dicen «Navegador desconocido» hasta que se renuevan.
+  - **Depende de:** nada
+- [x] **F10-SESS-02** *(2026-12-24)* — API para cerrar una sesión, las demás o las de alguien
+  - **Por qué:** solo se cerraban todas, y solo cambiando la contraseña. Carlos (2026-12-24): que el administrador cierre las de cualquiera y que al desactivar a alguien se cierren.
+  - **Salida:** `DELETE /auth/sessions/:familyId` (la actual responde 409: esa se cierra con «Cerrar sesión»), `POST /auth/sessions/close-others` y, con `users:manage`, `GET` y `DELETE /users/:id/sessions` y `DELETE /users/:id/sessions/:familyId`. Claim `sid` en el token de acceso y llave `closed-session:{familyId}` en Redis: el corte es inmediato. Suspender revoca las sesiones en la base.
+  - **Depende de:** F10-SESS-01
+- [x] **F10-SESS-03** *(2026-12-24)* — Web: «Cerrar» en «Sesiones activas» y «Sesiones» en Usuarios
+  - **Por qué:** es donde el usuario ya ve sus sesiones, y donde el administrador ve a su gente.
+  - **Salida:** **Cerrar** por renglón, con confirmación, y **Cerrar las demás sesiones**; en las acciones de un usuario, **Sesiones** con **Cerrar todas**. Capítulos 2, 4 y 32 del manual.
+  - **Depende de:** F10-SESS-02
 
-**Orden de ejecución:** F10-PASSKEY-01 → 02 → 03 → 04 (con Carlos) → 05. F10-SESS-01 → 02 → 03 es independiente.
+**Orden de ejecución:** F10-PASSKEY-01 → 02 → 03 → 04 (con Carlos) → 05. F10-SESS, hecha el 2026-12-24.
 
 **Pospuestos con nombre:** entrar solo con la passkey, sin contraseña; equipos por sucursal; aviso por correo de un inicio de sesión desde un equipo nuevo. **Descartados:** código por correo o por SMS (un correo o un chip robado da los dos factores).
 

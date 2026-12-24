@@ -39,6 +39,7 @@ function renderActions(
     onResendInvitation: (user: UserDetail) => void;
     onResetPassword: (user: UserDetail) => void;
     onPasskeys: (user: UserDetail) => void;
+    onSessions: (user: UserDetail) => void;
   }> = {},
 ) {
   return render(
@@ -52,6 +53,7 @@ function renderActions(
         onResendInvitation={callbacks.onResendInvitation ?? vi.fn()}
         onResetPassword={callbacks.onResetPassword ?? vi.fn()}
         onPasskeys={callbacks.onPasskeys ?? vi.fn()}
+        onSessions={callbacks.onSessions ?? vi.fn()}
       />
     </I18nextProvider>,
   );
@@ -64,6 +66,27 @@ async function openMenu() {
 }
 
 describe("UserRowActions", () => {
+  it("F10-SESS: «Sesiones» solo en quien está activo, y nunca en la fila propia", async () => {
+    const onSessions = vi.fn();
+    const active = makeUser({ id: "other" });
+    const { unmount } = renderActions(active, "me", { onSessions });
+    const user = await openMenu();
+    await user.click(await screen.findByRole("menuitem", { name: "Sesiones" }));
+    expect(onSessions).toHaveBeenCalledWith(active);
+    unmount();
+
+    for (const without of [
+      makeUser({ id: "other", status: "suspended" }),
+      makeUser({ id: "me", status: "active" }),
+    ]) {
+      const { unmount: close } = renderActions(without, "me");
+      await openMenu();
+      expect(await screen.findByRole("menuitem", { name: "Editar" })).toBeInTheDocument();
+      expect(screen.queryByRole("menuitem", { name: "Sesiones" })).not.toBeInTheDocument();
+      close();
+    }
+  });
+
   it("F10-PASSKEY: «Passkeys» solo aparece en quien tiene alguna, y nunca en la fila propia", async () => {
     const onPasskeys = vi.fn();
     const withPasskey = makeUser({ id: "other", passkeyCount: 1 });

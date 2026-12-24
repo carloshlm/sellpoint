@@ -44,7 +44,8 @@
     "resendInvitationSuccess": "Se reenvió la invitación a {{name}}.",
     "resetPasswordSuccess": "Si el correo existe, va a recibir instrucciones para restablecer la contraseña.",
     "passkeys": "Passkeys",
-    "passkeysResetSuccess": "Quitamos las passkeys de {{name}}. Ya puede entrar solo con su contraseña."
+    "passkeysResetSuccess": "Quitamos las passkeys de {{name}}. Ya puede entrar solo con su contraseña.",
+    "sessions": "Sesiones"
   },
   "passkeys": {
     "title": "Passkeys de {{name}}",
@@ -53,6 +54,16 @@
     "loading": "Cargando sus passkeys…",
     "error": "No pudimos cargar sus passkeys.",
     "confirm": "Quitar passkeys"
+  },
+  "sessions": {
+    "title": "Sesiones de {{name}}",
+    "body": "Dónde está abierta su cuenta. Al cerrar una, en ese equipo tiene que volver a entrar.",
+    "loading": "Cargando sus sesiones…",
+    "error": "No pudimos cargar sus sesiones.",
+    "empty": "{{name}} no tiene ninguna sesión abierta.",
+    "closeAll": "Cerrar todas",
+    "confirmCloseAll": "¿Cerrar todas las sesiones de {{name}}? En cada equipo tendrá que volver a entrar.",
+    "done": "Listo"
   },
   "form": {
     "newUser": "Nuevo usuario",

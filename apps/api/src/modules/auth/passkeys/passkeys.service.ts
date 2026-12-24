@@ -512,6 +512,7 @@ export class PasskeysService {
         permissions,
         locale: user.locale,
         ...(mfa && { mfa: true }),
+        ...(user.sessionId && { sid: user.sessionId }),
       }),
       expiresIn: this.accessTtlSeconds,
     };

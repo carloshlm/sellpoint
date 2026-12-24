@@ -43,7 +43,6 @@ function buildService(overrides?: {
   isFamilyOverCap?: boolean;
   rotateResult?: "rotated" | "grace" | "reused";
   passwordResetTokenRow?: Record<string, unknown> | null;
-  activeRefreshTokens?: Record<string, unknown>[];
   tenantRow?: Record<string, unknown>;
   /** F7-LIFECYCLE-04: el negocio del usuario está desactivado desde… */
   tenantSuspendedAt?: Date | null;
@@ -111,9 +110,6 @@ function buildService(overrides?: {
     updateUserPassword: jest.fn().mockResolvedValue(undefined),
     revokeAllRefreshTokensForUser: jest.fn().mockResolvedValue(undefined),
     revokeOtherRefreshTokenFamiliesForUser: jest.fn().mockResolvedValue(undefined),
-    findActiveRefreshTokensForUser: jest
-      .fn()
-      .mockResolvedValue(overrides?.activeRefreshTokens ?? []),
   } as unknown as AuthRepository;
 
   const mailer = { send: jest.fn().mockResolvedValue(undefined) } as unknown as MailerPort;
@@ -147,6 +143,8 @@ function buildService(overrides?: {
       findUniqueOrThrow: jest.fn().mockResolvedValue(tenantRow),
       findUnique: negocioDesactivado,
     },
+    // F10-SESS: al abrir la sesión se vuelve a leer si sigue activo.
+    user: { findUniqueOrThrow: jest.fn().mockResolvedValue({ status: "active" }) },
   };
   const prisma = {
     withTenantContext: jest.fn((_tenantId: string, fn: (tx: unknown) => unknown) => fn(tx)),
@@ -668,11 +666,14 @@ describe("AuthService.login (AUTH-REQ-03/04 — a prueba de enumeración)", () =
       tx,
       expect.objectContaining({ action: "auth.login.success", userId: "user-1" }),
     );
+    // La sesión que firma es la que acaba de guardar.
+    const [, saved] = jest.mocked(authRepository.createRefreshToken).mock.calls[0] ?? [];
     expect(tokenService.signAccessToken).toHaveBeenCalledWith({
       sub: "user-1",
       tenantId: "tenant-1",
       permissions: ["sales:create"],
       locale: "es",
+      sid: saved?.familyId,
     });
     expect(result).toEqual({
       accessToken: "access-token-abc",
@@ -968,6 +969,7 @@ describe("AuthService.refresh (AUTH-REQ-05/06/11)", () => {
       tenantId: "tenant-1",
       permissions: ["sales:read"],
       locale: "es",
+      sid: "family-1",
     });
     expect(result).toEqual({
       accessToken: "new-access-token",
@@ -1468,6 +1470,7 @@ describe("AuthService.changePassword (W1 f1-auth — AUTH-REQ-10/13)", () => {
       tenantId: "tenant-1",
       permissions: ["products:read", "sales:create"],
       locale: "es",
+      sid: "fam-actual",
     });
   });
 
@@ -1528,77 +1531,5 @@ describe("AuthService.changePassword (W1 f1-auth — AUTH-REQ-10/13)", () => {
         {},
       ),
     ).resolves.toEqual({ accessToken: "signed-access-token", expiresIn: 900 });
-  });
-});
-
-describe("AuthService.listSessions (F1-WEB-AUTH-10 — GET /auth/sessions)", () => {
-  const authUser = {
-    userId: "user-1",
-    tenantId: "tenant-1",
-    permissions: [],
-    locale: "es" as const,
-  };
-
-  it("colapsa las filas vivas en una entrada por familia y marca la de la cookie como current", async () => {
-    const { service, authRepository } = await initService({
-      refreshRow: { id: "rt-1", userId: "user-1", tenantId: "tenant-1", familyId: "fam-b" },
-      activeRefreshTokens: [
-        {
-          familyId: "fam-a",
-          createdAt: new Date("2026-08-10T10:00:00Z"),
-          expiresAt: new Date("2026-08-17T10:00:00Z"),
-        },
-        {
-          familyId: "fam-b",
-          createdAt: new Date("2026-08-12T10:00:00Z"),
-          expiresAt: new Date("2026-08-19T10:00:00Z"),
-        },
-        {
-          familyId: "fam-b",
-          createdAt: new Date("2026-08-13T10:00:00Z"),
-          expiresAt: new Date("2026-08-20T10:00:00Z"),
-        },
-      ],
-    });
-
-    const sessions = await service.listSessions(authUser, "raw-cookie");
-
-    expect(sessions).toEqual([
-      {
-        familyId: "fam-b",
-        createdAt: new Date("2026-08-12T10:00:00Z"),
-        expiresAt: new Date("2026-08-20T10:00:00Z"),
-        current: true,
-      },
-      {
-        familyId: "fam-a",
-        createdAt: new Date("2026-08-10T10:00:00Z"),
-        expiresAt: new Date("2026-08-17T10:00:00Z"),
-        current: false,
-      },
-    ]);
-    // La query filtra por usuario Y tenant, y descarta lo expirado con el reloj.
-    expect(authRepository.findActiveRefreshTokensForUser).toHaveBeenCalledWith(
-      "tenant-1",
-      "user-1",
-      NOW,
-    );
-  });
-
-  it("sin cookie: devuelve las sesiones igual, ninguna marcada como current", async () => {
-    const { service } = await initService({
-      activeRefreshTokens: [
-        {
-          familyId: "fam-a",
-          createdAt: new Date("2026-08-10T10:00:00Z"),
-          expiresAt: new Date("2026-08-17T10:00:00Z"),
-        },
-      ],
-    });
-
-    const sessions = await service.listSessions(authUser, undefined);
-
-    expect(sessions).toHaveLength(1);
-    expect(sessions[0]?.current).toBe(false);
   });
 });

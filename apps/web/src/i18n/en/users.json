@@ -44,7 +44,8 @@
     "resendInvitationSuccess": "Invitation resent to {{name}}.",
     "resetPasswordSuccess": "If the email exists, they'll receive instructions to reset the password.",
     "passkeys": "Passkeys",
-    "passkeysResetSuccess": "We removed {{name}}'s passkeys. They can now sign in with just their password."
+    "passkeysResetSuccess": "We removed {{name}}'s passkeys. They can now sign in with just their password.",
+    "sessions": "Sessions"
   },
   "passkeys": {
     "title": "{{name}}'s passkeys",
@@ -53,6 +54,16 @@
     "loading": "Loading their passkeys…",
     "error": "We couldn't load their passkeys.",
     "confirm": "Remove passkeys"
+  },
+  "sessions": {
+    "title": "{{name}}'s sessions",
+    "body": "Where their account is open. When you close one, they have to sign in again on that device.",
+    "loading": "Loading their sessions…",
+    "error": "We couldn't load their sessions.",
+    "empty": "{{name}} has no open sessions.",
+    "closeAll": "Close all",
+    "confirmCloseAll": "Close all of {{name}}'s sessions? They'll have to sign in again on every device.",
+    "done": "Done"
   },
   "form": {
     "newUser": "New user",

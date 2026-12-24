@@ -9,6 +9,7 @@ import {
 import { Reflector } from "@nestjs/core";
 import { Request } from "express";
 import { Redis } from "ioredis";
+import { closedSessionKey } from "../../../infrastructure/redis/perm-epoch.service";
 import { REDIS_CLIENT } from "../../../infrastructure/redis/redis.module";
 import { IS_PUBLIC_KEY } from "../decorators/public.decorator";
 import { TokenService, TokenVerificationError } from "../services/token.service";
@@ -62,9 +63,8 @@ export class JwtAuthGuard implements CanActivate {
     }
 
     const payload = this.verify(token);
-    const maxEpoch = await this.resolveMaxEpoch(payload);
 
-    if (maxEpoch !== null && payload.iat < maxEpoch) {
+    if (await this.isRevoked(payload)) {
       throw new UnauthorizedException({ message: "auth.token_stale" });
     }
 
@@ -83,8 +83,7 @@ export class JwtAuthGuard implements CanActivate {
   private async populateOptionalUser(request: AuthenticatedRequest, token: string): Promise<void> {
     try {
       const payload = this.tokenService.verifyAccessToken(token);
-      const maxEpoch = await this.resolveMaxEpoch(payload);
-      if (maxEpoch !== null && payload.iat < maxEpoch) {
+      if (await this.isRevoked(payload)) {
         return;
       }
       request.user = toAuthUser(payload);
@@ -109,16 +108,20 @@ export class JwtAuthGuard implements CanActivate {
    * Una vista de «Ver como» depende de dos personas: se corta si se le corta la
    * sesión a quien se está viendo O al operador que mira (cambió su contraseña,
    * cerró sus sesiones).
+   *
+   * F10-SESS: además, la sesión misma pudo cerrarse sin tocar las demás.
    */
-  private async resolveMaxEpoch({ tenantId, sub, viewAs }: JwtPayload): Promise<number | null> {
+  private async isRevoked({ tenantId, sub, viewAs, sid, iat }: JwtPayload): Promise<boolean> {
     const ids = viewAs ? [tenantId, sub, viewAs.adminTenantId, viewAs.adminId] : [tenantId, sub];
+    const keys = ids.map((id) => `perm-epoch:${id}`);
     try {
-      const values = await this.redis.mget(...ids.map((id) => `perm-epoch:${id}`));
-      const epochs = values
-        .filter((value): value is string => value !== null)
-        .map((value) => Number(value));
-
-      return epochs.length > 0 ? Math.max(...epochs) : null;
+      const values = await this.redis.mget(...keys, ...(sid ? [closedSessionKey(sid)] : []));
+      const epochs = values.slice(0, keys.length);
+      const closed = values.slice(keys.length);
+      return (
+        epochs.some((epoch) => epoch !== null && iat < Number(epoch)) ||
+        closed.some((mark) => mark !== null)
+      );
     } catch (error) {
       // Fail-open consciente (AD-8): el peor caso es degradar a la ventana
       // de 15 min del access token (30 en «Ver como»); fail-closed
@@ -128,13 +131,13 @@ export class JwtAuthGuard implements CanActivate {
           error instanceof Error ? error.message : String(error)
         }`,
       );
-      return null;
+      return false;
     }
   }
 }
 
 function toAuthUser(payload: JwtPayload): AuthUser {
-  const { sub, tenantId, permissions, locale, viewAs, mfa, exp } = payload;
+  const { sub, tenantId, permissions, locale, viewAs, mfa, sid, exp } = payload;
   return {
     userId: sub,
     tenantId,
@@ -142,6 +145,7 @@ function toAuthUser(payload: JwtPayload): AuthUser {
     locale,
     ...(viewAs && { viewAs: { ...viewAs, expiresAt: new Date(exp * 1000).toISOString() } }),
     ...(mfa && { mfa }),
+    ...(sid && { sessionId: sid }),
   };
 }
 

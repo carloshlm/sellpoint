@@ -4,6 +4,7 @@ import type { ClockPort } from "../../infrastructure/clock/clock.port";
 import type { PermEpochService } from "../../infrastructure/redis/perm-epoch.service";
 import type { AuditService } from "../audit/audit.service";
 import type { AuthRepository } from "../auth/repositories/auth.repository";
+import type { SessionsService } from "../auth/sessions/sessions.service";
 import type { AuthUser } from "../auth/types/auth-user";
 import type { EntitlementsService } from "../billing/entitlements.service";
 import type { PlanLimitService } from "../billing/plan-limit.service";
@@ -118,6 +119,12 @@ function buildService() {
     resolve: jest.fn().mockResolvedValue({ modules: [] }),
   } as unknown as EntitlementsService;
 
+  // F10-SESS: qué se cierra y cómo lo cubre el e2e `auth-sessions`.
+  const sessions = {
+    closeAll: jest.fn().mockResolvedValue(["family-1"]),
+    cutAccess: jest.fn().mockResolvedValue(undefined),
+  };
+
   const service = new UsersAdminService(
     prisma as never,
     auditService,
@@ -127,8 +134,17 @@ function buildService() {
     planLimits,
     authRepository,
     entitlements,
+    sessions as unknown as SessionsService,
   );
-  return { service, tx, auditService, permEpochService, userInvitationService, planLimits };
+  return {
+    service,
+    tx,
+    auditService,
+    permEpochService,
+    userInvitationService,
+    planLimits,
+    sessions,
+  };
 }
 
 describe("UsersAdminService.create (F1-RBAC-03)", () => {
@@ -535,8 +551,8 @@ describe("UsersAdminService.update — W1b hardening (verify #274 pasada 2): esc
 });
 
 describe("UsersAdminService.suspend/reactivate (F1-RBAC-03)", () => {
-  it("suspend: setea status suspended y BUMPEA perm-epoch:{userId} (mata sesiones vivas)", async () => {
-    const { service, tx, permEpochService, auditService } = buildService();
+  it("suspend: setea status suspended, cierra sus sesiones y BUMPEA perm-epoch:{userId}", async () => {
+    const { service, tx, permEpochService, auditService, sessions } = buildService();
     tx.user.findFirst.mockResolvedValue({
       id: "user-2",
       email: "x@example.com",
@@ -567,6 +583,8 @@ describe("UsersAdminService.suspend/reactivate (F1-RBAC-03)", () => {
       where: { id: "user-2" },
       data: { status: "suspended" },
     });
+    expect(sessions.closeAll).toHaveBeenCalledWith(tx, "user-2");
+    expect(sessions.cutAccess).toHaveBeenCalledWith(["family-1"]);
     expect(permEpochService.bumpUserEpoch).toHaveBeenCalledWith("user-2", NOW);
     expect(auditService.record).toHaveBeenCalledWith(
       tx,

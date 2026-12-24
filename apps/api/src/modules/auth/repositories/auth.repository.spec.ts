@@ -195,6 +195,8 @@ describe("AuthRepository (f1-auth U2/U3/U4 — único lugar con queries de auth)
       tokenHash: "hash-new",
       familyId: "family-1",
       expiresAt,
+      userAgent: "jest",
+      ip: "1.2.3.4",
     });
 
     expect(create).toHaveBeenCalledWith({
@@ -204,6 +206,8 @@ describe("AuthRepository (f1-auth U2/U3/U4 — único lugar con queries de auth)
         tokenHash: "hash-new",
         familyId: "family-1",
         expiresAt,
+        userAgent: "jest",
+        ip: "1.2.3.4",
       },
     });
   });
