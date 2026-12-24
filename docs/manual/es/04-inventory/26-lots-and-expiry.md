@@ -91,8 +91,8 @@ columna **Lote**. Cada renglón sale de un solo lote: el que ves elegido.
   todavía no cabe en ese lote, aparece el botón para pasar lo que falta.
 - También puedes agregar otra vez el producto: se abre otro renglón con el
   siguiente lote que tenga existencias. Primero escribe la cantidad del renglón
-  que ya está; mientras esté vacía, el cursor regresa a él. Si ya no queda otro
-  lote, la pantalla te lo dice.
+  que ya está; mientras esté vacía, el cursor regresa a él. Si todos los
+  lotes con existencias ya tienen su renglón, la pantalla te lo dice.
 - La salida que se abre con **Dar salida por caducado** trae ya elegido el lote
   que caducó. Si pides más de lo que tiene, lo que falta solo puede pasar a otro
   lote vencido.

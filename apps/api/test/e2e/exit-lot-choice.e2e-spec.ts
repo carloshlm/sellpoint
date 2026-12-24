@@ -461,16 +461,19 @@ describe("Elegir el lote de una salida (Carlos, 2026-12-23)", () => {
       ]);
     });
 
-    it("sin otro lote con existencias lo dice y no abre nada", async () => {
+    /** A ST1 le quedan 60: no es que no haya, es que ya tiene su renglón. */
+    it("si todos los lotes ya tienen su renglón lo dice y no abre nada", async () => {
       const { productId } = await producto();
       const id = await salida();
       await agregar(id, { productId, quantity: 50 });
-      await agregar(id, { productId, quantity: 130 });
+      await agregar(id, { productId, quantity: 70 });
 
       const res = await http().post(`/inventory/documents/${id}/lines`, { productId }).expect(409);
       expect(res.body).toMatchObject({
-        code: "inventory.no_more_lots",
-        message: expect.stringMatching(/^No queda otro lote con existencias de «BAR-/),
+        code: "inventory.lots_already_on_lines",
+        message: expect.stringMatching(
+          /^Todos los lotes de «BAR-.+» con existencias ya tienen su renglón\. Cambia la cantidad ahí\.$/,
+        ),
       });
       expect((await detalle(id)).rows).toHaveLength(2);
     });
@@ -685,7 +688,10 @@ describe("Elegir el lote de una salida (Carlos, 2026-12-23)", () => {
       expect(avisos(d, 1)).toEqual([["inventory.insufficient_lot_stock", "ST1", "130", "150"]]);
       expect(d.rows[1]?.excess).toBeNull();
       const res = await pasar(id, d.rows[1]?.id).expect(409);
-      expect(res.body).toMatchObject({ code: "inventory.no_more_lots" });
+      expect(res.body).toMatchObject({
+        code: "inventory.no_more_lots",
+        message: expect.stringMatching(/^No queda otro lote con existencias de «BAR-/),
+      });
     });
 
     it("un borrador de antes, sin lote elegido, sigue la misma regla y queda con su lote", async () => {

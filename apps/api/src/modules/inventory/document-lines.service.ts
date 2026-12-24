@@ -182,7 +182,7 @@ export class DocumentLinesService {
     const used = new Set(same.flatMap(({ source }) => (source === undefined ? [] : [source])));
     const lot = nextLot(left, capture, used);
     if (lot === undefined && lines.length > 0) {
-      throw new ConflictException({ message: "inventory.no_more_lots", args: product });
+      throw new ConflictException({ message: "inventory.lots_already_on_lines", args: product });
     }
     // El primer renglón entra aunque no haya de dónde: su aviso dice cuánto hay.
     return { lotCode: lot?.lotCode ?? null, existente: null };

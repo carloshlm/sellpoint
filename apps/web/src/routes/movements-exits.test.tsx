@@ -869,7 +869,7 @@ describe("La cara de salida del documento (F3-EXIT-02)", () => {
     /** Agregar otra vez el producto abre el siguiente lote; sin otro, hay que decirlo. */
     it("al agregar un producto sin más lotes, dice por qué no se agregó", async () => {
       const aviso =
-        "No queda otro lote con existencias de «PAR-500». Cambia la cantidad en su renglón.";
+        "Todos los lotes de «PAR-500» con existencias ya tienen su renglón. Cambia la cantidad ahí.";
       mocked.getDocument.mockResolvedValue(conLotes());
       buscaBarras();
       mocked.addDocumentLine.mockRejectedValue({ message: aviso });

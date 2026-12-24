@@ -44,6 +44,7 @@
   "expiry_required": "Este producto se controla por lote: falta la fecha de caducidad del lote.",
   "expiry_year_out_of_range": "La caducidad {expiresAt} no es válida: revisa el año.",
   "expiry_in_past": "La caducidad {expiresAt} ya pasó: no se puede dar entrada a mercancía caducada.",
+  "lots_already_on_lines": "Todos los lotes de «{sku}» con existencias ya tienen su renglón. Cambia la cantidad ahí.",
   "no_more_lots": "No queda otro lote con existencias de «{sku}». Cambia la cantidad en su renglón.",
   "note_required": "Falta la explicación: este motivo pide una nota.",
   "shortage_note_required": "Recibiste menos de lo que se envió: escribe en la nota qué pasó con la diferencia.",
