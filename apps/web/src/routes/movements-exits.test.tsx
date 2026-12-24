@@ -291,20 +291,39 @@ describe("La cara de salida del documento (F3-EXIT-02)", () => {
   });
 
   describe("el disponible por línea", () => {
-    it("muestra lo que hay en unidad base", async () => {
-      mocked.getDocument.mockResolvedValue(detalle({ reasonCode: "loss", reasonNote: "rota" }));
+    /**
+     * Carlos, 2026-12-23: «10 Pieza = 10 piezas / Disponible: 180 piezas = 180
+     * Pieza: siento que es muy redundante». Lo que hay ya lo dice Stock.
+     */
+    it("en la unidad base no repite nada: lo que hay lo dice Stock", async () => {
+      const PIEZA = {
+        id: "pres-pieza",
+        name: "Pieza",
+        factor: "1",
+        allowFractionalInput: false,
+        isPurchasable: true,
+        isSellable: true,
+        isBase: true,
+      };
+      const base = detalle({ reasonCode: "loss", reasonNote: "rota" });
+      mocked.getDocument.mockResolvedValue({
+        ...base,
+        rows: [fila({ presentationId: "pres-pieza" })],
+        products: base.products.map((p) => ({ ...p, presentations: [PIEZA] })),
+      });
       await renderDoc();
 
       const filaProducto = (await screen.findByText("PAR-500")).closest("tr") as HTMLElement;
 
-      expect(within(filaProducto).getByText(/disponible:\s*10/i)).toBeInTheDocument();
+      expect(within(filaProducto).getByText("10 → 7")).toBeInTheDocument();
+      expect(within(filaProducto).queryByText(/=|disponible|alcanza/i)).not.toBeInTheDocument();
     });
 
     /**
-     * "120 unidades = 10 Caja": quien saca en cajas necesita el disponible en
-     * cajas, no hacer la división de cabeza sobre el mostrador.
+     * Quien saca en cajas necesita saber para cuántas cajas alcanza, no hacer
+     * la división de cabeza sobre el mostrador.
      */
-    it("con presentación elegida también lo dice en esa presentación", async () => {
+    it("con una caja dice cuánto es y para cuántas cajas alcanza", async () => {
       mocked.getDocument.mockResolvedValue(
         detalle({
           reasonCode: "loss",
@@ -316,7 +335,18 @@ describe("La cara de salida del documento (F3-EXIT-02)", () => {
 
       const filaProducto = (await screen.findByText("PAR-500")).closest("tr") as HTMLElement;
 
-      expect(within(filaProducto).getByText(/120.*=.*10\s*Caja/i)).toBeInTheDocument();
+      expect(within(filaProducto).getByText("= 36 piezas · alcanza para 10")).toBeInTheDocument();
+    });
+
+    it("si los renglones de arriba ya pidieron de más, alcanza para 0 y no para menos", async () => {
+      mocked.getDocument.mockResolvedValue(
+        detalle({
+          rows: [fila({ presentationId: "pres-caja", available: "-20", quantityBase: "36" })],
+        }),
+      );
+      await renderDoc();
+
+      expect(await screen.findByText("= 36 piezas · alcanza para 0")).toBeInTheDocument();
     });
 
     /**
@@ -363,10 +393,38 @@ describe("La cara de salida del documento (F3-EXIT-02)", () => {
         (el) => el.closest("tr") as HTMLElement,
       );
 
-      expect(
-        within(filas[1] as HTMLElement).getByText(/No hay suficiente existencia/i),
-      ).toBeInTheDocument();
+      // El código ya está en la fila: el aviso no lo repite.
+      expect(within(filas[1] as HTMLElement).getByText("Hay 4 y se piden 5.")).toBeInTheDocument();
       expect(screen.getByRole("button", { name: /^confirmar$/i })).toBeDisabled();
+    });
+
+    it.each([
+      ["lo que ya quedó en negativo se lee como cero", "PAR-500", "-22", "Hay 0 y se piden 8."],
+      [
+        "lo que falta es de un componente: ahí sí dice de cuál",
+        "HARINA",
+        "2",
+        "No hay suficiente existencia de «HARINA»: hay 2 y se piden 8.",
+      ],
+    ])("%s", async (_caso, sku, available, aviso) => {
+      mocked.getDocument.mockResolvedValue(
+        detalle({
+          rows: [
+            fila({
+              errors: [
+                {
+                  field: "quantity",
+                  code: "inventory.insufficient_stock",
+                  args: { sku, available, requested: "8" },
+                },
+              ],
+            }),
+          ],
+        }),
+      );
+      await renderDoc();
+
+      expect(await screen.findByText(aviso)).toBeInTheDocument();
     });
   });
 
@@ -400,6 +458,14 @@ describe("La cara de salida del documento (F3-EXIT-02)", () => {
               location: null,
               availableUnits: null,
               presentations: [],
+              lots: [
+                {
+                  lotCode: "st10",
+                  expiresAt: "2026-07-01T00:00:00.000Z",
+                  quantity: "4",
+                  expired: false,
+                },
+              ],
             },
           ],
         }),
@@ -408,8 +474,9 @@ describe("La cara de salida del documento (F3-EXIT-02)", () => {
 
       const filaProducto = (await screen.findByText("PAR-500")).closest("tr") as HTMLElement;
 
-      expect(within(filaProducto).getByText(/st10/)).toBeInTheDocument();
-      expect(within(filaProducto).getByText(/01\/07\/2026/)).toBeInTheDocument();
+      expect(within(filaProducto).getByLabelText("Lote")).toHaveDisplayValue(
+        "st10 · vence 01/07/2026 · hay 4",
+      );
     });
 
     /**
@@ -442,6 +509,15 @@ describe("La cara de salida del documento (F3-EXIT-02)", () => {
               location: null,
               availableUnits: null,
               presentations: [],
+              unlotted: "9",
+              lots: [
+                {
+                  lotCode: "st10",
+                  expiresAt: "2026-07-01T00:00:00.000Z",
+                  quantity: "4",
+                  expired: false,
+                },
+              ],
             },
           ],
         }),
@@ -450,8 +526,8 @@ describe("La cara de salida del documento (F3-EXIT-02)", () => {
 
       const filaProducto = (await screen.findByText("PAR-500")).closest("tr") as HTMLElement;
 
-      expect(within(filaProducto).getByText(/9 sin lote/)).toBeInTheDocument();
-      expect(within(filaProducto).getByText(/3 de st10/)).toBeInTheDocument();
+      expect(within(filaProducto).getByLabelText("Lote")).toHaveDisplayValue("Sin lote · hay 9");
+      expect(within(filaProducto).getByText("9 sin lote y 3 de st10")).toBeInTheDocument();
     });
 
     /** Cuando el primero no alcanza, se ven los DOS de dónde sale. */
@@ -481,6 +557,20 @@ describe("La cara de salida del documento (F3-EXIT-02)", () => {
               location: null,
               availableUnits: null,
               presentations: [],
+              lots: [
+                {
+                  lotCode: "st10",
+                  expiresAt: "2026-07-01T00:00:00.000Z",
+                  quantity: "2",
+                  expired: false,
+                },
+                {
+                  lotCode: "st30",
+                  expiresAt: "2026-09-30T00:00:00.000Z",
+                  quantity: "8",
+                  expired: false,
+                },
+              ],
             },
           ],
         }),
@@ -489,8 +579,7 @@ describe("La cara de salida del documento (F3-EXIT-02)", () => {
 
       const filaProducto = (await screen.findByText("PAR-500")).closest("tr") as HTMLElement;
 
-      expect(within(filaProducto).getByText(/st10/)).toBeInTheDocument();
-      expect(within(filaProducto).getByText(/st30/)).toBeInTheDocument();
+      expect(within(filaProducto).getByText("2 de st10 y 3 de st30")).toBeInTheDocument();
     });
 
     /** Un producto sin lotes no tiene reparto que mostrar. */
@@ -550,22 +639,106 @@ describe("La cara de salida del documento (F3-EXIT-02)", () => {
         .getAllByRole("option")
         .map((option) => option.textContent);
 
-    it("abre en el recomendado y ofrece cada lote con su caducidad y lo que hay", async () => {
+    /** Los grupos de la lista, con lo que ofrece cada uno. */
+    const grupos = (select: HTMLElement) =>
+      Object.fromEntries(
+        [...select.querySelectorAll("optgroup")].map((group) => [group.label, opciones(group)]),
+      );
+
+    it("abre en el próximo a vencer y ofrece cada lote con su caducidad y lo que hay", async () => {
       mocked.getDocument.mockResolvedValue(conLotes());
       await renderDoc();
 
       const select = await screen.findByRole("combobox", { name: "Lote" });
 
       expect(screen.getByRole("columnheader", { name: "Lote" })).toBeInTheDocument();
-      expect(select).toHaveDisplayValue("Recomendado: el que vence primero");
-      expect(opciones(select)).toEqual([
-        "Recomendado: el que vence primero",
-        "ST2 · vence 28/02/2027 · hay 50",
-        "ST1 · vence 28/05/2027 · hay 130",
-      ]);
-      expect(select.closest("td")).toHaveTextContent(
-        "Saldrá del lote: 10 de ST2 (vence 28/02/2027)",
+      expect(select).toHaveDisplayValue("ST2 · vence 28/02/2027 · hay 50");
+      expect(grupos(select)).toEqual({
+        Recomendado: ["ST2 · vence 28/02/2027 · hay 50"],
+        "Otros lotes": ["ST1 · vence 28/05/2027 · hay 130"],
+      });
+      // Sale de un solo lote y ya se lee arriba: no se repite.
+      expect(screen.queryByText(/10 de ST2/)).not.toBeInTheDocument();
+    });
+
+    it("si se necesitan dos lotes dice cuánto sale de cada uno, sumadas sus ubicaciones", async () => {
+      const toma = (lotCode: string, location: string, quantity: string) => ({
+        lotCode,
+        expiresAt: "2027-02-28",
+        location,
+        quantity,
+      });
+      mocked.getDocument.mockResolvedValue(
+        conLotes({
+          quantityInput: "60",
+          quantityBase: "60",
+          lotPlan: [toma("ST2", "A-1", "30"), toma("ST2", "B-1", "20"), toma("ST1", "", "10")],
+        }),
       );
+      await renderDoc();
+
+      expect(await screen.findByText("50 de ST2 y 10 de ST1")).toBeInTheDocument();
+      expect(screen.getByRole("combobox", { name: "Lote" })).toHaveValue("");
+    });
+
+    /** Lo sin lote sale primero (Carlos, 2026-10-31), también antes de escribir la cantidad. */
+    it("con existencias sin lote, eso es lo recomendado", async () => {
+      const products = [barras({ unlotted: "5" })];
+      mocked.getDocument.mockResolvedValue(
+        conLotes({ quantityInput: null, quantityBase: null, lotPlan: null }, { products }),
+      );
+      await renderDoc();
+
+      const select = await screen.findByRole("combobox", { name: "Lote" });
+      expect(grupos(select)).toEqual({
+        Recomendado: ["Sin lote · hay 5"],
+        "Otros lotes": ["ST2 · vence 28/02/2027 · hay 50", "ST1 · vence 28/05/2027 · hay 130"],
+      });
+      expect(select).toHaveDisplayValue("Sin lote · hay 5");
+    });
+
+    it("lo sin lote y un lote juntos también se dicen debajo", async () => {
+      mocked.getDocument.mockResolvedValue(
+        conLotes(
+          {
+            lotPlan: [
+              { lotCode: null, expiresAt: null, location: "", quantity: "5" },
+              { lotCode: "ST2", expiresAt: "2027-02-28", location: "O-01-02", quantity: "5" },
+            ],
+          },
+          { products: [barras({ unlotted: "5" })] },
+        ),
+      );
+      await renderDoc();
+
+      expect(await screen.findByText("5 sin lote y 5 de ST2")).toBeInTheDocument();
+    });
+
+    /**
+     * Una salida abierta desde «Próximos a vencer» ya trae SU lote. No es lo
+     * mismo que el recomendado: si no alcanza, no sigue con otro.
+     */
+    it("si el lote elegido es también el recomendado, dice que sale solo de ese", async () => {
+      mocked.getDocument.mockResolvedValue(conLotes({ lotCode: "ST2", lotPlan: null }));
+      mocked.updateDocumentLine.mockResolvedValue({});
+      await renderDoc();
+
+      const select = await screen.findByRole("combobox", { name: "Lote" });
+      expect(select).toHaveDisplayValue("ST2 · vence 28/02/2027 · hay 50 · solo este lote");
+      expect(grupos(select)).toEqual({
+        Recomendado: ["ST2 · vence 28/02/2027 · hay 50"],
+        "Otros lotes": [
+          "ST2 · vence 28/02/2027 · hay 50 · solo este lote",
+          "ST1 · vence 28/05/2027 · hay 130",
+        ],
+      });
+
+      await userEvent.selectOptions(select, "");
+      expect(mocked.updateDocumentLine).toHaveBeenCalledWith("doc-1", "line-1", {
+        lotCode: null,
+        location: null,
+        expiresAt: null,
+      });
     });
 
     /**
@@ -597,8 +770,12 @@ describe("La cara de salida del documento (F3-EXIT-02)", () => {
       await renderDoc();
 
       const selectores = await screen.findAllByRole("combobox", { name: "Lote" });
-      expect(selectores.map((select) => opciones(select).slice(1))).toEqual([
-        ["ST2 · vence 28/02/2027 · hay 50", "ST1 · vence 28/05/2027 · hay 130"],
+      expect(selectores.map((select) => opciones(select))).toEqual([
+        [
+          "ST2 · vence 28/02/2027 · hay 50",
+          "ST2 · vence 28/02/2027 · hay 50 · solo este lote",
+          "ST1 · vence 28/05/2027 · hay 130",
+        ],
         ["ST2 · vence 28/02/2027 · quedan 40", "ST1 · vence 28/05/2027 · hay 130"],
         ["ST2 · vence 28/02/2027 · quedan 40", "ST1 · vence 28/05/2027 · quedan 100"],
         // Lo que el renglón 3 pide de más no deja el lote en negativo.
@@ -606,16 +783,27 @@ describe("La cara de salida del documento (F3-EXIT-02)", () => {
       ]);
     });
 
-    it("un renglón en automático no aparta, y otro producto con el mismo código de lote tampoco", async () => {
+    /**
+     * El recomendado cede su lote a quien lo elige, aunque vaya antes; y a los
+     * recomendados de abajo les deja lo que no tomó. Otro producto con el mismo
+     * código de lote no cuenta.
+     */
+    it("el recomendado dice lo que de verdad queda para él", async () => {
       mocked.getDocument.mockResolvedValue(
         conLotes(
           {},
           {
             rows: [
-              fila({ quantityBase: "10" }),
-              fila({ id: "line-2", lineNo: 2, productId: "p2", lotCode: "ST2", quantityBase: "5" }),
+              fila({
+                quantityBase: "10",
+                lotPlan: [
+                  { lotCode: "ST2", expiresAt: "2027-02-28", location: "", quantity: "1" },
+                  { lotCode: "ST1", expiresAt: "2027-05-28", location: "", quantity: "9" },
+                ],
+              }),
+              fila({ id: "line-2", lineNo: 2, productId: "p2", quantityBase: "5" }),
               fila({ id: "line-3", lineNo: 3, lotCode: "ST2", quantityBase: "49" }),
-              fila({ id: "line-4", lineNo: 4 }),
+              fila({ id: "line-4", lineNo: 4, quantityInput: null, quantityBase: null }),
             ],
             products: [barras(), barras({ id: "p2", sku: "OTRO" })],
           },
@@ -624,11 +812,11 @@ describe("La cara de salida del documento (F3-EXIT-02)", () => {
       await renderDoc();
 
       const selectores = await screen.findAllByRole("combobox", { name: "Lote" });
-      expect(selectores.map((select) => opciones(select)[1])).toEqual([
-        "ST2 · vence 28/02/2027 · hay 50",
-        "ST2 · vence 28/02/2027 · hay 50",
-        "ST2 · vence 28/02/2027 · hay 50",
-        "ST2 · vence 28/02/2027 · queda 1",
+      const recomendados = selectores.map((select) => grupos(select).Recomendado);
+      expect([recomendados[0], recomendados[1], recomendados[3]]).toEqual([
+        ["ST2 · vence 28/02/2027 · queda 1"],
+        ["ST2 · vence 28/02/2027 · hay 50"],
+        ["ST1 · vence 28/05/2027 · quedan 121"],
       ]);
     });
 
@@ -654,7 +842,7 @@ describe("La cara de salida del documento (F3-EXIT-02)", () => {
       await renderDoc();
 
       const selectores = await screen.findAllByRole("combobox", { name: "Lote" });
-      expect(opciones(selectores[2] as HTMLElement)[1]).toBe("Q1 · quedan 2.200");
+      expect(opciones(selectores[2] as HTMLElement)).toEqual(["Q1 · quedan 2.200"]);
     });
 
     it("elegir uno lo guarda solo y suelta la ubicación y la caducidad del anterior", async () => {
@@ -724,7 +912,7 @@ describe("La cara de salida del documento (F3-EXIT-02)", () => {
     it("un lote vencido se ofrece y dice que ya venció", async () => {
       mocked.getDocument.mockResolvedValue(
         conLotes(
-          {},
+          { lotPlan: null },
           {
             products: [
               barras({
@@ -740,7 +928,6 @@ describe("La cara de salida del documento (F3-EXIT-02)", () => {
       await renderDoc();
 
       expect(opciones(await screen.findByRole("combobox", { name: "Lote" }))).toEqual([
-        "Recomendado: el que vence primero",
         "ST0 · venció 31/01/2026 · hay 3",
         "SF · hay 7",
       ]);
@@ -792,6 +979,21 @@ describe("La cara de salida del documento (F3-EXIT-02)", () => {
       expect(screen.queryByRole("columnheader", { name: "Lote" })).not.toBeInTheDocument();
     });
 
+    it("si todo lo que hay es sin lote, lo dice y no hay selector", async () => {
+      mocked.getDocument.mockResolvedValue(
+        conLotes(
+          {
+            lotPlan: [{ lotCode: null, expiresAt: null, location: "", quantity: "10" }],
+          },
+          { products: [barras({ lots: [], unlotted: "12" })] },
+        ),
+      );
+      await renderDoc();
+
+      expect(await screen.findByRole("cell", { name: "Sin lote" })).toBeInTheDocument();
+      expect(screen.queryByRole("combobox", { name: "Lote" })).not.toBeInTheDocument();
+    });
+
     it("solo el producto que lleva lote tiene selector; el que no tiene de dónde elegir, un guion", async () => {
       mocked.getDocument.mockResolvedValue(
         conLotes(
@@ -827,8 +1029,22 @@ describe("La cara de salida del documento (F3-EXIT-02)", () => {
 
       expect(await screen.findByRole("columnheader", { name: "Lote" })).toBeInTheDocument();
       expect(screen.queryByRole("combobox", { name: "Lote" })).not.toBeInTheDocument();
+      expect(screen.getByRole("cell", { name: "ST2 · vence 28/02/2027" })).toBeInTheDocument();
+    });
+
+    it("quien solo consulta lee cuánto sale de cada lote si son dos", async () => {
+      mocked.getDocument.mockResolvedValue(
+        conLotes({
+          lotPlan: [
+            { lotCode: "ST2", expiresAt: "2027-02-28", location: "", quantity: "50" },
+            { lotCode: "ST1", expiresAt: "2027-05-28", location: "", quantity: "10" },
+          ],
+        }),
+      );
+      await renderDoc(["inventory:read"]);
+
       expect(
-        screen.getByRole("cell", { name: "Saldrá del lote: 10 de ST2 (vence 28/02/2027)" }),
+        await screen.findByRole("cell", { name: "50 de ST2 y 10 de ST1" }),
       ).toBeInTheDocument();
     });
 

@@ -271,7 +271,35 @@ describe("La cara de entrada del documento (F3-ENTRY-02)", () => {
       );
       await renderDoc();
 
-      expect(await screen.findByText(/3\s*Caja\s*=\s*36\s*piezas/i)).toBeInTheDocument();
+      // En una entrada no hay «alcanza para»: lo que hay no limita lo que llega.
+      expect(await screen.findByText("= 36 piezas")).toBeInTheDocument();
+    });
+
+    /** «Bolsa 1 Kg» también vale 1, pero no es el kilo suelto. */
+    it("un empaque que vale un kilo sí dice cuánto es; uno que vale una pieza no", async () => {
+      const empaque = (id: string, name: string) => ({
+        ...CAJA,
+        id,
+        name,
+        factor: "1",
+        isBase: false,
+      });
+      const d = detalle({
+        rows: [
+          fila({ presentationId: "pres-bolsa", quantityInput: "5", quantityBase: "5" }),
+          fila({ id: "line-2", lineNo: 2, productId: "p2", presentationId: "pres-paquete" }),
+        ],
+      });
+      const producto = d.products[0] as DocumentProduct;
+      d.products = [
+        { ...producto, baseUnit: "kg", presentations: [empaque("pres-bolsa", "Bolsa 1 Kg")] },
+        { ...producto, id: "p2", presentations: [empaque("pres-paquete", "Paquete")] },
+      ];
+      mocked.getDocument.mockResolvedValue(d);
+      await renderDoc();
+
+      expect(await screen.findByText("= 5 kilogramos")).toBeInTheDocument();
+      expect(screen.getAllByText(/=/)).toHaveLength(1);
     });
 
     /** Una línea que no se resolvió (p. ej. su lote no existe) llega con base 0: no es una equivalencia. */

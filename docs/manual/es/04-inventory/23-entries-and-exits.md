@@ -42,8 +42,9 @@ mueve en el inventario hasta que lo confirmas.
    presiona la que llegó y la línea entra con ella. También llegas a esos
    botones con la tecla Tab y los eliges con Enter.
 5. En cada línea revisa la **Presentación** (por ejemplo, «Caja con 12») y
-   escribe la **Cantidad**. Debajo ves a cuántas piezas equivale. Si el motivo lo pide,
-   escribe el **Costo unitario**.
+   escribe la **Cantidad**. Si es un empaque, debajo ves a cuánto equivale: 3 cajas
+   con 12 dicen **= 36 piezas**. Si el motivo lo pide, escribe el **Costo
+   unitario**.
 6. Presiona **Confirmar** y, en el aviso, confirma de nuevo.
 
 Lo que escribes se guarda solo mientras lo capturas. Si algo falta, la pantalla
@@ -68,7 +69,7 @@ sueltos. Cada presentación va en su propia línea:
 2. Búscalo otra vez y presiona **Bolsa 10 Kg**. Escribe **1**.
 3. Búscalo otra vez y presiona **Kilogramo**. Junto a la cantidad hay dos
    botones, **kg** y **g**: presiona **g** y escribe **600**. Debajo dice
-   **600 g = 0.600 kilogramos**.
+   **= 0.600 kilogramos**.
 
 Bajo la última línea del queso aparece su resumen, con lo que suman las tres
 líneas y en qué queda el inventario:
@@ -90,9 +91,10 @@ y mililitros (**L** y **ml**), metros y centímetros (**m** y **cm**) o libras y
 onzas (**lb** y **oz**). En un empaque, como **Bolsa 10 Kg**, no hay botones: la
 cantidad son bolsas.
 
-En una salida, cada línea te dice cuánto hay disponible en la sucursal. Una
-salida no puede sacar más de lo que hay: si lo intentas, SellPointy te dice
-cuánto hay y cuánto pides.
+En una salida, la columna **Stock** dice cuánto hay en la sucursal y en cuánto
+queda. Si sacas en un empaque, debajo de la cantidad lees también para cuántos
+alcanza, por ejemplo **= 36 piezas · alcanza para 14**. Una salida no puede sacar
+más de lo que hay: si lo intentas, SellPointy te dice cuánto hay y cuánto pides.
 
 ## Los motivos
 

@@ -30,7 +30,7 @@ aquí el mensaje que ves, o el problema, y lo que hay que hacer.
 | Abre un turno antes de vender. | Abre tu turno de caja (capítulo 5). |
 | No tienes una sucursal asignada. Elige una para abrir el turno. | Elige la sucursal al abrir el turno, o pide que te asignen una en **Usuarios** › **Editar** › **Sucursal asignada**. |
 | Ya tienes un turno abierto. Ciérralo antes de abrir otro. | Sigue vendiendo en el turno que ya tienes, o ciérralo primero (capítulo 5). |
-| No hay suficiente existencia de «…»: hay … y se piden … | El inventario de esa sucursal no alcanza. Registra la entrada de la mercancía que llegó (capítulo 23), o enciende **Vender sin existencias** en **Mi perfil** › **Datos del negocio** (capítulo 12). |
+| No hay suficiente existencia de «…»: hay … y se piden … (en una salida, el renglón dice solo «Hay … y se piden …») | El inventario de esa sucursal no alcanza. Registra la entrada de la mercancía que llegó (capítulo 23), o enciende **Vender sin existencias** en **Mi perfil** › **Datos del negocio** (capítulo 12). |
 | De … hay … en existencia, pero está vencido: no se puede vender. | Lo que queda de ese producto ya caducó. Sácalo del inventario con una salida por **Caducado** (capítulos 23 y 26). |
 | No encontramos nada que se pueda vender desde esta sucursal. | El producto o servicio no existe con ese nombre o código, está desactivado o no se vende en esta sucursal. Revisa su ficha (capítulos 16 y 18). |
 | El lector no agrega el producto | Haz clic en el campo de búsqueda antes de escanear; revisa que el código esté capturado en el **Código de barras** del producto y que el lector funcione como teclado (apéndice C). |

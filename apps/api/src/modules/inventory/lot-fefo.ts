@@ -315,6 +315,26 @@ export async function planLotsFefo(
   });
 }
 
+/**
+ * Lo que hay SIN lote y saldría antes que cualquier lote, por producto. Solo
+ * los que tienen: la pantalla lo recomienda aunque el renglón todavía no diga
+ * cuánto, que es cuando aún no hay reparto.
+ */
+export async function unlottedThatGoesFirst(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  warehouseId: string,
+  productIds: readonly string[],
+  reasonCode?: MovementReason | null,
+): Promise<Map<string, string>> {
+  const residuos = await loadUnlottedRemainder(tx, tenantId, warehouseId, productIds, false);
+  return new Map(
+    [...residuoPrimero(reasonCode, residuos)]
+      .filter(([, cantidad]) => cantidad.greaterThan(0))
+      .map(([productId, cantidad]) => [productId, cantidad.toString()]),
+  );
+}
+
 /** Un lote que se puede elegir en una salida. */
 export interface ExitLotOption {
   lotCode: string;

@@ -7,7 +7,8 @@ import {
   formatQuantity,
   formatQuantityWithDecimals,
   formatQuantityWithUnit,
-  fromBaseQuantity,
+  isMeasuredUnit,
+  isPackagePresentation,
   LOT_EXPIRY_MAX_DATE,
   LOT_EXPIRY_MIN_DATE,
   localeToBcp47,
@@ -15,10 +16,10 @@ import {
   REASON_RULES,
   unitLabelFor,
   unitName,
-  unitSymbol,
 } from "@sellpoint/shared";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
+import type { TFunction } from "i18next";
 import { Fragment, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ConfirmDialog } from "@/components/common/confirm-dialog";
@@ -34,6 +35,7 @@ import { usePermissions } from "@/lib/auth/permissions";
 import { fieldErrorsOf } from "@/lib/field-errors";
 import { removeDocumentLine, updateDocumentLine } from "@/lib/inventory/api";
 import { headerErrors } from "@/lib/inventory/entry-schema";
+import { type ExitLotChoice, exitLotChoices } from "@/lib/inventory/exit-lots";
 import {
   businessLotExpiryToday,
   formatBusinessDate,
@@ -46,7 +48,12 @@ import {
   useDocument,
 } from "@/lib/inventory/hooks";
 import { useProductLots } from "@/lib/inventory/kardex-hooks";
-import type { CountBreakdownEntry, DocumentProduct, DocumentRow } from "@/lib/inventory/types";
+import type {
+  CountBreakdownEntry,
+  DocumentPresentation,
+  DocumentProduct,
+  DocumentRow,
+} from "@/lib/inventory/types";
 import { mismoImporte, moneyInitialValue, moneyInputError } from "@/lib/money";
 import { useCaptureUnit } from "@/lib/use-capture-unit";
 import { useAuthStore } from "@/stores/auth.store";
@@ -58,7 +65,7 @@ import {
 } from "./count-breakdown";
 import { CountPanel, CountSummary } from "./count-panel";
 import { DocumentHeaderForm } from "./document-header-form";
-import { ExitLotCell, lotsTakenAbove } from "./exit-lot-cell";
+import { ExitLotCell } from "./exit-lot-cell";
 import { PrintDocumentButton } from "./print-document-button";
 
 const DEBOUNCE_MS = 400;
@@ -235,8 +242,8 @@ export function DocumentDetail({ documentId }: DocumentDetailProps) {
   const conUbicacion =
     usaUbicaciones && (document.type === "entry" || document.type === "physical_count");
   const productosPorId = new Map(document.products.map((p) => [p.id, p]));
-  // Lo que cada renglón ya no puede tomar de un lote porque lo apartó otro.
-  const takenAbove = conLoteDeSalida ? lotsTakenAbove(document.rows) : undefined;
+  // Qué lote se recomienda en cada renglón y cuánto queda de los demás.
+  const lotChoices = conLoteDeSalida ? exitLotChoices(document.rows, document.products) : undefined;
   // F10-BULK-08: el total de cada producto con varios renglones. Es de
   // entradas, salidas y traspasos: el conteo tiene su propio resumen.
   const summaries = esConteo
@@ -509,7 +516,7 @@ export function DocumentDetail({ documentId }: DocumentDetailProps) {
                         conCosto={conCosto}
                         conLote={conLote}
                         conLoteDeSalida={conLoteDeSalida}
-                        takenAbove={takenAbove?.get(row.id)}
+                        lotChoice={lotChoices?.get(row.id)}
                         conUbicacion={conUbicacion}
                         esSalida={document.type === "exit"}
                         esConteo={esConteo}
@@ -620,7 +627,7 @@ function LineRow({
   conCosto,
   conLote,
   conLoteDeSalida,
-  takenAbove,
+  lotChoice,
   conUbicacion,
   esSalida,
   esConteo,
@@ -638,8 +645,8 @@ function LineRow({
   conCosto: boolean;
   conLote: boolean;
   conLoteDeSalida: boolean;
-  /** Lo que los renglones de arriba apartaron de cada lote; solo en una salida. */
-  takenAbove: ReadonlyMap<string, string> | undefined;
+  /** El lote recomendado y lo que queda de cada uno; solo en una salida. */
+  lotChoice: ExitLotChoice | undefined;
   conUbicacion: boolean;
   esSalida: boolean;
   esConteo: boolean;
@@ -1177,15 +1184,13 @@ function LineRow({
               ) : (
                 (row.quantityInput ?? "—")
               )}
-              <Equivalencia
+              <QuantityHint
                 row={row}
                 product={product}
                 captureUnit={capture.unit}
+                isExit={esSalida}
                 locale={resolveUiLocale(i18n)}
               />
-              {esSalida && (
-                <Disponible row={row} product={product} locale={resolveUiLocale(i18n)} />
-              )}
               {esSalida && product?.isComposite === true && <Compuesto product={product} />}
             </td>
           </>
@@ -1298,7 +1303,7 @@ function LineRow({
               documentId={documentId}
               row={row}
               product={product}
-              takenAbove={takenAbove}
+              choice={lotChoice}
               editable={editable}
             />
           </td>
@@ -1337,7 +1342,7 @@ function LineRow({
         {conStock && (
           <td className="px-2 py-2">
             <div className={`${LINE_CELL} flex-wrap gap-x-2`}>
-              <span>
+              <span className="whitespace-nowrap">
                 {/* Sin saldo que contar (anulados): «—» antes que un número
                   reconstruido a medias. El exacto vive en el kardex. */}
                 {row.stockBefore === null || row.stockAfter === null
@@ -1363,7 +1368,7 @@ function LineRow({
               {conError && (
                 <span className="text-left text-destructive text-xs">
                   {[
-                    ...row.errors.map((error) => t(error.code, error.args)),
+                    ...row.errors.map((error) => rowErrorText(error, row, t)),
                     ...(quantityError === null ? [] : [quantityError]),
                     ...(errorCosto === null ? [] : [errorCosto]),
                     ...(errorCaducidad === null ? [] : [errorCaducidad]),
@@ -1412,71 +1417,6 @@ function LineRow({
 }
 
 /**
- * Lo que HAY, junto a lo que se pide. Solo en salidas: en una entrada el
- * disponible no restringe nada y sería ruido.
- *
- * `row.available` viene ENCADENADO por el servidor — la segunda línea de un
- * mismo producto ya parte del saldo que dejó la primera. Ese es justo el caso
- * que se escapa cuando cada fila se valida sola.
- *
- * Con presentación elegida se dice también en esa presentación, porque quien
- * saca en cajas necesita el número en cajas y no hacer la división de cabeza
- * sobre el mostrador. Y se REDONDEA HACIA ABAJO cuando la presentación no
- * admite fracciones: de 125 unidades salen 10 cajas, no 10.4167 — mostrar el
- * decimal invitaría a teclear una cantidad que el API rechaza.
- */
-function Disponible({
-  row,
-  product,
-  locale,
-}: {
-  row: DocumentRow;
-  product: DocumentProduct | undefined;
-  locale: Parameters<typeof unitName>[1];
-}) {
-  const { t } = useTranslation();
-
-  // Sin `available` no hay nada que decir: el documento ya no es un borrador
-  // y «disponible» es una pregunta de la previa (Carlos, 2026-09-01).
-  if (product === undefined || row.available === null) {
-    return null;
-  }
-  // El plural lo decide la CANTIDAD: «1 pieza», «2 piezas».
-  const unidadDe = (cantidad: string | number) => unitLabelFor(cantidad, product.baseUnit, locale);
-  const presentacion = product.presentations.find((p) => p.id === row.presentationId);
-
-  if (presentacion === undefined) {
-    return (
-      <span className="block text-muted-foreground text-xs">
-        {t("inventory.document.availableBase", {
-          quantity: formatQuantity(row.available, product.baseUnit),
-          unit: unidadDe(row.available),
-        })}
-      </span>
-    );
-  }
-
-  const factor = Number(presentacion.factor);
-  const enPresentacion = Number(row.available) / factor;
-  // F10-QTYFMT-01: con la regla de siempre de los decimales (entero si es
-  // redondo; tres si la presentación se parte y trae fracción).
-  const mostrado = presentacion.allowFractionalInput
-    ? formatQuantityWithDecimals(enPresentacion.toFixed(4), 3)
-    : String(Math.floor(enPresentacion));
-
-  return (
-    <span className="block text-muted-foreground text-xs">
-      {t("inventory.document.availableWithPresentation", {
-        base: formatQuantity(row.available, product.baseUnit),
-        unit: unidadDe(row.available),
-        quantity: mostrado,
-        presentation: presentacion.name,
-      })}
-    </span>
-  );
-}
-
-/**
  * Un compuesto no tiene saldo propio: se arma al consumirlo. Lo que se
  * descuenta son sus COMPONENTES, y el techo son las unidades armables con lo
  * que hay EN ESTE almacén — no en todos, que es lo que diría la ficha del
@@ -1495,77 +1435,116 @@ function Compuesto({ product }: { product: DocumentProduct }) {
 }
 
 /**
- * "3 Caja = 36 unidades" — la traducción entre lo que la persona teclea y lo
- * que el stock va a mover.
+ * Bajo la cantidad, solo lo que la fila NO dice ya: «= 36 piezas · alcanza para
+ * 14» (Carlos, 2026-12-23: «10 Pieza = 10 piezas» y «Disponible: 180 piezas =
+ * 180 Pieza» repetían la cantidad y la columna Stock).
  *
- * Solo aparece con presentación elegida: sin ella la cantidad YA está en
- * unidad base y repetirla sería ruido. El nombre en plural y minúscula lo
- * decide la frase, no la unidad — mismo criterio que `presentations-tab.tsx`.
+ *  · Cuánto es en la unidad base, si la cantidad está en otra cosa: un empaque
+ *    o la unidad hermana del botón (600 g).
+ *  · En una salida, para cuántos empaques alcanza: quien saca en cajas no
+ *    tiene por qué hacer la división sobre el mostrador.
  */
-function Equivalencia({
+function QuantityHint({
   row,
   product,
   captureUnit,
+  isExit,
   locale,
 }: {
   row: DocumentRow;
   product: DocumentProduct | undefined;
   /** La unidad del botón (F10-BULK-06): la base, o su hermana («g»). */
   captureUnit: string;
+  isExit: boolean;
   locale: Parameters<typeof unitName>[1];
 }) {
   const { t } = useTranslation();
+  if (product === undefined) {
+    return null;
+  }
+  const presentation = product.presentations.find((p) => p.id === row.presentationId);
+  const hints = [
+    equivalentInBase(row, product, presentation, captureUnit, locale, t),
+    isExit ? enoughFor(row, presentation, t) : null,
+  ].filter((hint) => hint !== null);
 
+  return hints.length === 0 ? null : (
+    <span className="mt-1 block text-muted-foreground text-xs">{hints.join(" · ")}</span>
+  );
+}
+
+function equivalentInBase(
+  row: DocumentRow,
+  product: DocumentProduct,
+  presentation: DocumentPresentation | undefined,
+  captureUnit: string,
+  locale: Parameters<typeof unitName>[1],
+  t: TFunction,
+): string | null {
   // Una línea que no se resolvió (p. ej. su lote no existe) llega con base 0:
-  // «12 Pieza = 0 piezas» sería mentira, y el error ya explica qué pasa.
+  // «= 0 piezas» sería mentira, y el error ya explica qué pasa.
   if (
-    product === undefined ||
     row.quantityBase === null ||
+    row.quantityInput === null ||
     row.errors.length > 0 ||
-    (Number(row.quantityBase) === 0 && Number(row.quantityInput ?? 0) > 0)
+    (Number(row.quantityBase) === 0 && Number(row.quantityInput) > 0)
   ) {
     return null;
   }
-  const unit = unitName(product.baseUnit, locale, { plural: true }).toLowerCase();
-  // F10-BULK-06: con «g» elegido, «600 g = 0.600 kilogramos». Sale de lo
-  // GUARDADO, como el resto de la previa: el campo puede ir una tecla adelante.
-  if (captureUnit !== product.baseUnit) {
-    const typed = fromBaseQuantity(row.quantityBase, captureUnit, product.baseUnit);
-    if (typed !== null) {
-      return (
-        <span className="ml-2 block text-muted-foreground text-xs">
-          {t("inventory.document.equivalence", {
-            quantity: formatQuantity(typed, captureUnit),
-            presentation: unitSymbol(captureUnit),
-            base: formatQuantity(row.quantityBase, product.baseUnit),
-            unit,
-          })}
-        </span>
-      );
-    }
-  }
-  if (row.presentationId === null) {
+  // Un empaque que vale 1 se dice si se pesa o se mide («Bolsa 1 Kg»); si vale
+  // una pieza, no: el mismo criterio que el ticket (`formatSoldQuantity`).
+  const converts =
+    captureUnit !== product.baseUnit ||
+    (presentation !== undefined &&
+      (Number(presentation.factor) !== 1 ||
+        (isPackagePresentation(presentation) && isMeasuredUnit(product.baseUnit))));
+  if (!converts) {
     return null;
   }
-  const presentacion = product.presentations.find((p) => p.id === row.presentationId);
-  if (presentacion === undefined || row.quantityInput === null) {
-    return null;
-  }
+  // Sale de lo GUARDADO, como el resto de la previa: el campo puede ir una
+  // tecla adelante.
+  return t("inventory.document.equivalence", {
+    base: formatQuantity(row.quantityBase, product.baseUnit),
+    unit: unitLabelFor(row.quantityBase, product.baseUnit, locale),
+  });
+}
 
-  return (
-    <span className="ml-2 block text-muted-foreground text-xs">
-      {t("inventory.document.equivalence", {
-        // F10-QTYFMT-01: «0.500 Kilogramo = 0.500 kilogramos», no el número crudo.
-        quantity: formatQuantityWithDecimals(
-          row.quantityInput,
-          presentacion.allowFractionalInput ? 3 : 0,
-        ),
-        presentation: presentacion.name,
-        base: formatQuantity(row.quantityBase, product.baseUnit),
-        unit,
-      })}
-    </span>
-  );
+/**
+ * `row.available` viene ENCADENADO por el servidor: la segunda línea de un
+ * producto parte del saldo que dejó la primera. Se REDONDEA HACIA ABAJO si la
+ * presentación no admite fracciones: de 125 piezas salen 10 cajas, no 10.4167.
+ */
+function enoughFor(
+  row: DocumentRow,
+  presentation: DocumentPresentation | undefined,
+  t: TFunction,
+): string | null {
+  // Sin `available` el documento ya no es un borrador (Carlos, 2026-09-01).
+  // Y si la presentación vale 1, ese número ya está en Stock.
+  if (presentation === undefined || row.available === null || Number(presentation.factor) === 1) {
+    return null;
+  }
+  // Los renglones de arriba pueden haber pedido de más: alcanza para cero.
+  const packages = Math.max(0, Number(row.available) / Number(presentation.factor));
+  return t("inventory.document.enoughFor", {
+    quantity: presentation.allowFractionalInput
+      ? formatQuantityWithDecimals(packages.toFixed(4), 3)
+      : String(Math.floor(packages)),
+  });
+}
+
+/**
+ * El aviso de un renglón. El de existencias no repite el código, que está en
+ * la misma fila, salvo que lo que falte sea un COMPONENTE del compuesto.
+ */
+function rowErrorText(error: DocumentRow["errors"][number], row: DocumentRow, t: TFunction) {
+  if (error.code === "inventory.insufficient_stock" && error.args?.sku === row.sku) {
+    return t("inventory.document.notEnough", {
+      available: Math.max(0, Number(error.args.available)),
+      requested: error.args.requested,
+    });
+  }
+  return t(error.code, error.args);
 }
 
 /**

@@ -166,10 +166,15 @@ export interface DocumentProduct {
   availableUnits: number | null;
   presentations: DocumentPresentation[];
   /**
-   * Los lotes con existencias para elegir, en el orden en que saldrían: el
-   * primero es el recomendado. Solo en el borrador de una salida.
+   * Los lotes con existencias para elegir, en el orden en que saldrían. Solo
+   * en el borrador de una salida.
    */
   lots?: ExitLotOption[];
+  /**
+   * Lo que hay SIN lote y saldría antes que cualquier lote, en unidad base.
+   * Solo si hay; una salida por caducado no lo trae, porque no lo toma.
+   */
+  unlotted?: string;
 }
 
 export interface DocumentDetail extends DocumentSummary {

@@ -24,7 +24,7 @@ import { bucketKeyByCode, loadCountBuckets, sumBuckets } from "./count-buckets";
 import type { ListDocumentsQueryDto, UpdateDocumentDto } from "./dto/document.dto";
 import { nextFolio } from "./folio";
 import { resolveLines } from "./line-resolver";
-import { type ExitLotOption, listExitLots, planLotsFefo } from "./lot-fefo";
+import { type ExitLotOption, listExitLots, planLotsFefo, unlottedThatGoesFirst } from "./lot-fefo";
 import {
   assertActiveWarehouse,
   assertRecordInScope,
@@ -591,12 +591,16 @@ export class DocumentsService {
         { available: string; requested: string; lotCode?: string }
       >();
       let lotesPorProducto = new Map<string, ExitLotOption[]>();
+      let sinLotePorProducto = new Map<string, string>();
       if (direction === "exit" && esBorrador) {
-        lotesPorProducto = await listExitLots(
+        const conLotes = catalogo.filter((p) => p.tracksLots).map((p) => p.id);
+        lotesPorProducto = await listExitLots(tx, user.tenantId, document.warehouseId, conLotes);
+        sinLotePorProducto = await unlottedThatGoesFirst(
           tx,
           user.tenantId,
           document.warehouseId,
-          catalogo.filter((p) => p.tracksLots).map((p) => p.id),
+          conLotes,
+          document.reasonCode,
         );
         const conCantidad = document.lines
           .map((line, index) => ({ line, index, res: resolved[index] }))
@@ -1006,6 +1010,7 @@ export class DocumentsService {
           ...(document.type === "exit" &&
             esBorrador &&
             p.tracksLots && { lots: lotesPorProducto.get(p.id) ?? [] }),
+          ...(sinLotePorProducto.has(p.id) && { unlotted: sinLotePorProducto.get(p.id) }),
           // `factor` sale como string decimal, igual que toda cantidad del
           // API: mandarlo como number lo redondearía en el JSON.
           presentations: p.presentations.map((pr) => ({

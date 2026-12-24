@@ -640,7 +640,7 @@ describe("Pantalla del documento (F3-DOC-09)", () => {
  * F10-QTYFMT-01 — Carlos (2026-11-23): «Podrías quitar los decimales y dejarlo
  * entero cuando los decimales sean cero. Si mantenlo en tres decimales como lo
  * tenemos cuando por lo menos tenga un decimal». Las ayudas de la línea
- * pintaban el número crudo («0.5 Kilogramo = 0.5 kilogramos»).
+ * pintaban el número crudo («= 0.5 kilogramos»).
  */
 describe("las ayudas de la cantidad siguen la regla de los decimales", () => {
   const KILO = {
@@ -663,7 +663,7 @@ describe("las ayudas de la cantidad siguen la regla de los decimales", () => {
     stockAfter: "91.5000",
   });
 
-  it("medio kilo dice 0.500; diez bolsas, 100 kilogramos; lo disponible redondo va entero", async () => {
+  it("diez bolsas son 100 kilogramos y alcanza para 9.200; el kilo suelto no se repite", async () => {
     mocked.getDocument.mockResolvedValue(
       detalle({
         type: "exit",
@@ -685,10 +685,8 @@ describe("las ayudas de la cantidad siguen la regla de los decimales", () => {
     );
     await renderDoc();
 
-    expect(await screen.findByText("0.500 Kilogramo = 0.500 kilogramos")).toBeInTheDocument();
-    expect(screen.getByText("10 Bolsa 10Kg = 100 kilogramos")).toBeInTheDocument();
-    expect(screen.getByText("Disponible: 92 kilogramos = 92 Kilogramo")).toBeInTheDocument();
-    expect(screen.getByText("Disponible: 92 kilogramos = 9.200 Bolsa 10Kg")).toBeInTheDocument();
+    expect(await screen.findByText("= 100 kilogramos · alcanza para 9.200")).toBeInTheDocument();
+    expect(screen.getAllByText(/=/)).toHaveLength(1);
   });
 });
 
@@ -784,23 +782,23 @@ describe("el queso en varios renglones (F10-BULK-06 y 08)", () => {
       expect(mocked.updateDocumentLine).toHaveBeenCalledTimes(1);
     });
 
-    it("la equivalencia dice «600 g = 0.600 kilogramos» y el campo muestra 600", async () => {
+    it("la equivalencia dice «= 0.600 kilogramos» y el campo muestra 600", async () => {
       localStorage.setItem("sellpoint.captureUnit.kg", "gr");
       mocked.getDocument.mockResolvedValue(unRenglonEnKilos("0.6000"));
       await renderDoc();
 
-      expect(await screen.findByText("600 g = 0.600 kilogramos")).toBeInTheDocument();
+      expect(await screen.findByText("= 0.600 kilogramos")).toBeInTheDocument();
       expect(screen.getByLabelText(/^cantidad$/i)).toHaveValue(600);
       expect(screen.getByRole("button", { name: GRAMOS })).toHaveAttribute("aria-pressed", "true");
     });
 
-    it("en kilos, la equivalencia y el guardado siguen como antes", async () => {
+    it("en kilos no hay nada que convertir, y el guardado sigue como antes", async () => {
       const user = userEvent.setup();
       mocked.getDocument.mockResolvedValue(unRenglonEnKilos("0.5000"));
       await renderDoc();
 
-      expect(await screen.findByText("0.500 Kilogramo = 0.500 kilogramos")).toBeInTheDocument();
-      const input = screen.getByLabelText(/^cantidad$/i);
+      const input = await screen.findByLabelText(/^cantidad$/i);
+      expect(screen.queryByText(/=/)).not.toBeInTheDocument();
       await user.clear(input);
       await user.type(input, "1.5");
 
@@ -919,7 +917,7 @@ describe("el queso en varios renglones (F10-BULK-06 y 08)", () => {
       );
       await renderDoc();
 
-      await screen.findByText("1 Bolsa 10 Kg = 10 kilogramos");
+      await screen.findByText("= 10 kilogramos");
       expect(screen.queryByRole("button", { name: GRAMOS })).toBeNull();
     });
 

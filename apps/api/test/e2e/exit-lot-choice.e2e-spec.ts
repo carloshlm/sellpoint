@@ -90,12 +90,13 @@ describe("Elegir el lote de una salida (Carlos, 2026-12-23)", () => {
     quantity: number;
   }
 
-  /** Un producto con esas cubetas y ningún saldo sin lote. */
+  /** Un producto con esas cubetas y, si se pide, saldo sin lote. */
   async function producto(
     cubetas: Cubeta[] = [
       { lotCode: "ST2", expiresAt: ST2_VENCE, location: "O-01-02", quantity: 50 },
       { lotCode: "ST1", expiresAt: ST1_VENCE, location: "", quantity: 130 },
     ],
+    sinLote = 0,
   ): Promise<{ productId: string; lots: Record<string, string> }> {
     return prisma.withTenantContext(tenantId, async (tx) => {
       const creado = await tx.product.create({
@@ -133,7 +134,7 @@ describe("Elegir el lote de una salida (Carlos, 2026-12-23)", () => {
           tenantId,
           productId: creado.id,
           warehouseId: almacenId,
-          quantity: cubetas.reduce((suma, c) => suma + c.quantity, 0),
+          quantity: cubetas.reduce((suma, c) => suma + c.quantity, sinLote),
         },
       });
       return { productId: creado.id, lots };
@@ -167,7 +168,7 @@ describe("Elegir el lote de una salida (Carlos, 2026-12-23)", () => {
       lotPlan: { lotCode: string | null; quantity: string }[] | null;
       errors: { code: string; args?: Record<string, unknown> }[];
     }[];
-    products: { lots?: unknown[] }[];
+    products: { lots?: unknown[]; unlotted?: string }[];
   }
 
   const detalle = async (documentId: string) =>
@@ -235,6 +236,33 @@ describe("Elegir el lote de una salida (Carlos, 2026-12-23)", () => {
       expect.objectContaining({ lotCode: "VIEJO", quantity: "3", expired: true }),
       expect.objectContaining({ lotCode: "ST3", quantity: "10", expired: false }),
     ]);
+  });
+
+  it("dice cuánto hay sin lote, que saldría primero; en una salida por caducado no", async () => {
+    const { productId } = await producto(undefined, 5);
+    const id = await salida();
+    await agregar(id, { productId, quantity: 8 });
+
+    const borrador = await detalle(id);
+    expect(borrador.products[0]?.unlotted).toBe("5");
+    expect(plan(borrador)).toEqual([
+      [null, "5"],
+      ["ST2", "3"],
+    ]);
+
+    const caducado = await salida({ reasonCode: "expired", reasonNote: "Prueba" });
+    await agregar(caducado, { productId, quantity: 8 });
+    const baja = await detalle(caducado);
+    expect(baja.products[0]).not.toHaveProperty("unlotted");
+    expect(plan(baja)).toEqual([["ST2", "8"]]);
+  });
+
+  it("sin existencias sin lote no manda ese dato", async () => {
+    const { productId } = await producto();
+    const id = await salida();
+    await agregar(id, { productId, quantity: 1 });
+
+    expect((await detalle(id)).products[0]).not.toHaveProperty("unlotted");
   });
 
   it("una entrada no trae la lista: ahí el lote se escribe", async () => {

@@ -70,19 +70,23 @@ columna **Lote**:
 
 ![Una salida con un renglón en el lote recomendado y otro con el lote elegido](screen:exit-lot-choice)
 
-- Empieza en **Recomendado: el que vence primero**, y debajo dice **Saldrá del
-  lote**, con la cantidad y la caducidad. Si ese lote no alcanza, sigue con el
-  que vence después.
-- Para sacar de otro, ábrelo y elige: cada lote dice cuándo vence y cuánto hay
-  en la sucursal. Un lote vencido también aparece, con la fecha en que
-  **venció**. Si un renglón de arriba ya eligió ese lote, dice cuánto
-  **queda**.
-- Con un lote elegido, el renglón sale solo de ese lote. Si pides más de lo que
+- Cada renglón abre ya en el lote que vence primero, con su caducidad y lo que
+  hay. Si ese lote no alcanza, sigue con el que vence después, y debajo lees
+  cuánto sale de cada uno, por ejemplo **50 de ST2 y 10 de ST1**.
+- Si una parte de lo que hay no tiene lote, sale primero y se lee **Sin lote**.
+- Para sacar de otro, abre la lista: arriba está el **Recomendado** y abajo
+  **Otros lotes**. Cada lote dice cuándo vence y cuánto hay en la sucursal. Un
+  lote vencido también aparece, con la fecha en que **venció**. Si un renglón de
+  arriba ya eligió ese lote, dice cuánto **queda**.
+- Con otro lote elegido, el renglón sale solo de ese lote. Si pides más de lo que
   tiene, sumando todos los renglones que lo usan, el renglón te avisa y no
   puedes confirmar.
+- La salida que se abre con **Dar salida por caducado** trae ya su lote elegido:
+  sale solo de ese. Si es también el recomendado, la lista lo aclara con **solo
+  este lote**.
 - Para sacar de dos lotes a la vez, elige el lote del primer renglón y agrega
   otra vez el producto: se abre otro renglón con su propio lote.
-- Para dejar de elegir, regresa a **Recomendado: el que vence primero**.
+- Para dejar de elegir, regresa al que está en **Recomendado**.
 
 En el punto de venta no se elige: la venta siempre toma primero lo que vence
 antes.
