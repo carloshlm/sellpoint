@@ -308,20 +308,13 @@ export class AuthService implements OnModuleInit {
     const passwordValid = await this.hasher.verify(user.passwordHash, input.password);
 
     if (!passwordValid) {
-      await this.prisma.withTenantContext(tenantId, (tx) =>
-        this.auditService.record(tx, {
-          tenantId,
-          userId: user.id,
-          action: "auth.login.failed",
-          resourceType: "user",
-          resourceId: user.id,
-          ip: meta.ip,
-          userAgent: meta.userAgent,
-        }),
-      );
+      await this.recordRefusal(user, "failed", meta);
       throw new UnauthorizedException({ message: "auth.invalid_credentials" });
     }
 
+    if (user.status === "suspended") {
+      await this.recordRefusal(user, "suspended", meta);
+    }
     await this.assertCanSignIn(user);
 
     // W2 del verify de f1-auth, cobrado en producción (2026-08-14): el
@@ -366,20 +359,9 @@ export class AuthService implements OnModuleInit {
 
     // Alguien sabe la contraseña: si el segundo paso no se completa, esta es la
     // única huella que queda.
-    await this.prisma.withTenantContext(tenantId, (tx) =>
-      this.auditService.record(tx, {
-        tenantId,
-        userId: user.id,
-        action:
-          "passkeySetupRequired" in pending
-            ? "auth.login.passkey_setup_required"
-            : "auth.login.second_step_required",
-        resourceType: "user",
-        resourceId: user.id,
-        ip: meta.ip,
-        userAgent: meta.userAgent,
-      }),
-    );
+    const step =
+      "passkeySetupRequired" in pending ? "passkey_setup_required" : "second_step_required";
+    await this.recordRefusal(user, step, meta);
     return pending;
   }
 
@@ -446,17 +428,7 @@ export class AuthService implements OnModuleInit {
       verified = await verify(challenge);
     } catch (error) {
       if (error instanceof UnauthorizedException) {
-        await this.prisma.withTenantContext(tenantId, (tx) =>
-          this.auditService.record(tx, {
-            tenantId,
-            userId,
-            action: "auth.login.second_step_failed",
-            resourceType: "user",
-            resourceId: userId,
-            ip: meta.ip,
-            userAgent: meta.userAgent,
-          }),
-        );
+        await this.recordRefusal({ id: userId, tenantId }, "second_step_failed", meta);
       }
       throw error;
     }
@@ -496,6 +468,34 @@ export class AuthService implements OnModuleInit {
     await this.refundThrottle(authIpThrottleKey(meta.ip));
     announce?.(user);
     return result;
+  }
+
+  /**
+   * Un intento que todavía no abrió la sesión, en su propia transacción. Son los
+   * que lee «Inicios de sesión» (F10-SIGNINS), junto con `auth.login.success` y
+   * los del equipo.
+   */
+  private async recordRefusal(
+    { id, tenantId }: Pick<User, "id" | "tenantId">,
+    step:
+      | "failed"
+      | "suspended"
+      | "second_step_required"
+      | "passkey_setup_required"
+      | "second_step_failed",
+    meta: RequestMeta,
+  ): Promise<void> {
+    await this.prisma.withTenantContext(tenantId, (tx) =>
+      this.auditService.record(tx, {
+        tenantId,
+        userId: id,
+        action: `auth.login.${step}`,
+        resourceType: "user",
+        resourceId: id,
+        ip: meta.ip,
+        userAgent: meta.userAgent,
+      }),
+    );
   }
 
   /**
@@ -574,7 +574,12 @@ export class AuthService implements OnModuleInit {
       action: "auth.login.success",
       resourceType: "user",
       resourceId: user.id,
-      ...(secondStep && { after: { secondStep } }),
+      ...((secondStep || device.deviceName) && {
+        after: {
+          ...(secondStep && { secondStep }),
+          ...(device.deviceName && { device: device.deviceName }),
+        },
+      }),
       ip: meta.ip,
       userAgent: meta.userAgent,
     });

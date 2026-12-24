@@ -261,6 +261,7 @@ export const es = {
       lots: "Lotes y caducidades",
       custom_fields: "Subcatálogos y campos propios",
       custom_roles: "Roles personalizados",
+      sign_in_history: "Inicios de sesión",
       custom_modules: "Módulos a la medida de tu negocio",
     },
     // Todo esto solo llega a la página con `showPrices` prendido (PLANS-04).

@@ -41,6 +41,7 @@ describe("los módulos incluidos por plan", () => {
     expect(MODULE_MIN_PLAN.restaurant).toBe("plus");
     expect(MODULE_MIN_PLAN.variants).toBe("plus");
     expect(MODULE_MIN_PLAN.trusted_devices).toBe("pro");
+    expect(MODULE_MIN_PLAN.sign_in_history).toBe("plus");
   });
 
   /**
@@ -81,6 +82,7 @@ describe("los módulos incluidos por plan", () => {
       "restaurant",
       "variants",
       "trusted_devices",
+      "sign_in_history",
     ]);
     expect(planModules("pro")).toEqual(["purchases", "expenses", "trusted_devices"]);
     expect(planModules("basic")).toEqual(["expenses"]);

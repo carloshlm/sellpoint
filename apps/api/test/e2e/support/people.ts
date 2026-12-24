@@ -2,6 +2,8 @@ import { randomUUID } from "node:crypto";
 import type { INestApplication } from "@nestjs/common";
 import request from "supertest";
 import type { App } from "supertest/types";
+import { PrismaService } from "../../../src/infrastructure/prisma/prisma.service";
+import { EntitlementsService } from "../../../src/modules/billing/entitlements.service";
 import type { NoopMailer } from "../../../src/modules/mail/noop.mailer";
 import { type Browser, PASSWORD, type Person } from "./browser";
 import { extractTokenFromLink } from "./extract-token-from-link";
@@ -57,4 +59,21 @@ export async function invite(
     .send({ token: linkFor(mailer, email), password: PASSWORD })
     .expect(204);
   return { tenantId, userId: (created.body as { id: string }).id, email };
+}
+
+/** Cambia el plan del negocio, como lo haría su cobro. */
+export async function setPlan(
+  app: INestApplication<App>,
+  person: Person,
+  code: string,
+  status = "trialing",
+): Promise<void> {
+  await app.get(PrismaService).withTenantContext(person.tenantId, async (tx) => {
+    const plan = await tx.plan.findUniqueOrThrow({ where: { code } });
+    await tx.tenantSubscription.update({
+      where: { tenantId: person.tenantId },
+      data: { planId: plan.id, status, canceledAt: status === "canceled" ? new Date() : null },
+    });
+  });
+  await app.get(EntitlementsService).invalidate(person.tenantId);
 }

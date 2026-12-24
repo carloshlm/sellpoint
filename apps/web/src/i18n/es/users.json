@@ -167,6 +167,49 @@
     "rejected": "Rechazaste la solicitud.",
     "removed": "Quitaste «{{name}}» y se cerraron sus sesiones."
   },
+  "signIns": {
+    "page": {
+      "title": "Inicios de sesión",
+      "subtitle": "Quién entró al negocio, quién lo intentó y desde dónde."
+    },
+    "notIncluded": "El historial de inicios de sesión está incluido desde el plan Plus.",
+    "loading": "Cargando los inicios de sesión…",
+    "error": "No pudimos cargar los inicios de sesión. Intenta de nuevo.",
+    "empty": "No hay inicios de sesión con estos filtros.",
+    "filters": {
+      "user": "Usuario",
+      "everyone": "Todos",
+      "result": "Resultado",
+      "all": "Todos",
+      "entered": "Entró",
+      "refused": "No entró"
+    },
+    "columns": {
+      "at": "Fecha y hora",
+      "user": "Usuario",
+      "result": "Resultado",
+      "device": "Dispositivo",
+      "browser": "Navegador",
+      "country": "Ubicación",
+      "ip": "IP"
+    },
+    "results": {
+      "entered": "Entró",
+      "wrong_password": "Contraseña incorrecta",
+      "passkey_failed": "Falló la passkey",
+      "passkey_pending": "No confirmó su passkey",
+      "passkey_setup_pending": "Falta crear su passkey",
+      "device_not_authorized": "Equipo sin autorizar",
+      "device_not_for_user": "Equipo de otras personas",
+      "suspended": "Usuario suspendido"
+    },
+    "secondStep": {
+      "passkey": "Con passkey",
+      "recovery_code": "Con código de respaldo",
+      "new_passkey": "Creó su passkey"
+    },
+    "knewPassword": "La contraseña era correcta"
+  },
   "roles": {
     "page": {
       "title": "Roles",

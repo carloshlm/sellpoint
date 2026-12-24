@@ -197,7 +197,7 @@ describe("EntitlementsService (F7-CORE-01/02)", () => {
    * se concede — reactivar el plan lo devuelve.
    */
   describe("módulos por tenant (F9-MOD-03)", () => {
-    it("un Plus sin filas en tenant_modules trae los INCLUIDOS por su plan: Compras, Gastos, Restaurante, Modelos y Equipos autorizados", async () => {
+    it("un Plus sin filas en tenant_modules trae los INCLUIDOS por su plan: Compras, Gastos, Restaurante, Modelos, Equipos autorizados e Inicios de sesión", async () => {
       conSuscripcion("active");
       const e = await service.resolve(TENANT);
       // F9-RESTO-02 y F10-VARIANT-01: Restaurante y Modelos vienen desde Plus
@@ -208,6 +208,7 @@ describe("EntitlementsService (F7-CORE-01/02)", () => {
         "restaurant",
         "variants",
         "trusted_devices",
+        "sign_in_history",
       ]);
     });
 
@@ -228,6 +229,7 @@ describe("EntitlementsService (F7-CORE-01/02)", () => {
         "restaurant",
         "variants",
         "trusted_devices",
+        "sign_in_history",
       ]);
     });
 
@@ -253,6 +255,7 @@ describe("EntitlementsService (F7-CORE-01/02)", () => {
         "restaurant",
         "variants",
         "trusted_devices",
+        "sign_in_history",
       ]);
       expect(warn).toHaveBeenCalledWith(expect.stringContaining("foo"));
       warn.mockRestore();
@@ -270,6 +273,7 @@ describe("EntitlementsService (F7-CORE-01/02)", () => {
         "restaurant",
         "variants",
         "trusted_devices",
+        "sign_in_history",
       ]);
     });
 
@@ -286,6 +290,7 @@ describe("EntitlementsService (F7-CORE-01/02)", () => {
         "restaurant",
         "variants",
         "trusted_devices",
+        "sign_in_history",
       ]);
     });
   });

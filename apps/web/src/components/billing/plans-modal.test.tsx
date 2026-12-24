@@ -226,6 +226,7 @@ describe("el listado de lo que incluye cada plan", () => {
         "—Lotes y caducidades",
         "—Subcatálogos y campos propios",
         "—Roles personalizados",
+        "—Inicios de sesión",
         "—Módulos a la medida de tu negocio",
       ]);
     });

@@ -11,7 +11,6 @@ import { AppModule } from "../../src/app.module";
 import { PrismaService } from "../../src/infrastructure/prisma/prisma.service";
 import { AuthRepository } from "../../src/modules/auth/repositories/auth.repository";
 import { DeviceGateService } from "../../src/modules/auth/trusted-devices/device-gate.service";
-import { EntitlementsService } from "../../src/modules/billing/entitlements.service";
 import { MAILER } from "../../src/modules/mail/mailer.port";
 import { NoopMailer } from "../../src/modules/mail/noop.mailer";
 import { Browser, PASSWORD, type Person, SAFARI_IPHONE } from "./support/browser";
@@ -126,16 +125,8 @@ describe("Equipos autorizados (e2e)", () => {
   const audits = (person: Person, action: string) =>
     prisma.withTenantContext(person.tenantId, (tx) => tx.auditLog.count({ where: { action } }));
 
-  async function setPlan(person: Person, code: string, status = "trialing") {
-    await prisma.withTenantContext(person.tenantId, async (tx) => {
-      const plan = await tx.plan.findUniqueOrThrow({ where: { code } });
-      await tx.tenantSubscription.update({
-        where: { tenantId: person.tenantId },
-        data: { planId: plan.id, status, canceledAt: status === "canceled" ? new Date() : null },
-      });
-    });
-    await app.get(EntitlementsService).invalidate(person.tenantId);
-  }
+  const setPlan = (person: Person, code: string, status?: string) =>
+    people.setPlan(app, person, code, status);
 
   async function waitUntilBlockedBy(pid: number): Promise<void> {
     for (let attempt = 0; attempt < 150; attempt++) {

@@ -2,6 +2,7 @@ import { useTranslation } from "react-i18next";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import type { ActiveSession } from "@/lib/auth/api";
+import { countryName } from "@/lib/country-name";
 
 /** «Chrome · Windows»: con lo que se sepa, que en una sesión vieja puede ser nada. */
 export function sessionName(
@@ -51,6 +52,10 @@ export function SessionList({
               {[
                 t("auth.sessions.lastUsedAt", { date: date(session.lastUsedAt) }),
                 t("auth.sessions.startedAt", { date: date(session.createdAt) }),
+                session.country &&
+                  t("auth.sessions.location", {
+                    country: countryName(session.country, i18n.language),
+                  }),
                 session.ip && t("auth.sessions.ip", { ip: session.ip }),
               ]
                 .filter(Boolean)

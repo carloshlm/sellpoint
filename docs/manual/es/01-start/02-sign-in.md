@@ -174,7 +174,7 @@ una ventana privada o borras los datos de navegación, hay que autorizarlo otra 
 ## Dónde tienes la sesión abierta
 
 Al final de **Mi perfil** aparece **Sesiones activas**: cada navegador donde está abierta tu
-cuenta, con su último uso, cuándo entraste y su dirección en internet (IP). Si es un equipo
+cuenta, con su último uso, cuándo entraste, el país y su dirección en internet (IP). Si es un equipo
 autorizado, dice también su nombre. **Esta sesión** es la que estás usando.
 
 ![Sesiones activas](screen:active-sessions)

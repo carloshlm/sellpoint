@@ -7,7 +7,7 @@ import { MODULE_KEYS, moduleKeySchema } from "./modules";
  * para el API (guard), el backoffice (toggles) y el menú del cliente.
  */
 describe("catálogo de módulos por tenant (F9-MOD-01)", () => {
-  it("Recepción, Consultorio Médico, Compras, Gastos, Restaurante, Modelos y Equipos autorizados son los módulos del catálogo", () => {
+  it("Recepción, Consultorio Médico, Compras, Gastos, Restaurante, Modelos, Equipos autorizados e Inicios de sesión son los módulos del catálogo", () => {
     expect(MODULE_KEYS).toEqual([
       "reception",
       "medical_clinic",
@@ -16,6 +16,7 @@ describe("catálogo de módulos por tenant (F9-MOD-01)", () => {
       "restaurant",
       "variants",
       "trusted_devices",
+      "sign_in_history",
     ]);
   });
 

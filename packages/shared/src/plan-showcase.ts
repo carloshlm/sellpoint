@@ -51,10 +51,11 @@ export const PLAN_LINES = [
   { key: "lots", kind: "feature", minPlan: "plus" },
   { key: "custom_fields", kind: "feature", minPlan: "plus" },
   { key: "custom_roles", kind: "feature", minPlan: "plus" },
+  { key: "sign_in_history", kind: "module", minPlan: "plus" },
   { key: "custom_modules", kind: "premium", minPlan: "premium" },
 ] as const satisfies readonly PlanLine[];
 
-/** Una de las 18 líneas, exacta: quien traduce la lista tiene que cubrirlas TODAS. */
+/** Una de las 19 líneas, exacta: quien traduce la lista tiene que cubrirlas TODAS. */
 export type ShowcaseLine = (typeof PLAN_LINES)[number];
 export type PlanLineKey = ShowcaseLine["key"];
 

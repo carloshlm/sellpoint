@@ -184,6 +184,8 @@ export interface ActiveSession {
   /** El nombre del equipo autorizado, si se usa desde uno. */
   deviceName: string | null;
   ip: string | null;
+  /** «MX», según la IP. `null` si no se sabe. */
+  country: string | null;
   /** La sesión desde la que estás mirando. */
   current: boolean;
 }

@@ -241,6 +241,7 @@ export const fr: Messages = {
       lots: "Lots et dates de péremption",
       custom_fields: "Sous-catalogues et champs personnalisés",
       custom_roles: "Rôles personnalisés",
+      sign_in_history: "Historique des connexions",
       custom_modules: "Modules sur mesure pour votre activité",
     },
     prices: {

@@ -91,6 +91,9 @@
         },
         "trusted_devices": {
           "group": "Equipos autorizados"
+        },
+        "sign_in_history": {
+          "group": "Inicios de sesión"
         }
       },
       "suppliers": "Proveedores"

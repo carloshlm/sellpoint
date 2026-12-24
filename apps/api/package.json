@@ -21,6 +21,7 @@
     "test:e2e": "node scripts/ensure-test-db.mjs && cross-env NODE_OPTIONS=--experimental-vm-modules jest --config ./test/jest-e2e.json"
   },
   "dependencies": {
+    "@ip-location-db/geo-whois-asn-country-mmdb": "2.3.2026061719",
     "@nestjs/common": "^11.0.1",
     "@nestjs/config": "^4.0.4",
     "@nestjs/core": "^11.0.1",
@@ -41,6 +42,7 @@
     "exceljs": "^4.4.0",
     "helmet": "^8.3.0",
     "ioredis": "^6.0.0",
+    "mmdb-lib": "3.0.5",
     "nestjs-i18n": "^10.8.5",
     "nestjs-pino": "^4.6.1",
     "pdfmake": "^0.2.23",

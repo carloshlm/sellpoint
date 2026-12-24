@@ -28,6 +28,9 @@ import { z } from "zod";
  *
  * F10-PASSKEY-05: `trusted_devices` («Solo desde equipos autorizados») es un
  * módulo DE PLAN desde Pro. Vive en `auth/` porque decide quién abre sesión.
+ *
+ * F10-SIGNINS: `sign_in_history` («Inicios de sesión»: quién entró, cuándo y desde
+ * dónde) es un módulo DE PLAN desde Plus. También vive en `auth/`.
  */
 export const MODULE_KEYS = [
   "reception",
@@ -37,6 +40,7 @@ export const MODULE_KEYS = [
   "restaurant",
   "variants",
   "trusted_devices",
+  "sign_in_history",
 ] as const;
 export type ModuleKey = (typeof MODULE_KEYS)[number];
 export const moduleKeySchema = z.enum(MODULE_KEYS);

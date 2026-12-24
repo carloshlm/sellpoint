@@ -24,6 +24,7 @@ function session(overrides: Partial<ActiveSession> = {}): ActiveSession {
     os: "Windows",
     deviceName: null,
     ip: null,
+    country: null,
     current: false,
     ...overrides,
   };
@@ -36,6 +37,7 @@ const PHONE = session({
   os: "iPhone",
   deviceName: "Celular de Ana",
   ip: "189.1.2.3",
+  country: "MX",
 });
 
 async function renderCard(sessions: ActiveSession[]) {
@@ -58,17 +60,20 @@ describe("Sesiones activas (F10-SESS)", () => {
     vi.restoreAllMocks();
   });
 
-  it("de cada sesión dice navegador, equipo, último uso, cuándo entró e IP; nunca su id", async () => {
+  it("de cada sesión dice navegador, equipo, último uso, cuándo entró, país e IP; nunca su id", async () => {
     const [here, phone] = await renderCard([HERE, PHONE]);
 
     expect(phone).toHaveTextContent("Safari · iPhone");
     expect(phone).toHaveTextContent("Equipo autorizado: Celular de Ana");
-    expect(phone).toHaveTextContent(/Último uso: 14 ago 2026.* · Entró: 12 ago 2026.* · IP: 189/);
+    expect(phone).toHaveTextContent(
+      /Último uso: 14 ago 2026.* · Entró: 12 ago 2026.* · Ubicación: México · IP: 189/,
+    );
     expect(phone).not.toHaveTextContent("fam-celular");
     expect(phone).not.toHaveTextContent("Esta sesión");
     // De la suya, solo lo que se sabe; y sin botón: se cierra con «Cerrar sesión».
     expect(here).toHaveTextContent("Esta sesión");
     expect(here).not.toHaveTextContent("IP:");
+    expect(here).not.toHaveTextContent("Ubicación:");
     expect(within(here as HTMLElement).queryByRole("button")).not.toBeInTheDocument();
   });
 

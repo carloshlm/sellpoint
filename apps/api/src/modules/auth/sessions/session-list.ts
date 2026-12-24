@@ -36,6 +36,8 @@ export interface SessionSummary {
   /** El nombre del equipo autorizado desde el que se usa, si lo es. */
   deviceName: string | null;
   ip: string | null;
+  /** «MX». `null` en una red local o si no se sabe. */
+  country: string | null;
   /** La sesión desde la que se está mirando la lista. */
   current: boolean;
 }
@@ -43,6 +45,7 @@ export interface SessionSummary {
 export function groupSessionsByFamily(
   rows: readonly RefreshTokenFamilyRow[],
   currentFamilyId: string | null,
+  countryOf: (ip: string | null) => string | null,
 ): SessionSummary[] {
   const byFamily = new Map<string, { first: Date; last: RefreshTokenFamilyRow }>();
 
@@ -65,9 +68,15 @@ export function groupSessionsByFamily(
       ...describeBrowser(last.userAgent),
       deviceName: last.device?.name ?? null,
       ip: last.ip,
+      country: countryOf(last.ip),
       current: familyId === currentFamilyId,
     }))
     .sort((a, b) => b.lastUsedAt.getTime() - a.lastUsedAt.getTime());
+}
+
+/** Node escribe `::ffff:1.2.3.4` una IPv4 que llega por un puerto IPv6. */
+export function plainIp(ip: string | null | undefined): string | null {
+  return ip?.replace(/^::ffff:/, "") ?? null;
 }
 
 /** Lo que se guarda de la petición que abre o renueva una sesión. */
@@ -76,8 +85,7 @@ export function sessionOrigin({ ip, userAgent }: RequestMeta): {
   userAgent: string | null;
 } {
   return {
-    // Node escribe así una dirección IPv4 que llega por un puerto IPv6.
-    ip: ip?.replace(/^::ffff:/, "").slice(0, 45) ?? null,
+    ip: plainIp(ip)?.slice(0, 45) ?? null,
     userAgent: userAgent?.slice(0, 512) ?? null,
   };
 }

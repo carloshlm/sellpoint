@@ -27,6 +27,7 @@ Pro* o *En Plus*.
 | Lotes y caducidades | — | — | ✓ |
 | Subcatálogos y campos propios | — | — | ✓ |
 | Roles personalizados | — | — | ✓ |
+| Inicios de sesión: quién entró, cuándo y desde dónde | — | — | ✓ |
 
 **Sin control de inventario, en Basic la venta nunca se detiene**: puedes cobrar
 aunque no tengas existencias cargadas. Cada venta descuenta del inventario

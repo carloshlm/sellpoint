@@ -243,6 +243,7 @@ describe("/system/users", () => {
       os: "Windows",
       deviceName: "Caja 1",
       ip: "189.1.2.3",
+      country: "MX",
       current: false,
     };
     const phone = { ...till, familyId: "f2", browser: "Safari", os: "iPhone", deviceName: null };

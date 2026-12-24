@@ -75,7 +75,7 @@ describe("Módulos incluidos por plan (F9-PLANMOD-07)", () => {
     await app.close();
   });
 
-  it("el trial Plus nace con Compras, Gastos, Restaurante, Modelos y Equipos autorizados, sin pactar nada", async () => {
+  it("el trial Plus nace con Compras, Gastos, Restaurante, Modelos, Equipos autorizados e Inicios de sesión, sin pactar nada", async () => {
     const suscripcion = await suscripcionDe(negocio.token);
     expect(suscripcion.planCode).toBe("plus");
     // F9-RESTO-02 y F10-VARIANT-01: Restaurante y Modelos vienen desde Plus;
@@ -86,6 +86,7 @@ describe("Módulos incluidos por plan (F9-PLANMOD-07)", () => {
       "restaurant",
       "variants",
       "trusted_devices",
+      "sign_in_history",
     ]);
   });
 

@@ -84,8 +84,8 @@ suspendida**.
 ## Ver dónde está abierta su cuenta
 
 En sus **Acciones**, elige **Sesiones**. Ves cada navegador donde tiene abierta su cuenta, con
-su último uso, cuándo entró, su dirección en internet (IP) y, si es un equipo autorizado, su
-nombre.
+su último uso, cuándo entró, el país, su dirección en internet (IP) y, si es un equipo
+autorizado, su nombre.
 
 ![Las sesiones de un usuario](screen:user-sessions)
 
@@ -96,6 +96,37 @@ Te pide confirmar. La sesión se corta en ese momento, pero la persona puede vol
 con su contraseña. Si ya no debe entrar, usa **Suspender**: también cierra todas sus sesiones, y
 al reactivarla tiene que iniciar sesión otra vez. Tus propias sesiones se cierran en **Mi
 perfil** (capítulo 2).
+
+## Ver quién entró y quién lo intentó (en Plus)
+
+En el menú de la izquierda, en **Sistema** › **Inicios de sesión**, ves cada vez que alguien
+entró a tu negocio y cada vez que lo intentó y no pudo, de la más reciente a la más antigua.
+Lo ve quien administra usuarios.
+
+![Los inicios de sesión](screen:sign-ins)
+
+Filtra por **Usuario**, por **Resultado** (**Entró** o **No entró**) y por fecha, con **Desde** y
+**Hasta**. De cada intento ves:
+
+| Columna | Qué dice |
+|---|---|
+| **Fecha y hora** | En la hora de tu negocio. |
+| **Usuario** | Su nombre y su correo. |
+| **Resultado** | Si entró y con qué lo confirmó, o por qué no pudo. |
+| **Dispositivo** | El nombre del equipo autorizado, si entró desde uno, y su sistema: Windows, Android, iPhone. |
+| **Navegador** | Chrome, Safari, Edge u otro. |
+| **Ubicación** | El país. |
+| **IP** | La dirección en internet desde la que entró. |
+
+**Fíjate en los que dicen La contraseña era correcta.** Alguien la escribió bien, pero lo detuvo
+la passkey o el equipo sin autorizar. Si no fue esa persona, otra sabe su contraseña: pídele que
+la cambie y cierra sus sesiones.
+
+- **La ubicación es solo el país**, porque la ciudad que se calcula con una dirección de internet
+  falla seguido, sobre todo en un celular. Con una red privada (VPN) puede decir otro país.
+- **Una raya (—)** quiere decir que ese dato no se sabe.
+- No aparecen los intentos con un correo que no es de nadie en tu negocio.
+- La lista no se puede editar ni borrar.
 
 ## Exigir la passkey
 

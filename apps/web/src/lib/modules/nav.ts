@@ -3,6 +3,7 @@ import {
   ClipboardList,
   ConciergeBell,
   FlaskConical,
+  History,
   Layers,
   LayoutGrid,
   Microscope,
@@ -218,6 +219,12 @@ export const MODULE_NAV: Record<ModuleKey, ModuleNavGroup> = {
   trusted_devices: {
     labelKey: "common.layout.nav.modules.trusted_devices.group",
     icon: MonitorCheck,
+    links: [],
+  },
+  // F10-SIGNINS — Inicios de sesión, también en Sistema.
+  sign_in_history: {
+    labelKey: "common.layout.nav.modules.sign_in_history.group",
+    icon: History,
     links: [],
   },
 };

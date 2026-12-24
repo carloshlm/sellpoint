@@ -70,6 +70,7 @@ import { Route as SuppliersSupplierIdRouteImport } from './routes/suppliers.$sup
 import { Route as SuppliersNewRouteImport } from './routes/suppliers.new'
 import { Route as SystemDevicesRouteImport } from './routes/system.devices'
 import { Route as SystemRolesRouteImport } from './routes/system.roles'
+import { Route as SystemSignInsRouteImport } from './routes/system.sign-ins'
 import { Route as SystemUsersRouteImport } from './routes/system.users'
 import { Route as AdminSiteLeadsRouteImport } from './routes/admin.site.leads'
 import { Route as AdminSiteMetricsRouteImport } from './routes/admin.site.metrics'
@@ -401,6 +402,11 @@ const SystemRolesRoute = SystemRolesRouteImport.update({
   path: '/system/roles',
   getParentRoute: () => rootRouteImport,
 } as any)
+const SystemSignInsRoute = SystemSignInsRouteImport.update({
+  id: '/system/sign-ins',
+  path: '/system/sign-ins',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const SystemUsersRoute = SystemUsersRouteImport.update({
   id: '/system/users',
   path: '/system/users',
@@ -589,6 +595,7 @@ export interface FileRoutesByFullPath {
   '/suppliers/new': typeof SuppliersNewRoute
   '/system/devices': typeof SystemDevicesRoute
   '/system/roles': typeof SystemRolesRoute
+  '/system/sign-ins': typeof SystemSignInsRoute
   '/system/users': typeof SystemUsersRoute
   '/expenses/': typeof ExpensesIndexRoute
   '/pos/': typeof PosIndexRoute
@@ -676,6 +683,7 @@ export interface FileRoutesByTo {
   '/suppliers/new': typeof SuppliersNewRoute
   '/system/devices': typeof SystemDevicesRoute
   '/system/roles': typeof SystemRolesRoute
+  '/system/sign-ins': typeof SystemSignInsRoute
   '/system/users': typeof SystemUsersRoute
   '/expenses': typeof ExpensesIndexRoute
   '/pos': typeof PosIndexRoute
@@ -764,6 +772,7 @@ export interface FileRoutesById {
   '/suppliers/new': typeof SuppliersNewRoute
   '/system/devices': typeof SystemDevicesRoute
   '/system/roles': typeof SystemRolesRoute
+  '/system/sign-ins': typeof SystemSignInsRoute
   '/system/users': typeof SystemUsersRoute
   '/expenses/': typeof ExpensesIndexRoute
   '/pos/': typeof PosIndexRoute
@@ -853,6 +862,7 @@ export interface FileRouteTypes {
     | '/suppliers/new'
     | '/system/devices'
     | '/system/roles'
+    | '/system/sign-ins'
     | '/system/users'
     | '/expenses/'
     | '/pos/'
@@ -940,6 +950,7 @@ export interface FileRouteTypes {
     | '/suppliers/new'
     | '/system/devices'
     | '/system/roles'
+    | '/system/sign-ins'
     | '/system/users'
     | '/expenses'
     | '/pos'
@@ -1027,6 +1038,7 @@ export interface FileRouteTypes {
     | '/suppliers/new'
     | '/system/devices'
     | '/system/roles'
+    | '/system/sign-ins'
     | '/system/users'
     | '/expenses/'
     | '/pos/'
@@ -1115,6 +1127,7 @@ export interface RootRouteChildren {
   SuppliersNewRoute: typeof SuppliersNewRoute
   SystemDevicesRoute: typeof SystemDevicesRoute
   SystemRolesRoute: typeof SystemRolesRoute
+  SystemSignInsRoute: typeof SystemSignInsRoute
   SystemUsersRoute: typeof SystemUsersRoute
   ExpensesIndexRoute: typeof ExpensesIndexRoute
   PosIndexRoute: typeof PosIndexRoute
@@ -1576,6 +1589,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SystemRolesRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/system/sign-ins': {
+      id: '/system/sign-ins'
+      path: '/system/sign-ins'
+      fullPath: '/system/sign-ins'
+      preLoaderRoute: typeof SystemSignInsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/system/users': {
       id: '/system/users'
       path: '/system/users'
@@ -1803,6 +1823,7 @@ const rootRouteChildren: RootRouteChildren = {
   SuppliersNewRoute: SuppliersNewRoute,
   SystemDevicesRoute: SystemDevicesRoute,
   SystemRolesRoute: SystemRolesRoute,
+  SystemSignInsRoute: SystemSignInsRoute,
   SystemUsersRoute: SystemUsersRoute,
   ExpensesIndexRoute: ExpensesIndexRoute,
   PosIndexRoute: PosIndexRoute,

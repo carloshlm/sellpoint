@@ -18,6 +18,7 @@ import {
   ClipboardList,
   CreditCard,
   FileText,
+  History,
   Inbox,
   LayoutDashboard,
   LineChart,
@@ -174,7 +175,9 @@ function AppLayout({ children }: { children: React.ReactNode }) {
   const canSeeRolesNav = has("roles:read");
   // F10-PASSKEY-05: autorizar equipos es de quien administra usuarios.
   const canSeeDevicesNav = has("users:manage") && hasModule("trusted_devices");
-  const canSeeSystemNav = canSeeUsersNav || canSeeRolesNav || canSeeDevicesNav;
+  // F10-SIGNINS: el historial de entradas, igual.
+  const canSeeSignInsNav = has("users:manage") && hasModule("sign_in_history");
+  const canSeeSystemNav = canSeeUsersNav || canSeeRolesNav || canSeeDevicesNav || canSeeSignInsNav;
 
   // F2: mismo criterio que "Sistema" — el grupo se ve con cualquier `:read`
   // del dominio, y cada link se gatea por SU permiso.
@@ -662,6 +665,16 @@ function AppLayout({ children }: { children: React.ReactNode }) {
                 >
                   <MonitorCheck className="size-4 shrink-0" aria-hidden="true" />
                   {expanded && <span className="truncate">{t("users.devices.page.title")}</span>}
+                </Link>
+              )}
+              {canSeeSignInsNav && (
+                <Link
+                  to="/system/sign-ins"
+                  aria-label={t("users.signIns.page.title")}
+                  className="flex items-center gap-3 rounded-md px-3 py-2 text-sm font-medium hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:outline-2 focus-visible:outline-sidebar-ring [&.active]:bg-sidebar-accent [&.active]:text-sidebar-accent-foreground"
+                >
+                  <History className="size-4 shrink-0" aria-hidden="true" />
+                  {expanded && <span className="truncate">{t("users.signIns.page.title")}</span>}
                 </Link>
               )}
             </fieldset>

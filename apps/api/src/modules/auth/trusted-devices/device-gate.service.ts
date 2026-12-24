@@ -65,6 +65,7 @@ export type DeviceAdmission =
       allowed: true;
       /** `null`: un equipo sin autorizar. */
       deviceId: string | null;
+      deviceName: string | null;
       deviceCookie?: DeviceCookie;
     }
   | { allowed: false; refusal: DeviceRefusal };
@@ -205,7 +206,7 @@ export class DeviceGateService {
     moment: "sign_in" | "renewal",
   ): Promise<DeviceAdmission> {
     if (!pass.enabled) {
-      return { allowed: true, deviceId: null };
+      return { allowed: true, deviceId: null, deviceName: null };
     }
     const device = await this.identify(tx, pass);
     const refusal = await this.judge(tx, person.id, device);
@@ -213,7 +214,7 @@ export class DeviceGateService {
       return { allowed: false, refusal };
     }
     if (!pass.credential || !isAuthorized(device)) {
-      return { allowed: true, deviceId: null };
+      return { allowed: true, deviceId: null, deviceName: null };
     }
 
     const now = this.clock.now();
@@ -230,6 +231,7 @@ export class DeviceGateService {
       return {
         allowed: true,
         deviceId: device.id,
+        deviceName: device.name,
         deviceCookie: { tenantId: person.tenantId, value },
       };
     }
@@ -239,7 +241,7 @@ export class DeviceGateService {
       where: { id: device.id },
       data: { ...used, ...(retiresPrevious && { previousSecretHash: null }) },
     });
-    return { allowed: true, deviceId: device.id };
+    return { allowed: true, deviceId: device.id, deviceName: device.name };
   }
 
   /**

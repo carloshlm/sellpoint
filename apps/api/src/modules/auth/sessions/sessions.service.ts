@@ -3,6 +3,7 @@ import { ConfigService } from "@nestjs/config";
 import type { Env } from "../../../config/env.schema";
 import type { Prisma } from "../../../generated/prisma/client";
 import { CLOCK, type ClockPort } from "../../../infrastructure/clock/clock.port";
+import { IpCountryService } from "../../../infrastructure/geo/ip-country.service";
 import { PrismaService } from "../../../infrastructure/prisma/prisma.service";
 import { PermEpochService } from "../../../infrastructure/redis/perm-epoch.service";
 import { AuditService } from "../../audit/audit.service";
@@ -34,6 +35,7 @@ export class SessionsService {
     private readonly oneTimeTokenService: OneTimeTokenService,
     private readonly auditService: AuditService,
     private readonly permEpochService: PermEpochService,
+    private readonly ipCountry: IpCountryService,
     @Inject(CLOCK) private readonly clock: ClockPort,
     configService: ConfigService<Env, true>,
   ) {
@@ -188,7 +190,7 @@ export class SessionsService {
         device: { select: { name: true } },
       },
     });
-    return groupSessionsByFamily(rows, currentFamilyId);
+    return groupSessionsByFamily(rows, currentFamilyId, (ip) => this.ipCountry.lookup(ip));
   }
 
   /** `refresh_tokens` no tiene RLS: que la persona sea de este negocio se revisa aquí. */

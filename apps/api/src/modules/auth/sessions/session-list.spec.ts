@@ -3,6 +3,10 @@ import { groupSessionsByFamily, type RefreshTokenFamilyRow, sessionOrigin } from
 const CHROME =
   "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/143.0 Safari/537.36";
 
+const COUNTRIES: Record<string, string> = { "189.203.0.1": "MX" };
+const listOf = (rows: RefreshTokenFamilyRow[], current: string | null) =>
+  groupSessionsByFamily(rows, current, (ip) => COUNTRIES[ip ?? ""] ?? null);
+
 /** `at` es el día de agosto en que se creó la fila; vence siete después. */
 function row(familyId: string, at: number, more: Partial<RefreshTokenFamilyRow> = {}) {
   return {
@@ -18,10 +22,10 @@ function row(familyId: string, at: number, more: Partial<RefreshTokenFamilyRow> 
 
 describe("groupSessionsByFamily (F10-SESS)", () => {
   it("varias filas de la misma familia son una sesión: entró con la más vieja y lo demás sale de la más nueva", () => {
-    const sessions = groupSessionsByFamily(
+    const sessions = listOf(
       [
         row("a", 10, { ip: "10.0.0.1", userAgent: "viejo" }),
-        row("a", 12, { ip: "10.0.0.2", userAgent: CHROME, device: { name: "Caja 1" } }),
+        row("a", 12, { ip: "189.203.0.1", userAgent: CHROME, device: { name: "Caja 1" } }),
         row("a", 11),
       ],
       null,
@@ -36,14 +40,15 @@ describe("groupSessionsByFamily (F10-SESS)", () => {
         browser: "Chrome",
         os: "Windows",
         deviceName: "Caja 1",
-        ip: "10.0.0.2",
+        ip: "189.203.0.1",
+        country: "MX",
         current: false,
       },
     ]);
   });
 
   it("primero la que se usó más recientemente, aunque haya entrado antes", () => {
-    const sessions = groupSessionsByFamily(
+    const sessions = listOf(
       [row("vieja en uso", 1), row("vieja en uso", 14), row("media", 7), row("nueva", 13)],
       null,
     );
@@ -53,7 +58,7 @@ describe("groupSessionsByFamily (F10-SESS)", () => {
   it("marca como actual solo la sesión desde la que se mira", () => {
     const rows = [row("a", 10), row("b", 11)];
     const current = (own: string | null) =>
-      groupSessionsByFamily(rows, own)
+      listOf(rows, own)
         .filter((s) => s.current)
         .map((s) => s.familyId);
     expect(current("b")).toEqual(["b"]);
@@ -61,17 +66,18 @@ describe("groupSessionsByFamily (F10-SESS)", () => {
   });
 
   it("de una sesión de antes de guardar desde dónde, no inventa el navegador", () => {
-    expect(groupSessionsByFamily([row("a", 10)], null)[0]).toMatchObject({
+    expect(listOf([row("a", 10)], null)[0]).toMatchObject({
       browser: null,
       os: null,
       deviceName: null,
       ip: null,
+      country: null,
     });
   });
 
   it("el hash del token no sale aunque venga en la fila", () => {
     const withHash = { ...row("a", 10), tokenHash: "secreto" };
-    expect(JSON.stringify(groupSessionsByFamily([withHash], null))).not.toContain("secreto");
+    expect(JSON.stringify(listOf([withHash], null))).not.toContain("secreto");
   });
 });
 

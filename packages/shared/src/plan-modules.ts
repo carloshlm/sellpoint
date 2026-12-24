@@ -9,8 +9,8 @@ import { MODULE_KEYS, type ModuleKey } from "./modules";
  *   solo existe por una fila en `tenant_modules` y activarlo fuerza Premium
  *   con precio pactado (LEY 4 de F9);
  * - el módulo DE PLAN (`expenses` desde Basic, `purchases` y
- *   `trusted_devices` desde Pro, `restaurant` y `variants` desde Plus): se
- *   incluye solo con el plan contratado, y puede pactarse como add-on a un plan
+ *   `trusted_devices` desde Pro, `restaurant`, `variants` y `sign_in_history`
+ *   desde Plus): se incluye solo con el plan contratado, y puede pactarse como add-on a un plan
  *   menor sin tocar el plan.
  *
  * Vive en su propio archivo porque `billing.ts` ya importa `modules.ts`: un
@@ -51,6 +51,8 @@ export const MODULE_MIN_PLAN: Record<ModuleKey, PlanCode | null> = {
   // cuenta y va en todos los planes; limitar los equipos le sirve a quien ya
   // tiene encargados y varias computadoras.
   trusted_devices: "pro",
+  // F10-SIGNINS (Carlos, 2026-12-24): «desde plus».
+  sign_in_history: "plus",
 };
 
 export function planIncludesModule(planCode: PlanCode, moduleKey: ModuleKey): boolean {

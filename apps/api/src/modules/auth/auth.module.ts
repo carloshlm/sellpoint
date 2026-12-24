@@ -1,4 +1,5 @@
 import { Module } from "@nestjs/common";
+import { GeoModule } from "../../infrastructure/geo/geo.module";
 import { AuditModule } from "../audit/audit.module";
 import { BillingModule } from "../billing/billing.module";
 import { LegalModule } from "../legal/legal.module";
@@ -18,6 +19,8 @@ import { RefreshTokenService } from "./services/refresh-token.service";
 import { TokenService } from "./services/token.service";
 import { SessionsController } from "./sessions/sessions.controller";
 import { SessionsService } from "./sessions/sessions.service";
+import { SignInsController } from "./sign-ins/sign-ins.controller";
+import { SignInsService } from "./sign-ins/sign-ins.service";
 import { DeviceGateService } from "./trusted-devices/device-gate.service";
 import { TrustedDevicesController } from "./trusted-devices/trusted-devices.controller";
 import { TrustedDevicesService } from "./trusted-devices/trusted-devices.service";
@@ -28,8 +31,14 @@ import { TrustedDevicesService } from "./trusted-devices/trusted-devices.service
 // global) — Nest resuelve esa dependencia vía el import de AuthModule en
 // AppModule, sin duplicar el provider.
 @Module({
-  imports: [TenantsModule, MailModule, AuditModule, BillingModule, LegalModule],
-  controllers: [AuthController, PasskeysController, SessionsController, TrustedDevicesController],
+  imports: [TenantsModule, MailModule, AuditModule, BillingModule, LegalModule, GeoModule],
+  controllers: [
+    AuthController,
+    PasskeysController,
+    SessionsController,
+    SignInsController,
+    TrustedDevicesController,
+  ],
   providers: [
     AuthService,
     AuthRepository,
@@ -42,6 +51,7 @@ import { TrustedDevicesService } from "./trusted-devices/trusted-devices.service
     SecondStepService,
     PasskeysService,
     SessionsService,
+    SignInsService,
     DeviceGateService,
     TrustedDevicesService,
   ],

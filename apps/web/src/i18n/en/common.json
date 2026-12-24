@@ -91,6 +91,9 @@
         },
         "trusted_devices": {
           "group": "Authorized devices"
+        },
+        "sign_in_history": {
+          "group": "Sign-in history"
         }
       },
       "suppliers": "Suppliers"

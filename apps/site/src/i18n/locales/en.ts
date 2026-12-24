@@ -236,6 +236,7 @@ export const en: Messages = {
       lots: "Lots and expiration dates",
       custom_fields: "Subcatalogs and custom fields",
       custom_roles: "Custom roles",
+      sign_in_history: "Sign-in history",
       custom_modules: "Modules tailored to your business",
     },
     prices: {

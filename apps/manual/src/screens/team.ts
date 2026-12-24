@@ -70,6 +70,49 @@ const openDevices = async (page: Page) => {
   await page.getByText("Esperan tu autorización", { exact: true }).waitFor();
 };
 
+/**
+ * Abre Inicios de sesión con intentos de todo tipo. Los de la demo salen de la
+ * propia máquina, sin navegador ni país: al web se le responde lo que contestaría
+ * el API en un negocio.
+ */
+const openSignIns = async (page: Page) => {
+  const ana = { id: "ana", name: "Ana Pérez", email: "ana.perez@example.com" };
+  const luis = { id: "luis", name: "Luis Ramírez", email: "luis.ramirez@example.com" };
+  const signIn = (id: string, minutesAgo: number, details: object) => ({
+    id,
+    at: new Date(Date.now() - minutesAgo * 60_000).toISOString(),
+    user: luis,
+    result: "entered",
+    secondStep: null,
+    browser: "Chrome",
+    os: "Windows",
+    deviceName: "Caja 1",
+    ip: "189.203.0.10",
+    country: "MX",
+    ...details,
+  });
+  const phone = { browser: "Safari", os: "iPhone", deviceName: null, ip: "201.141.0.22" };
+  const rows = [
+    signIn("1", 12, {}),
+    signIn("2", 45, { user: ana, secondStep: "passkey", ...phone }),
+    signIn("3", 190, { result: "device_not_authorized", deviceName: null, os: "Android" }),
+    signIn("4", 1_450, { result: "wrong_password", deviceName: null }),
+    signIn("5", 1_452, { user: ana, secondStep: "passkey" }),
+  ];
+  await page.route("**/auth/sign-ins*", (route) =>
+    route.fulfill({
+      json: { rows, total: rows.length, page: 1, pageSize: 20 },
+      headers: {
+        "access-control-allow-origin": new URL(page.url()).origin,
+        "access-control-allow-credentials": "true",
+      },
+    }),
+  );
+  await page.getByRole("link", { name: "Inicios de sesión" }).click();
+  await page.waitForURL(/\/system\/sign-ins/);
+  await page.getByRole("table").waitFor();
+};
+
 /** La tarjeta con la lista de roles (la que tiene el botón «Nuevo rol»). */
 const roleList = (page: Page) =>
   page
@@ -160,6 +203,18 @@ export const TEAM: Screen[] = [
       await page.getByRole("button", { name: "Cerrar todas" }).waitFor();
     },
     target: (page) => [page.getByRole("dialog")],
+  },
+  {
+    id: "sign-ins",
+    chapter: USERS,
+    as: "owner",
+    path: "/system/users",
+    prepare: openSignIns,
+    target: (page) => [
+      page.getByRole("heading", { name: "Inicios de sesión" }),
+      page.getByLabel("Usuario", { exact: true }),
+      page.getByRole("table"),
+    ],
   },
   {
     // Se marca como ejemplo, sin presionar «Autorizar».

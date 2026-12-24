@@ -167,6 +167,49 @@
     "rejected": "You rejected the request.",
     "removed": "You removed “{{name}}” and its sessions were closed."
   },
+  "signIns": {
+    "page": {
+      "title": "Sign-in history",
+      "subtitle": "Who signed in to the business, who tried, and from where."
+    },
+    "notIncluded": "Sign-in history is included starting with the Plus plan.",
+    "loading": "Loading sign-ins…",
+    "error": "We couldn't load the sign-ins. Try again.",
+    "empty": "No sign-ins match these filters.",
+    "filters": {
+      "user": "User",
+      "everyone": "Everyone",
+      "result": "Result",
+      "all": "All",
+      "entered": "Signed in",
+      "refused": "Not signed in"
+    },
+    "columns": {
+      "at": "Date and time",
+      "user": "User",
+      "result": "Result",
+      "device": "Device",
+      "browser": "Browser",
+      "country": "Location",
+      "ip": "IP"
+    },
+    "results": {
+      "entered": "Signed in",
+      "wrong_password": "Wrong password",
+      "passkey_failed": "Passkey failed",
+      "passkey_pending": "Passkey not confirmed",
+      "passkey_setup_pending": "Passkey not created yet",
+      "device_not_authorized": "Device not authorized",
+      "device_not_for_user": "Device for other people",
+      "suspended": "Suspended user"
+    },
+    "secondStep": {
+      "passkey": "With a passkey",
+      "recovery_code": "With a backup code",
+      "new_passkey": "Created a passkey"
+    },
+    "knewPassword": "The password was correct"
+  },
   "roles": {
     "page": {
       "title": "Roles",
