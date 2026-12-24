@@ -22,7 +22,7 @@ import { CompositionService } from "../products/composition.service";
 import { countBreakdownNames, describeCountBreakdown } from "./count-breakdown";
 import { bucketKeyByCode, loadCountBuckets, sumBuckets } from "./count-buckets";
 import type { ListDocumentsQueryDto, UpdateDocumentDto } from "./dto/document.dto";
-import { BASE_CAPTURE, lotsLeft, nextLotForExcess, splitExcess } from "./exit-lots";
+import { BASE_CAPTURE, leftElsewhere, lotsLeft, nextLotForExcess, splitExcess } from "./exit-lots";
 import { nextFolio } from "./folio";
 import { resolveLines } from "./line-resolver";
 import {
@@ -673,17 +673,21 @@ export class DocumentsService {
               const producto = catalogo.find((p) => p.id === linea.productId);
               const captura =
                 producto?.presentations.find((p) => p.id === linea.presentationId) ?? BASE_CAPTURE;
-              const siguiente = nextLotForExcess(
-                lotsLeft(
-                  lotesPorProducto.get(linea.productId) ?? [],
-                  sinLotePorProducto.get(linea.productId),
-                  planesPorProducto.get(linea.productId) ?? [],
-                ),
-                captura,
-                origen,
-                document.reasonCode,
+              const quedan = lotsLeft(
+                lotesPorProducto.get(linea.productId) ?? [],
+                sinLotePorProducto.get(linea.productId),
+                planesPorProducto.get(linea.productId) ?? [],
               );
-              if (siguiente !== undefined) {
+              const enOtros = leftElsewhere(quedan, origen);
+              const siguiente = nextLotForExcess(quedan, captura, origen, document.reasonCode);
+              if (enOtros.greaterThan(0) && plan.shortfall.greaterThan(enOtros)) {
+                // Ni con todos los lotes alcanza (Carlos, 2026-12-23): se dice
+                // el TOTAL desde aquí, sin ofrecer pasar algo que tampoco cabe.
+                faltantePorLinea.set(plan.lineIndex, {
+                  available: pedido.minus(plan.shortfall).plus(enOtros).toString(),
+                  requested: pedido.toString(),
+                });
+              } else if (siguiente !== undefined) {
                 excedentePorLinea.set(plan.lineIndex, {
                   quantity: splitExcess(linea.quantity, plan.shortfall, captura).move.toString(),
                   nextLotCode: siguiente.lotCode,

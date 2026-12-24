@@ -83,6 +83,9 @@ columna **Lote**. Cada renglón sale de un solo lote: el que ves elegido.
 - Para sacar lo que falta de otro lote, presiona **Pasar 110 al siguiente lote**:
   el renglón se queda con los 50 y se abre otro con los 110, en el lote que vence
   después. Si ese lote ya tiene su renglón, se suman ahí.
+- Si no alcanza ni juntando todos los lotes, el renglón te dice cuánto queda, por
+  ejemplo **Solo quedan 180 en total y se piden 200**. Baja la cantidad y, si
+  todavía no cabe en ese lote, aparece el botón para pasar lo que falta.
 - También puedes agregar otra vez el producto: se abre otro renglón con el
   siguiente lote que tenga existencias. Primero escribe la cantidad del renglón
   que ya está; mientras esté vacía, el cursor regresa a él. Si ya no queda otro

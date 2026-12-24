@@ -131,6 +131,8 @@
     "referenceConsumptionPlaceholder": "Limpieza, producción, mantenimiento…",
     "enoughFor": "alcanza para {{quantity}}",
     "notEnough": "Hay {{available}} y se piden {{requested}}.",
+    "notEnoughInTotal_one": "Solo queda {{available}} en total y se piden {{requested}}.",
+    "notEnoughInTotal": "Solo quedan {{available}} en total y se piden {{requested}}.",
     "goToTransfers": "Ver traspasos en tránsito",
     "lotExpires": "vence {{date}}",
     "lotExpired": "venció {{date}}",

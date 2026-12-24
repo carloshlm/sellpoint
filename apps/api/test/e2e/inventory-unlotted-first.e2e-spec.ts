@@ -415,22 +415,24 @@ describe("Lo sin lote sale primero (Carlos, 2026-10-31)", () => {
 
     it("si el confirm va a rechazar, la previa marca la línea con el mismo disponible", async () => {
       const { token, tenantId, productoId, almacenId, loteId } = await escenario();
+      // 15 caben en el total (9 sin lote + 10 del lote), pero no en un solo lado:
+      // si ni el total alcanzara, la previa diría el total.
       const id = await salida(token, almacenId, { reasonCode: "loss", reasonNote: "Imposible" });
-      await agregarLinea(token, id, { productId: productoId, quantity: 20 });
+      await agregarLinea(token, id, { productId: productoId, quantity: 15 });
 
       const previa = await detalle(token, id);
 
       expect(previa.rows[0]?.errors).toEqual([
         expect.objectContaining({
           code: "inventory.insufficient_unlotted_stock",
-          args: expect.objectContaining({ available: "9", requested: "20" }),
+          args: expect.objectContaining({ available: "9", requested: "15" }),
         }),
       ]);
 
       const res = await confirmar(token, id).expect(422);
       expect(res.body).toMatchObject({
         code: "inventory.insufficient_unlotted_stock",
-        message: "Sin lote hay 9 y se piden 20.",
+        message: "Sin lote hay 9 y se piden 15.",
       });
       expect(await saldos(tenantId, productoId, almacenId)).toEqual({
         total: "19",

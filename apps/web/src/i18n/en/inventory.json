@@ -131,6 +131,8 @@
     "referenceConsumptionPlaceholder": "Cleaning, production, maintenance…",
     "enoughFor": "enough for {{quantity}}",
     "notEnough": "{{available}} on hand and {{requested}} requested.",
+    "notEnoughInTotal_one": "Only {{available}} left in total and {{requested}} requested.",
+    "notEnoughInTotal": "Only {{available}} left in total and {{requested}} requested.",
     "goToTransfers": "View transfers in transit",
     "lotExpires": "expires {{date}}",
     "lotExpired": "expired {{date}}",

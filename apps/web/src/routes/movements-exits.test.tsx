@@ -698,6 +698,33 @@ describe("La cara de salida del documento (F3-EXIT-02)", () => {
         expect(screen.queryByRole("button", { name: /al siguiente lote/ })).not.toBeInTheDocument();
       });
 
+      /** Carlos, 2026-12-23: pidió 200 y entre todos los lotes hay 180. */
+      it("si no alcanza ni con todos los lotes, dice cuánto queda en total", async () => {
+        const total = (available: string) =>
+          deMas({
+            quantityInput: "200",
+            quantityBase: "200",
+            excess: null,
+            errors: [
+              {
+                field: "quantity",
+                code: "inventory.insufficient_stock",
+                args: { sku: "PAR-500", available, requested: "200" },
+              },
+            ],
+          });
+        mocked.getDocument.mockResolvedValue(
+          documento(total("180"), { ...total("1"), id: "line-2", lineNo: 2 }),
+        );
+        await renderDoc();
+
+        expect(
+          await screen.findByText("Solo quedan 180 en total y se piden 200."),
+        ).toBeInTheDocument();
+        expect(screen.getByText("Solo queda 1 en total y se piden 200.")).toBeInTheDocument();
+        expect(screen.queryByRole("button", { name: /al siguiente lote/ })).not.toBeInTheDocument();
+      });
+
       it("si no se pudo pasar, dice por qué", async () => {
         mocked.getDocument.mockResolvedValue(documento(deMas()));
         mocked.moveExcessToNextLot.mockRejectedValue({ message: "Se cayó la red." });

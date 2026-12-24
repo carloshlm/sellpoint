@@ -100,6 +100,13 @@ export function nextLotForExcess(
   return nextLot(candidates, capture, new Set([source]));
 }
 
+/** Lo que queda en los demás lotes, después de todos los renglones. */
+export function leftElsewhere(left: readonly LotLeft[], source: string | null): Prisma.Decimal {
+  return left
+    .filter((lot) => lot.lotCode !== source)
+    .reduce((sum, lot) => sum.plus(lot.left), new Prisma.Decimal(0));
+}
+
 /** Cuánto se queda en el renglón y cuánto pasa a otro, en su presentación. */
 export function splitExcess(
   quantity: Prisma.Decimal,

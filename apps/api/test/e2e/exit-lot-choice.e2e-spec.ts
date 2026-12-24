@@ -533,6 +533,36 @@ describe("Elegir el lote de una salida (Carlos, 2026-12-23)", () => {
       expect(renglones(await detalle(id))).toEqual([[null, "7"]]);
     });
 
+    /**
+     * «Me debería indicar desde que ingreso una cantidad mayor al stock de todo
+     * el stock» (Carlos, 2026-12-23): entre ST2 y ST1 hay 180 y pidió 200.
+     */
+    it("pedir más que todos los lotes juntos dice el total y no ofrece pasar nada", async () => {
+      const { productId } = await producto();
+      const id = await salida();
+      const lineId = await agregar(id, { productId, quantity: 200 });
+      const cantidad = (quantity: number) =>
+        http().patch(`/inventory/documents/${id}/lines/${lineId}`, { quantity }).expect(200);
+
+      const deMas = await detalle(id);
+      expect(avisos(deMas)).toEqual([["inventory.insufficient_stock", null, "180", "200"]]);
+      expect(deMas.rows[0]?.excess).toBeNull();
+      await confirmar(id).expect(422);
+
+      // Con el total justo ya se puede repartir: vuelve el aviso del lote.
+      await cantidad(180);
+      const justo = await detalle(id);
+      expect(avisos(justo)).toEqual([["inventory.insufficient_lot_stock", "ST2", "50", "180"]]);
+      expect(justo.rows[0]?.excess).toEqual({ quantity: "130", nextLotCode: "ST1" });
+
+      // Lo que ya apartó otro renglón no cuenta como disponible para este.
+      await cantidad(200);
+      await agregar(id, { productId, quantity: 10, lotCode: "ST1" });
+      expect(avisos(await detalle(id))).toEqual([
+        ["inventory.insufficient_stock", null, "170", "200"],
+      ]);
+    });
+
     it("pedir 160 avisa que ST2 tiene 50, y pasar lo que falta abre el renglón de ST1", async () => {
       const { productId } = await producto();
       const id = await salida();

@@ -1408,7 +1408,9 @@ function LineRow({
               {conError && (
                 <span className="text-left text-destructive text-xs">
                   {[
-                    ...row.errors.map((error) => rowErrorText(error, row, t)),
+                    ...row.errors.map((error) =>
+                      rowErrorText(error, row, product?.tracksLots === true, t),
+                    ),
                     ...(quantityError === null ? [] : [quantityError]),
                     ...(errorCosto === null ? [] : [errorCosto]),
                     ...(errorCaducidad === null ? [] : [errorCaducidad]),
@@ -1577,12 +1579,19 @@ function enoughFor(
  * El aviso de un renglón. El de existencias no repite el código, que está en
  * la misma fila, salvo que lo que falte sea un COMPONENTE del compuesto.
  */
-function rowErrorText(error: DocumentRow["errors"][number], row: DocumentRow, t: TFunction) {
+function rowErrorText(
+  error: DocumentRow["errors"][number],
+  row: DocumentRow,
+  tracksLots: boolean,
+  t: TFunction,
+) {
   if (error.code === "inventory.insufficient_stock" && error.args?.sku === row.sku) {
-    return t("inventory.document.notEnough", {
-      available: Math.max(0, Number(error.args.available)),
-      requested: error.args.requested,
-    });
+    const available = Math.max(0, Number(error.args.available));
+    const { requested } = error.args;
+    // Con lotes, la fila ya dice cuánto hay en el suyo: este número es de todos.
+    return tracksLots
+      ? t("inventory.document.notEnoughInTotal", { available, requested, count: available })
+      : t("inventory.document.notEnough", { available, requested });
   }
   return t(error.code, error.args);
 }

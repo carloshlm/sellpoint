@@ -58,6 +58,7 @@ aquí el mensaje que ves, o el problema, y lo que hay que hacer.
 | Problema o mensaje | Qué hacer |
 |---|---|
 | … tiene … y se piden … (en una salida o un traspaso) | Ese lote no alcanza. Baja la cantidad, o presiona **Pasar … al siguiente lote** (capítulo 26). |
+| Solo quedan … en total y se piden … (en una salida o un traspaso) | No alcanza ni juntando todos los lotes de esa sucursal. Baja la cantidad, o registra primero la entrada de lo que llegó (capítulo 23). |
 | No queda otro lote con existencias de «…». Cambia la cantidad en su renglón. | Todos los lotes de ese producto ya tienen su renglón en la salida. Corrige las cantidades ahí (capítulo 26). |
 | El traspaso no aparece | Un traspaso existe hasta que se **confirma** la salida: mientras es borrador, no llega a ningún lado. Búscalo en **Traspasos**, en **Pendientes de recibir** de la sucursal destino (capítulo 24). |
 | Mandé un traspaso y la mercancía no aparece en la otra sucursal | Recibirlo crea una entrada en borrador; hasta que alguien la **confirma**, la mercancía no suma en la sucursal destino (capítulo 24). |
