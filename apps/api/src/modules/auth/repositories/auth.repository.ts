@@ -1,4 +1,5 @@
 import { Injectable } from "@nestjs/common";
+import { MAX_PASSKEYS_PER_USER } from "@sellpoint/shared";
 import type {
   EmailVerificationToken,
   PasswordResetToken,
@@ -300,11 +301,16 @@ export class AuthRepository {
   async lockPasskeys(
     tx: Prisma.TransactionClient,
     userId: string,
-  ): Promise<{ count: number; required: boolean }> {
-    const [person] = await tx.$queryRaw<{ required: boolean }[]>`
-      SELECT passkey_required AS required FROM users WHERE id = ${userId}::uuid FOR UPDATE`;
+  ): Promise<{ count: number; required: boolean; max: number }> {
+    const [person] = await tx.$queryRaw<{ required: boolean; max: number }[]>`
+      SELECT passkey_required AS required, max_passkeys AS max
+        FROM users WHERE id = ${userId}::uuid FOR UPDATE`;
     const count = await tx.userPasskey.count({ where: { userId } });
-    return { count, required: person?.required ?? false };
+    return {
+      count,
+      required: person?.required ?? false,
+      max: person?.max ?? MAX_PASSKEYS_PER_USER,
+    };
   }
 
   /** Cuándo pasó esta sesión el segundo paso, leído con `holdUserForSession` ya puesto. */

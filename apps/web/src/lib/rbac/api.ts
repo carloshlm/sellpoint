@@ -30,6 +30,8 @@ export interface UserDetail {
   passkeyRequired: boolean;
   /** F10-PASSKEY-05: solo entra desde los equipos autorizados. Cuenta mientras haya módulo. */
   trustedDeviceRequired: boolean;
+  /** F10-PASSKEY-06: cuántas passkeys puede tener, de 1 a 5. */
+  maxPasskeys: number;
 }
 
 export interface CreateUserInput {
@@ -42,6 +44,7 @@ export interface CreateUserInput {
   defaultWarehouseId?: string | null;
   passkeyRequired?: boolean;
   trustedDeviceRequired?: boolean;
+  maxPasskeys?: number;
 }
 
 /**
@@ -58,6 +61,7 @@ export type UpdateUserInput = Partial<Pick<UserDetail, "firstName" | "lastName">
   defaultWarehouseId?: string | null;
   passkeyRequired?: boolean;
   trustedDeviceRequired?: boolean;
+  maxPasskeys?: number;
 };
 
 export interface RoleSummary {

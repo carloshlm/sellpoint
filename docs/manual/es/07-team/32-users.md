@@ -69,7 +69,7 @@ persona. Las opciones cambian según su estado.
 
 | Opción | Cuándo aparece | Qué hace |
 |---|---|---|
-| **Editar** | Siempre | Cambia su nombre, idioma, sucursal, roles y alcance, si le exiges passkey y si lo limitas a los equipos autorizados. |
+| **Editar** | Siempre | Cambia su nombre, idioma, sucursal, roles y alcance, si le exiges passkey, cuántas puede tener y si lo limitas a los equipos autorizados. |
 | **Suspender** | Si está activo | Le quita el acceso y **cierra todas sus sesiones abiertas**. Te pide confirmar. No puedes suspenderte a ti mismo. |
 | **Reactivar** | Si está suspendido | Le devuelve el acceso con la misma contraseña. |
 | **Reenviar invitación** | Si está invitado | Le manda un correo nuevo con un enlace nuevo. |
@@ -105,6 +105,23 @@ ver reportes o administrar usuarios.
 
 En una caja que comparten varias personas, la passkey conviene guardarla en el celular
 de cada quien, no en la computadora.
+
+### Cuántas passkeys puede tener
+
+Debajo de **Exigir passkey**, en **Passkeys que puede tener**, eliges de 1 a 5. Si no
+lo cambias, cada persona puede tener hasta 5: alcanza para su celular, su computadora y
+una de repuesto.
+
+- **Si bajas el número y ya tiene más**, no le quitamos ninguna. No puede agregar otra
+  hasta que quite las que sobran.
+- **Si le dejas solo una y además se la exiges**, no podrá cambiarla por su cuenta: para
+  pasar a otro celular tendrás que usar **Quitar passkeys**. Por eso te recomendamos
+  dejarle al menos 2.
+- No puedes cambiarle este número a alguien que tiene más permisos que tú.
+
+Este número no limita desde cuántos equipos entra alguien: una passkey guardada en su
+cuenta de Apple o de Google sirve en todos los equipos de esa cuenta. Para eso están los
+**equipos autorizados**.
 
 ### Si alguien perdió su passkey
 

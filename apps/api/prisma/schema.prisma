@@ -282,6 +282,8 @@ model User {
   isPlatformAdmin       Boolean    @default(false) @map("is_platform_admin")
   // F10-PASSKEY-03: su administrador le exige una passkey para entrar.
   passkeyRequired       Boolean    @default(false) @map("passkey_required")
+  // Cuántas passkeys puede tener, de 1 a 5 (CHECK en la base).
+  maxPasskeys           Int        @default(5) @map("max_passkeys") @db.SmallInt
   // F10-PASSKEY-05: solo entra desde los equipos que su administrador autorizó.
   trustedDeviceRequired Boolean    @default(false) @map("trusted_device_required")
   /// F11-SITE-LEGAL-02/03: la versión de los términos que este usuario aceptó,

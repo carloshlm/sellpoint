@@ -1,4 +1,4 @@
-import { fullName } from "@sellpoint/shared";
+import { fullName, MAX_PASSKEYS_PER_USER } from "@sellpoint/shared";
 import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -155,6 +155,7 @@ function SystemUsersContent() {
         secondLastName,
         passkeyRequired,
         trustedDeviceRequired,
+        maxPasskeys,
         ...resto
       } = values;
       const alta = {
@@ -165,6 +166,7 @@ function SystemUsersContent() {
         ...(defaultWarehouseId ? { defaultWarehouseId } : {}),
         ...(passkeyRequired ? { passkeyRequired } : {}),
         ...(trustedDeviceRequired ? { trustedDeviceRequired } : {}),
+        ...(maxPasskeys !== MAX_PASSKEYS_PER_USER ? { maxPasskeys } : {}),
       };
       createUserMutation.mutate(alta, {
         onSuccess: () => {
@@ -183,6 +185,7 @@ function SystemUsersContent() {
       secondLastName,
       passkeyRequired,
       trustedDeviceRequired,
+      maxPasskeys,
       ...resto
     } = values;
     const warehouseIds = scopeSeleccionado ?? [];
@@ -203,6 +206,7 @@ function SystemUsersContent() {
       ...(trustedDeviceRequired !== formState.user.trustedDeviceRequired
         ? { trustedDeviceRequired }
         : {}),
+      ...(maxPasskeys !== formState.user.maxPasskeys ? { maxPasskeys } : {}),
     };
     const userId = formState.user.id;
     updateUserMutation.mutate(

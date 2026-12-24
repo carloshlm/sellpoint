@@ -986,6 +986,151 @@ describe("Passkeys: segundo paso del login y «Mi perfil» (e2e)", () => {
     expect(denied.body).toMatchObject({ code: "users.cannot_change_higher_passkey_rule" });
   });
 
+  // ── Cuántas puede tener cada quien (Carlos, 2026-12-24) ──────────────────
+
+  const setMax = (actor: Session, person: Person, maxPasskeys: unknown) =>
+    http().patch(`/users/${person.userId}`).set(bearer(actor)).send({ maxPasskeys });
+
+  const startAdding = (session: Session) =>
+    http().post("/auth/passkeys/options").set(bearer(session)).send({ currentPassword: PASSWORD });
+
+  it("sin elegir nada, cada quien puede tener hasta 5; la sexta no entra", async () => {
+    const person = await registerOwner();
+    let { session } = await registerPasskey(await loginWithPassword(person.email), "Equipo 1");
+    for (const number of [2, 3, 4, 5]) {
+      ({ session } = await registerPasskey(session, `Equipo ${number}`));
+    }
+
+    const listed = await http().get("/auth/passkeys").set(bearer(session)).expect(200);
+    expect(listed.body).toMatchObject({ max: 5 });
+    expect((listed.body as { passkeys: unknown[] }).passkeys).toHaveLength(5);
+    const full = await startAdding(session).expect(409);
+    expect(full.body).toMatchObject({
+      code: "auth.passkey_limit",
+      message: "Puedes tener hasta 5 passkeys. Quita una que ya no uses para agregar otra",
+    });
+  });
+
+  it("el administrador elige de 1 a 5 por usuario, al darlo de alta o después", async () => {
+    const owner = await loginWithPassword((await registerOwner()).email);
+    const cashier = await inviteCashier(owner);
+    const users = await http().get("/users").set(bearer(owner)).expect(200);
+    expect(
+      (users.body as { id: string }[]).find((user) => user.id === cashier.userId),
+    ).toMatchObject({ maxPasskeys: 5 });
+
+    for (const wrong of [0, 6, 2.5, "3"]) {
+      await setMax(owner, cashier, wrong).expect(400);
+    }
+    const changed = await setMax(owner, cashier, 2).expect(200);
+    expect(changed.body).toMatchObject({ maxPasskeys: 2 });
+    expect(await auditActions(cashier)).toContain("user.updated");
+
+    const roleId = (changed.body as { roles: { id: string }[] }).roles[0]?.id;
+    const created = await http()
+      .post("/users")
+      .set(bearer(owner))
+      .send({
+        email: `nuevo-${randomUUID()}@example.com`,
+        firstName: "Eva",
+        lastName: "Ríos",
+        roleIds: [roleId],
+        maxPasskeys: 1,
+      })
+      .expect(201);
+    expect(created.body).toMatchObject({ maxPasskeys: 1 });
+  });
+
+  it("bajar el número no borra ninguna ni cierra su sesión, pero no deja agregar otra hasta quitar las que sobran", async () => {
+    const owner = await loginWithPassword((await registerOwner()).email);
+    const cashier = await inviteCashier(owner);
+    let { session } = await registerPasskey(await loginWithPassword(cashier.email), "Caja");
+    const second = await registerPasskey(session, "Celular");
+    ({ session } = await registerPasskey(second.session, "Tableta"));
+
+    await setMax(owner, cashier, 2).expect(200);
+    const listed = await http().get("/auth/passkeys").set(bearer(session)).expect(200);
+    expect(listed.body).toMatchObject({ max: 2 });
+    expect((listed.body as { passkeys: unknown[] }).passkeys).toHaveLength(3);
+    const full = await startAdding(session).expect(409);
+    expect(full.body).toMatchObject({
+      message: "Puedes tener hasta 2 passkeys. Quita una que ya no uses para agregar otra",
+    });
+
+    const removal = async (id: string, from: Session) => {
+      const { body } = await http()
+        .post(`/auth/passkeys/${id}/remove`)
+        .set(bearer(from))
+        .set("Cookie", from.cookie)
+        .send({ currentPassword: PASSWORD })
+        .expect(200);
+      return { ...from, accessToken: (body as { accessToken: string }).accessToken };
+    };
+    const [first] = (listed.body as { passkeys: { id: string }[] }).passkeys;
+    session = await removal(first?.id ?? "", session);
+    await startAdding(session).expect(409);
+    session = await removal(second.id, session);
+    await registerPasskey(session, "Celular nuevo");
+  });
+
+  it("si le bajan el número mientras registra otra, esa ya no se guarda", async () => {
+    const owner = await loginWithPassword((await registerOwner()).email);
+    const cashier = await inviteCashier(owner);
+    const { session } = await registerPasskey(await loginWithPassword(cashier.email));
+    const start = await startAdding(session).expect(200);
+    const { challengeToken, options } = start.body as {
+      challengeToken: string;
+      options: PublicKeyCredentialCreationOptionsJSON;
+    };
+    await setMax(owner, cashier, 1).expect(200);
+
+    const refused = await http()
+      .post("/auth/passkeys")
+      .set(bearer(session))
+      .set("Cookie", session.cookie)
+      .send({ challengeToken, name: "Otra", response: new SoftwarePasskey().register(options) })
+      .expect(409);
+    expect(refused.body).toMatchObject({
+      code: "auth.passkey_limit_one",
+      message: "Solo puedes tener una passkey. Para cambiarla, quítala y agrega la nueva",
+    });
+    const listed = await http().get("/auth/passkeys").set(bearer(session)).expect(200);
+    expect((listed.body as { passkeys: unknown[] }).passkeys).toHaveLength(1);
+  });
+
+  it("con una sola y exigida, cambiar de equipo pasa por su administrador", async () => {
+    const owner = await loginWithPassword((await registerOwner()).email);
+    const cashier = await inviteCashier(owner);
+    const { session } = await registerPasskey(await loginWithPassword(cashier.email));
+    await http()
+      .patch(`/users/${cashier.userId}`)
+      .set(bearer(owner))
+      .send({ maxPasskeys: 1, passkeyRequired: true })
+      .expect(200);
+
+    const refused = await startAdding(session).expect(409);
+    expect(refused.body).toMatchObject({
+      code: "auth.passkey_limit_one_required",
+      message:
+        "Solo puedes tener una passkey. Para cambiar de equipo, pide a tu administrador que la quite: al volver a entrar registras la nueva",
+    });
+
+    await http().post(`/users/${cashier.userId}/passkeys/reset`).set(bearer(owner)).expect(200);
+    await finishSetup(await startSetup(cashier.email), new SoftwarePasskey()).expect(200);
+  });
+
+  it("nadie le cambia el número a quien tiene más permisos", async () => {
+    const ownerPerson = await registerOwner();
+    const owner = await loginWithPassword(ownerPerson.email);
+    const cashier = await inviteCashier(owner);
+    await grantUserManagement(cashier);
+    const helper = await loginWithPassword(cashier.email);
+
+    await setMax(helper, ownerPerson, 5).expect(200);
+    const denied = await setMax(helper, ownerPerson, 1).expect(403);
+    expect(denied.body).toMatchObject({ code: "users.cannot_change_higher_passkey_rule" });
+  });
+
   // ── S3: «Mi perfil» ──────────────────────────────────────────────────────
 
   it("registrar pide la contraseña, y un reto de alta no sirve para entrar ni al revés", async () => {
@@ -1087,7 +1232,7 @@ describe("Passkeys: segundo paso del login y «Mi perfil» (e2e)", () => {
       .get("/auth/passkeys")
       .set(bearer(renewed.body as Session))
       .expect(200);
-    expect(empty.body).toEqual({ passkeys: [], recoveryCodesLeft: 0, required: false });
+    expect(empty.body).toEqual({ passkeys: [], recoveryCodesLeft: 0, required: false, max: 5 });
 
     const plain = await loginWithPassword(owner.email);
     expect(claimsOf(plain).mfa).toBeUndefined();

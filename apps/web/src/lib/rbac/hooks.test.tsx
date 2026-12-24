@@ -67,6 +67,7 @@ const USER: UserDetail = {
   defaultWarehouseId: null,
   passkeyCount: 0,
   passkeyRequired: false,
+  maxPasskeys: 5,
   trustedDeviceRequired: false,
   roles: [],
 };

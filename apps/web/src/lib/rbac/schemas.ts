@@ -1,3 +1,4 @@
+import { maxPasskeysSchema } from "@sellpoint/shared";
 import { z } from "zod";
 
 /**
@@ -49,6 +50,8 @@ export const userFormSchema = z.object({
   passkeyRequired: z.boolean().optional(),
   /** F10-PASSKEY-05. Igual: limitarlo puede cerrar lo que tenga abierto. */
   trustedDeviceRequired: z.boolean().optional(),
+  /** F10-PASSKEY-06. Bajarlo no quita ninguna: solo impide agregar otra. */
+  maxPasskeys: maxPasskeysSchema.optional(),
 });
 
 export const roleFormSchema = z.object({

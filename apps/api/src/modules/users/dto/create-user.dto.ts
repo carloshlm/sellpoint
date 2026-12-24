@@ -1,3 +1,4 @@
+import { maxPasskeysSchema } from "@sellpoint/shared";
 import { z } from "zod";
 
 // F1-RBAC-03: usuario nace `invited` (mismo estado que el owner en
@@ -23,6 +24,8 @@ export const createUserSchema = z.object({
   passkeyRequired: z.boolean().optional(),
   /** F10-PASSKEY-05: solo entra desde los equipos autorizados. Desde Pro. */
   trustedDeviceRequired: z.boolean().optional(),
+  /** F10-PASSKEY-06: cuántas passkeys puede tener, de 1 a 5. */
+  maxPasskeys: maxPasskeysSchema.optional(),
 });
 
 export type CreateUserDto = z.infer<typeof createUserSchema>;

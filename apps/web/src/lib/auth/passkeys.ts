@@ -34,6 +34,8 @@ export interface PasskeyList {
   recoveryCodesLeft: number;
   /** Su administrador se la exige: no puede quedarse sin ninguna. */
   required: boolean;
+  /** Cuántas puede tener. Puede tener más, si se lo bajaron después. */
+  max: number;
 }
 
 export interface PasskeyAdded extends RefreshResponse {

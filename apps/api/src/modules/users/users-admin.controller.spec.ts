@@ -23,6 +23,7 @@ const DETAIL: UserDetail = {
   roles: [],
   passkeyCount: 0,
   passkeyRequired: false,
+  maxPasskeys: 5,
   trustedDeviceRequired: false,
 };
 

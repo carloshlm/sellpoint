@@ -40,6 +40,9 @@ export function PasskeysCard() {
   const { data, isPending, isError } = usePasskeys();
   // Se la exigen y es la única: el API no deja quitarla, así que no se ofrece.
   const mustKeep = data?.required === true && data.passkeys.length === 1;
+  const isFull = data !== undefined && data.passkeys.length >= data.max;
+  // Exigida y sin lugar para otra: no puede cambiarla sin su administrador.
+  const isStuck = mustKeep && isFull;
   const [action, setAction] = useState<Action | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
@@ -111,7 +114,11 @@ export function PasskeysCard() {
               ))}
             </ul>
             {mustKeep && (
-              <p className="text-muted-foreground text-sm">{t("auth.passkeys.requiredByAdmin")}</p>
+              <p className="text-muted-foreground text-sm">
+                {t(
+                  isStuck ? "auth.passkeys.requiredByAdminSingle" : "auth.passkeys.requiredByAdmin",
+                )}
+              </p>
             )}
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="flex flex-col gap-1">
@@ -134,10 +141,17 @@ export function PasskeysCard() {
           </>
         )}
         {data && (
-          <div>
-            <Button type="button" onClick={() => open({ kind: "add" })}>
+          <div className="flex flex-col items-start gap-2">
+            <Button type="button" disabled={isFull} onClick={() => open({ kind: "add" })}>
               {t("auth.passkeys.add")}
             </Button>
+            {isFull && !isStuck && (
+              <p className="text-muted-foreground text-sm">
+                {t(data.max === 1 ? "auth.passkeys.limitSingle" : "auth.passkeys.limit", {
+                  max: data.max,
+                })}
+              </p>
+            )}
           </div>
         )}
       </CardContent>

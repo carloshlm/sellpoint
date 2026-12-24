@@ -1,5 +1,5 @@
 import { zodResolver } from "@hookform/resolvers/zod";
-import { asksSecondSurname } from "@sellpoint/shared";
+import { asksSecondSurname, MAX_PASSKEYS_PER_USER } from "@sellpoint/shared";
 import * as React from "react";
 import { useForm } from "react-hook-form";
 import { useTranslation } from "react-i18next";
@@ -100,6 +100,7 @@ function UserForm({
       defaultWarehouseId: user?.defaultWarehouseId ?? "",
       passkeyRequired: user?.passkeyRequired ?? false,
       trustedDeviceRequired: user?.trustedDeviceRequired ?? false,
+      maxPasskeys: user?.maxPasskeys ?? MAX_PASSKEYS_PER_USER,
     }),
     [user, i18n.language, warehouseScope],
   );
@@ -381,6 +382,12 @@ function UserForm({
               checked={watch("passkeyRequired") ?? false}
               onChange={(next) => setValue("passkeyRequired", next)}
             />
+            <PasskeyLimit
+              passkeyCount={user?.passkeyCount ?? 0}
+              required={watch("passkeyRequired") ?? false}
+              value={watch("maxPasskeys") ?? MAX_PASSKEYS_PER_USER}
+              onChange={(next) => setValue("maxPasskeys", next)}
+            />
             {canLimitDevices && (
               <DeviceRule
                 user={user}
@@ -436,6 +443,46 @@ function PasskeyRule({
       disabled={blocked}
       onChange={onChange}
     />
+  );
+}
+
+const PASSKEY_LIMITS = Array.from({ length: MAX_PASSKEYS_PER_USER }, (_, index) => {
+  const value = String(index + 1);
+  return { value, label: value };
+});
+
+/** F10-PASSKEY-06 — cuántas puede tener, y lo que ese número le va a costar. */
+function PasskeyLimit({
+  passkeyCount,
+  required,
+  value,
+  onChange,
+}: {
+  passkeyCount: number;
+  required: boolean;
+  value: number;
+  onChange: (next: number) => void;
+}) {
+  const { t } = useTranslation();
+  return (
+    <div className="flex flex-col gap-1 sm:max-w-xs">
+      <SelectField
+        label={t("users.form.maxPasskeys")}
+        options={PASSKEY_LIMITS}
+        value={String(value)}
+        onChange={(event) => onChange(Number(event.target.value))}
+      />
+      {passkeyCount > value && (
+        <p role="status" className="text-xs">
+          {t("users.form.maxPasskeysOver", { count: passkeyCount })}
+        </p>
+      )}
+      {value === 1 && required && (
+        <p role="status" className="text-xs">
+          {t("users.form.maxPasskeysSingle")}
+        </p>
+      )}
+    </div>
   );
 }
 

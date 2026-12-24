@@ -9,7 +9,6 @@ import {
   UnauthorizedException,
 } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
-import { MAX_PASSKEYS_PER_USER } from "@sellpoint/shared";
 import type { PublicKeyCredentialCreationOptionsJSON } from "@simplewebauthn/server";
 import type { Redis } from "ioredis";
 import type { Env } from "../../../config/env.schema";
@@ -54,6 +53,8 @@ export interface PasskeyList {
   recoveryCodesLeft: number;
   /** Su administrador se la exige: no puede quedarse sin ninguna. */
   required: boolean;
+  /** Cuántas puede tener. Si se lo bajaron, puede tener más: no se le quitan. */
+  max: number;
 }
 
 /** De quién es la passkey: la sesión abierta o, al entrar, la persona del reto. */
@@ -122,7 +123,11 @@ export class PasskeysService {
       tx.userPasskey.findMany({ where: { userId: user.userId } }),
     );
     assertCanManage(user, existing.length);
-    assertHasRoom(existing.length);
+    assertHasRoom({
+      count: existing.length,
+      max: person.maxPasskeys,
+      required: person.passkeyRequired,
+    });
 
     const options = await this.webauthn.registrationOptions(toWebauthnUser(person), existing);
     const challengeToken = await this.challenges.issue({
@@ -161,13 +166,14 @@ export class PasskeysService {
     const { person, passkey, recoveryCodes } = await this.prisma.withTenantContext(
       user.tenantId,
       async (tx) => {
-        const { count } = await this.authRepository.lockPasskeys(tx, user.userId);
+        const held = await this.authRepository.lockPasskeys(tx, user.userId);
+        const { count } = held;
         await this.assertDeviceAllowed(tx, user, pass);
         await this.challenges.consume(tx, challenge.id);
         // Otra vez, ya con el candado: entre pedir el reto y guardar pudo
-        // registrarse la primera desde otra pestaña.
+        // registrarse la primera desde otra pestaña, o le bajaron el número.
         assertCanManage(user, count);
-        assertHasRoom(count);
+        assertHasRoom(held);
 
         if (count === 0) {
           const first = await this.addFirst(tx, user, verified, input.name, familyId, meta);
@@ -390,7 +396,12 @@ export class PasskeysService {
 
     await this.permEpochService.bumpUserEpoch(userId, this.clock.now());
     this.notify(person, "passkeys-reset", {});
-    return { passkeys: [], recoveryCodesLeft: 0, required: person.passkeyRequired };
+    return {
+      passkeys: [],
+      recoveryCodesLeft: 0,
+      required: person.passkeyRequired,
+      max: person.maxPasskeys,
+    };
   }
 
   // ── Piezas ───────────────────────────────────────────────────────────────
@@ -555,10 +566,28 @@ function assertCanManage(user: AuthUser, passkeyCount: number): void {
   }
 }
 
-function assertHasRoom(passkeyCount: number): void {
-  if (passkeyCount >= MAX_PASSKEYS_PER_USER) {
-    throw new ConflictException({ message: "auth.passkey_limit" });
+/**
+ * Cuántas puede tener lo elige su administrador. El mensaje dice el número y qué
+ * hacer: con una sola y exigida no puede quitarla, así que la salida es otra.
+ */
+function assertHasRoom({
+  count,
+  max,
+  required,
+}: {
+  count: number;
+  max: number;
+  required: boolean;
+}): void {
+  if (count < max) {
+    return;
   }
+  if (max > 1) {
+    throw new ConflictException({ message: "auth.passkey_limit", args: { max } });
+  }
+  throw new ConflictException({
+    message: required && count === 1 ? "auth.passkey_limit_one_required" : "auth.passkey_limit_one",
+  });
 }
 
 function toWebauthnUser({ id, email, firstName, lastName }: User) {
@@ -587,8 +616,13 @@ async function readPasskeys(tx: Prisma.TransactionClient, userId: string): Promi
     orderBy: { createdAt: "asc" },
   });
   const recoveryCodesLeft = await tx.userRecoveryCode.count({ where: { userId, usedAt: null } });
-  const { passkeyRequired } = await readPerson(tx, userId);
-  return { passkeys: passkeys.map(toView), recoveryCodesLeft, required: passkeyRequired };
+  const { passkeyRequired, maxPasskeys } = await readPerson(tx, userId);
+  return {
+    passkeys: passkeys.map(toView),
+    recoveryCodesLeft,
+    required: passkeyRequired,
+    max: maxPasskeys,
+  };
 }
 
 function toView(passkey: UserPasskey): PasskeyView {

@@ -98,6 +98,10 @@ En **Mi perfil**, busca la tarjeta **Passkeys**.
 Al registrar la primera cerramos tus otras sesiones. Te avisamos por correo cada
 vez que se agrega o se quita una passkey de tu cuenta.
 
+Puedes tener hasta 5, o menos si el administrador de tu negocio te puso otro límite. Al
+llegar al tuyo, la tarjeta te dice cuántas puedes tener y **Agregar passkey** se
+desactiva hasta que quites una.
+
 > **Si compartes la computadora**, guarda la passkey en tu celular y no en ese
 > equipo: quien sepa el PIN de la computadora también podría usarla. Para entrar,
 > escaneas el código QR con tu celular; los dos necesitan internet y Bluetooth.

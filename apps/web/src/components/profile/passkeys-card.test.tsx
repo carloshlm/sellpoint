@@ -36,8 +36,9 @@ function mockList(
   passkeys: Passkey[],
   recoveryCodesLeft = passkeys.length ? 10 : 0,
   required = false,
+  max = 5,
 ) {
-  getSpy.mockResolvedValue({ data: { passkeys, recoveryCodesLeft, required } });
+  getSpy.mockResolvedValue({ data: { passkeys, recoveryCodesLeft, required, max } });
 }
 
 function renderCard() {
@@ -118,6 +119,46 @@ describe("Passkeys en «Mi perfil» (F10-PASSKEY)", () => {
       expect(button).toBeEnabled();
     }
     expect(screen.queryByText(/te pide tener una passkey/)).not.toBeInTheDocument();
+  });
+
+  it("al llegar al número que le dio su administrador no se ofrece agregar otra, y dice qué hacer", async () => {
+    mockList([phone, { ...phone, id: "pk2", name: "Mi laptop" }], 10, false, 2);
+    renderCard();
+    expect(await screen.findByRole("button", { name: "Agregar passkey" })).toBeDisabled();
+    expect(
+      screen.getByText(
+        "Puedes tener hasta 2 passkeys. Quita una que ya no uses para agregar otra.",
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it("con lugar todavía, no dice nada del número", async () => {
+    mockList([phone], 10, false, 2);
+    renderCard();
+    expect(await screen.findByRole("button", { name: "Agregar passkey" })).toBeEnabled();
+    expect(screen.queryByText(/Puedes tener/)).not.toBeInTheDocument();
+  });
+
+  it("con una sola, dice que se quita antes de agregar la nueva", async () => {
+    mockList([phone], 10, false, 1);
+    renderCard();
+    expect(await screen.findByRole("button", { name: "Agregar passkey" })).toBeDisabled();
+    expect(
+      screen.getByText("Solo puedes tener una passkey. Para cambiarla, quítala y agrega la nueva."),
+    ).toBeInTheDocument();
+  });
+
+  it("con una sola y exigida, manda con su administrador en vez de pedirle que agregue otra", async () => {
+    mockList([phone], 10, true, 1);
+    renderCard();
+    expect(await screen.findByRole("button", { name: "Quitar" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Agregar passkey" })).toBeDisabled();
+    expect(
+      screen.getByText(
+        "El administrador de tu negocio te pide tener una passkey, y solo puedes tener una. Para cambiar de equipo, pídele que la quite: al volver a entrar registras la nueva.",
+      ),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/agrega otra antes de quitar/)).not.toBeInTheDocument();
   });
 
   it("los códigos se copian todos juntos", async () => {

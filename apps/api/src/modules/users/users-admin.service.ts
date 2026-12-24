@@ -64,6 +64,8 @@ export interface UserDetail {
   passkeyRequired: boolean;
   /** F10-PASSKEY-05: solo entra desde los equipos autorizados del negocio. */
   trustedDeviceRequired: boolean;
+  /** F10-PASSKEY-06: cuántas passkeys puede tener. */
+  maxPasskeys: number;
 }
 
 /**
@@ -142,6 +144,7 @@ export class UsersAdminService {
         locale: string;
         passkeyRequired: boolean;
         trustedDeviceRequired: boolean;
+        maxPasskeys: number;
       };
 
       // El usuario nace sin alcance (lista vacía = todos), así que acá no hay
@@ -162,6 +165,7 @@ export class UsersAdminService {
             defaultWarehouseId: input.defaultWarehouseId ?? null,
             passkeyRequired: input.passkeyRequired ?? false,
             trustedDeviceRequired: input.trustedDeviceRequired ?? false,
+            maxPasskeys: input.maxPasskeys,
             status: "invited",
           },
         });
@@ -187,6 +191,7 @@ export class UsersAdminService {
           roleIds: input.roleIds,
           ...(input.passkeyRequired && { passkeyRequired: true }),
           ...(input.trustedDeviceRequired && { trustedDeviceRequired: true }),
+          ...(input.maxPasskeys !== undefined && { maxPasskeys: input.maxPasskeys }),
         },
         ip: meta.ip,
         userAgent: meta.userAgent,
@@ -320,6 +325,7 @@ export class UsersAdminService {
             status: true,
             passkeyRequired: true,
             trustedDeviceRequired: true,
+            maxPasskeys: true,
             roles: { select: { roleId: true } },
           },
         });
@@ -336,6 +342,7 @@ export class UsersAdminService {
           defaultWarehouseId?: string | null;
           passkeyRequired?: boolean;
           trustedDeviceRequired?: boolean;
+          maxPasskeys?: number;
         } = {};
 
         // Primero: toma a la persona, y ese candado va antes que cualquier otro.
@@ -343,8 +350,13 @@ export class UsersAdminService {
         // y le quite la exigencia en la misma petición.
         const newPasskeyRule = changed(input.passkeyRequired, before.passkeyRequired);
         const newDeviceRule = changed(input.trustedDeviceRequired, before.trustedDeviceRequired);
+        const newPasskeyLimit = changed(input.maxPasskeys, before.maxPasskeys);
         let sessionsClosed = false;
-        if (newPasskeyRule !== undefined || newDeviceRule !== undefined) {
+        if (
+          newPasskeyRule !== undefined ||
+          newDeviceRule !== undefined ||
+          newPasskeyLimit !== undefined
+        ) {
           const passkeyCount = await this.lockForAccessRules(tx, actor, userId);
           if (newPasskeyRule !== undefined) {
             sessionsClosed = await this.changePasskeyRule(
@@ -355,6 +367,9 @@ export class UsersAdminService {
               passkeyCount,
             );
             data.passkeyRequired = newPasskeyRule;
+          }
+          if (newPasskeyLimit !== undefined) {
+            data.maxPasskeys = newPasskeyLimit;
           }
         }
 
@@ -697,6 +712,7 @@ export class UsersAdminService {
       defaultWarehouseId?: string | null;
       passkeyRequired: boolean;
       trustedDeviceRequired: boolean;
+      maxPasskeys: number;
     },
     roles: UserRoleRef[],
     passkeyCount: number,
@@ -717,12 +733,13 @@ export class UsersAdminService {
       passkeyCount,
       passkeyRequired: user.passkeyRequired,
       trustedDeviceRequired: user.trustedDeviceRequired,
+      maxPasskeys: user.maxPasskeys,
     };
   }
 }
 
 /** El valor pedido, solo si es distinto del que ya tiene. */
-function changed(requested: boolean | undefined, current: boolean): boolean | undefined {
+function changed<T>(requested: T | undefined, current: T): T | undefined {
   return requested === current ? undefined : requested;
 }
 

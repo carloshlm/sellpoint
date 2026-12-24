@@ -1,3 +1,4 @@
+import { maxPasskeysSchema } from "@sellpoint/shared";
 import { z } from "zod";
 
 // PATCH parcial: todos los campos opcionales, pero al menos uno debe venir.
@@ -19,6 +20,8 @@ export const updateUserSchema = z
     passkeyRequired: z.boolean().optional(),
     /** F10-PASSKEY-05: solo entra desde los equipos autorizados. Desde Pro. */
     trustedDeviceRequired: z.boolean().optional(),
+    /** F10-PASSKEY-06: cuántas passkeys puede tener, de 1 a 5. */
+    maxPasskeys: maxPasskeysSchema.optional(),
   })
   .refine((data) => Object.values(data).some((value) => value !== undefined), {
     message: "users.invalid_body",

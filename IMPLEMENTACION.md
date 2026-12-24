@@ -387,6 +387,11 @@ Ejemplos:
   - **Salida:** módulo de plan `trusted_devices`; el administrador autoriza un equipo estando en él o aprueba la solicitud de un encargado (`/auth/devices`, pantalla Sistema → Equipos autorizados); se revisa al entrar y en cada renovación; quitar un equipo cierra sus sesiones. Casilla «Solo desde equipos autorizados» en el formulario de usuario. No se le puede poner a quien administra usuarios. Si el negocio baja de Pro, la restricción deja de aplicarse y los equipos se conservan.
   - **Depende de:** F10-PASSKEY-01
 
+- [x] **F10-PASSKEY-06** *(2026-12-24)* — Cuántas passkeys puede tener cada quien
+  - **Por qué:** Carlos pidió que el administrador defina el número. El tope fijo era de 10.
+  - **Salida:** `users.max_passkeys` (de 1 a 5, 5 por omisión, con `CHECK`); selector «Passkeys que puede tener» en el formulario de usuario; al llegar al límite, «Mi perfil» lo dice y desactiva **Agregar passkey**. Bajarlo no borra ninguna.
+  - **Depende de:** F10-PASSKEY-03
+
 #### F10-SESS — Cerrar una sesión
 
 - [ ] **F10-SESS-01** *(2026-11-17)* — Reconocer cada sesión

@@ -76,6 +76,7 @@ const USERS: rbacApi.UserDetail[] = [
     defaultWarehouseId: null,
     passkeyCount: 0,
     passkeyRequired: false,
+    maxPasskeys: 5,
     trustedDeviceRequired: false,
     roles: [{ id: "r1", name: "Cajero", systemKey: null }],
   },
@@ -90,6 +91,7 @@ const USERS: rbacApi.UserDetail[] = [
     defaultWarehouseId: null,
     passkeyCount: 0,
     passkeyRequired: false,
+    maxPasskeys: 5,
     trustedDeviceRequired: false,
     roles: [{ id: "r2", name: "Admin", systemKey: "admin" }],
   },
@@ -104,6 +106,7 @@ const USERS: rbacApi.UserDetail[] = [
     defaultWarehouseId: null,
     passkeyCount: 0,
     passkeyRequired: false,
+    maxPasskeys: 5,
     trustedDeviceRequired: false,
     roles: [{ id: "r1", name: "Cajero", systemKey: null }],
   },
@@ -118,6 +121,7 @@ const USERS: rbacApi.UserDetail[] = [
     defaultWarehouseId: null,
     passkeyCount: 0,
     passkeyRequired: false,
+    maxPasskeys: 5,
     trustedDeviceRequired: false,
     roles: [{ id: "r1", name: "Cajero", systemKey: null }],
   },
@@ -197,11 +201,13 @@ describe("/system/users", () => {
       ],
       recoveryCodesLeft: 10,
       required: false,
+      max: 5,
     });
     mockedApi.resetUserPasskeys.mockResolvedValue({
       passkeys: [],
       recoveryCodesLeft: 0,
       required: false,
+      max: 5,
     });
     await renderRoute("/system/users", "es");
 
@@ -230,6 +236,7 @@ describe("/system/users", () => {
       passkeys: [],
       recoveryCodesLeft: 10,
       required: false,
+      max: 5,
     });
     mockedApi.resetUserPasskeys.mockRejectedValue({
       statusCode: 403,
@@ -371,6 +378,7 @@ describe("/system/users", () => {
         defaultWarehouseId: null,
         passkeyCount: 0,
         passkeyRequired: false,
+        maxPasskeys: 5,
         trustedDeviceRequired: false,
         roles: [{ id: "r1", name: "Cajero", systemKey: null }],
       };
@@ -632,6 +640,92 @@ describe("/system/users", () => {
         const [first, second] = mockedApi.createUser.mock.calls.map(([input]) => input);
         expect(first).toMatchObject({ passkeyRequired: true });
         expect(second).not.toHaveProperty("passkeyRequired");
+      });
+    });
+
+    describe("cuántas passkeys puede tener (F10-PASSKEY-06)", () => {
+      const MANAGER = ["users:read", "users:manage", "roles:read", "sales:read"];
+      const LABEL = "Passkeys que puede tener";
+
+      async function openEditOf(user: Partial<rbacApi.UserDetail>) {
+        const events = userEvent.setup();
+        useAuthStore.getState().setAuth("jwt-demo", demoUser(MANAGER));
+        mockedApi.listUsers.mockResolvedValue([{ ...(USERS[2] as rbacApi.UserDetail), ...user }]);
+        mockedApi.updateUser.mockResolvedValue(USERS[2] as never);
+        await renderRoute("/system/users");
+        const row = (await screen.findByText("Carla Ruiz")).closest("tr") as HTMLElement;
+        await events.click(within(row).getByRole("button", { name: /Acciones/ }));
+        await events.click(await screen.findByRole("menuitem", { name: "Editar" }));
+        return { events, field: await screen.findByLabelText(LABEL) };
+      }
+
+      const save = async (events: ReturnType<typeof userEvent.setup>) => {
+        await events.click(screen.getByRole("button", { name: "Guardar cambios" }));
+        await waitFor(() => expect(mockedApi.updateUser).toHaveBeenCalled());
+        return mockedApi.updateUser.mock.calls[0]?.[1];
+      };
+
+      it("se elige de 1 a 5, y solo si cambió viaja en el PATCH, como número", async () => {
+        const { events, field } = await openEditOf({});
+        expect(field).toHaveValue("5");
+        expect(
+          within(field)
+            .getAllByRole("option")
+            .map((option) => option.textContent),
+        ).toEqual(["1", "2", "3", "4", "5"]);
+        await events.selectOptions(field, "2");
+        expect(await save(events)).toMatchObject({ maxPasskeys: 2 });
+      });
+
+      it("si no cambió, no viaja", async () => {
+        const { events, field } = await openEditOf({ maxPasskeys: 3 });
+        expect(field).toHaveValue("3");
+        expect(await save(events)).not.toHaveProperty("maxPasskeys");
+      });
+
+      it("si ya tiene más de las que eliges, dice que no se le quita ninguna", async () => {
+        const { events, field } = await openEditOf({ passkeyCount: 4 });
+        expect(screen.queryByText(/no le quitamos ninguna/)).not.toBeInTheDocument();
+        await events.selectOptions(field, "2");
+        expect(
+          screen.getByText(
+            "Ya tiene 4: no le quitamos ninguna, pero no puede agregar otra hasta quitar las que sobran.",
+          ),
+        ).toBeInTheDocument();
+      });
+
+      it("con una sola y exigida, avisa que para cambiar de celular te necesita", async () => {
+        const { events, field } = await openEditOf({ passkeyCount: 1 });
+        await events.selectOptions(field, "1");
+        expect(screen.queryByText(/te va a necesitar/)).not.toBeInTheDocument();
+        await events.click(screen.getByRole("checkbox", { name: "Exigir passkey" }));
+        expect(
+          screen.getByText(
+            "Con una sola, para cambiar de celular te va a necesitar: tendrás que usar «Quitar passkeys».",
+          ),
+        ).toBeInTheDocument();
+      });
+
+      it("en el alta viaja solo si elegiste otro número", async () => {
+        const events = userEvent.setup();
+        useAuthStore.getState().setAuth("jwt-demo", demoUser(MANAGER));
+        mockedApi.createUser.mockResolvedValue(USERS[1] as never);
+        await renderRoute("/system/users");
+        for (const max of ["2", null]) {
+          await events.click(await screen.findByRole("button", { name: "Nuevo usuario" }));
+          await events.type(screen.getByLabelText("Email"), "nuevo@acme.mx");
+          await events.type(screen.getByLabelText("Nombre"), "Eva");
+          await events.type(screen.getByLabelText("Apellido paterno"), "Paz");
+          await events.click(await screen.findByRole("checkbox", { name: "Cajero" }));
+          if (max) {
+            await events.selectOptions(screen.getByLabelText(LABEL), max);
+          }
+          await events.click(screen.getByRole("button", { name: "Crear usuario" }));
+          await screen.findByText(/Se invitó a nuevo@acme\.mx/);
+        }
+        const [first, second] = mockedApi.createUser.mock.calls.map(([input]) => input);
+        expect(first).toMatchObject({ maxPasskeys: 2 });
+        expect(second).not.toHaveProperty("maxPasskeys");
       });
     });
 
