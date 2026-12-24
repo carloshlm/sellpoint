@@ -51,7 +51,6 @@
     "label": "Language"
   },
   "layout": {
-    "build": "Build {{build}}",
     "nav": {
       "dashboard": "Dashboard",
       "system": "System",

@@ -124,13 +124,18 @@ afterEach(() => {
   localStorage.clear();
 });
 
-/** F6-RELEASE-04 — el pie del menú dice qué versión corre; el build va en el title. */
+/**
+ * F6-RELEASE-04 — el pie del menú dice qué versión corre. El build no se
+ * enseña ni al pasar el mouse (Carlos, 2026-12-24): a quien usa la aplicación
+ * no le dice nada. Queda como dato en la página, para revisar una falla.
+ */
 describe("la versión al pie del menú (F6-RELEASE-04)", () => {
-  it("expandido muestra v<versión> del build (0.0.0 en local) con la compilación en el title", async () => {
+  it("expandido muestra v<versión> (0.0.0 en local), sin texto al pasar el mouse", async () => {
     const sidebar = await renderLayout();
     const version = within(sidebar).getByTestId("app-version");
     expect(version).toHaveTextContent("v0.0.0");
-    expect(version).toHaveAttribute("title", "Compilación local");
+    expect(version).not.toHaveAttribute("title");
+    expect(version).toHaveAttribute("data-build", "local");
   });
 });
 

@@ -256,12 +256,12 @@ export function SideMenu({ expanded, onNavigate, onExpand }: SideMenuProps) {
               </Section>
             ))}
             {/* F6-RELEASE-04: qué versión corre (package.json raíz, bakeada en el
-                build); el sha corto va en el title para quien reporta un bug. */}
+                build). El sha corto no se enseña: es un dato para revisar una falla. */}
             {expanded && (
               <p
                 data-testid="app-version"
                 className="px-3 py-2 text-sidebar-section text-xs"
-                title={t("common.layout.build", { build: APP_BUILD })}
+                data-build={APP_BUILD}
               >
                 v{APP_VERSION}
               </p>
