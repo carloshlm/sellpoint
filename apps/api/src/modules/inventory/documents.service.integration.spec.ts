@@ -495,16 +495,22 @@ describe("DocumentsService — ciclo de vida (F3-DOC-03)", () => {
       ]);
     });
 
-    it("si el primero no alcanza, muestra el reparto ENTRE lotes", async () => {
+    it("si el primero no alcanza, lo avisa y dice cuánto pasar al siguiente lote", async () => {
       const { documentId } = await salidaConLotes(5);
 
       const detail = await service.detail(user, documentId);
 
-      // st10 tiene 2 y vence antes; los 3 restantes salen de st30.
+      // st10 tiene 2 y vence antes; los 3 restantes van en otro renglón, de st30.
       expect(detail.rows[0]?.lotPlan).toEqual([
         expect.objectContaining({ lotCode: "st10", quantity: "2" }),
-        expect.objectContaining({ lotCode: "st30", quantity: "3" }),
       ]);
+      expect(detail.rows[0]?.errors).toEqual([
+        expect.objectContaining({
+          code: "inventory.insufficient_lot_stock",
+          args: expect.objectContaining({ lotCode: "st10", available: "2", requested: "5" }),
+        }),
+      ]);
+      expect(detail.rows[0]?.excess).toEqual({ quantity: "3", nextLotCode: "st30" });
     });
 
     it("la caducidad viaja: es el dato por el que alguien querría forzar otro lote", async () => {

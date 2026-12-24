@@ -106,7 +106,14 @@ export function DocumentDetail({ documentId }: DocumentDetailProps) {
   const { data: document, isPending } = useDocument(documentId);
   const [dialog, setDialog] = useState<"confirm" | "cancel" | null>(null);
   // La línea recién agregada desde el buscador: su CANTIDAD recibe el foco.
-  const [focusLineId, setFocusLineId] = useState<string | null>(null);
+  // A qué renglón va el cursor. Cuenta las veces: agregar otra vez un producto
+  // que ya está regresa a SU renglón, aunque el cursor ya hubiera estado ahí.
+  const [focusLine, setFocusLine] = useState<{ id: string | null; times: number }>({
+    id: null,
+    times: 0,
+  });
+  const focusQuantityOf = (id: string | null) =>
+    setFocusLine(({ times }) => ({ id, times: times + 1 }));
   const [confirmado, setConfirmado] = useState(false);
   // El aviso de "asentado": se trae a la vista al confirmar.
   const avisoRef = useRef<HTMLDivElement>(null);
@@ -402,7 +409,7 @@ export function DocumentDetail({ documentId }: DocumentDetailProps) {
       {editable && !esConteo && (
         <AddLineForm
           documentId={documentId}
-          onAdded={setFocusLineId}
+          onAdded={focusQuantityOf}
           camposDeLineas={camposDeLineas}
           escaneoActivo={editable}
         />
@@ -510,13 +517,14 @@ export function DocumentDetail({ documentId }: DocumentDetailProps) {
                       <LineRow
                         documentId={documentId}
                         row={row}
-                        autoFocusQuantity={row.id === focusLineId}
+                        focusQuantity={row.id === focusLine.id ? focusLine.times : 0}
                         product={product}
                         editable={editable}
                         conCosto={conCosto}
                         conLote={conLote}
                         conLoteDeSalida={conLoteDeSalida}
                         lotChoice={lotChoices?.get(row.id)}
+                        onExcessMoved={focusQuantityOf}
                         conUbicacion={conUbicacion}
                         esSalida={document.type === "exit"}
                         esConteo={esConteo}
@@ -628,6 +636,7 @@ function LineRow({
   conLote,
   conLoteDeSalida,
   lotChoice,
+  onExcessMoved,
   conUbicacion,
   esSalida,
   esConteo,
@@ -635,7 +644,7 @@ function LineRow({
   conColumnaFinal,
   columnCount,
   minCaducidad,
-  autoFocusQuantity,
+  focusQuantity,
   registrarCampo,
 }: {
   documentId: string;
@@ -647,6 +656,8 @@ function LineRow({
   conLoteDeSalida: boolean;
   /** El lote recomendado y lo que queda de cada uno; solo en una salida. */
   lotChoice: ExitLotChoice | undefined;
+  /** Lo que faltaba en este renglón ya pasó a este otro. */
+  onExcessMoved: (lineId: string) => void;
   conUbicacion: boolean;
   esSalida: boolean;
   esConteo: boolean;
@@ -658,7 +669,8 @@ function LineRow({
   columnCount: number;
   /** El `min` del calendario de la caducidad: hoy en una entrada de mercancía. */
   minCaducidad: string;
-  autoFocusQuantity: boolean;
+  /** Cambia cada vez que el cursor debe ir a la cantidad de esta línea; 0, nunca. */
+  focusQuantity: number;
   /** Deja este campo en el mapa del padre, con cómo devolverle su valor. */
   registrarCampo: (restaurar: (valor: string) => void) => (campo: HTMLInputElement | null) => void;
 }) {
@@ -719,6 +731,28 @@ function LineRow({
   }
   const quantityInBase = capture.toBase(quantity);
   const quantityToSave = quantityInBase.quantity;
+  /**
+   * La cantidad también cambia sin que nadie la teclee AQUÍ: al pasar lo que
+   * falta a otro lote cambian dos renglones. El campo toma la nueva si no hay
+   * nada escrito sin guardar; si no, seguiría diciendo 160 y el autoguardado
+   * lo regresaría. La recarga de lo que este mismo campo mandó (`sentQuantities`)
+   * no cuenta: mientras llegaba, la persona pudo seguir escribiendo.
+   */
+  const [sentQuantities, setSentQuantities] = useState<readonly string[]>([]);
+  const [savedQuantity, setSavedQuantity] = useState(row.quantityInput);
+  if (savedQuantity !== row.quantityInput) {
+    setSavedQuantity(row.quantityInput);
+    const echo = sentQuantities.findIndex((sent) => sameQuantity(sent, row.quantityInput));
+    if (echo >= 0) {
+      setSentQuantities(sentQuantities.slice(echo + 1));
+    } else if (
+      quantityPlaceholder !== null ||
+      (quantityToSave !== null && sameQuantity(quantityToSave, savedQuantity))
+    ) {
+      setQuantity(shownQuantity(row.quantityInput));
+      setQuantityPlaceholder(null);
+    }
+  }
   // Lo CONTADO: el dato que un inventario físico viene a capturar.
   const [counted, setCounted] = useState(row.counted ?? "");
   /**
@@ -859,6 +893,7 @@ function LineRow({
     }
     const timer = setTimeout(() => {
       const parsed = quantityToSave === "" ? null : Number(quantityToSave);
+      setSentQuantities((sent) => [...sent, quantityToSave]);
       guardar.mutate(Number.isFinite(parsed) ? parsed : null);
     }, DEBOUNCE_MS);
     return () => clearTimeout(timer);
@@ -951,12 +986,12 @@ function LineRow({
     return () => clearTimeout(timer);
   }, [esSalida, expiresAt, row.expiresAt, guardarCaducidad.mutate]);
 
-  // El foco aterriza UNA vez, al montar la línea recién agregada.
+  // El foco aterriza una vez por cada petición, no en cada render.
   useEffect(() => {
-    if (autoFocusQuantity) {
+    if (focusQuantity > 0) {
       quantityRef.current?.focus();
     }
-  }, [autoFocusQuantity]);
+  }, [focusQuantity]);
 
   /**
    * ── La caducidad SIGUE al lote (Carlos, 2026-08-24 y 2026-09-01) ─────
@@ -1305,6 +1340,11 @@ function LineRow({
               product={product}
               choice={lotChoice}
               editable={editable}
+              quantityUnsaved={
+                quantityPlaceholder === null &&
+                (quantityToSave === null || !sameQuantity(quantityToSave, row.quantityInput))
+              }
+              onExcessMoved={onExcessMoved}
             />
           </td>
         )}

@@ -3,6 +3,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { type RefObject, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
+import type { ApiError } from "@/lib/api";
 import { addDocumentLine } from "@/lib/inventory/api";
 import { DOCUMENTS_QUERY_KEY } from "@/lib/inventory/hooks";
 import { listProducts, type ProductListItem } from "@/lib/products/api";
@@ -87,8 +88,8 @@ export function AddLineForm({
   const { data, isFetching } = useProducts({ query: debounced, pageSize: 10 }, { enabled: buscar });
 
   const agregar = useMutation({
-    // Sin presentación, el API pone la de factor 1. Con la misma presentación
-    // y el mismo lote, `DocumentLinesService.add` suma al renglón que ya está.
+    // Sin presentación, el API pone la de factor 1. Tampoco se le manda lote:
+    // en una salida lo elige él, el siguiente que tenga existencias.
     mutationFn: (line: NewLine) =>
       addDocumentLine(documentId, {
         productId: line.productId,
@@ -181,7 +182,11 @@ export function AddLineForm({
           enterKeyHint="done"
           value={term}
           placeholder={t("inventory.document.searchProductPlaceholder")}
-          onChange={(event) => setTerm(event.target.value)}
+          onChange={(event) => {
+            setTerm(event.target.value);
+            // El aviso era de lo que se intentó agregar antes.
+            agregar.reset();
+          }}
           className="w-full flex-1 rounded-md border border-input bg-background px-3 py-2 text-sm"
         />
         <Button type="submit" variant="secondary" disabled={term.trim() === ""}>
@@ -192,6 +197,15 @@ export function AddLineForm({
       {aviso !== null && (
         <p role="status" className="max-w-md rounded-md bg-muted px-3 py-2 text-sm">
           {aviso}
+        </p>
+      )}
+
+      {agregar.error !== null && (
+        <p
+          role="alert"
+          className="max-w-md rounded-md bg-destructive/10 px-3 py-2 text-destructive text-sm"
+        >
+          {(agregar.error as unknown as ApiError).message}
         </p>
       )}
 

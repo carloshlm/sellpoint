@@ -70,11 +70,17 @@ export interface DocumentRow {
   stockBefore: string | null;
   stockAfter: string | null;
   /**
-   * El reparto FEFO que se APLICARÍA. Sale del mismo `allocateFefo` que usa el
-   * confirm, así que es de donde realmente va a salir la mercancía. `null` en
-   * entradas, en líneas con lote elegido y en productos sin lotes.
+   * De dónde saldría una línea SIN lote escrito: lo sin lote, o los borradores
+   * de antes de «un renglón, un lote». Sale del mismo `allocateFefo` que usa el
+   * confirm. `null` en entradas, en líneas con lote y en productos sin lotes.
    */
   lotPlan: LotPlanTake[] | null;
+  /**
+   * Lo que se pide de más y puede pasar al siguiente lote, en la presentación
+   * del renglón. `null` si no falta nada o ya no hay otro lote; ausente fuera
+   * del borrador de una salida.
+   */
+  excess?: { quantity: string; nextLotCode: string | null } | null;
   /** Solo en un conteo (`physical_count`). `null` en las líneas sin contar. */
   theoretical?: string;
   counted?: string | null;

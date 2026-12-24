@@ -50,6 +50,14 @@ import { loadUnlottedRemainder } from "./count-buckets";
  * UBICACIÓN y quien elige el lote no tiene por qué saber en cuál está, y lo
  * que esa línea aparta no lo puede tomar otra que va en automático. Por eso
  * las elegidas se reparten primero, aunque en el documento vayan después.
+ *
+ * ── «Un renglón, un lote» ───────────────────────────────────────────────
+ *
+ * En una salida de documento cada renglón sale de UN lote, y si no alcanza se
+ * rechaza (Carlos, 2026-12-23): lo que se ve es exactamente lo que sale, y lo
+ * que falta va en otro renglón. Es `singleLot`, y no aplica a la caja, donde
+ * nadie elige lote, ni a los componentes de un compuesto, que no tienen
+ * renglón propio donde elegirlo.
  */
 /** Un lote candidato con su saldo, ya ordenado FEFO. */
 interface LotCandidate {
@@ -70,6 +78,11 @@ export interface FefoLineRequest {
   lotId?: string;
   /** Solo con `lotId`: la ubicación de donde sale. Vacía es «de cualquiera». */
   location?: string;
+  /**
+   * La línea sale de UN solo lado —lo sin lote o un lote—: el primero en el que
+   * quede algo. Lo que no quepa ahí es faltante, aunque el siguiente lote lo tenga.
+   */
+  singleLot?: boolean;
 }
 
 /** Lo que una línea toma de UN lote concreto. */
@@ -237,6 +250,12 @@ export function allocateFefo(
       if (restante.lessThanOrEqualTo(0)) {
         break;
       }
+      // El mismo lote en otra ubicación sí: sigue siendo un solo lote.
+      const yaTieneDeDonde =
+        sinLote.greaterThan(0) || (takes[0] !== undefined && takes[0].lotId !== candidato.lot_id);
+      if (line.singleLot === true && yaTieneDeDonde) {
+        break;
+      }
       const key = `${candidato.lot_id}|${candidato.location}`;
       const usado = comprometido.get(key) ?? new Prisma.Decimal(0);
       const libre = new Prisma.Decimal(candidato.quantity).minus(usado);
@@ -335,6 +354,14 @@ export async function unlottedThatGoesFirst(
   );
 }
 
+/**
+ * De dónde sale una línea `singleLot` que no eligió lote: `null` es lo sin
+ * lote. `undefined` si no quedaba nada de dónde tomar.
+ */
+export function sourceOfPlan(plan: FefoLinePlan): string | null | undefined {
+  return plan.unlotted.greaterThan(0) ? null : plan.takes[0]?.lotCode;
+}
+
 /** Un lote que se puede elegir en una salida. */
 export interface ExitLotOption {
   lotCode: string;
@@ -393,7 +420,10 @@ export async function resolveLotsFefo(
   // `today` es el «hoy» del negocio cuando quien llama ya lo tiene (la venta
   // lee la zona antes de abrir la transacción): así no paga otra consulta. Sin
   // él, se lee aquí con `hoyDeCaducidad`.
-  options: { allowNegative?: boolean; today?: Date } = {},
+  //
+  // `oneLotPerLine` lo activa SOLO la salida de documento: ver «Un renglón, un
+  // lote», arriba.
+  options: { allowNegative?: boolean; today?: Date; oneLotPerLine?: boolean } = {},
 ): Promise<ExpandedLine[]> {
   if (lines.length === 0) {
     return lines;
@@ -426,6 +456,7 @@ export async function resolveLotsFefo(
       // La ubicación solo acota un lote ELEGIDO: en una línea automática es la
       // de referencia que alguien capturó, y FEFO nunca la ha mirado.
       ...(line.lotId !== undefined && { lotId: line.lotId, location: line.location }),
+      singleLot: options.oneLotPerLine === true && line.parentProductId === undefined,
     })),
     {
       today: options.today ?? (await hoyDeCaducidad(tx, tenantId)),
@@ -453,6 +484,30 @@ export async function resolveLotsFefo(
             productId: line.productId,
             sku: line.sku,
             lotCode: lote?.lotCode ?? line.lotId,
+            available: line.quantityBase.minus(plan.shortfall).toString(),
+            requested: line.quantityBase.toString(),
+            lineIndex: line.lineIndex,
+          },
+        });
+      }
+
+      // Sin lote elegido pero con la regla de un solo lote: falta en el lado
+      // del que iba a salir, no en el producto.
+      const source = sourceOfPlan(plan);
+      if (
+        options.oneLotPerLine === true &&
+        line.parentProductId === undefined &&
+        source !== undefined
+      ) {
+        throw new UnprocessableEntityException({
+          message:
+            source === null
+              ? "inventory.insufficient_unlotted_stock"
+              : "inventory.insufficient_lot_stock",
+          args: {
+            productId: line.productId,
+            sku: line.sku,
+            ...(source !== null && { lotCode: source }),
             available: line.quantityBase.minus(plan.shortfall).toString(),
             requested: line.quantityBase.toString(),
             lineIndex: line.lineIndex,

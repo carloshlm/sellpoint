@@ -22,9 +22,17 @@ import { CompositionService } from "../products/composition.service";
 import { countBreakdownNames, describeCountBreakdown } from "./count-breakdown";
 import { bucketKeyByCode, loadCountBuckets, sumBuckets } from "./count-buckets";
 import type { ListDocumentsQueryDto, UpdateDocumentDto } from "./dto/document.dto";
+import { BASE_CAPTURE, lotsLeft, nextLotForExcess, splitExcess } from "./exit-lots";
 import { nextFolio } from "./folio";
 import { resolveLines } from "./line-resolver";
-import { type ExitLotOption, listExitLots, planLotsFefo, unlottedThatGoesFirst } from "./lot-fefo";
+import {
+  type ExitLotOption,
+  type FefoLinePlan,
+  listExitLots,
+  planLotsFefo,
+  sourceOfPlan,
+  unlottedThatGoesFirst,
+} from "./lot-fefo";
 import {
   assertActiveWarehouse,
   assertRecordInScope,
@@ -588,8 +596,11 @@ export class DocumentsService {
       // esto, decía «todo bien» y el confirm fallaba.
       const faltantePorLinea = new Map<
         number,
-        { available: string; requested: string; lotCode?: string }
+        { available: string; requested: string; lotCode?: string | null }
       >();
+      // «Un renglón, un lote» (Carlos, 2026-12-23): lo que no cabe en el lote
+      // del renglón y a cuál puede pasar, en la presentación del renglón.
+      const excedentePorLinea = new Map<number, { quantity: string; nextLotCode: string | null }>();
       let lotesPorProducto = new Map<string, ExitLotOption[]>();
       let sinLotePorProducto = new Map<string, string>();
       if (direction === "exit" && esBorrador) {
@@ -614,6 +625,7 @@ export class DocumentsService {
             lineIndex: item.index,
             productId: item.line.productId,
             quantityBase: item.res?.quantityBase ?? new Prisma.Decimal(0),
+            singleLot: true,
             ...(item.res?.lotId !== undefined && {
               lotId: item.res.lotId,
               location: item.res.location,
@@ -624,6 +636,11 @@ export class DocumentsService {
           // — y la previa existe justamente para que eso no pase.
           document.reasonCode,
         );
+        const planesPorProducto = new Map<string, FefoLinePlan[]>();
+        for (const [i, plan] of planes.entries()) {
+          const productId = conCantidad[i]?.line.productId ?? "";
+          planesPorProducto.set(productId, [...(planesPorProducto.get(productId) ?? []), plan]);
+        }
         for (const [i, plan] of planes.entries()) {
           const elegido = conCantidad[i]?.line.lotCode ?? null;
           const tomas: TomaPrevia[] = plan.takes.map((take) => ({
@@ -645,11 +662,34 @@ export class DocumentsService {
           }
           if (plan.shortfall.greaterThan(0)) {
             const pedido = conCantidad[i]?.res?.quantityBase ?? new Prisma.Decimal(0);
+            const origen = elegido ?? sourceOfPlan(plan);
             faltantePorLinea.set(plan.lineIndex, {
               available: pedido.minus(plan.shortfall).toString(),
               requested: pedido.toString(),
-              ...(elegido !== null && { lotCode: elegido }),
+              ...(origen !== undefined && { lotCode: origen }),
             });
+            const linea = conCantidad[i]?.line;
+            if (linea?.quantity != null && origen !== undefined) {
+              const producto = catalogo.find((p) => p.id === linea.productId);
+              const captura =
+                producto?.presentations.find((p) => p.id === linea.presentationId) ?? BASE_CAPTURE;
+              const siguiente = nextLotForExcess(
+                lotsLeft(
+                  lotesPorProducto.get(linea.productId) ?? [],
+                  sinLotePorProducto.get(linea.productId),
+                  planesPorProducto.get(linea.productId) ?? [],
+                ),
+                captura,
+                origen,
+                document.reasonCode,
+              );
+              if (siguiente !== undefined) {
+                excedentePorLinea.set(plan.lineIndex, {
+                  quantity: splitExcess(linea.quantity, plan.shortfall, captura).move.toString(),
+                  nextLotCode: siguiente.lotCode,
+                });
+              }
+            }
           }
         }
       }
@@ -919,13 +959,16 @@ export class DocumentsService {
         // que el confirm va a decir.
         const faltante = faltantePorLinea.get(index);
         if (esBorrador && direction === "exit" && faltante !== undefined && errors.length === 0) {
+          const { lotCode, ...cantidades } = faltante;
           errors.push({
             field: "quantity",
             code:
-              faltante.lotCode === undefined
+              lotCode === undefined
                 ? "inventory.insufficient_stock"
-                : "inventory.insufficient_lot_stock",
-            args: { sku: res?.sku ?? "", ...faltante },
+                : lotCode === null
+                  ? "inventory.insufficient_unlotted_stock"
+                  : "inventory.insufficient_lot_stock",
+            args: { sku: res?.sku ?? "", ...cantidades, ...(lotCode != null && { lotCode }) },
           });
         }
         if (
@@ -975,6 +1018,9 @@ export class DocumentsService {
           stockBefore: antes?.toString() ?? null,
           stockAfter: despues?.toString() ?? null,
           lotPlan: esBorrador ? (planPorLinea.get(index) ?? null) : null,
+          // Solo en el borrador de una salida: es la pregunta de esa pantalla.
+          ...(direction === "exit" &&
+            esBorrador && { excess: excedentePorLinea.get(index) ?? null }),
           ...(esConteo
             ? {
                 theoretical: (teoricoPorLinea.get(line.lineNo) ?? new Prisma.Decimal(0)).toString(),

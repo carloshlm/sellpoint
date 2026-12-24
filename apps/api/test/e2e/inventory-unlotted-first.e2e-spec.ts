@@ -206,6 +206,8 @@ describe("Lo sin lote sale primero (Carlos, 2026-10-31)", () => {
       .expect(200);
     return res.body as {
       rows: {
+        lotCode: string | null;
+        quantityBase: string | null;
         lotPlan: { lotCode: string | null; quantity: string }[] | null;
         errors: { code: string; args?: Record<string, unknown> }[];
       }[];
@@ -382,19 +384,22 @@ describe("Lo sin lote sale primero (Carlos, 2026-10-31)", () => {
   });
 
   describe("la salida de inventario", () => {
-    it("la previa muestra el mismo reparto que asienta el confirm: 9 sin lote y 3 de L1", async () => {
+    // «Un renglón, un lote» (Carlos, 2026-12-23): en una salida cada renglón sale
+    // de un solo lado, así que los 12 se capturan en dos.
+    it("primero lo sin lote y después L1, un renglón para cada uno, igual en la previa y en el confirm", async () => {
       const { token, tenantId, productoId, almacenId, loteId, loteCodigo } = await escenario();
       const id = await salida(token, almacenId, { reasonCode: "loss", reasonNote: "Se mojó" });
-      await agregarLinea(token, id, { productId: productoId, quantity: 12 });
+      await agregarLinea(token, id, { productId: productoId, quantity: 9 });
+      await agregarLinea(token, id, { productId: productoId, quantity: 3 });
 
       const previa = await detalle(token, id);
 
       // `lotCode: null` es la toma SIN lote, y va primero.
       expect(previa.rows[0]?.lotPlan).toEqual([
         expect.objectContaining({ lotCode: null, quantity: "9" }),
-        expect.objectContaining({ lotCode: loteCodigo, quantity: "3" }),
       ]);
-      expect(previa.rows[0]?.errors).toEqual([]);
+      expect(previa.rows[1]).toMatchObject({ lotCode: loteCodigo, quantityBase: "3" });
+      expect(previa.rows.flatMap((row) => row.errors)).toEqual([]);
 
       await confirmar(token, id).expect(201);
 
@@ -417,15 +422,15 @@ describe("Lo sin lote sale primero (Carlos, 2026-10-31)", () => {
 
       expect(previa.rows[0]?.errors).toEqual([
         expect.objectContaining({
-          code: "inventory.insufficient_stock",
-          args: expect.objectContaining({ available: "19", requested: "20" }),
+          code: "inventory.insufficient_unlotted_stock",
+          args: expect.objectContaining({ available: "9", requested: "20" }),
         }),
       ]);
 
       const res = await confirmar(token, id).expect(422);
       expect(res.body).toMatchObject({
-        code: "inventory.insufficient_stock",
-        message: expect.stringContaining("hay 19"),
+        code: "inventory.insufficient_unlotted_stock",
+        message: "Sin lote hay 9 y se piden 20.",
       });
       expect(await saldos(tenantId, productoId, almacenId)).toEqual({
         total: "19",
@@ -444,7 +449,8 @@ describe("Lo sin lote sale primero (Carlos, 2026-10-31)", () => {
         reasonCode: "transfer",
         linkedWarehouseId: (destino.body as { id: string }).id,
       });
-      await agregarLinea(token, id, { productId: productoId, quantity: 12 });
+      await agregarLinea(token, id, { productId: productoId, quantity: 9 });
+      await agregarLinea(token, id, { productId: productoId, quantity: 3 });
 
       await confirmar(token, id).expect(201);
 

@@ -163,7 +163,10 @@ describe("Elegir el lote de una salida (Carlos, 2026-12-23)", () => {
 
   interface Detalle {
     rows: {
+      id: string;
+      quantityInput: string | null;
       lotCode: string | null;
+      excess?: { quantity: string; nextLotCode: string | null } | null;
       newLot: boolean;
       lotPlan: { lotCode: string | null; quantity: string }[] | null;
       errors: { code: string; args?: Record<string, unknown> }[];
@@ -176,6 +179,32 @@ describe("Elegir el lote de una salida (Carlos, 2026-12-23)", () => {
 
   const plan = (d: Detalle, index = 0) =>
     d.rows[index]?.lotPlan?.map((take) => [take.lotCode, take.quantity]) ?? null;
+
+  /** Cada renglón como [lote, cantidad capturada]. */
+  const renglones = (d: Detalle) => d.rows.map((row) => [row.lotCode, row.quantityInput]);
+
+  const avisos = (d: Detalle, index = 0) =>
+    d.rows[index]?.errors.map((e) => [
+      e.code,
+      e.args?.lotCode ?? null,
+      e.args?.available,
+      e.args?.requested,
+    ]);
+
+  const pasar = (documentId: string, lineId: string | undefined) =>
+    http().post(`/inventory/documents/${documentId}/lines/${lineId}/next-lot`);
+
+  /** Una presentación más del producto, por si se saca en cajas. */
+  const presentacion = (productId: string, name: string, factor: number) =>
+    prisma.withTenantContext(
+      tenantId,
+      async (tx) =>
+        (
+          await tx.productPresentation.create({
+            data: { tenantId, productId, name, factor, allowFractionalInput: false },
+          })
+        ).id,
+    );
 
   const confirmar = (documentId: string) =>
     http().post(`/inventory/documents/${documentId}/confirm`);
@@ -212,7 +241,7 @@ describe("Elegir el lote de una salida (Carlos, 2026-12-23)", () => {
 
     const borrador = await detalle(id);
 
-    expect(plan(borrador)).toEqual([["ST2", "10"]]);
+    expect(renglones(borrador)).toEqual([["ST2", "10"]]);
     expect(borrador.products[0]?.lots).toEqual([
       { lotCode: "ST2", expiresAt: `${ST2_VENCE}T00:00:00.000Z`, quantity: "50", expired: false },
       { lotCode: "ST1", expiresAt: `${ST1_VENCE}T00:00:00.000Z`, quantity: "130", expired: false },
@@ -245,16 +274,13 @@ describe("Elegir el lote de una salida (Carlos, 2026-12-23)", () => {
 
     const borrador = await detalle(id);
     expect(borrador.products[0]?.unlotted).toBe("5");
-    expect(plan(borrador)).toEqual([
-      [null, "5"],
-      ["ST2", "3"],
-    ]);
+    expect(plan(borrador)).toEqual([[null, "5"]]);
 
     const caducado = await salida({ reasonCode: "expired", reasonNote: "Prueba" });
     await agregar(caducado, { productId, quantity: 8 });
     const baja = await detalle(caducado);
     expect(baja.products[0]).not.toHaveProperty("unlotted");
-    expect(plan(baja)).toEqual([["ST2", "8"]]);
+    expect(renglones(baja)).toEqual([["ST2", "8"]]);
   });
 
   it("sin existencias sin lote no manda ese dato", async () => {
@@ -322,39 +348,24 @@ describe("Elegir el lote de una salida (Carlos, 2026-12-23)", () => {
     ]);
   });
 
-  it("el renglón automático no toma lo que otro renglón ya apartó, aunque vaya antes", async () => {
+  it("un renglón sin lote elegido no toma lo que otro ya apartó, aunque vaya antes", async () => {
     const { productId } = await producto();
     const id = await salida();
-    const elegido = await agregar(id, { productId, quantity: 30 });
-    await elegir(id, elegido, "ST2");
-    // El producto ya está, pero con lote elegido: agregarlo abre otro renglón.
-    await agregar(id, { productId, quantity: 60 });
-
-    const borrador = await detalle(id);
-    expect(borrador.rows).toHaveLength(2);
-    expect(plan(borrador, 1)).toEqual([
-      ["ST2", "20"],
-      ["ST1", "40"],
-    ]);
-
+    // `null` explícito: el renglón que decide solo, como los borradores de antes.
+    await agregar(id, { productId, quantity: 20, lotCode: null });
+    await agregar(id, { productId, quantity: 30, lotCode: "ST2" });
+    expect(plan(await detalle(id))).toEqual([["ST2", "20"]]);
     await confirmar(id).expect(201);
-    expect(await movimientos(id)).toEqual([
-      ["ST2", "O-01-02", "30"],
-      ["ST2", "O-01-02", "20"],
-      ["ST1", "", "40"],
-    ]);
+    expect(await cubetas(productId)).toEqual({ "ST2|O-01-02": "0", "ST1|": "130" });
 
-    // Y al revés: el automático es el primer renglón.
+    // Si lo elegido por otro vacía el lote, sigue con el que vence después.
     const segundo = await producto();
-    const inversa = await salida();
-    await agregar(inversa, { productId: segundo.productId, quantity: 50 });
-    await agregar(inversa, { productId: segundo.productId, quantity: 30, lotCode: "ST2" });
-    expect(plan(await detalle(inversa))).toEqual([
-      ["ST2", "20"],
-      ["ST1", "30"],
-    ]);
-    await confirmar(inversa).expect(201);
-    expect(await cubetas(segundo.productId)).toEqual({ "ST2|O-01-02": "0", "ST1|": "100" });
+    const otra = await salida();
+    await agregar(otra, { productId: segundo.productId, quantity: 20, lotCode: null });
+    await agregar(otra, { productId: segundo.productId, quantity: 50, lotCode: "ST2" });
+    expect(plan(await detalle(otra))).toEqual([["ST1", "20"]]);
+    await confirmar(otra).expect(201);
+    expect(await cubetas(segundo.productId)).toEqual({ "ST2|O-01-02": "0", "ST1|": "110" });
   });
 
   it("pedir más de lo que tiene el lote se avisa en el renglón y no se confirma", async () => {
@@ -417,5 +428,272 @@ describe("Elegir el lote de una salida (Carlos, 2026-12-23)", () => {
       }),
     );
     expect(lineas.map((l) => [l.lotId, l.quantitySent.toString()])).toEqual([[lots.ST1, "10"]]);
+  });
+
+  /**
+   * «Si pongo más piezas de las que un lote tiene creo que debería marcar error
+   * ¿no? para que agregue otra línea con el siguiente lote» (Carlos,
+   * 2026-12-23). Lo que se ve en el renglón es exactamente lo que sale.
+   */
+  describe("un renglón, un lote", () => {
+    it("agregar el producto deja ELEGIDO el que vence primero", async () => {
+      const { productId } = await producto();
+      const id = await salida();
+      await agregar(id, { productId });
+
+      expect(renglones(await detalle(id))).toEqual([["ST2", null]]);
+    });
+
+    it("agregarlo otra vez abre otro renglón con el siguiente lote", async () => {
+      const { productId } = await producto();
+      const id = await salida();
+      const primero = await agregar(id, { productId });
+      // Sin cantidad todavía no falta nada: vuelve al mismo renglón.
+      expect(await agregar(id, { productId })).toBe(primero);
+
+      await http()
+        .patch(`/inventory/documents/${id}/lines/${primero}`, { quantity: 10 })
+        .expect(200);
+      expect(await agregar(id, { productId })).not.toBe(primero);
+      expect(renglones(await detalle(id))).toEqual([
+        ["ST2", "10"],
+        ["ST1", null],
+      ]);
+    });
+
+    it("sin otro lote con existencias lo dice y no abre nada", async () => {
+      const { productId } = await producto();
+      const id = await salida();
+      await agregar(id, { productId, quantity: 50 });
+      await agregar(id, { productId, quantity: 130 });
+
+      const res = await http().post(`/inventory/documents/${id}/lines`, { productId }).expect(409);
+      expect(res.body).toMatchObject({
+        code: "inventory.no_more_lots",
+        message: expect.stringMatching(/^No queda otro lote con existencias de «BAR-/),
+      });
+      expect((await detalle(id)).rows).toHaveLength(2);
+    });
+
+    /** Lo que sobra de un lote vencido no se completa con mercancía buena. */
+    it("en una salida por caducado, lo que falta solo pasa a otro lote vencido", async () => {
+      const vencidos = [
+        { lotCode: "V1", expiresAt: "2026-01-31", location: "", quantity: 3 },
+        { lotCode: "V2", expiresAt: "2026-02-28", location: "", quantity: 4 },
+        { lotCode: "ST1", expiresAt: ST1_VENCE, location: "", quantity: 130 },
+      ];
+      const { productId } = await producto(vencidos);
+      const id = await salida({ reasonCode: "expired", reasonNote: "Prueba" });
+      const primero = await agregar(id, { productId, quantity: 10 });
+      expect((await detalle(id)).rows[0]?.excess).toEqual({ quantity: "7", nextLotCode: "V2" });
+
+      await http().post(`/inventory/documents/${id}/lines/${primero}/next-lot`).expect(200);
+      const despues = await detalle(id);
+      expect(renglones(despues)).toEqual([
+        ["V1", "3"],
+        ["V2", "7"],
+      ]);
+      expect(despues.rows[1]?.excess).toBeNull();
+      expect(despues.rows[1]?.errors).toHaveLength(1);
+    });
+
+    it("otra presentación sí puede salir del mismo lote, si le cabe un empaque", async () => {
+      const { productId } = await producto();
+      const caja = await presentacion(productId, "Caja con 12", 12);
+      const id = await salida();
+      await agregar(id, { productId, quantity: 30 });
+      await agregar(id, { productId, presentationId: caja, quantity: 1 });
+      expect(renglones(await detalle(id))).toEqual([
+        ["ST2", "30"],
+        ["ST2", "1"],
+      ]);
+
+      // Con 45 apartadas quedan 5 en ST2: una caja de 12 ya no sale de ahí.
+      const otra = await salida();
+      await agregar(otra, { productId, quantity: 45 });
+      await agregar(otra, { productId, presentationId: caja });
+      expect(renglones(await detalle(otra))).toEqual([
+        ["ST2", "45"],
+        ["ST1", null],
+      ]);
+    });
+
+    it("un producto con lotes y sin existencias entra igual, sin lote", async () => {
+      const { productId } = await producto([]);
+      const id = await salida();
+      await agregar(id, { productId });
+      expect(renglones(await detalle(id))).toEqual([[null, null]]);
+    });
+
+    it("en una entrada no elige nada: ahí el lote se escribe", async () => {
+      const { productId } = await producto();
+      const id = await salida({ reasonCode: "adjustment", reasonNote: "Prueba" }, "entry");
+      const primero = await agregar(id, { productId, quantity: 5 });
+      expect(await agregar(id, { productId, quantity: 2 })).toBe(primero);
+      expect(renglones(await detalle(id))).toEqual([[null, "7"]]);
+    });
+
+    it("pedir 160 avisa que ST2 tiene 50, y pasar lo que falta abre el renglón de ST1", async () => {
+      const { productId } = await producto();
+      const id = await salida();
+      const lineId = await agregar(id, { productId, quantity: 160 });
+
+      const antes = await detalle(id);
+      expect(avisos(antes)).toEqual([["inventory.insufficient_lot_stock", "ST2", "50", "160"]]);
+      expect(antes.rows[0]?.excess).toEqual({ quantity: "110", nextLotCode: "ST1" });
+      await confirmar(id).expect(422);
+
+      await pasar(id, lineId).expect(200);
+      const despues = await detalle(id);
+      expect(renglones(despues)).toEqual([
+        ["ST2", "50"],
+        ["ST1", "110"],
+      ]);
+      expect(despues.rows.flatMap((row) => row.errors)).toEqual([]);
+      expect(despues.rows.map((row) => row.excess)).toEqual([null, null]);
+
+      await confirmar(id).expect(201);
+      expect(await movimientos(id)).toEqual([
+        ["ST2", "O-01-02", "50"],
+        ["ST1", "", "110"],
+      ]);
+    });
+
+    it("pasarlo dos veces no mueve nada la segunda", async () => {
+      const { productId } = await producto();
+      const id = await salida();
+      const lineId = await agregar(id, { productId, quantity: 160 });
+      await pasar(id, lineId).expect(200);
+      await pasar(id, lineId).expect(200);
+      expect(renglones(await detalle(id))).toEqual([
+        ["ST2", "50"],
+        ["ST1", "110"],
+      ]);
+    });
+
+    it("si el siguiente lote ya tiene su renglón, se suma ahí", async () => {
+      const { productId } = await producto();
+      const id = await salida();
+      const lineId = await agregar(id, { productId, quantity: 10 });
+      await agregar(id, { productId, quantity: 30 });
+      await http()
+        .patch(`/inventory/documents/${id}/lines/${lineId}`, { quantity: 70 })
+        .expect(200);
+
+      await pasar(id, lineId).expect(200);
+      expect(renglones(await detalle(id))).toEqual([
+        ["ST2", "50"],
+        ["ST1", "50"],
+      ]);
+    });
+
+    it("en cajas pasa las que no caben completas; si no cabe ninguna, cambia de lote", async () => {
+      const { productId } = await producto();
+      const caja = await presentacion(productId, "Caja con 12", 12);
+      const id = await salida();
+      const lineId = await agregar(id, { productId, presentationId: caja, quantity: 5 });
+      expect((await detalle(id)).rows[0]?.excess).toEqual({ quantity: "1", nextLotCode: "ST1" });
+      await pasar(id, lineId).expect(200);
+      expect(renglones(await detalle(id))).toEqual([
+        ["ST2", "4"],
+        ["ST1", "1"],
+      ]);
+
+      const otra = await salida();
+      await agregar(otra, { productId, quantity: 45 });
+      const cajas = await agregar(otra, {
+        productId,
+        presentationId: caja,
+        quantity: 2,
+        lotCode: "ST2",
+      });
+      await pasar(otra, cajas).expect(200);
+      expect(renglones(await detalle(otra))).toEqual([
+        ["ST2", "45"],
+        ["ST1", "2"],
+      ]);
+    });
+
+    it("lo sin lote es su propio renglón: lo que falta pasa al lote que vence primero", async () => {
+      const { productId } = await producto(undefined, 5);
+      const id = await salida();
+      const lineId = await agregar(id, { productId, quantity: 8 });
+
+      const antes = await detalle(id);
+      expect(renglones(antes)).toEqual([[null, "8"]]);
+      expect(avisos(antes)).toEqual([["inventory.insufficient_unlotted_stock", null, "5", "8"]]);
+      expect(antes.rows[0]?.excess).toEqual({ quantity: "3", nextLotCode: "ST2" });
+      const res = await confirmar(id).expect(422);
+      expect(res.body).toMatchObject({
+        code: "inventory.insufficient_unlotted_stock",
+        message: "Sin lote hay 5 y se piden 8.",
+      });
+
+      await pasar(id, lineId).expect(200);
+      expect(renglones(await detalle(id))).toEqual([
+        [null, "5"],
+        ["ST2", "3"],
+      ]);
+      await confirmar(id).expect(201);
+      expect(await movimientos(id)).toEqual([
+        [null, null, "5"],
+        ["ST2", "O-01-02", "3"],
+      ]);
+    });
+
+    it("si no alcanza ni con todos los lotes, el último se queda con el aviso y sin a dónde pasar", async () => {
+      const { productId } = await producto();
+      const id = await salida();
+      const lineId = await agregar(id, { productId, quantity: 200 });
+      await pasar(id, lineId).expect(200);
+
+      const d = await detalle(id);
+      expect(renglones(d)).toEqual([
+        ["ST2", "50"],
+        ["ST1", "150"],
+      ]);
+      expect(avisos(d, 1)).toEqual([["inventory.insufficient_lot_stock", "ST1", "130", "150"]]);
+      expect(d.rows[1]?.excess).toBeNull();
+      const res = await pasar(id, d.rows[1]?.id).expect(409);
+      expect(res.body).toMatchObject({ code: "inventory.no_more_lots" });
+    });
+
+    it("un borrador de antes, sin lote elegido, sigue la misma regla y queda con su lote", async () => {
+      const { productId } = await producto();
+      const id = await salida();
+      const lineId = await agregar(id, { productId, quantity: 60, lotCode: null });
+
+      const antes = await detalle(id);
+      expect(plan(antes)).toEqual([["ST2", "50"]]);
+      expect(avisos(antes)).toEqual([["inventory.insufficient_lot_stock", "ST2", "50", "60"]]);
+      await confirmar(id).expect(422);
+
+      // Agregar otra vez el producto ya no regresa el mismo renglón.
+      await http()
+        .patch(`/inventory/documents/${id}/lines/${lineId}`, { quantity: 50 })
+        .expect(200);
+      expect(await agregar(id, { productId, quantity: 1 })).not.toBe(lineId);
+      expect(renglones(await detalle(id))).toEqual([
+        [null, "50"],
+        ["ST1", "1"],
+      ]);
+
+      await confirmar(id).expect(201);
+      // Lo que salió queda escrito en el renglón.
+      expect(renglones(await detalle(id))).toEqual([
+        ["ST2", "50"],
+        ["ST1", "1"],
+      ]);
+    });
+
+    it("solo en un borrador, y solo un renglón de ese documento", async () => {
+      const { productId } = await producto();
+      const id = await salida();
+      const lineId = await agregar(id, { productId, quantity: 10 });
+      await pasar(id, randomUUID()).expect(404);
+      await pasar(await salida(), lineId).expect(404);
+      await confirmar(id).expect(201);
+      await pasar(id, lineId).expect(409);
+    });
   });
 });

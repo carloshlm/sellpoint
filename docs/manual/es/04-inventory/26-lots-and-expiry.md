@@ -66,27 +66,30 @@ cada sucursal con su cantidad y su caducidad.
 ## Elegir el lote de una salida
 
 En una salida, y también en un traspaso, cada producto que lleva lote tiene la
-columna **Lote**:
+columna **Lote**. Cada renglón sale de un solo lote: el que ves elegido.
 
-![Una salida con un renglón en el lote recomendado y otro con el lote elegido](screen:exit-lot-choice)
+![Una salida que pide más de lo que tiene el lote, con el botón para pasar lo que falta](screen:exit-lot-choice)
 
-- Cada renglón abre ya en el lote que vence primero, con su caducidad y lo que
-  hay. Si ese lote no alcanza, sigue con el que vence después, y debajo lees
-  cuánto sale de cada uno, por ejemplo **50 de ST2 y 10 de ST1**.
-- Si una parte de lo que hay no tiene lote, sale primero y se lee **Sin lote**.
+- Al agregar el producto, el renglón abre en el lote que vence primero, con su
+  caducidad y lo que hay. Si una parte de lo que hay no tiene lote, sale primero
+  y se lee **Sin lote**.
 - Para sacar de otro, abre la lista: arriba está el **Recomendado** y abajo
   **Otros lotes**. Cada lote dice cuándo vence y cuánto hay en la sucursal. Un
   lote vencido también aparece, con la fecha en que **venció**. Si un renglón de
   arriba ya eligió ese lote, dice cuánto **queda**.
-- Con otro lote elegido, el renglón sale solo de ese lote. Si pides más de lo que
-  tiene, sumando todos los renglones que lo usan, el renglón te avisa y no
-  puedes confirmar.
-- La salida que se abre con **Dar salida por caducado** trae ya su lote elegido:
-  sale solo de ese. Si es también el recomendado, la lista lo aclara con **solo
-  este lote**.
-- Para sacar de dos lotes a la vez, elige el lote del primer renglón y agrega
-  otra vez el producto: se abre otro renglón con su propio lote.
-- Para dejar de elegir, regresa al que está en **Recomendado**.
+- Si pides más de lo que el lote tiene, sumando todos los renglones que lo usan,
+  el renglón te avisa y no puedes confirmar. Por ejemplo: **ST2 tiene 50 y se
+  piden 160**.
+- Para sacar lo que falta de otro lote, presiona **Pasar 110 al siguiente lote**:
+  el renglón se queda con los 50 y se abre otro con los 110, en el lote que vence
+  después. Si ese lote ya tiene su renglón, se suman ahí.
+- También puedes agregar otra vez el producto: se abre otro renglón con el
+  siguiente lote que tenga existencias. Primero escribe la cantidad del renglón
+  que ya está; mientras esté vacía, el cursor regresa a él. Si ya no queda otro
+  lote, la pantalla te lo dice.
+- La salida que se abre con **Dar salida por caducado** trae ya elegido el lote
+  que caducó. Si pides más de lo que tiene, lo que falta solo puede pasar a otro
+  lote vencido.
 
 En el punto de venta no se elige: la venta siempre toma primero lo que vence
 antes.

@@ -755,14 +755,14 @@ export async function seedBusiness(stack: Stack, demo: Demo): Promise<void> {
     [{ productId: agua, quantity: 2 }],
     false,
   );
-  // Otra, con lotes (capítulo 26): un renglón se queda en el recomendado y el
-  // otro lleva un lote elegido, que es como se ven las dos cosas a la vez.
+  // Otra, con lotes (capítulo 26): el primer renglón pide más de lo que tiene
+  // el lote que vence primero, que es cuando la pantalla ofrece el siguiente.
   await documento(
     "exit",
     centro,
     { reasonCode: "loss", reasonNote: "Envases golpeados al acomodar el refrigerador." },
     [
-      { productId: leche, quantity: 4 },
+      { productId: leche, quantity: 24 },
       { productId: leche, quantity: 2, lotCode: "L-1015" },
     ],
     false,

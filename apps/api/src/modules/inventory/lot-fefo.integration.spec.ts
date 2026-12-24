@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { ConfigService } from "@nestjs/config";
 import { localCalendarDate, type MovementReason } from "@sellpoint/shared";
 import type { Env } from "../../config/env.schema";
@@ -654,6 +655,26 @@ describe("resolveLotsFefo (F3-CORE-08)", () => {
       expect(plan?.unlotted.toString()).toBe("9");
       expect(plan?.takes.map((t) => [t.lotId, t.quantity.toString()])).toEqual([[lotIds.L1, "3"]]);
       expect(plan?.shortfall.toString()).toBe("0");
+    });
+
+    /** Una salida de documento: «un renglón, un lote» (Carlos, 2026-12-23). */
+    it("con `oneLotPerLine` una línea no se parte: sale de un solo lado o se rechaza", async () => {
+      const { productId: p, warehouseId: w } = await mixto();
+      const salida = (lines: ResolvedLine[]) =>
+        prisma.withTenantContext(tenantId, (tx) =>
+          resolveLotsFefo(tx, tenantId, w, lines, "loss", { oneLotPerLine: true }),
+        );
+
+      expect(resumen(await salida([linea(9, { productId: p })]))).toEqual([[null, "9"]]);
+      await expect(salida([linea(12, { productId: p })])).rejects.toMatchObject({
+        response: {
+          message: "inventory.insufficient_unlotted_stock",
+          args: expect.objectContaining({ available: "9", requested: "12" }),
+        },
+      });
+      // El componente de un compuesto no tiene renglón propio donde elegir.
+      const componente = { ...linea(12, { productId: p }), parentProductId: randomUUID() };
+      expect(await salida([componente])).toHaveLength(2);
     });
 
     /**

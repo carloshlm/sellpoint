@@ -121,10 +121,16 @@ export class ConfirmService {
       const expanded = await expandComposition(tx, user.tenantId, resolved);
 
       // 3. Los lotes: sale del elegido y, sin elegir, del que vence antes (FEFO).
+      //    Un renglón, un lote (Carlos, 2026-12-23): si no alcanza, se rechaza.
       const conLotes =
         direction === "exit"
-          ? await resolveLotsFefo(tx, user.tenantId, document.warehouseId, expanded, reasonCode)
+          ? await resolveLotsFefo(tx, user.tenantId, document.warehouseId, expanded, reasonCode, {
+              oneLotPerLine: true,
+            })
           : expanded;
+      if (direction === "exit") {
+        await this.writeLotOfEachLine(tx, lines, conLotes);
+      }
 
       // 4. El traspaso, ANTES de asentar y de sellar. El orden importa dos
       //    veces: el documento todavía es `draft`, así que el trigger deja
@@ -274,6 +280,39 @@ export class ConfirmService {
         }),
       };
     });
+  }
+
+  /**
+   * El renglón que no eligió lote queda con el lote del que salió: así el
+   * documento confirmado dice lo mismo que su kardex, y un renglón sin lote
+   * significa que salió de lo que no tiene. Va antes de sellar, como el costo.
+   */
+  private async writeLotOfEachLine(
+    tx: Prisma.TransactionClient,
+    lines: readonly { id: string; lotCode: string | null }[],
+    resolved: readonly ExpandedLine[],
+  ): Promise<void> {
+    const lotByLine = new Map<string, string>();
+    for (const { lineIndex, lotId, parentProductId } of resolved) {
+      const line = lines[lineIndex];
+      if (line?.lotCode === null && lotId !== undefined && parentProductId === undefined) {
+        lotByLine.set(line.id, lotId);
+      }
+    }
+    if (lotByLine.size === 0) {
+      return;
+    }
+    const lots = await tx.productLot.findMany({
+      where: { id: { in: [...new Set(lotByLine.values())] } },
+      select: { id: true, lotCode: true },
+    });
+    const codes = new Map(lots.map((lot) => [lot.id, lot.lotCode]));
+    for (const [id, lotId] of lotByLine) {
+      await tx.inventoryDocumentLine.update({
+        where: { id },
+        data: { lotCode: codes.get(lotId) },
+      });
+    }
   }
 
   /**

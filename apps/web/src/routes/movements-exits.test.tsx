@@ -37,6 +37,7 @@ vi.mock("../lib/inventory/api", () => ({
   listDocuments: vi.fn(),
   createDocument: vi.fn(),
   addDocumentLine: vi.fn(),
+  moveExcessToNextLot: vi.fn(),
   importDocumentLines: vi.fn(),
 }));
 vi.mock("../lib/warehouses/api", () => ({ listWarehouses: vi.fn() }));
@@ -434,168 +435,11 @@ describe("La cara de salida del documento (F3-EXIT-02)", () => {
    * El reparto sale del MISMO `allocateFefo` que usa el confirm: lo que se ve
    * acá es de donde realmente va a salir la mercancía, no una estimación.
    */
-  describe("de qué lote va a salir", () => {
-    it("dice el lote y su caducidad, por línea", async () => {
-      mocked.getDocument.mockResolvedValue(
-        detalle({
-          reasonCode: "loss",
-          reasonNote: "rota",
-          rows: [
-            fila({
-              quantityInput: "1",
-              quantityBase: "1",
-              lotPlan: [{ lotCode: "st10", expiresAt: "2026-07-01", location: "", quantity: "1" }],
-            }),
-          ],
-          products: [
-            {
-              id: "p1",
-              sku: "PAR-500",
-              name: "Paracetamol 500mg",
-              baseUnit: "unit",
-              isComposite: false,
-              tracksLots: true,
-              location: null,
-              availableUnits: null,
-              presentations: [],
-              lots: [
-                {
-                  lotCode: "st10",
-                  expiresAt: "2026-07-01T00:00:00.000Z",
-                  quantity: "4",
-                  expired: false,
-                },
-              ],
-            },
-          ],
-        }),
-      );
-      await renderDoc();
-
-      const filaProducto = (await screen.findByText("PAR-500")).closest("tr") as HTMLElement;
-
-      expect(within(filaProducto).getByLabelText("Lote")).toHaveDisplayValue(
-        "st10 · vence 01/07/2026 · hay 4",
-      );
-    });
-
-    /**
-     * Carlos (2026-10-31): «que salga Lo sin lote primero». La previa lo
-     * muestra como la primera toma, y sin lote no hay código que pintar.
-     */
-    it("lo sin lote sale primero y se lee «sin lote», no un código vacío", async () => {
-      mocked.getDocument.mockResolvedValue(
-        detalle({
-          reasonCode: "loss",
-          reasonNote: "rota",
-          rows: [
-            fila({
-              quantityInput: "12",
-              quantityBase: "12",
-              lotPlan: [
-                { lotCode: null, expiresAt: null, location: "", quantity: "9" },
-                { lotCode: "st10", expiresAt: "2026-07-01", location: "", quantity: "3" },
-              ],
-            }),
-          ],
-          products: [
-            {
-              id: "p1",
-              sku: "PAR-500",
-              name: "Paracetamol 500mg",
-              baseUnit: "unit",
-              isComposite: false,
-              tracksLots: true,
-              location: null,
-              availableUnits: null,
-              presentations: [],
-              unlotted: "9",
-              lots: [
-                {
-                  lotCode: "st10",
-                  expiresAt: "2026-07-01T00:00:00.000Z",
-                  quantity: "4",
-                  expired: false,
-                },
-              ],
-            },
-          ],
-        }),
-      );
-      await renderDoc();
-
-      const filaProducto = (await screen.findByText("PAR-500")).closest("tr") as HTMLElement;
-
-      expect(within(filaProducto).getByLabelText("Lote")).toHaveDisplayValue("Sin lote · hay 9");
-      expect(within(filaProducto).getByText("9 sin lote y 3 de st10")).toBeInTheDocument();
-    });
-
-    /** Cuando el primero no alcanza, se ven los DOS de dónde sale. */
-    it("muestra el reparto entre varios lotes", async () => {
-      mocked.getDocument.mockResolvedValue(
-        detalle({
-          reasonCode: "loss",
-          reasonNote: "rota",
-          rows: [
-            fila({
-              quantityInput: "5",
-              quantityBase: "5",
-              lotPlan: [
-                { lotCode: "st10", expiresAt: "2026-07-01", location: "", quantity: "2" },
-                { lotCode: "st30", expiresAt: "2026-09-30", location: "", quantity: "3" },
-              ],
-            }),
-          ],
-          products: [
-            {
-              id: "p1",
-              sku: "PAR-500",
-              name: "Paracetamol 500mg",
-              baseUnit: "unit",
-              isComposite: false,
-              tracksLots: true,
-              location: null,
-              availableUnits: null,
-              presentations: [],
-              lots: [
-                {
-                  lotCode: "st10",
-                  expiresAt: "2026-07-01T00:00:00.000Z",
-                  quantity: "2",
-                  expired: false,
-                },
-                {
-                  lotCode: "st30",
-                  expiresAt: "2026-09-30T00:00:00.000Z",
-                  quantity: "8",
-                  expired: false,
-                },
-              ],
-            },
-          ],
-        }),
-      );
-      await renderDoc();
-
-      const filaProducto = (await screen.findByText("PAR-500")).closest("tr") as HTMLElement;
-
-      expect(within(filaProducto).getByText("2 de st10 y 3 de st30")).toBeInTheDocument();
-    });
-
-    /** Un producto sin lotes no tiene reparto que mostrar. */
-    it("sin lotes no dice nada de lotes", async () => {
-      mocked.getDocument.mockResolvedValue(detalle({ reasonCode: "loss", reasonNote: "rota" }));
-      await renderDoc();
-
-      await screen.findByText("PAR-500");
-      expect(screen.queryByText(/saldrá del lote/i)).not.toBeInTheDocument();
-    });
-  });
-
   /**
    * Carlos (2026-12-23): «que sí te recomiende el próximo a vencer pero que
-   * puedas elegir el lote que pondrás en la salida». Los números son los de su
-   * captura: 50 en ST2 y 130 en ST1.
+   * puedas elegir el lote que pondrás en la salida». Y ese mismo día, «un
+   * renglón, un lote»: el que se ve en el selector es el que sale. Los números
+   * son los de sus capturas: 50 en ST2 y 130 en ST1.
    */
   describe("elegir el lote", () => {
     const barras = (overrides: Partial<DocumentDetail["products"][number]> = {}) => ({
@@ -625,9 +469,7 @@ describe("La cara de salida del documento (F3-EXIT-02)", () => {
           fila({
             quantityInput: "10",
             quantityBase: "10",
-            lotPlan: [
-              { lotCode: "ST2", expiresAt: "2027-02-28", location: "O-01-02", quantity: "10" },
-            ],
+            lotCode: "ST2",
             ...row,
           }),
         ],
@@ -645,7 +487,13 @@ describe("La cara de salida del documento (F3-EXIT-02)", () => {
         [...select.querySelectorAll("optgroup")].map((group) => [group.label, opciones(group)]),
       );
 
-    it("abre en el próximo a vencer y ofrece cada lote con su caducidad y lo que hay", async () => {
+    /** Un renglón que sale de lo que no tiene lote: `lotCode` va en `null`. */
+    const sinLote = (quantity: string) => ({
+      lotCode: null,
+      lotPlan: [{ lotCode: null, expiresAt: null, location: "", quantity }],
+    });
+
+    it("abre en el lote del renglón y ofrece cada uno con su caducidad y lo que hay", async () => {
       mocked.getDocument.mockResolvedValue(conLotes());
       await renderDoc();
 
@@ -657,83 +505,26 @@ describe("La cara de salida del documento (F3-EXIT-02)", () => {
         Recomendado: ["ST2 · vence 28/02/2027 · hay 50"],
         "Otros lotes": ["ST1 · vence 28/05/2027 · hay 130"],
       });
-      // Sale de un solo lote y ya se lee arriba: no se repite.
-      expect(screen.queryByText(/10 de ST2/)).not.toBeInTheDocument();
-    });
-
-    it("si se necesitan dos lotes dice cuánto sale de cada uno, sumadas sus ubicaciones", async () => {
-      const toma = (lotCode: string, location: string, quantity: string) => ({
-        lotCode,
-        expiresAt: "2027-02-28",
-        location,
-        quantity,
-      });
-      mocked.getDocument.mockResolvedValue(
-        conLotes({
-          quantityInput: "60",
-          quantityBase: "60",
-          lotPlan: [toma("ST2", "A-1", "30"), toma("ST2", "B-1", "20"), toma("ST1", "", "10")],
-        }),
-      );
-      await renderDoc();
-
-      expect(await screen.findByText("50 de ST2 y 10 de ST1")).toBeInTheDocument();
-      expect(screen.getByRole("combobox", { name: "Lote" })).toHaveValue("");
+      expect(screen.queryByRole("button", { name: /al siguiente lote/ })).not.toBeInTheDocument();
     });
 
     /** Lo sin lote sale primero (Carlos, 2026-10-31), también antes de escribir la cantidad. */
-    it("con existencias sin lote, eso es lo recomendado", async () => {
+    it("con existencias sin lote, eso es lo recomendado y se puede elegir", async () => {
       const products = [barras({ unlotted: "5" })];
       mocked.getDocument.mockResolvedValue(
-        conLotes({ quantityInput: null, quantityBase: null, lotPlan: null }, { products }),
+        conLotes({ quantityInput: null, quantityBase: null }, { products }),
       );
-      await renderDoc();
-
-      const select = await screen.findByRole("combobox", { name: "Lote" });
-      expect(grupos(select)).toEqual({
-        Recomendado: ["Sin lote · hay 5"],
-        "Otros lotes": ["ST2 · vence 28/02/2027 · hay 50", "ST1 · vence 28/05/2027 · hay 130"],
-      });
-      expect(select).toHaveDisplayValue("Sin lote · hay 5");
-    });
-
-    it("lo sin lote y un lote juntos también se dicen debajo", async () => {
-      mocked.getDocument.mockResolvedValue(
-        conLotes(
-          {
-            lotPlan: [
-              { lotCode: null, expiresAt: null, location: "", quantity: "5" },
-              { lotCode: "ST2", expiresAt: "2027-02-28", location: "O-01-02", quantity: "5" },
-            ],
-          },
-          { products: [barras({ unlotted: "5" })] },
-        ),
-      );
-      await renderDoc();
-
-      expect(await screen.findByText("5 sin lote y 5 de ST2")).toBeInTheDocument();
-    });
-
-    /**
-     * Una salida abierta desde «Próximos a vencer» ya trae SU lote. No es lo
-     * mismo que el recomendado: si no alcanza, no sigue con otro.
-     */
-    it("si el lote elegido es también el recomendado, dice que sale solo de ese", async () => {
-      mocked.getDocument.mockResolvedValue(conLotes({ lotCode: "ST2", lotPlan: null }));
       mocked.updateDocumentLine.mockResolvedValue({});
       await renderDoc();
 
       const select = await screen.findByRole("combobox", { name: "Lote" });
-      expect(select).toHaveDisplayValue("ST2 · vence 28/02/2027 · hay 50 · solo este lote");
+      expect(select).toHaveDisplayValue("ST2 · vence 28/02/2027 · hay 50");
       expect(grupos(select)).toEqual({
-        Recomendado: ["ST2 · vence 28/02/2027 · hay 50"],
-        "Otros lotes": [
-          "ST2 · vence 28/02/2027 · hay 50 · solo este lote",
-          "ST1 · vence 28/05/2027 · hay 130",
-        ],
+        Recomendado: ["Sin lote · hay 5"],
+        "Otros lotes": ["ST2 · vence 28/02/2027 · hay 50", "ST1 · vence 28/05/2027 · hay 130"],
       });
 
-      await userEvent.selectOptions(select, "");
+      await userEvent.selectOptions(select, "Sin lote · hay 5");
       expect(mocked.updateDocumentLine).toHaveBeenCalledWith("doc-1", "line-1", {
         lotCode: null,
         location: null,
@@ -741,12 +532,339 @@ describe("La cara de salida del documento (F3-EXIT-02)", () => {
       });
     });
 
+    it("lo sin lote que no alcanza también se avisa", async () => {
+      mocked.getDocument.mockResolvedValue(
+        conLotes(
+          {
+            ...sinLote("5"),
+            errors: [
+              {
+                field: "quantity",
+                code: "inventory.insufficient_unlotted_stock",
+                args: { sku: "PAR-500", available: "5", requested: "10" },
+              },
+            ],
+          },
+          { products: [barras({ unlotted: "5" })] },
+        ),
+      );
+      await renderDoc();
+
+      expect(await screen.findByText("Sin lote hay 5 y se piden 10.")).toBeInTheDocument();
+      expect(screen.getByRole("combobox", { name: "Lote" })).toHaveDisplayValue("Sin lote · hay 5");
+    });
+
+    /** Los borradores de antes de «un renglón, un lote» no tienen su lote escrito. */
+    it("un renglón sin lote escrito enseña el lote del que va a salir", async () => {
+      mocked.getDocument.mockResolvedValue(
+        conLotes({
+          lotCode: null,
+          lotPlan: [
+            { lotCode: "ST2", expiresAt: "2027-02-28", location: "O-01-02", quantity: "10" },
+          ],
+        }),
+      );
+      await renderDoc();
+
+      expect(await screen.findByRole("combobox", { name: "Lote" })).toHaveDisplayValue(
+        "ST2 · vence 28/02/2027 · hay 50",
+      );
+    });
+
+    /**
+     * Carlos, 2026-12-23: «si pongo más piezas de las que un lote tiene creo
+     * que debería marcar error, ¿no? para que agregue otra línea con el
+     * siguiente lote». Pidió 160 y ST2 tiene 50.
+     */
+    describe("si el lote no alcanza", () => {
+      const deMas = (row: Partial<DocumentRow> = {}) =>
+        fila({
+          quantityInput: "160",
+          quantityBase: "160",
+          lotCode: "ST2",
+          excess: { quantity: "110", nextLotCode: "ST1" },
+          errors: [
+            {
+              field: "quantity",
+              code: "inventory.insufficient_lot_stock",
+              args: { sku: "PAR-500", lotCode: "ST2", available: "50", requested: "160" },
+            },
+          ],
+          ...row,
+        });
+      const renglon = (lineNo: number, lotCode: string, quantity: string) =>
+        fila({
+          id: `line-${lineNo}`,
+          lineNo,
+          lotCode,
+          quantityInput: quantity,
+          quantityBase: quantity,
+          excess: null,
+        });
+      const documento = (...rows: DocumentRow[]) =>
+        conLotes(
+          {},
+          {
+            rows,
+            summary: {
+              lines: rows.length,
+              products: 1,
+              newLots: 0,
+              errors: rows.filter((row) => row.errors.length > 0).length,
+            },
+          },
+        );
+      const cantidades = () =>
+        screen
+          .getAllByRole("spinbutton", { name: "Cantidad" })
+          .map((input) => (input as HTMLInputElement).value);
+      /** Más que la espera del autoguardado (400 ms). */
+      const esperaAlAutoguardado = () => new Promise((resolve) => setTimeout(resolve, 700));
+
+      it("lo dice, no deja confirmar y ofrece pasar lo que falta al siguiente", async () => {
+        mocked.getDocument.mockResolvedValue(documento(deMas()));
+        mocked.moveExcessToNextLot.mockResolvedValue({ id: "line-2" });
+        await renderDoc();
+
+        expect(await screen.findByText("ST2 tiene 50 y se piden 160.")).toBeInTheDocument();
+        expect(screen.getByRole("button", { name: "Confirmar" })).toBeDisabled();
+
+        mocked.getDocument.mockResolvedValue(
+          documento(renglon(1, "ST2", "50"), renglon(2, "ST1", "110")),
+        );
+        await userEvent.click(screen.getByRole("button", { name: "Pasar 110 al siguiente lote" }));
+
+        expect(mocked.moveExcessToNextLot).toHaveBeenCalledExactlyOnceWith("doc-1", "line-1");
+        await waitFor(() => expect(cantidades()).toEqual(["50", "110"]));
+        expect(
+          screen
+            .getAllByRole("combobox", { name: "Lote" })
+            .map((select) => (select as HTMLSelectElement).value),
+        ).toEqual(["ST2", "ST1"]);
+        // El cursor queda en el renglón que se abrió.
+        await waitFor(() =>
+          expect(screen.getAllByRole("spinbutton", { name: "Cantidad" })[1]).toHaveFocus(),
+        );
+        // El campo decía 160: sin tomar lo nuevo, el autoguardado lo regresaría.
+        await esperaAlAutoguardado();
+        expect(mocked.updateDocumentLine).not.toHaveBeenCalled();
+      });
+
+      it("si el siguiente lote ya tiene renglón, ahí se ve la suma", async () => {
+        mocked.getDocument.mockResolvedValue(documento(deMas(), renglon(2, "ST1", "20")));
+        mocked.moveExcessToNextLot.mockResolvedValue({ id: "line-2" });
+        await renderDoc();
+        const boton = await screen.findByRole("button", { name: "Pasar 110 al siguiente lote" });
+
+        mocked.getDocument.mockResolvedValue(
+          documento(renglon(1, "ST2", "50"), renglon(2, "ST1", "130")),
+        );
+        await userEvent.click(boton);
+
+        await waitFor(() => expect(cantidades()).toEqual(["50", "130"]));
+        await esperaAlAutoguardado();
+        expect(mocked.updateDocumentLine).not.toHaveBeenCalled();
+      });
+
+      it("espera a que se guarde la cantidad que se está escribiendo", async () => {
+        mocked.getDocument.mockResolvedValue(documento(deMas()));
+        mocked.updateDocumentLine.mockResolvedValue({});
+        await renderDoc();
+        const boton = await screen.findByRole("button", { name: "Pasar 110 al siguiente lote" });
+        expect(boton).toBeEnabled();
+
+        mocked.getDocument.mockResolvedValue(
+          documento(
+            deMas({
+              quantityInput: "1600",
+              quantityBase: "1600",
+              excess: { quantity: "1550", nextLotCode: "ST1" },
+            }),
+          ),
+        );
+        await userEvent.type(screen.getByRole("spinbutton", { name: "Cantidad" }), "0");
+        expect(boton).toBeDisabled();
+
+        expect(
+          await screen.findByRole("button", { name: "Pasar 1550 al siguiente lote" }),
+        ).toBeEnabled();
+      });
+
+      it("si ya no hay otro lote, queda el aviso y nada que pasar", async () => {
+        mocked.getDocument.mockResolvedValue(documento(deMas({ excess: null })));
+        await renderDoc();
+
+        expect(await screen.findByText("ST2 tiene 50 y se piden 160.")).toBeInTheDocument();
+        expect(screen.queryByRole("button", { name: /al siguiente lote/ })).not.toBeInTheDocument();
+      });
+
+      it("si no se pudo pasar, dice por qué", async () => {
+        mocked.getDocument.mockResolvedValue(documento(deMas()));
+        mocked.moveExcessToNextLot.mockRejectedValue({ message: "Se cayó la red." });
+        await renderDoc();
+
+        await userEvent.click(
+          await screen.findByRole("button", { name: "Pasar 110 al siguiente lote" }),
+        );
+
+        expect(await screen.findByRole("alert")).toHaveTextContent("Se cayó la red.");
+        expect(cantidades()).toEqual(["160"]);
+      });
+
+      /** El servidor sí lo pasó, pero la respuesta no llegó: el error no debe deshacerlo. */
+      it("si solo se perdió la respuesta, los campos toman lo que quedó guardado", async () => {
+        mocked.getDocument.mockResolvedValue(documento(deMas(), renglon(2, "ST1", "20")));
+        mocked.moveExcessToNextLot.mockRejectedValue({ message: "Se cayó la red." });
+        await renderDoc();
+        const boton = await screen.findByRole("button", { name: "Pasar 110 al siguiente lote" });
+
+        mocked.getDocument.mockResolvedValue(
+          documento(renglon(1, "ST2", "50"), renglon(2, "ST1", "130")),
+        );
+        await userEvent.click(boton);
+
+        await waitFor(() => expect(cantidades()).toEqual(["50", "130"]));
+        await esperaAlAutoguardado();
+        expect(mocked.updateDocumentLine).not.toHaveBeenCalled();
+      });
+
+      /** La recarga de lo que uno mismo guardó no es un cambio de alguien más. */
+      it("regresar a la cantidad de antes mientras se guarda otra no se pierde", async () => {
+        mocked.getDocument.mockResolvedValue(documento(renglon(1, "ST2", "3")));
+        let guardado: (value: unknown) => void = () => {};
+        mocked.updateDocumentLine.mockReturnValueOnce(
+          new Promise((resolve) => {
+            guardado = resolve;
+          }),
+        );
+        mocked.updateDocumentLine.mockResolvedValue({});
+        await renderDoc();
+        const campo = await screen.findByRole("spinbutton", { name: "Cantidad" });
+
+        fireEvent.change(campo, { target: { value: "5" } });
+        await waitFor(() =>
+          expect(mocked.updateDocumentLine).toHaveBeenCalledWith("doc-1", "line-1", {
+            quantity: 5,
+          }),
+        );
+        fireEvent.change(campo, { target: { value: "3" } });
+        mocked.getDocument.mockResolvedValue(documento(renglon(1, "ST2", "5")));
+        guardado({});
+
+        await waitFor(() =>
+          expect(mocked.updateDocumentLine).toHaveBeenLastCalledWith("doc-1", "line-1", {
+            quantity: 3,
+          }),
+        );
+        expect(campo).toHaveValue(3);
+      });
+
+      it("a granel dice la unidad; en cajas, cuántas cajas", async () => {
+        const kilo = { ...CAJA, id: "pres-kg", name: "Kilogramo", factor: "1", isBase: true };
+        mocked.getDocument.mockResolvedValue(
+          conLotes(
+            {},
+            {
+              rows: [
+                deMas({
+                  presentationId: "pres-kg",
+                  excess: { quantity: "1.5", nextLotCode: "ST1" },
+                }),
+                deMas({
+                  id: "line-2",
+                  lineNo: 2,
+                  presentationId: "pres-caja",
+                  excess: { quantity: "2", nextLotCode: "ST1" },
+                }),
+              ],
+              products: [barras({ baseUnit: "kg", presentations: [kilo, CAJA] })],
+            },
+          ),
+        );
+        await renderDoc();
+
+        expect(
+          (await screen.findAllByRole("button", { name: /al siguiente lote/ })).map(
+            (boton) => boton.textContent,
+          ),
+        ).toEqual(["Pasar 1.500 kilogramos al siguiente lote", "Pasar 2 al siguiente lote"]);
+      });
+
+      it("quien solo consulta lee el aviso, sin el botón", async () => {
+        mocked.getDocument.mockResolvedValue(documento(deMas()));
+        await renderDoc(["inventory:read"]);
+
+        expect(await screen.findByText("ST2 tiene 50 y se piden 160.")).toBeInTheDocument();
+        expect(screen.queryByRole("button", { name: /al siguiente lote/ })).not.toBeInTheDocument();
+      });
+    });
+
+    /** El buscador encuentra solo este producto. */
+    const buscaBarras = () =>
+      mockedProducts.mockResolvedValue({
+        total: 1,
+        page: 1,
+        pageSize: 20,
+        items: [
+          {
+            id: "p1",
+            sku: "PAR-500",
+            name: "Oatmeal Bars",
+            baseUnit: "unit",
+            isComposite: false,
+            isActive: true,
+            attributes: {},
+            price: "20",
+            taxGroupId: null,
+            matchedPresentation: null,
+            presentations: [],
+          },
+        ],
+      });
+
+    /** Un renglón sin cantidad todavía no necesita otro lote: el API devuelve ese mismo. */
+    it("agregar otra vez un producto sin cantidad regresa el cursor a su renglón", async () => {
+      mocked.getDocument.mockResolvedValue(conLotes({ quantityInput: null, quantityBase: null }));
+      buscaBarras();
+      mocked.addDocumentLine.mockResolvedValue({ id: "line-1" });
+      await renderDoc();
+
+      const buscador = await screen.findByLabelText(/buscar producto/i);
+      for (const vez of [1, 2]) {
+        await userEvent.type(buscador, "PAR-500{Enter}");
+        await waitFor(() => expect(mocked.addDocumentLine).toHaveBeenCalledTimes(vez));
+        await waitFor(() =>
+          expect(screen.getByRole("spinbutton", { name: "Cantidad" })).toHaveFocus(),
+        );
+      }
+    });
+
+    /** Agregar otra vez el producto abre el siguiente lote; sin otro, hay que decirlo. */
+    it("al agregar un producto sin más lotes, dice por qué no se agregó", async () => {
+      const aviso =
+        "No queda otro lote con existencias de «PAR-500». Cambia la cantidad en su renglón.";
+      mocked.getDocument.mockResolvedValue(conLotes());
+      buscaBarras();
+      mocked.addDocumentLine.mockRejectedValue({ message: aviso });
+      await renderDoc();
+
+      const buscador = await screen.findByLabelText(/buscar producto/i);
+      await userEvent.type(buscador, "PAR-500{Enter}");
+
+      expect(await screen.findByRole("alert")).toHaveTextContent(aviso);
+      // El lote lo elige el servidor: la pantalla no manda ninguno.
+      expect(mocked.addDocumentLine).toHaveBeenCalledWith("doc-1", { productId: "p1" });
+
+      await userEvent.type(buscador, "x");
+      expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    });
+
     /**
      * Carlos, 2026-12-23: con dos renglones del mismo lote, la lista decía «hay
      * 130» y el aviso «tiene 100». Son los renglones de su captura.
      */
     it("la lista resta lo que ya apartaron los renglones de arriba", async () => {
-      const renglon = (lineNo: number, quantity: string, lotCode: string | null) =>
+      const renglon = (lineNo: number, quantity: string, lotCode: string) =>
         fila({
           id: `line-${lineNo}`,
           lineNo,
@@ -762,7 +880,7 @@ describe("La cara de salida del documento (F3-EXIT-02)", () => {
               renglon(1, "10", "ST2"),
               renglon(2, "30", "ST1"),
               renglon(3, "130", "ST1"),
-              renglon(4, "40", null),
+              renglon(4, "40", "ST2"),
             ],
           },
         ),
@@ -771,39 +889,29 @@ describe("La cara de salida del documento (F3-EXIT-02)", () => {
 
       const selectores = await screen.findAllByRole("combobox", { name: "Lote" });
       expect(selectores.map((select) => opciones(select))).toEqual([
-        [
-          "ST2 · vence 28/02/2027 · hay 50",
-          "ST2 · vence 28/02/2027 · hay 50 · solo este lote",
-          "ST1 · vence 28/05/2027 · hay 130",
-        ],
+        ["ST2 · vence 28/02/2027 · hay 50", "ST1 · vence 28/05/2027 · hay 130"],
         ["ST2 · vence 28/02/2027 · quedan 40", "ST1 · vence 28/05/2027 · hay 130"],
-        ["ST2 · vence 28/02/2027 · quedan 40", "ST1 · vence 28/05/2027 · quedan 100"],
+        // A ST2 no le queda nada libre: el recomendado es ST1 y va primero.
+        ["ST1 · vence 28/05/2027 · quedan 100", "ST2 · vence 28/02/2027 · quedan 40"],
         // Lo que el renglón 3 pide de más no deja el lote en negativo.
         ["ST2 · vence 28/02/2027 · quedan 40", "ST1 · vence 28/05/2027 · quedan 0"],
       ]);
     });
 
     /**
-     * El recomendado cede su lote a quien lo elige, aunque vaya antes; y a los
-     * recomendados de abajo les deja lo que no tomó. Otro producto con el mismo
-     * código de lote no cuenta.
+     * El recomendado es el que abriría un renglón nuevo: el que vence primero
+     * de los que no tienen ya su renglón. Otro producto con el mismo código de
+     * lote no cuenta.
      */
-    it("el recomendado dice lo que de verdad queda para él", async () => {
+    it("con dos renglones, a cada uno le recomienda su lote", async () => {
       mocked.getDocument.mockResolvedValue(
         conLotes(
           {},
           {
             rows: [
-              fila({
-                quantityBase: "10",
-                lotPlan: [
-                  { lotCode: "ST2", expiresAt: "2027-02-28", location: "", quantity: "1" },
-                  { lotCode: "ST1", expiresAt: "2027-05-28", location: "", quantity: "9" },
-                ],
-              }),
-              fila({ id: "line-2", lineNo: 2, productId: "p2", quantityBase: "5" }),
-              fila({ id: "line-3", lineNo: 3, lotCode: "ST2", quantityBase: "49" }),
-              fila({ id: "line-4", lineNo: 4, quantityInput: null, quantityBase: null }),
+              fila({ quantityBase: "10", lotCode: "ST2" }),
+              fila({ id: "line-2", lineNo: 2, productId: "p2", quantityBase: "5", lotCode: "ST2" }),
+              fila({ id: "line-3", lineNo: 3, quantityBase: "30", lotCode: "ST1" }),
             ],
             products: [barras(), barras({ id: "p2", sku: "OTRO" })],
           },
@@ -812,11 +920,52 @@ describe("La cara de salida del documento (F3-EXIT-02)", () => {
       await renderDoc();
 
       const selectores = await screen.findAllByRole("combobox", { name: "Lote" });
-      const recomendados = selectores.map((select) => grupos(select).Recomendado);
-      expect([recomendados[0], recomendados[1], recomendados[3]]).toEqual([
-        ["ST2 · vence 28/02/2027 · queda 1"],
+      expect(selectores.map((select) => grupos(select).Recomendado)).toEqual([
         ["ST2 · vence 28/02/2027 · hay 50"],
-        ["ST1 · vence 28/05/2027 · quedan 121"],
+        ["ST2 · vence 28/02/2027 · hay 50"],
+        ["ST1 · vence 28/05/2027 · hay 130"],
+      ]);
+    });
+
+    it("en cajas recomienda un lote donde quepa una completa", async () => {
+      const lots = [
+        { lotCode: "ST2", expiresAt: "2027-02-28", quantity: "5", expired: false },
+        { lotCode: "ST1", expiresAt: "2027-05-28", quantity: "130", expired: false },
+      ];
+      mocked.getDocument.mockResolvedValue(
+        conLotes(
+          { presentationId: "pres-caja", lotCode: "ST1", quantityInput: "1", quantityBase: "12" },
+          { products: [barras({ lots, presentations: [CAJA] })] },
+        ),
+      );
+      await renderDoc();
+
+      expect(grupos(await screen.findByRole("combobox", { name: "Lote" }))).toEqual({
+        Recomendado: ["ST1 · vence 28/05/2027 · hay 130"],
+        "Otros lotes": ["ST2 · vence 28/02/2027 · hay 5"],
+      });
+    });
+
+    it("sin nada libre no recomienda ninguno", async () => {
+      mocked.getDocument.mockResolvedValue(
+        conLotes(
+          {},
+          {
+            rows: [
+              fila({ quantityBase: "50", lotCode: "ST2" }),
+              fila({ id: "line-2", lineNo: 2, quantityBase: "130", lotCode: "ST1" }),
+              fila({ id: "line-3", lineNo: 3, quantityBase: "1", lotCode: "ST1" }),
+            ],
+          },
+        ),
+      );
+      await renderDoc();
+
+      const tercero = (await screen.findAllByRole("combobox", { name: "Lote" }))[2] as HTMLElement;
+      expect(grupos(tercero)).toEqual({});
+      expect(opciones(tercero)).toEqual([
+        "ST2 · vence 28/02/2027 · quedan 0",
+        "ST1 · vence 28/05/2027 · quedan 0",
       ]);
     });
 
@@ -828,7 +977,7 @@ describe("La cara de salida del documento (F3-EXIT-02)", () => {
             rows: [
               fila({ lotCode: "Q1", quantityBase: "0.1" }),
               fila({ id: "line-2", lineNo: 2, lotCode: "Q1", quantityBase: "0.2" }),
-              fila({ id: "line-3", lineNo: 3 }),
+              fila({ id: "line-3", lineNo: 3, lotCode: "Q1" }),
             ],
             products: [
               barras({
@@ -851,7 +1000,7 @@ describe("La cara de salida del documento (F3-EXIT-02)", () => {
       await renderDoc();
       const select = await screen.findByRole("combobox", { name: "Lote" });
 
-      mocked.getDocument.mockResolvedValue(conLotes({ lotCode: "ST1", lotPlan: null }));
+      mocked.getDocument.mockResolvedValue(conLotes({ lotCode: "ST1" }));
       await userEvent.selectOptions(select, "ST1");
 
       expect(mocked.updateDocumentLine).toHaveBeenCalledWith("doc-1", "line-1", {
@@ -864,11 +1013,10 @@ describe("La cara de salida del documento (F3-EXIT-02)", () => {
           "ST1 · vence 28/05/2027 · hay 130",
         ),
       );
-      expect(screen.queryByText(/saldrá del lote/i)).not.toBeInTheDocument();
 
-      await userEvent.selectOptions(screen.getByRole("combobox", { name: "Lote" }), "");
+      await userEvent.selectOptions(screen.getByRole("combobox", { name: "Lote" }), "ST2");
       expect(mocked.updateDocumentLine).toHaveBeenLastCalledWith("doc-1", "line-1", {
-        lotCode: null,
+        lotCode: "ST2",
         location: null,
         expiresAt: null,
       });
@@ -881,13 +1029,13 @@ describe("La cara de salida del documento (F3-EXIT-02)", () => {
      */
     it("lo elegido se queda: la fila no vuelve a guardar lo de antes", async () => {
       mocked.getDocument.mockResolvedValue(
-        conLotes({ lotCode: "ST2", location: "O-01-02", expiresAt: "2027-02-28", lotPlan: null }),
+        conLotes({ location: "O-01-02", expiresAt: "2027-02-28" }),
       );
       mocked.updateDocumentLine.mockResolvedValue({});
       await renderDoc();
       const select = await screen.findByRole("combobox", { name: "Lote" });
 
-      mocked.getDocument.mockResolvedValue(conLotes({ lotCode: "ST1", lotPlan: null }));
+      mocked.getDocument.mockResolvedValue(conLotes({ lotCode: "ST1" }));
       await userEvent.selectOptions(select, "ST1");
       await waitFor(() => expect(mocked.getDocument).toHaveBeenCalledTimes(2));
       // Más que la espera del autoguardado (400 ms).
@@ -906,13 +1054,13 @@ describe("La cara de salida del documento (F3-EXIT-02)", () => {
       await userEvent.selectOptions(await screen.findByRole("combobox", { name: "Lote" }), "ST1");
 
       expect(await screen.findByText("Se cayó la red.")).toBeInTheDocument();
-      expect(screen.getByRole("combobox", { name: "Lote" })).toHaveValue("");
+      expect(screen.getByRole("combobox", { name: "Lote" })).toHaveValue("ST2");
     });
 
     it("un lote vencido se ofrece y dice que ya venció", async () => {
       mocked.getDocument.mockResolvedValue(
         conLotes(
-          { lotPlan: null },
+          { lotCode: "SF" },
           {
             products: [
               barras({
@@ -937,7 +1085,6 @@ describe("La cara de salida del documento (F3-EXIT-02)", () => {
       mocked.getDocument.mockResolvedValue(
         conLotes({
           lotCode: "ST9",
-          lotPlan: null,
           errors: [
             {
               field: "lotCode",
@@ -952,7 +1099,7 @@ describe("La cara de salida del documento (F3-EXIT-02)", () => {
       expect(await screen.findByRole("combobox", { name: "Lote" })).toHaveDisplayValue(
         "ST9 · hay 0",
       );
-      expect(screen.getByText("El lote «ST9» tiene 0 y se piden 10.")).toBeInTheDocument();
+      expect(screen.getByText("ST9 tiene 0 y se piden 10.")).toBeInTheDocument();
     });
 
     /** El lector escribe como un teclado: con el foco en el selector, sus dígitos cambiarían el lote. */
@@ -981,12 +1128,7 @@ describe("La cara de salida del documento (F3-EXIT-02)", () => {
 
     it("si todo lo que hay es sin lote, lo dice y no hay selector", async () => {
       mocked.getDocument.mockResolvedValue(
-        conLotes(
-          {
-            lotPlan: [{ lotCode: null, expiresAt: null, location: "", quantity: "10" }],
-          },
-          { products: [barras({ lots: [], unlotted: "12" })] },
-        ),
+        conLotes(sinLote("10"), { products: [barras({ lots: [], unlotted: "12" })] }),
       );
       await renderDoc();
 
@@ -1000,7 +1142,7 @@ describe("La cara de salida del documento (F3-EXIT-02)", () => {
           {},
           {
             rows: [
-              fila(),
+              fila({ lotCode: "ST2" }),
               fila({ id: "line-2", lineNo: 2, productId: "p2", sku: "AGUA" }),
               fila({ id: "line-3", lineNo: 3, productId: "p3", sku: "SIN-SALDO" }),
             ],
@@ -1032,33 +1174,11 @@ describe("La cara de salida del documento (F3-EXIT-02)", () => {
       expect(screen.getByRole("cell", { name: "ST2 · vence 28/02/2027" })).toBeInTheDocument();
     });
 
-    it("quien solo consulta lee cuánto sale de cada lote si son dos", async () => {
-      mocked.getDocument.mockResolvedValue(
-        conLotes({
-          lotPlan: [
-            { lotCode: "ST2", expiresAt: "2027-02-28", location: "", quantity: "50" },
-            { lotCode: "ST1", expiresAt: "2027-05-28", location: "", quantity: "10" },
-          ],
-        }),
-      );
-      await renderDoc(["inventory:read"]);
-
-      expect(
-        await screen.findByRole("cell", { name: "50 de ST2 y 10 de ST1" }),
-      ).toBeInTheDocument();
-    });
-
-    it("quien solo consulta lee también el lote que ya se eligió", async () => {
-      mocked.getDocument.mockResolvedValue(conLotes({ lotCode: "ST1", lotPlan: null }));
-      await renderDoc(["inventory:read"]);
-
-      expect(await screen.findByRole("cell", { name: "ST1" })).toBeInTheDocument();
-    });
-
-    it("en una salida confirmada se lee el lote elegido, sin selector", async () => {
+    /** Al confirmar, cada renglón queda con el lote del que salió. */
+    it("en una salida confirmada se lee el lote del que salió, sin selector", async () => {
       mocked.getDocument.mockResolvedValue(
         conLotes(
-          { lotCode: "ST1", lotPlan: null, available: null },
+          {},
           {
             status: "confirmed",
             confirmedAt: "2026-12-23T22:52:00.000Z",
@@ -1075,7 +1195,9 @@ describe("La cara de salida del documento (F3-EXIT-02)", () => {
       expect(await screen.findByRole("columnheader", { name: "Lote" })).toBeInTheDocument();
       expect(screen.queryByRole("combobox", { name: "Lote" })).not.toBeInTheDocument();
       expect(screen.getByRole("cell", { name: "ST1" })).toBeInTheDocument();
-      expect(screen.getByRole("cell", { name: "El que vence primero" })).toBeInTheDocument();
+      // Sin lote escrito no se sabe de cuál salió: así quedaron las de antes.
+      const segunda = screen.getAllByRole("row")[2] as HTMLElement;
+      expect(within(segunda).getByRole("cell", { name: "—" })).toBeInTheDocument();
     });
   });
 

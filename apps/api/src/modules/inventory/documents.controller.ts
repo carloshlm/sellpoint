@@ -273,6 +273,22 @@ export class DocumentsController {
   }
 
   /**
+   * En una salida, lo que no cabe en el lote del renglón pasa al siguiente
+   * lote (Carlos, 2026-12-23).
+   */
+  @Post(":id/lines/:lineId/next-lot")
+  @HttpCode(200)
+  @RequirePermissions("inventory:movement")
+  moveExcessToNextLot(
+    @CurrentUser() user: AuthUser,
+    @UuidParam("id") id: string,
+    @UuidParam("lineId") lineId: string,
+    @CurrentUserScope() scope: UserScope,
+  ) {
+    return this.lines.moveExcessToNextLot(user, id, lineId, scope);
+  }
+
+  /**
    * Carga las líneas desde un Excel o CSV. Las filas con error **igual entran**
    * marcadas: el destino es un borrador, que existe para corregirse en
    * pantalla en vez de obligar a editar el archivo y volver a subirlo.

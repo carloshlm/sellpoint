@@ -81,6 +81,17 @@ export async function updateDocumentLine(
   return data;
 }
 
+/**
+ * En una salida, lo que no cabe en el lote del renglón pasa al siguiente lote.
+ * Devuelve el renglón que lo recibió: uno nuevo, o el que ese lote ya tenía.
+ */
+export async function moveExcessToNextLot(id: string, lineId: string): Promise<{ id: string }> {
+  const { data } = await api.post<{ id: string }>(
+    `/inventory/documents/${id}/lines/${lineId}/next-lot`,
+  );
+  return data;
+}
+
 export async function removeDocumentLine(id: string, lineId: string): Promise<void> {
   await api.delete(`/inventory/documents/${id}/lines/${lineId}`);
 }

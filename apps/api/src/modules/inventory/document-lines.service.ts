@@ -1,4 +1,9 @@
-import { Injectable, NotFoundException, UnprocessableEntityException } from "@nestjs/common";
+import {
+  ConflictException,
+  Injectable,
+  NotFoundException,
+  UnprocessableEntityException,
+} from "@nestjs/common";
 import { documentRejectsPastExpiry } from "@sellpoint/shared";
 import { hoyDeCaducidad } from "../../common/business-today";
 import {
@@ -12,6 +17,7 @@ import type { AuthUser } from "../auth/types/auth-user";
 import { resolveCountBreakdown } from "./count-breakdown";
 import { DocumentsService } from "./documents.service";
 import type { ReplaceDocumentLinesDto, UpsertDocumentLineDto } from "./dto/document.dto";
+import { BASE_CAPTURE, loadExitLots, nextLot, nextLotForExcess, splitExcess } from "./exit-lots";
 import { assertLotExpiry } from "./lot-expiry";
 
 /**
@@ -45,6 +51,9 @@ export class DocumentLinesService {
    * presentación y el mismo lote**, SUMA en vez de duplicar: es lo que espera
    * quien escanea dos veces el mismo código. Con otra presentación son líneas
    * distintas, porque "2 cajas" y "3 unidades" no se suman sin convertir.
+   *
+   * En una SALIDA, un producto con lotes entra con el lote que le toca (ver
+   * `lineToAddTo`): agregarlo otra vez abre otro renglón con el siguiente.
    */
   async add(
     user: AuthUser,
@@ -73,14 +82,7 @@ export class DocumentLinesService {
         presentationId = base?.id ?? null;
       }
 
-      const existente = await tx.inventoryDocumentLine.findFirst({
-        where: {
-          documentId,
-          productId: dto.productId,
-          presentationId,
-          lotCode: dto.lotCode ?? null,
-        },
-      });
+      const { lotCode, existente } = await this.lineToAddTo(tx, document, dto, presentationId);
 
       // F10-BULK-11: el desglose se valida y se aplica ANTES de decidir si se
       // suma o se crea. La rama que suma lo descartaba con 201 (lo encontró el
@@ -115,11 +117,157 @@ export class DocumentLinesService {
           presentationId,
           quantity: dto.quantity ?? null,
           unitCost: dto.unitCost ?? null,
-          lotCode: dto.lotCode ?? null,
+          lotCode,
           expiresAt: dto.expiresAt ? new Date(dto.expiresAt) : null,
           location: dto.location ?? null,
           counted: dto.counted ?? null,
           ...desglose,
+        },
+      });
+    });
+  }
+
+  /**
+   * El renglón al que se suma lo agregado, o el lote del renglón nuevo.
+   *
+   * «Un renglón, un lote» (Carlos, 2026-12-23): en una salida, un producto con
+   * lotes que llega SIN decir cuál (`undefined`, no `null`) toma el que vence
+   * primero de los que no tienen ya su renglón. El lote queda elegido de
+   * verdad: si el renglón solo lo «recomendara», agregar el producto otra vez
+   * caería en el mismo renglón sin que nada lo dijera.
+   *
+   * Un renglón que todavía no tiene cantidad se devuelve tal cual: no le falta
+   * otro lote, le falta que escriban cuánto.
+   */
+  private async lineToAddTo(
+    tx: Prisma.TransactionClient,
+    document: InventoryDocument,
+    dto: UpsertDocumentLineDto,
+    presentationId: string | null,
+  ): Promise<{ lotCode: string | null; existente: InventoryDocumentLine | null }> {
+    const product =
+      document.type === "exit" && dto.lotCode === undefined
+        ? await tx.product.findFirst({
+            where: { id: dto.productId, tenantId: document.tenantId, tracksLots: true },
+            select: { sku: true },
+          })
+        : null;
+    if (product === null) {
+      const lotCode = dto.lotCode ?? null;
+      const existente = await tx.inventoryDocumentLine.findFirst({
+        where: { documentId: document.id, productId: dto.productId, presentationId, lotCode },
+      });
+      return { lotCode, existente };
+    }
+
+    const { lines, left } = await loadExitLots(tx, document, dto.productId);
+    const same = lines.filter(({ line }) => line.presentationId === presentationId);
+    const empty = same.find(({ line }) => line.quantity === null || line.quantity.isZero());
+    if (empty !== undefined) {
+      return {
+        lotCode: empty.line.lotCode,
+        existente: await tx.inventoryDocumentLine.findUniqueOrThrow({
+          where: { id: empty.line.id },
+        }),
+      };
+    }
+
+    const capture =
+      presentationId === null
+        ? BASE_CAPTURE
+        : await tx.productPresentation.findUniqueOrThrow({
+            where: { id: presentationId },
+            select: { factor: true, allowFractionalInput: true },
+          });
+    const used = new Set(same.flatMap(({ source }) => (source === undefined ? [] : [source])));
+    const lot = nextLot(left, capture, used);
+    if (lot === undefined && lines.length > 0) {
+      throw new ConflictException({ message: "inventory.no_more_lots", args: product });
+    }
+    // El primer renglón entra aunque no haya de dónde: su aviso dice cuánto hay.
+    return { lotCode: lot?.lotCode ?? null, existente: null };
+  }
+
+  /**
+   * Lo que no cabe en el lote de un renglón pasa al siguiente lote: el renglón
+   * se queda con lo que su lote tiene y el resto va en otro (Carlos,
+   * 2026-12-23). Si no cabe ni un empaque completo, el renglón cambia de lote.
+   *
+   * Sin nada que pasar no hace nada: un doble clic no debe mover dos veces.
+   */
+  async moveExcessToNextLot(
+    user: AuthUser,
+    documentId: string,
+    lineId: string,
+    scope?: UserScope,
+  ): Promise<InventoryDocumentLine> {
+    return this.prisma.withTenantContext(user.tenantId, async (tx) => {
+      const document = await this.documents.assertDraft(tx, user.tenantId, documentId, scope);
+      const linea = await tx.inventoryDocumentLine.findFirst({
+        where: { id: lineId, documentId },
+        include: { product: { select: { sku: true, tracksLots: true } } },
+      });
+      if (linea === null) {
+        throw new NotFoundException({ message: "inventory.document_line_not_found" });
+      }
+      const { product, ...line } = linea;
+      if (document.type !== "exit" || !product.tracksLots || line.quantity === null) {
+        return line;
+      }
+
+      const { lines, left } = await loadExitLots(tx, document, line.productId);
+      const own = lines.find((other) => other.line.id === lineId);
+      if (own?.source === undefined || own.shortfall.isZero()) {
+        return line;
+      }
+      const capture = own.line.presentation ?? BASE_CAPTURE;
+      const next = nextLotForExcess(left, capture, own.source, document.reasonCode);
+      if (next === undefined) {
+        throw new ConflictException({
+          message: "inventory.no_more_lots",
+          args: { sku: product.sku },
+        });
+      }
+
+      const { keep, move } = splitExcess(line.quantity, own.shortfall, capture);
+      // La ubicación y la caducidad eran del lote anterior.
+      const inNextLot = { lotCode: next.lotCode, location: null, expiresAt: null };
+      const target = lines.find(
+        (other) =>
+          other.line.id !== lineId &&
+          other.line.presentationId === line.presentationId &&
+          other.source === next.lotCode,
+      );
+      if (keep.isZero() && target === undefined) {
+        return tx.inventoryDocumentLine.update({ where: { id: lineId }, data: inNextLot });
+      }
+      if (keep.isZero()) {
+        await tx.inventoryDocumentLine.delete({ where: { id: lineId } });
+      } else {
+        await tx.inventoryDocumentLine.update({
+          where: { id: lineId },
+          data: { quantity: keep, lotCode: own.source },
+        });
+      }
+      if (target !== undefined) {
+        return tx.inventoryDocumentLine.update({
+          where: { id: target.line.id },
+          data: { quantity: move.plus(target.line.quantity ?? 0) },
+        });
+      }
+      const ultimo = await tx.inventoryDocumentLine.aggregate({
+        where: { documentId },
+        _max: { lineNo: true },
+      });
+      return tx.inventoryDocumentLine.create({
+        data: {
+          tenantId: user.tenantId,
+          documentId,
+          lineNo: (ultimo._max.lineNo ?? 0) + 1,
+          productId: line.productId,
+          presentationId: line.presentationId,
+          quantity: move,
+          ...inNextLot,
         },
       });
     });

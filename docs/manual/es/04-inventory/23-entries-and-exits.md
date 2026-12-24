@@ -50,8 +50,10 @@ mueve en el inventario hasta que lo confirmas.
 Lo que escribes se guarda solo mientras lo capturas. Si algo falta, la pantalla
 marca la línea y no deja confirmar hasta que lo corrijas.
 
-Si agregas otra vez la misma presentación del mismo producto (y del mismo lote),
-la cantidad se suma en su línea en vez de abrir una nueva.
+Si agregas otra vez la misma presentación del mismo producto, no se abre otra
+línea: el cursor regresa a la que ya está, para que corrijas su cantidad. En una
+salida, un producto con lotes sí abre otra, con el siguiente lote (capítulo 26,
+«Elegir el lote de una salida»).
 
 Debajo de las líneas, el documento dice cuántos **Renglones** lleva y cuántas
 **Piezas** se mueven. Las piezas se cuentan como las capturaste: 50 piezas suman
