@@ -14,9 +14,11 @@ import {
   bearer,
   makePlatformAdmin,
   registerTenant,
+  setTenantMarket,
   type TenantFixture,
 } from "./support/billing-scenario";
 import { Browser, PASSWORD, type Person } from "./support/browser";
+import { activarModulo } from "./support/medical-clinic-scenario";
 import * as people from "./support/people";
 import { startTestApp } from "./support/start-test-app";
 
@@ -283,6 +285,92 @@ describe("El usuario de soporte y los inicios de sesión (e2e)", () => {
       200,
       expect.objectContaining({ passkeys: [] }),
     ]);
+  });
+
+  describe("los expedientes del Consultorio (términos A9)", () => {
+    /** El mismo negocio, con Recepción y Consultorio encendidos. */
+    async function clinic() {
+      const base = await scenario();
+      const { tenantId } = base.ownerPerson;
+      await setTenantMarket(prisma, tenantId, "MX");
+      await activarModulo(app, admin, tenantId, "reception");
+      await activarModulo(app, admin, tenantId, "medical_clinic");
+      const supportBrowser = new Browser(app);
+      await supportBrowser.signIn(base.support);
+      return { ...base, supportBrowser };
+    }
+
+    const modulesOf = ({ body }: { body: unknown }) =>
+      (body as { subscription: { modules: string[] } }).subscription.modules;
+
+    const CLINIC_READS = [
+      "/medical-clinic/records",
+      `/medical-clinic/records/${randomUUID()}`,
+      `/medical-clinic/records/${randomUUID()}/orders`,
+      `/medical-clinic/patients/${randomUUID()}`,
+      "/medical-clinic/patients/search?q=ana",
+      "/medical-clinic/dashboard/top",
+      "/medical-clinic/icd10?q=gripe",
+      "/medical-clinic/settings",
+      "/medical-clinic/lab-studies",
+      "/medical-clinic/diagnostic-studies",
+    ];
+
+    it("marcado, no abre nada del Consultorio, ni con la sesión que ya tenía", async () => {
+      const { owner, support, supportBrowser } = await clinic();
+      expect((await supportBrowser.send("get", "/medical-clinic/records")).status).toBe(200);
+
+      await setSupport(support, "mark").expect(200);
+
+      for (const path of CLINIC_READS) {
+        const { status, body } = await supportBrowser.send("get", path);
+        expect({ path, status, code: (body as { code: string }).code }).toEqual({
+          path,
+          status: 403,
+          code: "auth.support_module_blocked",
+        });
+      }
+      const written = await supportBrowser.send("post", "/medical-clinic/records", {
+        customerId: randomUUID(),
+      });
+      expect(written.status).toBe(403);
+      expect(written.body).toMatchObject({ code: "auth.support_module_blocked" });
+
+      // A la gente del negocio no le cambia nada.
+      expect((await owner.send("get", "/medical-clinic/records")).status).toBe(200);
+    });
+
+    it("tampoco se le ofrece: ni al entrar ni en su perfil; lo demás sigue igual", async () => {
+      const { owner, support, supportBrowser } = await clinic();
+      const before = await supportBrowser.send("get", "/me");
+      expect(modulesOf(before)).toContain("medical_clinic");
+
+      await setSupport(support, "mark").expect(200);
+
+      const rest = modulesOf(before).filter((key) => key !== "medical_clinic");
+      expect(rest).toContain("reception");
+      const after = await supportBrowser.send("get", "/me");
+      expect(modulesOf(after)).toEqual(rest);
+      const { body } = await new Browser(app).signIn(support);
+      expect(modulesOf({ body: (body as { user: unknown }).user })).toEqual(rest);
+      // Conserva sus permisos: con ellos se decide a quién puede invitar o editar.
+      expect((after.body as { permissions: string[] }).permissions).toEqual(
+        (before.body as { permissions: string[] }).permissions,
+      );
+      expect((await supportBrowser.send("get", "/reception/customers")).status).toBe(200);
+
+      expect(modulesOf(await owner.send("get", "/me"))).toContain("medical_clinic");
+    });
+
+    it("al quitarle la marca, vuelve a abrirlo", async () => {
+      const { support, supportBrowser } = await clinic();
+      await setSupport(support, "mark").expect(200);
+      expect((await supportBrowser.send("get", "/medical-clinic/records")).status).toBe(403);
+
+      await setSupport(support, "unmark").expect(200);
+      expect((await supportBrowser.send("get", "/medical-clinic/records")).status).toBe(200);
+      expect(modulesOf(await supportBrowser.send("get", "/me"))).toContain("medical_clinic");
+    });
   });
 
   it("nadie del negocio puede marcar a alguien ni ver la lista del backoffice", async () => {

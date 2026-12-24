@@ -1,4 +1,8 @@
-import { localCalendarDate, type SubscriptionBlock } from "@sellpoint/shared";
+import {
+  localCalendarDate,
+  SUPPORT_BLOCKED_MODULES,
+  type SubscriptionBlock,
+} from "@sellpoint/shared";
 import type { Entitlements } from "./entitlements.service";
 
 export type { SubscriptionBlock };
@@ -69,5 +73,17 @@ export function toSubscriptionBlock(
     dailySalesLimit: entitlements.dailySalesLimit,
     features: entitlements.features,
     modules: entitlements.modules,
+  };
+}
+
+/**
+ * El mismo plan, sin los módulos que SellPointy no abre en el negocio de un
+ * cliente: así el menú y las pantallas no los ofrecen. Quien los cierra de
+ * verdad es `SupportAccessGuard` (y `ViewAsGuard` en la vista).
+ */
+export function withoutSupportBlockedModules(block: SubscriptionBlock): SubscriptionBlock {
+  return {
+    ...block,
+    modules: block.modules.filter((moduleKey) => !SUPPORT_BLOCKED_MODULES.includes(moduleKey)),
   };
 }

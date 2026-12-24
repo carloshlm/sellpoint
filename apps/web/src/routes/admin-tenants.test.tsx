@@ -446,6 +446,7 @@ describe("el expediente (F9-ADMIN-07..11)", () => {
       await user.click(within(ana).getByRole("button", { name: "Marcar como soporte" }));
       const dialog = await screen.findByTestId("support-user-dialog");
       expect(dialog).toHaveTextContent("El negocio deja de ver los inicios de sesión de Ana Pérez");
+      expect(dialog).toHaveTextContent("Ana Pérez ya no puede abrir el Consultorio Médico");
       expect(mockedSetSupport).not.toHaveBeenCalled();
       await user.click(within(dialog).getByRole("button", { name: "Marcar como soporte" }));
       await waitFor(() =>

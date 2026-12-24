@@ -1,5 +1,5 @@
 import { ConflictException, Injectable, NotFoundException } from "@nestjs/common";
-import { VIEW_AS_BLOCKED_MODULES, VIEW_AS_TTL_MIN, type ViewAsInput } from "@sellpoint/shared";
+import { SUPPORT_BLOCKED_MODULES, VIEW_AS_TTL_MIN, type ViewAsInput } from "@sellpoint/shared";
 import { PrismaService } from "../../infrastructure/prisma/prisma.service";
 import { AuditService } from "../audit/audit.service";
 import type { RequestMeta } from "../auth/auth.service";
@@ -93,6 +93,6 @@ export class ViewAsService {
 /** El guard ya rechaza esas rutas; sin el permiso, además, el menú no las ofrece. */
 function withoutBlockedModules(codes: string[]): string[] {
   return codes.filter(
-    (code) => !VIEW_AS_BLOCKED_MODULES.some((moduleKey) => code.startsWith(`${moduleKey}:`)),
+    (code) => !SUPPORT_BLOCKED_MODULES.some((moduleKey) => code.startsWith(`${moduleKey}:`)),
   );
 }

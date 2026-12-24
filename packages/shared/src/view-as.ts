@@ -11,10 +11,11 @@ import type { ModuleKey } from "./modules";
 export const VIEW_AS_TTL_MIN = 30;
 
 /**
- * Los módulos que la vista no enseña. El expediente clínico queda fuera porque
+ * Los módulos que SellPointy no abre en el negocio de un cliente: ni en la vista
+ * ni con un usuario marcado como soporte. El expediente clínico queda fuera porque
  * los términos del Consultorio (A9) dicen que nuestro personal no lo consulta.
  */
-export const VIEW_AS_BLOCKED_MODULES: readonly ModuleKey[] = ["medical_clinic"];
+export const SUPPORT_BLOCKED_MODULES: readonly ModuleKey[] = ["medical_clinic"];
 
 /** Entrar a la cuenta de alguien exige decir por qué: el motivo va a la bitácora. */
 export const viewAsSchema = z.object({

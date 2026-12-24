@@ -27,6 +27,7 @@ import { JwtAuthGuard } from "./modules/auth/guards/jwt-auth.guard";
 import { PermissionsGuard } from "./modules/auth/guards/permissions.guard";
 import { BillingModule } from "./modules/billing/billing.module";
 import { SubscriptionGuard } from "./modules/billing/guards/subscription.guard";
+import { SupportAccessGuard } from "./modules/billing/guards/support-access.guard";
 import { ViewAsGuard } from "./modules/billing/guards/view-as.guard";
 import { CatalogsModule } from "./modules/catalogs/catalogs.module";
 import { ExpensesModule } from "./modules/expenses/expenses.module";
@@ -144,6 +145,9 @@ import { WarehousesModule } from "./modules/warehouses/warehouses.module";
     // «Ver como este usuario» (2026-12-20): solo lectura. Antes que permisos y
     // plan, para que ninguno de los dos tenga que saber que existe la vista.
     { provide: APP_GUARD, useClass: ViewAsGuard },
+    // El usuario de soporte de SellPointy no abre el Consultorio, aunque su rol
+    // se lo permita (términos A9).
+    { provide: APP_GUARD, useClass: SupportAccessGuard },
     // F1-RBAC-01: autorización, DESPUÉS de la autenticación — lee los
     // permisos de claims ya verificados (firma + epoch). Sin
     // @RequirePermissions un endpoint solo exige estar logueado.

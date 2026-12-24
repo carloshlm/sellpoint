@@ -1,11 +1,15 @@
 import { Injectable } from "@nestjs/common";
-import { type Locale, VIEW_AS_BLOCKED_MODULES } from "@sellpoint/shared";
+import type { Locale } from "@sellpoint/shared";
 import { PrismaService } from "../../infrastructure/prisma/prisma.service";
 import { AuditService } from "../audit/audit.service";
 import type { RequestMeta } from "../auth/auth.service";
 import type { AuthUser } from "../auth/types/auth-user";
 import { EntitlementsService } from "../billing/entitlements.service";
-import { type SubscriptionBlock, toSubscriptionBlock } from "../billing/subscription.types";
+import {
+  type SubscriptionBlock,
+  toSubscriptionBlock,
+  withoutSupportBlockedModules,
+} from "../billing/subscription.types";
 import { TermsService } from "../legal/terms.service";
 import { TENANT_SELECT, type TenantBlock, toTenantBlock } from "../tenants/tenant.types";
 import type { UpdateMeDto } from "./dto/update-me.dto";
@@ -69,10 +73,7 @@ function asViewed(profile: MeProfile, expiresAt: string): MeProfile {
     ...profile,
     isPlatformAdmin: false,
     mustAcceptTerms: false,
-    subscription: {
-      ...profile.subscription,
-      modules: profile.subscription.modules.filter((m) => !VIEW_AS_BLOCKED_MODULES.includes(m)),
-    },
+    subscription: withoutSupportBlockedModules(profile.subscription),
     viewAs: { expiresAt },
   };
 }
@@ -118,6 +119,8 @@ export class UsersService {
           // front tal cual — se compara acá y sale como el booleano
           // `mustAcceptTerms`.
           termsVersion: true,
+          // Tampoco viaja al front: solo le quita los módulos que soporte no abre.
+          isSupport: true,
         },
       });
       const tenantRow = await tx.tenant.findUniqueOrThrow({
@@ -126,6 +129,12 @@ export class UsersService {
       });
       return { row, tenantRow };
     });
+
+    // F7-WEB-01: el MISMO mapper que login (patrón A1).
+    const subscription = toSubscriptionBlock(
+      await this.entitlements.resolve(user.tenantId),
+      tenantRow.timezone,
+    );
 
     const profile: MeProfile = {
       id: row.id,
@@ -138,11 +147,7 @@ export class UsersService {
       permissions: user.permissions,
       isPlatformAdmin: row.isPlatformAdmin,
       tenant: toTenantBlock(tenantRow),
-      // F7-WEB-01: el MISMO mapper que login (patrón A1).
-      subscription: toSubscriptionBlock(
-        await this.entitlements.resolve(user.tenantId),
-        tenantRow.timezone,
-      ),
+      subscription: row.isSupport ? withoutSupportBlockedModules(subscription) : subscription,
       // F11-SITE-LEGAL-03: el MISMO cálculo que login (patrón A1).
       mustAcceptTerms: this.terms.mustAccept(row.termsVersion),
     };

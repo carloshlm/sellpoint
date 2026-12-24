@@ -132,7 +132,8 @@ la cambie y cierra sus sesiones.
 - No aparecen los intentos con un correo que no es de nadie en tu negocio.
 - **No incluye los accesos del soporte de SellPointy**, y la pantalla lo dice al final. Si
   soporte tiene un usuario en tu negocio, lo ves en **Usuarios** como a los demás, y lo puedes
-  suspender cuando ya no lo necesites.
+  suspender cuando ya no lo necesites. Ese usuario no puede abrir el **Consultorio Médico**, así
+  que no ve los expedientes de tus pacientes.
 - La lista no se puede editar ni borrar.
 
 ## Exigir la passkey

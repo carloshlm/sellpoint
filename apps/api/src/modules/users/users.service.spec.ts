@@ -127,6 +127,7 @@ describe("UsersService.getMe (GET /me, F1-WEB-AUTH bootstrap)", () => {
         defaultWarehouseId: true,
         isPlatformAdmin: true,
         termsVersion: true,
+        isSupport: true,
       },
     });
     expect(result).toEqual({

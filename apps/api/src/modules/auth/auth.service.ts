@@ -20,7 +20,11 @@ import { PrismaService } from "../../infrastructure/prisma/prisma.service";
 import { REDIS_CLIENT } from "../../infrastructure/redis/redis.module";
 import { AuditService } from "../audit/audit.service";
 import { EntitlementsService } from "../billing/entitlements.service";
-import { type SubscriptionBlock, toSubscriptionBlock } from "../billing/subscription.types";
+import {
+  type SubscriptionBlock,
+  toSubscriptionBlock,
+  withoutSupportBlockedModules,
+} from "../billing/subscription.types";
 import { TermsService } from "../legal/terms.service";
 import { MAILER, type MailerPort } from "../mail/mailer.port";
 import { TENANT_SELECT, type TenantBlock, toTenantBlock } from "../tenants/tenant.types";
@@ -552,9 +556,9 @@ export class AuthService implements OnModuleInit {
     const { tenantId } = user;
     // Se leyó antes de esperar a la persona: si entre tanto la suspendieron, esta
     // sesión nacería después de que se cerraron las suyas.
-    const { status } = await tx.user.findUniqueOrThrow({
+    const { status, isSupport } = await tx.user.findUniqueOrThrow({
       where: { id: user.id },
-      select: { status: true },
+      select: { status: true, isSupport: true },
     });
     if (status === "suspended") {
       throw new ForbiddenException({ message: "auth.account_suspended" });
@@ -608,6 +612,13 @@ export class AuthService implements OnModuleInit {
       sid: familyId,
     });
 
+    // F7-WEB-01: el MISMO mapper que GET /me (patrón A1) — el resolver ya viene
+    // cacheado de Redis, esto no agrega un roundtrip a la DB.
+    const subscription = toSubscriptionBlock(
+      await this.entitlements.resolve(tenantId),
+      tenantRow.timezone,
+    );
+
     return {
       accessToken,
       expiresIn: this.accessTtlSeconds,
@@ -626,12 +637,7 @@ export class AuthService implements OnModuleInit {
         // del server re-verifica las cuatro llaves en cada request.
         isPlatformAdmin: user.isPlatformAdmin,
         tenant: toTenantBlock(tenantRow),
-        // F7-WEB-01: el MISMO mapper que GET /me (patrón A1) — el resolver
-        // ya viene cacheado de Redis, esto no agrega un roundtrip a la DB.
-        subscription: toSubscriptionBlock(
-          await this.entitlements.resolve(tenantId),
-          tenantRow.timezone,
-        ),
+        subscription: isSupport ? withoutSupportBlockedModules(subscription) : subscription,
         // F11-SITE-LEGAL-03: un BOOLEANO, no la versión. El front no tiene
         // que saber comparar etiquetas de versión: solo si abre el diálogo.
         // Dormido es siempre `false`, así que el front de hoy no cambia.

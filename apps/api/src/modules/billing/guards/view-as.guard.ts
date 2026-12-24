@@ -7,7 +7,7 @@ import {
 } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
 import { Reflector } from "@nestjs/core";
-import { type ModuleKey, VIEW_AS_BLOCKED_MODULES } from "@sellpoint/shared";
+import { type ModuleKey, SUPPORT_BLOCKED_MODULES } from "@sellpoint/shared";
 import type { Env } from "../../../config/env.schema";
 import { PrismaService } from "../../../infrastructure/prisma/prisma.service";
 import type { AuthUser } from "../../auth/types/auth-user";
@@ -28,7 +28,7 @@ const READ_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
  *  2. Lo que no sea GET, HEAD u OPTIONS → 403. Es una lista de lo PERMITIDO:
  *     un método nuevo nace rechazado. Vale también en rutas `@Public()` y
  *     `@AllowedInFreeTier()`.
- *  3. Los módulos de `VIEW_AS_BLOCKED_MODULES` (el Consultorio) → 403 aunque
+ *  3. Los módulos de `SUPPORT_BLOCKED_MODULES` (el Consultorio) → 403 aunque
  *     sea una lectura.
  *  4. El operador tiene que seguir siéndolo: se consulta en cada petición, igual
  *     que en el backoffice. Si perdió una llave → 401 y la vista termina.
@@ -59,7 +59,7 @@ export class ViewAsGuard implements CanActivate {
       context.getHandler(),
       context.getClass(),
     ]);
-    if (moduleKey && VIEW_AS_BLOCKED_MODULES.includes(moduleKey)) {
+    if (moduleKey && SUPPORT_BLOCKED_MODULES.includes(moduleKey)) {
       throw new ForbiddenException({ message: "auth.view_as_module_blocked" });
     }
 
