@@ -1,9 +1,11 @@
+import { renderHook } from "@testing-library/react";
 import { getMe, refreshSession } from "@/lib/auth/api";
 import { useAuthStore } from "@/stores/auth.store";
 import { buildAuthUser } from "@/test/auth-fixture";
 import {
   __resetSessionBootstrapForTests,
   bootstrapSession,
+  useSessionBootstrap,
   useSessionStore,
 } from "./session-bootstrap";
 import { closeViewAs, isViewAsTab, startViewAs, viewAsToken } from "./view-as";
@@ -239,6 +241,87 @@ describe("bootstrapSession (bootstrap de sesión tras reload)", () => {
 
       expect(localStorage.getItem("sellpoint.quickCatalog")).toBe("borrador del operador");
       localStorage.clear();
+    });
+  });
+
+  /**
+   * F10-OFFLINE (2026-12-24). La app se abrió sin red y quedó en «no
+   * disponible». Al volver la red seguía así hasta que alguien recargara, y la
+   * consulta de precios decía «Sin conexión» con la red ya de vuelta.
+   */
+  describe("una sesión que no se pudo confirmar se recupera sola", () => {
+    beforeEach(() => vi.useFakeTimers());
+    afterEach(() => vi.useRealTimers());
+
+    async function openWithoutNetwork() {
+      refreshSessionMock.mockRejectedValue(new Error("Network Error"));
+      const { unmount } = renderHook(() => useSessionBootstrap());
+      await vi.advanceTimersByTimeAsync(5_000);
+      expect(useSessionStore.getState().status).toBe("unavailable");
+      return unmount;
+    }
+    const networkIsBack = () => {
+      refreshSessionMock.mockResolvedValue({ accessToken: "jwt-revivido", expiresIn: 900 });
+      getMeMock.mockResolvedValue(demoUser);
+    };
+
+    it("en cuanto el equipo avisa que volvió la red", async () => {
+      const unmount = await openWithoutNetwork();
+      networkIsBack();
+
+      window.dispatchEvent(new Event("online"));
+      await vi.advanceTimersByTimeAsync(0);
+
+      expect(useSessionStore.getState().status).toBe("authenticated");
+      expect(useAuthStore.getState().user).toEqual(demoUser);
+      unmount();
+    });
+
+    it("cada 30 segundos, porque con el módem encendido y sin internet nadie avisa", async () => {
+      const unmount = await openWithoutNetwork();
+      networkIsBack();
+
+      await vi.advanceTimersByTimeAsync(30_000);
+
+      expect(useSessionStore.getState().status).toBe("authenticated");
+      unmount();
+    });
+
+    it("mientras reintenta y falla, sigue «no disponible»: la pantalla no parpadea", async () => {
+      const unmount = await openWithoutNetwork();
+      const seen = new Set<string>();
+      const stop = useSessionStore.subscribe((s) => seen.add(s.status));
+
+      await vi.advanceTimersByTimeAsync(60_000);
+
+      expect([...seen].filter((status) => status !== "unavailable")).toEqual([]);
+      expect(useSessionStore.getState().status).toBe("unavailable");
+      stop();
+      unmount();
+    });
+
+    it("con la sesión confirmada no vuelve a preguntar", async () => {
+      networkIsBack();
+      const { unmount } = renderHook(() => useSessionBootstrap());
+      await vi.advanceTimersByTimeAsync(0);
+
+      window.dispatchEvent(new Event("online"));
+      await vi.advanceTimersByTimeAsync(120_000);
+
+      expect(refreshSessionMock).toHaveBeenCalledTimes(1);
+      unmount();
+    });
+
+    it("si alguien entró mientras reintentaba, no le quita su sesión", async () => {
+      const unmount = await openWithoutNetwork();
+      window.dispatchEvent(new Event("online"));
+      useAuthStore.getState().setAuth("jwt-de-quien-entró", demoUser);
+
+      await vi.advanceTimersByTimeAsync(10_000);
+
+      expect(useAuthStore.getState().accessToken).toBe("jwt-de-quien-entró");
+      expect(useSessionStore.getState().status).toBe("authenticated");
+      unmount();
     });
   });
 

@@ -30,7 +30,8 @@ hace falta:
 Los precios son los que paga el cliente, con impuestos. No dice cuántas piezas
 quedan, porque ese dato cambia con cada venta.
 
-Cuando vuelva la red, presiona **Volver a la caja** y sigue cobrando.
+Cuando vuelva la red, la franja deja de decir **Sin conexión**; puede tardar
+medio minuto. Presiona **Volver a la caja** y sigue cobrando.
 
 ## De cuándo son los precios
 

@@ -37,6 +37,13 @@ const REINTENTOS_TEMPORALES = 2;
 const ESPERA_MS = 1500;
 
 /**
+ * Cada cuánto se vuelve a intentar una sesión que quedó «no disponible». El
+ * aviso `online` del navegador no basta: con el módem encendido y sin internet,
+ * el equipo cree tener red y nadie avisa cuando regresa.
+ */
+const RETRY_UNAVAILABLE_MS = 30_000;
+
+/**
  * ¿Este fallo significa que la sesión se ACABÓ, o solo que ahora no se pudo?
  *
  * Un 401 es definitivo: la cookie no vale (expiró, la familia se revocó). Un
@@ -101,6 +108,7 @@ async function runBootstrap(): Promise<void> {
   for (let intento = 0; intento <= REINTENTOS_TEMPORALES; intento += 1) {
     try {
       const accessToken = await startingToken();
+      if (signedInMeanwhile()) return;
       // Token primero: `GET /me` viaja con este Bearer (interceptor de request).
       useAuthStore.getState().setToken(accessToken);
       const user = await getMe();
@@ -111,6 +119,7 @@ async function runBootstrap(): Promise<void> {
       useSessionStore.setState({ status: "authenticated" });
       return;
     } catch (error) {
+      if (signedInMeanwhile()) return;
       // Sesión muerta: no se deja a medias (token sin user) — todo o nada.
       // Insistir no la revive, así que se corta acá.
       if (esSesionMuerta(error)) {
@@ -141,10 +150,40 @@ async function runBootstrap(): Promise<void> {
   useSessionStore.setState({ status: "unavailable" });
 }
 
+/** Alguien entró por el login mientras se reintentaba: manda su sesión, no la vieja. */
+function signedInMeanwhile(): boolean {
+  if (useAuthStore.getState().user === null) return false;
+  useSessionStore.setState({ status: "authenticated" });
+  return true;
+}
+
+let retrying = false;
+
+/**
+ * F10-OFFLINE — la app abrió sin red y la sesión quedó sin confirmar: se vuelve
+ * a intentar sin recargar, para que lo que haya en pantalla (la consulta de
+ * precios) siga ahí y deje de decir que no hay conexión.
+ */
+async function retryUnavailableSession(): Promise<void> {
+  if (retrying || useSessionStore.getState().status !== "unavailable") return;
+  retrying = true;
+  bootstrapPromise = runBootstrap().finally(() => {
+    retrying = false;
+  });
+  await bootstrapPromise;
+}
+
 /** Container hook: dispara el bootstrap al montar la app (root layout). */
 export function useSessionBootstrap(): void {
   useEffect(() => {
     void bootstrapSession();
+    const retry = () => void retryUnavailableSession();
+    window.addEventListener("online", retry);
+    const id = window.setInterval(retry, RETRY_UNAVAILABLE_MS);
+    return () => {
+      window.removeEventListener("online", retry);
+      window.clearInterval(id);
+    };
   }, []);
 }
 
@@ -155,5 +194,6 @@ export function useSessionStatus(): SessionStatus {
 /** Solo para tests: vuelve al estado de "página recién cargada". */
 export function __resetSessionBootstrapForTests(): void {
   bootstrapPromise = null;
+  retrying = false;
   useSessionStore.setState({ status: "pending" });
 }

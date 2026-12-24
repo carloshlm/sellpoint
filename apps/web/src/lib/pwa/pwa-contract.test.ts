@@ -234,13 +234,30 @@ const deploy = (version: string): Record<string, string> => ({
 
 const TYPES: Record<string, string> = { js: "text/javascript", css: "text/css" };
 
-function runWorker(files: Record<string, string>) {
-  const network = { files, online: true, failing: new Set<string>() };
-  const stores = new Map<string, Map<string, Response>>();
-  const key = (request: string | { url: string }) =>
-    new URL(typeof request === "string" ? request : request.url, BASE).href;
+/** Lo que el worker pide por su cuenta es un texto; lo que pide la página lleva su origen. */
+type FakeRequest = string | { url: string; origin?: string };
 
-  const fetchFake = (request: string | { url: string }): Promise<Response> => {
+function runWorker(files: Record<string, string>, { vary }: { vary?: string } = {}) {
+  const network = { files, online: true, failing: new Set<string>() };
+  const stores = new Map<string, Map<string, { response: Response; origin?: string }>>();
+  const key = (request: FakeRequest) =>
+    new URL(typeof request === "string" ? request : request.url, BASE).href;
+  const originOf = (request: FakeRequest) =>
+    typeof request === "string" ? undefined : request.origin;
+
+  /** Como el navegador: con `Vary: Origin`, otro origen es otra respuesta. */
+  const find = (
+    store: Map<string, { response: Response; origin?: string }> | undefined,
+    request: FakeRequest,
+    options?: { ignoreVary?: boolean },
+  ) => {
+    const saved = store?.get(key(request));
+    const varies = saved?.response.headers.get("vary") === "Origin";
+    if (varies && !options?.ignoreVary && saved?.origin !== originOf(request)) return undefined;
+    return saved?.response.clone();
+  };
+
+  const fetchFake = (request: FakeRequest): Promise<Response> => {
     const { pathname } = new URL(key(request));
     if (!network.online || network.failing.has(pathname)) {
       return Promise.reject(new TypeError("Failed to fetch"));
@@ -250,22 +267,24 @@ function runWorker(files: Record<string, string>) {
     const body = network.files[pathname] ?? (isFile ? undefined : network.files["/"]);
     if (body === undefined) return Promise.resolve(new Response("404", { status: 404 }));
     const type = isFile ? (TYPES[pathname.split(".").pop() ?? ""] ?? "text/plain") : "text/html";
-    return Promise.resolve(new Response(body, { headers: { "content-type": type } }));
+    const headers = { "content-type": type, ...(vary && { vary }) };
+    return Promise.resolve(new Response(body, { headers }));
   };
 
   const open = (name: string) => {
-    const store = stores.get(name) ?? new Map<string, Response>();
+    const store = stores.get(name) ?? new Map<string, { response: Response; origin?: string }>();
     stores.set(name, store);
     const cache = {
-      match: async (request: string | { url: string }) => store.get(key(request))?.clone(),
-      put: async (request: string | { url: string }, response: Response) => {
-        store.set(key(request), response);
+      match: async (request: FakeRequest, options?: { ignoreVary?: boolean }) =>
+        find(store, request, options),
+      put: async (request: FakeRequest, response: Response) => {
+        store.set(key(request), { response, origin: originOf(request) });
       },
       addAll: async (requests: string[]) => {
         for (const request of requests) {
           const response = await fetchFake(request);
           if (!response.ok) throw new TypeError("addAll");
-          store.set(key(request), response);
+          store.set(key(request), { response });
         }
       },
     };
@@ -273,10 +292,10 @@ function runWorker(files: Record<string, string>) {
   };
   const cachesFake = {
     open: async (name: string) => open(name),
-    match: async (request: string | { url: string }) => {
+    match: async (request: FakeRequest, options?: { ignoreVary?: boolean }) => {
       for (const store of stores.values()) {
-        const found = store.get(key(request));
-        if (found !== undefined) return found.clone();
+        const found = find(store, request, options);
+        if (found !== undefined) return found;
       }
       return undefined;
     },
@@ -300,7 +319,10 @@ function runWorker(files: Record<string, string>) {
   );
 
   /** Dispara un evento y espera TODO lo que dejó pendiente, también lo de fondo. */
-  async function dispatch(name: string, request?: { url: string; method: string; mode: string }) {
+  async function dispatch(
+    name: string,
+    request?: { url: string; method: string; mode: string; origin?: string },
+  ) {
     const pending: Promise<unknown>[] = [];
     let answer: Promise<Response> | undefined;
     listeners[name]?.({
@@ -321,7 +343,9 @@ function runWorker(files: Record<string, string>) {
     /** `undefined` si el worker no se metió: la petición sigue sola a la red. */
     visit: (path: string) =>
       dispatch("fetch", { url: BASE + path, method: "GET", mode: "navigate" }),
-    request: (path: string) => dispatch("fetch", { url: BASE + path, method: "GET", mode: "cors" }),
+    /** Un archivo que pide la página con `crossorigin`, como los de Vite. */
+    request: (path: string) =>
+      dispatch("fetch", { url: BASE + path, method: "GET", mode: "cors", origin: BASE }),
     saved: () =>
       [...stores.values()].flatMap((s) => [...s.keys()].map((url) => new URL(url).pathname)),
   };
@@ -340,6 +364,21 @@ describe("La app abre sin red en cualquier pantalla (F10-OFFLINE-04)", () => {
       expect(await response?.text()).toBe(page("A"));
     },
   );
+
+  // El worker guarda el archivo pidiéndolo él, sin origen, y la página lo pide
+  // con `crossorigin`. Si el servidor contesta `Vary: Origin`, el navegador los
+  // toma por respuestas distintas: el archivo está y no aparece, y sin red la
+  // pantalla sale en blanco. Lo encontró la demo del manual (2026-12-24).
+  it("los archivos guardados sirven aunque el servidor conteste `Vary: Origin`", async () => {
+    const worker = runWorker(deploy("A"), { vary: "Origin" });
+    await worker.install();
+    worker.network.online = false;
+
+    expect(await (await worker.visit("/pos"))?.text()).toBe(page("A"));
+    const response = await worker.request("/assets/index-A.js");
+
+    expect(response?.ok).toBe(true);
+  });
 
   it("con red, la persona ve lo que contesta el servidor y no lo guardado", async () => {
     const worker = runWorker(deploy("A"));

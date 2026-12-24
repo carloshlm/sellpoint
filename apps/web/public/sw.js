@@ -58,6 +58,14 @@ const CACHE = "sellpoint-shell-v5";
  */
 const SHELL = ["/manifest.webmanifest", "/favicon-32.png"];
 
+/**
+ * Un archivo se busca por su dirección y nada más. El worker lo guarda
+ * pidiéndolo él, sin `Origin`, y la página lo pide con `crossorigin`: si el
+ * servidor contesta `Vary: Origin`, sin esto el archivo está guardado y no
+ * aparece, y sin red la pantalla sale en blanco.
+ */
+const BY_URL = { ignoreVary: true };
+
 /** La lista BLANCA de lo que se guarda. Ver el manejador de `fetch`. */
 function isShellFile(pathname) {
   return (
@@ -108,7 +116,7 @@ async function saveShell(response) {
     return;
   }
   const cache = await caches.open(CACHE);
-  const saved = await cache.match("/");
+  const saved = await cache.match("/", BY_URL);
   if (saved !== undefined && (await saved.text()) === html) {
     return;
   }
@@ -121,7 +129,7 @@ async function saveShell(response) {
     downloaded.set(path, null);
     // Con hash en el nombre, lo guardado sirve tal cual. Sin hash
     // (`/zod-jitless.js`) hay que preguntar: pudo cambiar con la versión.
-    const previous = path.startsWith("/assets/") ? await cache.match(path) : undefined;
+    const previous = path.startsWith("/assets/") ? await cache.match(path, BY_URL) : undefined;
     const file = previous ?? (await fetch(path, { cache: "no-cache" }));
     if (!file.ok) {
       // Un import que no existe es texto que solo lo parecía. Lo que pide el
@@ -225,7 +233,7 @@ self.addEventListener("fetch", (event) => {
           event.waitUntil(saveShell(response.clone()).catch(() => undefined));
           return response;
         },
-        () => caches.match("/").then((cached) => cached ?? Response.error()),
+        () => caches.match("/", BY_URL).then((cached) => cached ?? Response.error()),
       ),
     );
     return;
@@ -241,7 +249,7 @@ self.addEventListener("fetch", (event) => {
   // hash o del cascarón. Un archivo cacheado NUNCA queda viejo, porque si el
   // contenido cambia, cambia la URL. Por eso el caché puede ir primero.
   event.respondWith(
-    caches.match(request).then((cached) => {
+    caches.match(request, BY_URL).then((cached) => {
       const deRed = fetch(request)
         .then((response) => {
           if (response.ok) {
