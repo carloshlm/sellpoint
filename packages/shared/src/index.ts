@@ -17,6 +17,7 @@ export * from "./inventory";
 export * from "./item-counts";
 export * from "./lot-code";
 export * from "./lot-expiry";
+export * from "./margin";
 export * from "./medical-clinic";
 export * from "./medical-measures";
 export * from "./modules";

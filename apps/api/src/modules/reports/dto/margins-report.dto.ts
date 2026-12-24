@@ -1,25 +1,5 @@
+import { MARGIN_STATUSES } from "@sellpoint/shared";
 import { z } from "zod";
-
-/**
- * Qué le pasa a cada presentación al venderla HOY (S6.3), de peor a mejor y al
- * final lo que no se puede calcular:
- *  · `loss` — el precio sin impuesto es menor que el costo: «Pierdes».
- *  · `break-even` — son iguales: «Sin ganancia».
- *  · `low` — deja algo, pero menos de `LOW_MARGIN_PCT`: «Margen bajo».
- *  · `healthy` — de ahí para arriba: «Bien».
- *  · `no-cost` y `no-price` — falta un dato. Sin ninguno de los dos es
- *    `no-price`: sin precio no se puede vender, y es lo primero que falta.
- */
-export const MARGIN_STATUSES = [
-  "loss",
-  "break-even",
-  "low",
-  "healthy",
-  "no-cost",
-  "no-price",
-] as const;
-
-export type MarginStatus = (typeof MARGIN_STATUSES)[number];
 
 /** Los filtros de «Costo contra precio» (S6.5 y S6.6): los mismos para la pantalla y el Excel. */
 export const marginsReportQuerySchema = z

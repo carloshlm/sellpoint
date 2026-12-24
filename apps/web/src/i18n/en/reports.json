@@ -272,7 +272,17 @@
     },
     "summaryLabel": "Summary of the filtered results",
     "averageMargin": "Average margin",
-    "averageMarginHint": "As if you sold one of each."
+    "averageMarginHint": "As if you sold one of each.",
+    "edit": {
+      "title": "Cost and price of “{{name}}”",
+      "unit": "Enter the amounts for a single “{{presentation}}”.",
+      "netCost": "Cost before tax",
+      "averageCost": "The product has no cost of its own: the average of your purchases is used, {{amount}} before tax.",
+      "costRequired": "Type the cost.",
+      "saved": "You saved “{{name}}”.",
+      "savedMargin": "You saved “{{name}}”. Its margin is {{margin}}%.",
+      "savedChange": "You saved “{{name}}”. Its margin went from {{from}}% to {{to}}%."
+    }
   },
   "outOfStock": {
     "notice": "Active products with no stock, whether or not they have a minimum. Restock the ones you still sell and deactivate the rest: they stop showing up here, in inventory, and in the catalog.",

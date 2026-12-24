@@ -24,6 +24,9 @@ interface Row {
   name: string;
   presentation: string;
   isDefaultSale: boolean;
+  catalogCost: string | null;
+  catalogPrice: string | null;
+  taxRate: string;
   cost: string | null;
   price: string | null;
   profit: string | null;
@@ -303,6 +306,10 @@ describe("GET /reports/margins (S6)", () => {
         name: "Refresco",
         presentation: "Pieza",
         isDefaultSale: true,
+        // Lo capturado, con lo que abre «Editar»: el precio va con IVA.
+        catalogCost: "15.00",
+        catalogPrice: "23.20",
+        taxRate: "16.0000",
         cost: "15.00",
         price: "20.00",
         profit: "5.00",
@@ -332,6 +339,11 @@ describe("GET /reports/margins (S6)", () => {
         "Insumo · Pieza": [null, "10.00", null, null, "no-price"],
       });
       expect(p.lowMarginPct).toBe(10);
+      // Vale su promedio de compras, pero en su ficha no hay costo: no se inventa.
+      expect(findRow(p, "Harina")).toMatchObject({ cost: "40.00", catalogCost: null });
+      expect(findRow(p, "Insumo")).toMatchObject({ price: null, catalogPrice: null });
+      // Exento: no hay impuesto que quitar.
+      expect(Number(findRow(p, "Pan")?.taxRate)).toBe(0);
     });
 
     it("no trae los productos de otro negocio", async () => {
@@ -635,6 +647,108 @@ describe("GET /reports/margins (S6)", () => {
       });
 
       await setTaxes({ mode: "included", costMode: "excluded" });
+    });
+  });
+
+  /** Carlos (2026-12-24): «que se pueda editar el costo y el precio de venta» desde el reporte. */
+  describe("corregir el costo y el precio de un renglón", () => {
+    let other: TenantFixture;
+    let productId: string;
+    let piece: string;
+    let box: string;
+
+    const send = (method: "post" | "patch", url: string, body: object) =>
+      request(app.getHttpServer())
+        [method](url)
+        .set("Authorization", bearer(other.token))
+        .send(body);
+    const readRow = async (presentation: string) =>
+      findRow(await fetchPage("", other.token), "Galletas", presentation);
+    const audit = (action: string, resourceId: string) =>
+      prisma.withTenantContext(other.tenantId, (tx) =>
+        tx.auditLog.findMany({
+          where: { action, resourceId },
+          select: { userId: true, before: true, after: true },
+          orderBy: { createdAt: "asc" },
+        }),
+      );
+
+    beforeAll(async () => {
+      other = await registerTenant(app, "corregir-margen");
+      const product = await send("post", "/products", {
+        sku: "GAL-1",
+        name: "Galletas",
+        baseUnit: "unit",
+        price: 20,
+        cost: 25,
+      }).expect(201);
+      productId = product.body.id;
+      const created = await send("post", `/products/${productId}/presentations`, {
+        name: "Caja",
+        factor: 12,
+        price: 200,
+      }).expect(201);
+      box = created.body.id;
+      piece = (await readRow("Pieza"))?.presentationId as string;
+    });
+
+    it("la caja recibe su costo, y deja de decir «Sin costo»", async () => {
+      expect(await readRow("Caja")).toMatchObject({ catalogCost: null, status: "no-cost" });
+
+      await send("patch", `/products/${productId}/presentations/${box}`, {
+        cost: 100,
+        price: 220,
+      }).expect(200);
+
+      expect(await readRow("Caja")).toMatchObject({
+        catalogCost: "100.00",
+        catalogPrice: "220.00",
+        status: "healthy",
+      });
+      // La pieza no se toca.
+      expect(await readRow("Pieza")).toMatchObject({ catalogCost: "25.00", status: "loss" });
+    });
+
+    it("la bitácora dice quién lo cambió y de cuánto a cuánto", async () => {
+      expect(await audit("products.presentation_update", box)).toEqual([
+        {
+          userId: other.userId,
+          before: { name: "Caja", isActive: true, price: "200.00", cost: null },
+          after: { name: "Caja", isActive: true, price: "220.00", cost: "100.00" },
+        },
+      ]);
+    });
+
+    it("solo anota el importe que cambió, y nada si se corrige otra cosa", async () => {
+      const url = `/products/${productId}/presentations/${piece}`;
+      await send("patch", url, { price: 30, cost: 25 }).expect(200);
+      await send("patch", url, { name: "Pza" }).expect(200);
+
+      expect(
+        (await audit("products.presentation_update", piece)).map(({ before, after }) => [
+          before,
+          after,
+        ]),
+      ).toEqual([
+        [
+          { name: "Pieza", isActive: true, price: "20.00" },
+          { name: "Pieza", isActive: true, price: "30.00" },
+        ],
+        [
+          { name: "Pieza", isActive: true },
+          { name: "Pza", isActive: true },
+        ],
+      ]);
+    });
+
+    it("desde la ficha del producto queda el mismo rastro", async () => {
+      await send("patch", `/products/${productId}`, { cost: 18.5 }).expect(200);
+
+      expect((await audit("products.update", productId)).at(-1)).toEqual({
+        userId: other.userId,
+        before: { sku: "GAL-1", name: "Galletas", cost: "25.00" },
+        after: { sku: "GAL-1", name: "Galletas", cost: "18.50" },
+      });
     });
   });
 });

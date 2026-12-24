@@ -10,6 +10,7 @@ import { isValidElement, type ReactNode, useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 import { Paginator } from "@/components/ui/paginator";
+import { ROW_ACTIONS_CELL } from "@/components/ui/row-action";
 import { ScrollableTable } from "@/components/ui/scrollable-table";
 import { TABLE_HEAD_ROW, TABLE_ROW_HOVER } from "@/components/ui/table";
 import { TableSkeleton } from "@/components/ui/table-skeleton";
@@ -45,6 +46,18 @@ export interface ReportColumn {
   sortable?: boolean;
   /** Los números se leen mejor a la derecha y con cifras de ancho fijo. */
   numeric?: boolean;
+  /** La columna de los botones de cada renglón: va como en los listados (`row-action.tsx`). */
+  actions?: boolean;
+}
+
+const headerAlignment = (column: ReportColumn | undefined) =>
+  column?.numeric === true || column?.actions === true ? "text-right" : "";
+
+function cellClass(column: ReportColumn | undefined): string {
+  if (column?.actions === true) {
+    return ROW_ACTIONS_CELL;
+  }
+  return column?.numeric === true ? "text-right tabular-nums" : "";
 }
 
 export interface ReportQuery {
@@ -159,10 +172,7 @@ export function ReportTable({
                     const columna = columns.find((c) => c.key === header.column.id);
                     const activa = sortBy === header.column.id;
                     return (
-                      <th
-                        key={header.id}
-                        className={`p-2 ${columna?.numeric === true ? "text-right" : ""}`}
-                      >
+                      <th key={header.id} className={`p-2 ${headerAlignment(columna)}`}>
                         {columna?.sortable === true ? (
                           // BOTÓN y no un `<th>` clicable: el orden es una
                           // acción, y con teclado se llega igual que con ratón.
@@ -200,10 +210,7 @@ export function ReportTable({
                   {fila.getAllCells().map((celda) => {
                     const columna = columns.find((c) => c.key === celda.column.id);
                     return (
-                      <td
-                        key={celda.id}
-                        className={`p-2 ${columna?.numeric === true ? "text-right tabular-nums" : ""}`}
-                      >
+                      <td key={celda.id} className={`p-2 ${cellClass(columna)}`}>
                         {flexRender(celda.column.columnDef.cell, celda.getContext())}
                       </td>
                     );

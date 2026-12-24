@@ -1,9 +1,9 @@
 import { Injectable } from "@nestjs/common";
-import type { Locale } from "@sellpoint/shared";
+import type { Locale, MarginStatus } from "@sellpoint/shared";
 import { exportWithLimit } from "../../common/spreadsheet/export-guard";
 import { columnIndexes } from "../../common/spreadsheet/spreadsheet";
 import type { AuthUser } from "../auth/types/auth-user";
-import type { MarginStatus, MarginsExportQueryDto } from "./dto/margins-report.dto";
+import type { MarginsExportQueryDto } from "./dto/margins-report.dto";
 import { type MarginsReportRow, MarginsReportService } from "./margins-report.service";
 
 /** Las columnas, en el orden de la pantalla. */

@@ -1,37 +1,27 @@
-import { formatMoney } from "@sellpoint/shared";
+import { formatMoney, MARGIN_STATUSES, type MarginStatus } from "@sellpoint/shared";
 import { Link } from "@tanstack/react-router";
-import type { ComponentProps } from "react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { MarginEditor } from "@/components/reports/margin-editor";
+import { MarginStatusBadge } from "@/components/reports/margin-status";
 import { ReportHeading } from "@/components/reports/report-heading";
 import {
   type ReportColumn,
   type ReportQuery,
   ReportTable,
 } from "@/components/reports/report-table";
-import { Badge } from "@/components/ui/badge";
+import { RowAction } from "@/components/ui/row-action";
+import { SuccessNotice } from "@/components/ui/success-notice";
 import { useScopedCurrency } from "@/lib/admin/scope";
 import { usePermissions } from "@/lib/auth/permissions";
 import {
   downloadMarginsReport,
-  type MarginStatus,
   type MarginsReportQuery,
   type MarginsReportRow,
 } from "@/lib/reports/api";
 import { useMarginsReport } from "@/lib/reports/hooks";
 import { useDebouncedValue } from "@/lib/use-debounced-value";
 import { useAuthStore } from "@/stores/auth.store";
-
-/** Cada estado con su color, de peor a mejor: es también el orden del filtro. */
-const STATUS_VARIANTS: Record<MarginStatus, ComponentProps<typeof Badge>["variant"]> = {
-  loss: "destructive",
-  "break-even": "warning",
-  low: "warning",
-  healthy: "success",
-  "no-cost": "default",
-  "no-price": "default",
-};
-const STATUSES = Object.keys(STATUS_VARIANTS) as MarginStatus[];
 
 type Sorting = Required<Pick<MarginsReportQuery, "sortBy" | "sortDir">>;
 
@@ -59,6 +49,7 @@ export function MarginsReport() {
   const currency = useScopedCurrency();
   const { has } = usePermissions();
   const canOpenProducts = has("products:read");
+  const canEdit = has("products:manage");
 
   const [searchText, setSearchText] = useState("");
   const search = useDebouncedValue(searchText.trim());
@@ -67,6 +58,10 @@ export function MarginsReport() {
   const maxMargin = useDebouncedValue(maxMarginText.trim());
   const [sorting, setSorting] = useState<Sorting>({ sortBy: "margin", sortDir: "asc" });
   const [page, setPage] = useState(1);
+  const [editing, setEditing] = useState<MarginsReportRow | null>(null);
+  // El renglón guardado puede cambiar de lugar, o irse si ya no cumple el
+  // filtro: el aviso dice cómo quedó aunque ya no esté a la vista.
+  const [saved, setSaved] = useState<{ row: MarginsReportRow; margin: number | null } | null>(null);
 
   // Lo mismo para la tabla y para el Excel: exportar baja lo que se ve.
   const filters: Omit<MarginsReportQuery, "page" | "pageSize"> = {
@@ -76,6 +71,15 @@ export function MarginsReport() {
     ...sorting,
   };
   const { data, isPending, error } = useMarginsReport({ ...filters, page, pageSize: 20 });
+
+  // Al corregir el último renglón de la última página, esa página se vacía.
+  const lastPage = data === undefined ? 1 : Math.max(1, Math.ceil(data.total / data.pageSize));
+  const pageIsGone = data !== undefined && data.rows.length === 0 && page > lastPage;
+  useEffect(() => {
+    if (pageIsGone) {
+      setPage(lastPage);
+    }
+  }, [pageIsGone, lastPage]);
 
   const money = (value: string | null) =>
     value === null ? NO_DATA : formatMoney(Number(value), currency, locale);
@@ -90,6 +94,7 @@ export function MarginsReport() {
     { key: "profit", header: t("reports.margins.profit"), numeric: true, sortable: true },
     { key: "margin", header: t("reports.margins.margin"), numeric: true, sortable: true },
     { key: "status", header: t("reports.margins.status") },
+    ...(canEdit ? [{ key: "actions", header: t("common.actions.column"), actions: true }] : []),
   ];
 
   // El nombre lleva a donde se corrige ESE renglón: la ficha guarda el costo y
@@ -120,14 +125,30 @@ export function MarginsReport() {
       </span>
     ),
     margin: percent(row.margin),
-    status: (
-      <Badge variant={STATUS_VARIANTS[row.status]}>
-        {t(`reports.margins.statuses.${row.status}`)}
-      </Badge>
+    status: <MarginStatusBadge status={row.status} />,
+    actions: (
+      <RowAction
+        intent="edit"
+        onClick={() => {
+          setSaved(null);
+          setEditing(row);
+        }}
+      />
     ),
   }));
 
+  function savedMessage({ row, margin }: NonNullable<typeof saved>) {
+    const name = `${row.name} · ${row.presentation}`;
+    if (margin === null) {
+      return t("reports.margins.edit.saved", { name });
+    }
+    return row.margin === null || row.margin === margin
+      ? t("reports.margins.edit.savedMargin", { name, margin })
+      : t("reports.margins.edit.savedChange", { name, from: row.margin, to: margin });
+  }
+
   function changeQuery(query: ReportQuery) {
+    setSaved(null);
     setPage(query.page);
     const sortBy = SORTABLE_COLUMNS.find((column) => column === query.sortBy);
     if (sortBy !== undefined) {
@@ -138,6 +159,7 @@ export function MarginsReport() {
   /** Cualquier cambio de filtro vuelve a la página 1: ver `ReportTable`. */
   function applyFilter(change: () => void) {
     change();
+    setSaved(null);
     setPage(1);
   }
 
@@ -176,7 +198,7 @@ export function MarginsReport() {
             onChange={(e) => applyFilter(() => setStatus(e.target.value as MarginStatus | ""))}
           >
             <option value="">{t("reports.margins.allStatuses")}</option>
-            {STATUSES.map((candidate) => (
+            {MARGIN_STATUSES.map((candidate) => (
               <option key={candidate} value={candidate}>
                 {statusLabel(candidate)}
               </option>
@@ -225,6 +247,22 @@ export function MarginsReport() {
             </dd>
           </div>
         </dl>
+      )}
+
+      {saved !== null && (
+        <SuccessNotice testId="margins-saved">{savedMessage(saved)}</SuccessNotice>
+      )}
+
+      {editing !== null && data !== undefined && (
+        <MarginEditor
+          row={editing}
+          lowMarginPct={data.lowMarginPct}
+          onCancel={() => setEditing(null)}
+          onSaved={(margin) => {
+            setSaved({ row: editing, margin });
+            setEditing(null);
+          }}
+        />
       )}
 
       <ReportTable

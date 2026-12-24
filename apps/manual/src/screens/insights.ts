@@ -187,6 +187,20 @@ export const INSIGHTS: Screen[] = [
     ],
   },
   {
+    id: "reports-margins-edit",
+    chapter: REPORTS,
+    as: "owner",
+    path: "/reports/margins",
+    viewport: { width: 1280, height: 560 },
+    // La ventana recién abierta: no se escribe ni se guarda nada. Con todo su
+    // fondo: recortada al borde, la tabla de atrás se trasluce sin desenfoque.
+    prepare: async (page) => {
+      await page.getByRole("button", { name: "Editar" }).first().click();
+      await page.getByTestId("margin-preview").waitFor();
+    },
+    target: (page) => [page.getByTestId("dialog-backdrop")],
+  },
+  {
     id: "reports-shifts",
     chapter: REPORTS,
     as: "owner",

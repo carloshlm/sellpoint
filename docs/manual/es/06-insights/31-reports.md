@@ -286,10 +286,31 @@ Arriba de la tabla está el resumen de todo lo filtrado: en cuántos renglones
 **Pierdes**, cuántos están **Sin costo** y el **Margen promedio**, que es el que
 tendrías si vendieras una de cada una.
 
-Presiona el nombre de un producto para corregirlo. En la presentación que vendes
-por omisión, casi siempre la pieza, se abre **Información**, donde están su costo
-y su precio. En las demás, como una caja, se abre **Presentaciones**
-(capítulo 16), donde está su precio.
+### Corregir el costo o el precio
+
+Si tu rol puede editar productos, cada renglón termina con **Editar**. Abre una
+ventana con el costo y el precio de esa presentación:
+
+![La ventana para corregir el costo y el precio](screen:reports-margins-edit)
+
+1. Escribe el **Costo**, el **Precio de venta** o los dos. Son los de una sola
+   pieza o una sola caja, y se escriben igual que en la ficha del producto: la
+   etiqueta de cada uno dice si lleva el impuesto incluido. Por eso el precio
+   puede ser mayor que el de la tabla, que va sin impuesto.
+2. Mira abajo la **Utilidad** y el **Margen**: cambian mientras escribes, sin
+   guardar nada.
+3. Presiona **Guardar**.
+
+Un aviso te dice de cuánto a cuánto pasó el margen. El renglón puede cambiar de
+lugar en la lista, o salir de ella si ya no cumple tus filtros.
+
+El precio nuevo se cobra desde la siguiente venta; las que ya hiciste no cambian.
+El costo que escribas dura hasta tu próxima compra: al confirmar una entrada por
+factura, el costo de la factura lo reemplaza.
+
+Para ver lo demás del producto, presiona su nombre. En la presentación que vendes
+por omisión, casi siempre la pieza, se abre **Información**; en las demás, como
+una caja, se abre **Presentaciones** (capítulo 16).
 
 ## Cierres de turno
 

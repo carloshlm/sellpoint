@@ -9,13 +9,16 @@ import { useAuthStore } from "@/stores/auth.store";
 import { buildAuthUser } from "@/test/auth-fixture";
 import { buildTenantBlock } from "@/test/tenant-fixture";
 import { createI18n } from "../i18n";
+import * as productsApi from "../lib/products/api";
 import { createQueryClient } from "../lib/query-client";
 import * as reportsApi from "../lib/reports/api";
 import { routeTree } from "../routeTree.gen";
 
 vi.mock("../lib/reports/api");
+vi.mock("../lib/products/api");
 
 const mocked = vi.mocked(reportsApi);
+const mockedProducts = vi.mocked(productsApi);
 
 const BREAD_ID = "3f2b9c1e-8d4a-4b6f-9a1c-2e7d5f0a1b3c";
 
@@ -28,6 +31,9 @@ const buildRow = (
   name: "Pan de caja",
   presentation: "Pieza",
   isDefaultSale: true,
+  catalogCost: "12.00",
+  catalogPrice: "11.60",
+  taxRate: "16.0000",
   cost: "12.00",
   price: "10.00",
   profit: "-2.00",
@@ -59,14 +65,30 @@ const ROWS: reportsApi.MarginsReportRow[] = [
     name: "Refresco",
     presentation: "Caja",
     isDefaultSale: false,
+    catalogCost: null,
+    catalogPrice: "232.00",
     cost: "150.00",
     price: "200.00",
     profit: "50.00",
     margin: 25,
     status: "healthy",
   }),
-  buildRow({ name: "Misterio", cost: null, profit: null, margin: null, status: "no-cost" }),
-  buildRow({ name: "Insumo", price: null, profit: null, margin: null, status: "no-price" }),
+  buildRow({
+    name: "Misterio",
+    catalogCost: null,
+    cost: null,
+    profit: null,
+    margin: null,
+    status: "no-cost",
+  }),
+  buildRow({
+    name: "Insumo",
+    catalogPrice: null,
+    price: null,
+    profit: null,
+    margin: null,
+    status: "no-price",
+  }),
 ];
 
 const demoUser = (permissions: string[]): AuthUser =>
@@ -324,5 +346,253 @@ describe("Reporte de costo contra precio (S6)", () => {
     expect(cellsOf(report, "Pan de caja").at(-1)).toBe("Losing money");
     expect(cellsOf(report, "Misterio").at(-1)).toBe("No cost");
     expect(screen.getByLabelText("Margin below (%)")).toBeInTheDocument();
+  });
+
+  /** Carlos (2026-12-24): «que se pueda editar el costo y el precio de venta» desde aquí. */
+  describe("corregir el costo y el precio", () => {
+    const MANAGER = ["reports:read", "products:read", "products:manage"];
+
+    async function openEditor(name: string, options: Parameters<typeof renderReport>[0] = {}) {
+      await renderReport({ permissions: MANAGER, ...options });
+      const user = userEvent.setup();
+      const row = (await screen.findByText(name)).closest("tr") as HTMLElement;
+      await user.click(
+        within(row).getByRole("button", { name: options.language === "en" ? "Edit" : "Editar" }),
+      );
+      return { user, dialog: await screen.findByRole("dialog") };
+    }
+    const preview = (dialog: HTMLElement) =>
+      within(dialog).getByTestId("margin-preview").textContent;
+    const cost = (dialog: HTMLElement) => within(dialog).getByLabelText("Costo (sin impuesto)");
+    const price = (dialog: HTMLElement) =>
+      within(dialog).getByLabelText("Precio de venta (con impuesto incluido)");
+    const save = (dialog: HTMLElement) => within(dialog).getByRole("button", { name: "Guardar" });
+
+    beforeEach(() => {
+      mockedProducts.updatePresentation.mockResolvedValue({} as productsApi.Presentation);
+    });
+
+    it("sin permiso para editar productos no hay «Editar»", async () => {
+      await renderReport();
+
+      await screen.findByText("Pan de caja");
+      expect(screen.queryByRole("button", { name: "Editar" })).not.toBeInTheDocument();
+      expect(screen.queryByRole("columnheader", { name: "Acciones" })).not.toBeInTheDocument();
+    });
+
+    it("abre con lo capturado en la ficha, no con los montos sin impuesto de la tabla", async () => {
+      const { dialog } = await openEditor("Pan de caja");
+
+      expect(dialog).toHaveAccessibleName("Costo y precio de «Pan de caja · Pieza»");
+      expect(cost(dialog)).toHaveValue("12.00");
+      expect(price(dialog)).toHaveValue("11.60");
+      expect(preview(dialog)).toContain("Precio sin impuesto$10.00");
+      expect(preview(dialog)).toContain("Utilidad-$2.00");
+      expect(preview(dialog)).toContain("Margen-20%");
+      expect(preview(dialog)).toContain("Pierdes");
+      // En una pieza sobra decirlo: ya está en el título.
+      expect(dialog).not.toHaveTextContent("Escribe los importes");
+      const header = screen.getByRole("columnheader", { name: "Acciones", hidden: true });
+      expect(header).toHaveClass("text-right");
+    });
+
+    it("el margen cambia mientras escribes, sin guardar nada", async () => {
+      const { user, dialog } = await openEditor("Pan de caja");
+
+      await user.clear(price(dialog));
+      await user.type(price(dialog), "17.40");
+
+      expect(preview(dialog)).toContain("Precio sin impuesto$15.00");
+      expect(preview(dialog)).toContain("Utilidad$3.00");
+      expect(preview(dialog)).toContain("Margen20%");
+      expect(preview(dialog)).toContain("Bien");
+      expect(mockedProducts.updatePresentation).not.toHaveBeenCalled();
+    });
+
+    it("guarda solo lo que cambió, vuelve a pedir el reporte y dice cómo quedó el margen", async () => {
+      const { user, dialog } = await openEditor("Pan de caja");
+      expect(save(dialog)).toBeDisabled();
+      await user.clear(price(dialog));
+      await user.type(price(dialog), "17.40");
+      const reads = mocked.getMarginsReport.mock.calls.length;
+
+      await user.click(save(dialog));
+
+      expect(await screen.findByTestId("margins-saved")).toHaveTextContent(
+        "Guardaste «Pan de caja · Pieza». Su margen pasó de -20% a 20%.",
+      );
+      expect(mockedProducts.updatePresentation).toHaveBeenCalledExactlyOnceWith(
+        BREAD_ID,
+        "pan-pieza",
+        { price: 17.4 },
+      );
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+      await waitFor(() => expect(mocked.getMarginsReport.mock.calls.length).toBeGreaterThan(reads));
+    });
+
+    it("una caja sin costo en su ficha abre vacía y calcula con el promedio de compras", async () => {
+      const { user, dialog } = await openEditor("Refresco");
+
+      expect(dialog).toHaveAccessibleName("Costo y precio de «Refresco · Caja»");
+      expect(cost(dialog)).toHaveValue("");
+      expect(dialog).toHaveTextContent("Escribe los importes de una sola «Caja».");
+      expect(dialog).toHaveTextContent(
+        "No tiene costo en su ficha: se usa el promedio de tus compras, $150.00 sin impuesto.",
+      );
+      expect(preview(dialog)).toContain("Margen25%");
+
+      await user.type(cost(dialog), "180");
+      expect(preview(dialog)).toContain("Margen10%");
+      await user.click(save(dialog));
+      await waitFor(() =>
+        expect(mockedProducts.updatePresentation).toHaveBeenCalledWith(BREAD_ID, "Refresco-Caja", {
+          cost: 180,
+        }),
+      );
+    });
+
+    it("lo que no tenía costo estrena su margen al guardarlo", async () => {
+      const { user, dialog } = await openEditor("Misterio");
+
+      expect(preview(dialog)).toContain("Margen—");
+      expect(preview(dialog)).toContain("Sin costo");
+      await user.type(cost(dialog), "5");
+      await user.click(save(dialog));
+
+      expect(await screen.findByTestId("margins-saved")).toHaveTextContent(
+        "Guardaste «Misterio · Pieza». Su margen es de 50%.",
+      );
+    });
+
+    it("si todavía falta un dato, lo dice al guardar en vez de inventar un margen", async () => {
+      mocked.getMarginsReport.mockResolvedValue({
+        rows: [
+          buildRow({
+            name: "Nuevo",
+            catalogCost: null,
+            catalogPrice: null,
+            cost: null,
+            price: null,
+            profit: null,
+            margin: null,
+            status: "no-price",
+          }),
+        ],
+        summary: { losing: 0, withoutCost: 0, averageMargin: null },
+        lowMarginPct: 10,
+        total: 1,
+        page: 1,
+        pageSize: 20,
+      });
+      const { user, dialog } = await openEditor("Nuevo");
+
+      await user.type(cost(dialog), "5");
+      await user.click(save(dialog));
+
+      expect(await screen.findByTestId("margins-saved")).toHaveTextContent(
+        /^Guardaste «Nuevo · Pieza»\.$/,
+      );
+    });
+
+    it("no deja vacío un importe que ya tenía, ni guarda uno mal escrito", async () => {
+      const { user, dialog } = await openEditor("Pan de caja");
+
+      await user.clear(cost(dialog));
+      expect(within(dialog).getByRole("alert")).toHaveTextContent("Escribe el costo.");
+      expect(save(dialog)).toBeDisabled();
+      await user.type(cost(dialog), "9");
+      await user.clear(price(dialog));
+      expect(within(dialog).getByRole("alert")).toHaveTextContent("Escribe el precio de venta.");
+      expect(save(dialog)).toBeDisabled();
+      await user.type(price(dialog), "12.345");
+      expect(save(dialog)).toBeDisabled();
+      expect(preview(dialog)).toContain("Margen—");
+      expect(mockedProducts.updatePresentation).not.toHaveBeenCalled();
+    });
+
+    it("si el API lo rechaza, la ventana sigue abierta con lo escrito y el motivo", async () => {
+      mockedProducts.updatePresentation.mockRejectedValue({
+        statusCode: 403,
+        message: "No tienes permiso.",
+      });
+      const { user, dialog } = await openEditor("Pan de caja");
+      await user.clear(cost(dialog));
+      await user.type(cost(dialog), "9");
+      await user.click(save(dialog));
+
+      expect(await within(dialog).findByRole("alert")).toHaveTextContent("No tienes permiso.");
+      expect(cost(dialog)).toHaveValue("9.00");
+      expect(screen.queryByTestId("margins-saved")).not.toBeInTheDocument();
+    });
+
+    it("«Cancelar» cierra sin guardar, y al filtrar se quita el aviso de lo guardado", async () => {
+      const { user, dialog } = await openEditor("Pan de caja");
+      await user.type(cost(dialog), "1");
+      await user.click(within(dialog).getByRole("button", { name: "Cancelar" }));
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+      expect(mockedProducts.updatePresentation).not.toHaveBeenCalled();
+
+      const row = screen.getByText("Pan de caja").closest("tr") as HTMLElement;
+      await user.click(within(row).getByRole("button", { name: "Editar" }));
+      const again = await screen.findByRole("dialog");
+      // Lo que se canceló no se queda escrito.
+      expect(cost(again)).toHaveValue("12.00");
+      await user.clear(cost(again));
+      await user.type(cost(again), "9");
+      await user.click(save(again));
+      await screen.findByTestId("margins-saved");
+      await user.type(screen.getByLabelText("Buscar producto"), "x");
+      expect(screen.queryByTestId("margins-saved")).not.toBeInTheDocument();
+    });
+
+    it("si al guardar se vacía la última página, muestra la que queda", async () => {
+      const pageOf = (rows: reportsApi.MarginsReportRow[], total: number, page: number) => ({
+        rows,
+        summary: { losing: 0, withoutCost: 0, averageMargin: 10 },
+        lowMarginPct: 10,
+        total,
+        page,
+        pageSize: 20,
+      });
+      let fixed = false;
+      mocked.getMarginsReport.mockImplementation(async ({ page = 1 }) =>
+        page === 2
+          ? pageOf(fixed ? [] : [buildRow({ name: "Último" })], fixed ? 20 : 21, 2)
+          : pageOf([buildRow()], fixed ? 20 : 21, 1),
+      );
+      mockedProducts.updatePresentation.mockImplementation(async () => {
+        fixed = true;
+        return {} as productsApi.Presentation;
+      });
+      await renderReport({ permissions: MANAGER });
+      const user = userEvent.setup();
+      await user.click(await screen.findByRole("button", { name: /siguiente/i }));
+      const row = (await screen.findByText("Último")).closest("tr") as HTMLElement;
+      await user.click(within(row).getByRole("button", { name: "Editar" }));
+      const dialog = await screen.findByRole("dialog");
+      await user.clear(cost(dialog));
+      await user.type(cost(dialog), "5");
+      await user.click(save(dialog));
+
+      await waitFor(() => expect(screen.getByText("Pan de caja")).toBeInTheDocument());
+      expect(screen.queryByText("Último")).not.toBeInTheDocument();
+      expect(screen.getByTestId("margins-saved")).toHaveTextContent(
+        "Su margen pasó de -20% a 50%.",
+      );
+    });
+
+    it("en inglés va todo en inglés", async () => {
+      const { user, dialog } = await openEditor("Pan de caja", { language: "en" });
+
+      expect(dialog).toHaveAccessibleName("Cost and price of “Pan de caja · Pieza”");
+      const field = within(dialog).getByLabelText("Cost (before tax)");
+      await user.clear(field);
+      await user.type(field, "8");
+      expect(preview(dialog)).toContain("Margin20%");
+      await user.click(within(dialog).getByRole("button", { name: "Save" }));
+      expect(await screen.findByTestId("margins-saved")).toHaveTextContent(
+        "You saved “Pan de caja · Pieza”. Its margin went from -20% to 20%.",
+      );
+    });
   });
 });

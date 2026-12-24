@@ -152,6 +152,8 @@ export function useUpdatePresentation(productId: string) {
     mutationFn: ({ presentationId, input }) => updatePresentation(productId, presentationId, input),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ["products"] });
+      // «Costo contra precio» corrige el precio y el costo sin salir del reporte.
+      void queryClient.invalidateQueries({ queryKey: ["reports"] });
     },
   });
 }

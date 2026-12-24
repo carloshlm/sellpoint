@@ -1,13 +1,17 @@
 import { randomUUID } from "node:crypto";
 import { ConfigService } from "@nestjs/config";
-import { splitLineTax, type TaxComponent, type TaxMode } from "@sellpoint/shared";
+import { calculateMargin, splitLineTax, type TaxComponent, type TaxMode } from "@sellpoint/shared";
 import type { Env } from "../../config/env.schema";
 import { Prisma } from "../../generated/prisma/client";
 import { PrismaService } from "../../infrastructure/prisma/prisma.service";
 import type { AuthUser } from "../auth/types/auth-user";
 import { netUnitCost } from "../cost/cost-tax";
 import { marginPct } from "./items-ranking.service";
-import { type MarginsReportRow, MarginsReportService } from "./margins-report.service";
+import {
+  LOW_MARGIN_PCT,
+  type MarginsReportRow,
+  MarginsReportService,
+} from "./margins-report.service";
 
 /**
  * Integration (Postgres REAL) — S6: «Costo contra precio» quita el impuesto en
@@ -172,6 +176,30 @@ describe("MarginsReportService: la cuenta en SQL es la de la venta (S6)", () => 
           margin,
         })),
       ).toEqual(expected);
+
+      // La ventana «Editar» del reporte dice el margen mientras se escribe, con
+      // lo capturado y la tasa del renglón: tiene que dar lo mismo que el SQL.
+      const netCents = (amount: string | null, mode: TaxMode, rate: string) =>
+        splitLineTax({
+          amountCents: new Prisma.Decimal(amount as string).times(100).toNumber(),
+          mode,
+          components: [{ code: "TAX", name: "TAX", rate }],
+        }).netCents;
+      expect(
+        rows.map((row) =>
+          calculateMargin({
+            netPriceCents: netCents(row.catalogPrice, taxMode, row.taxRate),
+            netCostCents: netCents(row.catalogCost, costTaxMode, row.taxRate),
+            lowMarginPct: LOW_MARGIN_PCT,
+          }),
+        ),
+      ).toEqual(
+        rows.map((row) => ({
+          profitCents: new Prisma.Decimal(row.profit as string).times(100).toNumber(),
+          marginPct: row.margin,
+          status: row.status,
+        })),
+      );
     },
   );
 });

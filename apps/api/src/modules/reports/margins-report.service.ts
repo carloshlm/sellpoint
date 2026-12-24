@@ -1,9 +1,10 @@
 import { Injectable } from "@nestjs/common";
+import type { MarginStatus } from "@sellpoint/shared";
 import { Prisma } from "../../generated/prisma/client";
 import { PrismaService } from "../../infrastructure/prisma/prisma.service";
 import type { AuthUser } from "../auth/types/auth-user";
 import { purchaseAveragesSql } from "../cost/weighted-cost.service";
-import type { MarginStatus, MarginsReportQueryDto } from "./dto/margins-report.dto";
+import type { MarginsReportQueryDto } from "./dto/margins-report.dto";
 import { marginPct } from "./items-ranking.service";
 import { likePattern } from "./like-pattern";
 
@@ -22,6 +23,16 @@ export interface MarginsReportRow {
   presentation: string;
   /** La que se vende por omisión: su precio y su costo son los de la ficha del producto. */
   isDefaultSale: boolean;
+  /**
+   * El costo y el precio como se capturaron, en la base del negocio
+   * (`cost_tax_mode`, `tax_mode`), y la tasa que se les quita: con ellos abre
+   * «Editar». El costo es null si la ficha no lo tiene, aunque `cost` diga el
+   * promedio de las compras.
+   */
+  catalogCost: string | null;
+  catalogPrice: string | null;
+  /** En %, la suma de los impuestos del artículo: «16.0000», «0» si es exento. */
+  taxRate: string;
   /** Sin impuesto; null si no se sabe cuánto cuesta. */
   cost: string | null;
   /** Sin impuesto; null si no tiene precio. */
@@ -69,6 +80,9 @@ interface RawRow {
   name: string;
   presentation: string;
   is_default_sale: boolean;
+  catalog_cost: string | null;
+  catalog_price: string | null;
+  tax_rate: string;
   cost: string | null;
   price: string | null;
   profit: string | null;
@@ -218,7 +232,7 @@ export class MarginsReportService {
         ), purchases AS (${averages}
         ), amounts AS (
           SELECT s.product_id, s.sku, s.name, s.presentation_id, s.presentation,
-                 s.is_default_sale,
+                 s.is_default_sale, s.catalog_cost, s.catalog_price, s.tax_rate,
                  ${netSql(Prisma.sql`s.catalog_price`, Prisma.sql`s.tax_mode`)} AS price,
                  COALESCE(
                    ${netSql(Prisma.sql`s.catalog_cost`, Prisma.sql`s.cost_tax_mode`)},
@@ -257,7 +271,8 @@ export class MarginsReportService {
         )
         SELECT r.total, r.losing, r.without_cost, r.total_price, r.total_profit,
                pg.product_id, pg.presentation_id, pg.sku, pg.name, pg.presentation,
-               pg.is_default_sale,
+               pg.is_default_sale, pg.catalog_cost::text AS catalog_cost,
+               pg.catalog_price::text AS catalog_price, pg.tax_rate::text AS tax_rate,
                ROUND(pg.cost, 2)::text AS cost, pg.price::text AS price,
                pg.profit::text AS profit, pg.margin::text AS margin, pg.status
           FROM summary r
@@ -279,6 +294,9 @@ export class MarginsReportService {
                 name: record.name,
                 presentation: record.presentation,
                 isDefaultSale: record.is_default_sale,
+                catalogCost: record.catalog_cost,
+                catalogPrice: record.catalog_price,
+                taxRate: record.tax_rate,
                 cost: record.cost,
                 price: record.price,
                 profit: record.profit,

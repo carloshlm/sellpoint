@@ -272,7 +272,17 @@
     },
     "summaryLabel": "Resumen de lo filtrado",
     "averageMargin": "Margen promedio",
-    "averageMarginHint": "Como si vendieras una de cada una."
+    "averageMarginHint": "Como si vendieras una de cada una.",
+    "edit": {
+      "title": "Costo y precio de «{{name}}»",
+      "unit": "Escribe los importes de una sola «{{presentation}}».",
+      "netCost": "Costo sin impuesto",
+      "averageCost": "No tiene costo en su ficha: se usa el promedio de tus compras, {{amount}} sin impuesto.",
+      "costRequired": "Escribe el costo.",
+      "saved": "Guardaste «{{name}}».",
+      "savedMargin": "Guardaste «{{name}}». Su margen es de {{margin}}%.",
+      "savedChange": "Guardaste «{{name}}». Su margen pasó de {{from}}% a {{to}}%."
+    }
   },
   "outOfStock": {
     "notice": "Productos activos sin existencias, tengan mínimo o no. Resurte los que sigues vendiendo y desactiva los que ya no: dejan de salir aquí, en el inventario y en el catálogo.",

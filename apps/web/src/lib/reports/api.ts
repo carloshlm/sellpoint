@@ -1,4 +1,4 @@
-import type { SaleChannelBrief } from "@sellpoint/shared";
+import type { MarginStatus, SaleChannelBrief } from "@sellpoint/shared";
 import { api } from "@/lib/api";
 // Solo el tipo: el panel y el reporte por artículo hablan del mismo artículo.
 import type { SoldItemKind } from "@/lib/dashboard/api";
@@ -514,9 +514,6 @@ export function downloadItemsReport(
 // Costo contra precio (S6): el margen de hoy, por presentación
 // ─────────────────────────────────────────────────────────────────────────
 
-/** Qué pasa al vender hoy esa presentación; el API lo decide. */
-export type MarginStatus = "loss" | "break-even" | "low" | "healthy" | "no-cost" | "no-price";
-
 export interface MarginsReportRow {
   productId: string;
   presentationId: string;
@@ -526,6 +523,11 @@ export interface MarginsReportRow {
   presentation: string;
   /** La que se vende por omisión: su precio y su costo son los de la ficha del producto. */
   isDefaultSale: boolean;
+  /** Como se capturaron, en la base del negocio; el costo es null si la ficha no lo tiene. */
+  catalogCost: string | null;
+  catalogPrice: string | null;
+  /** En %, la suma de los impuestos del artículo. */
+  taxRate: string;
   /** Sin impuesto, como el precio; null si no se sabe cuánto cuesta. */
   cost: string | null;
   /** Null si no tiene precio. */

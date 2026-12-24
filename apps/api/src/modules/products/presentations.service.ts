@@ -10,6 +10,7 @@ import { PrismaService } from "../../infrastructure/prisma/prisma.service";
 import { AuditService } from "../audit/audit.service";
 import type { RequestMeta } from "../auth/auth.service";
 import type { AuthUser } from "../auth/types/auth-user";
+import { changedAmounts } from "./amount-audit";
 import { BarcodeContributionService } from "./barcode-contribution.service";
 import { assertBarcodeChange, contributionOf } from "./barcode-rules";
 import { assertCodeFree, lockCatalogCodes } from "./catalog-codes";
@@ -231,14 +232,15 @@ export class PresentationsService {
           },
         });
 
+        const amounts = changedAmounts(current, presentation);
         await this.auditService.record(tx, {
           tenantId: user.tenantId,
           userId: user.userId,
           action: "products.presentation_update",
           resourceType: "product_presentation",
           resourceId: presentationId,
-          before: { name: current.name, isActive: current.isActive },
-          after: { name: presentation.name, isActive: presentation.isActive },
+          before: { name: current.name, isActive: current.isActive, ...amounts.before },
+          after: { name: presentation.name, isActive: presentation.isActive, ...amounts.after },
           ip: meta.ip,
           userAgent: meta.userAgent,
         });

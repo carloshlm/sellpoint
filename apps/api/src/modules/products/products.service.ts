@@ -12,6 +12,7 @@ import { assertSystemCatalogAttributes } from "../catalogs/attribute-assertions"
 import { type FieldDefinition, validateRecordAttributes } from "../catalogs/validate-attributes";
 import { PRODUCTS_CATALOG_KEY } from "../tenants/role-catalog";
 import { assertTaxGroupOfTenant } from "../tenants/tax-group-lookup";
+import { changedAmounts } from "./amount-audit";
 import { BarcodeContributionService } from "./barcode-contribution.service";
 import { assertBarcodeChange, contributionOf } from "./barcode-rules";
 import {
@@ -408,7 +409,14 @@ export class ProductsService {
       input.price !== undefined || input.cost !== undefined || input.barcode !== undefined
         ? await tx.productPresentation.findFirst({
             where: { productId: id, isDefaultSale: true },
-            select: { id: true, barcode: true, factor: true, price: true, isDefaultSale: true },
+            select: {
+              id: true,
+              barcode: true,
+              factor: true,
+              price: true,
+              cost: true,
+              isDefaultSale: true,
+            },
           })
         : null;
     assertBarcodeChange(input.barcode, base?.barcode);
@@ -492,8 +500,9 @@ export class ProductsService {
         });
       }
 
+      let amounts: ReturnType<typeof changedAmounts> | undefined;
       if (base) {
-        await tx.productPresentation.update({
+        const saved = await tx.productPresentation.update({
           where: { id: base.id },
           data: {
             ...(input.price !== undefined ? { price: input.price } : {}),
@@ -502,10 +511,11 @@ export class ProductsService {
             ...(input.barcode !== undefined ? { barcode: input.barcode } : {}),
           },
         });
+        amounts = changedAmounts(base, saved);
       }
 
       // Desactivar o reactivar tiene que poder leerse en la bitácora: sin esto,
-      // era igual que corregir un precio.
+      // era igual que corregir un nombre. El precio y el costo, también.
       const statusChanged = product.isActive !== current.isActive;
       await this.auditService.record(tx, {
         tenantId: user.tenantId,
@@ -517,11 +527,13 @@ export class ProductsService {
           sku: current.sku,
           name: current.name,
           ...(statusChanged && { isActive: current.isActive }),
+          ...amounts?.before,
         },
         after: {
           sku: product.sku,
           name: product.name,
           ...(statusChanged && { isActive: product.isActive }),
+          ...amounts?.after,
         },
         ip: meta.ip,
         userAgent: meta.userAgent,
