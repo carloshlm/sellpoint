@@ -75,8 +75,11 @@ columna **Lote**. Cada renglón sale de un solo lote: el que ves elegido.
   y se lee **Sin lote**.
 - Para sacar de otro, abre la lista: arriba está el **Recomendado** y abajo
   **Otros lotes**. Cada lote dice cuándo vence y cuánto hay en la sucursal. Un
-  lote vencido también aparece, con la fecha en que **venció**. Si un renglón de
-  arriba ya eligió ese lote, dice cuánto **queda**.
+  lote vencido también aparece, con la fecha en que **venció**.
+- Un lote que ya tiene su renglón se ve en la lista, pero no se puede elegir otra
+  vez: dice, por ejemplo, **ya está en el renglón 1**. Para sacar más de ese lote,
+  cambia la cantidad en ese renglón. En otra presentación sí se puede: 3 cajas y 5
+  piezas del mismo lote van en dos renglones, y la lista dice cuánto **queda**.
 - Si pides más de lo que el lote tiene, sumando todos los renglones que lo usan,
   el renglón te avisa y no puedes confirmar. Por ejemplo: **ST2 tiene 50 y se
   piden 160**.

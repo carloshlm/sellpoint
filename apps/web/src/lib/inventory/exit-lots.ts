@@ -21,11 +21,20 @@ export interface ExitLotChoice {
   recommended: string | null | undefined;
   /** Lo que queda de un lote para este renglón, que es el número de su aviso. */
   leftFor(lotCode: string | null): LotLeft;
+  /**
+   * El número del renglón que ya tiene ese lote, y por eso no se elige aquí: dos
+   * renglones iguales son uno solo con la suma (Carlos, 2026-12-23). En otra
+   * presentación no se suman sin convertir, y uno con ubicación solo toma lo de
+   * ahí: esos no cuentan.
+   */
+  lineWith(lotCode: string | null): number | undefined;
 }
 
 /** Lo que un renglón toma, y de dónde. */
 interface Taken {
+  lineNo: number;
   presentationId: string | null;
+  location: string | null;
   /**
    * ¿El lote está escrito en el renglón? Los que no —lo sin lote y los
    * borradores de antes— se reparten DESPUÉS de los que sí (`allocateFefo`).
@@ -57,7 +66,9 @@ function takenBy(row: DocumentRow): Taken {
   const plan = row.lotPlan ?? [];
   const chosen = row.lotCode !== null;
   return {
+    lineNo: row.lineNo,
     presentationId: row.presentationId,
+    location: row.location || null,
     chosen,
     source: row.lotCode ?? plan[0]?.lotCode,
     quantity: chosen
@@ -99,16 +110,29 @@ function choiceOf(
       (smallest === null || !isNegative(addQuantities(quantity, `-${smallest}`)))
     );
   };
+  const lineWith = (lotCode: string | null) => {
+    // En un borrador que ya lo repetía, lo dice el renglón de abajo: el primero
+    // que tiene el lote es el que se queda con él.
+    const current = lotCode === own.source;
+    return (current ? above : others).find(
+      (one) =>
+        one.source === lotCode &&
+        one.presentationId === own.presentationId &&
+        // Elegir otro lote suelta la ubicación, que era del anterior.
+        one.location === (current ? own.location : null),
+    )?.lineNo;
+  };
   const free = [...onHand.keys()].filter(fits);
   const recommended =
     free.find(
       (lotCode) =>
         !others.some((one) => one.presentationId === own.presentationId && one.source === lotCode),
-    ) ?? free[0];
+    ) ?? free.find((lotCode) => lineWith(lotCode) === undefined);
 
   return {
-    source: own.source === undefined ? recommended : own.source,
+    source: own.source === undefined ? (recommended ?? free[0]) : own.source,
     recommended,
+    lineWith,
     leftFor: (lotCode) =>
       left(
         lotCode,

@@ -139,6 +139,7 @@
     "lotLeft_one": "{{quantity}} left",
     "lotLeft": "{{quantity}} left",
     "lotOnHand": "{{quantity}} on hand",
+    "lotOnLine": "already on line {{line}}",
     "lotRecommended": "Recommended",
     "lotOthers": "Other lots",
     "moveExcess": "Move {{quantity}} to the next lot",

@@ -887,14 +887,153 @@ describe("La cara de salida del documento (F3-EXIT-02)", () => {
     });
 
     /**
+     * Carlos, 2026-12-23: «¿recomiendas que pueda agregar dos líneas con el
+     * mismo lote?». No: 10 y 4 de ST2 son un renglón de 14. El lote se ve en la
+     * lista, con el renglón que ya lo tiene, y no se deja elegir.
+     */
+    it("el lote que ya está en otro renglón se ve, pero no se puede elegir", async () => {
+      mocked.getDocument.mockResolvedValue(
+        conLotes(
+          {},
+          {
+            rows: [
+              fila({ quantityBase: "10", lotCode: "ST2" }),
+              fila({ id: "line-2", lineNo: 2, quantityBase: "4", lotCode: "ST1" }),
+            ],
+          },
+        ),
+      );
+      await renderDoc();
+
+      const [primero, segundo] = (await screen.findAllByRole("combobox", {
+        name: "Lote",
+      })) as [HTMLElement, HTMLElement];
+      expect(grupos(primero)).toEqual({
+        Recomendado: ["ST2 · vence 28/02/2027 · hay 50"],
+        "Otros lotes": ["ST1 · vence 28/05/2027 · ya está en el renglón 2"],
+      });
+      expect(grupos(segundo)).toEqual({
+        Recomendado: ["ST1 · vence 28/05/2027 · hay 130"],
+        "Otros lotes": ["ST2 · vence 28/02/2027 · ya está en el renglón 1"],
+      });
+      expect(within(segundo).getByRole("option", { name: /^ST1/ })).toBeEnabled();
+      expect(within(segundo).getByRole("option", { name: /^ST2/ })).toBeDisabled();
+
+      await userEvent.selectOptions(segundo, "ST2");
+      expect(mocked.updateDocumentLine).not.toHaveBeenCalled();
+    });
+
+    it("lo que no tiene lote tampoco se repite", async () => {
+      mocked.getDocument.mockResolvedValue(
+        conLotes(
+          {},
+          {
+            rows: [
+              fila({ quantityBase: "5", ...sinLote("5") }),
+              fila({ id: "line-2", lineNo: 2, quantityBase: "4", lotCode: "ST2" }),
+            ],
+            products: [barras({ unlotted: "20" })],
+          },
+        ),
+      );
+      await renderDoc();
+
+      const segundo = (await screen.findAllByRole("combobox", { name: "Lote" }))[1] as HTMLElement;
+      expect(
+        within(segundo).getByRole("option", { name: "Sin lote · ya está en el renglón 1" }),
+      ).toBeDisabled();
+    });
+
+    /** 3 cajas y 5 piezas sueltas no se suman sin convertir: son dos renglones. */
+    it("en otra presentación el mismo lote sí se puede elegir", async () => {
+      mocked.getDocument.mockResolvedValue(
+        conLotes(
+          {},
+          {
+            rows: [
+              fila({ quantityBase: "10", lotCode: "ST2" }),
+              fila({
+                id: "line-2",
+                lineNo: 2,
+                presentationId: "pres-caja",
+                quantityBase: "12",
+                lotCode: "ST1",
+              }),
+            ],
+            products: [barras({ presentations: [CAJA] })],
+          },
+        ),
+      );
+      await renderDoc();
+
+      const segundo = (await screen.findAllByRole("combobox", { name: "Lote" }))[1] as HTMLElement;
+      expect(
+        within(segundo).getByRole("option", { name: "ST2 · vence 28/02/2027 · quedan 40" }),
+      ).toBeEnabled();
+    });
+
+    /**
+     * El renglón que viene de «Próximos a vencer» trae su ubicación y solo toma
+     * lo de ahí: para lo que el lote tiene en otra hace falta un segundo renglón.
+     */
+    it("si el otro renglón solo toma de una ubicación, el mismo lote sí se puede elegir", async () => {
+      mocked.getDocument.mockResolvedValue(
+        conLotes(
+          {},
+          {
+            rows: [
+              fila({ quantityBase: "10", lotCode: "ST2", location: "O-01-02" }),
+              fila({ id: "line-2", lineNo: 2, quantityBase: "4", lotCode: "ST1" }),
+            ],
+          },
+        ),
+      );
+      await renderDoc();
+
+      const [primero, segundo] = (await screen.findAllByRole("combobox", {
+        name: "Lote",
+      })) as [HTMLElement, HTMLElement];
+      expect(
+        within(segundo).getByRole("option", { name: "ST2 · vence 28/02/2027 · quedan 40" }),
+      ).toBeEnabled();
+      // Al revés no: elegir otro lote suelta la ubicación, y ST1 ya está completo.
+      expect(within(primero).getByRole("option", { name: /^ST1/ })).toBeDisabled();
+    });
+
+    /** Los borradores que ya lo repetían siguen igual; el de abajo dice cuál es el otro. */
+    it("un borrador con el lote repetido lo conserva y dice en qué renglón está", async () => {
+      mocked.getDocument.mockResolvedValue(
+        conLotes(
+          {},
+          {
+            rows: [
+              fila({ quantityBase: "10", lotCode: "ST2" }),
+              fila({ id: "line-2", lineNo: 2, quantityBase: "4", lotCode: "ST2" }),
+            ],
+          },
+        ),
+      );
+      await renderDoc();
+
+      const [primero, segundo] = (await screen.findAllByRole("combobox", {
+        name: "Lote",
+      })) as [HTMLElement, HTMLElement];
+      expect(primero).toHaveDisplayValue("ST2 · vence 28/02/2027 · hay 50");
+      expect(segundo).toHaveDisplayValue("ST2 · vence 28/02/2027 · ya está en el renglón 1");
+      expect(grupos(segundo).Recomendado).toEqual(["ST1 · vence 28/05/2027 · hay 130"]);
+    });
+
+    /**
      * Carlos, 2026-12-23: con dos renglones del mismo lote, la lista decía «hay
-     * 130» y el aviso «tiene 100». Son los renglones de su captura.
+     * 130» y el aviso «tiene 100». Son los números de su captura, cada renglón
+     * en su presentación: en la misma, el lote ya no se repite.
      */
     it("la lista resta lo que ya apartaron los renglones de arriba", async () => {
       const renglon = (lineNo: number, quantity: string, lotCode: string) =>
         fila({
           id: `line-${lineNo}`,
           lineNo,
+          presentationId: `pres-${lineNo}`,
           quantityInput: quantity,
           quantityBase: quantity,
           lotCode,
@@ -981,7 +1120,13 @@ describe("La cara de salida del documento (F3-EXIT-02)", () => {
             rows: [
               fila({ quantityBase: "50", lotCode: "ST2" }),
               fila({ id: "line-2", lineNo: 2, quantityBase: "130", lotCode: "ST1" }),
-              fila({ id: "line-3", lineNo: 3, quantityBase: "1", lotCode: "ST1" }),
+              fila({
+                id: "line-3",
+                lineNo: 3,
+                presentationId: "pres-otra",
+                quantityBase: "1",
+                lotCode: "ST1",
+              }),
             ],
           },
         ),
@@ -1004,7 +1149,7 @@ describe("La cara de salida del documento (F3-EXIT-02)", () => {
             rows: [
               fila({ lotCode: "Q1", quantityBase: "0.1" }),
               fila({ id: "line-2", lineNo: 2, lotCode: "Q1", quantityBase: "0.2" }),
-              fila({ id: "line-3", lineNo: 3, lotCode: "Q1" }),
+              fila({ id: "line-3", lineNo: 3, presentationId: "pres-otra", lotCode: "Q1" }),
             ],
             products: [
               barras({

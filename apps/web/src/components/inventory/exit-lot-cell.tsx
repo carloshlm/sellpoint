@@ -96,6 +96,10 @@ export function ExitLotCell({
   }
 
   const describe = (lotCode: string | null) => {
+    const line = choice.lineWith(lotCode);
+    if (line !== undefined) {
+      return `${name(lotCode)} · ${t("inventory.document.lotOnLine", { line })}`;
+    }
     const left = choice.leftFor(lotCode);
     const quantity = formatQuantity(left.quantity, product.baseUnit);
     const amount = left.taken
@@ -104,7 +108,13 @@ export function ExitLotCell({
     return `${name(lotCode)} · ${amount}`;
   };
   const option = (lotCode: string | null) => (
-    <option key={lotCode} value={lotCode ?? NO_LOT}>
+    <option
+      key={lotCode}
+      value={lotCode ?? NO_LOT}
+      // Se ve, con su motivo, en vez de desaparecer: si faltara, parecería que
+      // el lote ya no tiene existencias.
+      disabled={choice.lineWith(lotCode) !== undefined}
+    >
       {describe(lotCode)}
     </option>
   );
@@ -146,7 +156,10 @@ export function ExitLotCell({
             event.preventDefault();
           }
         }}
-        className="max-w-full rounded-md border border-input bg-background px-2 py-1 text-sm"
+        // `field-sizing`: mide lo que el lote elegido, no la opción más larga. «Ya
+        // está en el renglón 1» ensanchaba solo a unos renglones y quedaban
+        // disparejos.
+        className="field-sizing-content max-w-full rounded-md border border-input bg-background px-2 py-1 text-sm"
       >
         {recommended === undefined ? (
           options.map(option)
