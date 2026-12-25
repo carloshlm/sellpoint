@@ -4,6 +4,7 @@ import {
   cancelDocument,
   confirmDocument,
   createDocument,
+  createExpiredExits,
   getDocument,
   listDocuments,
   listExpiring,
@@ -13,6 +14,8 @@ import type {
   DocumentDetail,
   DocumentPage,
   DocumentSummary,
+  ExpiredExit,
+  ExpiredLotSelection,
   ExpiringRow,
   ListDocumentsParams,
 } from "./types";
@@ -29,6 +32,23 @@ export function useExpiring(
     queryKey: [...EXPIRING_QUERY_KEY, params],
     queryFn: () => listExpiring(params),
     enabled: options?.enabled ?? true,
+  });
+}
+
+/**
+ * F10-EXPIRED. Vuelve a leer la lista también cuando FALLA: el rechazo típico
+ * es que otra persona ya le dio salida a uno de esos lotes, y sin releerla la
+ * pantalla seguiría ofreciendo el mismo lote que el API acaba de rechazar.
+ */
+export function useCreateExpiredExits() {
+  const queryClient = useQueryClient();
+  return useMutation<ExpiredExit[], ApiError, readonly ExpiredLotSelection[]>({
+    mutationFn: (lots) => createExpiredExits(lots),
+    onSettled: () => {
+      for (const key of [EXPIRING_QUERY_KEY, DOCUMENTS_QUERY_KEY]) {
+        void queryClient.invalidateQueries({ queryKey: key });
+      }
+    },
   });
 }
 
@@ -82,7 +102,13 @@ export function useConfirmDocument(id: string) {
   return useMutation<{ document: DocumentSummary }, ApiError, void>({
     mutationFn: () => confirmDocument(id),
     onSuccess: () => {
-      for (const key of [DOCUMENTS_QUERY_KEY, ["products"], ["stock"], ["transfers"]]) {
+      for (const key of [
+        DOCUMENTS_QUERY_KEY,
+        EXPIRING_QUERY_KEY,
+        ["products"],
+        ["stock"],
+        ["transfers"],
+      ]) {
         void queryClient.invalidateQueries({ queryKey: key });
       }
     },
@@ -95,6 +121,8 @@ export function useCancelDocument(id: string) {
     mutationFn: (reason) => cancelDocument(id, reason),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: DOCUMENTS_QUERY_KEY });
+      // Sus lotes vuelven a estar disponibles en «Próximos a vencer».
+      void queryClient.invalidateQueries({ queryKey: EXPIRING_QUERY_KEY });
     },
   });
 }

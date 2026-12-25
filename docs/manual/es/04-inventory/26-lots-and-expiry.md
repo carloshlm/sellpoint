@@ -93,9 +93,9 @@ columna **Lote**. Cada renglón sale de un solo lote: el que ves elegido.
   siguiente lote que tenga existencias. Primero escribe la cantidad del renglón
   que ya está; mientras esté vacía, el cursor regresa a él. Si todos los
   lotes con existencias ya tienen su renglón, la pantalla te lo dice.
-- La salida que se abre con **Dar salida por caducado** trae ya elegido el lote
-  que caducó. Si pides más de lo que tiene, lo que falta solo puede pasar a otro
-  lote vencido.
+- La salida que se crea con **Dar salida por caducado** trae ya elegidos los
+  lotes que caducaron. Si pides más de lo que tiene uno, lo que falta solo puede
+  pasar a otro lote vencido.
 
 En el punto de venta no se elige: la venta siempre toma primero lo que vence
 antes.
@@ -135,14 +135,16 @@ Qué debes saber:
 ## Próximos a vencer
 
 En **Movimientos › Próximos a vencer** ves, de todas tus sucursales, los lotes
-que están por caducar, del más próximo al más lejano. Lo que no tiene lote no
-aparece aquí: no tiene caducidad.
+que están por caducar, del más próximo al más lejano. Si tienes varias, con
+**Sucursal** puedes ver solo una. Lo que no tiene lote no aparece aquí: no tiene
+caducidad.
 
 ![Los lotes que vencen en los próximos 90 días](screen:expiring-soon)
 
 Arriba eliges el plazo: **7 días**, **30 días** (el que se abre) o **90 días**.
 **Vencidos** muestra solo lo que ya caducó y sigue en tus sucursales.
-**Exportar Excel** baja la lista del plazo que estás viendo.
+**Exportar Excel** baja la lista que estás viendo, con el mismo plazo y la misma
+sucursal.
 
 ### Cuánto vale lo que vence
 
@@ -165,14 +167,33 @@ El Excel trae lo mismo en dos columnas al final, **Costo promedio** y
 
 ### Dar salida a lo caducado
 
-1. En el renglón del lote, presiona **Dar salida por caducado**.
-2. Se abre una **Salida** en borrador en la sucursal del lote, con el motivo
-   **Caducado**, el producto, el lote y toda su cantidad ya cargados. La nota
-   trae el lote y su fecha.
-3. Ajusta la cantidad si no vas a sacar todo y presiona **Confirmar**.
+Puedes sacar varios lotes, o todos, con una sola salida:
 
-Si un lote todavía se puede vender, no hace falta hacer nada: ponlo al frente
-del anaquel o en promoción, y el punto de venta lo irá descontando primero.
+1. Elige **Vencidos**.
+2. Marca la casilla de cada lote que vas a sacar, o la de arriba de la tabla para
+   seleccionar todo lo vencido. Abajo ves cuántos llevas y, si puedes consultar
+   reportes, cuánto valen al costo.
+3. Presiona **Dar salida por caducado**. Se abre una **Salida** en borrador con el
+   motivo **Caducado**, los lotes, todas sus piezas y la nota ya cargados.
+4. Compárala con lo que hay en el anaquel, ajusta la cantidad de lo que no vas a
+   sacar completo y presiona **Confirmar**. Hasta entonces no se descuenta nada.
+
+![Dos lotes vencidos seleccionados y uno que ya está en una salida](screen:expired-exit-selection)
+
+Qué debes saber:
+
+- Cada salida descuenta de una sola sucursal. Si seleccionas lotes de varias, se
+  crea una por sucursal y la pantalla te muestra sus folios para que abras cada
+  una.
+- Un lote que ya está en una salida sin confirmar dice, por ejemplo, **Ya está en
+  SAL-000024** y no se puede seleccionar. Abre esa salida desde ahí para
+  confirmarla o anularla; si la anulas, el lote vuelve a tener su casilla.
+- Solo lo vencido lleva casilla. Si un lote todavía se puede vender, ponlo al
+  frente del anaquel o en promoción, y el punto de venta lo irá descontando
+  primero. Si de todos modos lo vas a sacar, registra una salida con su propio
+  motivo (capítulo 23, «Entradas y salidas»).
+- Puedes sacar hasta 500 lotes a la vez.
+- Pide el mismo permiso que registrar entradas y salidas.
 
 ## Si pasas de Plus a Pro
 

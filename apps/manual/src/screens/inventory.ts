@@ -1,5 +1,5 @@
 import type { Page } from "playwright";
-import { card, type Screen } from "./kit.js";
+import { card, demoExpiredLots, type Screen } from "./kit.js";
 
 /** El título de la pantalla, por su texto exacto. */
 const title = (page: Page, name: string | RegExp) =>
@@ -199,5 +199,24 @@ export const INVENTORY: Screen[] = [
       await page.locator("table tbody tr").nth(1).waitFor();
     },
     target: (page) => [title(page, "Próximos a vencer"), page.locator("table")],
+  },
+  {
+    id: "expired-exit-selection",
+    chapter: "04-inventory/26-lots-and-expiry.md",
+    as: "owner",
+    path: "/movements/expiring",
+    apiOverrides: { "/inventory/expiring": demoExpiredLots() },
+    // Se marcan los dos que se pueden sacar. «Dar salida por caducado» NO se
+    // presiona: crearía las salidas.
+    prepare: async (page) => {
+      await page.getByRole("button", { name: "Vencidos", exact: true }).click();
+      await page.getByRole("checkbox", { name: "Seleccionar todo lo vencido" }).click();
+      await page.getByText(/^2 lotes seleccionados$/).waitFor();
+    },
+    target: (page) => [
+      title(page, "Próximos a vencer"),
+      page.locator("table"),
+      page.getByTestId("expired-exit-bar"),
+    ],
   },
 ];

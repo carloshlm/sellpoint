@@ -1,3 +1,4 @@
+import { MAX_EXPIRED_EXIT_LOTS } from "@sellpoint/shared";
 import { z } from "zod";
 import { optionalIdFilter } from "../../../common/http/id-field";
 import { lenientFormat, lenientSwitch } from "./lenient-query";
@@ -36,3 +37,29 @@ export const expiringExportQuerySchema = expiringQuerySchema.extend({
 });
 
 export type ExpiringExportQueryDto = z.infer<typeof expiringExportQuerySchema>;
+
+/**
+ * F10-EXPIRED: los renglones elegidos para darles salida
+ * (`POST /inventory/expiring/exits`). Viaja QUÉ se eligió y no cuánto: la
+ * cantidad es la que tenga el lote al crear la salida, no la que la pantalla
+ * leyó hace un rato.
+ */
+export const expiredExitsSchema = z
+  .object({
+    lots: z
+      .array(
+        z
+          .object({
+            lotId: z.uuid(),
+            warehouseId: z.uuid(),
+            /** Vacía cuando las piezas no tienen ubicación. */
+            location: z.string().max(64),
+          })
+          .strict(),
+      )
+      .min(1)
+      .max(MAX_EXPIRED_EXIT_LOTS),
+  })
+  .strict();
+
+export type ExpiredExitsDto = z.infer<typeof expiredExitsSchema>;

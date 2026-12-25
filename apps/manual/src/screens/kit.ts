@@ -45,6 +45,51 @@ export function demoSessions({ current }: { current: boolean }): object[] {
   ];
 }
 
+/**
+ * Lo que «Próximos a vencer» muestra en la captura de los vencidos. La demo no
+ * tiene ninguno: SellPointy no da entrada a mercancía caducada, y sembrarla por
+ * otro lado movería las existencias de las demás capturas.
+ */
+export function demoExpiredLots(): object[] {
+  const day = (daysAgo: number) =>
+    `${new Date(Date.now() - daysAgo * 86_400_000).toISOString().slice(0, 10)}T00:00:00.000Z`;
+  const row = (id: string, daysAgo: number, lotCode: string, details: object) => ({
+    productId: id,
+    lot: { id, lotCode, expiresAt: day(daysAgo) },
+    warehouse: { id: "centro", name: "Sucursal Centro" },
+    location: "",
+    daysLeft: -daysAgo,
+    expired: true,
+    draft: null,
+    ...details,
+  });
+  return [
+    row("1", 9, "L-0903", {
+      sku: "LECHE-1L",
+      name: "Leche entera 1 L",
+      quantity: "14",
+      unitCost: "21.50",
+      value: "301.00",
+      draft: { id: "1", folio: "SAL-000024" },
+    }),
+    row("2", 5, "G-0718", {
+      sku: "GALL-AVENA",
+      name: "Galletas de avena 170 g",
+      quantity: "8",
+      unitCost: "16.00",
+      value: "128.00",
+    }),
+    row("3", 2, "L-0910", {
+      sku: "LECHE-1L",
+      name: "Leche entera 1 L",
+      quantity: "20",
+      unitCost: "21.50",
+      value: "430.00",
+      warehouse: { id: "norte", name: "Sucursal Norte" },
+    }),
+  ];
+}
+
 /** Lo que una captura de PDF puede preguntarle al API, con la sesión de quien la toma. */
 export interface ApiSession {
   /** Un GET al API; devuelve su JSON. */

@@ -4,6 +4,8 @@ import type {
   DocumentDetail,
   DocumentPage,
   DocumentSummary,
+  ExpiredExit,
+  ExpiredLotSelection,
   ExpiringRow,
   InventoryDocumentType,
   ListDocumentsParams,
@@ -18,6 +20,14 @@ export async function listExpiring(params: {
   onlyExpired?: boolean;
 }): Promise<ExpiringRow[]> {
   const { data } = await api.get<ExpiringRow[]>("/inventory/expiring", { params });
+  return data;
+}
+
+/** Da salida a los lotes vencidos elegidos: un borrador por sucursal. */
+export async function createExpiredExits(
+  lots: readonly ExpiredLotSelection[],
+): Promise<ExpiredExit[]> {
+  const { data } = await api.post<ExpiredExit[]>("/inventory/expiring/exits", { lots });
   return data;
 }
 

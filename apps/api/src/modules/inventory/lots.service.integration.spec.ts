@@ -228,6 +228,7 @@ describe("LotsService.listExpiring — cuánto vale lo que vence (F10-KPI-09)", 
       quantity: "3",
       daysLeft: 10,
       expired: false,
+      draft: null,
     });
   });
 

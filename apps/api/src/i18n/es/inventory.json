@@ -32,6 +32,8 @@
   "integer_only_presentation": "La presentación «{presentationName}» solo acepta cantidades enteras.",
   "invalid_body": "Los datos enviados no son válidos.",
   "linked_warehouse_required": "Falta la sucursal destino.",
+  "expired_exit_note": "Lotes caducados al {date}",
+  "expired_selection_changed": "La lista cambió mientras seleccionabas: algún lote ya entró en otra salida, ya no tiene piezas o ya no está vencido. Revísala y vuelve a seleccionar.",
   "lot_assign_exceeds_unlotted": "En esta sucursal solo hay {available} sin lote: no se puede asignar más que eso.",
   "lot_assign_duplicate_code": "Un mismo lote aparece dos veces: júntalo en un solo renglón.",
   "lot_assign_unlotted_changed": "Las piezas sin lote cambiaron mientras asignabas: ahora hay {available}. Revisa y vuelve a intentarlo.",

@@ -1,28 +1,26 @@
 import { formatMoney, MONEY_DECIMALS, scaledInteger } from "@sellpoint/shared";
-import { useMutation } from "@tanstack/react-query";
-import { useNavigate } from "@tanstack/react-router";
+import { Link, useNavigate } from "@tanstack/react-router";
 import { Download } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
-import { ROW_ACTIONS_CELL, RowActionsTh } from "@/components/ui/row-action";
+import { Checkbox } from "@/components/ui/checkbox";
 import { ScrollableTable } from "@/components/ui/scrollable-table";
+import { SuccessNotice } from "@/components/ui/success-notice";
 import { TABLE_HEAD_ROW, TABLE_ROW_HOVER } from "@/components/ui/table";
 import { TableSkeleton } from "@/components/ui/table-skeleton";
 import { resolveUiLocale } from "@/lib/accept-language";
 import { useScopedCurrency } from "@/lib/admin/scope";
 import { usePermissions } from "@/lib/auth/permissions";
-import {
-  addDocumentLine,
-  createDocument,
-  downloadExpiring,
-  updateDocumentHeader,
-} from "@/lib/inventory/api";
+import { downloadExpiring } from "@/lib/inventory/api";
 import { formatCalendarDate } from "@/lib/inventory/format-date";
-import { useExpiring } from "@/lib/inventory/hooks";
-import type { ExpiringRow } from "@/lib/inventory/types";
+import { useCreateExpiredExits, useExpiring } from "@/lib/inventory/hooks";
+import type { ExpiredExit, ExpiringRow } from "@/lib/inventory/types";
 import { useKeptState } from "@/lib/nav/kept-filters";
+import { useHasMultipleWarehouses } from "@/lib/warehouses/branches";
 import { useAuthStore } from "@/stores/auth.store";
+import { ExpiredExitBar } from "./expired-exit-bar";
+import { WarehouseSelect } from "./warehouse-select";
 
 /**
  * F10-KPI-10 — cuánto vale lo que vence, sumado para la pantalla y para el
@@ -71,16 +69,31 @@ const PLAZOS = [7, 30, 90] as const;
 type Filtro = "expired" | (typeof PLAZOS)[number];
 
 /**
+ * El dibujo de la casilla mide 16 px; lo que recibe el dedo, 36: el alto de un
+ * renglón. Sin esto, en un celular cuesta marcar una docena sin fallarle.
+ */
+const TOUCH_CHECKBOX = "relative block after:absolute after:-inset-2.5 after:content-['']";
+
+/** Un renglón es un lote EN un lugar: el mismo lote sale una vez por ubicación. */
+const rowKey = (row: ExpiringRow) => JSON.stringify([row.lot.id, row.warehouse.id, row.location]);
+
+/**
+ * Solo lo vencido, y solo si no está ya en otra salida: lo que todavía se vende
+ * se saca con una salida normal, con su propio motivo.
+ */
+const canWriteOff = (row: ExpiringRow) => row.expired && !row.draft;
+
+/**
  * F3-LOTS-03 — qué está por vencerse, y qué hacer al respecto.
  *
  * **Lo ya vencido no se esconde.** Aparece junto a lo que está por vencer y se
  * marca, porque sigue en el estante: esconderlo por "ya pasó" es justo el error
  * que esta pantalla viene a evitar.
  *
- * El botón de dar salida no abre un formulario vacío: crea el borrador con el
- * motivo, el producto y el lote ya puestos, y en el almacén DONDE ESTÁ el lote.
- * Quien llegó hasta acá ya sabe qué va a sacar — volver a pedírselo sería
- * pedirle el mismo dato dos veces.
+ * F10-EXPIRED (Carlos, 2026-12-25) — lo vencido se ELIGE, uno por uno o todo,
+ * y sale en una salida en borrador por sucursal, con el motivo, los lotes y sus
+ * piezas ya puestos. Antes cada renglón tenía su botón y creaba su propia
+ * salida: una docena de caducados eran una docena de documentos.
  */
 export function ExpiringList() {
   const { t } = useTranslation();
@@ -88,11 +101,18 @@ export function ExpiringList() {
   // pide a propósito, no se impone al abrir.
   const [filtro, setFiltro] = useKeptState<Filtro>("expiresWithin", 30);
   const soloVencidos = filtro === "expired";
-  const consulta = soloVencidos ? { days: 0, onlyExpired: true } : { days: filtro };
+  // `null` es «Todas las sucursales»: no se manda, y el API junta el alcance.
+  const [warehouseId, setWarehouseId] = useKeptState<string | null>("warehouseId", null);
+  const consulta = {
+    ...(soloVencidos ? { days: 0, onlyExpired: true } : { days: filtro }),
+    ...(warehouseId !== null && { warehouseId }),
+  };
   const [exportando, setExportando] = useState(false);
   const [errorExport, setErrorExport] = useState<string | null>(null);
   const { data, isPending } = useExpiring(consulta);
   const { has } = usePermissions();
+  // Sin `warehouses:read` el selector no tiene lista que ofrecer.
+  const canFilterByWarehouse = useHasMultipleWarehouses() && has("warehouses:read");
   const currency = useScopedCurrency();
   // El locale de la CUENTA, como en los reportes.
   const locale = useAuthStore((s) => s.user?.locale ?? "es");
@@ -104,6 +124,59 @@ export function ExpiringList() {
   const total =
     resumen?.totalCents == null ? null : formatMoney(resumen.totalCents / 100, currency, locale);
 
+  const navigate = useNavigate();
+  const writeOff = useCreateExpiredExits();
+  const [selectedKeys, setSelectedKeys] = useState<ReadonlySet<string>>(new Set());
+  const [created, setCreated] = useState<ExpiredExit[]>([]);
+  const selectable = has("inventory:movement") ? (data ?? []).filter(canWriteOff) : [];
+  // Se cruza con lo que hay AHORA en la lista: un lote que mientras tanto entró
+  // en otra salida deja de estar elegido.
+  const selection = selectable.filter((row) => selectedKeys.has(rowKey(row)));
+
+  function select(keys: ReadonlySet<string>) {
+    setSelectedKeys(keys);
+    writeOff.reset();
+  }
+
+  /** Otra consulta es otra lista: no se da salida a algo que ya no se ve. */
+  function applyFilter(change: () => void) {
+    change();
+    select(new Set());
+    setCreated([]);
+  }
+
+  function toggle(row: ExpiringRow, checked: boolean) {
+    const keys = new Set(selectedKeys);
+    if (checked) keys.add(rowKey(row));
+    else keys.delete(rowKey(row));
+    select(keys);
+  }
+
+  function submit() {
+    setCreated([]);
+    writeOff.mutate(
+      selection.map((row) => ({
+        lotId: row.lot.id,
+        warehouseId: row.warehouse.id,
+        location: row.location,
+      })),
+      {
+        onSuccess: (exits) => {
+          setSelectedKeys(new Set());
+          const [only] = exits;
+          if (exits.length === 1 && only !== undefined) {
+            void navigate({
+              to: "/movements/documents/$documentId",
+              params: { documentId: only.id },
+            });
+          } else {
+            setCreated(exits);
+          }
+        },
+      },
+    );
+  }
+
   return (
     <section className="flex flex-col gap-4">
       <header className="flex flex-wrap items-center justify-between gap-3">
@@ -111,9 +184,10 @@ export function ExpiringList() {
         <div className="flex flex-wrap gap-1">
           <button
             type="button"
-            onClick={() => setFiltro("expired")}
+            disabled={writeOff.isPending}
+            onClick={() => applyFilter(() => setFiltro("expired"))}
             aria-pressed={soloVencidos}
-            className={`rounded-md border border-input px-3 py-1.5 text-sm ${
+            className={`rounded-md border border-input px-3 py-1.5 text-sm disabled:opacity-50 ${
               soloVencidos ? "bg-primary text-primary-foreground" : ""
             }`}
           >
@@ -123,9 +197,10 @@ export function ExpiringList() {
             <button
               key={plazo}
               type="button"
-              onClick={() => setFiltro(plazo)}
+              disabled={writeOff.isPending}
+              onClick={() => applyFilter(() => setFiltro(plazo))}
               aria-pressed={filtro === plazo}
-              className={`rounded-md border border-input px-3 py-1.5 text-sm ${
+              className={`rounded-md border border-input px-3 py-1.5 text-sm disabled:opacity-50 ${
                 filtro === plazo ? "bg-primary text-primary-foreground" : ""
               }`}
             >
@@ -163,14 +238,52 @@ export function ExpiringList() {
         </div>
       </header>
 
+      {canFilterByWarehouse && (
+        <div className="flex w-full flex-col gap-1 text-sm sm:w-64">
+          <label htmlFor="expiring-warehouse" className="text-muted-foreground">
+            {t("inventory.warehouse.label")}
+          </label>
+          <WarehouseSelect
+            id="expiring-warehouse"
+            scoped
+            allowAll
+            disabled={writeOff.isPending}
+            value={warehouseId}
+            onChange={(id) => applyFilter(() => setWarehouseId(id === "" ? null : id))}
+          />
+        </div>
+      )}
+
       {errorExport !== null && (
         <p role="alert" className="text-destructive text-sm">
           {errorExport}
         </p>
       )}
 
+      {created.length > 0 && (
+        <SuccessNotice testId="expired-exits-created">
+          <p>{t("inventory.expiring.created", { count: created.length })}</p>
+          <ul className="list-disc pl-5">
+            {created.map((exit) => (
+              <li key={exit.id}>
+                <ExitLink exit={exit} />
+                {` · ${exit.warehouse.name} · ${t("inventory.expiring.createdLots", { count: exit.lineCount })}`}
+              </li>
+            ))}
+          </ul>
+        </SuccessNotice>
+      )}
+
+      {/* El rechazo vuelve a leer la lista: si ya no queda nada que elegir, la
+          barra se va, y el motivo no puede irse con ella. */}
+      {writeOff.error !== null && selectable.length === 0 && (
+        <p role="alert" className="text-destructive text-sm">
+          {writeOff.error.message}
+        </p>
+      )}
+
       {isPending ? (
-        <TableSkeleton columns={resumen !== null ? 7 : 6} />
+        <TableSkeleton columns={resumen !== null ? 6 : 5} />
       ) : (data?.length ?? 0) === 0 ? (
         <p className="text-muted-foreground text-sm">
           {t(soloVencidos ? "inventory.expiring.emptyExpired" : "inventory.expiring.empty")}
@@ -196,6 +309,19 @@ export function ExpiringList() {
             <table className="w-full text-sm">
               <thead>
                 <tr className={`border-b ${TABLE_HEAD_ROW}`}>
+                  {selectable.length > 0 && (
+                    <th className="w-8 px-2 py-2">
+                      <Checkbox
+                        className={TOUCH_CHECKBOX}
+                        aria-label={t("inventory.expiring.selectAll")}
+                        disabled={writeOff.isPending}
+                        checked={selection.length === selectable.length}
+                        onCheckedChange={(checked) =>
+                          select(new Set(checked === true ? selectable.map(rowKey) : []))
+                        }
+                      />
+                    </th>
+                  )}
                   <th className="px-2 py-2 font-medium">{t("inventory.expiring.product")}</th>
                   <th className="px-2 py-2 font-medium">{t("inventory.expiring.lot")}</th>
                   <th className="px-2 py-2 font-medium">{t("inventory.expiring.expiresAt")}</th>
@@ -206,14 +332,22 @@ export function ExpiringList() {
                       {t("inventory.expiring.value")}
                     </th>
                   )}
-                  <RowActionsTh className="px-2 py-2 font-medium" />
                 </tr>
               </thead>
               <tbody>
                 {(data ?? []).map((row) => (
                   <Fila
-                    key={`${row.lot.id}-${row.warehouse.id}-${row.location}`}
+                    key={rowKey(row)}
                     row={row}
+                    selection={
+                      selectable.length === 0
+                        ? undefined
+                        : {
+                            checked: selectedKeys.has(rowKey(row)),
+                            disabled: writeOff.isPending,
+                            onChange: (checked) => toggle(row, checked),
+                          }
+                    }
                     valor={
                       resumen === null ? undefined : row.value == null ? "—" : dinero(row.value)
                     }
@@ -222,9 +356,31 @@ export function ExpiringList() {
               </tbody>
             </table>
           </ScrollableTable>
+          {selectable.length > 0 && (
+            <ExpiredExitBar
+              lotCount={selection.length}
+              warehouseCount={new Set(selection.map((row) => row.warehouse.id)).size}
+              value={has("reports:read") ? summarizeExpiringValue(selection) : null}
+              busy={writeOff.isPending}
+              error={writeOff.error?.message ?? null}
+              onSubmit={submit}
+            />
+          )}
         </>
       )}
     </section>
+  );
+}
+
+function ExitLink({ exit }: { exit: { id: string; folio: string } }) {
+  return (
+    <Link
+      to="/movements/documents/$documentId"
+      params={{ documentId: exit.id }}
+      className="font-medium underline underline-offset-2"
+    >
+      {exit.folio}
+    </Link>
   );
 }
 
@@ -232,46 +388,51 @@ export function ExpiringList() {
  * `valor` llega ya escrito: `undefined` es «esta pantalla no tiene columna de
  * valor» (sin `reports:read` o con un API anterior), y «—» es una fila sin
  * costo. Una fila sin costo no es un $0.00.
+ *
+ * `selection` en `undefined` es «esta tabla no tiene columna de casillas».
  */
-function Fila({ row, valor }: { row: ExpiringRow; valor?: string }) {
+function Fila({
+  row,
+  valor,
+  selection,
+}: {
+  row: ExpiringRow;
+  valor?: string;
+  selection?: { checked: boolean; disabled: boolean; onChange: (checked: boolean) => void };
+}) {
   const { t, i18n } = useTranslation();
-  const { has } = usePermissions();
-  const navigate = useNavigate();
-  const [error, setError] = useState<string | null>(null);
-
-  /**
-   * Tres pasos porque el borrador nace vacío: se crea, se le pone el motivo y
-   * se le carga la línea. Si algo falla a mitad, el folio queda anulable desde
-   * la pantalla del documento — no se pierde nada silenciosamente.
-   */
-  const darSalida = useMutation({
-    mutationFn: async () => {
-      const draft = await createDocument({ type: "exit", warehouseId: row.warehouse.id });
-      await updateDocumentHeader(draft.id, {
-        reasonCode: "expired",
-        reasonNote: `${row.lot.lotCode} · ${formatCalendarDate(row.lot.expiresAt, resolveUiLocale(i18n))}`,
-      });
-      await addDocumentLine(draft.id, {
-        productId: row.productId,
-        lotCode: row.lot.lotCode,
-        location: row.location === "" ? null : row.location,
-        quantity: Number(row.quantity),
-      });
-      return draft.id;
-    },
-    onSuccess: (documentId) => {
-      void navigate({ to: "/movements/documents/$documentId", params: { documentId } });
-    },
-    onError: () => setError(t("inventory.expiring.discardFailed")),
-  });
+  const place =
+    row.location === "" ? row.warehouse.name : `${row.warehouse.name} · ${row.location}`;
 
   return (
     <tr
       className={`border-b last:border-0 ${TABLE_ROW_HOVER} ${row.expired ? "bg-destructive/5" : ""}`}
     >
+      {selection !== undefined && (
+        <td className="w-8 px-2 py-2">
+          {canWriteOff(row) && (
+            <Checkbox
+              className={TOUCH_CHECKBOX}
+              aria-label={t("inventory.expiring.selectOne", {
+                lot: row.lot.lotCode,
+                name: row.name,
+                place,
+              })}
+              disabled={selection.disabled}
+              checked={selection.checked}
+              onCheckedChange={(checked) => selection.onChange(checked === true)}
+            />
+          )}
+        </td>
+      )}
       <td className="px-2 py-2">
         <span className="font-mono">{row.sku}</span>
         <span className="ml-2 text-muted-foreground">{row.name}</span>
+        {row.draft && (
+          <p className="text-xs">
+            {t("inventory.expiring.inDraft")} <ExitLink exit={row.draft} />
+          </p>
+        )}
       </td>
       <td className="px-2 py-2">
         {row.lot.lotCode}
@@ -294,21 +455,6 @@ function Fila({ row, valor }: { row: ExpiringRow; valor?: string }) {
       <td className="px-2 py-2">{row.warehouse.name}</td>
       <td className="px-2 py-2">{row.quantity}</td>
       {valor !== undefined && <td className="px-2 py-2 text-right tabular-nums">{valor}</td>}
-      <td className={`px-2 py-2 ${ROW_ACTIONS_CELL}`}>
-        {has("inventory:movement") && (
-          <button
-            type="button"
-            disabled={darSalida.isPending}
-            onClick={() => darSalida.mutate()}
-            className="rounded-md border border-input px-3 py-1.5 text-sm disabled:opacity-50"
-          >
-            {t("inventory.expiring.discard")}
-          </button>
-        )}
-        {/* El botón va en una línea; el error, en cambio, sí se parte: sin
-            `whitespace-normal` estiraría la columna a lo ancho del mensaje. */}
-        {error !== null && <p className="whitespace-normal text-destructive text-xs">{error}</p>}
-      </td>
     </tr>
   );
 }

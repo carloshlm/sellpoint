@@ -32,6 +32,8 @@
   "integer_only_presentation": "The presentation \"{presentationName}\" only accepts whole quantities.",
   "invalid_body": "The submitted data isn't valid.",
   "linked_warehouse_required": "The destination store is missing.",
+  "expired_exit_note": "Lots expired as of {date}",
+  "expired_selection_changed": "The list changed while you were selecting: a lot is already in another exit, has no units left, or is no longer expired. Check it and select again.",
   "lot_assign_exceeds_unlotted": "This branch only has {available} without a lot: you can't assign more than that.",
   "lot_assign_duplicate_code": "The same lot appears twice: combine it into a single row.",
   "lot_assign_unlotted_changed": "The quantity without a lot changed while you were assigning: there are now {available}. Check it and try again.",

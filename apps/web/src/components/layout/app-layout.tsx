@@ -106,11 +106,18 @@ function Shell({ children }: { children: React.ReactNode }) {
           su `overflow-x-auto`, y la PÁGINA entera se desborda — el encabezado
           queda cortado a mitad de pantalla y el celular arrastra el menú.
 
+          Con una barra pegada abajo (`data-slot="bottom-bar"`) recorta con
+          `clip`: `hidden` vuelve al `<main>` su propia caja con scroll, y ahí
+          la barra se queda al final del contenido. Solo en esas pantallas,
+          para no despertar otros `sticky` que hoy no hacen nada.
+
           El padding es menor en celular: 16px de cada lado sobre 390px de
           ancho se come el 8% de la pantalla.
         */}
         <BillingBanner />
-        <main className="min-w-0 flex-1 overflow-x-hidden p-3 sm:p-4">{children}</main>
+        <main className="min-w-0 flex-1 overflow-x-hidden p-3 has-data-[slot=bottom-bar]:overflow-x-clip sm:p-4">
+          {children}
+        </main>
         <PlanGate />
         {/* F11-SITE-LEGAL-03: acá y no en el root porque es una pared para
             quien YA entró — en /login no hay a quién pedirle nada. Dormido no

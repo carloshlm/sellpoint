@@ -10,6 +10,7 @@ import { DocumentPdfService } from "./document-pdf.service";
 import { DocumentSpreadsheetService } from "./document-spreadsheet";
 import { DocumentsController } from "./documents.controller";
 import { DocumentsService } from "./documents.service";
+import { ExpiredExitsService } from "./expired-exits.service";
 import { InventoryExportService } from "./inventory-export.service";
 import { KardexController } from "./kardex.controller";
 import { KardexService } from "./kardex.service";
@@ -37,6 +38,7 @@ import { TransfersService } from "./transfers.service";
     DocumentImportService,
     StockLedgerService,
     ConfirmService,
+    ExpiredExitsService,
     InventoryExportService,
     DocumentPdfService,
     DocumentSpreadsheetService,

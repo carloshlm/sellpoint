@@ -254,6 +254,21 @@ export interface UpsertLineInput {
  * Una línea de "próximos a vencer". `daysLeft` es negativo en lo YA vencido, y
  * eso aparece igual: sigue en el estante y hay que sacarlo.
  */
+/** Un renglón elegido de «Próximos a vencer» (F10-EXPIRED). */
+export interface ExpiredLotSelection {
+  lotId: string;
+  warehouseId: string;
+  location: string;
+}
+
+/** Una de las salidas en borrador que se crearon: una por sucursal. */
+export interface ExpiredExit {
+  id: string;
+  folio: string;
+  warehouse: { id: string; name: string };
+  lineCount: number;
+}
+
 export interface ExpiringRow {
   productId: string;
   sku: string;
@@ -264,6 +279,11 @@ export interface ExpiringRow {
   quantity: string;
   daysLeft: number;
   expired: boolean;
+  /**
+   * F10-EXPIRED — la salida sin confirmar que ya lleva este lote. OPCIONAL:
+   * durante un deploy, un API anterior no lo manda.
+   */
+  draft?: { id: string; folio: string } | null;
   /**
    * F10-KPI-09 — el costo promedio por unidad y lo que vale la fila (cantidad
    * × ese costo), como texto con dos decimales. Solo viajan con

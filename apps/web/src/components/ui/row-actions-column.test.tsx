@@ -108,7 +108,6 @@ describe("la columna de acciones de los listados", () => {
     "components/billing/payment-history-table.tsx",
     "components/catalog/composition-tab.tsx",
     "components/catalog/quick-catalog-table.tsx",
-    "components/inventory/expiring-list.tsx",
     "components/inventory/transfers-list.tsx",
     "components/profile/reception-settings.tsx",
     "components/purchase-orders/purchase-order-lines-table.tsx",

@@ -4,12 +4,12 @@ import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { I18nextProvider } from "react-i18next";
 import { buildAuthUser } from "@/test/auth-fixture";
-import { expectRowActionsColumn } from "@/test/row-actions";
+import { giveSeveralBranches } from "@/test/branches";
 import { buildWarehouse } from "@/test/warehouse-fixture";
 import { summarizeExpiringValue } from "../components/inventory/expiring-list";
 import { createI18n } from "../i18n";
 import * as inventoryApi from "../lib/inventory/api";
-import type { ExpiringRow } from "../lib/inventory/types";
+import type { ExpiredExit, ExpiringRow } from "../lib/inventory/types";
 import { createQueryClient } from "../lib/query-client";
 import * as warehousesApi from "../lib/warehouses/api";
 import { routeTree } from "../routeTree.gen";
@@ -24,6 +24,7 @@ import { type AuthUser, useAuthStore } from "../stores/auth.store";
  */
 vi.mock("../lib/inventory/api", () => ({
   listExpiring: vi.fn(),
+  createExpiredExits: vi.fn(),
   getDocument: vi.fn(),
   updateDocumentHeader: vi.fn(),
   updateDocumentLine: vi.fn(),
@@ -149,14 +150,6 @@ describe("Próximos a vencer (F3-LOTS-03)", () => {
     expect(mocked.listExpiring).toHaveBeenCalledWith(expect.objectContaining({ days: 30 }));
   });
 
-  // Carlos (2026-11-01): toda columna de acciones lleva su título.
-  it("la última columna se titula «Acciones» y la salida va en ella", async () => {
-    await renderExpiring();
-
-    const [salida] = await screen.findAllByRole("button", { name: "Dar salida por caducado" });
-    expectRowActionsColumn(salida as HTMLElement);
-  });
-
   it("cambiar el filtro a 7 días vuelve a consultar", async () => {
     const { user } = await renderExpiring();
     await screen.findByText("YOG-1");
@@ -229,53 +222,272 @@ describe("Próximos a vencer (F3-LOTS-03)", () => {
   });
 
   /**
-   * El botón crea la Salida con motivo `expired` en la sucursal donde ESTÁ el
-   * lote: dar salida por caducado desde otra sucursal no tendría sentido.
+   * F10-EXPIRED (Carlos, 2026-12-25) — una salida por renglón eran una docena
+   * de documentos para el mismo trabajo. Ahora se eligen los lotes, o todos, y
+   * sale una en borrador por sucursal.
    */
-  it("«Dar salida por caducado» crea la salida en la sucursal del lote", async () => {
-    mocked.createDocument.mockResolvedValue({
+  describe("dar salida a varios caducados (F10-EXPIRED)", () => {
+    const vencida = (id: string, overrides: Partial<ExpiringRow> = {}) =>
+      fila({
+        lot: { id, lotCode: `CAD-${id}`, expiresAt: "2026-06-01T00:00:00.000Z" },
+        daysLeft: -12,
+        expired: true,
+        draft: null,
+        ...overrides,
+      });
+    const NORTE = { id: "w2", name: "Norte" };
+    const exit = (overrides: Partial<ExpiredExit> = {}): ExpiredExit => ({
       id: "doc-9",
       folio: "SAL-000200",
-      type: "exit",
-      status: "draft",
       warehouse: { id: "w1", name: "Central" },
-      reasonCode: null,
-      reference: null,
-      lineCount: 0,
-      createdAt: "2026-08-18T00:00:00.000Z",
-      createdBy: null,
-      confirmedAt: null,
-      canceledAt: null,
+      lineCount: 1,
+      ...overrides,
     });
-    mocked.updateDocumentHeader.mockResolvedValue({} as never);
-    mocked.addDocumentLine.mockResolvedValue({});
-    const { user } = await renderExpiring();
-    await screen.findByText("YOG-1");
+    const casilla = (name: string | RegExp) => screen.findByRole("checkbox", { name });
+    const boton = () => screen.getByRole("button", { name: "Dar salida por caducado" });
+    const barra = () => within(screen.getByTestId("expired-exit-bar"));
 
-    await user.click(screen.getByRole("button", { name: /dar salida/i }));
+    it("solo lo vencido lleva casilla: lo que todavía se vende no", async () => {
+      mocked.listExpiring.mockResolvedValue([vencida("a"), fila()]);
+      await renderExpiring();
 
-    await waitFor(() => {
-      expect(mocked.createDocument).toHaveBeenCalledWith({ type: "exit", warehouseId: "w1" });
+      const casillas = await screen.findAllByRole("checkbox");
+      expect(casillas.map((c) => c.getAttribute("aria-label"))).toEqual([
+        "Seleccionar todo lo vencido",
+        "Seleccionar el lote CAD-a de Yogur natural, Central · A-1",
+      ]);
+      // Sin nada elegido la barra dice qué hacer, y el botón espera.
+      expect(barra().getByText(/^Selecciona los lotes vencidos/)).toBeInTheDocument();
+      expect(boton()).toBeDisabled();
     });
-    // El motivo y la línea van precargados: quien llega acá ya sabe qué va a
-    // sacar, y volver a elegirlo sería pedirle el dato dos veces.
-    await waitFor(() => {
-      expect(mocked.updateDocumentHeader).toHaveBeenCalledWith(
-        "doc-9",
-        expect.objectContaining({ reasonCode: "expired" }),
+
+    it("sin nada vencido no hay casillas ni botón", async () => {
+      await renderExpiring();
+      await screen.findByText("YOG-1");
+      expect(screen.queryByRole("checkbox")).not.toBeInTheDocument();
+      expect(screen.queryByTestId("expired-exit-bar")).not.toBeInTheDocument();
+    });
+
+    it("los elegidos viajan en una sola petición, y con una salida se abre su borrador", async () => {
+      mocked.listExpiring.mockResolvedValue([
+        vencida("a"),
+        vencida("b", { location: "" }),
+        vencida("c"),
+      ]);
+      mocked.createExpiredExits.mockResolvedValue([exit({ lineCount: 2 })]);
+      mocked.getDocument.mockReturnValue(new Promise(() => {}));
+      const { router, user } = await renderExpiring();
+
+      await user.click(await casilla(/CAD-a/));
+      await user.click(await casilla(/CAD-b/));
+      expect(barra().getByText("2 lotes seleccionados")).toBeInTheDocument();
+      await user.click(boton());
+
+      await waitFor(() =>
+        expect(router.state.location.pathname).toBe("/movements/documents/doc-9"),
       );
-      expect(mocked.addDocumentLine).toHaveBeenCalledWith(
-        "doc-9",
-        expect.objectContaining({ productId: "p1", lotCode: "st10", quantity: 4 }),
+      expect(mocked.createExpiredExits).toHaveBeenCalledTimes(1);
+      expect(mocked.createExpiredExits.mock.calls[0]?.[0]).toEqual([
+        { lotId: "a", warehouseId: "w1", location: "A-1" },
+        { lotId: "b", warehouseId: "w1", location: "" },
+      ]);
+    });
+
+    it("«Seleccionar todo» marca y desmarca todo lo vencido", async () => {
+      mocked.listExpiring.mockResolvedValue([vencida("a"), vencida("b"), fila()]);
+      const { user } = await renderExpiring();
+
+      const todos = await casilla("Seleccionar todo lo vencido");
+      await user.click(todos);
+      expect(todos).toBeChecked();
+      expect(barra().getByText("2 lotes seleccionados")).toBeInTheDocument();
+      await user.click(todos);
+      expect(boton()).toBeDisabled();
+    });
+
+    it("de varias sucursales avisa cuántas salidas serán, y al crearlas enseña sus folios", async () => {
+      mocked.listExpiring.mockResolvedValue([vencida("a"), vencida("b", { warehouse: NORTE })]);
+      mocked.createExpiredExits.mockResolvedValue([
+        exit(),
+        exit({ id: "doc-10", folio: "SAL-000201", warehouse: NORTE, lineCount: 3 }),
+      ]);
+      const { router, user } = await renderExpiring();
+
+      await user.click(await casilla("Seleccionar todo lo vencido"));
+      expect(
+        barra().getByText("Se crearán 2 salidas en borrador, una por sucursal."),
+      ).toBeInTheDocument();
+      await user.click(boton());
+
+      const aviso = within(await screen.findByTestId("expired-exits-created"));
+      expect(aviso.getByText(/^Se crearon 2 salidas en borrador/)).toBeInTheDocument();
+      expect(aviso.getByRole("link", { name: "SAL-000200" })).toHaveAttribute(
+        "href",
+        "/movements/documents/doc-9",
+      );
+      expect(aviso.getByRole("link", { name: "SAL-000201" }).closest("li")).toHaveTextContent(
+        "SAL-000201 · Norte · 3 lotes",
+      );
+      expect(router.state.location.pathname).toBe("/movements/expiring");
+      // Vuelve a leer la lista: esos lotes ya están en su salida.
+      expect(mocked.listExpiring).toHaveBeenCalledTimes(2);
+      expect(boton()).toBeDisabled();
+    });
+
+    it("un lote que ya está en una salida lo dice con su folio, y no se puede elegir otra vez", async () => {
+      mocked.listExpiring.mockResolvedValue([
+        vencida("a", { draft: { id: "doc-7", folio: "SAL-000024" } }),
+        vencida("b"),
+      ]);
+      const { user } = await renderExpiring();
+
+      expect(await screen.findByRole("link", { name: "SAL-000024" })).toHaveAttribute(
+        "href",
+        "/movements/documents/doc-7",
+      );
+      expect(screen.getByText(/^Ya está en/)).toBeInTheDocument();
+      expect(screen.queryByRole("checkbox", { name: /CAD-a/ })).not.toBeInTheDocument();
+      await user.click(await casilla("Seleccionar todo lo vencido"));
+      expect(barra().getByText("1 lote seleccionado")).toBeInTheDocument();
+    });
+
+    it("si la lista cambió mientras tanto, lo dice y la vuelve a leer", async () => {
+      mocked.listExpiring
+        .mockResolvedValueOnce([vencida("a"), vencida("b")])
+        .mockResolvedValue([
+          vencida("a", { draft: { id: "doc-7", folio: "SAL-000024" } }),
+          vencida("b"),
+        ]);
+      mocked.createExpiredExits.mockRejectedValue(new Error("La lista cambió"));
+      const { user } = await renderExpiring();
+
+      await user.click(await casilla("Seleccionar todo lo vencido"));
+      await user.click(boton());
+
+      expect(await barra().findByRole("alert")).toHaveTextContent("La lista cambió");
+      expect(await screen.findByRole("link", { name: "SAL-000024" })).toBeInTheDocument();
+      // El que ya entró en otra salida deja de contar; el otro sigue elegido.
+      expect(barra().getByText("1 lote seleccionado")).toBeInTheDocument();
+      expect(boton()).toBeEnabled();
+    });
+
+    it("si después del rechazo ya no queda nada vencido, el mensaje no se pierde", async () => {
+      mocked.listExpiring.mockResolvedValueOnce([vencida("a")]).mockResolvedValue([]);
+      mocked.createExpiredExits.mockRejectedValue(new Error("La lista cambió"));
+      const { user } = await renderExpiring();
+
+      await user.click(await casilla(/CAD-a/));
+      await user.click(boton());
+
+      expect(await screen.findByText(/nada por vencer/i)).toBeInTheDocument();
+      expect(screen.getByRole("alert")).toHaveTextContent("La lista cambió");
+    });
+
+    /**
+     * Tocar una casilla con la petición en camino soltaba su respuesta: la
+     * salida se creaba y la pantalla no decía ni su folio.
+     */
+    it("mientras se crea la salida, las casillas y los filtros esperan", async () => {
+      mockedWarehouses.mockResolvedValue([buildWarehouse(), buildWarehouse({ id: "w2" })]);
+      mocked.listExpiring.mockResolvedValue([vencida("a"), vencida("b", { warehouse: NORTE })]);
+      let finish: (exits: ExpiredExit[]) => void = () => {};
+      mocked.createExpiredExits.mockReturnValue(
+        new Promise((resolve) => {
+          finish = resolve;
+        }),
+      );
+      const { user } = await renderExpiring([
+        "inventory:read",
+        "inventory:movement",
+        "warehouses:read",
+      ]);
+      giveSeveralBranches();
+      await user.click(await casilla("Seleccionar todo lo vencido"));
+      await user.click(boton());
+
+      for (const control of [
+        ...screen.getAllByRole("checkbox"),
+        screen.getByRole("button", { name: "Vencidos" }),
+        screen.getByRole("button", { name: "90 días" }),
+        screen.getByLabelText("Sucursal"),
+        boton(),
+      ]) {
+        expect(control).toBeDisabled();
+      }
+
+      finish([exit(), exit({ id: "doc-10", folio: "SAL-000201", warehouse: NORTE })]);
+      expect(await screen.findByTestId("expired-exits-created")).toHaveTextContent("SAL-000201");
+      expect(screen.getByRole("button", { name: "Vencidos" })).toBeEnabled();
+    });
+
+    it("el filtro de sucursal acota la lista y el Excel, y suelta lo elegido", async () => {
+      mockedWarehouses.mockResolvedValue([
+        buildWarehouse(),
+        buildWarehouse({ id: "w2", name: "Norte" }),
+      ]);
+      mocked.listExpiring.mockResolvedValue([vencida("a")]);
+      const { user } = await renderExpiring([
+        "inventory:read",
+        "inventory:movement",
+        "warehouses:read",
+      ]);
+      await user.click(await casilla(/CAD-a/));
+      // Con una sola sucursal no hay nada que filtrar.
+      expect(screen.queryByLabelText("Sucursal")).not.toBeInTheDocument();
+      giveSeveralBranches();
+
+      // Abre en «Todas»: la asignada no se elige sola en una consulta.
+      const filtro = await screen.findByDisplayValue("Todas las sucursales");
+      expect(filtro).toBe(screen.getByLabelText("Sucursal"));
+      await user.selectOptions(filtro, "Norte");
+
+      await waitFor(() =>
+        expect(mocked.listExpiring).toHaveBeenLastCalledWith({ days: 30, warehouseId: "w2" }),
+      );
+      expect(await casilla(/CAD-a/)).not.toBeChecked();
+      await user.click(screen.getByRole("button", { name: /exportar/i }));
+      await waitFor(() =>
+        expect(mocked.downloadExpiring).toHaveBeenCalledWith({ days: 30, warehouseId: "w2" }),
       );
     });
-  });
 
-  it("sin `inventory:movement` se ve pero no se puede dar salida", async () => {
-    await renderExpiring(["inventory:read"]);
+    it("con `reports:read` dice cuánto vale lo elegido; sin él, solo cuántos lotes", async () => {
+      mocked.listExpiring.mockResolvedValue([
+        vencida("a", { unitCost: "8.00", value: "32.00" }),
+        vencida("b", { unitCost: "3.52", value: "10.55" }),
+        vencida("c", { productId: "p3", unitCost: null, value: null }),
+      ]);
+      const { user } = await renderExpiring([
+        "inventory:read",
+        "inventory:movement",
+        "reports:read",
+      ]);
+      await user.click(await casilla(/CAD-a/));
+      expect(barra().getByText("$32.00 al costo")).toBeInTheDocument();
+      await user.click(await casilla("Seleccionar todo lo vencido"));
+      expect(barra().getByText("$42.55 al costo")).toBeInTheDocument();
+      expect(barra().getByText("sin contar 1 producto sin costo")).toBeInTheDocument();
+    });
 
-    await screen.findByText("YOG-1");
-    expect(screen.queryByRole("button", { name: /dar salida/i })).not.toBeInTheDocument();
+    it("más de 500 a la vez no se mandan: dice cuántos caben", async () => {
+      mocked.listExpiring.mockResolvedValue(
+        Array.from({ length: 501 }, (_, i) => vencida(String(i))),
+      );
+      const { user } = await renderExpiring();
+      await user.click(await casilla("Seleccionar todo lo vencido"));
+
+      expect(barra().getByText(/^Puedes dar salida a 500 lotes a la vez/)).toBeInTheDocument();
+      expect(boton()).toBeDisabled();
+    }, 20_000);
+
+    it("sin `inventory:movement` se ve pero no se puede dar salida", async () => {
+      mocked.listExpiring.mockResolvedValue([vencida("a")]);
+      await renderExpiring(["inventory:read"]);
+
+      await screen.findByText("YOG-1");
+      expect(screen.queryByRole("checkbox")).not.toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: /dar salida/i })).not.toBeInTheDocument();
+    });
   });
 
   /**
@@ -308,9 +520,6 @@ describe("Próximos a vencer (F3-LOTS-03)", () => {
         screen.getByText("$42.55 al costo en los próximos 30 días", { exact: false }),
       ).toBeInTheDocument();
       expect(screen.queryByText(/sin contar/)).not.toBeInTheDocument();
-      // La columna nueva va antes de las acciones: «Acciones» sigue siendo la última.
-      const [salida] = screen.getAllByRole("button", { name: "Dar salida por caducado" });
-      expectRowActionsColumn(salida as HTMLElement);
     });
 
     it("el total dice el plazo que está elegido, y «ya vencido» con Vencidos", async () => {

@@ -14,6 +14,7 @@ import { WeightedCostService } from "../cost/weighted-cost.service";
 import type { ExpandedLine } from "./composition-expander";
 import { loadUnlottedRemainder } from "./count-buckets";
 import { DocumentsService } from "./documents.service";
+import { type ExitDraft, findExitDrafts } from "./exit-drafts";
 import { nextFolio } from "./folio";
 import { resolveLines } from "./line-resolver";
 import { assertLotExpiry } from "./lot-expiry";
@@ -51,6 +52,8 @@ export interface ExpiringRow {
   /** Negativo si ya venció. */
   daysLeft: number;
   expired: boolean;
+  /** La salida sin confirmar que ya lleva este lote, o `null` (F10-EXPIRED). */
+  draft: ExitDraft | null;
   /**
    * F10-KPI-09 — el costo promedio ponderado por unidad base, con dos
    * decimales. Presente SOLO con `reports:read` (ver `canReadCost`); `null`
@@ -613,10 +616,26 @@ export class LotsService {
             },
           },
         },
-        orderBy: [{ lot: { expiresAt: "asc" } }, { lot: { lotCode: "asc" } }],
+        // Hasta la ubicación: un lote sale una vez por lugar, y sin decir el
+        // orden esos renglones cambiaban de sitio entre una lectura y otra,
+        // justo donde ahora se marcan (F10-EXPIRED).
+        orderBy: [
+          { lot: { expiresAt: "asc" } },
+          { lot: { lotCode: "asc" } },
+          { lotId: "asc" },
+          { warehouse: { name: "asc" } },
+          { location: "asc" },
+        ],
       });
 
       const MS_POR_DIA = 24 * 60 * 60 * 1000;
+      const lugar = (row: (typeof rows)[number]) => ({
+        productId: row.lot.product.id,
+        lotCode: row.lot.lotCode,
+        warehouseId: row.warehouse.id,
+        location: row.location,
+      });
+      const borradorDe = await findExitDrafts(tx, user.tenantId, rows.map(lugar));
 
       return rows.map((row) => {
         const expiresAt = row.lot.expiresAt as Date;
@@ -632,6 +651,7 @@ export class LotsService {
           quantity: row.quantity.toString(),
           daysLeft,
           expired: daysLeft < 0,
+          draft: borradorDe(lugar(row)),
         };
       });
     });

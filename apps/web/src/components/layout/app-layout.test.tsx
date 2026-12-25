@@ -77,12 +77,17 @@ describe("layout que encoge (LEY de responsive)", () => {
    * arrastra el menú de lado. Es seguro porque todo lo ancho que tenemos
    * (las tablas) ya vive en su propia caja con scroll — nada queda
    * inaccesible, solo deja de empujar.
+   *
+   * Con una barra pegada abajo recorta con `clip` (F10-EXPIRED, 2026-12-25):
+   * `hidden` vuelve al `<main>` su propia caja con scroll, y ahí la barra se
+   * queda al final del contenido en vez de pegarse al borde de la pantalla.
    */
   it("el <main> no deja que la página se deslice de lado", () => {
     const contenido = readFileSync(LAYOUT, "utf-8");
     const main = contenido.split("\n").find((linea) => /<main\s/.test(linea));
 
     expect(main).toContain("overflow-x-hidden");
+    expect(main).toContain("has-data-[slot=bottom-bar]:overflow-x-clip");
   });
 });
 

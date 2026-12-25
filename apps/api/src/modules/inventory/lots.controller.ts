@@ -13,13 +13,16 @@ import { RequirePermissions } from "../auth/decorators/require-permissions.decor
 import type { AuthUser } from "../auth/types/auth-user";
 import { RequiresFeature } from "../billing/decorators/requires-feature.decorator";
 import {
+  type ExpiredExitsDto,
   type ExpiringExportQueryDto,
   type ExpiringQueryDto,
+  expiredExitsSchema,
   expiringExportQuerySchema,
   expiringQuerySchema,
   type ProductLotsQueryDto,
   productLotsQuerySchema,
 } from "./dto/lots-query.dto";
+import { ExpiredExitsService } from "./expired-exits.service";
 import { InventoryExportService } from "./inventory-export.service";
 import { LotsService } from "./lots.service";
 
@@ -124,6 +127,7 @@ export class LotsController {
   constructor(
     private readonly lots: LotsService,
     private readonly exports: InventoryExportService,
+    private readonly expiredExits: ExpiredExitsService,
   ) {}
 
   @Get("products/:id/lots")
@@ -179,6 +183,24 @@ export class LotsController {
     // costo y el valor de cada fila viajan solo con `reports:read`
     // (F10-KPI-09): gating por campo, dentro del servicio.
     return this.lots.listExpiring(user, scope, query);
+  }
+
+  /**
+   * F10-EXPIRED: los renglones vencidos que la persona eligió, en una salida
+   * en borrador por sucursal. Los pide `inventory:movement`, como crear
+   * cualquier movimiento.
+   */
+  @RequiresFeature("lots")
+  @Post("inventory/expiring/exits")
+  @RequirePermissions("inventory:movement")
+  createExpiredExits(
+    @CurrentUser() user: AuthUser,
+    @CurrentUserScope() scope: UserScope,
+    @Body(new ZodValidationPipe(expiredExitsSchema, "inventory.invalid_body"))
+    dto: ExpiredExitsDto,
+    @Req() request: RequestWithLocale,
+  ) {
+    return this.expiredExits.create(user, scope, dto.lots, getLocale(request));
   }
 
   @Get("warehouses/:id/locations")
