@@ -1,6 +1,5 @@
 import { type Currency, formatMoney } from "@sellpoint/shared";
 import { Link } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { DateRangeFilter, type RangoDeFechas } from "@/components/common/date-range-filter";
 import { SupplierPicker } from "@/components/suppliers/supplier-picker";
@@ -14,6 +13,7 @@ import { TableSkeleton } from "@/components/ui/table-skeleton";
 import { usePermissions } from "@/lib/auth/permissions";
 import { usePlan } from "@/lib/billing/use-plan";
 import { businessToday, formatCalendarDate } from "@/lib/inventory/format-date";
+import { useKeptPage, useKeptState } from "@/lib/nav/kept-filters";
 import type { PurchaseOrderRow } from "@/lib/purchase-orders/api";
 import { usePurchaseOrders } from "@/lib/purchase-orders/hooks";
 import { useFolioPrefix } from "@/lib/tenant/folio-prefix";
@@ -52,16 +52,12 @@ export function PurchaseOrderList() {
   const currency = (useAuthStore((s) => s.user?.tenant.currency) ?? "MXN") as Currency;
   const hoy = businessToday(useAuthStore((s) => s.user?.tenant.timezone));
 
-  const [folio, setFolio] = useState("");
+  const [folio, setFolio] = useKeptState("folio", "");
   const folioBuscado = useDebouncedValue(folio.trim());
-  const [filtro, setFiltro] = useState<Filtro>("todas");
-  const [proveedor, setProveedor] = useState<string | null>(null);
-  const [rango, setRango] = useState<RangoDeFechas>({ from: "", to: "" });
-  const [pagina, setPagina] = useState(1);
-  // biome-ignore lint/correctness/useExhaustiveDependencies: las deps SON los filtros
-  useEffect(() => {
-    setPagina(1);
-  }, [folioBuscado, filtro, proveedor, rango.from, rango.to]);
+  const [filtro, setFiltro] = useKeptState<Filtro>("status", "todas");
+  const [proveedor, setProveedor] = useKeptState<string | null>("supplierId", null);
+  const [rango, setRango] = useKeptState<RangoDeFechas>("dates", { from: "", to: "" });
+  const [pagina, setPagina] = useKeptPage([folioBuscado, filtro, proveedor, rango.from, rango.to]);
 
   const { data, isPending, error } = usePurchaseOrders({
     ...(folioBuscado !== "" && { folio: folioBuscado }),

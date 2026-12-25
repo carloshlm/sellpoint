@@ -113,6 +113,9 @@ regresar a él.
   entera 1 L**.
 - En las pantallas que abres directo del menú no aparece, porque no hay a dónde
   regresar.
+- Al regresar a una lista, sigue como la dejaste: con lo que buscaste, sus
+  filtros y la página en la que ibas. Si te vas a otra sección y vuelves a entrar
+  desde el menú, empieza limpia.
 - El camino es siempre el mismo, sin importar cómo llegaste. Para volver a lo
   último que viste, usa el botón de atrás de tu navegador o de tu celular.
 

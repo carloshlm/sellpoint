@@ -21,6 +21,7 @@ import {
 import { formatCalendarDate } from "@/lib/inventory/format-date";
 import { useExpiring } from "@/lib/inventory/hooks";
 import type { ExpiringRow } from "@/lib/inventory/types";
+import { useKeptState } from "@/lib/nav/kept-filters";
 import { useAuthStore } from "@/stores/auth.store";
 
 /**
@@ -85,7 +86,7 @@ export function ExpiringList() {
   const { t } = useTranslation();
   // 30 días al entrar: el plazo con el que se planea la semana. Lo vencido se
   // pide a propósito, no se impone al abrir.
-  const [filtro, setFiltro] = useState<Filtro>(30);
+  const [filtro, setFiltro] = useKeptState<Filtro>("expiresWithin", 30);
   const soloVencidos = filtro === "expired";
   const consulta = soloVencidos ? { days: 0, onlyExpired: true } : { days: filtro };
   const [exportando, setExportando] = useState(false);

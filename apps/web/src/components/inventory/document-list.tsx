@@ -15,6 +15,7 @@ import { usePermissions } from "@/lib/auth/permissions";
 import { formatBusinessDate } from "@/lib/inventory/format-date";
 import { useCreateDocument, useDocuments } from "@/lib/inventory/hooks";
 import type { DocumentStatus, InventoryDocumentType } from "@/lib/inventory/types";
+import { useKeptPage, useKeptState } from "@/lib/nav/kept-filters";
 import { useAuthStore } from "@/stores/auth.store";
 import { WarehouseSelect } from "./warehouse-select";
 
@@ -59,33 +60,23 @@ export function DocumentList({ type }: DocumentListProps) {
   const timeZone = useAuthStore((s) => s.user?.tenant?.timezone);
   const locale = localeToBcp47(resolveUiLocale(i18n));
 
-  const [folioInput, setFolioInput] = useState("");
-  const [folio, setFolio] = useState("");
-  const [status, setStatus] = useState<DocumentStatus | undefined>(undefined);
+  const [folioInput, setFolioInput] = useKeptState("folioInput", "");
+  const [folio, setFolio] = useKeptState("folio", "");
+  const [status, setStatus] = useKeptState<DocumentStatus | undefined>("status", undefined);
   // F3-HOME-04: arranca en null y es `WarehouseSelect` quien avisa cuál elegir
   // —el asignado del usuario, o el único si hay uno solo—. La decisión vive
   // ahí porque ahí está la lista de opciones: preseleccionar acá, sin saber si
   // el asignado está disponible, ofrecería un almacén que el API rechaza.
-  const [warehouseId, setWarehouseId] = useState<string | null>(null);
+  const [warehouseId, setWarehouseId] = useKeptState<string | null>("warehouseId", null);
   /**
    * Sin rango al abrir, a diferencia del Kardex y a propósito: este listado se
    * abre para encontrar el documento que se acaba de crear, y un rango por
    * defecto escondería los borradores viejos que alguien dejó a medias — que
    * es justo lo que hay que ver.
    */
-  const [rango, setRango] = useState<RangoDeFechas>({ from: "", to: "" });
-  const [pagina, setPagina] = useState(1);
+  const [rango, setRango] = useKeptState<RangoDeFechas>("dates", { from: "", to: "" });
 
-  /**
-   * Cualquier filtro VUELVE a la página 1, y el reset vive acá y no en cada
-   * `onChange`: quedarse en la página 3 de un filtro que ahora tiene una sola
-   * página muestra una tabla vacía que parece un bug — y un filtro nuevo que
-   * alguien agregue mañana solo tiene que sumarse a estas deps.
-   */
-  // biome-ignore lint/correctness/useExhaustiveDependencies: las deps SON los filtros; `type` cambia de pantalla y también resetea
-  useEffect(() => {
-    setPagina(1);
-  }, [type, folio, status, warehouseId, rango.from, rango.to]);
+  const [pagina, setPagina] = useKeptPage([type, folio, status, warehouseId, rango.from, rango.to]);
 
   // Entradas y salidas guardan una referencia (en una entrada de compra, la
   // factura del proveedor) y el API la busca junto con el folio (Carlos,
@@ -101,7 +92,7 @@ export function DocumentList({ type }: DocumentListProps) {
   useEffect(() => {
     const timer = setTimeout(() => setFolio(folioInput.trim()), DEBOUNCE_MS);
     return () => clearTimeout(timer);
-  }, [folioInput]);
+  }, [folioInput, setFolio]);
 
   const { data, isPending } = useDocuments({
     type,

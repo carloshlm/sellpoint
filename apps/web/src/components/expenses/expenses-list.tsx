@@ -21,6 +21,7 @@ import {
 import { useExpenseCategories } from "@/lib/expenses/categories-hooks";
 import { useExpenses } from "@/lib/expenses/hooks";
 import { formatCalendarDate } from "@/lib/inventory/format-date";
+import { useKeptState } from "@/lib/nav/kept-filters";
 import { useDebouncedValue } from "@/lib/use-debounced-value";
 import { useAuthStore } from "@/stores/auth.store";
 
@@ -46,13 +47,16 @@ export function ExpensesList({
   const { canWrite } = usePlan();
   const canManage = has("expenses:manage") && canWrite;
 
-  const [texto, setTexto] = useState("");
+  const [texto, setTexto] = useKeptState("query", "");
   const termino = useDebouncedValue(texto.trim());
-  const [estado, setEstado] = useState<"todos" | ExpenseStatus>("todos");
-  const [pago, setPago] = useState<"todos" | ExpensePaymentStatus>(initialPaymentStatus ?? "todos");
-  const [categoria, setCategoria] = useState("");
-  const [rango, setRango] = useState<RangoDeFechas>({ from: "", to: "" });
-  const [pagina, setPagina] = useState(1);
+  const [estado, setEstado] = useKeptState<"todos" | ExpenseStatus>("status", "todos");
+  const [pago, setPago] = useKeptState<"todos" | ExpensePaymentStatus>(
+    "paymentStatus",
+    initialPaymentStatus ?? "todos",
+  );
+  const [categoria, setCategoria] = useKeptState("categoryId", "");
+  const [rango, setRango] = useKeptState<RangoDeFechas>("dates", { from: "", to: "" });
+  const [pagina, setPagina] = useKeptState("page", 1);
   const [exportando, setExportando] = useState(false);
 
   const filtros = {

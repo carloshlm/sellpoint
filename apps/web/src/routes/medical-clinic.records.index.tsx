@@ -1,6 +1,6 @@
 import { localCalendarDate } from "@sellpoint/shared";
 import { createFileRoute } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { OnboardingGate } from "@/components/auth/onboarding-gate";
 import { PermissionGate } from "@/components/auth/permission-gate";
@@ -14,6 +14,7 @@ import { Paginator } from "@/components/ui/paginator";
 import { TableSkeleton } from "@/components/ui/table-skeleton";
 import { apiErrorMessage } from "@/lib/api-error-message";
 import { useRecords } from "@/lib/medical-clinic/hooks";
+import { useKeptPage, useKeptState } from "@/lib/nav/kept-filters";
 import { useDebouncedValue } from "@/lib/use-debounced-value";
 import { useAuthStore } from "@/stores/auth.store";
 
@@ -47,14 +48,10 @@ function RecordsContent() {
   const { t } = useTranslation();
   const timeZone = useAuthStore((state) => state.user?.tenant?.timezone ?? "UTC");
   const [hoy] = useState(() => localCalendarDate(timeZone, new Date()));
-  const [query, setQuery] = useState("");
+  const [query, setQuery] = useKeptState("query", "");
   const termino = useDebouncedValue(query.trim());
-  const [rango, setRango] = useState<RangoDeFechas>({ from: hoy, to: hoy });
-  const [pagina, setPagina] = useState(1);
-  // biome-ignore lint/correctness/useExhaustiveDependencies: las deps SON los filtros
-  useEffect(() => {
-    setPagina(1);
-  }, [termino, rango.from, rango.to]);
+  const [rango, setRango] = useKeptState<RangoDeFechas>("dates", { from: hoy, to: hoy });
+  const [pagina, setPagina] = useKeptPage([termino, rango.from, rango.to]);
 
   const { data, error, isPending } = useRecords({
     query: termino || undefined,

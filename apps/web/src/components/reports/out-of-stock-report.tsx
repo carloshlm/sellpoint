@@ -17,6 +17,7 @@ import { usePermissions } from "@/lib/auth/permissions";
 import { usePlan } from "@/lib/billing/use-plan";
 import type { DeactivateProductsResult } from "@/lib/catalog/api";
 import { useDeactivateProducts } from "@/lib/catalog/hooks";
+import { useKeptState } from "@/lib/nav/kept-filters";
 import {
   downloadOutOfStockReport,
   type OutOfStockReportQuery,
@@ -50,10 +51,10 @@ export function OutOfStockReport() {
   const canDeactivate = has("products:manage") && canWrite;
   const canOpenProducts = has("products:read");
 
-  const [searchText, setSearchText] = useState("");
+  const [searchText, setSearchText] = useKeptState("search", "");
   const search = useDebouncedValue(searchText.trim());
-  const [warehouseId, setWarehouseId] = useState<string | null>(null);
-  const [page, setPage] = useState(1);
+  const [warehouseId, setWarehouseId] = useKeptState<string | null>("warehouseId", null);
+  const [page, setPage] = useKeptState("page", 1);
 
   // Solo lo que se VE: cambiar de página o de filtro suelta la selección, para
   // no desactivar algo que ya no está en la pantalla.

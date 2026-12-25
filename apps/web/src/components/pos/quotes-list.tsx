@@ -1,6 +1,6 @@
 import { type Currency, formatMoney } from "@sellpoint/shared";
 import { Link } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ConfirmDialog } from "@/components/common/confirm-dialog";
 import { DateRangeFilter, type RangoDeFechas } from "@/components/common/date-range-filter";
@@ -14,6 +14,7 @@ import { TABLE_HEAD_ROW, TABLE_ROW_HOVER } from "@/components/ui/table";
 import { TableSkeleton } from "@/components/ui/table-skeleton";
 import { formatBusinessDate } from "@/lib/inventory/format-date";
 import { moduleNameKey } from "@/lib/modules/nav";
+import { useKeptPage, useKeptState } from "@/lib/nav/kept-filters";
 import type { QuoteOrigin, QuoteRow } from "@/lib/pos/api";
 import { useCancelQuote, useQuotes } from "@/lib/pos/hooks";
 import { useFolioPrefix } from "@/lib/tenant/folio-prefix";
@@ -38,24 +39,20 @@ export function QuotesList() {
   const locale = useAuthStore((s) => s.user?.locale ?? "es");
   const currency = (useAuthStore((s) => s.user?.tenant.currency) ?? "MXN") as Currency;
 
-  const [folio, setFolio] = useState("");
-  const [estado, setEstado] = useState<"todas" | "open" | "loaded" | "canceled">("todas");
-  const [origen, setOrigen] = useState<QuoteOrigin>("direct");
+  const [folio, setFolio] = useKeptState("folio", "");
+  const [estado, setEstado] = useKeptState<"todas" | "open" | "loaded" | "canceled">(
+    "status",
+    "todas",
+  );
+  const [origen, setOrigen] = useKeptState<QuoteOrigin>("origin", "direct");
   /**
    * Sin rango al abrir, a diferencia del Kardex: acá se entra a buscar «la
    * cotización de la semana pasada», y un rango
    * por defecto escondería justo lo que se busca.
    */
-  const [rango, setRango] = useState<RangoDeFechas>({ from: "", to: "" });
+  const [rango, setRango] = useKeptState<RangoDeFechas>("dates", { from: "", to: "" });
 
-  const [pagina, setPagina] = useState(1);
-
-  // Cualquier filtro vuelve a la página 1: quedarse en la 3 de un filtro que
-  // ahora tiene una sola página muestra una tabla vacía que parece un bug.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: las deps SON los filtros
-  useEffect(() => {
-    setPagina(1);
-  }, [folio, estado, origen, rango.from, rango.to]);
+  const [pagina, setPagina] = useKeptPage([folio, estado, origen, rango.from, rango.to]);
 
   const { data, isPending, error } = useQuotes({
     ...(folio.trim() !== "" && { folio: folio.trim() }),

@@ -1,6 +1,7 @@
 import { Link, type LinkProps } from "@tanstack/react-router";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useTranslation } from "react-i18next";
+import { useKeptBranch } from "@/lib/nav/kept-filters";
 import { useTrail } from "@/lib/nav/open-screen";
 import type { TrailLevel } from "@/lib/nav/trail";
 import { useMenu } from "@/lib/nav/use-menu";
@@ -16,6 +17,7 @@ import { useMenu } from "@/lib/nav/use-menu";
 export function ScreenTrail() {
   const { t } = useTranslation();
   const trail = useTrail(useMenu());
+  useKeptBranch(trail);
   const up = trail.parents.at(-1);
   if (up === undefined) return null;
 

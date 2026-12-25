@@ -56,6 +56,7 @@ import { useCatalogFields, useCatalogs } from "@/lib/catalogs/hooks";
 import { fieldErrorsOf } from "@/lib/field-errors";
 import { languageName } from "@/lib/language-name";
 import { moneyInitialValue, moneyInputError } from "@/lib/money";
+import { useKeptState } from "@/lib/nav/kept-filters";
 import { useOpenScreen } from "@/lib/nav/open-screen";
 import { listedModelOf } from "@/lib/product-models/api";
 import { useModelProducts, useVariantsEnabled } from "@/lib/product-models/hooks";
@@ -140,11 +141,11 @@ function ProductsContent() {
   const { canWrite } = usePlan();
   const canManage = has("products:manage") && canWrite;
 
-  const [query, setQuery] = useState("");
-  const [onlyComposite, setOnlyComposite] = useState(false);
+  const [query, setQuery] = useKeptState("query", "");
+  const [onlyComposite, setOnlyComposite] = useKeptState("onlyComposite", false);
   // S7.5 — el listado trae solo los activos; los desactivados se ven aquí.
-  const [onlyDeactivated, setOnlyDeactivated] = useState(false);
-  const [page, setPage] = useState(1);
+  const [onlyDeactivated, setOnlyDeactivated] = useKeptState("onlyDeactivated", false);
+  const [page, setPage] = useKeptState("page", 1);
   // El producto abierto sale de la URL, no del estado: ver el docblock de
   // `Route`. `creating` sí es estado — un formulario a medio llenar no es un
   // lugar al que se pueda volver con un enlace.

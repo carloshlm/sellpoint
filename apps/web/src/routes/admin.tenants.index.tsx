@@ -1,7 +1,6 @@
 import { BUSINESS_TYPES, type BusinessTypeFilter, NO_BUSINESS_TYPE } from "@sellpoint/shared";
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, Link, Navigate } from "@tanstack/react-router";
-import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { businessTypeLabelKey } from "@/business-types/labels";
 import { BackofficeNeedsPasskey, needsPasskey } from "@/components/admin/backoffice-needs-passkey";
@@ -24,6 +23,7 @@ import { type AdminTenants, getAdminTenants } from "@/lib/billing/api";
 import { formatDeadline } from "@/lib/billing/dates";
 import { formatBusinessDate } from "@/lib/inventory/format-date";
 import { MODULE_NAV } from "@/lib/modules/nav";
+import { useKeptState } from "@/lib/nav/kept-filters";
 import { useAuthStore } from "@/stores/auth.store";
 
 export const Route = createFileRoute("/admin/tenants/")({
@@ -58,8 +58,8 @@ function TenantsContent() {
   const { t, i18n } = useTranslation();
   const user = useAuthStore((state) => state.user);
   const locale = i18n.language === "en" ? "en" : "es";
-  const [busqueda, setBusqueda] = useState("");
-  const [tipo, setTipo] = useState<BusinessTypeFilter | "">("");
+  const [busqueda, setBusqueda] = useKeptState("query", "");
+  const [tipo, setTipo] = useKeptState<BusinessTypeFilter | "">("businessType", "");
   const { data, error } = useQuery<AdminTenants, ApiError>({
     queryKey: ["admin", "billing", "tenants"],
     queryFn: getAdminTenants,

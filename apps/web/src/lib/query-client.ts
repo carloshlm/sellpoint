@@ -1,6 +1,7 @@
 import { QueryClient } from "@tanstack/react-query";
 import type { ApiError } from "@/lib/api";
 import { clearPendingLogout } from "@/lib/auth/pending-logout";
+import { forgetKeptFilters } from "@/lib/nav/kept-filters-store";
 import { purgePriceSnapshot, snapshotOwner } from "@/lib/offline/price-snapshot";
 import { useAuthStore } from "@/stores/auth.store";
 import { purgeQuickCatalogDraft } from "@/stores/quick-catalog-draft";
@@ -134,6 +135,8 @@ function watchSessionIdentity(queryClient: QueryClient): void {
 
     if (abandoned !== null) {
       queryClient.clear();
+      // F10-KEEPFILTERS: lo que buscó quien sale (un cliente, un paciente).
+      forgetKeptFilters();
       // F10-SEC2-24: el borrador de la carga rápida tampoco sobrevive a la
       // sesión, aunque su pantalla no se haya abierto en esta carga de página.
       purgeQuickCatalogDraft();

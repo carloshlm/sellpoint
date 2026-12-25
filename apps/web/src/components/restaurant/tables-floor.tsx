@@ -11,6 +11,7 @@ import type { ApiError } from "@/lib/api";
 import { apiErrorMessage } from "@/lib/api-error-message";
 import { usePermissions } from "@/lib/auth/permissions";
 import { usePlan } from "@/lib/billing/use-plan";
+import { useKeptState } from "@/lib/nav/kept-filters";
 import {
   useOpenRestaurantOrder,
   useRestaurantTables,
@@ -74,7 +75,7 @@ export function TablesFloor() {
   const canAttend = has("restaurant:attend") && canWrite;
   const sucursales = useRestaurantWarehouses();
 
-  const [warehouseId, setWarehouseId] = useState<string | null>(null);
+  const [warehouseId, setWarehouseId] = useKeptState<string | null>("warehouseId", null);
   const tablesQuery = useRestaurantTables(
     { warehouseId: warehouseId ?? undefined, active: true },
     { enabled: warehouseId !== null, refetchInterval: FLOOR_REFRESH_MS },

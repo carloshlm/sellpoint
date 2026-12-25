@@ -22,6 +22,7 @@ import {
   useCreateReceiptDraft,
   useTransfers,
 } from "@/lib/inventory/transfers-hooks";
+import { useKeptPage, useKeptState } from "@/lib/nav/kept-filters";
 import { useAuthStore } from "@/stores/auth.store";
 import { WarehouseSelect } from "./warehouse-select";
 
@@ -44,36 +45,41 @@ const FOLIO_DEBOUNCE_MS = 300;
 export function TransfersList() {
   const { t, i18n } = useTranslation();
   const { has } = usePermissions();
-  const [tab, setTab] = useState<Tab>("incoming");
+  const [tab, setTab] = useKeptState<Tab>("tab", "incoming");
   const timeZone = useAuthStore((s) => s.user?.tenant?.timezone);
   const localeTag = localeToBcp47(resolveUiLocale(i18n));
   const [exportando, setExportando] = useState(false);
   const [errorExport, setErrorExport] = useState<string | null>(null);
-  const [destinationWarehouseId, setDestination] = useState<string | null>(null);
-  const [soloDemorados, setSoloDemorados] = useState(false);
+  const [destinationWarehouseId, setDestination] = useKeptState<string | null>(
+    "destinationWarehouseId",
+    null,
+  );
+  const [soloDemorados, setSoloDemorados] = useKeptState("staleOnly", false);
   // Los filtros de la pestaña Cancelados (Carlos, 2026-09-01): los mismos que
   // Entradas/Salidas/Inventario. Viven aparte de «Destino», que es el filtro
   // de lo pendiente y no se muestra en Cancelados.
-  const [folioInput, setFolioInput] = useState("");
-  const [folio, setFolio] = useState("");
-  const [warehouseId, setWarehouseId] = useState<string | null>(null);
-  const [rango, setRango] = useState<RangoDeFechas>({ from: "", to: "" });
+  const [folioInput, setFolioInput] = useKeptState("folioInput", "");
+  const [folio, setFolio] = useKeptState("folio", "");
+  const [warehouseId, setWarehouseId] = useKeptState<string | null>("warehouseId", null);
+  const [rango, setRango] = useKeptState<RangoDeFechas>("dates", { from: "", to: "" });
   const [recibiendo, setRecibiendo] = useState<TransferRow | null>(null);
   const [cancelando, setCancelando] = useState<TransferRow | null>(null);
 
-  const [pagina, setPagina] = useState(1);
-
-  // Cualquier filtro —el tab incluido— vuelve a la página 1.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: las deps SON los filtros
-  useEffect(() => {
-    setPagina(1);
-  }, [tab, destinationWarehouseId, soloDemorados, folio, warehouseId, rango.from, rango.to]);
+  const [pagina, setPagina] = useKeptPage([
+    tab,
+    destinationWarehouseId,
+    soloDemorados,
+    folio,
+    warehouseId,
+    rango.from,
+    rango.to,
+  ]);
 
   // Debounce del folio, igual que en el listado de documentos.
   useEffect(() => {
     const timer = setTimeout(() => setFolio(folioInput.trim()), FOLIO_DEBOUNCE_MS);
     return () => clearTimeout(timer);
-  }, [folioInput]);
+  }, [folioInput, setFolio]);
 
   // La pestaña «Cancelados» no lleva dirección: un cancelado le importa a
   // quien era origen y a quien esperaba recibirlo (Carlos, 2026-09-01).

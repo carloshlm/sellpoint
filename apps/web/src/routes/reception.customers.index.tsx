@@ -1,6 +1,6 @@
 import { fullName } from "@sellpoint/shared";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { z } from "zod";
 import { OnboardingGate } from "@/components/auth/onboarding-gate";
@@ -30,6 +30,7 @@ import type { ApiError } from "@/lib/api";
 import { usePermissions } from "@/lib/auth/permissions";
 import { usePlan } from "@/lib/billing/use-plan";
 import { formatBusinessDate } from "@/lib/inventory/format-date";
+import { useKeptPage, useKeptState } from "@/lib/nav/kept-filters";
 import type { Customer, Turn } from "@/lib/reception/api";
 import { useCreateTurn, useCustomers, useRemoveCustomer } from "@/lib/reception/hooks";
 import { useReceptionEntity } from "@/lib/reception/settings";
@@ -73,17 +74,13 @@ function CustomersContent() {
   const locale = i18n.language === "en" ? "en-US" : "es-MX";
 
   const { q } = Route.useSearch();
-  const [query, setQuery] = useState(q ?? "");
+  const [query, setQuery] = useKeptState("query", q ?? "");
   // Las fechas abren VACÍAS (Carlos, 2026-09-08): a esta pantalla se entra a
   // BUSCAR a alguien, y F9-RECEP-20, que arrancaba en «hoy», escondía a todo
   // paciente registrado otro día. El corte exacto por zona lo sigue haciendo
   // el API cuando se llenan.
-  const [rango, setRango] = useState<RangoDeFechas>({ from: "", to: "" });
-  const [pagina, setPagina] = useState(1);
-  // biome-ignore lint/correctness/useExhaustiveDependencies: las deps SON los filtros
-  useEffect(() => {
-    setPagina(1);
-  }, [query, rango.from, rango.to]);
+  const [rango, setRango] = useKeptState<RangoDeFechas>("dates", { from: "", to: "" });
+  const [pagina, setPagina] = useKeptPage([query, rango.from, rango.to]);
   const { data, isPending } = useCustomers({
     query: query.trim() || undefined,
     from: rango.from || undefined,

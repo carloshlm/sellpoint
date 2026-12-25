@@ -13,6 +13,7 @@ import { RowAction } from "@/components/ui/row-action";
 import { SuccessNotice } from "@/components/ui/success-notice";
 import { useScopedCurrency } from "@/lib/admin/scope";
 import { usePermissions } from "@/lib/auth/permissions";
+import { useKeptState } from "@/lib/nav/kept-filters";
 import {
   downloadMarginsReport,
   type MarginsReportQuery,
@@ -50,13 +51,16 @@ export function MarginsReport() {
   const canOpenProducts = has("products:read");
   const canEdit = has("products:manage");
 
-  const [searchText, setSearchText] = useState("");
+  const [searchText, setSearchText] = useKeptState("search", "");
   const search = useDebouncedValue(searchText.trim());
-  const [status, setStatus] = useState<MarginStatus | "">("");
-  const [maxMarginText, setMaxMarginText] = useState("");
+  const [status, setStatus] = useKeptState<MarginStatus | "">("status", "");
+  const [maxMarginText, setMaxMarginText] = useKeptState("maxMargin", "");
   const maxMargin = useDebouncedValue(maxMarginText.trim());
-  const [sorting, setSorting] = useState<Sorting>({ sortBy: "margin", sortDir: "asc" });
-  const [page, setPage] = useState(1);
+  const [sorting, setSorting] = useKeptState<Sorting>("sorting", {
+    sortBy: "margin",
+    sortDir: "asc",
+  });
+  const [page, setPage] = useKeptState("page", 1);
   const [editing, setEditing] = useState<MarginsReportRow | null>(null);
   // El renglón guardado puede cambiar de lugar, o irse si ya no cumple el
   // filtro: el aviso dice cómo quedó aunque ya no esté a la vista.
@@ -78,7 +82,7 @@ export function MarginsReport() {
     if (pageIsGone) {
       setPage(lastPage);
     }
-  }, [pageIsGone, lastPage]);
+  }, [pageIsGone, lastPage, setPage]);
 
   const money = (value: string | null) =>
     value === null ? NO_DATA : formatMoney(Number(value), currency, locale);

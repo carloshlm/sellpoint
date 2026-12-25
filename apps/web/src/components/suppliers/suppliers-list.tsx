@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ConfirmDialog } from "@/components/common/confirm-dialog";
 import { ImportDialog } from "@/components/common/import-dialog";
@@ -22,6 +22,7 @@ import { TableSkeleton } from "@/components/ui/table-skeleton";
 import type { ApiError } from "@/lib/api";
 import { usePermissions } from "@/lib/auth/permissions";
 import { usePlan } from "@/lib/billing/use-plan";
+import { useKeptPage, useKeptState } from "@/lib/nav/kept-filters";
 import type { Supplier } from "@/lib/suppliers/api";
 import { useRemoveSupplier, useSuppliers, useUpdateSupplier } from "@/lib/suppliers/hooks";
 import { downloadSupplierImportTemplate, runSupplierImport } from "@/lib/suppliers/import-api";
@@ -38,12 +39,8 @@ export function SuppliersList() {
   const { canWrite } = usePlan();
   const canManage = has("suppliers:manage") && canWrite;
 
-  const [query, setQuery] = useState("");
-  const [pagina, setPagina] = useState(1);
-  // biome-ignore lint/correctness/useExhaustiveDependencies: la dep ES el filtro
-  useEffect(() => {
-    setPagina(1);
-  }, [query]);
+  const [query, setQuery] = useKeptState("query", "");
+  const [pagina, setPagina] = useKeptPage([query]);
   const { data, isPending } = useSuppliers({ query: query.trim() || undefined, page: pagina });
   const [deleting, setDeleting] = useState<Supplier | null>(null);
   // El nombre del que se acaba de borrar: el éxito tiene que VERSE (Carlos, 2026-09-12).

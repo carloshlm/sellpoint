@@ -1,6 +1,7 @@
 import "@testing-library/jest-dom/vitest";
 import { AxiosError } from "axios";
 import { api } from "@/lib/api";
+import { forgetKeptFilters } from "@/lib/nav/kept-filters-store";
 
 /**
  * BARRERA DE RED: los tests unitarios no salen a la red — nunca (2026-08-31).
@@ -40,3 +41,7 @@ if (typeof globalThis.ResizeObserver === "undefined") {
   }
   globalThis.ResizeObserver = ResizeObserverStub as unknown as typeof ResizeObserver;
 }
+
+// F10-KEEPFILTERS: los filtros de las listas viven en memoria para seguir ahí al
+// regresar. Cada prueba empieza como quien acaba de abrir la app.
+afterEach(forgetKeptFilters);

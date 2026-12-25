@@ -11,6 +11,7 @@ import { TermsGate } from "@/components/legal/terms-gate";
 import { useLogout } from "@/lib/auth/hooks";
 import { closeViewAs } from "@/lib/auth/view-as";
 import { isMenuCollapsed, rememberMenuCollapsed } from "@/lib/nav/collapsed-menu";
+import { startOver } from "@/lib/nav/kept-filters-store";
 import { OpenScreenProvider } from "@/lib/nav/open-screen";
 import { useIsDesktop } from "@/lib/ui/use-is-desktop";
 import { useAuthStore } from "@/stores/auth.store";
@@ -63,7 +64,10 @@ function Shell({ children }: { children: React.ReactNode }) {
 
       <SideMenu
         expanded={expanded}
-        onNavigate={() => setDrawerOpen(false)}
+        onNavigate={() => {
+          startOver();
+          setDrawerOpen(false);
+        }}
         onExpand={() => setExpanded(true)}
       />
 

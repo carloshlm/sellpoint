@@ -6,7 +6,6 @@ import {
   type RestaurantOrderSummary,
 } from "@sellpoint/shared";
 import { Link } from "@tanstack/react-router";
-import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { DateRangeFilter, type RangoDeFechas } from "@/components/common/date-range-filter";
 import { Money } from "@/components/common/money";
@@ -26,6 +25,7 @@ import { TableSkeleton } from "@/components/ui/table-skeleton";
 import { useScopedCurrency } from "@/lib/admin/scope";
 import { apiErrorMessage } from "@/lib/api-error-message";
 import { formatBusinessDate } from "@/lib/inventory/format-date";
+import { useKeptState } from "@/lib/nav/kept-filters";
 import {
   useRestaurantOrders,
   useRestaurantTables,
@@ -74,10 +74,10 @@ export function OrdersList() {
   const timeZone = useAuthStore((s) => s.user?.tenant?.timezone);
   const sucursales = useRestaurantWarehouses();
 
-  const [warehouseId, setWarehouseId] = useState<string | null>(null);
-  const [tableId, setTableId] = useState("");
-  const [status, setStatus] = useState<RestaurantOrderListStatus>("all");
-  const [rango, setRango] = useState<RangoDeFechas>({ from: "", to: "" });
+  const [warehouseId, setWarehouseId] = useKeptState<string | null>("warehouseId", null);
+  const [tableId, setTableId] = useKeptState("tableId", "");
+  const [status, setStatus] = useKeptState<RestaurantOrderListStatus>("status", "all");
+  const [rango, setRango] = useKeptState<RangoDeFechas>("dates", { from: "", to: "" });
 
   const tablesQuery = useRestaurantTables(
     { warehouseId: warehouseId ?? undefined },
