@@ -6,6 +6,13 @@ who: todos
 Cuando algo no se puede hacer, SellPointy te dice por qué con un mensaje. Busca
 aquí el mensaje que ves, o el problema, y lo que hay que hacer.
 
+## Cuando una pantalla no abre
+
+| Problema o mensaje | Qué hacer |
+|---|---|
+| No pudimos mostrar esta pantalla | Presiona **Recargar la página**. Casi siempre pasa cuando SellPointy se actualizó mientras lo tenías abierto, y lo que ya guardaste sigue ahí. Si vuelve a salir, mándanos una foto de la pantalla completa: el renglón **Detalle para soporte** nos dice la causa. |
+| Al Panel le falta una gráfica | Recarga la página. Lo demás del Panel funciona igual. |
+
 ## Entrar y los correos
 
 | Problema o mensaje | Qué hacer |

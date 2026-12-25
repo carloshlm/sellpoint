@@ -5,11 +5,13 @@ import { createRoot } from "react-dom/client";
 import { I18nextProvider } from "react-i18next";
 import "./index.css";
 import { ErrorBoundary } from "./components/error-boundary";
+import { ScreenError } from "./components/screen-error";
 import { i18n } from "./i18n";
 import { installAccountLanguageSync } from "./lib/auth/ui-language";
 import { registerServiceWorker } from "./lib/pwa/register-service-worker";
 import { createQueryClient } from "./lib/query-client";
-import { installSentry } from "./lib/sentry";
+import { allowReloadForBuild } from "./lib/reload-once-per-build";
+import { installSentry, reportError } from "./lib/sentry";
 import { applyTheme } from "./lib/theme/apply-theme";
 import { installTenantThemeSync } from "./lib/theme/tenant-theme-sync";
 import { routeTree } from "./routeTree.gen";
@@ -30,6 +32,10 @@ installSentry();
 // `lib/auth/ui-language.ts`. Vive lo que vive la pestaña: no se desuscribe.
 installAccountLanguageSync(i18n);
 
+// Una pestaña abierta desde antes de una actualización se recarga sola, una vez
+// por versión: ver `lib/reload-once-per-build.ts`.
+allowReloadForBuild(import.meta.env.VITE_APP_BUILD ?? "local");
+
 // F4-PWA-01: el worker que hace que la app abra sin red. Fuego y olvido — si
 // falla, la app funciona igual y solo pierde el modo instalable.
 registerServiceWorker();
@@ -38,7 +44,13 @@ registerServiceWorker();
 // de reintentos (W5) y la purga de caché atada al cambio de sesión (C1).
 // Instanciarlo a mano acá se salta las dos cosas — ver `lib/query-client.ts`.
 const queryClient = createQueryClient();
-const router = createRouter({ routeTree });
+// Sin `defaultErrorComponent` el enrutador atrapa la falla con su pantalla de
+// fábrica, en inglés, y el `ErrorBoundary` de abajo nunca se entera.
+const router = createRouter({
+  routeTree,
+  defaultErrorComponent: ScreenError,
+  defaultOnCatch: reportError,
+});
 
 declare module "@tanstack/react-router" {
   interface Register {

@@ -342,6 +342,12 @@
     "unavailableBody": "Tu sesión sigue abierta: solo no pudimos confirmarla ahora mismo. Puede ser tu conexión a internet, o que recargaste muchas veces seguidas. Espera unos segundos y reintenta.",
     "retry": "Reintentar"
   },
+  "screenError": {
+    "title": "No pudimos mostrar esta pantalla",
+    "body": "Recarga la página para continuar. Lo que ya guardaste sigue ahí. Si vuelve a pasar, mándanos una foto de esta pantalla.",
+    "reload": "Recargar la página",
+    "detail": "Detalle para soporte: {{detail}}"
+  },
   "table": {
     "next": "Siguiente",
     "page": "Página {{page}} de {{pages}}",

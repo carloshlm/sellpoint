@@ -342,6 +342,12 @@
     "unavailableBody": "Your session is still open — we just could not confirm it right now. It may be your internet connection, or too many reloads in a row. Wait a few seconds and try again.",
     "retry": "Try again"
   },
+  "screenError": {
+    "title": "We couldn't show this screen",
+    "body": "Reload the page to continue. Everything you already saved is still there. If it happens again, send us a photo of this screen.",
+    "reload": "Reload the page",
+    "detail": "Details for support: {{detail}}"
+  },
   "table": {
     "next": "Next",
     "page": "Page {{page}} of {{pages}}",

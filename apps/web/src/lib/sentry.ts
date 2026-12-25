@@ -16,6 +16,7 @@
  */
 
 import type { Breadcrumb, BrowserOptions, ErrorEvent } from "@sentry/react";
+import type { ErrorInfo } from "react";
 
 const PRODUCTION_HOSTNAME = "app.sellpointy.com";
 
@@ -110,13 +111,33 @@ export function sentryWebOptions(dsn: string | undefined, version: string): Brow
   };
 }
 
+type SentrySdk = typeof import("@sentry/react");
+
+/** El SDK ya iniciado; `null` mientras Sentry está apagado o si no bajó. */
+let sdk: Promise<SentrySdk | null> = Promise.resolve(null);
+
 export function installSentry(): void {
   const dsn = import.meta.env.VITE_SENTRY_DSN as string | undefined;
   if (!shouldEnableSentry(window.location.hostname, dsn)) {
     return;
   }
 
-  void import("@sentry/react").then((Sentry) => {
-    Sentry.init(sentryWebOptions(dsn, import.meta.env.VITE_APP_VERSION ?? "0.0.0"));
-  });
+  sdk = import("@sentry/react").then(
+    (Sentry) => {
+      Sentry.init(sentryWebOptions(dsn, import.meta.env.VITE_APP_VERSION ?? "0.0.0"));
+      return Sentry;
+    },
+    // Sin red o bloqueado por el navegador: la app sigue, sin registro.
+    () => null,
+  );
+}
+
+/**
+ * F10-SCREENERR — manda al registro lo que atrapó una pantalla de error. Un
+ * error atrapado por React no llega a los oyentes globales de Sentry: sin
+ * esto, la falla solo se sabe si el cliente manda foto. Pasa por el mismo
+ * filtro que lo demás (`scrubBrowserEvent`) y con Sentry apagado no hace nada.
+ */
+export function reportError(error: unknown, info: ErrorInfo): void {
+  void sdk.then((Sentry) => Sentry?.captureReactException(error, info));
 }

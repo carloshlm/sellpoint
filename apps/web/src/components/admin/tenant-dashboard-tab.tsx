@@ -1,18 +1,11 @@
-import { lazy, Suspense, useState } from "react";
+import { useState } from "react";
 import { ControlCard } from "@/components/dashboard/control-card";
 import { InventoryWidgets } from "@/components/dashboard/inventory-widgets";
 import { KpiRow } from "@/components/dashboard/kpi-row";
+import { PaymentDonut, SalesCharts } from "@/components/dashboard/lazy-charts";
 import { PeriodFilter } from "@/components/dashboard/period-filter";
-import { PaymentDonutFallback, SalesChartsFallback } from "@/components/dashboard/skeletons";
 import { TopProducts } from "@/components/dashboard/top-products";
 import type { DashboardPeriod } from "@/lib/dashboard/api";
-
-const SalesCharts = lazy(() =>
-  import("@/components/dashboard/sales-charts").then((m) => ({ default: m.SalesCharts })),
-);
-const PaymentDonut = lazy(() =>
-  import("@/components/dashboard/payment-donut").then((m) => ({ default: m.PaymentDonut })),
-);
 
 /**
  * F9-ADMIN-10 — el MISMO dashboard del cliente, apuntado al negocio del
@@ -26,17 +19,13 @@ export function TenantDashboardTab() {
   return (
     <div className="flex flex-col gap-3" data-testid="tenant-dashboard">
       <KpiRow />
-      <Suspense fallback={<SalesChartsFallback />}>
-        <SalesCharts />
-      </Suspense>
+      <SalesCharts />
       <PeriodFilter value={period} onChange={setPeriod} />
       <ControlCard period={period} />
       <TopProducts period={period} />
       <div className="grid gap-3 lg:grid-cols-2">
         <InventoryWidgets />
-        <Suspense fallback={<PaymentDonutFallback />}>
-          <PaymentDonut period={period} />
-        </Suspense>
+        <PaymentDonut period={period} />
       </div>
     </div>
   );

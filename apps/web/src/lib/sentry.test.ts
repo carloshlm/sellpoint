@@ -153,3 +153,47 @@ describe("scrubBrowserEvent (lo que sale a Sentry desde el navegador)", () => {
     expect(opciones.release).toBe("sellpoint@1.10.0");
   });
 });
+
+/**
+ * F10-SCREENERR — lo que atrapa una pantalla de error nunca llega a los
+ * oyentes globales de Sentry: hay que mandarlo a mano. Hasta el 2026-12-25 no
+ * se mandaba, y la falla la supimos por la foto de un cliente.
+ */
+describe("reportError", () => {
+  const info = { componentStack: "\n    at Panel" };
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.unstubAllGlobals();
+    vi.resetModules();
+    vi.doUnmock("@sentry/react");
+  });
+
+  async function cargar(hostname: string) {
+    const captureReactException = vi.fn();
+    vi.resetModules();
+    vi.doMock("@sentry/react", () => ({ init: vi.fn(), captureReactException }));
+    vi.stubEnv("VITE_SENTRY_DSN", "https://abc123@o000.ingest.sentry.io/000");
+    vi.stubGlobal("location", { ...window.location, hostname });
+    const sentry = await import("./sentry");
+    sentry.installSentry();
+    return { captureReactException, reportError: sentry.reportError };
+  }
+
+  it("en producción manda la falla con el lugar donde pasó", async () => {
+    const { captureReactException, reportError } = await cargar("app.sellpointy.com");
+    const error = new Error("tronó el panel");
+
+    reportError(error, info);
+
+    await vi.waitFor(() => expect(captureReactException).toHaveBeenCalledWith(error, info));
+  });
+
+  it("en sandbox o en la demo no manda nada, ni truena", async () => {
+    const { captureReactException, reportError } = await cargar("sandbox.sellpointy.com");
+
+    expect(() => reportError(new Error("x"), info)).not.toThrow();
+    await Promise.resolve();
+    expect(captureReactException).not.toHaveBeenCalled();
+  });
+});

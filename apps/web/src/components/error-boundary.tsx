@@ -1,43 +1,34 @@
 import { Component, type ErrorInfo, type ReactNode } from "react";
+import { ScreenError } from "@/components/screen-error";
+import { reportError } from "@/lib/sentry";
 
 interface ErrorBoundaryProps {
   children: ReactNode;
 }
 
 interface ErrorBoundaryState {
-  hasError: boolean;
+  failure: { error: unknown } | null;
 }
 
+/**
+ * La última red: lo que truena FUERA de las pantallas (los proveedores de
+ * `main.tsx`). Lo de una pantalla lo atrapa antes el enrutador, con la misma
+ * `ScreenError`.
+ */
 export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundaryState> {
-  override state: ErrorBoundaryState = { hasError: false };
+  override state: ErrorBoundaryState = { failure: null };
 
-  static getDerivedStateFromError(): ErrorBoundaryState {
-    return { hasError: true };
+  static getDerivedStateFromError(error: unknown): ErrorBoundaryState {
+    return { failure: { error } };
   }
 
   override componentDidCatch(error: Error, info: ErrorInfo): void {
-    // Punto único para reportar a un servicio de errores más adelante
-    console.error("ErrorBoundary atrapó:", error, info.componentStack);
+    reportError(error, info);
   }
 
   override render(): ReactNode {
-    if (this.state.hasError) {
-      return (
-        <main
-          className="flex min-h-screen flex-col items-center justify-center gap-4"
-          data-testid="error-fallback"
-        >
-          <h1 className="text-2xl font-semibold">Algo salió mal</h1>
-          <p className="text-muted-foreground">Recargá la página para continuar.</p>
-          <button
-            type="button"
-            className="rounded-lg border px-4 py-2"
-            onClick={() => window.location.reload()}
-          >
-            Recargar
-          </button>
-        </main>
-      );
+    if (this.state.failure !== null) {
+      return <ScreenError error={this.state.failure.error} />;
     }
 
     return this.props.children;
