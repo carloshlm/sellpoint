@@ -7,6 +7,7 @@ import {
   formatQuantity,
   formatQuantityWithDecimals,
   formatQuantityWithUnit,
+  type InventoryDocumentType,
   isMeasuredUnit,
   isPackagePresentation,
   LOT_EXPIRY_MAX_DATE,
@@ -55,6 +56,7 @@ import type {
   DocumentRow,
 } from "@/lib/inventory/types";
 import { mismoImporte, moneyInitialValue, moneyInputError } from "@/lib/money";
+import { useOpenScreen } from "@/lib/nav/open-screen";
 import { useCaptureUnit } from "@/lib/use-capture-unit";
 import { useAuthStore } from "@/stores/auth.store";
 import { AddLineForm } from "./add-line-form";
@@ -92,6 +94,17 @@ interface DocumentDetailProps {
  * misma tabla que valida el API—, así que el formulario no puede pedir algo
  * distinto de lo que el servidor exige.
  */
+/**
+ * De qué lista cuelga cada documento. Su detalle vive en
+ * `/movements/documents/:id`, fuera de las rutas del menú, y sin esto uno se
+ * perdía (Carlos, 2026-10-31).
+ */
+const LIST_BY_TYPE: Record<InventoryDocumentType, string> = {
+  entry: "/movements/entries",
+  exit: "/movements/exits",
+  physical_count: "/movements/counts",
+};
+
 export function DocumentDetail({ documentId }: DocumentDetailProps) {
   const { t, i18n } = useTranslation();
   const { has } = usePermissions();
@@ -104,6 +117,16 @@ export function DocumentDetail({ documentId }: DocumentDetailProps) {
   // F9-COSTMODE-07: en qué base captura el negocio su costo (sin/con impuesto).
   const costTaxMode = useAuthStore((state) => state.user?.tenant?.costTaxMode ?? "excluded");
   const { data: document, isPending } = useDocument(documentId);
+  // Las dos mitades de un traspaso se abren desde Traspasos, y ahí regresan.
+  const isTransfer = document?.reasonCode === "transfer" || document?.transferId != null;
+  useOpenScreen(
+    document
+      ? {
+          name: document.folio,
+          under: isTransfer ? "/movements/transfers" : LIST_BY_TYPE[document.type],
+        }
+      : null,
+  );
   const [dialog, setDialog] = useState<"confirm" | "cancel" | null>(null);
   // La línea recién agregada desde el buscador: su CANTIDAD recibe el foco.
   // A qué renglón va el cursor. Cuenta las veces: agregar otra vez un producto

@@ -6,6 +6,7 @@ import { ProtectedRoute } from "@/components/auth/protected-route";
 import { FeatureGate } from "@/components/billing/feature-gate";
 import { AppLayout } from "@/components/layout/app-layout";
 import { PurchaseReceiptDetail } from "@/components/purchase-orders/purchase-receipt-detail";
+import { useOpenScreen } from "@/lib/nav/open-screen";
 import { usePurchaseReceipt } from "@/lib/purchase-orders/hooks";
 
 export const Route = createFileRoute("/purchase-orders/$orderId_/receipts/$receiptId")({
@@ -33,6 +34,14 @@ function PurchaseReceiptContent() {
   const { t } = useTranslation();
   const { orderId, receiptId } = Route.useParams();
   const { data, isPending, isError } = usePurchaseReceipt(orderId, receiptId);
+  useOpenScreen(
+    data
+      ? {
+          name: data.folio,
+          between: [{ label: data.orderFolio, to: `/purchase-orders/${data.purchaseOrderId}` }],
+        }
+      : null,
+  );
 
   if (isPending) {
     return (

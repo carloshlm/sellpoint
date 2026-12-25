@@ -9,6 +9,7 @@ import type { AuthUser } from "@/stores/auth.store";
 import { useAuthStore } from "@/stores/auth.store";
 import { buildAuthUser } from "@/test/auth-fixture";
 import { buildTenantBlock } from "@/test/tenant-fixture";
+import { findTrail } from "@/test/trail";
 import { buildWarehouse } from "@/test/warehouse-fixture";
 import { createI18n } from "../i18n";
 import { createQueryClient } from "../lib/query-client";
@@ -150,13 +151,13 @@ describe("Reportes por artículo (F10-RPT-04)", () => {
         path: "/reports/top-sold",
         view: "top-sold",
         titulo: "Más vendidos",
-        regreso: { name: "Volver a Reportes", href: "/reports" },
+        parents: [["Reportes", "/reports"]],
       },
       {
         path: "/reports/top-profit",
         view: "top-profit",
         titulo: "Mayor utilidad",
-        regreso: { name: "Volver a Reportes", href: "/reports" },
+        parents: [["Reportes", "/reports"]],
       },
       // No tiene tarjeta en Reportes: es el detalle de «Costo contra precio», y
       // ahí regresa (Carlos, 2026-12-24).
@@ -164,20 +165,18 @@ describe("Reportes por artículo (F10-RPT-04)", () => {
         path: "/reports/below-cost",
         view: "below-cost",
         titulo: "Vendidos bajo su costo",
-        regreso: { name: "Volver a Costo contra precio", href: "/reports/margins" },
+        parents: [
+          ["Reportes", "/reports"],
+          ["Costo contra precio", "/reports/margins"],
+        ],
       },
     ] as const)(
-      "$titulo pide su vista, abre en el mes en curso y regresa a su pantalla",
-      async ({ path, view, titulo, regreso }) => {
+      "$titulo pide su vista, abre en el mes en curso y dice de dónde cuelga",
+      async ({ path, view, titulo, parents }) => {
         await renderRuta(path);
 
-        const encabezado = (await screen.findByRole("heading", { level: 1, name: titulo })).closest(
-          "header",
-        ) as HTMLElement;
-        const enlaces = within(encabezado).getAllByRole("link");
-        expect(enlaces).toHaveLength(1);
-        expect(enlaces[0]).toHaveAccessibleName(regreso.name);
-        expect(enlaces[0]).toHaveAttribute("href", regreso.href);
+        await screen.findByRole("heading", { level: 1, name: titulo });
+        expect(await findTrail(titulo)).toEqual({ parents, current: titulo });
         await waitFor(() =>
           expect(mocked.getItemsReport).toHaveBeenCalledWith({
             view,

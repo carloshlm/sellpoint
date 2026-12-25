@@ -1,5 +1,5 @@
 import { MEDICAL_ORDER_KINDS, type MedicalOrderKind } from "@sellpoint/shared";
-import { createFileRoute, Link, Navigate } from "@tanstack/react-router";
+import { createFileRoute, Navigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { OnboardingGate } from "@/components/auth/onboarding-gate";
@@ -14,6 +14,8 @@ import type { Study } from "@/lib/medical-clinic/api";
 import { principalDiagnosisLine } from "@/lib/medical-clinic/diagnoses";
 import { useMedicalClinicSettings, useRecord } from "@/lib/medical-clinic/hooks";
 import { type OrderFormLine, STUDY_KIND_OF } from "@/lib/medical-clinic/order-lines";
+import { insideRecordPlace } from "@/lib/medical-clinic/record-screen";
+import { useOpenScreen } from "@/lib/nav/open-screen";
 import { useAuthStore } from "@/stores/auth.store";
 
 export const Route = createFileRoute("/medical-clinic/records/$recordId/orders/$orderKind")({
@@ -46,6 +48,14 @@ const esKind = (k: string): k is MedicalOrderKind =>
 function OrderScreen({ recordId, orderKind }: { recordId: string; orderKind: string }) {
   const { t } = useTranslation();
   const record = useRecord(recordId);
+  useOpenScreen(
+    record.data
+      ? {
+          name: t(`medicalClinic.orders.${orderKind}.title`),
+          ...insideRecordPlace(record.data),
+        }
+      : null,
+  );
   const puedeVerConfig = useAuthStore(
     (s) => s.user?.permissions.includes("tenants:manage") ?? false,
   );
@@ -85,13 +95,6 @@ function OrderScreen({ recordId, orderKind }: { recordId: string; orderKind: str
 
   return (
     <div className="flex flex-col gap-4">
-      <Link
-        to="/medical-clinic/records/$recordId"
-        params={{ recordId }}
-        className="w-fit text-muted-foreground text-sm underline-offset-2 hover:underline"
-      >
-        ← {t("medicalClinic.record.back", { folio: expediente.folio })}
-      </Link>
       <Card>
         <CardHeader>
           <CardTitle>

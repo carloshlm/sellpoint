@@ -155,7 +155,7 @@ describe("Inventario físico: captura (F3-COUNT-04)", () => {
   it("la plantilla se pide para la sucursal del documento", async () => {
     mocked.downloadCountTemplate.mockResolvedValue(undefined);
     const { user } = await renderCount();
-    await screen.findByText("INV-000007");
+    await screen.findByRole("heading", { name: "INV-000007" });
 
     await user.click(screen.getByRole("button", { name: /plantilla excel/i }));
 
@@ -166,7 +166,7 @@ describe("Inventario físico: captura (F3-COUNT-04)", () => {
 
   it("la plantilla del conteo solo existe en Excel (Carlos, 2026-09-01)", async () => {
     const { user } = await renderCount();
-    await screen.findByText("INV-000007");
+    await screen.findByRole("heading", { name: "INV-000007" });
 
     expect(screen.queryByRole("button", { name: /plantilla .csv/i })).not.toBeInTheDocument();
     expect(document.getElementById("count-upload")).toHaveAttribute("accept", ".xlsx");
@@ -177,7 +177,7 @@ describe("Inventario físico: captura (F3-COUNT-04)", () => {
   /** Input `sr-only` + label, el patrón de F2-IMPORT: un `<input file>` crudo no se puede estilar. */
   it("el control de archivo está oculto detrás de su etiqueta", async () => {
     await renderCount();
-    await screen.findByText("INV-000007");
+    await screen.findByRole("heading", { name: "INV-000007" });
 
     expect(screen.getByLabelText(/elegir archivo/i)).toHaveClass("sr-only");
   });
@@ -185,7 +185,7 @@ describe("Inventario físico: captura (F3-COUNT-04)", () => {
   it("subir el archivo lo manda al borrador, en base64", async () => {
     mocked.importDocumentLines.mockResolvedValue({ imported: 1, withErrors: 0, rows: [] });
     const { user } = await renderCount();
-    await screen.findByText("INV-000007");
+    await screen.findByRole("heading", { name: "INV-000007" });
 
     const archivo = new File([new Uint8Array([0x50, 0x4b, 0x03, 0x04])], "conteo.xlsx", {
       type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
@@ -208,7 +208,7 @@ describe("Inventario físico: captura (F3-COUNT-04)", () => {
   it("al subir el conteo, el éxito se ve en un cuadro verde con el foco puesto", async () => {
     mocked.importDocumentLines.mockResolvedValue({ imported: 12, withErrors: 0, rows: [] });
     const { user } = await renderCount();
-    await screen.findByText("INV-000007");
+    await screen.findByRole("heading", { name: "INV-000007" });
 
     await user.upload(
       screen.getByLabelText(/elegir archivo/i),
@@ -504,7 +504,7 @@ describe("subir el conteo (Carlos, 2026-09-01)", () => {
 
   it("el botón dice «Elegir archivo», igual que al importar catálogos", async () => {
     await renderCount();
-    await screen.findByText("INV-000007");
+    await screen.findByRole("heading", { name: "INV-000007" });
 
     expect(screen.getByText("Elegir archivo")).toHaveAttribute("for", "count-upload");
   });
@@ -519,7 +519,7 @@ describe("subir el conteo (Carlos, 2026-09-01)", () => {
       ],
     });
     const { user } = await renderCount();
-    await screen.findByText("INV-000007");
+    await screen.findByRole("heading", { name: "INV-000007" });
 
     await user.upload(screen.getByLabelText(/elegir archivo/i), archivo());
 
@@ -538,7 +538,7 @@ describe("subir el conteo (Carlos, 2026-09-01)", () => {
       ],
     });
     const { user } = await renderCount();
-    await screen.findByText("INV-000007");
+    await screen.findByRole("heading", { name: "INV-000007" });
 
     await user.upload(screen.getByLabelText(/elegir archivo/i), archivo());
 
@@ -568,7 +568,7 @@ describe("el panel de captura y la cajita de «contado» (Carlos, 2026-09-01, no
     );
     mocked.importDocumentLines.mockResolvedValue({ imported: 1, withErrors: 0, rows: [] });
     const { user } = await renderCount();
-    await screen.findByText("INV-000007");
+    await screen.findByRole("heading", { name: "INV-000007" });
     expect(screen.getByLabelText(/^contado$/i)).toHaveValue(null);
 
     await user.upload(screen.getByLabelText(/elegir archivo/i), archivo());
@@ -580,7 +580,7 @@ describe("el panel de captura y la cajita de «contado» (Carlos, 2026-09-01, no
 
   it("se ve como el diálogo de importar catálogos: tarjeta, pasos numerados y botones grises", async () => {
     await renderCount();
-    await screen.findByText("INV-000007");
+    await screen.findByRole("heading", { name: "INV-000007" });
 
     expect(screen.getByText("Subir el conteo")).toBeInTheDocument();
     expect(screen.getByText(/^1\. Descarga la plantilla/)).toBeInTheDocument();
@@ -597,7 +597,7 @@ describe("el panel de captura y la cajita de «contado» (Carlos, 2026-09-01, no
   it("al elegir un archivo, su nombre reemplaza a «Ningún archivo elegido»", async () => {
     mocked.importDocumentLines.mockResolvedValue({ imported: 1, withErrors: 0, rows: [] });
     const { user } = await renderCount();
-    await screen.findByText("INV-000007");
+    await screen.findByRole("heading", { name: "INV-000007" });
 
     await user.upload(screen.getByLabelText(/elegir archivo/i), archivo());
 
@@ -609,7 +609,7 @@ describe("el panel de captura y la cajita de «contado» (Carlos, 2026-09-01, no
 describe("el contado no admite negativos (Carlos, 2026-09-01, noche)", () => {
   it("la cajita de contado declara mínimo cero", async () => {
     await renderCount();
-    await screen.findByText("INV-000007");
+    await screen.findByRole("heading", { name: "INV-000007" });
 
     expect(screen.getByLabelText(/^contado$/i)).toHaveAttribute("min", "0");
   });

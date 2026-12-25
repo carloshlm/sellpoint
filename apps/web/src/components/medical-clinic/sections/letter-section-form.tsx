@@ -1,4 +1,3 @@
-import { Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { RowList } from "@/components/form/row-list";
@@ -104,11 +103,6 @@ export function LetterSectionForm({
                 {kv("print", { number: index + 1 })}
               </Button>
             ))}
-            <Button asChild variant="outline">
-              <Link to="/medical-clinic/records/$recordId" params={{ recordId }}>
-                {t("medicalClinic.orders.backToRecord")}
-              </Link>
-            </Button>
           </div>
         </div>
       ) : null}

@@ -251,6 +251,29 @@ export const START: Screen[] = [
     },
   },
   {
+    // F10-TRAIL: los tres niveles en la barra de arriba, con el título del
+    // reporte debajo para que se vea que el último nivel es esa pantalla.
+    id: "screen-trail",
+    chapter: "01-start/03-the-screen.md",
+    as: "owner",
+    path: "/reports/below-cost",
+    viewport: { width: 1024, height: 420 },
+    prepare: async (page) => {
+      await page
+        .getByRole("navigation", { name: "Niveles de esta pantalla" })
+        .getByRole("link", { name: "Costo contra precio" })
+        .first()
+        .waitFor();
+    },
+    target: (page) => [
+      page.getByRole("button", { name: "Abrir o cerrar el menú" }),
+      page
+        .getByRole("navigation", { name: "Niveles de esta pantalla" })
+        .getByText("Vendidos bajo su costo", { exact: true }),
+      page.getByRole("heading", { name: "Vendidos bajo su costo" }),
+    ],
+  },
+  {
     // Solo el menú, en una ventana baja: los resultados son pocos y debajo no hay nada.
     id: "menu-search",
     chapter: "01-start/03-the-screen.md",

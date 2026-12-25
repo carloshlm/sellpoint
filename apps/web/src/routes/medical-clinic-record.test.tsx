@@ -9,6 +9,7 @@ import { createQueryClient } from "@/lib/query-client";
 import { routeTree } from "@/routeTree.gen";
 import { useAuthStore } from "@/stores/auth.store";
 import { clinicUser, expediente } from "@/test/medical-clinic-fixture";
+import { findTrail } from "@/test/trail";
 
 /**
  * F9-CLINIC-WEB-11/12/16 — el tablero: encabezado con el paciente, cinco
@@ -52,15 +53,18 @@ describe("Historia clínica — tablero", () => {
   it("el encabezado trae nombre, folio, edad, médico; sin sexo ofrece completar Datos Generales; 1 de 19", async () => {
     await renderRecord(expediente({}, { chief_complaint: { complaint: "Dolor" } }));
     // Carlos, 2026-09-04: la pantalla se llama «Historia clínica»; el paciente
-    // es el subtítulo, y desde aquí se vuelve a su resumen.
+    // es el subtítulo, y su resumen es el nivel de arriba.
     expect(
       await screen.findByRole("heading", { level: 1, name: "Historia clínica" }),
     ).toBeInTheDocument();
     expect(screen.getByTestId("record-header")).toHaveTextContent("Rosa Luna Ríos");
-    expect(screen.getByRole("link", { name: "← Resumen del paciente" })).toHaveAttribute(
-      "href",
-      "/medical-clinic/patients/c1",
-    );
+    expect(await findTrail("HCL-000010")).toEqual({
+      parents: [
+        ["Atender paciente", "/medical-clinic/attend"],
+        ["Rosa Luna Ríos", "/medical-clinic/patients/c1"],
+      ],
+      current: "HCL-000010",
+    });
     const header = screen.getByTestId("record-header");
     expect(header).toHaveTextContent("HCL-000010");
     expect(header).toHaveTextContent("36 años");

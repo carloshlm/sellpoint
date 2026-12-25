@@ -21,6 +21,7 @@ import {
 } from "@/test/restaurant-order-fixture";
 import { SUBSCRIPTION_PLUS } from "@/test/subscription-fixture";
 import { buildTenantBlock } from "@/test/tenant-fixture";
+import { findTrail } from "@/test/trail";
 
 vi.mock("@/lib/restaurant/api", () => ({
   listRestaurantTables: vi.fn(),
@@ -593,10 +594,7 @@ describe("la cuenta de una mesa: pedir (F9-RESTO-23)", () => {
   it("una cuenta abierta regresa al salón, no al historial (F9-RESTO-28)", async () => {
     await renderCuenta();
 
-    expect(screen.getByRole("link", { name: "Volver a Mesas" })).toHaveAttribute(
-      "href",
-      "/restaurant/tables",
-    );
-    expect(screen.queryByRole("link", { name: "Volver a Cuentas" })).toBeNull();
+    const { parents } = await findTrail("Mesa 3");
+    expect(parents).toEqual([["Mesas", "/restaurant/tables"]]);
   });
 });

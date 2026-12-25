@@ -73,8 +73,8 @@ Cada permiso aparece con su nombre en **Sistema** › **Roles** (apéndice B).
 La ficha se abre al guardar el modelo y desde la lista de productos, tocando
 el nombre del modelo en la columna **Modelo**. Arriba dice el nombre del
 modelo y su código. **Ver sus variantes en Productos** abre la lista de
-productos con solo las variantes de este modelo, y **Volver a Productos**
-regresa a la lista completa.
+productos con solo las variantes de este modelo. Para regresar a la lista
+completa, presiona **Productos** en la barra de arriba.
 
 ### La existencia por talla y color
 

@@ -101,6 +101,10 @@
     "offline": "You're offline. You can't charge or quote until the connection returns.",
     "sidebarClose": "Close the menu",
     "sidebarToggle": "Open or close the menu",
+    "trail": {
+      "label": "Levels of this screen",
+      "up": "Back to {{level}}"
+    },
     "userMenu": {
       "label": "User menu",
       "profile": "My profile",

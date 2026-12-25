@@ -9,7 +9,6 @@ import { Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ItemKindIcon } from "@/components/reports/item-kind-icon";
-import { ReportHeading } from "@/components/reports/report-heading";
 import { type ReportColumn, ReportTable } from "@/components/reports/report-table";
 import {
   SalesFilterBar,
@@ -221,14 +220,7 @@ export function ItemsReport({
 
   return (
     <section className="flex flex-col gap-4" data-testid={TEST_ID[view]}>
-      <ReportHeading
-        title={t(`reports.hub.${HUB[view]}.title`)}
-        parent={
-          view === "below-cost"
-            ? { to: "/reports/margins", title: t("reports.hub.margins.title") }
-            : undefined
-        }
-      />
+      <h1 className="font-semibold text-xl">{t(`reports.hub.${HUB[view]}.title`)}</h1>
 
       {view === "below-cost" && (
         <p role="note" className="rounded-md bg-warning-soft px-3 py-2 text-sm">

@@ -1,22 +1,14 @@
-import {
-  Link,
-  type LinkProps,
-  useMatch,
-  useNavigate,
-  useRouterState,
-} from "@tanstack/react-router";
+import { Link, type LinkProps, useNavigate, useRouterState } from "@tanstack/react-router";
 import { ChevronDown, CornerDownLeft, Lock, Search, X } from "lucide-react";
 import * as React from "react";
 import { useTranslation } from "react-i18next";
-import { useDocument } from "@/lib/inventory/hooks";
 import {
-  activeMenuLink,
-  type Menu,
   type MenuLink,
   type MenuSearchEntry,
   type MenuSection,
   showsEverythingOpen,
 } from "@/lib/nav/menu";
+import { useTrail } from "@/lib/nav/open-screen";
 import { useMenu } from "@/lib/nav/use-menu";
 import { useMenuSearch } from "@/lib/nav/use-menu-search";
 import { cn } from "@/lib/utils";
@@ -85,18 +77,6 @@ function reveal(list: HTMLElement, element: Element) {
   }
 }
 
-/** La opción de la pantalla abierta. */
-function useActiveLink(menu: Menu, pathname: string) {
-  const openDocument = useMatch({
-    from: "/movements/documents/$documentId",
-    shouldThrow: false,
-  });
-  // La misma consulta que la pantalla del detalle: el caché la comparte, así
-  // que encender el menú no cuesta otra petición.
-  const { data: document } = useDocument(openDocument?.params.documentId ?? null);
-  return activeMenuLink(menu, pathname, openDocument ? document?.type : undefined);
-}
-
 interface SideMenuProps {
   /** Completo, o contraído a íconos. En el celular, abierto o cerrado. */
   expanded: boolean;
@@ -119,7 +99,7 @@ export function SideMenu({ expanded, onNavigate, onExpand }: SideMenuProps) {
   const { t } = useTranslation();
   const menu = useMenu();
   const pathname = useRouterState({ select: (state) => state.location.pathname });
-  const activeTo = useActiveLink(menu, pathname);
+  const activeTo = useTrail(menu).menuLink;
   const [query, setQuery] = React.useState("");
   const results = useMenuSearch(menu, query);
   const searching = expanded && query.trim() !== "";
@@ -406,7 +386,7 @@ function MenuRow({
     <Link
       to={link.to as LinkProps["to"]}
       // El router solo enciende la coincidencia exacta; lo demás lo decide
-      // `activeMenuLink`, una sola a la vez.
+      // `useTrail`, una sola a la vez.
       activeOptions={{ exact: true }}
       aria-label={name}
       title={title}

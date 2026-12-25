@@ -19,6 +19,7 @@ import { buildAuthUser } from "@/test/auth-fixture";
 import { buildOrderDetail } from "@/test/restaurant-order-fixture";
 import { SUBSCRIPTION_PLUS } from "@/test/subscription-fixture";
 import { buildTenantBlock } from "@/test/tenant-fixture";
+import { findTrail } from "@/test/trail";
 
 vi.mock("@/lib/restaurant/api", () => ({
   listRestaurantTables: vi.fn(),
@@ -317,9 +318,8 @@ describe("«Cuentas»: el historial (F9-RESTO-28)", () => {
     expect(screen.queryByRole("button", { name: "Cambiar de mesa" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Pedir la cuenta" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Corregir" })).toBeNull();
-    expect(screen.getByRole("link", { name: "Volver a Cuentas" })).toHaveAttribute(
-      "href",
-      "/restaurant/orders",
-    );
+    expect(await findTrail("Mesa 3")).toMatchObject({
+      parents: [["Cuentas", "/restaurant/orders"]],
+    });
   });
 });

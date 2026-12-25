@@ -17,6 +17,7 @@ import { usePlan } from "@/lib/billing/use-plan";
 import { formatBusinessDate, formatCalendarDate } from "@/lib/inventory/format-date";
 import type { PatientSummary } from "@/lib/medical-clinic/api";
 import { useCreateRecord, usePatient, useRecords } from "@/lib/medical-clinic/hooks";
+import { useOpenScreen } from "@/lib/nav/open-screen";
 import { useAuthStore } from "@/stores/auth.store";
 
 export const Route = createFileRoute("/medical-clinic/patients/$customerId/")({
@@ -55,6 +56,7 @@ function PatientContent({ customerId }: { customerId: string }) {
   const timeZone = useAuthStore((state) => state.user?.tenant?.timezone);
   const locale = i18n.language === "en" ? "en-US" : "es-MX";
   const paciente = usePatient(customerId);
+  useOpenScreen(paciente.data ? { name: paciente.data.name } : null);
   const [pagina, setPagina] = useState(1);
   const historias = useRecords({ customerId, page: pagina });
   const createRecord = useCreateRecord();
@@ -95,10 +97,6 @@ function PatientContent({ customerId }: { customerId: string }) {
 
   return (
     <div className="flex flex-col gap-4">
-      <Link to="/medical-clinic/attend" className="text-primary text-sm hover:underline">
-        {t("medicalClinic.patient.summary.back")}
-      </Link>
-
       <Card data-testid="patient-summary">
         <CardHeader className="flex flex-row flex-wrap items-start justify-between gap-3">
           <CardTitle>

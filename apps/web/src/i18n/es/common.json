@@ -101,6 +101,10 @@
     "offline": "Sin conexión. No puedes cobrar ni cotizar hasta que vuelva la red.",
     "sidebarClose": "Cerrar el menú",
     "sidebarToggle": "Abrir o cerrar el menú",
+    "trail": {
+      "label": "Niveles de esta pantalla",
+      "up": "Regresar a {{level}}"
+    },
     "userMenu": {
       "label": "Menú de usuario",
       "profile": "Mi perfil",

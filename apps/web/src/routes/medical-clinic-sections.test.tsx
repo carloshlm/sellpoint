@@ -9,6 +9,7 @@ import { createQueryClient } from "@/lib/query-client";
 import { routeTree } from "@/routeTree.gen";
 import { useAuthStore } from "@/stores/auth.store";
 import { clinicUser, expediente } from "@/test/medical-clinic-fixture";
+import { findTrail } from "@/test/trail";
 
 /**
  * F9-CLINIC-WEB-13/14/15 — la ruta de sección: registro de formularios,
@@ -75,7 +76,15 @@ describe("ruta de sección (F9-CLINIC-WEB-13)", () => {
     const router = await renderSection("general_data");
     const titulo = await screen.findByRole("heading", { level: 1, name: "Datos Generales" });
     expect(titulo.closest('[data-slot="card"]')).not.toBeNull();
-    expect(screen.getByRole("link", { name: "← Historia clínica HCL-000010" })).toBeInTheDocument();
+    // Los cuatro niveles: del paciente a la sección (F10-TRAIL).
+    expect(await findTrail("Datos Generales")).toEqual({
+      parents: [
+        ["Atender paciente", "/medical-clinic/attend"],
+        ["Rosa Luna Ríos", "/medical-clinic/patients/c1"],
+        ["HCL-000010", "/medical-clinic/records/r1"],
+      ],
+      current: "Datos Generales",
+    });
     await userEvent.click(screen.getByRole("button", { name: "Cancelar" }));
     await waitFor(() => expect(router.state.location.pathname).toBe("/medical-clinic/records/r1"));
     expect(mocked.saveSection).not.toHaveBeenCalled();
@@ -1079,10 +1088,7 @@ describe("imprimir sin salir del formulario (F9-CLINIC-DOC-06)", () => {
       0,
       "HCL-000010-REF-1.pdf",
     );
-    expect(screen.getByRole("link", { name: "Volver a la historia clínica" })).toHaveAttribute(
-      "href",
-      "/medical-clinic/records/r1",
-    );
+    expect(screen.queryByRole("link", { name: /volver/i })).not.toBeInTheDocument();
   });
 
   it("si la impresión falla lo dice, sin salir del formulario", async () => {

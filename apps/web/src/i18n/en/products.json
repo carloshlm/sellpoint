@@ -4,7 +4,6 @@
   },
   "add": "New product",
   "addModel": "Add model",
-  "back": "Back to list",
   "empty": "You haven't registered any products yet.",
   "searchPlaceholder": "Code, name or barcode",
   "onlyComposite": "Composite only",
@@ -160,7 +159,6 @@
       "namingTitle": "The name is what you'll see in your catalog and on the receipt.",
       "naming": "Write it the way you'll search for it: brand, product and size. «Bottled water 1 L» and «Bottled water 600 ml» are two different products."
     },
-    "back": "Back to Products",
     "scanLabel": "Barcode",
     "scanPlaceholder": "Scan or type the code and press Enter",
     "addLine": "Add",
@@ -279,7 +277,6 @@
       "taken": "Already exists"
     },
     "detail": {
-      "back": "Back to Products",
       "code": "Model code: {{code}}",
       "viewVariants": "See its variants in Products"
     },

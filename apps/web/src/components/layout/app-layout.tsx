@@ -5,11 +5,13 @@ import { useTranslation } from "react-i18next";
 import { BillingBanner } from "@/components/billing/billing-banner";
 import { PlanGate } from "@/components/billing/plan-gate";
 import { OfflineBanner } from "@/components/layout/offline-banner";
+import { ScreenTrail } from "@/components/layout/screen-trail";
 import { SideMenu } from "@/components/layout/side-menu";
 import { TermsGate } from "@/components/legal/terms-gate";
 import { useLogout } from "@/lib/auth/hooks";
 import { closeViewAs } from "@/lib/auth/view-as";
 import { isMenuCollapsed, rememberMenuCollapsed } from "@/lib/nav/collapsed-menu";
+import { OpenScreenProvider } from "@/lib/nav/open-screen";
 import { useIsDesktop } from "@/lib/ui/use-is-desktop";
 import { useAuthStore } from "@/stores/auth.store";
 
@@ -25,6 +27,14 @@ import { useAuthStore } from "@/stores/auth.store";
  *   escondido, y abrirlo no cambia lo que recuerda la computadora.
  */
 function AppLayout({ children }: { children: React.ReactNode }) {
+  return (
+    <OpenScreenProvider>
+      <Shell>{children}</Shell>
+    </OpenScreenProvider>
+  );
+}
+
+function Shell({ children }: { children: React.ReactNode }) {
   const { t } = useTranslation();
   const isDesktop = useIsDesktop();
   const [collapsed, setCollapsed] = React.useState(isMenuCollapsed);
@@ -82,6 +92,7 @@ function AppLayout({ children }: { children: React.ReactNode }) {
           >
             <Menu className="size-5" aria-hidden="true" />
           </button>
+          <ScreenTrail />
           <UserMenu />
         </header>
         {/*

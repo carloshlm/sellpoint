@@ -110,16 +110,9 @@ export function OrderFormShell({
             {t("medicalClinic.orders.printFailed")}
           </p>
         ) : null}
-        <div className="flex flex-wrap gap-2">
-          <Button type="button" onClick={() => imprimir(emitida)}>
-            {t("medicalClinic.orders.print")}
-          </Button>
-          <Button asChild variant="outline">
-            <Link to="/medical-clinic/records/$recordId" params={{ recordId }}>
-              {t("medicalClinic.orders.backToRecord")}
-            </Link>
-          </Button>
-        </div>
+        <Button type="button" className="w-fit" onClick={() => imprimir(emitida)}>
+          {t("medicalClinic.orders.print")}
+        </Button>
       </div>
     );
   }

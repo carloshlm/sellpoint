@@ -8,6 +8,7 @@ import type { AuthUser } from "@/stores/auth.store";
 import { useAuthStore } from "@/stores/auth.store";
 import { buildAuthUser } from "@/test/auth-fixture";
 import { buildTenantBlock } from "@/test/tenant-fixture";
+import { findTrail } from "@/test/trail";
 import { createI18n } from "../i18n";
 import * as productsApi from "../lib/products/api";
 import { createQueryClient } from "../lib/query-client";
@@ -145,12 +146,10 @@ describe("Reporte de costo contra precio (S6)", () => {
   it("abre ordenado por margen, de menor a mayor, y regresa a Reportes", async () => {
     await renderReport();
 
-    const heading = await screen.findByRole("heading", { level: 1, name: "Costo contra precio" });
-    expect(
-      within(heading.closest("header") as HTMLElement).getByRole("link", {
-        name: "Volver a Reportes",
-      }),
-    ).toHaveAttribute("href", "/reports");
+    await screen.findByRole("heading", { level: 1, name: "Costo contra precio" });
+    expect(await findTrail("Costo contra precio")).toMatchObject({
+      parents: [["Reportes", "/reports"]],
+    });
     await waitFor(() =>
       expect(mocked.getMarginsReport).toHaveBeenCalledWith({
         sortBy: "margin",

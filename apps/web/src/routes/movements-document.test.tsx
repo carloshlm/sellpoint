@@ -5,6 +5,7 @@ import userEvent from "@testing-library/user-event";
 import { I18nextProvider } from "react-i18next";
 import { buildAuthUser } from "@/test/auth-fixture";
 import { buildTenantBlock } from "@/test/tenant-fixture";
+import { findTrail } from "@/test/trail";
 import { buildWarehouse } from "@/test/warehouse-fixture";
 import { createI18n } from "../i18n";
 import * as inventoryApi from "../lib/inventory/api";
@@ -283,7 +284,7 @@ describe("Pantalla del documento (F3-DOC-09)", () => {
     it("muestra el folio y sus líneas", async () => {
       await renderDoc();
 
-      expect(await screen.findByText("ENT-000042")).toBeInTheDocument();
+      expect(await screen.findByRole("heading", { name: "ENT-000042" })).toBeInTheDocument();
       expect(screen.getByText("PAR-500")).toBeInTheDocument();
     });
 
@@ -484,13 +485,35 @@ describe("Pantalla del documento (F3-DOC-09)", () => {
       await renderDoc();
 
       await screen.findByText("PAR-500");
-      const menu = screen.getByRole("link", { name: seccion });
+      const menu = within(
+        screen.getByRole("navigation", { name: "Navegación principal" }),
+      ).getByRole("link", { name: seccion });
       await waitFor(() => expect(menu).toHaveAttribute("aria-current", "page"));
       expect(menu).toHaveClass("active");
       const encendidos = screen
         .getAllByRole("link")
         .filter((link) => link.getAttribute("aria-current") === "page");
       expect(encendidos).toEqual([menu]);
+    });
+  });
+
+  describe("la barra de arriba dice de qué lista cuelga (F10-TRAIL)", () => {
+    it.each([
+      [{ type: "physical_count" }, "Inventario", "/movements/counts"],
+      [{ type: "entry" }, "Entradas", "/movements/entries"],
+      [{ type: "exit" }, "Salidas", "/movements/exits"],
+      // Las dos mitades de un traspaso se abren desde Traspasos: ahí regresan.
+      [{ type: "exit", reasonCode: "transfer" }, "Traspasos", "/movements/transfers"],
+      [{ type: "entry", transferId: "t1" }, "Traspasos", "/movements/transfers"],
+    ] as const)("%o cuelga de «%s»", async (documento, lista, to) => {
+      mocked.getDocument.mockResolvedValue(detalle(documento));
+
+      await renderDoc();
+
+      expect(await findTrail("ENT-000042")).toEqual({
+        parents: [[lista, to]],
+        current: "ENT-000042",
+      });
     });
   });
 
@@ -1077,7 +1100,7 @@ describe("renglones, piezas y granel del documento (Carlos, 2026-12-23)", () => 
   it("sin líneas no hay nada que contar", async () => {
     mocked.getDocument.mockResolvedValue(detalle({ rows: [], lineCount: 0 }));
     await renderDoc();
-    await screen.findByText("ENT-000042");
+    await screen.findByRole("heading", { name: "ENT-000042" });
     expect(screen.queryByTestId("line-counts")).not.toBeInTheDocument();
   });
 });

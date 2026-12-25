@@ -87,6 +87,7 @@ dejaste.
 ## La barra de arriba
 
 - A la izquierda, el botón de las tres rayas, que abre y cierra el menú.
+- Junto a él, la ruta de la pantalla en la que estás, si se abre desde otra.
 - A la derecha, tu nombre, con el ícono de una persona. Al presionarlo ves tu
   nombre completo y tu correo, **Mi perfil** y **Cerrar sesión** (capítulo 2).
 - Debajo de la barra puede aparecer un aviso de tu plan: durante la prueba
@@ -95,6 +96,25 @@ dejaste.
 - Si se va el internet, arriba de todo aparece **Sin conexión. No puedes cobrar
   ni cotizar hasta que vuelva la red.** Si vendes en caja, ahí mismo está
   **Consultar precios** (capítulo 11B).
+
+### Dónde estás y cómo regresar
+
+Cuando una pantalla se abre desde otra, la barra de arriba dice el camino
+completo: por ejemplo, **Reportes › Costo contra precio › Vendidos bajo su
+costo**. El último es donde estás; presiona cualquiera de los anteriores para
+regresar a él.
+
+![La ruta de la pantalla, en la barra de arriba](screen:screen-trail)
+
+- Si no cabe el camino completo, como en un celular, en su lugar hay una flecha
+  con el nombre de la pantalla anterior: **‹ Costo contra precio**. Tócala para
+  regresar.
+- En lo que abres de una lista dice su nombre o su folio: **Productos › Leche
+  entera 1 L**.
+- En las pantallas que abres directo del menú no aparece, porque no hay a dónde
+  regresar.
+- El camino es siempre el mismo, sin importar cómo llegaste. Para volver a lo
+  último que viste, usa el botón de atrás de tu navegador o de tu celular.
 
 ## En el celular
 

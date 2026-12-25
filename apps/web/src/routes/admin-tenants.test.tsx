@@ -14,6 +14,7 @@ import { routeTree } from "@/routeTree.gen";
 import { type AuthUser, useAuthStore } from "@/stores/auth.store";
 import { buildAuthUser } from "@/test/auth-fixture";
 import { buildTenantBlock } from "@/test/tenant-fixture";
+import { findTrail } from "@/test/trail";
 
 /**
  * F9-ADMIN-06..11 — «Negocios» y el expediente de un negocio: la lista, las
@@ -1114,7 +1115,7 @@ describe("los modelos con variantes encendidos desde el backoffice (F10-VARIANT-
   });
 });
 
-describe("los reportes del expediente no llevan «Volver a Reportes»", () => {
+describe("los reportes del expediente no regresan a Reportes", () => {
   /**
    * Los cuatro reportes son los MISMOS componentes que el cliente, pero aquí
    * `/reports` es la app propia del admin, no el hub del negocio mirado: el
@@ -1143,6 +1144,10 @@ describe("los reportes del expediente no llevan «Volver a Reportes»", () => {
         within(pestana).queryByRole("link", { name: /volver a reportes|back to reports/i }),
       ).toBeNull();
     }
+    // Cuelgan del negocio que se mira, no de los reportes propios (F10-TRAIL).
+    expect(
+      (await findTrail(screen.getAllByRole("heading", { level: 1 })[0]?.textContent ?? "")).parents,
+    ).toEqual([["Negocios", "/admin/tenants"]]);
   });
 });
 

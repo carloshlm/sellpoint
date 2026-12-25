@@ -1,7 +1,6 @@
 import { formatMoney } from "@sellpoint/shared";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { ReportHeading } from "@/components/reports/report-heading";
 import { type ReportQuery, ReportTable } from "@/components/reports/report-table";
 import {
   SalesFilterBar,
@@ -109,7 +108,7 @@ export function SalesReport({ initialFilters }: { initialFilters?: SalesFiltersI
 
   return (
     <section className="flex flex-col gap-4" data-testid="sales-report">
-      <ReportHeading title={t("reports.hub.sales.title")} />
+      <h1 className="font-semibold text-xl">{t("reports.hub.sales.title")}</h1>
 
       <SalesFilterBar
         id="sales-report"

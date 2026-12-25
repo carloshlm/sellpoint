@@ -751,7 +751,8 @@ describe("El menú devuelve al listado (bug de navegación)", () => {
     const user = await openProduct();
     await screen.findByRole("button", { name: "Presentaciones" });
 
-    await user.click(screen.getByRole("link", { name: "Productos" }));
+    const menu = screen.getByRole("navigation", { name: "Navegación principal" });
+    await user.click(within(menu).getByRole("link", { name: "Productos" }));
 
     // El listado de vuelta: la fila con su botón "Abrir", y sin las pestañas
     // del detalle.

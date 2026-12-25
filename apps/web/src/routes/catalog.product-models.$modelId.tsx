@@ -1,4 +1,4 @@
-import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { OnboardingGate } from "@/components/auth/onboarding-gate";
@@ -16,6 +16,7 @@ import { Label } from "@/components/ui/label";
 import { apiErrorMessage } from "@/lib/api-error-message";
 import { usePermissions } from "@/lib/auth/permissions";
 import { usePlan } from "@/lib/billing/use-plan";
+import { useOpenScreen } from "@/lib/nav/open-screen";
 import { useProductModel, useProductModelStock } from "@/lib/product-models/hooks";
 
 /**
@@ -55,12 +56,12 @@ function ProductModelPage() {
 function ProductModelContent() {
   const { t } = useTranslation();
   const { modelId } = Route.useParams();
-  const navigate = useNavigate();
   const { has } = usePermissions();
   const { canWrite } = usePlan();
   const canManage = has("products:manage") && canWrite;
   const [warehouseId, setWarehouseId] = useState<string | null>(null);
   const { data: model, isPending, error } = useProductModel(modelId);
+  useOpenScreen(model ? { name: model.name } : null);
   const stock = useProductModelStock(modelId, warehouseId);
 
   if (isPending) {
@@ -83,16 +84,11 @@ function ProductModelContent() {
             {t("products.models.detail.code", { code: model.code })}
           </p>
         </div>
-        <div className="flex flex-wrap gap-2">
-          <Button variant="outline" asChild>
-            <Link to="/catalog/products" search={{ model: model.id }}>
-              {t("products.models.detail.viewVariants")}
-            </Link>
-          </Button>
-          <Button variant="outline" onClick={() => navigate({ to: "/catalog/products" })}>
-            {t("products.models.detail.back")}
-          </Button>
-        </div>
+        <Button variant="outline" asChild>
+          <Link to="/catalog/products" search={{ model: model.id }}>
+            {t("products.models.detail.viewVariants")}
+          </Link>
+        </Button>
       </header>
 
       <Card>

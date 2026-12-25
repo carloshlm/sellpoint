@@ -191,10 +191,12 @@ describe("orden de laboratorio (F9-CLINIC-WEB-17)", () => {
     );
     await user.click(screen.getByRole("button", { name: "Imprimir orden" }));
     expect(mocked.printMedicalOrder).toHaveBeenCalledWith("o1", "COT-000005");
-    expect(screen.getByRole("link", { name: "Volver a la historia clínica" })).toHaveAttribute(
+    // Ya emitida, se sale por la barra de arriba (F10-TRAIL).
+    expect(screen.getByRole("link", { name: "Regresar a HCL-000010" })).toHaveAttribute(
       "href",
       "/medical-clinic/records/r1",
     );
+    expect(screen.queryByRole("link", { name: /volver/i })).not.toBeInTheDocument();
   });
 
   /**

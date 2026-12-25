@@ -1,4 +1,4 @@
-import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { OnboardingGate } from "@/components/auth/onboarding-gate";
@@ -11,6 +11,7 @@ import { SectionCard } from "@/components/medical-clinic/section-card";
 import { StatusPill } from "@/components/medical-clinic/status-pill";
 import { Button } from "@/components/ui/button";
 import { useCloseRecord, useCreateRecord, useRecord } from "@/lib/medical-clinic/hooks";
+import { recordPlace } from "@/lib/medical-clinic/record-screen";
 import {
   documentsCount,
   groupProgress,
@@ -21,6 +22,7 @@ import {
   visibleCards,
 } from "@/lib/medical-clinic/sections";
 import { summaryOf } from "@/lib/medical-clinic/summary";
+import { useOpenScreen } from "@/lib/nav/open-screen";
 
 export const Route = createFileRoute("/medical-clinic/records/$recordId/")({
   component: RecordPage,
@@ -50,6 +52,7 @@ function RecordPage() {
 function RecordDashboard({ recordId }: { recordId: string }) {
   const { t } = useTranslation();
   const record = useRecord(recordId);
+  useOpenScreen(record.data ? { name: record.data.folio, ...recordPlace(record.data) } : null);
   const cerrar = useCloseRecord(recordId);
   const nueva = useCreateRecord();
   const navigate = useNavigate();
@@ -65,21 +68,7 @@ function RecordDashboard({ recordId }: { recordId: string }) {
 
   return (
     <div className="flex flex-col gap-6">
-      <div className="flex flex-col gap-2">
-        {/* Carlos, 2026-09-04: el título es la pantalla, y desde aquí se
-            vuelve al resumen del paciente (si el cliente fue borrado no hay
-            resumen al que volver). */}
-        {expediente.patient.customerId !== null && (
-          <Link
-            to="/medical-clinic/patients/$customerId"
-            params={{ customerId: expediente.patient.customerId }}
-            className="text-primary text-sm hover:underline"
-          >
-            {t("medicalClinic.record.backToPatient")}
-          </Link>
-        )}
-        <h1 className="font-semibold text-xl">{t("medicalClinic.record.title")}</h1>
-      </div>
+      <h1 className="font-semibold text-xl">{t("medicalClinic.record.title")}</h1>
       <RecordHeader record={expediente} />
       {expediente.lockReason !== null ? (
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border bg-muted p-3">

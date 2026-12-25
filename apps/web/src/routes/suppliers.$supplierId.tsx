@@ -6,6 +6,7 @@ import { ProtectedRoute } from "@/components/auth/protected-route";
 import { AppLayout } from "@/components/layout/app-layout";
 import { SupplierForm } from "@/components/suppliers/supplier-form";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { useOpenScreen } from "@/lib/nav/open-screen";
 import { useSupplier } from "@/lib/suppliers/hooks";
 
 export const Route = createFileRoute("/suppliers/$supplierId")({
@@ -33,6 +34,7 @@ function EditSupplierContent() {
   const navigate = useNavigate();
   const volver = () => navigate({ to: "/suppliers" });
   const { data, isPending, isError } = useSupplier(supplierId);
+  useOpenScreen(data ? { name: data.name } : null);
 
   return (
     <Card>

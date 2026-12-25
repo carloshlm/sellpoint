@@ -1,4 +1,4 @@
-import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { OnboardingGate } from "@/components/auth/onboarding-gate";
@@ -9,6 +9,7 @@ import { ExpenseForm } from "@/components/expenses/expense-form";
 import { AppLayout } from "@/components/layout/app-layout";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { useExpense } from "@/lib/expenses/hooks";
+import { useOpenScreen } from "@/lib/nav/open-screen";
 
 export const Route = createFileRoute("/expenses/$expenseId")({
   component: ExpensePage,
@@ -32,8 +33,8 @@ function ExpensePage() {
 function ExpenseContent() {
   const { t } = useTranslation();
   const { expenseId } = Route.useParams();
-  const navigate = useNavigate();
   const { data, isPending, isError } = useExpense(expenseId);
+  useOpenScreen(data ? { name: data.folio } : null);
   const [editando, setEditando] = useState(false);
 
   if (isPending) {
@@ -69,16 +70,5 @@ function ExpenseContent() {
       </Card>
     );
   }
-  return (
-    <div className="flex flex-col gap-4">
-      <button
-        type="button"
-        className="self-start text-primary text-sm hover:underline"
-        onClick={() => navigate({ to: "/expenses" })}
-      >
-        ← {t("expenses.list.title")}
-      </button>
-      <ExpenseDetail expense={data} onEdit={() => setEditando(true)} />
-    </div>
-  );
+  return <ExpenseDetail expense={data} onEdit={() => setEditando(true)} />;
 }

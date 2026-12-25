@@ -17,6 +17,7 @@ import { AppLayout } from "@/components/layout/app-layout";
 import { Button } from "@/components/ui/button";
 import { useTenantOverview } from "@/lib/admin/hooks";
 import { AdminTenantScopeProvider } from "@/lib/admin/scope";
+import { useOpenScreen } from "@/lib/nav/open-screen";
 import { useAuthStore } from "@/stores/auth.store";
 
 const TABS = ["overview", "users", "signIns", "plan", "dashboard", "reports"] as const;
@@ -48,6 +49,7 @@ function TenantDetailContent() {
   const navigate = useNavigate();
   const user = useAuthStore((state) => state.user);
   const { data: overview, isPending, isError, error } = useTenantOverview(tenantId);
+  useOpenScreen(overview ? { name: overview.tenant.name } : null);
   const k = (sufijo: string) => t(`common.billing.admin.tenants.${sufijo}`);
 
   if (user && user.isPlatformAdmin !== true) {

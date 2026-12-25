@@ -4,7 +4,6 @@
   },
   "add": "Nuevo producto",
   "addModel": "Agregar modelo",
-  "back": "Volver a la lista",
   "empty": "Todavía no registraste productos.",
   "searchPlaceholder": "Código, nombre o código de barras",
   "onlyComposite": "Solo compuestos",
@@ -160,7 +159,6 @@
       "namingTitle": "El nombre es el que verás en tu catálogo y en el ticket.",
       "naming": "Escríbelo como lo vas a buscar: marca, producto y presentación. «Agua natural 1 L» y «Agua natural 600 ml» son dos productos distintos."
     },
-    "back": "Volver a Productos",
     "scanLabel": "Código de barras",
     "scanPlaceholder": "Escanea o teclea el código y presiona Enter",
     "addLine": "Agregar",
@@ -279,7 +277,6 @@
       "taken": "Ya existe"
     },
     "detail": {
-      "back": "Volver a Productos",
       "code": "Código del modelo: {{code}}",
       "viewVariants": "Ver sus variantes en Productos"
     },

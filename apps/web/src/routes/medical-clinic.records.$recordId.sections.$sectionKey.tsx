@@ -1,4 +1,4 @@
-import { createFileRoute, Link, Navigate, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, Navigate, useNavigate } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
 import { OnboardingGate } from "@/components/auth/onboarding-gate";
 import { PermissionGate } from "@/components/auth/permission-gate";
@@ -8,6 +8,8 @@ import { KEEP_OPEN_SECTIONS, SECTION_FORMS } from "@/components/medical-clinic/s
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { formatCalendarDate } from "@/lib/inventory/format-date";
 import { useRecord, useSaveSection } from "@/lib/medical-clinic/hooks";
+import { insideRecordPlace } from "@/lib/medical-clinic/record-screen";
+import { useOpenScreen } from "@/lib/nav/open-screen";
 
 export const Route = createFileRoute("/medical-clinic/records/$recordId/sections/$sectionKey")({
   component: SectionPage,
@@ -38,6 +40,14 @@ function SectionScreen({ recordId, sectionKey }: { recordId: string; sectionKey:
   const { t, i18n } = useTranslation();
   const navigate = useNavigate();
   const record = useRecord(recordId);
+  useOpenScreen(
+    record.data
+      ? {
+          name: t(`medicalClinic.sections.${sectionKey}.title`),
+          ...insideRecordPlace(record.data),
+        }
+      : null,
+  );
   const guardar = useSaveSection(recordId);
   const Form = SECTION_FORMS[sectionKey];
 
@@ -63,13 +73,6 @@ function SectionScreen({ recordId, sectionKey }: { recordId: string; sectionKey:
 
   return (
     <div className="flex flex-col gap-4">
-      <Link
-        to="/medical-clinic/records/$recordId"
-        params={{ recordId }}
-        className="w-fit text-muted-foreground text-sm underline-offset-2 hover:underline"
-      >
-        ← {t("medicalClinic.record.back", { folio: expediente.folio })}
-      </Link>
       <Card>
         <CardHeader>
           <CardTitle>

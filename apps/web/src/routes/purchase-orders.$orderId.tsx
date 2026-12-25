@@ -6,6 +6,7 @@ import { ProtectedRoute } from "@/components/auth/protected-route";
 import { FeatureGate } from "@/components/billing/feature-gate";
 import { AppLayout } from "@/components/layout/app-layout";
 import { PurchaseOrderDetail } from "@/components/purchase-orders/purchase-order-detail";
+import { useOpenScreen } from "@/lib/nav/open-screen";
 import { usePurchaseOrder } from "@/lib/purchase-orders/hooks";
 
 export const Route = createFileRoute("/purchase-orders/$orderId")({
@@ -33,6 +34,7 @@ function PurchaseOrderContent() {
   const { t } = useTranslation();
   const { orderId } = Route.useParams();
   const { data, isPending, isError } = usePurchaseOrder(orderId);
+  useOpenScreen(data ? { name: data.folio } : null);
 
   if (isPending) {
     return (

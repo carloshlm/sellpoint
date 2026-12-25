@@ -120,14 +120,12 @@
       "start": "Start visit",
       "continue": "Continue visit {{folio}}",
       "loadFailed": "We could not load the patient information.",
-      "back": "← Attend patient",
       "nextAppointment": "Next appointment",
       "missedAppointment": "Missed the appointment of {{date}}"
     }
   },
   "record": {
     "title": "Medical record",
-    "back": "Medical record {{folio}}",
     "age": "Age",
     "sex": "Sex",
     "birthDate": "Birth date",
@@ -156,7 +154,6 @@
     "documents": "{{count}} documents",
     "documents_one": "1 document",
     "documents_zero": "No documents",
-    "backToPatient": "← Patient information",
     "carriedFrom": "From the visit on {{date}} · confirm or update",
     "allergies": "Allergies: {{list}}",
     "allergiesNegated": "Allergies denied"
@@ -844,7 +841,6 @@
     "noChargeNotice": "Order {{folio}} registered. Not charged at the register.",
     "print": "Print order",
     "printFailed": "We could not open the document. Try printing again.",
-    "backToRecord": "Back to the medical record",
     "saveFailed": "We could not issue the order.",
     "noResults": "No results.",
     "selected": "Selected",

@@ -64,8 +64,8 @@ de una sección, esa sección no aparece.
 | **Usuarios** | Baja un Excel con quién tiene acceso, con qué rol y a qué sucursales. |
 | **Sucursales** | Baja un Excel con tus sucursales y cuántos productos guarda cada una. |
 
-Cada reporte que abre una tarjeta tiene, junto a su título, el botón **Volver a
-Reportes** para regresar a esta lista.
+Para regresar a esta lista desde un reporte, presiona **Reportes** en la barra de
+arriba (capítulo 3).
 
 ## Los filtros
 
@@ -313,7 +313,7 @@ tarjeta propia; llegas a él de dos maneras:
 - En el panel, en el aviso de lo que se vendió por debajo de su costo, con **Ver
   todos** (capítulo 30). Abre con las fechas del periodo que elegiste ahí.
 
-Arriba a la derecha, **Volver a Costo contra precio** te lleva a ese reporte.
+Para ir a ese reporte, presiona **Costo contra precio** en la barra de arriba.
 
 Aquí aparecen pérdidas que **Costo contra precio** no puede ver, porque compara
 el precio y el costo de hoy: lo que vendiste con un **descuento** tan grande que

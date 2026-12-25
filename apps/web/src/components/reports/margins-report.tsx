@@ -4,7 +4,6 @@ import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { MarginEditor } from "@/components/reports/margin-editor";
 import { MarginStatusBadge } from "@/components/reports/margin-status";
-import { ReportHeading } from "@/components/reports/report-heading";
 import {
   type ReportColumn,
   type ReportQuery,
@@ -170,7 +169,7 @@ export function MarginsReport() {
 
   return (
     <section className="flex flex-col gap-4" data-testid="margins-report">
-      <ReportHeading title={t("reports.hub.margins.title")} />
+      <h1 className="font-semibold text-xl">{t("reports.hub.margins.title")}</h1>
 
       <p role="note" className="text-muted-foreground text-sm">
         {t("reports.margins.notice")}

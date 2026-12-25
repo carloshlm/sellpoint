@@ -3,7 +3,6 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { DateRangeFilter, type RangoDeFechas } from "@/components/common/date-range-filter";
 import { WarehouseSelect } from "@/components/inventory/warehouse-select";
-import { ReportHeading } from "@/components/reports/report-heading";
 import { ReportTable } from "@/components/reports/report-table";
 import { useAdminTenantScope, useScopedCurrency, useScopedTimezone } from "@/lib/admin/scope";
 import { downloadTaxReport, type TaxReportQuery } from "@/lib/reports/api";
@@ -63,7 +62,7 @@ export function TaxReport() {
 
   return (
     <section className="flex flex-col gap-4" data-testid="tax-report">
-      <ReportHeading title={t("reports.taxes.title")} />
+      <h1 className="font-semibold text-xl">{t("reports.taxes.title")}</h1>
 
       <div className="flex flex-wrap items-end gap-3">
         {negocioAjeno === null && (

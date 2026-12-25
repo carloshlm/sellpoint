@@ -127,8 +127,6 @@
   },
   "order": {
     "title": "Cuenta",
-    "back": "Volver a Mesas",
-    "backToOrders": "Volver a Cuentas",
     "loadFailed": "No pudimos cargar la cuenta.",
     "openedAt": "Abierta a las {{time}}",
     "guests_one": "1 persona",

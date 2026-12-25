@@ -4,7 +4,6 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ConfirmDialog } from "@/components/common/confirm-dialog";
 import { WarehouseSelect } from "@/components/inventory/warehouse-select";
-import { ReportHeading } from "@/components/reports/report-heading";
 import {
   type ReportColumn,
   type ReportQuery,
@@ -179,7 +178,7 @@ export function OutOfStockReport() {
 
   return (
     <section className="flex flex-col gap-4" data-testid="out-of-stock-report">
-      <ReportHeading title={t("reports.hub.outOfStock.title")} />
+      <h1 className="font-semibold text-xl">{t("reports.hub.outOfStock.title")}</h1>
 
       <p role="note" className="text-muted-foreground text-sm">
         {t("reports.outOfStock.notice")}

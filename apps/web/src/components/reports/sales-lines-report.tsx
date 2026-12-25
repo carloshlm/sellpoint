@@ -2,7 +2,6 @@ import { formatMoney, formatSoldQuantity, type Locale } from "@sellpoint/shared"
 import { X } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { ReportHeading } from "@/components/reports/report-heading";
 import { type ReportColumn, ReportTable } from "@/components/reports/report-table";
 import {
   SalesFilterBar,
@@ -136,7 +135,7 @@ export function SalesLinesReport({
 
   return (
     <section className="flex flex-col gap-4" data-testid={TEST_ID[kind]}>
-      <ReportHeading title={t(`reports.hub.${HUB[kind]}.title`)} />
+      <h1 className="font-semibold text-xl">{t(`reports.hub.${HUB[kind]}.title`)}</h1>
 
       <SalesFilterBar
         id={`sales-by-${kind}`}

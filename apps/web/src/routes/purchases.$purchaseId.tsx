@@ -5,6 +5,7 @@ import { PermissionGate } from "@/components/auth/permission-gate";
 import { ProtectedRoute } from "@/components/auth/protected-route";
 import { AppLayout } from "@/components/layout/app-layout";
 import { PurchaseDetail } from "@/components/purchases/purchase-detail";
+import { useOpenScreen } from "@/lib/nav/open-screen";
 import { usePurchase } from "@/lib/purchases/hooks";
 
 export const Route = createFileRoute("/purchases/$purchaseId")({
@@ -30,6 +31,7 @@ function PurchaseContent() {
   const { t } = useTranslation();
   const { purchaseId } = Route.useParams();
   const { data, isPending, isError } = usePurchase(purchaseId);
+  useOpenScreen(data ? { name: data.folio } : null);
 
   if (isPending) {
     return (

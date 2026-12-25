@@ -9,6 +9,7 @@ import type { AuthUser } from "@/stores/auth.store";
 import { useAuthStore } from "@/stores/auth.store";
 import { buildAuthUser } from "@/test/auth-fixture";
 import { buildTenantBlock } from "@/test/tenant-fixture";
+import { findTrail } from "@/test/trail";
 import { buildWarehouse } from "@/test/warehouse-fixture";
 import { createI18n } from "../i18n";
 import * as posApi from "../lib/pos/api";
@@ -2274,7 +2275,8 @@ describe("Pantallas de reporte (F5-STK-04 / F5-SALES-03)", () => {
 
   /**
    * Carlos (2026-11-02): «agrega un link para regresar a la pantalla donde
-   * están todos los reportes». Cada reporte lo lleva junto a su título.
+   * están todos los reportes». Desde F10-TRAIL va en la barra de arriba, y ya
+   * no hay un botón junto al título (Carlos, 2026-12-25).
    */
   describe("cada reporte regresa a Reportes", () => {
     it.each([
@@ -2284,16 +2286,15 @@ describe("Pantallas de reporte (F5-STK-04 / F5-SALES-03)", () => {
       { path: "/reports/sales-by-service", titulo: "Ventas por servicio" },
       { path: "/reports/shifts", titulo: "Cierres de turno" },
       { path: "/reports/taxes", titulo: "Impuestos cobrados" },
-    ])("$titulo lleva «Volver a Reportes» junto al título", async ({ path, titulo }) => {
+    ])("$titulo cuelga de Reportes en la barra, sin botón de volver", async ({ path, titulo }) => {
       await renderRuta(path);
 
-      const encabezado = (await screen.findByRole("heading", { level: 1, name: titulo })).closest(
-        "header",
-      ) as HTMLElement;
-      expect(within(encabezado).getByRole("link", { name: "Volver a Reportes" })).toHaveAttribute(
-        "href",
-        "/reports",
-      );
+      await screen.findByRole("heading", { level: 1, name: titulo });
+      expect(await findTrail(titulo)).toEqual({
+        parents: [["Reportes", "/reports"]],
+        current: titulo,
+      });
+      expect(screen.queryByRole("link", { name: /volver/i })).not.toBeInTheDocument();
     });
   });
 

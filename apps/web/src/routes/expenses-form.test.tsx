@@ -197,8 +197,9 @@ describe("Gastos — formulario (F9-EXP-14)", () => {
     await renderNuevo();
     await screen.findByRole("heading", { name: "Registrar gasto" });
 
-    expect(screen.getByRole("link", { name: "Gastos" })).toHaveClass("active");
-    expect(screen.getByRole("link", { name: "Categorías de gastos" })).not.toHaveClass("active");
+    const menu = within(screen.getByRole("navigation", { name: "Navegación principal" }));
+    expect(menu.getByRole("link", { name: "Gastos" })).toHaveClass("active");
+    expect(menu.getByRole("link", { name: "Categorías de gastos" })).not.toHaveClass("active");
   });
 
   it("vive en una tarjeta con su título, y el primer campo en la MISMA tarjeta", async () => {

@@ -1,10 +1,10 @@
-import type { InventoryDocumentType } from "@sellpoint/shared";
 import type { NavIcon } from "@/lib/modules/nav";
 import { fold } from "@/lib/text/fold";
 
 /**
- * F10-MENU — el menú como DATOS: qué hay, en qué orden y qué está encendido.
- * Quién ve qué lo resuelve `use-menu.ts`; cómo se pinta, `side-menu.tsx`.
+ * F10-MENU — el menú como DATOS: qué hay y en qué orden. Quién ve qué lo
+ * resuelve `use-menu.ts`; qué está encendido, `trail.ts`; cómo se pinta,
+ * `side-menu.tsx`.
  */
 export interface MenuLink {
   to: string;
@@ -41,46 +41,6 @@ export function menuLinks(menu: Menu): MenuLink[] {
 
 export function showsEverythingOpen(menu: Menu): boolean {
   return menuLinks(menu).length <= ALL_OPEN_MAX_LINKS;
-}
-
-/** Pantallas cuya dirección no empieza con la de su opción del menú. */
-const SCREENS_ELSEWHERE: Record<string, string> = {
-  "/catalog/product-models": "/catalog/products",
-  "/medical-clinic/patients": "/medical-clinic/attend",
-};
-
-/**
- * La sección del menú de cada tipo de documento de inventario. El detalle vive
- * en `/movements/documents/:id`, fuera de las rutas del menú, así que ningún
- * item se encendía al abrir un inventario o una entrada y uno se perdía
- * (Carlos, 2026-10-31). La decide el tipo del documento abierto.
- */
-const LINK_BY_DOCUMENT_TYPE: Record<InventoryDocumentType, string> = {
-  entry: "/movements/entries",
-  exit: "/movements/exits",
-  physical_count: "/movements/counts",
-};
-
-const contains = (to: string, pathname: string) => pathname === to || pathname.startsWith(`${to}/`);
-
-/**
- * La opción encendida, UNA sola: un menú con dos encendidas deja de responder
- * la única pregunta que tiene, «¿dónde estoy?». Un destino puede ser prefijo de
- * otro (`/pos` y `/pos/quotes`, `/expenses` y `/expenses/categories`), así que
- * gana el más específico que contiene la pantalla.
- */
-export function activeMenuLink(
-  menu: Menu,
-  pathname: string,
-  documentType?: InventoryDocumentType,
-): string | undefined {
-  if (documentType) return LINK_BY_DOCUMENT_TYPE[documentType];
-  const elsewhere = Object.keys(SCREENS_ELSEWHERE).find((to) => contains(to, pathname));
-  if (elsewhere) return SCREENS_ELSEWHERE[elsewhere];
-  return menuLinks(menu)
-    .map((link) => link.to)
-    .filter((to) => contains(to, pathname))
-    .sort((a, b) => b.length - a.length)[0];
 }
 
 export interface MenuSearchEntry extends MenuLink {

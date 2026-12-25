@@ -7,6 +7,7 @@ import { AppLayout } from "@/components/layout/app-layout";
 import { CustomerForm } from "@/components/reception/customer-form";
 import { ReceptionItemGate } from "@/components/reception/reception-item-gate";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { useOpenScreen } from "@/lib/nav/open-screen";
 import type { Customer } from "@/lib/reception/api";
 import { useCustomer } from "@/lib/reception/hooks";
 import { customerSearchKey } from "@/lib/reception/search-key";
@@ -46,6 +47,7 @@ function EditCustomerContent() {
       search: customer ? { q: customerSearchKey(customer) } : {},
     });
   const { data, isPending, isError } = useCustomer(customerId);
+  useOpenScreen(data ? { name: `${data.firstName} ${data.lastName}` } : null);
 
   return (
     <Card>

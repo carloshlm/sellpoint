@@ -2,7 +2,6 @@ import { formatMoney, formatQuantityWithUnit } from "@sellpoint/shared";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { WarehouseSelect } from "@/components/inventory/warehouse-select";
-import { ReportHeading } from "@/components/reports/report-heading";
 import { type ReportQuery, ReportTable } from "@/components/reports/report-table";
 import { Badge } from "@/components/ui/badge";
 import { resolveUiLocale } from "@/lib/accept-language";
@@ -168,7 +167,7 @@ export function StockReport({
 
   return (
     <section className="flex flex-col gap-4" data-testid="stock-report">
-      <ReportHeading title={t("reports.hub.stock.title")} />
+      <h1 className="font-semibold text-xl">{t("reports.hub.stock.title")}</h1>
 
       <div className="flex flex-wrap items-end gap-3">
         <label htmlFor="stock-search" className="flex flex-col gap-1 text-sm">

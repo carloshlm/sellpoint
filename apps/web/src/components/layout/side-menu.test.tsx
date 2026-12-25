@@ -305,10 +305,12 @@ describe("una sola opción encendida (F10-MENU)", () => {
   /**
    * BARRERA: toda pantalla con menú enciende algo. Con las secciones cerradas,
    * una pantalla que no enciende nada deja a la persona sin saber dónde está.
-   * Las rutas salen del árbol real: una pantalla nueva entra sola.
+   * El tipo de `SCREEN_PLACES` obliga a declarar cada ruta; aquí, que la opción
+   * declarada exista en el menú.
    */
   it("toda pantalla con menú enciende su opción", async () => {
-    const { activeMenuLink } = await import("@/lib/nav/menu");
+    const { menuLinks } = await import("@/lib/nav/menu");
+    const { SCREEN_PLACES } = await import("@/lib/nav/trail");
     const { useMenu } = await import("@/lib/nav/use-menu");
     let menu: ReturnType<typeof useMenu> | undefined;
     function Probe() {
@@ -324,15 +326,14 @@ describe("una sola opción encendida (F10-MENU)", () => {
       </I18nextProvider>,
     );
 
-    // Fuera del menú: las de antes de entrar, la consulta sin conexión, Mi perfil
-    // y el detalle de un documento, que se enciende por su tipo.
-    const withoutLink =
-      /^\/(login|register|verify|verify-email|forgot-password|reset-password|accept-invitation|onboarding|view-as|price-check|profile|movements\/documents\/.*)?$/;
-    const router = createRouter({ routeTree });
-    const lost = Object.keys(router.routesByPath)
-      .map((path) => (path === "/" ? path : path.replace(/\/$/, "")))
-      .filter((path) => !withoutLink.test(path))
-      .filter((path) => menu && activeMenuLink(menu, path) === undefined);
+    // Mi perfil se abre desde el nombre, no desde el menú; y un documento cuelga
+    // de la lista de su tipo, que se sabe al cargarlo.
+    const withoutLink = ["/profile", "/movements/documents/$documentId"];
+    const options = menu ? menuLinks(menu).map((link) => link.to) : [];
+    const lost = Object.entries(SCREEN_PLACES)
+      .filter(([path, place]) => place !== "outside" && !withoutLink.includes(path))
+      .map(([path, place]) => (typeof place === "object" ? place.under : path.replace(/\/$/, "")))
+      .filter((option) => option === null || !options.includes(option));
 
     expect({ pantallasSinOpcion: lost }).toEqual({ pantallasSinOpcion: [] });
   });

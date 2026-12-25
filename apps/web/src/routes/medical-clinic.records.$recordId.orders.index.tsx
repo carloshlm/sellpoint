@@ -1,4 +1,4 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { OnboardingGate } from "@/components/auth/onboarding-gate";
@@ -20,6 +20,8 @@ import { TableSkeleton } from "@/components/ui/table-skeleton";
 import type { MedicalOrder } from "@/lib/medical-clinic/api";
 import { printMedicalOrder } from "@/lib/medical-clinic/api";
 import { useCancelOrder, useOrders, useRecord } from "@/lib/medical-clinic/hooks";
+import { insideRecordPlace } from "@/lib/medical-clinic/record-screen";
+import { useOpenScreen } from "@/lib/nav/open-screen";
 
 export const Route = createFileRoute("/medical-clinic/records/$recordId/orders/")({
   component: OrdersPage,
@@ -61,6 +63,11 @@ const proporcionado = (chargeStatus: keyof typeof PROVIDED_VARIANT) => chargeSta
 function OrdersScreen({ recordId }: { recordId: string }) {
   const { t } = useTranslation();
   const record = useRecord(recordId);
+  useOpenScreen(
+    record.data
+      ? { name: t("medicalClinic.orders.list.title"), ...insideRecordPlace(record.data) }
+      : null,
+  );
   const ordenes = useOrders(recordId);
   const cancelar = useCancelOrder(recordId);
   const [aCancelar, setACancelar] = useState<MedicalOrder | null>(null);
@@ -71,15 +78,6 @@ function OrdersScreen({ recordId }: { recordId: string }) {
 
   return (
     <div className="flex flex-col gap-4">
-      {record.data ? (
-        <Link
-          to="/medical-clinic/records/$recordId"
-          params={{ recordId }}
-          className="w-fit text-muted-foreground text-sm underline-offset-2 hover:underline"
-        >
-          ← {t("medicalClinic.record.back", { folio: record.data.folio })}
-        </Link>
-      ) : null}
       <h1 className="font-semibold text-2xl">{t("medicalClinic.orders.list.title")}</h1>
       {cancelar.isError ? (
         <p role="alert" className="text-destructive text-sm">

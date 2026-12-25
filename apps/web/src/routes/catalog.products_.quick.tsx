@@ -1,11 +1,10 @@
-import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { createFileRoute } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
 import { OnboardingGate } from "@/components/auth/onboarding-gate";
 import { PermissionGate } from "@/components/auth/permission-gate";
 import { ProtectedRoute } from "@/components/auth/protected-route";
 import { QuickCatalogTable } from "@/components/catalog/quick-catalog-table";
 import { AppLayout } from "@/components/layout/app-layout";
-import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { useAuthStore } from "@/stores/auth.store";
 
@@ -41,18 +40,12 @@ function QuickCatalogPage() {
 
 function QuickCatalogContent() {
   const { t } = useTranslation();
-  const navigate = useNavigate();
   const tenantId = useAuthStore((s) => s.user?.tenant.id ?? "");
   const userId = useAuthStore((s) => s.user?.id ?? "");
 
   return (
     <div className="flex flex-col gap-6">
-      <header className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="font-semibold text-2xl">{t("products.quick.title")}</h1>
-        <Button variant="outline" onClick={() => navigate({ to: "/catalog/products" })}>
-          {t("products.quick.back")}
-        </Button>
-      </header>
+      <h1 className="font-semibold text-2xl">{t("products.quick.title")}</h1>
 
       <Card>
         <CardHeader>

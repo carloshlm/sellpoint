@@ -7,6 +7,7 @@ import { AppLayout } from "@/components/layout/app-layout";
 import { CustomerForm } from "@/components/reception/customer-form";
 import { ReceptionItemGate } from "@/components/reception/reception-item-gate";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { useOpenScreen } from "@/lib/nav/open-screen";
 import type { Customer } from "@/lib/reception/api";
 import { customerSearchKey } from "@/lib/reception/search-key";
 import { useReceptionEntity } from "@/lib/reception/settings";
@@ -40,6 +41,7 @@ function NewCustomerContent() {
   const { t } = useTranslation();
   const entidad = useReceptionEntity();
   const navigate = useNavigate();
+  useOpenScreen({ name: t("reception.form.createTitle", entidad.vars) });
   // Guardar vuelve al listado filtrado por el cliente guardado; Cancelar, al
   // listado tal cual (Carlos, 2026-09-08).
   const volver = (customer?: Customer) =>

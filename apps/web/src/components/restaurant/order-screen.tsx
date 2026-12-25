@@ -3,7 +3,6 @@ import {
   type RestaurantOrderDetail,
   type RestaurantSeatGroup,
 } from "@sellpoint/shared";
-import { Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Money } from "@/components/common/money";
@@ -14,6 +13,7 @@ import { apiErrorMessage } from "@/lib/api-error-message";
 import { usePermissions } from "@/lib/auth/permissions";
 import { usePlan } from "@/lib/billing/use-plan";
 import { formatBusinessTime } from "@/lib/inventory/format-date";
+import { useOpenScreen } from "@/lib/nav/open-screen";
 import { useRestaurantOrder, useRestaurantSettings } from "@/lib/restaurant/hooks";
 import { orderTablesLabel } from "@/lib/restaurant/tables-label";
 import { useAuthStore } from "@/stores/auth.store";
@@ -66,12 +66,9 @@ export function OrderScreen({ orderId }: { orderId: string }) {
   }
   if (orderQuery.isError) {
     return (
-      <div className="flex flex-col items-start gap-2">
-        <p role="alert" className="text-destructive text-sm">
-          {apiErrorMessage(t, orderQuery.error, "restaurant.order.loadFailed")}
-        </p>
-        <VolverAMesas />
-      </div>
+      <p role="alert" className="text-destructive text-sm">
+        {apiErrorMessage(t, orderQuery.error, "restaurant.order.loadFailed")}
+      </p>
     );
   }
   // Mientras la configuración no llega no se pinta lo que depende de ella: el
@@ -83,19 +80,6 @@ export function OrderScreen({ orderId }: { orderId: string }) {
     <OrderNoticeProvider key={orderId}>
       <OrderView order={orderQuery.data} useSeats={useSeats} settingsReady={settingsReady} />
     </OrderNoticeProvider>
-  );
-}
-
-/** El regreso: al salón mientras la cuenta sigue abierta; al historial («Cuentas») si ya no. */
-function VolverAMesas({ toOrders = false }: { toOrders?: boolean }) {
-  const { t } = useTranslation();
-  return (
-    <Link
-      to={toOrders ? "/restaurant/orders" : "/restaurant/tables"}
-      className="text-primary text-sm underline-offset-4 hover:underline"
-    >
-      {t(toOrders ? "restaurant.order.backToOrders" : "restaurant.order.back")}
-    </Link>
   );
 }
 
@@ -124,6 +108,8 @@ function OrderView({
   const [splitting, setSplitting] = useState(false);
   /** F9-RESTO-36: con mesas unidas, el encabezado las nombra todas («Mesa 3 + Mesa 1»). */
   const mesas = orderTablesLabel(order);
+  // Al salón mientras la cuenta sigue abierta; al historial («Cuentas») si ya no.
+  useOpenScreen({ name: mesas, under: abierta ? "/restaurant/tables" : "/restaurant/orders" });
   const { notice, show } = useOrderNotice();
   /** Los folios de las cuentas recién pedidas: «Lista para cobrar en caja con el folio …». */
   const listos = notice?.kind === "ready" ? notice.folios : [];
@@ -132,7 +118,6 @@ function OrderView({
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-col gap-1">
-        <VolverAMesas toOrders={!abierta} />
         <div className="flex flex-wrap items-center gap-2">
           <h1 className="font-semibold text-xl">{mesas}</h1>
           {!abierta && (

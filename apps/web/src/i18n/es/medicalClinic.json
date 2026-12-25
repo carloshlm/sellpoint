@@ -120,14 +120,12 @@
       "start": "Iniciar consulta",
       "continue": "Continuar consulta {{folio}}",
       "loadFailed": "No pudimos cargar el resumen del paciente.",
-      "back": "← Atender paciente",
       "nextAppointment": "Próxima cita",
       "missedAppointment": "No vino a la cita del {{date}}"
     }
   },
   "record": {
     "title": "Historia clínica",
-    "back": "Historia clínica {{folio}}",
     "age": "Edad",
     "sex": "Sexo",
     "birthDate": "Fecha de nacimiento",
@@ -156,7 +154,6 @@
     "documents": "{{count}} documentos",
     "documents_one": "1 documento",
     "documents_zero": "Sin documentos",
-    "backToPatient": "← Resumen del paciente",
     "carriedFrom": "De la consulta del {{date}} · confirma o actualiza",
     "allergies": "Alergias: {{list}}",
     "allergiesNegated": "Alergias negadas"
@@ -844,7 +841,6 @@
     "noChargeNotice": "Orden {{folio}} registrada. No se cobra en caja.",
     "print": "Imprimir orden",
     "printFailed": "No pudimos abrir el documento. Intenta imprimirlo de nuevo.",
-    "backToRecord": "Volver a la historia clínica",
     "saveFailed": "No pudimos emitir la orden.",
     "noResults": "Sin resultados.",
     "selected": "Seleccionados",

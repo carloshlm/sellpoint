@@ -56,6 +56,7 @@ import { useCatalogFields, useCatalogs } from "@/lib/catalogs/hooks";
 import { fieldErrorsOf } from "@/lib/field-errors";
 import { languageName } from "@/lib/language-name";
 import { moneyInitialValue, moneyInputError } from "@/lib/money";
+import { useOpenScreen } from "@/lib/nav/open-screen";
 import { listedModelOf } from "@/lib/product-models/api";
 import { useModelProducts, useVariantsEnabled } from "@/lib/product-models/hooks";
 import { type BarcodeLookup, lookupBarcode, type ProductDetail } from "@/lib/products/api";
@@ -204,6 +205,7 @@ function ProductsContent() {
         canManage={canManage}
         tab={tab ?? "info"}
         onTab={(next) => navigate({ search: { ...conModelo, open: openId, tab: next } })}
+        listSearch={conModelo}
         onBack={() => navigate({ search: conModelo })}
         onDeleted={setDeleted}
       />
@@ -509,6 +511,7 @@ function ProductDetailPanel({
   canManage,
   tab,
   onTab,
+  listSearch,
   onBack,
   onDeleted,
 }: {
@@ -516,6 +519,8 @@ function ProductDetailPanel({
   canManage: boolean;
   tab: ProductTab;
   onTab: (tab: ProductTab) => void;
+  /** Con qué filtro regresa a la lista: el del modelo, si lo tenía. */
+  listSearch: { model?: string };
   onBack: () => void;
   /** El producto se borró desde la ficha: la lista es quien lo anuncia. */
   onDeleted: (name: string) => void;
@@ -524,6 +529,7 @@ function ProductDetailPanel({
   const { has } = usePermissions();
   const { hasFeature } = usePlan();
   const { data: product, isPending } = useProduct(productId);
+  useOpenScreen(product ? { name: product.name, search: listSearch } : null);
   // `inventory:read` y no `products:read`: ver el catálogo no implica ver
   // cuánto hay ni cómo se movió. Y el PLAN también cuenta (F9-PLANLIST-04):
   // un Basic vende sin inventario, así que stock y kardex no son suyos.
@@ -560,18 +566,16 @@ function ProductDetailPanel({
   ];
 
   return (
-    <div ref={panelRef} className="flex flex-col gap-6">
-      <header className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-semibold">{product.name}</h1>
-          <p className="text-sm text-muted-foreground">{product.sku}</p>
-        </div>
-        <Button variant="outline" onClick={onBack}>
-          {t("products.back")}
-        </Button>
+    <div ref={panelRef} className="flex flex-col gap-6 scroll-mt-20">
+      <header>
+        <h1 className="text-2xl font-semibold">{product.name}</h1>
+        <p className="text-sm text-muted-foreground">{product.sku}</p>
       </header>
 
-      <nav aria-label={t("products.tabs.label")} className="flex gap-2 border-b border-border">
+      <nav
+        aria-label={t("products.tabs.label")}
+        className="flex flex-wrap gap-2 border-b border-border"
+      >
         {tabs.map((item) => (
           <button
             key={item.id}

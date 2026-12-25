@@ -127,8 +127,6 @@
   },
   "order": {
     "title": "Tab",
-    "back": "Back to Tables",
-    "backToOrders": "Back to Tabs",
     "loadFailed": "We couldn't load the tab.",
     "openedAt": "Opened at {{time}}",
     "guests_one": "1 guest",
