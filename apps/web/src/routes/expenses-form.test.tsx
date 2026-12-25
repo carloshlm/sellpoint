@@ -16,6 +16,7 @@ import * as warehousesApi from "@/lib/warehouses/api";
 import { routeTree } from "@/routeTree.gen";
 import { type AuthUser, useAuthStore } from "@/stores/auth.store";
 import { buildAuthUser } from "@/test/auth-fixture";
+import { spyOnScroll } from "@/test/scroll-fixture";
 import { SUBSCRIPTION_PLUS } from "@/test/subscription-fixture";
 import { buildTenantBlock } from "@/test/tenant-fixture";
 import { buildWarehouse } from "@/test/warehouse-fixture";
@@ -200,6 +201,16 @@ describe("Gastos — formulario (F9-EXP-14)", () => {
     const menu = within(screen.getByRole("navigation", { name: "Navegación principal" }));
     expect(menu.getByRole("link", { name: "Gastos" })).toHaveClass("active");
     expect(menu.getByRole("link", { name: "Categorías de gastos" })).not.toHaveClass("active");
+  });
+
+  // La misma regla que proveedor y cliente: en un celular, el título y la flecha
+  // para regresar quedaban escondidos (Carlos, 2026-12-25).
+  it("la pantalla se ve desde arriba, con el cursor en el primer campo", async () => {
+    const scrolledTo = spyOnScroll();
+    await renderNuevo();
+
+    expect(await screen.findByLabelText("Fecha del gasto")).toHaveFocus();
+    expect(scrolledTo()).toEqual(["HTML"]);
   });
 
   it("vive en una tarjeta con su título, y el primer campo en la MISMA tarjeta", async () => {

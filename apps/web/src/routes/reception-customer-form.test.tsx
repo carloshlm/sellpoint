@@ -10,6 +10,7 @@ import * as receptionApi from "@/lib/reception/api";
 import { routeTree } from "@/routeTree.gen";
 import { type AuthUser, useAuthStore } from "@/stores/auth.store";
 import { buildAuthUser } from "@/test/auth-fixture";
+import { spyOnScroll } from "@/test/scroll-fixture";
 import { SUBSCRIPTION_PLUS } from "@/test/subscription-fixture";
 import { buildTenantBlock } from "@/test/tenant-fixture";
 
@@ -139,6 +140,17 @@ describe("alta y edición de cliente (F9-RECEP-12)", () => {
     // El hint confirma la fecha EN PALABRAS y la edad, en una sola línea.
     expect(screen.getByText(new RegExp(`Edad: ${esperada} años`))).toBeInTheDocument();
     expect(screen.getByText(/2 de septiembre de 1990/)).toBeInTheDocument();
+  });
+
+  // En un celular se deslizaba al primer campo y escondía el título y la flecha
+  // para regresar (Carlos, 2026-12-25).
+  it("al editar, la pantalla se ve desde arriba, con el cursor en el primer campo", async () => {
+    const scrolledTo = spyOnScroll();
+    await renderEn("/reception/customers/c1");
+
+    await waitFor(() => expect(document.querySelector("main form :focus")).not.toBeNull());
+
+    expect(scrolledTo()).toEqual(["HTML"]);
   });
 
   it("la edición precarga los datos y el PATCH manda solo lo que cambió", async () => {

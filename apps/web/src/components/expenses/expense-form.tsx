@@ -63,7 +63,7 @@ export function ExpenseForm({
 }) {
   const { t } = useTranslation();
   const { has } = usePermissions();
-  const formRef = useScrollIntoView<HTMLFormElement>({ focusFirstField: true, block: "start" });
+  const formRef = useScrollIntoView<HTMLFormElement>({ focusFirstField: true, scroll: "page" });
   const userId = useAuthStore((s) => s.user?.id ?? null);
   // El «hoy» del calendario del NEGOCIO: con el del navegador, a las 6 de la
   // tarde en Ciudad de México el UTC ya es mañana y el formulario proponía

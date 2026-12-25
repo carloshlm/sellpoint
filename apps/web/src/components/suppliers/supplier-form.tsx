@@ -112,7 +112,7 @@ export function SupplierForm({
   onCancel: () => void;
 }) {
   const { t } = useTranslation();
-  const formRef = useScrollIntoView<HTMLFormElement>({ focusFirstField: true, block: "start" });
+  const formRef = useScrollIntoView<HTMLFormElement>({ focusFirstField: true, scroll: "page" });
   const tenantCountry = useAuthStore((state) => state.user?.tenant.country ?? null);
   const [code, setCode] = useState(supplier?.code ?? "");
   const [name, setName] = useState(supplier?.name ?? "");

@@ -98,7 +98,7 @@ export function CustomerForm({
   // si no el campo se esfumaría en el instante en que alguien lo vacía.
   const pideSegundoApellido =
     asksSecondSurname(formatoDeNombre) || (customer?.secondLastName ?? "") !== "";
-  const formRef = useScrollIntoView<HTMLFormElement>({ focusFirstField: true, block: "start" });
+  const formRef = useScrollIntoView<HTMLFormElement>({ focusFirstField: true, scroll: "page" });
   const tenantCountry = useAuthStore((state) => state.user?.tenant.country ?? null);
   const timeZone = useAuthStore((state) => state.user?.tenant?.timezone);
   const [firstName, setFirstName] = useState(customer?.firstName ?? "");

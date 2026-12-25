@@ -10,6 +10,7 @@ import * as suppliersApi from "@/lib/suppliers/api";
 import { routeTree } from "@/routeTree.gen";
 import { type AuthUser, useAuthStore } from "@/stores/auth.store";
 import { buildAuthUser } from "@/test/auth-fixture";
+import { spyOnScroll } from "@/test/scroll-fixture";
 import { SUBSCRIPTION_PLUS } from "@/test/subscription-fixture";
 import { buildSupplier } from "@/test/supplier-fixture";
 import { buildTenantBlock } from "@/test/tenant-fixture";
@@ -163,6 +164,17 @@ describe("alta y edición de proveedor (F9-SUPPL-07)", () => {
 
     await user.click(screen.getByRole("button", { name: "Guardar" }));
     await waitFor(() => expect(mocked.createSupplier).toHaveBeenCalled());
+  });
+
+  // En un celular se deslizaba al primer campo y escondía el título y la flecha
+  // para regresar (Carlos, 2026-12-25).
+  it("al editar, la pantalla se ve desde arriba, con el cursor en el primer campo", async () => {
+    const scrolledTo = spyOnScroll();
+    await renderEn("/suppliers/s1");
+
+    await waitFor(() => expect(screen.getByLabelText("Código")).toHaveFocus());
+
+    expect(scrolledTo()).toEqual(["HTML"]);
   });
 
   it("editar manda al PATCH solo lo que cambió, incluido retirarlo", async () => {

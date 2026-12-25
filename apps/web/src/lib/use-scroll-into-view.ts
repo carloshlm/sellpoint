@@ -24,8 +24,12 @@ export function useScrollIntoView<T extends HTMLElement>(options?: {
    * `false` deja el foco pero NO mueve la vista: para un formulario que vive
    * dentro de un panel que ya se desplaza solo (Carlos, 2026-09-02) — si los
    * dos se desplazan, gana el del hijo y las pestañas del panel quedan fuera.
+   *
+   * `"page"` va al principio de la página: para un formulario que tiene pantalla
+   * propia (Carlos, 2026-12-25). En un celular, ir al formulario escondía su
+   * título y la flecha para regresar, que están arriba de él.
    */
-  scroll?: boolean;
+  scroll?: boolean | "page";
   /**
    * Cuándo actuar. Por defecto al montar; pero un panel que primero pinta
    * «cargando» y después su contenido no tiene nodo al montar: se le pasa
@@ -42,7 +46,9 @@ export function useScrollIntoView<T extends HTMLElement>(options?: {
     if (!node) {
       return;
     }
-    if (scroll) {
+    if (scroll === "page") {
+      document.documentElement.scrollIntoView?.({ behavior: "smooth", block: "start" });
+    } else if (scroll) {
       node.scrollIntoView?.({ behavior: "smooth", block });
     }
     if (focusFirstField) {
