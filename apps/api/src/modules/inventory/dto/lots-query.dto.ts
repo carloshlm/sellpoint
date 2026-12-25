@@ -40,18 +40,19 @@ export type ExpiringExportQueryDto = z.infer<typeof expiringExportQuerySchema>;
 
 /**
  * F10-EXPIRED: los renglones elegidos para darles salida
- * (`POST /inventory/expiring/exits`). Viaja QUÉ se eligió y no cuánto: la
- * cantidad es la que tenga el lote al crear la salida, no la que la pantalla
- * leyó hace un rato.
+ * (`POST /inventory/expiring/exits`). La sucursal es UNA y va fuera de los
+ * renglones: así no hay forma de pedir una salida de dos. Viaja QUÉ se eligió
+ * y no cuánto: la cantidad es la que tenga el lote al crear la salida, no la
+ * que la pantalla leyó hace un rato.
  */
 export const expiredExitsSchema = z
   .object({
+    warehouseId: z.uuid(),
     lots: z
       .array(
         z
           .object({
             lotId: z.uuid(),
-            warehouseId: z.uuid(),
             /** Vacía cuando las piezas no tienen ubicación. */
             location: z.string().max(64),
           })

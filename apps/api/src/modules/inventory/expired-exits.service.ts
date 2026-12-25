@@ -5,35 +5,23 @@ import { hoyDeCaducidad } from "../../common/business-today";
 import { PrismaService } from "../../infrastructure/prisma/prisma.service";
 import type { UserScope } from "../../infrastructure/warehouse-scope/request-warehouse-scope";
 import type { AuthUser } from "../auth/types/auth-user";
+import type { ExpiredExitsDto } from "./dto/lots-query.dto";
 import { findExitDrafts } from "./exit-drafts";
 import { nextFolio } from "./folio";
 import { assertActiveWarehouse, assertWarehouseInScope } from "./warehouse-scope.helpers";
 
-/** Un renglón de «Próximos a vencer»: el lote, su sucursal y su ubicación. */
-export interface ExpiredLotSelection {
-  lotId: string;
-  warehouseId: string;
-  location: string;
-}
-
-export interface ExpiredExit {
-  id: string;
-  folio: string;
-  warehouse: { id: string; name: string };
-  lineCount: number;
-}
-
-const placeKey = (place: ExpiredLotSelection) =>
-  JSON.stringify([place.lotId, place.warehouseId, place.location]);
+const placeKey = (place: { lotId: string; location: string }) =>
+  JSON.stringify([place.lotId, place.location]);
 
 /**
  * F10-EXPIRED (Carlos, 2026-12-25) — dar salida a varios lotes caducados de
  * una vez. Antes era una salida por renglón: una docena de lotes, una docena
  * de documentos por confirmar.
  *
- * Crea UN borrador por sucursal, porque cada salida descuenta de una sola. Se
- * quedan sin confirmar a propósito: antes de dar de baja la mercancía se
- * coteja con lo que hay en el estante.
+ * Crea UN borrador, de UNA sucursal. Se queda sin confirmar a propósito: antes
+ * de dar de baja la mercancía se coteja con lo que hay en el estante. Por eso
+ * mismo no reparte lo elegido en varias salidas: nadie coteja tres estantes a
+ * la vez, y alguna se quedaría abierta.
  */
 @Injectable()
 export class ExpiredExitsService {
@@ -44,22 +32,19 @@ export class ExpiredExitsService {
 
   /**
    * TODO O NADA: si algo de lo elegido ya no está vencido, ya no tiene piezas
-   * o ya entró en otra salida, no se crea ninguna y la pantalla vuelve a leer
+   * o ya entró en otra salida, no se crea la salida y la pantalla vuelve a leer
    * la lista. Crear «las que se pudieron» dejaría a la persona adivinando
    * cuáles faltaron.
    */
   async create(
     user: AuthUser,
     scope: UserScope,
-    selection: readonly ExpiredLotSelection[],
+    { warehouseId, lots }: ExpiredExitsDto,
     locale: Locale,
-  ): Promise<ExpiredExit[]> {
+  ): Promise<{ id: string; folio: string }> {
     const { tenantId } = user;
-    const wanted = new Set(selection.map(placeKey));
-    const warehouseIds = [...new Set(selection.map((place) => place.warehouseId))];
-    for (const warehouseId of warehouseIds) {
-      assertWarehouseInScope(scope, warehouseId);
-    }
+    const wanted = new Set(lots.map(placeKey));
+    assertWarehouseInScope(scope, warehouseId);
 
     return this.prisma.withTenantContext(tenantId, async (tx) => {
       // Dos clics a la vez leerían los dos «no está en ninguna salida». El
@@ -68,17 +53,15 @@ export class ExpiredExitsService {
       // abierto» (`DocumentsService.createDraft`).
       const lockKey = `expired-exits:${tenantId}`;
       await tx.$queryRaw`SELECT 1 AS ok FROM pg_advisory_xact_lock(hashtextextended(${lockKey}, 0))`;
-      for (const warehouseId of warehouseIds) {
-        await assertActiveWarehouse(tx, tenantId, warehouseId);
-      }
+      await assertActiveWarehouse(tx, tenantId, warehouseId);
 
       const today = await hoyDeCaducidad(tx, tenantId);
       const stock = await tx.stockLot.findMany({
         where: {
           tenantId,
           quantity: { gt: 0 },
-          warehouseId: { in: warehouseIds },
-          lotId: { in: [...new Set(selection.map((place) => place.lotId))] },
+          warehouseId,
+          lotId: { in: [...new Set(lots.map((place) => place.lotId))] },
           // `lt` y no `lte`: lo que caduca HOY todavía se puede vender.
           lot: { expiresAt: { lt: today } },
         },
@@ -87,7 +70,6 @@ export class ExpiredExitsService {
           warehouseId: true,
           location: true,
           quantity: true,
-          warehouse: { select: { id: true, name: true } },
           lot: { select: { lotCode: true, productId: true } },
         },
         // La ubicación vacía al FINAL de su lote: esa línea toma piezas de
@@ -140,39 +122,31 @@ export class ExpiredExitsService {
         }),
       );
 
-      const warehouses = [
-        ...new Map(chosen.map((row) => [row.warehouse.id, row.warehouse])).values(),
-      ].sort((a, b) => a.name.localeCompare(b.name, locale));
-      const exits: ExpiredExit[] = [];
-      for (const warehouse of warehouses) {
-        const rows = chosen.filter((row) => row.warehouseId === warehouse.id);
-        const document = await tx.inventoryDocument.create({
-          data: {
-            tenantId,
-            folio: await nextFolio(tx, tenantId, "exit"),
-            type: "exit",
-            warehouseId: warehouse.id,
-            reasonCode: "expired",
-            reasonNote,
-            createdBy: user.userId,
-          },
-          select: { id: true, folio: true },
-        });
-        await tx.inventoryDocumentLine.createMany({
-          data: rows.map((row, index) => ({
-            tenantId,
-            documentId: document.id,
-            lineNo: index + 1,
-            productId: row.productId,
-            presentationId: presentationOf(row.productId),
-            quantity: row.quantity,
-            lotCode: row.lotCode,
-            location: row.location || null,
-          })),
-        });
-        exits.push({ ...document, warehouse, lineCount: rows.length });
-      }
-      return exits;
+      const exit = await tx.inventoryDocument.create({
+        data: {
+          tenantId,
+          folio: await nextFolio(tx, tenantId, "exit"),
+          type: "exit",
+          warehouseId,
+          reasonCode: "expired",
+          reasonNote,
+          createdBy: user.userId,
+        },
+        select: { id: true, folio: true },
+      });
+      await tx.inventoryDocumentLine.createMany({
+        data: chosen.map((row, index) => ({
+          tenantId,
+          documentId: exit.id,
+          lineNo: index + 1,
+          productId: row.productId,
+          presentationId: presentationOf(row.productId),
+          quantity: row.quantity,
+          lotCode: row.lotCode,
+          location: row.location || null,
+        })),
+      });
+      return exit;
     });
   }
 }

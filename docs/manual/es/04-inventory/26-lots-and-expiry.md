@@ -167,24 +167,28 @@ El Excel trae lo mismo en dos columnas al final, **Costo promedio** y
 
 ### Dar salida a lo caducado
 
-Puedes sacar varios lotes, o todos, con una sola salida:
+Puedes sacar varios lotes de una sucursal, o todos, con una sola salida:
 
-1. Elige **Vencidos**.
-2. Marca la casilla de cada lote que vas a sacar, o la de arriba de la tabla para
+1. Si tienes varias sucursales, elige una en **Sucursal**.
+2. Elige **Vencidos**.
+3. Marca la casilla de cada lote que vas a sacar, o la de arriba de la tabla para
    seleccionar todo lo vencido. Abajo ves cuántos llevas y, si puedes consultar
    reportes, cuánto valen al costo.
-3. Presiona **Dar salida por caducado**. Se abre una **Salida** en borrador con el
-   motivo **Caducado**, los lotes, todas sus piezas y la nota ya cargados.
-4. Compárala con lo que hay en el anaquel, ajusta la cantidad de lo que no vas a
+4. Presiona **Dar salida por caducado**. Si tienes varias sucursales, el botón
+   dice cuál es: por ejemplo, **Dar salida en Sucursal Centro**. Se abre una
+   **Salida** en borrador con el motivo **Caducado**, los lotes, todas sus piezas
+   y la nota ya cargados.
+5. Compárala con lo que hay en el anaquel, ajusta la cantidad de lo que no vas a
    sacar completo y presiona **Confirmar**. Hasta entonces no se descuenta nada.
 
 ![Dos lotes vencidos seleccionados y uno que ya está en una salida](screen:expired-exit-selection)
 
 Qué debes saber:
 
-- Cada salida descuenta de una sola sucursal. Si seleccionas lotes de varias, se
-  crea una por sucursal y la pantalla te muestra sus folios para que abras cada
-  una.
+- Cada salida es de una sola sucursal. Con **Todas las sucursales** puedes
+  consultar la lista, pero no hay casillas: la pantalla te dice «Elige una
+  sucursal para dar salida a lo caducado». Si tienes caducados en varias, haz una
+  salida en cada una.
 - Un lote que ya está en una salida sin confirmar dice, por ejemplo, **Ya está en
   SAL-000024** y no se puede seleccionar. Abre esa salida desde ahí para
   confirmarla o anularla; si la anulas, el lote vuelve a tener su casilla.

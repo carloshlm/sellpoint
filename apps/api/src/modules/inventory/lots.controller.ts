@@ -186,21 +186,21 @@ export class LotsController {
   }
 
   /**
-   * F10-EXPIRED: los renglones vencidos que la persona eligió, en una salida
-   * en borrador por sucursal. Los pide `inventory:movement`, como crear
+   * F10-EXPIRED: los renglones vencidos que la persona eligió de UNA sucursal,
+   * en una sola salida en borrador. Pide `inventory:movement`, como crear
    * cualquier movimiento.
    */
   @RequiresFeature("lots")
   @Post("inventory/expiring/exits")
   @RequirePermissions("inventory:movement")
-  createExpiredExits(
+  createExpiredExit(
     @CurrentUser() user: AuthUser,
     @CurrentUserScope() scope: UserScope,
     @Body(new ZodValidationPipe(expiredExitsSchema, "inventory.invalid_body"))
     dto: ExpiredExitsDto,
     @Req() request: RequestWithLocale,
   ) {
-    return this.expiredExits.create(user, scope, dto.lots, getLocale(request));
+    return this.expiredExits.create(user, scope, dto, getLocale(request));
   }
 
   @Get("warehouses/:id/locations")

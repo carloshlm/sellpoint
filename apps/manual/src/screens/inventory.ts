@@ -209,6 +209,7 @@ export const INVENTORY: Screen[] = [
     // Se marcan los dos que se pueden sacar. «Dar salida por caducado» NO se
     // presiona: crearía las salidas.
     prepare: async (page) => {
+      await page.getByLabel("Sucursal", { exact: true }).selectOption({ label: "Sucursal Centro" });
       await page.getByRole("button", { name: "Vencidos", exact: true }).click();
       await page.getByRole("checkbox", { name: "Seleccionar todo lo vencido" }).click();
       await page.getByText(/^2 lotes seleccionados$/).waitFor();

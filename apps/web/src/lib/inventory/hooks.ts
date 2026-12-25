@@ -4,7 +4,7 @@ import {
   cancelDocument,
   confirmDocument,
   createDocument,
-  createExpiredExits,
+  createExpiredExit,
   getDocument,
   listDocuments,
   listExpiring,
@@ -15,7 +15,7 @@ import type {
   DocumentPage,
   DocumentSummary,
   ExpiredExit,
-  ExpiredLotSelection,
+  ExpiredExitInput,
   ExpiringRow,
   ListDocumentsParams,
 } from "./types";
@@ -40,10 +40,10 @@ export function useExpiring(
  * es que otra persona ya le dio salida a uno de esos lotes, y sin releerla la
  * pantalla seguiría ofreciendo el mismo lote que el API acaba de rechazar.
  */
-export function useCreateExpiredExits() {
+export function useCreateExpiredExit() {
   const queryClient = useQueryClient();
-  return useMutation<ExpiredExit[], ApiError, readonly ExpiredLotSelection[]>({
-    mutationFn: (lots) => createExpiredExits(lots),
+  return useMutation<ExpiredExit, ApiError, ExpiredExitInput>({
+    mutationFn: (input) => createExpiredExit(input),
     onSettled: () => {
       for (const key of [EXPIRING_QUERY_KEY, DOCUMENTS_QUERY_KEY]) {
         void queryClient.invalidateQueries({ queryKey: key });

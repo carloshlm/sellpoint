@@ -24,8 +24,6 @@ interface Row {
 interface Exit {
   id: string;
   folio: string;
-  warehouse: { id: string; name: string };
-  lineCount: number;
 }
 
 /**
@@ -130,13 +128,12 @@ describe("Salidas por caducado de varios lotes (F10-EXPIRED)", () => {
       expect(response.status).toBe(200);
       return response.body as Row[];
     };
-    const pick = (row: Row) => ({
-      lotId: row.lot.id,
-      warehouseId: row.warehouse.id,
-      location: row.location,
-    });
-    const discard = (lots: object[], browser = owner) =>
-      browser.send("post", "/inventory/expiring/exits", { lots });
+    /** Da salida a esos renglones, todos en la sucursal del primero. */
+    const discard = (chosen: Row[], browser = owner) =>
+      browser.send("post", "/inventory/expiring/exits", {
+        warehouseId: chosen[0]?.warehouse.id,
+        lots: chosen.map((row) => ({ lotId: row.lot.id, location: row.location })),
+      });
     const drafts = () =>
       prisma.withTenantContext(tenantId, (tx) =>
         tx.inventoryDocument.count({ where: { type: "exit", status: "draft" } }),
@@ -163,7 +160,6 @@ describe("Salidas por caducado de varios lotes (F10-EXPIRED)", () => {
       userId,
       owner,
       rows,
-      pick,
       discard,
       drafts,
       stock,
@@ -171,9 +167,8 @@ describe("Salidas por caducado de varios lotes (F10-EXPIRED)", () => {
     };
   }
 
-  it("todo lo vencido sale en un borrador por sucursal, y al confirmarlos queda en cero", async () => {
-    const { owner, rows, pick, discard, stock, centralId, northId, advil, onion } =
-      await scenario();
+  it("todo lo vencido de una sucursal sale en un solo borrador, y al confirmarlo queda en cero", async () => {
+    const { owner, rows, discard, stock, centralId, advil, onion } = await scenario();
     const expired = await rows();
     // El mismo lote en tres lugares, siempre en el mismo orden.
     expect(expired.map((row) => [row.sku, row.warehouse.name, row.location])).toEqual([
@@ -184,19 +179,15 @@ describe("Salidas por caducado de varios lotes (F10-EXPIRED)", () => {
     ]);
     expect(expired.every((row) => row.draft === null)).toBe(true);
 
-    const response = await discard(expired.map(pick));
+    const response = await discard(expired.filter((row) => row.warehouse.id === centralId));
 
     expect(response.status).toBe(201);
-    const exits = response.body as Exit[];
-    expect(exits.map((exit) => [exit.warehouse.id, exit.lineCount])).toEqual([
-      [centralId, 3],
-      [northId, 1],
-    ]);
-    // Son borradores: hasta confirmarlos no se mueve nada.
+    const exit = response.body as Exit;
+    expect(exit).toEqual({ id: expect.any(String), folio: expect.stringMatching(/^SAL-/) });
+    // Es un borrador: hasta confirmarlo no se mueve nada.
     expect(await stock()).toBe(605);
 
-    const [central] = exits as [Exit];
-    const detail = (await owner.send("get", `/inventory/documents/${central.id}`)).body as {
+    const detail = (await owner.send("get", `/inventory/documents/${exit.id}`)).body as {
       status: string;
       reasonCode: string;
       reasonNote: string;
@@ -209,7 +200,11 @@ describe("Salidas por caducado de varios lotes (F10-EXPIRED)", () => {
         errors: unknown[];
       }[];
     };
-    expect(detail).toMatchObject({ status: "draft", reasonCode: "expired" });
+    expect(detail).toMatchObject({
+      status: "draft",
+      reasonCode: "expired",
+      warehouse: { id: centralId },
+    });
     expect(detail.reasonNote).toMatch(/^Lotes caducados al \d{2}\/\d{2}\/\d{4}$/);
     // Lo que no tiene ubicación va después: su línea toma de cualquiera, y si
     // fuera antes le quitaría sus piezas a la que sí la dice.
@@ -227,18 +222,37 @@ describe("Salidas por caducado de varios lotes (F10-EXPIRED)", () => {
     ]);
     expect(detail.rows.flatMap((row) => row.errors)).toEqual([]);
 
-    for (const exit of exits) {
-      const confirmed = await owner.send("post", `/inventory/documents/${exit.id}/confirm`);
-      expect(confirmed.status).toBe(201);
-    }
-    expect(await stock()).toBe(0);
-    expect(await rows()).toEqual([]);
+    const confirmed = await owner.send("post", `/inventory/documents/${exit.id}/confirm`);
+    expect(confirmed.status).toBe(201);
+    // Lo de la otra sucursal ni se toca: tiene su propia salida.
+    expect(await stock()).toBe(1);
+    expect((await rows()).map((row) => row.warehouse.name)).toEqual(["Almacén Norte"]);
+  });
+
+  it("cada salida es de una sola sucursal: un lote de otra no entra", async () => {
+    const { owner, rows, drafts, northId } = await scenario();
+    const all = await rows();
+    const onion = all.find((row) => row.sku === "ONION") as Row;
+    const send = (body: object) => owner.send("post", "/inventory/expiring/exits", body);
+
+    // ONION solo está en la Central.
+    const lots = [{ lotId: onion.lot.id, location: onion.location }];
+    expect((await send({ warehouseId: northId, lots })).status).toBe(409);
+    // Y la sucursal es una para toda la salida: no se puede decir por renglón.
+    const mixed = all.map((row) => ({
+      lotId: row.lot.id,
+      warehouseId: row.warehouse.id,
+      location: row.location,
+    }));
+    expect((await send({ lots: mixed })).status).toBe(400);
+    expect((await send({ warehouseId: northId, lots: mixed })).status).toBe(400);
+    expect(await drafts()).toBe(0);
   });
 
   it("un lote que ya está en un borrador lo dice, y no se repite hasta anularlo", async () => {
-    const { owner, rows, pick, discard, drafts, centralId } = await scenario();
+    const { owner, rows, discard, drafts, centralId } = await scenario();
     const [onion] = (await rows()).filter((row) => row.sku === "ONION") as [Row];
-    const [exit] = (await discard([pick(onion)])).body as [Exit];
+    const exit = (await discard([onion])).body as Exit;
 
     const marked = await rows();
     expect(marked.map((row) => [row.sku, row.warehouse.id, row.draft?.folio ?? null])).toEqual(
@@ -247,7 +261,7 @@ describe("Salidas por caducado de varios lotes (F10-EXPIRED)", () => {
         ["ADVIL", centralId, null],
       ]),
     );
-    const again = await discard([pick(onion)]);
+    const again = await discard([onion]);
     expect(again.status).toBe(409);
     expect((again.body as { message: string }).message).toContain("La lista cambió");
     expect(await drafts()).toBe(1);
@@ -293,17 +307,17 @@ describe("Salidas por caducado de varios lotes (F10-EXPIRED)", () => {
   });
 
   it("sacar solo lo que no tiene ubicación deja elegir el mismo lote en las demás", async () => {
-    const { owner, rows, pick, discard, stock } = await scenario();
+    const { owner, rows, discard, stock } = await scenario();
     const place = async (location: string) =>
       (await rows()).find((row) => row.location === location && row.quantity !== "1") as Row;
 
-    const [first] = (await discard([pick(await place(""))])).body as [Exit];
+    const first = (await discard([await place("")])).body as Exit;
     expect((await place("")).draft?.folio).toBe(first.folio);
     expect((await place("A-03-45")).draft).toBeNull();
 
-    const second = await discard([pick(await place("A-03-45"))]);
+    const second = await discard([await place("A-03-45")]);
     expect(second.status).toBe(201);
-    const [other] = second.body as [Exit];
+    const other = second.body as Exit;
     expect((await place("A-03-45")).draft?.folio).toBe(other.folio);
     // Y las dos se confirman: ninguna le quita piezas a la otra.
     for (const exit of [first, other]) {
@@ -314,50 +328,48 @@ describe("Salidas por caducado de varios lotes (F10-EXPIRED)", () => {
   });
 
   it("dos clics a la vez crean una sola salida", async () => {
-    const { rows, pick, discard, drafts } = await scenario();
-    const lots = (await rows()).filter((row) => row.sku === "ONION").map(pick);
+    const { rows, discard, drafts } = await scenario();
+    const onion = (await rows()).filter((row) => row.sku === "ONION");
 
-    const statuses = (await Promise.all([discard(lots), discard(lots)])).map((r) => r.status);
+    const statuses = (await Promise.all([discard(onion), discard(onion)])).map((r) => r.status);
 
     expect(statuses.sort()).toEqual([201, 409]);
     expect(await drafts()).toBe(1);
   });
 
   it("lo que todavía se puede vender no entra, y entonces no se crea ninguna", async () => {
-    const { rows, pick, discard, drafts } = await scenario();
-    const all = await rows("?days=36500");
-    expect(all.some((row) => !row.expired)).toBe(true);
+    const { rows, discard, drafts, centralId } = await scenario();
+    const central = (await rows("?days=36500")).filter((row) => row.warehouse.id === centralId);
+    expect(central.some((row) => row.expired)).toBe(true);
+    expect(central.some((row) => !row.expired)).toBe(true);
 
-    expect((await discard(all.map(pick))).status).toBe(409);
+    expect((await discard(central)).status).toBe(409);
     expect(await drafts()).toBe(0);
   });
 
   it("pide el permiso de movimientos y respeta las sucursales de cada quien", async () => {
-    const { tenantId, userId, rows, pick, discard, drafts, withPermissions, northId } =
+    const { tenantId, userId, rows, discard, drafts, withPermissions, centralId, northId } =
       await scenario();
-    const lots = (await rows()).map(pick);
+    const expired = await rows();
+    const central = expired.filter((row) => row.warehouse.id === centralId);
+    const north = expired.filter((row) => row.warehouse.id === northId);
 
-    expect((await discard(lots, withPermissions(["inventory:read"]))).status).toBe(403);
+    expect((await discard(central, withPermissions(["inventory:read"]))).status).toBe(403);
 
     await prisma.withTenantContext(tenantId, (tx) =>
       tx.userWarehouseScope.create({ data: { userId, warehouseId: northId, tenantId } }),
     );
     const scoped = withPermissions(["inventory:read", "inventory:movement"]);
-    expect((await discard(lots, scoped)).status).toBe(403);
+    expect((await discard(central, scoped)).status).toBe(403);
     expect(await drafts()).toBe(0);
-    expect(
-      (
-        await discard(
-          lots.filter((lot) => lot.warehouseId === northId),
-          scoped,
-        )
-      ).status,
-    ).toBe(201);
+    expect((await discard(north, scoped)).status).toBe(201);
   });
 
   it("sin lotes, o con uno mal escrito, es un 400", async () => {
-    const { discard } = await scenario();
-    expect((await discard([])).status).toBe(400);
-    expect((await discard([{ lotId: "x", warehouseId: "y", location: "" }])).status).toBe(400);
+    const { owner, northId } = await scenario();
+    for (const lots of [[], [{ lotId: "x", location: "" }]]) {
+      const body = { warehouseId: northId, lots };
+      expect((await owner.send("post", "/inventory/expiring/exits", body)).status).toBe(400);
+    }
   });
 });

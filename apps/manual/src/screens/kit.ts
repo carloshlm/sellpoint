@@ -85,7 +85,6 @@ export function demoExpiredLots(): object[] {
       quantity: "20",
       unitCost: "21.50",
       value: "430.00",
-      warehouse: { id: "norte", name: "Sucursal Norte" },
     }),
   ];
 }

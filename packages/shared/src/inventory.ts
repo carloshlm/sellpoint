@@ -421,8 +421,8 @@ export const TRANSFER_STATUSES = ["in_transit", "completed", "canceled"] as cons
 export type TransferStatus = (typeof TRANSFER_STATUSES)[number];
 
 /**
- * Cuántos lotes caducados caben en una misma alta de salidas (F10-EXPIRED). La
- * pantalla lo dice antes de mandar y el API lo exige.
+ * Cuántos lotes caducados caben en una misma salida (F10-EXPIRED). La pantalla
+ * lo dice antes de mandar y el API lo exige.
  */
 export const MAX_EXPIRED_EXIT_LOTS = 500;
 

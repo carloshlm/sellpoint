@@ -1,12 +1,11 @@
 import { formatMoney, MONEY_DECIMALS, scaledInteger } from "@sellpoint/shared";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { Download } from "lucide-react";
+import { Download, Info } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { ScrollableTable } from "@/components/ui/scrollable-table";
-import { SuccessNotice } from "@/components/ui/success-notice";
 import { TABLE_HEAD_ROW, TABLE_ROW_HOVER } from "@/components/ui/table";
 import { TableSkeleton } from "@/components/ui/table-skeleton";
 import { resolveUiLocale } from "@/lib/accept-language";
@@ -14,10 +13,11 @@ import { useScopedCurrency } from "@/lib/admin/scope";
 import { usePermissions } from "@/lib/auth/permissions";
 import { downloadExpiring } from "@/lib/inventory/api";
 import { formatCalendarDate } from "@/lib/inventory/format-date";
-import { useCreateExpiredExits, useExpiring } from "@/lib/inventory/hooks";
-import type { ExpiredExit, ExpiringRow } from "@/lib/inventory/types";
+import { useCreateExpiredExit, useExpiring } from "@/lib/inventory/hooks";
+import type { ExpiringRow } from "@/lib/inventory/types";
 import { useKeptState } from "@/lib/nav/kept-filters";
 import { useHasMultipleWarehouses } from "@/lib/warehouses/branches";
+import { useScopedWarehouses } from "@/lib/warehouses/hooks";
 import { useAuthStore } from "@/stores/auth.store";
 import { ExpiredExitBar } from "./expired-exit-bar";
 import { WarehouseSelect } from "./warehouse-select";
@@ -91,9 +91,13 @@ const canWriteOff = (row: ExpiringRow) => row.expired && !row.draft;
  * que esta pantalla viene a evitar.
  *
  * F10-EXPIRED (Carlos, 2026-12-25) — lo vencido se ELIGE, uno por uno o todo,
- * y sale en una salida en borrador por sucursal, con el motivo, los lotes y sus
- * piezas ya puestos. Antes cada renglón tenía su botón y creaba su propia
- * salida: una docena de caducados eran una docena de documentos.
+ * y sale en una sola salida en borrador, con el motivo, los lotes y sus piezas
+ * ya puestos. Antes cada renglón tenía su botón y creaba su propia salida: una
+ * docena de caducados eran una docena de documentos.
+ *
+ * De UNA sucursal a la vez: con «Todas las sucursales» solo se consulta, y la
+ * pantalla dice que elijas una. Quien da la salida coteja un estante, y una
+ * salida por sucursal dejaba las demás abiertas, esperando a alguien más.
  */
 export function ExpiringList() {
   const { t } = useTranslation();
@@ -112,7 +116,9 @@ export function ExpiringList() {
   const { data, isPending } = useExpiring(consulta);
   const { has } = usePermissions();
   // Sin `warehouses:read` el selector no tiene lista que ofrecer.
-  const canFilterByWarehouse = useHasMultipleWarehouses() && has("warehouses:read");
+  const severalWarehouses = useHasMultipleWarehouses();
+  const canFilterByWarehouse = severalWarehouses && has("warehouses:read");
+  const { data: branches } = useScopedWarehouses(canFilterByWarehouse);
   const currency = useScopedCurrency();
   // El locale de la CUENTA, como en los reportes.
   const locale = useAuthStore((s) => s.user?.locale ?? "es");
@@ -125,10 +131,16 @@ export function ExpiringList() {
     resumen?.totalCents == null ? null : formatMoney(resumen.totalCents / 100, currency, locale);
 
   const navigate = useNavigate();
-  const writeOff = useCreateExpiredExits();
+  const writeOff = useCreateExpiredExit();
   const [selectedKeys, setSelectedKeys] = useState<ReadonlySet<string>>(new Set());
-  const [created, setCreated] = useState<ExpiredExit[]>([]);
-  const selectable = has("inventory:movement") ? (data ?? []).filter(canWriteOff) : [];
+  const writable = has("inventory:movement") ? (data ?? []).filter(canWriteOff) : [];
+  // Quien solo alcanza una sucursal no tiene nada que elegir: ya está en ella.
+  const mustChooseBranch =
+    canFilterByWarehouse && warehouseId === null && branches?.length !== 1 && writable.length > 0;
+  // La sucursal sale de los renglones y no del filtro: es de donde se descuenta.
+  const branch = writable[0]?.warehouse;
+  const selectable =
+    mustChooseBranch || writable.some((row) => row.warehouse.id !== branch?.id) ? [] : writable;
   // Se cruza con lo que hay AHORA en la lista: un lote que mientras tanto entró
   // en otra salida deja de estar elegido.
   const selection = selectable.filter((row) => selectedKeys.has(rowKey(row)));
@@ -142,7 +154,6 @@ export function ExpiringList() {
   function applyFilter(change: () => void) {
     change();
     select(new Set());
-    setCreated([]);
   }
 
   function toggle(row: ExpiringRow, checked: boolean) {
@@ -153,26 +164,15 @@ export function ExpiringList() {
   }
 
   function submit() {
-    setCreated([]);
+    if (branch === undefined) return;
     writeOff.mutate(
-      selection.map((row) => ({
-        lotId: row.lot.id,
-        warehouseId: row.warehouse.id,
-        location: row.location,
-      })),
       {
-        onSuccess: (exits) => {
-          setSelectedKeys(new Set());
-          const [only] = exits;
-          if (exits.length === 1 && only !== undefined) {
-            void navigate({
-              to: "/movements/documents/$documentId",
-              params: { documentId: only.id },
-            });
-          } else {
-            setCreated(exits);
-          }
-        },
+        warehouseId: branch.id,
+        lots: selection.map((row) => ({ lotId: row.lot.id, location: row.location })),
+      },
+      {
+        onSuccess: ({ id }) =>
+          void navigate({ to: "/movements/documents/$documentId", params: { documentId: id } }),
       },
     );
   }
@@ -239,18 +239,26 @@ export function ExpiringList() {
       </header>
 
       {canFilterByWarehouse && (
-        <div className="flex w-full flex-col gap-1 text-sm sm:w-64">
-          <label htmlFor="expiring-warehouse" className="text-muted-foreground">
-            {t("inventory.warehouse.label")}
-          </label>
-          <WarehouseSelect
-            id="expiring-warehouse"
-            scoped
-            allowAll
-            disabled={writeOff.isPending}
-            value={warehouseId}
-            onChange={(id) => applyFilter(() => setWarehouseId(id === "" ? null : id))}
-          />
+        <div className="flex flex-col gap-2 text-sm sm:flex-row sm:items-end sm:gap-4">
+          <div className="flex w-full flex-col gap-1 sm:w-64">
+            <label htmlFor="expiring-warehouse" className="text-muted-foreground">
+              {t("inventory.warehouse.label")}
+            </label>
+            <WarehouseSelect
+              id="expiring-warehouse"
+              scoped
+              allowAll
+              disabled={writeOff.isPending}
+              value={warehouseId}
+              onChange={(id) => applyFilter(() => setWarehouseId(id === "" ? null : id))}
+            />
+          </div>
+          {mustChooseBranch && branches !== undefined && (
+            <p className="flex items-center gap-2 font-medium sm:min-h-9">
+              <Info className="size-4 shrink-0 text-primary" aria-hidden="true" />
+              {t("inventory.expiring.chooseBranch")}
+            </p>
+          )}
         </div>
       )}
 
@@ -258,20 +266,6 @@ export function ExpiringList() {
         <p role="alert" className="text-destructive text-sm">
           {errorExport}
         </p>
-      )}
-
-      {created.length > 0 && (
-        <SuccessNotice testId="expired-exits-created">
-          <p>{t("inventory.expiring.created", { count: created.length })}</p>
-          <ul className="list-disc pl-5">
-            {created.map((exit) => (
-              <li key={exit.id}>
-                <ExitLink exit={exit} />
-                {` · ${exit.warehouse.name} · ${t("inventory.expiring.createdLots", { count: exit.lineCount })}`}
-              </li>
-            ))}
-          </ul>
-        </SuccessNotice>
       )}
 
       {/* El rechazo vuelve a leer la lista: si ya no queda nada que elegir, la
@@ -359,7 +353,7 @@ export function ExpiringList() {
           {selectable.length > 0 && (
             <ExpiredExitBar
               lotCount={selection.length}
-              warehouseCount={new Set(selection.map((row) => row.warehouse.id)).size}
+              warehouseName={severalWarehouses ? (branch?.name ?? null) : null}
               value={has("reports:read") ? summarizeExpiringValue(selection) : null}
               busy={writeOff.isPending}
               error={writeOff.error?.message ?? null}

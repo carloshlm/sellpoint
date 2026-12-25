@@ -5,9 +5,10 @@ import { useScopedCurrency } from "@/lib/admin/scope";
 import { useAuthStore } from "@/stores/auth.store";
 
 interface ExpiredExitBarProps {
-  /** Los renglones elegidos: cuántos son y en cuántas sucursales están. */
+  /** Cuántos renglones van elegidos. */
   lotCount: number;
-  warehouseCount: number;
+  /** La sucursal que el botón nombra; `null` si el negocio solo tiene una. */
+  warehouseName: string | null;
   /**
    * Lo que valen al costo, o `null` sin `reports:read`. `totalCents` en `null`
    * es «ninguno tiene costo», que no es lo mismo que $0.00.
@@ -28,7 +29,7 @@ interface ExpiredExitBarProps {
  */
 export function ExpiredExitBar({
   lotCount,
-  warehouseCount,
+  warehouseName,
   value,
   busy,
   error,
@@ -68,11 +69,6 @@ export function ExpiredExitBar({
             )}
           </p>
         )}
-        {warehouseCount > 1 && (
-          <p className="text-muted-foreground">
-            {t("inventory.expiring.severalExits", { count: warehouseCount })}
-          </p>
-        )}
         {tooMany && (
           <p className="text-destructive">
             {t("inventory.expiring.tooMany", { max: MAX_EXPIRED_EXIT_LOTS })}
@@ -84,8 +80,17 @@ export function ExpiredExitBar({
           </p>
         )}
       </div>
-      <Button type="button" disabled={lotCount === 0 || tooMany || busy} onClick={onSubmit}>
-        {t("inventory.expiring.discard")}
+      <Button
+        type="button"
+        disabled={lotCount === 0 || tooMany || busy}
+        onClick={onSubmit}
+        className="max-w-full"
+      >
+        <span className="truncate">
+          {warehouseName === null
+            ? t("inventory.expiring.discard")
+            : t("inventory.expiring.discardIn", { warehouse: warehouseName })}
+        </span>
       </Button>
     </div>
   );

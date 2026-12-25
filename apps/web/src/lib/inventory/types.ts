@@ -254,19 +254,16 @@ export interface UpsertLineInput {
  * Una línea de "próximos a vencer". `daysLeft` es negativo en lo YA vencido, y
  * eso aparece igual: sigue en el estante y hay que sacarlo.
  */
-/** Un renglón elegido de «Próximos a vencer» (F10-EXPIRED). */
-export interface ExpiredLotSelection {
-  lotId: string;
+/** Lo elegido en «Próximos a vencer» (F10-EXPIRED), de UNA sucursal. */
+export interface ExpiredExitInput {
   warehouseId: string;
-  location: string;
+  lots: { lotId: string; location: string }[];
 }
 
-/** Una de las salidas en borrador que se crearon: una por sucursal. */
+/** La salida en borrador que se creó. */
 export interface ExpiredExit {
   id: string;
   folio: string;
-  warehouse: { id: string; name: string };
-  lineCount: number;
 }
 
 export interface ExpiringRow {
