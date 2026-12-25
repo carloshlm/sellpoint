@@ -3,6 +3,7 @@ import { Link, useNavigate } from "@tanstack/react-router";
 import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ConfirmDialog } from "@/components/common/confirm-dialog";
+import { WarehouseTag } from "@/components/common/warehouse-tag";
 import { DateField } from "@/components/form/date-field";
 import { MoneyField } from "@/components/form/money-field";
 import { SelectField } from "@/components/form/select-field";
@@ -31,6 +32,7 @@ import {
   useUpdateReception,
 } from "@/lib/purchases/hooks";
 import { useAutosave } from "@/lib/use-autosave";
+import { useHasMultipleWarehouses } from "@/lib/warehouses/branches";
 import { useAuthStore } from "@/stores/auth.store";
 
 /**
@@ -48,6 +50,8 @@ import { useAuthStore } from "@/stores/auth.store";
  */
 export function PurchaseDetail({ purchase }: { purchase: Purchase }) {
   const { t, i18n } = useTranslation();
+  const variasSucursales = useHasMultipleWarehouses();
+  const sucursal = { id: purchase.warehouseId, name: purchase.warehouseName };
   const navigate = useNavigate();
   const { has } = usePermissions();
   const { canWrite } = usePlan();
@@ -129,7 +133,7 @@ export function PurchaseDetail({ purchase }: { purchase: Purchase }) {
   return (
     <div className="flex flex-col gap-4" data-testid="purchase-detail">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <h1 className="font-semibold text-xl">
             {t("purchases.detail.title", { folio: purchase.folio })}
           </h1>
@@ -146,6 +150,7 @@ export function PurchaseDetail({ purchase }: { purchase: Purchase }) {
           >
             {t(`purchases.status.${purchase.status}`)}
           </Badge>
+          <WarehouseTag warehouse={sucursal} />
         </div>
         <div className="flex flex-wrap gap-2">
           {!borrador && (
@@ -312,12 +317,15 @@ export function PurchaseDetail({ purchase }: { purchase: Purchase }) {
                 <span className="font-medium">{purchase.supplierName}</span>
               </div>
             )}
-            <div className="flex flex-col gap-1">
-              <span className="text-muted-foreground text-xs">
-                {t("purchases.detail.warehouse")}
-              </span>
-              <span className="font-medium">{purchase.warehouseName}</span>
-            </div>
+            {/* Con varias sucursales ya la dice la etiqueta, junto al folio. */}
+            {!variasSucursales && (
+              <div className="flex flex-col gap-1">
+                <span className="text-muted-foreground text-xs">
+                  {t("purchases.detail.warehouse")}
+                </span>
+                <span className="font-medium">{purchase.warehouseName}</span>
+              </div>
+            )}
             {/* Nacida de un pedido, ninguna de las dos fechas cae antes de
                 él; y la recepción tampoco antes de la última entrega ya
                 registrada (Carlos, 2026-09-13). */}
@@ -458,7 +466,9 @@ export function PurchaseDetail({ purchase }: { purchase: Purchase }) {
               },
             );
           }}
-        />
+        >
+          <WarehouseTag warehouse={sucursal} />
+        </ConfirmDialog>
       )}
 
       {anulando && (

@@ -122,6 +122,7 @@ describe("TenantProfileService.getProfile (F1-WEB-ONBOARD)", () => {
       monthlySalesGoal: null,
       discountCodeSetAt: null,
       discountMaxPercent: null,
+      hasMultipleWarehouses: false,
     });
   });
 

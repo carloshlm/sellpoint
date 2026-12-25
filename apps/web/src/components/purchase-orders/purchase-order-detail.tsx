@@ -3,6 +3,7 @@ import { Link, useNavigate } from "@tanstack/react-router";
 import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ConfirmDialog } from "@/components/common/confirm-dialog";
+import { WarehouseTag } from "@/components/common/warehouse-tag";
 import { DateField } from "@/components/form/date-field";
 import { SelectField } from "@/components/form/select-field";
 import { TextField } from "@/components/form/text-field";
@@ -33,6 +34,7 @@ import {
   useUpdatePurchaseOrder,
 } from "@/lib/purchase-orders/hooks";
 import { useAutosave } from "@/lib/use-autosave";
+import { useHasMultipleWarehouses } from "@/lib/warehouses/branches";
 import { useAuthStore } from "@/stores/auth.store";
 
 const VARIANTE: Record<PurchaseOrder["status"], "default" | "success" | "warning" | "destructive"> =
@@ -62,6 +64,8 @@ const VARIANTE: Record<PurchaseOrder["status"], "default" | "success" | "warning
  */
 export function PurchaseOrderDetail({ order }: { order: PurchaseOrder }) {
   const { t, i18n } = useTranslation();
+  const variasSucursales = useHasMultipleWarehouses();
+  const sucursal = { id: order.warehouseId, name: order.warehouseName };
   const navigate = useNavigate();
   const { has } = usePermissions();
   const { canWrite } = usePlan();
@@ -129,13 +133,14 @@ export function PurchaseOrderDetail({ order }: { order: PurchaseOrder }) {
   return (
     <div className="flex flex-col gap-4" data-testid="purchase-order-detail">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <h1 className="font-semibold text-xl">
             {t("purchaseOrders.detail.title", { folio: order.folio })}
           </h1>
           <Badge variant={VARIANTE[order.status]}>
             {t(`purchaseOrders.status.${order.status}`)}
           </Badge>
+          <WarehouseTag warehouse={sucursal} />
         </div>
         <div className="flex flex-wrap gap-2">
           {!borrador && (
@@ -280,12 +285,15 @@ export function PurchaseOrderDetail({ order }: { order: PurchaseOrder }) {
                 <span className="font-medium">{order.supplierName}</span>
               </div>
             )}
-            <div className="flex flex-col gap-1">
-              <span className="text-muted-foreground text-xs">
-                {t("purchaseOrders.detail.warehouse")}
-              </span>
-              <span className="font-medium">{order.warehouseName}</span>
-            </div>
+            {/* Con varias sucursales ya la dice la etiqueta, junto al folio. */}
+            {!variasSucursales && (
+              <div className="flex flex-col gap-1">
+                <span className="text-muted-foreground text-xs">
+                  {t("purchaseOrders.detail.warehouse")}
+                </span>
+                <span className="font-medium">{order.warehouseName}</span>
+              </div>
+            )}
             <DateField
               label={t("purchaseOrders.detail.date")}
               max={hoy}
@@ -485,7 +493,9 @@ export function PurchaseOrderDetail({ order }: { order: PurchaseOrder }) {
               },
             );
           }}
-        />
+        >
+          <WarehouseTag warehouse={sucursal} />
+        </ConfirmDialog>
       )}
 
       {cerrando && (

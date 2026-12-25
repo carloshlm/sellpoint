@@ -26,6 +26,7 @@ import { useTranslation } from "react-i18next";
 import { ConfirmDialog } from "@/components/common/confirm-dialog";
 import { LineCounts } from "@/components/common/line-counts";
 import { Money } from "@/components/common/money";
+import { WarehouseTag } from "@/components/common/warehouse-tag";
 import { MoneyInput } from "@/components/form/money-input";
 import { Button } from "@/components/ui/button";
 import { CaptureUnitToggle } from "@/components/ui/capture-unit-toggle";
@@ -58,6 +59,7 @@ import type {
 import { mismoImporte, moneyInitialValue, moneyInputError } from "@/lib/money";
 import { useOpenScreen } from "@/lib/nav/open-screen";
 import { useCaptureUnit } from "@/lib/use-capture-unit";
+import { useHasMultipleWarehouses } from "@/lib/warehouses/branches";
 import { useAuthStore } from "@/stores/auth.store";
 import { AddLineForm } from "./add-line-form";
 import {
@@ -107,6 +109,7 @@ const LIST_BY_TYPE: Record<InventoryDocumentType, string> = {
 
 export function DocumentDetail({ documentId }: DocumentDetailProps) {
   const { t, i18n } = useTranslation();
+  const variasSucursales = useHasMultipleWarehouses();
   const { has } = usePermissions();
   // Las fechas de la cabecera se leen en la zona del NEGOCIO, como el listado.
   const timeZone = useAuthStore((state) => state.user?.tenant?.timezone);
@@ -294,10 +297,17 @@ export function DocumentDetail({ documentId }: DocumentDetailProps) {
     <section className="flex flex-col gap-5">
       <header className="flex flex-wrap items-start justify-between gap-3">
         <div className="flex flex-col gap-1">
-          <h1 className="font-mono font-semibold text-2xl">{document.folio}</h1>
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+            <h1 className="font-mono font-semibold text-2xl">{document.folio}</h1>
+            <WarehouseTag warehouse={document.warehouse} />
+          </div>
           <p className="text-muted-foreground text-sm">
-            {t(`inventory.documentType.${document.type}`)} · {document.warehouse.name} ·{" "}
-            {t(`inventory.status.${document.status}`)}
+            {[
+              t(`inventory.documentType.${document.type}`),
+              // Con varias sucursales ya la dice la etiqueta (F10-BRANCHTAG).
+              ...(variasSucursales ? [] : [document.warehouse.name]),
+              t(`inventory.status.${document.status}`),
+            ].join(" · ")}
           </p>
           {/* Cuándo se abrió y cuándo se asentó o canceló, con hora, en la zona
               del negocio (Carlos, 2026-09-02). */}
@@ -590,7 +600,12 @@ export function DocumentDetail({ documentId }: DocumentDetailProps) {
           title={t("inventory.document.confirmTitle", {
             type: t(`inventory.documentType.${document.type}`),
           })}
-          body={t("inventory.document.confirmBody", { count: document.rows.length })}
+          body={t(
+            variasSucursales
+              ? "inventory.document.confirmStockOf"
+              : "inventory.document.confirmBody",
+            { count: document.rows.length },
+          )}
           confirmLabel={`${t("inventory.document.confirm")} ${t(
             `inventory.documentType.${document.type}`,
           ).toLowerCase()}`}
@@ -617,7 +632,14 @@ export function DocumentDetail({ documentId }: DocumentDetailProps) {
               onSettled: () => setDialog(null),
             });
           }}
-        />
+        >
+          {variasSucursales && (
+            <>
+              <WarehouseTag warehouse={document.warehouse} />
+              <p className="text-sm">{t("inventory.document.confirmFinal")}</p>
+            </>
+          )}
+        </ConfirmDialog>
       )}
 
       {dialog === "cancel" && (

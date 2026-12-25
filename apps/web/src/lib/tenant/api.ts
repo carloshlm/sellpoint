@@ -74,6 +74,12 @@ export interface TenantBlock {
    */
   usesVariants: boolean;
   /**
+   * F10-BRANCHTAG: ¿hay más de una sucursal activa? Con una sola, ninguna
+   * pantalla la nombra: no hay cómo equivocarse. Se pregunta con
+   * `useHasMultipleWarehouses`.
+   */
+  hasMultipleWarehouses: boolean;
+  /**
    * F5-DASH-02: la meta mensual de ventas — string decimal («800000») o null.
    * El dashboard pinta contra ella la barra de «% alcanzado».
    */

@@ -264,6 +264,7 @@ export function ExpenseForm({
             <WarehouseSelect
               id={warehouseFieldId}
               scoped
+              highlighted
               value={warehouseIdEfectivo}
               disabled={sucursalDelTurno !== null}
               emptyMessage={t("expenses.form.warehouseEmpty")}

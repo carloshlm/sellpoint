@@ -14,6 +14,7 @@ import * as warehousesApi from "@/lib/warehouses/api";
 import { routeTree } from "@/routeTree.gen";
 import { useAuthStore } from "@/stores/auth.store";
 import { buildAuthUser } from "@/test/auth-fixture";
+import { giveSeveralBranches } from "@/test/branches";
 import { SUBSCRIPTION_PLUS } from "@/test/subscription-fixture";
 import { buildTenantBlock } from "@/test/tenant-fixture";
 import { buildWarehouse } from "@/test/warehouse-fixture";
@@ -166,6 +167,14 @@ describe("Mesas, el salón (F9-RESTO-22)", () => {
       .getAllByRole("definition")
       .map((dd) => dd.textContent);
     expect(cuentas).toEqual(["2", "1", "1"]);
+  });
+
+  it("con varias sucursales, el selector avisa si el salón no es el de la persona (F10-BRANCHTAG)", async () => {
+    await renderSalon();
+    giveSeveralBranches("w2");
+    expect(screen.getByLabelText("Sucursal")).toHaveAccessibleDescription(
+      "No es tu sucursal asignada.",
+    );
   });
 
   it("vuelve a pedir el salón cada 15 segundos: otro mesero pudo abrir una mesa", async () => {

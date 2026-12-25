@@ -63,6 +63,7 @@ export function QuoteBuilder({
           value={warehouseId}
           onChange={setWarehouseId}
           source={sucursales}
+          highlighted
           emptyMessage={t("pos.quote.warehouseEmpty")}
         />
         <p className="text-muted-foreground text-xs">{t("pos.quote.warehouseHint")}</p>

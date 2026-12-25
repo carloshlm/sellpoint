@@ -399,6 +399,8 @@ export interface RestaurantOrderDetail {
   folio: string;
   status: RestaurantOrderStatus;
   warehouseId: string;
+  /** F10-BRANCHTAG — para nombrar en la cuenta en qué sucursal se está atendiendo. */
+  warehouseName: string;
   table: { id: string; name: string };
   /**
    * F9-RESTO-36 — las otras mesas unidas a esta cuenta. F9-RESTO-42: en el orden del

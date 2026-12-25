@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { ApiError } from "@/lib/api";
+import { resyncSession } from "@/lib/auth/session-resync";
 import {
   type CreateWarehouseInput,
   createWarehouse,
@@ -11,6 +12,16 @@ import {
 } from "./api";
 
 export const WAREHOUSES_QUERY_KEY = ["warehouses"] as const;
+
+/**
+ * F10-BRANCHTAG: si el negocio tiene varias sucursales sale de `GET /me`, así
+ * que dar de alta, desactivar o borrar una lo vuelve a pedir: la etiqueta de
+ * sucursal se enciende o se apaga sin recargar. Si falla no pasa nada: lo que
+ * se hizo ya está hecho, y la próxima carga lo trae.
+ */
+export function refreshBranchCount(): void {
+  void resyncSession().catch(() => {});
+}
 
 /**
  * `enabled` para quien trae la lista de otro lado (F10-MANFIX-08): un hook no
@@ -44,6 +55,7 @@ export function useCreateWarehouse() {
     mutationFn: createWarehouse,
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: WAREHOUSES_QUERY_KEY });
+      refreshBranchCount();
     },
   });
 }
@@ -54,6 +66,7 @@ export function useUpdateWarehouse() {
     mutationFn: ({ id, input }) => updateWarehouse(id, input),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: WAREHOUSES_QUERY_KEY });
+      refreshBranchCount();
     },
   });
 }
@@ -64,6 +77,7 @@ export function useDeleteWarehouse() {
     mutationFn: deleteWarehouse,
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: WAREHOUSES_QUERY_KEY });
+      refreshBranchCount();
     },
   });
 }

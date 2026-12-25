@@ -73,6 +73,13 @@ export interface TenantBlock {
    * viaja con el plan Plus, así que también se enciende por negocio.
    */
   usesVariants: boolean;
+  /**
+   * F10-BRANCHTAG: ¿hay más de una sucursal activa? Con una sola, la app no
+   * nombra la sucursal en cada pantalla. Viaja aquí y no se deduce de la lista
+   * de sucursales porque el cajero y el mesero no la pueden leer
+   * (`warehouses:read`), y son quienes más lo necesitan.
+   */
+  hasMultipleWarehouses: boolean;
   // F5-DASH-02: la meta mensual de ventas, como string decimal («800000») o
   // null. String y no number: es un Decimal de Prisma y el JSON del resto del
   // sistema ya serializa el dinero así.
@@ -131,6 +138,7 @@ export const TENANT_SELECT = {
   region: true,
   discountCodeSetAt: true,
   discountMaxPercent: true,
+  _count: { select: { warehouses: { where: { isActive: true } } } },
 } as const;
 
 export type TenantRow = {
@@ -168,6 +176,8 @@ export type TenantRow = {
   region: string | null;
   discountCodeSetAt: Date | null;
   discountMaxPercent: { toString(): string } | null;
+  /** Las sucursales ACTIVAS. Opcional en los literales de prueba (ninguna). */
+  _count?: { warehouses: number };
 };
 
 const logger = new Logger("TenantBlock");
@@ -215,6 +225,7 @@ export function toTenantBlock(row: TenantRow): TenantBlock {
     usesPurchaseOrders: row.usesPurchaseOrders,
     usesRestaurant: row.usesRestaurant,
     usesVariants: row.usesVariants,
+    hasMultipleWarehouses: (row._count?.warehouses ?? 0) > 1,
     monthlySalesGoal: row.monthlySalesGoal?.toString() ?? null,
     taxMode: row.taxMode as TaxMode,
     costTaxMode: row.costTaxMode as TaxMode,

@@ -77,6 +77,33 @@ export const INVENTORY: Screen[] = [
     ],
   },
 
+  {
+    // F10-BRANCHTAG: una entrada de la otra sucursal, porque Ana está asignada a
+    // la del Centro y así se ve la etiqueta en ámbar. Solo mira.
+    id: "branch-tag",
+    chapter: "04-inventory/23-entries-and-exits.md",
+    as: "owner",
+    path: "/movements/entries",
+    viewport: { width: 1024, height: 520 },
+    prepare: async (page) => {
+      await page.getByLabel("Sucursal", { exact: true }).selectOption({ label: "Sucursal Norte" });
+      await page
+        .getByRole("row")
+        .filter({ hasText: "Factura A-0988" })
+        .getByRole("link")
+        .first()
+        .click();
+      await page.waitForURL(/\/movements\/documents\//);
+      await page.getByTestId("warehouse-tag").waitFor();
+    },
+    target: (page) => [
+      page.getByRole("button", { name: "Abrir o cerrar el menú" }),
+      title(page, /^ENT-/),
+      page.getByTestId("warehouse-tag"),
+      page.getByText("Factura A-0988").first(),
+    ],
+  },
+
   // ── Capítulo 24 — Traspasos entre sucursales ───────────────────────────
   {
     id: "transfers-in-transit",

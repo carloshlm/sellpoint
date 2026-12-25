@@ -59,6 +59,7 @@ export function OpenSession({ pendingFolio }: { pendingFolio?: string } = {}) {
           value={warehouseId}
           onChange={setWarehouseId}
           source={sucursales}
+          highlighted
           emptyMessage={t("pos.session.warehouseEmpty")}
         />
       </div>

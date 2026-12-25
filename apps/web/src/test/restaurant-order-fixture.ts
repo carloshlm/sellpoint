@@ -69,6 +69,7 @@ export function buildOrderDetail(
     folio: "CTA-000001",
     status: "open",
     warehouseId: "w1",
+    warehouseName: "Central",
     table: { id: "t3", name: "Mesa 3" },
     joinedTables: [],
     guests: 3,

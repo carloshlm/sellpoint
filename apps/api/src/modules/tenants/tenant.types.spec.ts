@@ -77,3 +77,21 @@ describe("toTenantBlock — los modelos con variantes (F10-VARIANT-08)", () => {
     expect(TENANT_SELECT).toMatchObject({ usesVariants: true });
   });
 });
+
+/**
+ * F10-BRANCHTAG — con más de una sucursal activa, la app nombra en cada
+ * pantalla en cuál se está trabajando. Con una sola no hay cómo equivocarse.
+ */
+describe("toTenantBlock — varias sucursales (F10-BRANCHTAG)", () => {
+  it("una sucursal, o ninguna, no son varias; dos sí", () => {
+    expect(toTenantBlock(row()).hasMultipleWarehouses).toBe(false);
+    expect(toTenantBlock(row({ _count: { warehouses: 1 } })).hasMultipleWarehouses).toBe(false);
+    expect(toTenantBlock(row({ _count: { warehouses: 2 } })).hasMultipleWarehouses).toBe(true);
+  });
+
+  it("el select cuenta solo las activas", () => {
+    expect(TENANT_SELECT._count).toEqual({
+      select: { warehouses: { where: { isActive: true } } },
+    });
+  });
+});

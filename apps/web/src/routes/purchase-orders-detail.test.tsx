@@ -13,6 +13,7 @@ import * as suppliersApi from "@/lib/suppliers/api";
 import { routeTree } from "@/routeTree.gen";
 import { type AuthUser, useAuthStore } from "@/stores/auth.store";
 import { buildAuthUser } from "@/test/auth-fixture";
+import { giveSeveralBranches } from "@/test/branches";
 import { buildPurchase } from "@/test/purchase-fixture";
 import { buildPurchaseOrder } from "@/test/purchase-order-fixture";
 import { SUBSCRIPTION_PLUS } from "@/test/subscription-fixture";
@@ -181,6 +182,25 @@ describe("Órdenes de compra — la ficha (F9-PO-12/13)", () => {
    * F10-MANFIX-05a — mismo bug que en Compras: sin presentación asignada, la
    * fila caía al CÓDIGO crudo de la unidad base («kg») en vez de su nombre.
    */
+  it("con varias sucursales, la nombra junto al folio y al emitir (F10-BRANCHTAG)", async () => {
+    mocked.getPurchaseOrder.mockResolvedValue(
+      buildPurchaseOrder({ status: "draft", issuedAt: null }),
+    );
+    await renderFicha(GESTOR);
+    expect(screen.getByText("Entregar en")).toBeInTheDocument();
+    giveSeveralBranches("w2");
+
+    const titulo = screen.getByRole("heading", { level: 1 });
+    expect(titulo.parentElement).toContainElement(screen.getByTestId("warehouse-tag"));
+    expect(screen.getByTestId("warehouse-tag")).toHaveTextContent("Central · no es tu sucursal");
+    expect(screen.queryByText("Entregar en")).not.toBeInTheDocument();
+
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("button", { name: "Emitir orden" }));
+    const aviso = await screen.findByRole("alertdialog");
+    expect(within(aviso).getByTestId("warehouse-tag")).toHaveTextContent("Central");
+  });
+
   it("sin presentación, el selector (borrador) ofrece la unidad base traducida", async () => {
     const base = buildPurchaseOrder();
     mocked.getPurchaseOrder.mockResolvedValue({

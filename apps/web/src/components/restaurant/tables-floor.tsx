@@ -98,6 +98,7 @@ export function TablesFloor() {
           value={warehouseId}
           onChange={setWarehouseId}
           source={sucursales}
+          highlighted
         />
       </div>
 

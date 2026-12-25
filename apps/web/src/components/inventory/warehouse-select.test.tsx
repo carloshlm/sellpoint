@@ -6,6 +6,7 @@ import { createI18n } from "@/i18n";
 import { api } from "@/lib/api";
 import { useAuthStore } from "@/stores/auth.store";
 import { buildAuthUser } from "@/test/auth-fixture";
+import { buildTenantBlock } from "@/test/tenant-fixture";
 import { WarehouseSelect } from "./warehouse-select";
 
 /**
@@ -301,5 +302,61 @@ describe("WarehouseSelect con `source` (F10-MANFIX-08)", () => {
     expect(select).toHaveAttribute("id", "sucursal-de-la-caja");
     expect(select).toBeDisabled();
     expect(mocked).not.toHaveBeenCalled();
+  });
+});
+
+/**
+ * F10-BRANCHTAG (Carlos, 2026-12-25) — donde se REGISTRA algo, el selector se
+ * ve como la etiqueta de sucursal de las demás pantallas, y dice si la elegida
+ * no es la asignada. En un filtro no: ahí solo se está consultando.
+ */
+describe("WarehouseSelect con `highlighted` (F10-BRANCHTAG)", () => {
+  const dos = { data: [almacen("w1", "Central"), almacen("w2", "Norte")], isPending: false };
+  const entrar = (several: boolean, assigned: string | null) =>
+    useAuthStore.getState().setAuth(
+      "jwt",
+      buildAuthUser({
+        defaultWarehouseId: assigned,
+        tenant: buildTenantBlock({ hasMultipleWarehouses: several }),
+      }),
+    );
+  afterEach(() => useAuthStore.getState().clearAuth());
+
+  it("en la suya se resalta sin aviso; en otra, avisa y el campo lo describe", () => {
+    entrar(true, "w1");
+    const { unmount } = renderSelect({ source: dos, value: "w1", highlighted: true });
+    expect(screen.getByRole("combobox")).toHaveAttribute("data-highlighted", "own");
+    expect(screen.queryByText("No es tu sucursal asignada.")).not.toBeInTheDocument();
+    unmount();
+
+    renderSelect({ source: dos, value: "w2", highlighted: true });
+    expect(screen.getByRole("combobox")).toHaveAttribute("data-highlighted", "other");
+    expect(screen.getByRole("combobox")).toHaveAccessibleDescription("No es tu sucursal asignada.");
+  });
+
+  // El estilo general de los campos (`.skinned select`, index.css) le gana a una
+  // clase normal: sin el `!`, el aviso salía pero el campo seguía gris.
+  it("su color le gana al estilo general de los campos", () => {
+    entrar(true, "w1");
+    const { unmount } = renderSelect({ source: dos, value: "w1", highlighted: true });
+    expect(screen.getByRole("combobox").className).toMatch(/\bbg-\S+!/);
+    unmount();
+
+    renderSelect({ source: dos, value: "w2", highlighted: true });
+    expect(screen.getByRole("combobox")).toHaveClass("bg-warning-soft!", "border-warning!");
+  });
+
+  it("sin elegir todavía, con una sola sucursal o sin `highlighted`, se ve como siempre", () => {
+    for (const [several, props] of [
+      [true, { value: null, highlighted: true }],
+      [false, { value: "w2", highlighted: true }],
+      [true, { value: "w2" }],
+    ] as const) {
+      entrar(several, "w1");
+      const { unmount } = renderSelect({ source: dos, onChange: () => {}, ...props });
+      expect(screen.getByRole("combobox")).not.toHaveAttribute("data-highlighted");
+      expect(screen.queryByText("No es tu sucursal asignada.")).not.toBeInTheDocument();
+      unmount();
+    }
   });
 });

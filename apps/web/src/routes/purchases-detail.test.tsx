@@ -12,6 +12,7 @@ import * as suppliersApi from "@/lib/suppliers/api";
 import { routeTree } from "@/routeTree.gen";
 import { type AuthUser, useAuthStore } from "@/stores/auth.store";
 import { buildAuthUser } from "@/test/auth-fixture";
+import { giveSeveralBranches } from "@/test/branches";
 import { buildPurchase } from "@/test/purchase-fixture";
 import { SUBSCRIPTION_PLUS } from "@/test/subscription-fixture";
 
@@ -141,6 +142,23 @@ describe("Compras — la ficha (F9-PURCH-11)", () => {
    * Carlos (2026-12-23): los dos números al pie de la factura del proveedor,
    * con lo que se está tecleando y sin esperar a «Guardar líneas».
    */
+  it("con varias sucursales, la nombra junto al folio y al confirmar (F10-BRANCHTAG)", async () => {
+    await renderFicha(GESTOR);
+    expect(screen.getByText("Entra a")).toBeInTheDocument();
+    giveSeveralBranches("w2");
+
+    const titulo = screen.getByRole("heading", { level: 1 });
+    expect(titulo.parentElement).toContainElement(screen.getByTestId("warehouse-tag"));
+    expect(screen.getByTestId("warehouse-tag")).toHaveTextContent("Central · no es tu sucursal");
+    // Dicha una vez: el campo «Entra a» de la tarjeta sobra.
+    expect(screen.queryByText("Entra a")).not.toBeInTheDocument();
+
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("button", { name: "Confirmar compra" }));
+    const aviso = await screen.findByRole("alertdialog");
+    expect(within(aviso).getByTestId("warehouse-tag")).toHaveTextContent("Central");
+  });
+
   it("dice cuántos renglones y piezas lleva, al momento de teclear", async () => {
     const base = buildPurchase({ status: "draft", confirmedAt: null });
     const linea = base.lines[0] as (typeof base.lines)[number];

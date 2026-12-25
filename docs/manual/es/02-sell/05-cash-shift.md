@@ -18,8 +18,9 @@ cada uno abre el suyo y cuadra su propio cajón.
    puedes presionar **Abrir turno** en tu panel (capítulo 11).
 2. Revisa la **Sucursal**: la que tienes asignada ya viene elegida. Si hoy
    cobras en otra, elígela en la lista; solo aparecen las sucursales donde
-   puedes trabajar. Si no te aparece ninguna, pide a quien administra el
-   negocio que te dé acceso a una: sin sucursal no se abre el turno.
+   puedes trabajar, y debajo te avisa **No es tu sucursal asignada.** Si no te
+   aparece ninguna, pide a quien administra el negocio que te dé acceso a una:
+   sin sucursal no se abre el turno.
 3. Si tu cajón arranca con dinero para dar cambio, escribe cuánto en **Fondo
    inicial (opcional)**, por ejemplo **500**. Si no usas fondo, déjalo vacío:
    tu turno abre en $0.00.
@@ -33,7 +34,8 @@ te equivocaste, cuéntalo igual al cerrar y explica la diferencia en la **Nota**
 Aparece la pantalla de venta (capítulo 6). Arriba, una barra te recuerda desde
 qué sucursal cobras y desde qué hora, por ejemplo **Punto de venta · Sucursal
 Centro · Turno abierto desde 8:45**. Revísala: lo que vendes sale del
-inventario de esa sucursal. A la derecha de la barra está **Efectivo**, para
+inventario de esa sucursal. Si tu negocio tiene varias, el nombre va en una
+etiqueta de color, en ámbar cuando no es la tuya (capítulo 3). A la derecha de la barra está **Efectivo**, para
 registrar el dinero que metes o sacas del cajón sin una venta (lo explica la
 sección siguiente).
 

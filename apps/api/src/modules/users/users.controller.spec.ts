@@ -90,6 +90,7 @@ const ME: MeProfile = {
     usesPurchaseOrders: false,
     usesRestaurant: false,
     usesVariants: false,
+    hasMultipleWarehouses: false,
     taxMode: "included",
     costTaxMode: "excluded",
     region: null,

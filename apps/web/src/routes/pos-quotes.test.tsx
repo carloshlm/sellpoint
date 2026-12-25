@@ -9,6 +9,7 @@ import type { AuthUser } from "@/stores/auth.store";
 import { useAuthStore } from "@/stores/auth.store";
 import { useCartStore } from "@/stores/cart.store";
 import { buildAuthUser } from "@/test/auth-fixture";
+import { giveSeveralBranches } from "@/test/branches";
 import { expectRowActionsColumn } from "@/test/row-actions";
 import { buildTenantBlock } from "@/test/tenant-fixture";
 import { createI18n } from "../i18n";
@@ -461,6 +462,21 @@ describe("Cotización (F4-QUOTE-03 / F4-QUOTE-04)", () => {
       expect(screen.queryByText(/no hay sucursales disponibles/i)).not.toBeInTheDocument();
       // Ni siquiera la pide: sería un 403 cada vez que alguien cotiza.
       expect(mockedWarehouses.listWarehouses).not.toHaveBeenCalled();
+    });
+
+    it("cotizar desde otra sucursal se avisa junto al selector (F10-BRANCHTAG)", async () => {
+      mocked.listQuoteWarehouses.mockResolvedValue([
+        { id: "w1", name: "Almacén Centro" },
+        { id: "w2", name: "Sucursal Norte" },
+      ]);
+      await renderRuta("/pos/quotes/new", ["pos:sell", "pos:quote"], { defaultWarehouseId: "w2" });
+      await waitFor(() => expect(screen.getByLabelText("Sucursal")).toHaveValue("w2"));
+      giveSeveralBranches("w2");
+
+      await userEvent.setup().selectOptions(screen.getByLabelText("Sucursal"), "Almacén Centro");
+      expect(screen.getByLabelText("Sucursal")).toHaveAccessibleDescription(
+        "No es tu sucursal asignada.",
+      );
     });
 
     /**

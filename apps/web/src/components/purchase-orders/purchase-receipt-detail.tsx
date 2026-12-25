@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ConfirmDialog } from "@/components/common/confirm-dialog";
 import { LineCounts } from "@/components/common/line-counts";
+import { WarehouseTag } from "@/components/common/warehouse-tag";
 import { DateField } from "@/components/form/date-field";
 import { TextField } from "@/components/form/text-field";
 import { LotCells } from "@/components/inventory/lot-cells";
@@ -120,6 +121,9 @@ export function PurchaseReceiptDetail({ receipt }: { receipt: PurchaseReceipt })
   // F10-BULK-12: la recepción no dice la unidad base ni el factor de su
   // presentación; la orden sí. Mientras no llega, la cantidad va sin botón.
   const { data: orden } = usePurchaseOrder(receipt.purchaseOrderId);
+  // F10-BRANCHTAG: tampoco dice la sucursal. Se recibe en la de su orden.
+  const sucursal =
+    orden === undefined ? null : { id: orden.warehouseId, name: orden.warehouseName };
   const unidadDeCaptura = (linea: LineaEditable) => {
     const producto = orden?.products.find((p) => p.id === linea.productId);
     const deOrden = orden?.lines.find((l) => l.id === linea.purchaseOrderLineId);
@@ -242,6 +246,7 @@ export function PurchaseReceiptDetail({ receipt }: { receipt: PurchaseReceipt })
           >
             {t(`purchaseOrders.receiptStatus.${receipt.status}`)}
           </Badge>
+          {sucursal !== null && <WarehouseTag warehouse={sucursal} />}
           <Link
             to="/purchase-orders/$orderId"
             params={{ orderId: receipt.purchaseOrderId }}
@@ -505,7 +510,9 @@ export function PurchaseReceiptDetail({ receipt }: { receipt: PurchaseReceipt })
               },
             });
           }}
-        />
+        >
+          {sucursal !== null && <WarehouseTag warehouse={sucursal} />}
+        </ConfirmDialog>
       )}
 
       {anulando && (

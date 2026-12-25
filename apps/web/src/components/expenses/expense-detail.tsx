@@ -2,6 +2,7 @@ import { type Currency, formatMoney, PAYMENT_METHODS, type PaymentMethod } from 
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ConfirmDialog } from "@/components/common/confirm-dialog";
+import { WarehouseTag } from "@/components/common/warehouse-tag";
 import { SelectField } from "@/components/form/select-field";
 import { TextField } from "@/components/form/text-field";
 import { Badge } from "@/components/ui/badge";
@@ -14,6 +15,7 @@ import type { Expense } from "@/lib/expenses/api";
 import { useCancelExpense, usePayExpense } from "@/lib/expenses/hooks";
 import { formatBusinessDate, formatCalendarDate } from "@/lib/inventory/format-date";
 import { useSession } from "@/lib/pos/hooks";
+import { useHasMultipleWarehouses } from "@/lib/warehouses/branches";
 import { useAuthStore } from "@/stores/auth.store";
 
 /**
@@ -24,6 +26,7 @@ import { useAuthStore } from "@/stores/auth.store";
  */
 export function ExpenseDetail({ expense, onEdit }: { expense: Expense; onEdit: () => void }) {
   const { t, i18n } = useTranslation();
+  const variasSucursales = useHasMultipleWarehouses();
   const { has } = usePermissions();
   const { canWrite } = usePlan();
   const locale = useAuthStore((s) => s.user?.locale ?? "es");
@@ -54,7 +57,7 @@ export function ExpenseDetail({ expense, onEdit }: { expense: Expense; onEdit: (
   return (
     <section className="flex flex-col gap-4" data-testid="expense-detail">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <h1 className="font-semibold text-xl">
             {t("expenses.detail.title", { folio: expense.folio })}
           </h1>
@@ -62,6 +65,7 @@ export function ExpenseDetail({ expense, onEdit }: { expense: Expense; onEdit: (
             {t(`expenses.paymentStatusLabel.${expense.paymentStatus}`)}
           </Badge>
           {anulado && <Badge variant="destructive">{t("expenses.status.canceled")}</Badge>}
+          <WarehouseTag warehouse={{ id: expense.warehouseId, name: expense.warehouseName }} />
         </div>
         <div className="flex gap-2">
           {puedeEditar && (
@@ -115,7 +119,10 @@ export function ExpenseDetail({ expense, onEdit }: { expense: Expense; onEdit: (
         <Campo label={t("expenses.list.columns.payee")}>
           {expense.supplierName ?? expense.beneficiary ?? "—"}
         </Campo>
-        <Campo label={t("expenses.detail.warehouse")}>{expense.warehouseName}</Campo>
+        {/* Con varias sucursales ya la dice la etiqueta, junto al folio. */}
+        {!variasSucursales && (
+          <Campo label={t("expenses.detail.warehouse")}>{expense.warehouseName}</Campo>
+        )}
         <Campo label={t("expenses.list.columns.description")}>{expense.description}</Campo>
         <Campo label={t("expenses.detail.reference")}>{expense.reference ?? "—"}</Campo>
         <Campo label={t("expenses.detail.amount")}>{dinero(expense.amount)}</Campo>

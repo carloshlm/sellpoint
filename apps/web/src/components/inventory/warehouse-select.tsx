@@ -1,5 +1,9 @@
-import { useEffect, useMemo, useRef } from "react";
+import { Store } from "lucide-react";
+import { useEffect, useId, useMemo, useRef } from "react";
 import { useTranslation } from "react-i18next";
+import { WAREHOUSE_COLORS } from "@/components/common/warehouse-tag";
+import { cn } from "@/lib/utils";
+import { useHasMultipleWarehouses, useIsOtherWarehouse } from "@/lib/warehouses/branches";
 import { useScopedWarehouses, useWarehouses } from "@/lib/warehouses/hooks";
 import { useAuthStore } from "@/stores/auth.store";
 
@@ -59,6 +63,12 @@ interface WarehouseSelectProps {
    * siguen igual.
    */
   source?: WarehouseSource;
+  /**
+   * F10-BRANCHTAG — se ve como `WarehouseTag`, la etiqueta de sucursal de las
+   * demás pantallas, y avisa si la elegida no es la asignada. Va donde lo que
+   * se elige es dónde se REGISTRA algo; en un filtro no, que solo consulta.
+   */
+  highlighted?: boolean;
 }
 
 /**
@@ -81,8 +91,12 @@ export function WarehouseSelect({
   emptyMessage,
   allowAll = false,
   source,
+  highlighted = false,
 }: WarehouseSelectProps) {
   const { t } = useTranslation();
+  const several = useHasMultipleWarehouses();
+  const other = useIsOtherWarehouse(value);
+  const noteId = useId();
   // Con `source`, las dos consultas de siempre se quedan apagadas: quien llama
   // ya trajo la lista, y pedirla aquí sería un 403 seguro para quien no tiene
   // `warehouses:read`. Sin `source`, todo queda exactamente como estaba.
@@ -155,10 +169,19 @@ export function WarehouseSelect({
     );
   }
 
-  return (
+  // Sin elegir todavía no hay sucursal que resaltar.
+  const resaltado = highlighted && several && value !== null;
+
+  const selector = (
     <select
       id={id}
-      className="h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm"
+      data-highlighted={resaltado ? (other ? "other" : "own") : undefined}
+      aria-describedby={resaltado && other ? noteId : undefined}
+      className={cn(
+        "h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm",
+        resaltado && "pl-9 font-semibold",
+        resaltado && (other ? WAREHOUSE_COLORS.other : WAREHOUSE_COLORS.own),
+      )}
       value={value ?? ""}
       disabled={disabled}
       onChange={(event) => onChange(event.target.value)}
@@ -171,10 +194,41 @@ export function WarehouseSelect({
         </option>
       )}
       {opciones.map((warehouse) => (
-        <option key={warehouse.id} value={warehouse.id}>
+        // Con su propio fondo: la lista abierta heredaría el del campo
+        // resaltado, que es casi transparente, y en un tema oscuro no se lee.
+        <option
+          key={warehouse.id}
+          value={warehouse.id}
+          className={resaltado ? "bg-background font-normal text-foreground" : undefined}
+        >
           {warehouse.name}
         </option>
       ))}
     </select>
+  );
+  // Se envuelve también sin elegir: si la caja apareciera al elegir, el campo
+  // se montaría de nuevo y quien usa el teclado perdería el foco.
+  if (!highlighted || !several) return selector;
+
+  return (
+    <div className="flex flex-col gap-1">
+      <div className="relative">
+        {resaltado && (
+          <Store
+            aria-hidden="true"
+            className={cn(
+              "-translate-y-1/2 pointer-events-none absolute top-1/2 left-3 size-4",
+              other ? "text-foreground" : "text-primary",
+            )}
+          />
+        )}
+        {selector}
+      </div>
+      {other && (
+        <p id={noteId} className="font-medium text-xs">
+          {t("inventory.warehouse.notYoursNotice")}
+        </p>
+      )}
+    </div>
   );
 }

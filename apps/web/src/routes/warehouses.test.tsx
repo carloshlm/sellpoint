@@ -7,8 +7,10 @@ import type { AuthUser } from "@/stores/auth.store";
 import { useAuthStore } from "@/stores/auth.store";
 import { buildAuthUser } from "@/test/auth-fixture";
 import { expectRowActionsColumn } from "@/test/row-actions";
+import { buildTenantBlock } from "@/test/tenant-fixture";
 import { buildWarehouse } from "@/test/warehouse-fixture";
 import { createI18n } from "../i18n";
+import * as authApi from "../lib/auth/api";
 import * as catalogsApi from "../lib/catalogs/api";
 import { createQueryClient } from "../lib/query-client";
 import * as warehousesApi from "../lib/warehouses/api";
@@ -26,6 +28,12 @@ vi.mock("../lib/warehouses/api", () => ({
   updateWarehouse: vi.fn(),
   deleteWarehouse: vi.fn(),
 }));
+// Dar de alta, desactivar o borrar una sucursal vuelve a pedir `GET /me`
+// (F10-BRANCHTAG): de ahí sale si el negocio tiene varias.
+vi.mock("../lib/auth/api", async (importOriginal) => ({
+  ...(await importOriginal<typeof authApi>()),
+  getMe: vi.fn(() => Promise.reject(new Error("sin red"))),
+}));
 vi.mock("../lib/warehouses/import-api", () => ({
   downloadWarehouseImportTemplate: vi.fn(),
   runWarehouseImport: vi.fn(),
@@ -37,6 +45,7 @@ vi.mock("../lib/catalogs/api", async (importOriginal) => ({
 }));
 
 const mockedApi = vi.mocked(warehousesApi);
+const mockedGetMe = vi.mocked(authApi.getMe);
 const mockedCatalogs = vi.mocked(catalogsApi);
 
 /** Los tres catálogos del sistema, como los devuelve el API. */
@@ -276,8 +285,52 @@ describe("Eliminar una sucursal (2026-08-25)", () => {
  * Importar sucursales por Excel (Carlos, 2026-09-01): el mismo flujo de dos
  * pasos de productos y servicios, con el diálogo común de la casa.
  */
+/**
+ * F10-BRANCHTAG — la segunda sucursal enciende la etiqueta en todas las
+ * pantallas, y quedarse con una la apaga: sin recargar la página.
+ */
+describe("la app se entera de cuántas sucursales hay (F10-BRANCHTAG)", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    useAuthStore.getState().clearAuth();
+    mockedApi.listWarehouses.mockResolvedValue([almacen({ id: "w1", name: "Central" })]);
+  });
+
+  it("al desactivar una, el negocio se vuelve a leer", async () => {
+    mockedApi.updateWarehouse.mockResolvedValue(almacen({ id: "w1", isActive: false }));
+    mockedGetMe.mockResolvedValue(
+      buildAuthUser({ tenant: buildTenantBlock({ hasMultipleWarehouses: true }) }),
+    );
+    const user = userEvent.setup();
+    await renderWarehouses();
+    await screen.findByText("Central");
+    expect(useAuthStore.getState().user?.tenant.hasMultipleWarehouses).toBe(false);
+
+    await user.click(botonEstado("Central"));
+
+    await waitFor(() =>
+      expect(useAuthStore.getState().user?.tenant.hasMultipleWarehouses).toBe(true),
+    );
+  });
+
+  it("si volver a leerlo falla, desactivar no se da por fallido", async () => {
+    mockedApi.updateWarehouse.mockResolvedValue(almacen({ id: "w1", isActive: false }));
+    mockedGetMe.mockRejectedValue(new Error("sin red"));
+    const user = userEvent.setup();
+    await renderWarehouses();
+    await screen.findByText("Central");
+
+    await user.click(botonEstado("Central"));
+
+    await waitFor(() => expect(mockedGetMe).toHaveBeenCalled());
+    expect(screen.queryByTestId("warehouses-error")).not.toBeInTheDocument();
+  });
+});
+
 describe("importar sucursales (2026-09-01)", () => {
   beforeEach(() => {
+    mockedGetMe.mockReset();
+    mockedGetMe.mockResolvedValue(demoUser(["warehouses:read", "warehouses:manage"]));
     mockedCatalogs.listCatalogs.mockResolvedValue(CATALOGOS_SISTEMA);
     mockedCatalogs.listFields.mockResolvedValue([]);
     mockedApi.listWarehouses.mockResolvedValue([almacen({})]);
@@ -326,6 +379,8 @@ describe("importar sucursales (2026-09-01)", () => {
     const listo = await screen.findByTestId("warehouse-import-done");
     expect(listo).toHaveTextContent("2 sucursales");
     expect(listo).toHaveFocus();
+    // F10-BRANCHTAG: una vez, al aplicar; la revisión previa no cambia nada.
+    expect(mockedGetMe).toHaveBeenCalledTimes(1);
   });
 });
 

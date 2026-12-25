@@ -11,6 +11,7 @@ import * as warehousesApi from "@/lib/warehouses/api";
 import { routeTree } from "@/routeTree.gen";
 import { useAuthStore } from "@/stores/auth.store";
 import { buildAuthUser } from "@/test/auth-fixture";
+import { giveSeveralBranches } from "@/test/branches";
 import { SUBSCRIPTION_PLUS } from "@/test/subscription-fixture";
 import { buildSupplier } from "@/test/supplier-fixture";
 
@@ -119,6 +120,19 @@ describe("Compras — alta con sucursal", () => {
       expect(mocked.createPurchase).toHaveBeenCalledWith(
         expect.objectContaining({ supplierId: "s1", warehouseId: "w2" }),
       ),
+    );
+  });
+
+  it("elegir una que no es la suya se avisa junto al selector (F10-BRANCHTAG)", async () => {
+    await renderNueva("w2");
+    const user = userEvent.setup();
+    await waitFor(() => expect(screen.getByLabelText("Sucursal")).toHaveValue("w2"));
+    giveSeveralBranches("w2");
+    expect(screen.queryByText("No es tu sucursal asignada.")).not.toBeInTheDocument();
+
+    await user.selectOptions(screen.getByLabelText("Sucursal"), "Central");
+    expect(screen.getByLabelText("Sucursal")).toHaveAccessibleDescription(
+      "No es tu sucursal asignada.",
     );
   });
 

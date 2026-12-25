@@ -11,6 +11,7 @@ import { createQueryClient } from "@/lib/query-client";
 import { routeTree } from "@/routeTree.gen";
 import { type AuthUser, useAuthStore } from "@/stores/auth.store";
 import { buildAuthUser } from "@/test/auth-fixture";
+import { giveSeveralBranches } from "@/test/branches";
 import { expectRowActionsColumn } from "@/test/row-actions";
 import { SUBSCRIPTION_PLUS } from "@/test/subscription-fixture";
 
@@ -318,6 +319,18 @@ describe("Gastos — listado (F9-EXP-13)", () => {
 
     const ficha = await screen.findByTestId("expense-detail");
     expect(await within(ficha).findByText(/22\/8\/26 1:00/)).toBeInTheDocument();
+  });
+
+  it("con varias sucursales, la ficha la nombra junto al folio (F10-BRANCHTAG)", async () => {
+    await renderEn("/expenses/g1", ["expenses:read"]);
+    const ficha = await screen.findByTestId("expense-detail");
+    expect(within(ficha).getByText("Sucursal")).toBeInTheDocument();
+    giveSeveralBranches("w2");
+
+    const etiqueta = within(ficha).getByTestId("warehouse-tag");
+    expect(etiqueta).toHaveTextContent("Central · no es tu sucursal");
+    expect(screen.getByRole("heading", { level: 1 }).parentElement).toContainElement(etiqueta);
+    expect(within(ficha).queryByText("Sucursal")).not.toBeInTheDocument();
   });
 
   it("la ficha ofrece «Anular» solo con expenses:cancel, y pide el motivo", async () => {

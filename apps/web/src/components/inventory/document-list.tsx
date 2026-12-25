@@ -16,6 +16,8 @@ import { formatBusinessDate } from "@/lib/inventory/format-date";
 import { useCreateDocument, useDocuments } from "@/lib/inventory/hooks";
 import type { DocumentStatus, InventoryDocumentType } from "@/lib/inventory/types";
 import { useKeptPage, useKeptState } from "@/lib/nav/kept-filters";
+import { useHasMultipleWarehouses } from "@/lib/warehouses/branches";
+import { useScopedWarehouses } from "@/lib/warehouses/hooks";
 import { useAuthStore } from "@/stores/auth.store";
 import { WarehouseSelect } from "./warehouse-select";
 
@@ -104,6 +106,12 @@ export function DocumentList({ type }: DocumentListProps) {
     page: pagina,
   });
   const createDocument = useCreateDocument();
+  // F10-BRANCHTAG — el documento nace en la sucursal del FILTRO, que se conserva
+  // al regresar a la lista: quien filtró otra solo para consultar tiene que
+  // leer en cuál va a crear. Es la misma consulta que hace el selector.
+  const variasSucursales = useHasMultipleWarehouses();
+  const { data: sucursales } = useScopedWarehouses();
+  const sucursal = variasSucursales ? sucursales?.find((w) => w.id === warehouseId) : undefined;
   const [createError, setCreateError] = useState<string | null>(null);
 
   // El rango CUENTA como filtro: si no, una búsqueda vacía por fechas diría
@@ -145,8 +153,13 @@ export function DocumentList({ type }: DocumentListProps) {
             type="button"
             onClick={() => void crear()}
             disabled={warehouseId === null || createDocument.isPending}
+            className="max-w-full"
           >
-            {t("inventory.list.create")}
+            <span className="truncate">
+              {sucursal === undefined
+                ? t("inventory.list.create")
+                : t("inventory.list.createIn", { warehouse: sucursal.name })}
+            </span>
           </Button>
         )}
       </header>

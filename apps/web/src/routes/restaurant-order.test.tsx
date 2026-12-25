@@ -10,6 +10,7 @@ import * as restaurantApi from "@/lib/restaurant/api";
 import { routeTree } from "@/routeTree.gen";
 import { useAuthStore } from "@/stores/auth.store";
 import { buildAuthUser } from "@/test/auth-fixture";
+import { giveSeveralBranches } from "@/test/branches";
 import {
   buildCheck,
   buildOrderDetail,
@@ -190,6 +191,16 @@ describe("la cuenta de una mesa: ver (F9-RESTO-23)", () => {
     expect(total).toHaveTextContent(
       "Con los precios de hoy. Lo que se cobra es lo que diga el ticket de la caja.",
     );
+  });
+
+  it("con varias sucursales, la cuenta dice en cuál se atiende (F10-BRANCHTAG)", async () => {
+    await renderCuenta();
+    expect(screen.queryByTestId("warehouse-tag")).not.toBeInTheDocument();
+    giveSeveralBranches("w2");
+
+    const etiqueta = screen.getByTestId("warehouse-tag");
+    expect(etiqueta).toHaveTextContent("Central · no es tu sucursal");
+    expect(screen.getByRole("heading", { level: 1 }).parentElement).toContainElement(etiqueta);
   });
 
   it("con «Llevar la cuenta por persona» apagado, los renglones no se agrupan por persona", async () => {

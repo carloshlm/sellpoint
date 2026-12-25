@@ -46,6 +46,7 @@ import { fieldErrorsOf } from "@/lib/field-errors";
 import { useScrollIntoView } from "@/lib/use-scroll-into-view";
 import type { Warehouse } from "@/lib/warehouses/api";
 import {
+  refreshBranchCount,
   useCreateWarehouse,
   useDeleteWarehouse,
   useUpdateWarehouse,
@@ -139,7 +140,11 @@ function WarehousesContent() {
           testIdPrefix="warehouse-import"
           i18nPrefix="warehouses.import"
           downloadTemplate={downloadWarehouseImportTemplate}
-          run={runWarehouseImport}
+          run={async (input) => {
+            const report = await runWarehouseImport(input);
+            if (report.applied) refreshBranchCount();
+            return report;
+          }}
           invalidate={[["warehouses"]]}
           onClose={() => setImporting(false)}
         />

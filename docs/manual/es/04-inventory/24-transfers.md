@@ -17,7 +17,7 @@ El envío es una **Salida** con motivo **Traspaso** (capítulo 23, «Entradas y
 salidas»).
 
 1. En **Movimientos › Salidas**, elige la sucursal de **origen** y presiona
-   **Crear**.
+   **Crear**. El botón dice en cuál, por ejemplo **Crear en Sucursal Centro**.
 2. En **Motivo**, elige **Traspaso**.
 3. En **Sucursal destino**, elige a dónde va la mercancía.
 4. Agrega los productos y sus cantidades, como en cualquier salida: cada

@@ -27,8 +27,7 @@ describe("Almacenes (F2-WH)", () => {
     await app.close();
   });
 
-  async function registerAndLogin(): Promise<string> {
-    const email = `owner-${randomUUID()}@example.com`;
+  async function registerAndLogin(email = `owner-${randomUUID()}@example.com`): Promise<string> {
     await request(app.getHttpServer())
       .post("/auth/register-tenant")
       .send({
@@ -90,6 +89,60 @@ describe("Almacenes (F2-WH)", () => {
     // entera: afirmar el largo ataría este test al onboarding.
     const creado = (list.body as { id: string; isActive: boolean }[]).find((w) => w.id === id);
     expect(creado).toMatchObject({ id, isActive: false });
+  });
+
+  /**
+   * F10-BRANCHTAG — la app nombra la sucursal en cada pantalla solo si hay más
+   * de una activa. Lo dice el bloque del negocio, que también recibe el cajero:
+   * él no puede leer la lista de sucursales.
+   */
+  it("el negocio dice si tiene varias sucursales ACTIVAS, en GET /me y en GET /tenants/me", async () => {
+    const token = await registerAndLogin();
+    const varias = async (path: "/me" | "/tenants/me") => {
+      const res = await request(app.getHttpServer())
+        .get(path)
+        .set("Authorization", bearer(token))
+        .expect(200);
+      const body = res.body as {
+        hasMultipleWarehouses?: boolean;
+        tenant?: { hasMultipleWarehouses: boolean };
+      };
+      return body.tenant?.hasMultipleWarehouses ?? body.hasMultipleWarehouses;
+    };
+
+    // Nace con «Sucursal Principal».
+    expect([await varias("/me"), await varias("/tenants/me")]).toEqual([false, false]);
+
+    const norte = await request(app.getHttpServer())
+      .post("/warehouses")
+      .set("Authorization", bearer(token))
+      .send({ name: "Norte" })
+      .expect(201);
+    expect([await varias("/me"), await varias("/tenants/me")]).toEqual([true, true]);
+
+    await request(app.getHttpServer())
+      .patch(`/warehouses/${(norte.body as { id: string }).id}`)
+      .set("Authorization", bearer(token))
+      .send({ isActive: false })
+      .expect(200);
+    expect([await varias("/me"), await varias("/tenants/me")]).toEqual([false, false]);
+  });
+
+  it("al entrar, el inicio de sesión también lo dice", async () => {
+    const email = `owner-${randomUUID()}@example.com`;
+    const token = await registerAndLogin(email);
+    await request(app.getHttpServer())
+      .post("/warehouses")
+      .set("Authorization", bearer(token))
+      .send({ name: "Norte" })
+      .expect(201);
+
+    const login = await request(app.getHttpServer())
+      .post("/auth/login")
+      .send({ email, password: OWNER_PASSWORD })
+      .expect(200);
+    const { user } = login.body as { user: { tenant: { hasMultipleWarehouses: boolean } } };
+    expect(user.tenant.hasMultipleWarehouses).toBe(true);
   });
 
   /**

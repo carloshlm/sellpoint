@@ -160,6 +160,7 @@ const SELECT_DETALLE = {
   folio: true,
   status: true,
   warehouseId: true,
+  warehouse: { select: { name: true } },
   guests: true,
   openedAt: true,
   closedAt: true,
@@ -329,6 +330,7 @@ function toDetail(
     folio: fila.folio,
     status: fila.status as RestaurantOrderStatus,
     warehouseId: fila.warehouseId,
+    warehouseName: fila.warehouse.name,
     table: { id: fila.table.id, name: fila.table.name },
     // Un puntero a una cuenta que ya no está abierta no une nada (derivado).
     joinedTables:

@@ -12,7 +12,9 @@
     "placeholder": "Elige una sucursal",
     "loading": "Cargando sucursales…",
     "empty": "No hay sucursales disponibles. Crea una antes de registrar movimientos.",
-    "all": "Todas las sucursales"
+    "all": "Todas las sucursales",
+    "notYours": "no es tu sucursal",
+    "notYoursNotice": "No es tu sucursal asignada."
   },
   "direction": {
     "entry": "Entrada",
@@ -50,6 +52,7 @@
     "searchFolio": "Buscar por folio…",
     "searchFolioOrReference": "Buscar por folio o referencia…",
     "create": "Crear",
+    "createIn": "Crear en {{warehouse}}",
     "createFailed": "No se pudo crear el documento. Intenta de nuevo.",
     "empty": "Todavía no hay movimientos de este tipo.",
     "noResults": "Ningún movimiento coincide con lo que buscas.",
@@ -84,6 +87,9 @@
     "confirmTitle": "Confirmar {{type}}",
     "confirmBody": "Se registrarán {{count}} líneas y el stock de la sucursal se actualizará. Una vez confirmado, el movimiento no podrá editarse: si necesitas corregirlo, registra un movimiento nuevo.",
     "confirmBody_one": "Se registrará 1 línea y el stock de la sucursal se actualizará. Una vez confirmado, el movimiento no podrá editarse: si necesitas corregirlo, registra un movimiento nuevo.",
+    "confirmStockOf": "Se registrarán {{count}} líneas y se actualizará el stock de:",
+    "confirmStockOf_one": "Se registrará 1 línea y se actualizará el stock de:",
+    "confirmFinal": "Una vez confirmado, el movimiento no podrá editarse: si necesitas corregirlo, registra un movimiento nuevo.",
     "cancelTitle": "Anular {{folio}}",
     "cancelBody": "El folio {{folio}} queda anulado y no se reutiliza. Las líneas cargadas se pierden.",
     "hasErrors": "Corrige las líneas marcadas antes de confirmar.",

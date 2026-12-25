@@ -119,6 +119,22 @@ regresar a él.
 - El camino es siempre el mismo, sin importar cómo llegaste. Para volver a lo
   último que viste, usa el botón de atrás de tu navegador o de tu celular.
 
+### En qué sucursal estás trabajando
+
+Si tu negocio tiene más de una sucursal (desde Pro), cada pantalla donde vendes,
+registras o mueves mercancía dice en cuál lo haces, en una etiqueta con una
+tiendita y el nombre: en la caja, las entradas y salidas, las compras, las
+órdenes, los gastos y las cuentas del restaurante.
+
+- **Azul**: es tu sucursal asignada. Si no tienes una asignada, siempre sale
+  azul.
+- **Ámbar**, con **no es tu sucursal**: es otra. No te impide seguir, porque a
+  veces es a propósito; revisa que sea la que querías.
+
+Donde eliges la sucursal en una lista, como al abrir tu turno o en una compra
+nueva, la lista lleva los mismos colores y debajo avisa **No es tu sucursal
+asignada.** si elegiste otra.
+
 ## En el celular
 
 SellPointy también funciona en el celular y en la tableta, desde el navegador.

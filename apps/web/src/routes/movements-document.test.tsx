@@ -4,6 +4,7 @@ import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { I18nextProvider } from "react-i18next";
 import { buildAuthUser } from "@/test/auth-fixture";
+import { giveSeveralBranches } from "@/test/branches";
 import { buildTenantBlock } from "@/test/tenant-fixture";
 import { findTrail } from "@/test/trail";
 import { buildWarehouse } from "@/test/warehouse-fixture";
@@ -1500,5 +1501,65 @@ describe("Costo unitario de una entrada por factura (2026-09-08)", () => {
       },
       { timeout: 2000 },
     );
+  });
+});
+
+/**
+ * F10-BRANCHTAG (Carlos, 2026-12-25) — con varias sucursales, el documento dice
+ * en cuál se está moviendo mercancía: junto al folio y al confirmar, que es lo
+ * último que se lee antes de que ya no se pueda corregir.
+ */
+describe("la sucursal del documento, a la vista (F10-BRANCHTAG)", () => {
+  const cabecera = () => {
+    const nodo = screen.getByRole("heading", { level: 1 }).closest("header");
+    if (nodo === null) throw new Error("el folio no está en la cabecera");
+    return within(nodo);
+  };
+
+  it("va en una etiqueta junto al folio, y el renglón de abajo ya no la repite", async () => {
+    await renderDoc();
+    await screen.findByRole("heading", { name: "ENT-000042" });
+    giveSeveralBranches();
+
+    expect(cabecera().getByTestId("warehouse-tag")).toHaveTextContent("Central");
+    expect(cabecera().getByText("Entrada · Borrador")).toBeInTheDocument();
+  });
+
+  it("en otra sucursal, avisa que no es la suya", async () => {
+    await renderDoc();
+    await screen.findByRole("heading", { name: "ENT-000042" });
+    giveSeveralBranches("w2");
+
+    expect(cabecera().getByTestId("warehouse-tag")).toHaveTextContent(
+      "Central · no es tu sucursal",
+    );
+  });
+
+  it("al confirmar, el aviso nombra la sucursal cuyo stock cambia", async () => {
+    const user = userEvent.setup();
+    await renderDoc();
+    await screen.findByRole("heading", { name: "ENT-000042" });
+    giveSeveralBranches();
+
+    await user.click(screen.getByRole("button", { name: "Confirmar" }));
+
+    const aviso = screen.getByRole("alertdialog", { name: "Confirmar Entrada" });
+    expect(aviso).toHaveTextContent(/Se registrará 1 línea y se actualizará el stock de:/);
+    expect(within(aviso).getByTestId("warehouse-tag")).toHaveTextContent("Central");
+    expect(aviso).toHaveTextContent(/Una vez confirmado, el movimiento no podrá editarse/);
+    expect(aviso).not.toHaveTextContent("el stock de la sucursal");
+  });
+
+  it("con una sola sucursal, todo queda como siempre", async () => {
+    const user = userEvent.setup();
+    await renderDoc();
+    await screen.findByRole("heading", { name: "ENT-000042" });
+
+    expect(cabecera().getByText("Entrada · Central · Borrador")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Confirmar" }));
+    expect(screen.getByRole("alertdialog", { name: "Confirmar Entrada" })).toHaveTextContent(
+      /el stock de la sucursal se actualizará/,
+    );
+    expect(screen.queryByTestId("warehouse-tag")).not.toBeInTheDocument();
   });
 });

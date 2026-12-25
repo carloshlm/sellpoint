@@ -10,6 +10,7 @@ import { createQueryClient } from "@/lib/query-client";
 import { routeTree } from "@/routeTree.gen";
 import { type AuthUser, useAuthStore } from "@/stores/auth.store";
 import { buildAuthUser } from "@/test/auth-fixture";
+import { giveSeveralBranches } from "@/test/branches";
 import { buildPurchaseOrder, buildPurchaseReceipt } from "@/test/purchase-order-fixture";
 import { SUBSCRIPTION_PLUS } from "@/test/subscription-fixture";
 import { buildTenantBlock } from "@/test/tenant-fixture";
@@ -111,6 +112,26 @@ describe("Recepción de una orden (F9-PO-13)", () => {
     await user.type(lote, "hist-01");
     expect(lote).toHaveValue("HIST-01");
     await waitFor(() => expect(within(fila).getByLabelText("Caducidad")).toHaveValue("2028-05-31"));
+  });
+
+  it("con varias sucursales, dice en cuál se recibe: arriba y al confirmar (F10-BRANCHTAG)", async () => {
+    mocked.getPurchaseReceipt.mockResolvedValue(
+      buildPurchaseReceipt({
+        lines: buildPurchaseReceipt().lines.map((l) => ({ ...l, tracksLots: false })),
+      }),
+    );
+    await renderRecepcion(GESTOR);
+    giveSeveralBranches();
+
+    // La recepción no la trae: sale de su orden.
+    const etiqueta = await screen.findByTestId("warehouse-tag");
+    expect(etiqueta).toHaveTextContent("Central");
+    expect(screen.getByRole("heading", { level: 1 }).parentElement).toContainElement(etiqueta);
+
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("button", { name: "Confirmar recepción" }));
+    const aviso = await screen.findByRole("alertdialog");
+    expect(within(aviso).getByTestId("warehouse-tag")).toHaveTextContent("Central");
   });
 
   it("dice cuántos renglones y piezas llegaron, con lo que se va tecleando (Carlos, 2026-12-23)", async () => {

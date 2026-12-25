@@ -30,7 +30,10 @@ Un documento nace como **Borrador**: puedes irlo llenando con calma, y nada se
 mueve en el inventario hasta que lo confirmas.
 
 1. En **Sucursal**, elige dónde entra o de dónde sale la mercancía.
-2. Presiona **Crear**. El documento toma su folio y se abre.
+2. Presiona **Crear**. Si tu negocio tiene varias sucursales, el botón dice en
+   cuál, por ejemplo **Crear en Sucursal Centro**: revísalo, porque después no se
+   puede cambiar. El documento toma su folio y se abre, con la sucursal en una
+   etiqueta junto al folio (capítulo 3).
 3. Elige el **Motivo** (los ves en la tabla de abajo). Según el motivo, la
    pantalla te pide una **Referencia**, una **Nota** o la **Sucursal destino**.
 4. En **Buscar producto**, escanea el código de barras o teclea el SKU o el
@@ -45,7 +48,10 @@ mueve en el inventario hasta que lo confirmas.
    escribe la **Cantidad**. Si es un empaque, debajo ves a cuánto equivale: 3 cajas
    con 12 dicen **= 36 piezas**. Si el motivo lo pide, escribe el **Costo
    unitario**.
-6. Presiona **Confirmar** y, en el aviso, confirma de nuevo.
+6. Presiona **Confirmar** y, en el aviso, confirma de nuevo. Con varias
+   sucursales, el aviso dice de cuál se va a actualizar el stock.
+
+![Una entrada de otra sucursal: la etiqueta sale en ámbar](screen:branch-tag)
 
 Lo que escribes se guarda solo mientras lo capturas. Si algo falta, la pantalla
 marca la línea y no deja confirmar hasta que lo corrijas.

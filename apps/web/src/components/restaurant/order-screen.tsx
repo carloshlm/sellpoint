@@ -6,6 +6,7 @@ import {
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Money } from "@/components/common/money";
+import { WarehouseTag } from "@/components/common/warehouse-tag";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { SuccessNotice } from "@/components/ui/success-notice";
@@ -124,6 +125,10 @@ function OrderView({
             <Badge variant={order.status === "canceled" ? "destructive" : "default"}>
               {t(`restaurant.order.status.${order.status}`)}
             </Badge>
+          )}
+          {/* Sin nombre en el instante de un despliegue: el API anterior no lo manda. */}
+          {order.warehouseName && (
+            <WarehouseTag warehouse={{ id: order.warehouseId, name: order.warehouseName }} />
           )}
         </div>
         {/* F9-RESTO-35: «Cambiar» va junto a las personas, no al final del renglón. */}

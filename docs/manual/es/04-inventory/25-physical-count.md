@@ -15,7 +15,8 @@ como borrador: nada se ajusta hasta que lo confirmas.
 
 ## Contar
 
-1. En **Movimientos › Inventario**, elige la **Sucursal** y presiona **Crear**.
+1. En **Movimientos › Inventario**, elige la **Sucursal** y presiona **Crear**
+   (con varias sucursales, el botón dice en cuál).
    Solo puede haber un conteo abierto por sucursal: si ya hay uno, termínalo o
    anúlalo antes de empezar otro.
 2. En la tarjeta **Subir el conteo**, presiona **Plantilla Excel**. Baja una hoja

@@ -114,6 +114,7 @@ function NewPurchaseOrderContent() {
               <WarehouseSelect
                 id={almacenId}
                 scoped
+                highlighted
                 value={warehouseId}
                 emptyMessage={t("purchaseOrders.new.warehouseEmpty")}
                 onChange={(id) => {

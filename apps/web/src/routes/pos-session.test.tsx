@@ -7,6 +7,7 @@ import type { AuthUser } from "@/stores/auth.store";
 import { useAuthStore } from "@/stores/auth.store";
 import { type CartLine, useCartStore } from "@/stores/cart.store";
 import { buildAuthUser } from "@/test/auth-fixture";
+import { giveSeveralBranches } from "@/test/branches";
 import { buildTenantBlock } from "@/test/tenant-fixture";
 import { createI18n } from "../i18n";
 import * as posApi from "../lib/pos/api";
@@ -123,6 +124,43 @@ describe("/pos — la puerta del punto de venta", () => {
     await renderRuta("/pos");
 
     expect(await screen.findByTestId("session-warehouse")).toHaveTextContent("Almacén Centro");
+  });
+
+  /**
+   * F10-BRANCHTAG (Carlos, 2026-12-25) — con varias sucursales, el nombre va en
+   * la etiqueta de todas las pantallas, y dice si no es la del cajero.
+   */
+  it("con varias sucursales, la barra la pone en la etiqueta y avisa si no es la suya", async () => {
+    mocked.getSession.mockResolvedValue({ session: sesion() });
+    await renderRuta("/pos");
+    const barra = await screen.findByTestId("session-bar");
+    expect(within(barra).queryByTestId("warehouse-tag")).not.toBeInTheDocument();
+
+    giveSeveralBranches("w2");
+
+    const conEtiqueta = within(screen.getByTestId("session-bar"));
+    expect(
+      within(conEtiqueta.getByTestId("session-warehouse")).getByTestId("warehouse-tag"),
+    ).toHaveTextContent("Almacén Centro · no es tu sucursal");
+    expect(conEtiqueta.getByText("Turno abierto desde 9:00")).toBeInTheDocument();
+    expect(conEtiqueta.getByRole("button", { name: "Efectivo" })).toBeInTheDocument();
+  });
+
+  it("al abrir el turno, el selector avisa si se elige una que no es la suya", async () => {
+    mocked.getSession.mockResolvedValue({ session: null });
+    mocked.listPosWarehouses.mockResolvedValue([
+      { id: "w1", name: "Almacén Centro" },
+      { id: "w2", name: "Almacén Norte" },
+    ]);
+    const user = await renderRuta("/pos", ["pos:sell"], { defaultWarehouseId: "w1" });
+    await waitFor(() => expect(screen.getByLabelText("Sucursal")).toHaveValue("w1"));
+    giveSeveralBranches("w1");
+    expect(screen.queryByText("No es tu sucursal asignada.")).not.toBeInTheDocument();
+
+    await user.selectOptions(screen.getByLabelText("Sucursal"), "Almacén Norte");
+    expect(screen.getByLabelText("Sucursal")).toHaveAccessibleDescription(
+      "No es tu sucursal asignada.",
+    );
   });
 
   /**

@@ -127,6 +127,22 @@ describe("Restaurante: personas de la cuenta y unir mesas (F9-RESTO-35 y 36)", (
       expect((leida.body as { guests: number }).guests).toBe(3);
     });
 
+    /** F10-BRANCHTAG: el mesero no puede leer las sucursales; la cuenta le dice la suya. */
+    it("la cuenta dice el nombre de su sucursal", async () => {
+      const r = await restaurante("resto-order-branch");
+      const mesa = await crearMesa(app, r.duena.token, r.almacen);
+      const orderId = await abrirCuenta(app, r.duena.token, mesa, 2);
+      const { name } = await prisma.withTenantContext(r.duena.tenantId, (tx) =>
+        tx.warehouse.findUniqueOrThrow({ where: { id: r.almacen }, select: { name: true } }),
+      );
+
+      const leida = await http()
+        .get(`/restaurant/orders/${orderId}`)
+        .set("Authorization", bearer(r.duena.token))
+        .expect(200);
+      expect(leida.body).toMatchObject({ warehouseId: r.almacen, warehouseName: name });
+    });
+
     /**
      * La ronda para la persona 3 y quitar a la persona 3 llegan juntas. Otra
      * transacción retiene la cuenta: la ronda llega primero a su candado y

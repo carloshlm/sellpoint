@@ -4,6 +4,7 @@ import { cleanup, render, screen, waitFor, within } from "@testing-library/react
 import userEvent from "@testing-library/user-event";
 import { I18nextProvider } from "react-i18next";
 import { buildAuthUser } from "@/test/auth-fixture";
+import { giveSeveralBranches } from "@/test/branches";
 import { buildWarehouse } from "@/test/warehouse-fixture";
 import { createI18n } from "../i18n";
 import * as inventoryApi from "../lib/inventory/api";
@@ -305,6 +306,25 @@ describe("Listado de documentos (F3-DOC-08)", () => {
       await waitFor(() => {
         expect(mockedCreate.mock.calls[0]?.[0]).toEqual({ type: "entry", warehouseId: "w2" });
       });
+    });
+
+    /**
+     * F10-BRANCHTAG — el documento nace en la sucursal del FILTRO, y el filtro
+     * se conserva al regresar a la lista: el botón dice en cuál.
+     */
+    it("«Crear» dice en qué sucursal, y sigue al filtro", async () => {
+      const user = userEvent.setup();
+      mockedWarehouses.mockResolvedValue(DOS);
+      await renderConAsignado("w2");
+      await screen.findByText("ENT-000042");
+      giveSeveralBranches("w2");
+
+      expect(
+        await screen.findByRole("button", { name: "Crear en Bodega Norte" }),
+      ).toBeInTheDocument();
+
+      await user.selectOptions(screen.getByLabelText("Sucursal"), "Central");
+      expect(screen.getByRole("button", { name: "Crear en Central" })).toBeInTheDocument();
     });
 
     /** Sin asignado y con dos opciones, sigue habiendo que elegir: nada cambia. */

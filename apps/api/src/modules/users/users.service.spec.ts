@@ -155,6 +155,7 @@ describe("UsersService.getMe (GET /me, F1-WEB-AUTH bootstrap)", () => {
         monthlySalesGoal: null,
         discountCodeSetAt: null,
         discountMaxPercent: null,
+        hasMultipleWarehouses: false,
       },
       // F7-WEB-01 (A1): MISMO shape que el otro emisor — ver
       // subscription.types.spec.ts para la matemática de daysLeft.
