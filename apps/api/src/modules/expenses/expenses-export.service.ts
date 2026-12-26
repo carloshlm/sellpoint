@@ -2,6 +2,7 @@ import { Injectable } from "@nestjs/common";
 import type { Locale } from "@sellpoint/shared";
 import { exportWithLimit } from "../../common/spreadsheet/export-guard";
 import { spreadsheetFilenameBase } from "../../common/spreadsheet/filenames";
+import { type LocalTime, localTime } from "../../common/spreadsheet/local-time";
 import { columnIndexes } from "../../common/spreadsheet/spreadsheet";
 import type { UserScope } from "../../infrastructure/warehouse-scope/request-warehouse-scope";
 import type { AuthUser } from "../auth/types/auth-user";
@@ -78,8 +79,10 @@ export class ExpensesExportService {
     const consulta = { ...filtros, page: 1, pageSize: 100 };
     return exportWithLimit({
       count: () => this.expenses.count(user, scope, consulta),
-      rows: async () =>
-        (await this.expenses.all(user, scope, consulta)).map((g) => fila(g, locale)),
+      rows: async () => {
+        const local = localTime(await this.expenses.timeZone(user));
+        return (await this.expenses.all(user, scope, consulta)).map((g) => fila(g, locale, local));
+      },
       header: ENCABEZADOS[locale],
       numericColumns: columnIndexes(ENCABEZADOS[locale], NUMERICAS[locale]),
       format,
@@ -89,7 +92,7 @@ export class ExpensesExportService {
   }
 }
 
-function fila(g: ExpenseSummary, locale: Locale): string[] {
+function fila(g: ExpenseSummary, locale: Locale, local: LocalTime): string[] {
   return [
     g.folio,
     g.expenseDate,
@@ -105,7 +108,8 @@ function fila(g: ExpenseSummary, locale: Locale): string[] {
     ESTADO[locale][g.status] ?? g.status,
     ESTADO[locale][g.paymentStatus] ?? g.paymentStatus,
     g.paymentMethod === null ? "" : (METODO[locale][g.paymentMethod] ?? g.paymentMethod),
-    g.paidAt === null ? "" : g.paidAt.slice(0, 10),
+    // Un instante, no un día: el día en que se pagó según el reloj del negocio.
+    g.paidAt === null ? "" : local.date(g.paidAt),
     g.accountRef ?? "",
     g.dueDate ?? "",
     g.notes ?? "",

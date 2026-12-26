@@ -341,6 +341,15 @@ export class SalesReportService {
     return this.prisma.withTenantContext(user.tenantId, (tx) => tx.sale.count({ where }));
   }
 
+  /** La zona del negocio: con ella se filtran los días y se escribe la fecha del Excel. */
+  async timeZone(user: AuthUser): Promise<string> {
+    const tenant = await this.prisma.tenant.findUnique({
+      where: { id: user.tenantId },
+      select: { timezone: true },
+    });
+    return tenant?.timezone ?? "UTC";
+  }
+
   /**
    * El `where` de las ventas con el alcance encima. Público porque «Ventas por
    * producto» y «Ventas por servicio» (`SalesLinesReportService`) filtran las
@@ -357,16 +366,11 @@ export class SalesReportService {
       assertWarehouseInScope(scope, query.warehouseId);
     }
 
-    const tenant = await this.prisma.tenant.findUnique({
-      where: { id: user.tenantId },
-      select: { timezone: true },
-    });
-
     const { discounted, ...filtros } = query;
     const ventas = buildSalesWhere({
       ...filtros,
       tenantId: user.tenantId,
-      timeZone: tenant?.timezone ?? "UTC",
+      timeZone: await this.timeZone(user),
       // A diferencia del POS, acá el alcance SIEMPRE viaja.
       ...(scope.warehouseIds !== "all" && { warehouseIds: scope.warehouseIds }),
     });

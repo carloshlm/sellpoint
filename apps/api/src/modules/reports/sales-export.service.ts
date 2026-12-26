@@ -2,6 +2,7 @@ import { Injectable } from "@nestjs/common";
 import { type Locale, PAYMENT_METHODS, type PaymentMethod } from "@sellpoint/shared";
 import { exportWithLimit } from "../../common/spreadsheet/export-guard";
 import { spreadsheetFilenameBase } from "../../common/spreadsheet/filenames";
+import { localTime } from "../../common/spreadsheet/local-time";
 import { columnIndexes } from "../../common/spreadsheet/spreadsheet";
 import { Prisma } from "../../generated/prisma/client";
 import type { UserScope } from "../../infrastructure/warehouse-scope/request-warehouse-scope";
@@ -93,13 +94,15 @@ export class SalesExportService {
     // Las ventas por tandas, sin el conteo ni los totales de la pantalla (`exportRows`): pedir
     // `list` página por página frenaba a las cajas (Carlos, 2026-11-28).
     const rows = await this.sales.exportRows(user, scope, { ...query, ...SIN_PAGINAR });
+    // El día del NEGOCIO, el mismo con que se filtró y el que enseña la pantalla.
+    const local = localTime(await this.sales.timeZone(user));
     return rows.map((venta) => [
       venta.folio,
       // Vacío y no un guion: la celda vacía de una hoja de cálculo YA
       // significa «no hay dato», y un guion sería texto que ensucia
       // cualquier filtro o tabla dinámica que alguien arme encima.
       venta.barcode ?? "",
-      venta.createdAt.slice(0, 10),
+      local.date(venta.createdAt),
       venta.seller.name,
       venta.warehouse.name,
       // «Cancelada», como la dice la pantalla del reporte y el historial.
@@ -114,7 +117,7 @@ export class SalesExportService {
       venta.discountReason ?? "",
       venta.canceledBy?.name ?? "",
       // El mismo corte que «Fecha»: el día, sin la hora.
-      venta.canceledAt?.slice(0, 10) ?? "",
+      venta.canceledAt ? local.date(venta.canceledAt) : "",
       venta.cancelReason ?? "",
       venta.channel?.name ?? "",
       venta.channelRef ?? "",

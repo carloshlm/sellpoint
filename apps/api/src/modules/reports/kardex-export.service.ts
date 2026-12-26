@@ -2,6 +2,7 @@ import { Injectable } from "@nestjs/common";
 import { type Locale, quantityDecimals, unitName } from "@sellpoint/shared";
 import { exportWithLimit } from "../../common/spreadsheet/export-guard";
 import { spreadsheetFilenameBase } from "../../common/spreadsheet/filenames";
+import { localTime } from "../../common/spreadsheet/local-time";
 import { columnIndexes, type SpreadsheetFormat } from "../../common/spreadsheet/spreadsheet";
 import { PrismaService } from "../../infrastructure/prisma/prisma.service";
 import type { UserScope } from "../../infrastructure/warehouse-scope/request-warehouse-scope";
@@ -140,9 +141,11 @@ export class KardexExportService {
           filas.push(...siguiente.rows);
         }
 
+        const local = localTime(await this.kardex.timeZone(user));
         return filas.map((fila) => [
-          // Solo la fecha y la hora, sin zona: el Excel se lee, no se parsea.
-          fila.createdAt.toISOString().slice(0, 16).replace("T", " "),
+          // La fecha y la hora del NEGOCIO, como en la pantalla, y sin decir la
+          // zona: el Excel se lee, no se parsea.
+          local.dateTime(fila.createdAt),
           fila.document.folio,
           k(`type.${fila.document.type}`),
           t(`pdf.type.${fila.direction}`),

@@ -51,6 +51,7 @@ async function hoja(rows: SalesReportRow[]): Promise<ExcelJS.Worksheet> {
   const sales = {
     count: jest.fn().mockResolvedValue(rows.length),
     exportRows: jest.fn().mockResolvedValue(rows),
+    timeZone: jest.fn().mockResolvedValue("America/Mexico_City"),
   };
   // biome-ignore lint/suspicious/noExplicitAny: doble parcial a propósito
   const servicio = new SalesExportService(sales as any);
@@ -135,6 +136,22 @@ describe("el Excel de Ventas con el descuento y los motivos (F10-KPI-11)", () =>
     expect(fila.getCell(13).value).toBe("Luis Cajero");
     expect(fila.getCell(14).value).toBe("2026-11-21");
     expect(fila.getCell(15).value).toBe("Se equivocó de producto");
+  });
+
+  it("lo vendido y lo cancelado de noche salen con el día del negocio, no con el siguiente", async () => {
+    // 19:30 y 21:00 en Ciudad de México: en hora universal ya es otro día.
+    const sheet = await hoja([
+      venta({
+        createdAt: "2026-11-21T01:30:00.000Z",
+        status: "canceled",
+        canceledAt: "2026-11-22T03:00:00.000Z",
+        canceledBy: { id: "u-2", name: "Luis Cajero" },
+      }),
+    ]);
+    const fila = sheet.getRow(2);
+
+    expect(fila.getCell(3).value).toBe("2026-11-20");
+    expect(fila.getCell(14).value).toBe("2026-11-21");
   });
 });
 

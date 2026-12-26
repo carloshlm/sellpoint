@@ -557,6 +557,15 @@ export class ExpensesService {
     });
   }
 
+  /** La zona del negocio: el día de pago del Excel se escribe en su hora. */
+  async timeZone(user: AuthUser): Promise<string> {
+    const tenant = await this.prisma.tenant.findUnique({
+      where: { id: user.tenantId },
+      select: { timezone: true },
+    });
+    return tenant?.timezone ?? "UTC";
+  }
+
   async count(user: AuthUser, scope: UserScope, query: ListExpensesQuery): Promise<number> {
     const where = this.where(user, scope, query);
     return this.prisma.withTenantContext(user.tenantId, (tx) => tx.expense.count({ where }));

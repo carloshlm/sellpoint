@@ -2,6 +2,7 @@ import { Injectable } from "@nestjs/common";
 import type { Locale } from "@sellpoint/shared";
 import { exportWithLimit } from "../../common/spreadsheet/export-guard";
 import { spreadsheetFilenameBase } from "../../common/spreadsheet/filenames";
+import { type LocalTime, localTime } from "../../common/spreadsheet/local-time";
 import { columnIndexes } from "../../common/spreadsheet/spreadsheet";
 import type { UserScope } from "../../infrastructure/warehouse-scope/request-warehouse-scope";
 import type { AuthUser } from "../auth/types/auth-user";
@@ -113,8 +114,8 @@ export class ShiftsExportService {
     return exportWithLimit({
       count: () => this.shifts.count(user, scope, consulta),
       rows: async () => {
-        const zona = await this.shifts.timeZone(user);
-        return (await this.shifts.all(user, scope, consulta)).map((turno) => fila(turno, zona));
+        const local = localTime(await this.shifts.timeZone(user));
+        return (await this.shifts.all(user, scope, consulta)).map((turno) => fila(turno, local));
       },
       header: ENCABEZADOS[locale],
       numericColumns: columnIndexes(ENCABEZADOS[locale], NUMERICAS[locale]),
@@ -125,28 +126,12 @@ export class ShiftsExportService {
   }
 }
 
-/**
- * «2026-09-06 17:30» en la zona del negocio: lo que se lee en una hoja. El
- * locale sueco da ese formato ISO sin tener que armarlo a mano.
- */
-export function fechaHoraLocal(iso: string, timeZone: string): string {
-  return new Intl.DateTimeFormat("sv-SE", {
-    timeZone,
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-    hour: "2-digit",
-    minute: "2-digit",
-    hour12: false,
-  }).format(new Date(iso));
-}
-
-function fila(turno: ShiftRow, timeZone: string): string[] {
+function fila(turno: ShiftRow, local: LocalTime): string[] {
   const porMetodo = (metodo: string) => turno.totals.find((t) => t.method === metodo)?.total ?? "0";
   return [
     turno.folio,
-    fechaHoraLocal(turno.openedAt, timeZone),
-    turno.closedAt === null ? "" : fechaHoraLocal(turno.closedAt, timeZone),
+    local.dateTime(turno.openedAt),
+    turno.closedAt === null ? "" : local.dateTime(turno.closedAt),
     turno.warehouse.name,
     turno.openedBy.name,
     turno.closedBy?.name ?? "",

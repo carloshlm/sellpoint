@@ -2,6 +2,7 @@ import { Injectable } from "@nestjs/common";
 import type { Locale } from "@sellpoint/shared";
 import { exportWithLimit } from "../../common/spreadsheet/export-guard";
 import { spreadsheetFilenameBase } from "../../common/spreadsheet/filenames";
+import { localTime } from "../../common/spreadsheet/local-time";
 import { columnIndexes, type SpreadsheetFormat } from "../../common/spreadsheet/spreadsheet";
 import type { UserScope } from "../../infrastructure/warehouse-scope/request-warehouse-scope";
 import type { AuthUser } from "../auth/types/auth-user";
@@ -130,8 +131,9 @@ export class InventoryExportService {
 
     return exportWithLimit({
       count: async () => filas.length,
-      rows: async () =>
-        filas.map((fila) => [
+      rows: async () => {
+        const local = localTime(await this.kardex.timeZone(user));
+        return filas.map((fila) => [
           fila.name,
           fila.sku,
           fila.lotCode ?? "",
@@ -139,8 +141,9 @@ export class InventoryExportService {
           fila.destination,
           fila.quantity,
           fila.folio ?? "",
-          fila.sentAt.toISOString().slice(0, 10),
-        ]),
+          local.date(fila.sentAt),
+        ]);
+      },
       header: IN_TRANSIT_HEADER,
       numericColumns: columnIndexes(IN_TRANSIT_HEADER, NUMERICAS),
       format,

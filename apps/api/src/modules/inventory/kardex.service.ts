@@ -83,6 +83,11 @@ export class KardexService {
     private readonly composition: CompositionService,
   ) {}
 
+  /** La zona del negocio: la fecha de los Excel se escribe en su hora. */
+  async timeZone(user: AuthUser): Promise<string> {
+    return this.prisma.withTenantContext(user.tenantId, (tx) => zonaDelNegocio(tx, user.tenantId));
+  }
+
   async list(user: AuthUser, scope: UserScope, productId: string, options: KardexOptions = {}) {
     if (options.warehouseId !== undefined) {
       assertWarehouseInScope(scope, options.warehouseId);

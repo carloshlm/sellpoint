@@ -41,6 +41,7 @@ describe("InventoryExportService — vencimientos y tránsito en Excel", () => {
     ]),
   };
   const kardex = {
+    timeZone: jest.fn().mockResolvedValue("America/Mexico_City"),
     inTransitDetail: jest.fn().mockResolvedValue([
       {
         name: "Paracetamol",
@@ -50,7 +51,8 @@ describe("InventoryExportService — vencimientos y tránsito en Excel", () => {
         destination: "Norte",
         quantity: "4",
         folio: "TRA-000003",
-        sentAt: new Date("2026-10-30T18:00:00.000Z"),
+        // Salió a las 7 de la noche en Ciudad de México: en hora universal ya es otro día.
+        sentAt: new Date("2026-10-31T01:00:00.000Z"),
       },
     ]),
   };

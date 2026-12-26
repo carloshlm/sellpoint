@@ -63,6 +63,7 @@ describe("los reportes en Excel: números como número, lo demás como texto", (
   it("ventas: neto, impuesto y total son números; el folio y el código de barras, texto", async () => {
     const sales = {
       count: jest.fn().mockResolvedValue(1),
+      timeZone: jest.fn().mockResolvedValue("America/Mexico_City"),
       exportRows: jest.fn().mockResolvedValue([
         {
           folio: "VTA-000001",
@@ -315,11 +316,13 @@ describe("los reportes en Excel: números como número, lo demás como texto", (
 
   it("kardex: cantidad, saldo y costo unitario son números; folio, lote y fecha, texto", async () => {
     const kardex = {
+      timeZone: jest.fn().mockResolvedValue("America/Mexico_City"),
       list: jest.fn().mockResolvedValue({
         total: 1,
         rows: [
           {
-            createdAt: new Date("2026-10-31T10:30:00.000Z"),
+            // De noche en Ciudad de México: en hora universal ya es 1 de noviembre.
+            createdAt: new Date("2026-11-01T01:30:00.000Z"),
             document: { folio: "ENT-000007", type: "entry" },
             direction: "exit",
             reasonCode: "sale",
@@ -350,7 +353,8 @@ describe("los reportes en Excel: números como número, lo demás como texto", (
     esNumero(sheet, "unitCost", 8.5);
     esTexto(sheet, "folio", "ENT-000007");
     esTexto(sheet, "lot", "0042");
-    esTexto(sheet, "date", "2026-10-31 10:30");
+    // La hora del NEGOCIO, la misma que enseña la pantalla.
+    esTexto(sheet, "date", "2026-10-31 19:30");
   });
 
   describe("stock", () => {

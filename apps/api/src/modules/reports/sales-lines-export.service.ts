@@ -1,6 +1,7 @@
 import { Injectable } from "@nestjs/common";
 import type { Locale } from "@sellpoint/shared";
 import { exportWithLimit } from "../../common/spreadsheet/export-guard";
+import { type LocalTime, localTime } from "../../common/spreadsheet/local-time";
 import { columnIndexes } from "../../common/spreadsheet/spreadsheet";
 import type { UserScope } from "../../infrastructure/warehouse-scope/request-warehouse-scope";
 import type { AuthUser } from "../auth/types/auth-user";
@@ -11,7 +12,6 @@ import {
   type SalesLineRow,
   SalesLinesReportService,
 } from "./sales-lines-report.service";
-import { fechaHoraLocal } from "./shifts-export.service";
 
 /**
  * Las columnas, en el orden de la pantalla. «Por producto» lleva sus DOS
@@ -117,9 +117,9 @@ export class SalesLinesExportService {
     return exportWithLimit({
       count: () => this.lines.count(user, scope, consulta, kind),
       rows: async () => {
-        const zona = await this.lines.timeZone(user);
+        const local = localTime(await this.lines.timeZone(user));
         return (await this.lines.all(user, scope, consulta, kind)).map((linea) =>
-          fila(linea, kind, zona),
+          fila(linea, kind, local),
         );
       },
       header,
@@ -131,12 +131,12 @@ export class SalesLinesExportService {
   }
 }
 
-function fila(linea: SalesLineRow, kind: SaleLineKind, timeZone: string): string[] {
+function fila(linea: SalesLineRow, kind: SaleLineKind, local: LocalTime): string[] {
   // Vacío y no un guion: la celda vacía de una hoja de cálculo YA significa
   // «no hay dato» (mismo criterio que el código de barras de Ventas).
   const codigos = kind === "product" ? [linea.code ?? "", linea.barcode ?? ""] : [linea.code ?? ""];
   return [
-    fechaHoraLocal(linea.createdAt, timeZone),
+    local.dateTime(linea.createdAt),
     linea.folio,
     linea.seller.name,
     linea.warehouse.name,

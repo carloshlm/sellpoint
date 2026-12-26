@@ -41,7 +41,8 @@ describe("ExpensesExportService — el Excel de gastos", () => {
     status: "active",
     paymentStatus: "paid",
     paymentMethod: "cash",
-    paidAt: "2026-10-31T12:00:00.000Z",
+    // Pagado a las 8 de la noche en Ciudad de México: en hora universal ya es otro día.
+    paidAt: "2026-11-01T02:00:00.000Z",
     accountRef: "001000000018",
     dueDate: null,
     notes: null,
@@ -49,6 +50,7 @@ describe("ExpensesExportService — el Excel de gastos", () => {
   const expenses = {
     count: jest.fn().mockResolvedValue(1),
     all: jest.fn().mockResolvedValue([gasto]),
+    timeZone: jest.fn().mockResolvedValue("America/Mexico_City"),
   };
   // biome-ignore lint/suspicious/noExplicitAny: doble parcial a propósito
   const servicio = new ExpensesExportService(expenses as any);
