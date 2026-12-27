@@ -540,7 +540,7 @@ describe("Órdenes de compra — la ficha (F9-PO-12/13)", () => {
     await user.type(screen.getByLabelText("Buscar producto"), "gas");
     await user.click(await screen.findByTestId("add-product-prod-2"));
     const fila = await screen.findByTestId("purchase-order-line-1");
-    expect(within(fila).getByLabelText("Costo acordado")).toHaveValue("79");
+    expect(within(fila).getByLabelText("Costo acordado")).toHaveValue("79.00");
   });
 
   /**
@@ -683,7 +683,7 @@ describe("Órdenes de compra — la ficha (F9-PO-12/13)", () => {
       supplierId: expect.any(String),
       productId: "prod-2",
     });
-    expect(within(fila).getByLabelText("Costo acordado")).toHaveValue("600");
+    expect(within(fila).getByLabelText("Costo acordado")).toHaveValue("600.00");
     expect(within(fila).getByTestId("last-cost-1")).toHaveTextContent(
       /Último con este proveedor: \$600\.00 · Bolsa 10Kg · COM-000004/,
     );
@@ -765,8 +765,8 @@ describe("Órdenes de compra — la ficha (F9-PO-12/13)", () => {
 describe("costoDeCatalogo con la base del negocio", () => {
   const ficha = { presentations: [{ id: "caja", cost: "79" }] };
   it.each([
-    ["excluded", "excluded", "79"],
-    ["included", "included", "79"],
+    ["excluded", "excluded", "79.00"],
+    ["included", "included", "79.00"],
     ["included", "excluded", ""],
     ["excluded", "included", ""],
   ] as const)("documento %s · negocio %s → «%s»", (documento, negocio, esperado) => {
@@ -826,6 +826,15 @@ describe("Órdenes de compra — pedir en kilos o en gramos (F10-BULK-12)", () =
 
   afterEach(() => {
     localStorage.clear();
+  });
+
+  it("el costo y el descuento guardados se ven con sus dos decimales (Carlos, 2026-12-27)", async () => {
+    mocked.getPurchaseOrder.mockResolvedValue(ordenDeQueso({ unitCost: "180.5", discount: "1" }));
+    await renderFicha(GESTOR);
+    const fila = within(screen.getByTestId("purchase-order-line-0"));
+
+    expect(fila.getByLabelText("Costo acordado")).toHaveValue("180.50");
+    expect(fila.getByLabelText("Descuento")).toHaveValue("1.00");
   });
 
   it("en kilogramos, «g» y 600 guarda 0.6", async () => {

@@ -410,6 +410,73 @@ describe("Compras — la ficha (F9-PURCH-11)", () => {
     expect(cantidad).toHaveValue("7");
   });
 
+  /**
+   * Carlos (2026-12-27): «al ingresar un monto me autocompleta los decimales
+   * pero cuando le doy en guardar líneas los quita». El API devuelve el
+   * decimal sin ceros de relleno («15») y la tabla se rehace con eso.
+   */
+  describe("los importes guardan sus dos decimales", () => {
+    /** Como contesta el API: sin ceros de relleno. */
+    const compraConImportes = () => {
+      const base = buildPurchase({ status: "draft", confirmedAt: null, declaredTotal: "1200.5" });
+      const linea = base.lines[0] as (typeof base.lines)[number];
+      return {
+        ...base,
+        lines: [{ ...linea, unitCost: "15", discount: "1" }],
+        charges: [{ id: "c1", lineNo: 1, description: "Flete", amount: "50", lineTotal: "50" }],
+      } as typeof base;
+    };
+
+    it("al abrir la compra, en el costo, el descuento, los cargos y el total declarado", async () => {
+      mocked.getPurchase.mockResolvedValue(compraConImportes());
+      await renderFicha(GESTOR);
+      const fila = within(screen.getByTestId("purchase-line-0"));
+
+      expect(fila.getByLabelText("Costo unitario")).toHaveValue("15.00");
+      expect(fila.getByLabelText("Descuento")).toHaveValue("1.00");
+      expect(screen.getByLabelText("Importe 1")).toHaveValue("50.00");
+      expect(screen.getByLabelText(/^Total que dice la factura/)).toHaveValue("1200.50");
+    });
+
+    it("después de «Guardar líneas»", async () => {
+      mocked.replacePurchaseLines.mockImplementation(async () => compraConImportes());
+      await renderFicha(GESTOR);
+      const user = userEvent.setup();
+      const campo = (nombre: string) =>
+        within(screen.getByTestId("purchase-line-0")).getByLabelText(nombre);
+      await user.clear(campo("Costo unitario"));
+      await user.type(campo("Costo unitario"), "15");
+      await user.type(campo("Descuento"), "1");
+      mocked.getPurchase.mockResolvedValue(compraConImportes());
+      await user.click(screen.getByRole("button", { name: "Guardar líneas" }));
+
+      await waitFor(() =>
+        expect(mocked.replacePurchaseLines).toHaveBeenCalledWith("p1", [
+          expect.objectContaining({ unitCost: 15, discount: 1 }),
+        ]),
+      );
+      // El cargo llegó con la respuesta: la tabla ya se rehízo con lo guardado.
+      await screen.findByLabelText("Importe 1");
+      expect(campo("Costo unitario")).toHaveValue("15.00");
+      expect(campo("Descuento")).toHaveValue("1.00");
+    });
+
+    it("pasar por un importe sin cambiarlo no cuenta como cambio sin guardar", async () => {
+      mocked.getPurchase.mockResolvedValue(compraConImportes());
+      await renderFicha(GESTOR);
+      const user = userEvent.setup();
+      const fila = within(screen.getByTestId("purchase-line-0"));
+      await user.click(fila.getByLabelText("Costo unitario"));
+      await user.click(fila.getByLabelText("Descuento"));
+      await user.click(screen.getByLabelText("Importe 1"));
+      await user.click(screen.getByRole("button", { name: "Confirmar compra" }));
+
+      await screen.findByTestId("confirm-purchase");
+      expect(mocked.replacePurchaseLines).not.toHaveBeenCalled();
+      expect(mocked.replacePurchaseCharges).not.toHaveBeenCalled();
+    });
+  });
+
   it("«Confirmar compra» guarda las líneas sin guardar ANTES de preguntar", async () => {
     await renderFicha(GESTOR);
     const user = userEvent.setup();

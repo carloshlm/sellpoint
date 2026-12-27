@@ -22,6 +22,7 @@ import { SuccessNotice } from "@/components/ui/success-notice";
 import { usePermissions } from "@/lib/auth/permissions";
 import { usePlan } from "@/lib/billing/use-plan";
 import { businessToday, formatBusinessDate } from "@/lib/inventory/format-date";
+import { moneyInitialValue } from "@/lib/money";
 import type { Purchase, UpdatePurchaseInput } from "@/lib/purchases/api";
 import { printPurchase } from "@/lib/purchases/api";
 import {
@@ -92,7 +93,7 @@ export function PurchaseDetail({ purchase }: { purchase: Purchase }) {
   const [purchaseDate, setPurchaseDate] = useState(purchase.purchaseDate);
   const [receivedDate, setReceivedDate] = useState(purchase.receivedDate ?? "");
   const [supplierInvoice, setSupplierInvoice] = useState(purchase.supplierInvoice ?? "");
-  const [declaredTotal, setDeclaredTotal] = useState(purchase.declaredTotal ?? "");
+  const [declaredTotal, setDeclaredTotal] = useState(moneyInitialValue(purchase.declaredTotal));
   const [taxMode, setTaxMode] = useState(purchase.taxMode);
   const [notes, setNotes] = useState(purchase.notes ?? "");
   const [error, setError] = useState<string | null>(null);

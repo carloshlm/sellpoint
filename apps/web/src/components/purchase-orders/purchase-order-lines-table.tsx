@@ -28,6 +28,7 @@ import { ScrollableTable } from "@/components/ui/scrollable-table";
 import type { ApiError } from "@/lib/api";
 import { describeLineIssues, type LineIssue, lineIssuesOf } from "@/lib/field-errors";
 import { formatCalendarDate } from "@/lib/inventory/format-date";
+import { moneyInitialValue } from "@/lib/money";
 import { getProduct } from "@/lib/products/api";
 import type {
   PurchaseOrder,
@@ -100,8 +101,8 @@ function aEditable(orden: PurchaseOrder): LineaEditable[] {
     presentationId: l.presentationId ?? "",
     quantity: l.quantityOrdered,
     captureError: null,
-    unitCost: l.unitCost ?? "",
-    discount: Number(l.discount) > 0 ? l.discount : "",
+    unitCost: moneyInitialValue(l.unitCost),
+    discount: Number(l.discount) > 0 ? moneyInitialValue(l.discount) : "",
     lineTotal: l.lineTotal,
     lineNo: l.lineNo,
     quantityReceived: l.quantityReceived,
@@ -150,7 +151,7 @@ export function costoDeCatalogo(
   tenantCostMode: TaxMode,
 ): string {
   if (documentMode !== tenantCostMode) return "";
-  return ficha.presentations.find((p) => p.id === presentationId)?.cost ?? "";
+  return moneyInitialValue(ficha.presentations.find((p) => p.id === presentationId)?.cost);
 }
 
 /**
@@ -170,7 +171,7 @@ export function costoInicial(
     ultimo.presentationId === presentationId &&
     ultimo.taxMode === documentMode
   ) {
-    return ultimo.unitCost;
+    return moneyInitialValue(ultimo.unitCost);
   }
   return delCatalogo;
 }

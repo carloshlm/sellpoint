@@ -23,7 +23,7 @@ import type { ApiError } from "@/lib/api";
 import { usePlan } from "@/lib/billing/use-plan";
 import { quickLineErrorsOf } from "@/lib/field-errors";
 import { languageName } from "@/lib/language-name";
-import { moneyInputError } from "@/lib/money";
+import { moneyInitialValue, moneyInputError } from "@/lib/money";
 import { lookupBarcode } from "@/lib/products/api";
 import { useQuickAddProducts } from "@/lib/products/hooks";
 import { useScannerBurst } from "@/lib/scanner/use-scanner-burst";
@@ -203,7 +203,7 @@ export function QuickCatalogTable({ owner }: { owner: string }) {
         patch(code, {
           status: "owned",
           name: encontrado.tenant.name,
-          price: encontrado.tenant.price ?? "",
+          price: moneyInitialValue(encontrado.tenant.price),
           contributable: false,
         });
       } else if (encontrado.status === "global" && encontrado.global !== null) {

@@ -33,6 +33,7 @@ import { ScrollableTable } from "@/components/ui/scrollable-table";
 import type { ApiError } from "@/lib/api";
 import { describeLineIssues, type LineIssue, lineIssuesOf } from "@/lib/field-errors";
 import { formatCalendarDate } from "@/lib/inventory/format-date";
+import { moneyInitialValue } from "@/lib/money";
 import { getProduct } from "@/lib/products/api";
 import type { Purchase, PurchaseLineInput, PurchaseProduct } from "@/lib/purchases/api";
 import { getLastCost, type LastCost } from "@/lib/purchases/api";
@@ -109,8 +110,10 @@ function aEditable(compra: Purchase): LineaEditable[] {
     presentationId: linea.presentationId ?? "",
     quantity: linea.quantity ?? "",
     captureError: null,
-    unitCost: linea.unitCost ?? "",
-    discount: Number(linea.discount) > 0 ? linea.discount : "",
+    // Con sus dos decimales, como los deja el campo al salir: el API contesta
+    // «15» y, al guardar, se perdían los ceros que la persona acababa de ver.
+    unitCost: moneyInitialValue(linea.unitCost),
+    discount: Number(linea.discount) > 0 ? moneyInitialValue(linea.discount) : "",
     lotCode: linea.lotCode ?? "",
     expiresAt: linea.expiresAt ?? "",
     purchaseOrderLineId: linea.purchaseOrderLineId ?? null,

@@ -5,6 +5,7 @@ import { MoneyInput } from "@/components/form/money-input";
 import type { LineasHandle } from "@/components/purchase-orders/purchase-order-lines-table";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { moneyInitialValue } from "@/lib/money";
 import type { Purchase, PurchaseChargeInput } from "@/lib/purchases/api";
 import { useReplacePurchaseCharges } from "@/lib/purchases/hooks";
 import { useAuthStore } from "@/stores/auth.store";
@@ -13,6 +14,14 @@ interface CargoEditable {
   description: string;
   amount: string;
   lineTotal: string | null;
+}
+
+function aEditable(compra: Purchase): CargoEditable[] {
+  return compra.charges.map((cargo) => ({
+    description: cargo.description,
+    amount: moneyInitialValue(cargo.amount),
+    lineTotal: cargo.lineTotal,
+  }));
 }
 
 /**
@@ -29,13 +38,7 @@ export const PurchaseCharges = forwardRef<LineasHandle, { purchase: Purchase }>(
     const locale = useAuthStore((s) => s.user?.locale ?? "es");
     const currency = (useAuthStore((s) => s.user?.tenant.currency) ?? "MXN") as Currency;
     const editable = purchase.status === "draft";
-    const [cargos, setCargos] = useState<CargoEditable[]>(() =>
-      purchase.charges.map((c) => ({
-        description: c.description,
-        amount: c.amount,
-        lineTotal: c.lineTotal,
-      })),
-    );
+    const [cargos, setCargos] = useState<CargoEditable[]>(() => aEditable(purchase));
     const [error, setError] = useState<string | null>(null);
     const guardar = useReplacePurchaseCharges();
 
@@ -48,13 +51,7 @@ export const PurchaseCharges = forwardRef<LineasHandle, { purchase: Purchase }>(
     // de guardar (lo cazó el navegador el 2026-09-11: 6 tecleados, 10 guardados).
     // biome-ignore lint/correctness/useExhaustiveDependencies: la dependencia real es la firma de las líneas
     useEffect(() => {
-      setCargos(
-        purchase.charges.map((c) => ({
-          description: c.description,
-          amount: c.amount,
-          lineTotal: c.lineTotal,
-        })),
-      );
+      setCargos(aEditable(purchase));
     }, [firmaDeLineas]);
 
     const armarPayload = (): PurchaseChargeInput[] =>
@@ -64,12 +61,7 @@ export const PurchaseCharges = forwardRef<LineasHandle, { purchase: Purchase }>(
           description: c.description.trim(),
           amount: c.amount.trim() === "" ? 0 : Number(c.amount),
         }));
-    const guardados = purchase.charges.map((c) => ({
-      description: c.description,
-      amount: c.amount,
-      lineTotal: c.lineTotal,
-    }));
-    const sucia = JSON.stringify(cargos) !== JSON.stringify(guardados);
+    const sucia = JSON.stringify(cargos) !== JSON.stringify(aEditable(purchase));
     // Confirmar la compra guarda los cargos pendientes ANTES de preguntar.
     useImperativeHandle(ref, () => ({
       guardarSiHayCambios: async () => {
