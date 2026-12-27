@@ -138,10 +138,13 @@ export function CaptureQuantityField({
   };
 
   return (
-    <div className="flex items-center justify-end gap-1">
+    // `flex-wrap`: en un monitor chico el «kg | g» baja bajo la cantidad, en vez
+    // de ensanchar la columna y sacar de la pantalla el lote y el importe.
+    <div className="flex flex-wrap items-center justify-end gap-1">
       <QuantityInput
         aria-label={ariaLabel}
         name={name}
+        className="max-2xl:w-22 max-2xl:px-2"
         // En la unidad hermana siempre hay decimales: 0.5 g, o 1.25 kg sobre gramos.
         allowsDecimals={unit !== base || allowsDecimals}
         invalid={invalid}

@@ -15,6 +15,14 @@ import {
   isBasePresentation,
 } from "@/components/purchases/capture-quantity-field";
 import {
+  LINE_COST_FIELD,
+  LINE_COST_NOTE,
+  LINE_DISCOUNT_FIELD,
+  LINE_PRESENTATION_FIELD,
+  LINE_SKU,
+  LINE_TABLE,
+} from "@/components/purchases/line-field-widths";
+import {
   type ProductoElegido,
   ProductSearch,
   presentacionInicialDe,
@@ -407,18 +415,18 @@ export const PurchaseLinesTable = forwardRef<LineasHandle, { purchase: Purchase 
           <p className="text-muted-foreground text-sm">{t("purchases.lines.empty")}</p>
         ) : (
           <ScrollableTable>
-            <table className="w-full text-sm">
+            <table className={LINE_TABLE}>
               <thead>
                 <tr className="border-b bg-muted/40 text-left hover:bg-transparent">
-                  <th className="p-2">{t("purchases.lines.product")}</th>
-                  <th className="p-2">{t("purchases.lines.presentation")}</th>
-                  <th className="p-2 text-right">{t("purchases.lines.quantity")}</th>
-                  <th className="p-2 text-right">{t("purchases.lines.unitCost")}</th>
-                  <th className="p-2 text-right">{t("purchases.lines.discount")}</th>
-                  <th className="p-2">{t("purchases.lines.lot")}</th>
-                  <th className="p-2">{t("purchases.lines.expiresAt")}</th>
-                  <th className="p-2 text-right">{t("purchases.lines.amount")}</th>
-                  {editable && <RowActionsTh className="p-2" />}
+                  <th className="px-1.5 py-2">{t("purchases.lines.product")}</th>
+                  <th className="px-1.5 py-2">{t("purchases.lines.presentation")}</th>
+                  <th className="px-1.5 py-2 text-right">{t("purchases.lines.quantity")}</th>
+                  <th className="px-1.5 py-2 text-right">{t("purchases.lines.unitCost")}</th>
+                  <th className="px-1.5 py-2 text-right">{t("purchases.lines.discount")}</th>
+                  <th className="px-1.5 py-2">{t("purchases.lines.lot")}</th>
+                  <th className="px-1.5 py-2">{t("purchases.lines.expiresAt")}</th>
+                  <th className="px-1.5 py-2 text-right">{t("purchases.lines.amount")}</th>
+                  {editable && <RowActionsTh className="px-1.5 py-2" />}
                 </tr>
               </thead>
               <tbody>
@@ -450,9 +458,9 @@ export const PurchaseLinesTable = forwardRef<LineasHandle, { purchase: Purchase 
                       data-testid={`purchase-line-${index}`}
                       className="border-b last:border-0 hover:bg-muted/50 [&>td]:align-top"
                     >
-                      <td className="p-2">
+                      <td className="px-1.5 py-2">
                         <span className="block font-medium">{linea.description}</span>
-                        <span className="font-mono text-muted-foreground text-xs">{linea.sku}</span>
+                        <span className={LINE_SKU}>{linea.sku}</span>
                         {!editable &&
                           producto?.tracksLots === true &&
                           linea.lotCode.trim() === "" && (
@@ -461,50 +469,54 @@ export const PurchaseLinesTable = forwardRef<LineasHandle, { purchase: Purchase 
                             </span>
                           )}
                       </td>
-                      <td className="p-2">
-                        <select
-                          aria-label={t("purchases.lines.presentation")}
-                          name={`lines.${index}.presentationId`}
-                          className="h-9 rounded-md border border-input bg-background px-2 text-sm"
-                          value={linea.presentationId}
-                          disabled={!editable}
-                          onChange={(event) => {
-                            // Lo tecleado en gramos ya se guardó convertido: el
-                            // error de la unidad hermana no aplica a la nueva.
-                            cambiarCampos(index, {
-                              presentationId: event.target.value,
-                              captureError: null,
-                            });
-                            if (linea.unitCost.trim() === "" && producto !== undefined) {
-                              cambiar(
-                                index,
-                                "unitCost",
-                                costoDeCatalogo(
-                                  producto,
-                                  event.target.value,
-                                  purchase.taxMode,
-                                  costTaxMode,
-                                ),
-                              );
-                            }
-                          }}
-                        >
-                          <option value="">
-                            {producto?.baseUnit ? unitName(producto.baseUnit, locale) : "—"}
-                          </option>
-                          {(producto?.presentations ?? []).map((p) => (
-                            <option key={p.id} value={p.id}>
-                              {p.name}
+                      <td className="px-1.5 py-2">
+                        {editable ? (
+                          <select
+                            aria-label={t("purchases.lines.presentation")}
+                            name={`lines.${index}.presentationId`}
+                            className={LINE_PRESENTATION_FIELD}
+                            value={linea.presentationId}
+                            onChange={(event) => {
+                              // Lo tecleado en gramos ya se guardó convertido: el
+                              // error de la unidad hermana no aplica a la nueva.
+                              cambiarCampos(index, {
+                                presentationId: event.target.value,
+                                captureError: null,
+                              });
+                              if (linea.unitCost.trim() === "" && producto !== undefined) {
+                                cambiar(
+                                  index,
+                                  "unitCost",
+                                  costoDeCatalogo(
+                                    producto,
+                                    event.target.value,
+                                    purchase.taxMode,
+                                    costTaxMode,
+                                  ),
+                                );
+                              }
+                            }}
+                          >
+                            <option value="">
+                              {producto?.baseUnit ? unitName(producto.baseUnit, locale) : "—"}
                             </option>
-                          ))}
-                        </select>
+                            {(producto?.presentations ?? []).map((p) => (
+                              <option key={p.id} value={p.id}>
+                                {p.name}
+                              </option>
+                            ))}
+                          </select>
+                        ) : (
+                          (presentacion?.name ??
+                          (producto?.baseUnit ? unitName(producto.baseUnit, locale) : "—"))
+                        )}
                         {presentacion !== undefined && !presentacion.isPurchasable && (
                           <span className="block text-muted-foreground text-xs">
                             {t("purchases.lines.notPurchasable")}
                           </span>
                         )}
                       </td>
-                      <td className="p-2 text-right">
+                      <td className="px-1.5 py-2 text-right">
                         <CaptureQuantityField
                           aria-label={t("purchases.lines.quantity")}
                           name={`lines.${index}.quantity`}
@@ -526,8 +538,9 @@ export const PurchaseLinesTable = forwardRef<LineasHandle, { purchase: Purchase 
                           </span>
                         )}
                       </td>
-                      <td className="p-2 text-right">
+                      <td className="px-1.5 py-2 text-right">
                         <MoneyInput
+                          className={LINE_COST_FIELD}
                           aria-label={t("purchases.lines.unitCost")}
                           aria-describedby={unidadDelCosto === null ? undefined : idUnidadDelCosto}
                           name={`lines.${index}.unitCost`}
@@ -551,10 +564,7 @@ export const PurchaseLinesTable = forwardRef<LineasHandle, { purchase: Purchase 
                           </span>
                         )}
                         {linea.lastCost !== null && (
-                          <span
-                            className="block text-muted-foreground text-xs"
-                            data-testid={`last-cost-${index}`}
-                          >
+                          <span className={LINE_COST_NOTE} data-testid={`last-cost-${index}`}>
                             {t("purchases.lines.lastCost", {
                               cost: dinero(linea.lastCost.unitCost),
                               presentation: linea.lastCost.presentationName ?? "—",
@@ -572,8 +582,9 @@ export const PurchaseLinesTable = forwardRef<LineasHandle, { purchase: Purchase 
                           />
                         )}
                       </td>
-                      <td className="p-2 text-right">
+                      <td className="px-1.5 py-2 text-right">
                         <MoneyInput
+                          className={LINE_DISCOUNT_FIELD}
                           aria-label={t("purchases.lines.discount")}
                           name={`lines.${index}.discount`}
                           value={linea.discount}
@@ -604,11 +615,11 @@ export const PurchaseLinesTable = forwardRef<LineasHandle, { purchase: Purchase 
                             : undefined
                         }
                       />
-                      <td className="p-2 text-right tabular-nums">
+                      <td className="px-1.5 py-2 text-right tabular-nums">
                         {linea.lineTotal === null ? "—" : dinero(linea.lineTotal)}
                       </td>
                       {editable && (
-                        <td className={`p-2 ${ROW_ACTIONS_CELL}`}>
+                        <td className={`px-1.5 py-2 ${ROW_ACTIONS_CELL}`}>
                           <Button
                             type="button"
                             variant="ghost"

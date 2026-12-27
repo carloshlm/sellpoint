@@ -111,7 +111,11 @@ function MoneyInput({
         aria-describedby={[describedBy, suffixId].filter(Boolean).join(" ")}
         {...inputProps}
       />
-      <span id={suffixId} className="select-none font-medium text-muted-foreground text-xs">
+      <span
+        id={suffixId}
+        data-slot="currency-code"
+        className="select-none font-medium text-muted-foreground text-xs"
+      >
         {currency}
       </span>
     </div>

@@ -11,6 +11,7 @@ import {
   CaptureQuantityField,
   isBasePresentation,
 } from "@/components/purchases/capture-quantity-field";
+import { LINE_SKU, LINE_TABLE } from "@/components/purchases/line-field-widths";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { CanceledNotice } from "@/components/ui/canceled-notice";
@@ -366,17 +367,19 @@ export function PurchaseReceiptDetail({ receipt }: { receipt: PurchaseReceipt })
           <p className="text-muted-foreground text-sm">{t("purchaseOrders.receipt.empty")}</p>
         ) : (
           <ScrollableTable>
-            <table className="w-full text-sm">
+            <table className={LINE_TABLE}>
               <thead>
                 <tr className="border-b bg-muted/40 text-left hover:bg-transparent">
-                  <th className="p-2">{t("purchaseOrders.lines.product")}</th>
-                  <th className="p-2 text-right">{t("purchaseOrders.receipt.ordered")}</th>
-                  <th className="p-2 text-right">{t("purchaseOrders.receipt.receivedBefore")}</th>
-                  <th className="p-2 text-right">{t("purchaseOrders.receipt.pending")}</th>
-                  <th className="p-2 text-right">{t("purchaseOrders.receipt.quantity")}</th>
-                  <th className="p-2">{t("purchaseOrders.receipt.lot")}</th>
-                  <th className="p-2">{t("purchaseOrders.receipt.expiresAt")}</th>
-                  {borrador && <RowActionsTh className="p-2" />}
+                  <th className="px-1.5 py-2">{t("purchaseOrders.lines.product")}</th>
+                  <th className="px-1.5 py-2 text-right">{t("purchaseOrders.receipt.ordered")}</th>
+                  <th className="px-1.5 py-2 text-right">
+                    {t("purchaseOrders.receipt.receivedBefore")}
+                  </th>
+                  <th className="px-1.5 py-2 text-right">{t("purchaseOrders.receipt.pending")}</th>
+                  <th className="px-1.5 py-2 text-right">{t("purchaseOrders.receipt.quantity")}</th>
+                  <th className="px-1.5 py-2">{t("purchaseOrders.receipt.lot")}</th>
+                  <th className="px-1.5 py-2">{t("purchaseOrders.receipt.expiresAt")}</th>
+                  {borrador && <RowActionsTh className="px-1.5 py-2" />}
                 </tr>
               </thead>
               <tbody>
@@ -386,17 +389,19 @@ export function PurchaseReceiptDetail({ receipt }: { receipt: PurchaseReceipt })
                     data-testid={`receipt-line-${index}`}
                     className="border-b last:border-0 hover:bg-muted/50 [&>td]:align-top"
                   >
-                    <td className="p-2">
+                    <td className="px-1.5 py-2">
                       <span className="block font-medium">{linea.description}</span>
-                      <span className="font-mono text-muted-foreground text-xs">
+                      <span className={LINE_SKU}>
                         {linea.sku}
                         {linea.presentationName !== null ? ` · ${linea.presentationName}` : ""}
                       </span>
                     </td>
-                    <td className="p-2 text-right tabular-nums">{linea.quantityOrdered}</td>
-                    <td className="p-2 text-right tabular-nums">{linea.quantityReceived}</td>
-                    <td className="p-2 text-right tabular-nums">{linea.pending}</td>
-                    <td className="p-2 text-right">
+                    <td className="px-1.5 py-2 text-right tabular-nums">{linea.quantityOrdered}</td>
+                    <td className="px-1.5 py-2 text-right tabular-nums">
+                      {linea.quantityReceived}
+                    </td>
+                    <td className="px-1.5 py-2 text-right tabular-nums">{linea.pending}</td>
+                    <td className="px-1.5 py-2 text-right">
                       {borrador ? (
                         <>
                           <CaptureQuantityField
@@ -445,7 +450,7 @@ export function PurchaseReceiptDetail({ receipt }: { receipt: PurchaseReceipt })
                       }
                     />
                     {borrador && (
-                      <td className={`p-2 ${ROW_ACTIONS_CELL}`}>
+                      <td className={`px-1.5 py-2 ${ROW_ACTIONS_CELL}`}>
                         <Button
                           type="button"
                           variant="ghost"

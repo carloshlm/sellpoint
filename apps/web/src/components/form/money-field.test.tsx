@@ -34,6 +34,16 @@ describe("MoneyField", () => {
     useAuthStore.getState().setAuth("jwt", buildAuthUser());
   });
 
+  it("anuncia la moneda aunque un renglón angosto esconda su código", () => {
+    render(<Campo />);
+    // Las tablas de compras lo esconden por su `data-slot` para que el importe
+    // quepa completo (`line-field-widths.ts`); la descripción lo sigue leyendo.
+    const codigo = screen.getByText("MXN");
+    expect(codigo).toHaveAttribute("data-slot", "currency-code");
+    codigo.hidden = true;
+    expect(screen.getByLabelText("Precio")).toHaveAccessibleDescription("MXN");
+  });
+
   it("muestra el símbolo y el código ISO de la moneda del negocio", () => {
     render(<Campo />);
     // «$» solo es ambiguo entre pesos y dos dólares: el código lo desambigua.

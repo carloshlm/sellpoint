@@ -68,18 +68,18 @@ export function LotCells({
   if (!controlaLote) {
     return (
       <>
-        <td className="p-2 text-muted-foreground">—</td>
-        <td className="p-2 text-muted-foreground">—</td>
+        <td className="px-1.5 py-2 text-muted-foreground">—</td>
+        <td className="px-1.5 py-2 text-muted-foreground">—</td>
       </>
     );
   }
   return (
     <>
-      <td className="p-2">
+      <td className="px-1.5 py-2">
         <Input
           aria-label={lotLabel ?? t("inventory.document.lotCode")}
           name="lotCode"
-          className="w-28 uppercase"
+          className="w-28 uppercase max-2xl:w-26 max-2xl:px-2"
           value={lotCode}
           disabled={!editable}
           aria-invalid={lotError ? true : undefined}
@@ -91,10 +91,10 @@ export function LotCells({
           </span>
         )}
       </td>
-      <td className="p-2">
+      <td className="px-1.5 py-2">
         <DateField
           label={expiresLabel}
-          className="[&>label]:sr-only"
+          className="[&>label]:sr-only max-2xl:[&_input]:px-2"
           value={expiresAt}
           min={businessLotExpiryToday(timeZone)}
           max={LOT_EXPIRY_MAX_DATE}

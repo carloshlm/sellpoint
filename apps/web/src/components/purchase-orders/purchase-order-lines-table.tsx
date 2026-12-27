@@ -10,6 +10,14 @@ import {
   isBasePresentation,
 } from "@/components/purchases/capture-quantity-field";
 import {
+  LINE_COST_FIELD,
+  LINE_COST_NOTE,
+  LINE_DISCOUNT_FIELD,
+  LINE_PRESENTATION_FIELD,
+  LINE_SKU,
+  LINE_TABLE,
+} from "@/components/purchases/line-field-widths";
+import {
   type ProductoElegido,
   ProductSearch,
   presentacionInicialDe,
@@ -385,17 +393,19 @@ export const PurchaseOrderLinesTable = forwardRef<LineasHandle, { order: Purchas
           <p className="text-muted-foreground text-sm">{t("purchaseOrders.lines.empty")}</p>
         ) : (
           <ScrollableTable>
-            <table className="w-full text-sm">
+            <table className={LINE_TABLE}>
               <thead>
                 <tr className="border-b bg-muted/40 text-left hover:bg-transparent">
-                  <th className="p-2">{t("purchaseOrders.lines.product")}</th>
-                  <th className="p-2">{t("purchaseOrders.lines.presentation")}</th>
-                  <th className="p-2 text-right">{t("purchaseOrders.lines.quantity")}</th>
-                  <th className="p-2 text-right">{t("purchaseOrders.lines.unitCost")}</th>
-                  <th className="p-2 text-right">{t("purchaseOrders.lines.discount")}</th>
-                  <th className="p-2 text-right">{t("purchaseOrders.lines.amount")}</th>
-                  {!editable && <th className="p-2">{t("purchaseOrders.lines.received")}</th>}
-                  {(editable || viva) && <RowActionsTh className="p-2" />}
+                  <th className="px-1.5 py-2">{t("purchaseOrders.lines.product")}</th>
+                  <th className="px-1.5 py-2">{t("purchaseOrders.lines.presentation")}</th>
+                  <th className="px-1.5 py-2 text-right">{t("purchaseOrders.lines.quantity")}</th>
+                  <th className="px-1.5 py-2 text-right">{t("purchaseOrders.lines.unitCost")}</th>
+                  <th className="px-1.5 py-2 text-right">{t("purchaseOrders.lines.discount")}</th>
+                  <th className="px-1.5 py-2 text-right">{t("purchaseOrders.lines.amount")}</th>
+                  {!editable && (
+                    <th className="px-1.5 py-2">{t("purchaseOrders.lines.received")}</th>
+                  )}
+                  {(editable || viva) && <RowActionsTh className="px-1.5 py-2" />}
                 </tr>
               </thead>
               <tbody>
@@ -437,16 +447,16 @@ export const PurchaseOrderLinesTable = forwardRef<LineasHandle, { order: Purchas
                       data-testid={`purchase-order-line-${index}`}
                       className="border-b last:border-0 hover:bg-muted/50 [&>td]:align-top"
                     >
-                      <td className="p-2">
+                      <td className="px-1.5 py-2">
                         <span className="block font-medium">{linea.description}</span>
-                        <span className="font-mono text-muted-foreground text-xs">{linea.sku}</span>
+                        <span className={LINE_SKU}>{linea.sku}</span>
                       </td>
-                      <td className="p-2">
+                      <td className="px-1.5 py-2">
                         {editable ? (
                           <select
                             aria-label={t("purchaseOrders.lines.presentation")}
                             name={`lines.${index}.presentationId`}
-                            className="h-9 rounded-md border border-input bg-background px-2 text-sm"
+                            className={LINE_PRESENTATION_FIELD}
                             value={linea.presentationId}
                             onChange={(event) => {
                               // Lo tecleado en gramos ya se guardó convertido: el
@@ -488,7 +498,7 @@ export const PurchaseOrderLinesTable = forwardRef<LineasHandle, { order: Purchas
                           </span>
                         )}
                       </td>
-                      <td className="p-2 text-right tabular-nums">
+                      <td className="px-1.5 py-2 text-right tabular-nums">
                         {editable ? (
                           <>
                             <CaptureQuantityField
@@ -518,10 +528,11 @@ export const PurchaseOrderLinesTable = forwardRef<LineasHandle, { order: Purchas
                           linea.quantity
                         )}
                       </td>
-                      <td className="p-2 text-right tabular-nums">
+                      <td className="px-1.5 py-2 text-right tabular-nums">
                         {editable ? (
                           <>
                             <MoneyInput
+                              className={LINE_COST_FIELD}
                               aria-label={t("purchaseOrders.lines.unitCost")}
                               aria-describedby={
                                 unidadDelCosto === null ? undefined : idUnidadDelCosto
@@ -533,10 +544,7 @@ export const PurchaseOrderLinesTable = forwardRef<LineasHandle, { order: Purchas
                             {/* F10-BULK-12: 600 g con un costo por kilo no se confunden. */}
                             {textoUnidadDelCosto}
                             {linea.lastCost !== null && (
-                              <span
-                                className="block text-muted-foreground text-xs"
-                                data-testid={`last-cost-${index}`}
-                              >
+                              <span className={LINE_COST_NOTE} data-testid={`last-cost-${index}`}>
                                 {t("purchaseOrders.lines.lastCost", {
                                   cost: dinero(linea.lastCost.unitCost),
                                   presentation: linea.lastCost.presentationName ?? "—",
@@ -556,9 +564,10 @@ export const PurchaseOrderLinesTable = forwardRef<LineasHandle, { order: Purchas
                           </>
                         )}
                       </td>
-                      <td className="p-2 text-right tabular-nums">
+                      <td className="px-1.5 py-2 text-right tabular-nums">
                         {editable ? (
                           <MoneyInput
+                            className={LINE_DISCOUNT_FIELD}
                             aria-label={t("purchaseOrders.lines.discount")}
                             name={`lines.${index}.discount`}
                             value={linea.discount}
@@ -570,11 +579,11 @@ export const PurchaseOrderLinesTable = forwardRef<LineasHandle, { order: Purchas
                           `−${dinero(linea.discount)}`
                         )}
                       </td>
-                      <td className="p-2 text-right tabular-nums">
+                      <td className="px-1.5 py-2 text-right tabular-nums">
                         {linea.lineTotal === null ? "—" : dinero(linea.lineTotal)}
                       </td>
                       {!editable && (
-                        <td className="p-2">
+                        <td className="px-1.5 py-2">
                           <div className="flex min-w-36 flex-col gap-1">
                             <span className="tabular-nums text-xs">
                               {t("purchaseOrders.lines.progress", {
@@ -604,7 +613,7 @@ export const PurchaseOrderLinesTable = forwardRef<LineasHandle, { order: Purchas
                         </td>
                       )}
                       {editable && (
-                        <td className={`p-2 ${ROW_ACTIONS_CELL}`}>
+                        <td className={`px-1.5 py-2 ${ROW_ACTIONS_CELL}`}>
                           <Button
                             type="button"
                             variant="ghost"
@@ -618,7 +627,7 @@ export const PurchaseOrderLinesTable = forwardRef<LineasHandle, { order: Purchas
                         </td>
                       )}
                       {viva && (
-                        <td className={`p-2 ${ROW_ACTIONS_CELL}`}>
+                        <td className={`px-1.5 py-2 ${ROW_ACTIONS_CELL}`}>
                           {!linea.closedShort &&
                             Number(linea.pending) > 0 &&
                             linea.lineNo !== null && (

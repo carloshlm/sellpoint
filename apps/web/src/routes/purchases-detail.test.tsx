@@ -247,6 +247,16 @@ describe("Compras — la ficha (F9-PURCH-11)", () => {
     });
   });
 
+  it("si el documento no se pudo abrir, lo dice; antes el botón no hacía nada", async () => {
+    mocked.getPurchase.mockResolvedValue(buildPurchase());
+    mocked.printPurchase.mockRejectedValue({ statusCode: 503, message: "Request failed" });
+    await renderFicha(GESTOR);
+    await userEvent.click(screen.getByRole("button", { name: "Imprimir" }));
+    expect(
+      await screen.findByText("No pudimos abrir el documento. Intenta imprimirlo de nuevo."),
+    ).toBeInTheDocument();
+  });
+
   it("una compra confirmada solo deja anotar recepción, factura y notas", async () => {
     mocked.getPurchase.mockResolvedValue(buildPurchase());
     await renderFicha(GESTOR);
@@ -778,6 +788,10 @@ describe("Compras — comprar en kilos o en gramos (F10-BULK-12)", () => {
     const fila = screen.getByTestId("purchase-line-0");
 
     expect(within(fila).queryByRole("button", { name: GRAMOS })).not.toBeInTheDocument();
+    // La presentación, como texto: un selector deshabilitado no se abre, y en
+    // un monitor chico «Caja con 24» y «Caja con 240» se leían igual.
+    expect(within(fila).queryByRole("combobox")).not.toBeInTheDocument();
+    expect(within(fila).getByText("Kilogramo")).toBeInTheDocument();
     expect(within(fila).getByLabelText("Cantidad")).toHaveValue("0.6000");
     expect(within(fila).getByLabelText("Costo unitario")).toHaveAccessibleDescription(
       /^Costo por kilogramo/,
