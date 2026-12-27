@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { ConflictException } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
 import type { Env } from "../../config/env.schema";
@@ -219,6 +220,24 @@ describe("resolveLines (F3-CORE-04)", () => {
 
       expect(line?.errors).toEqual([]);
       expect(line?.lotId).toBeUndefined();
+    });
+
+    /**
+     * En la previa, un renglón con error es justo el que hay que encontrar en
+     * el anaquel: sin su SKU, la fila en rojo solo traía el nombre.
+     */
+    it("en la previa, un renglón con error conserva el SKU de su producto", async () => {
+      const [line] = await resolve([{ productId: loteadoId, quantity: 5 }], { mode: "preview" });
+
+      expect(line?.errors).toHaveLength(1);
+      expect(line?.sku).toMatch(/^LOT-/);
+    });
+
+    it("en la previa, un producto que no existe sigue saliendo sin SKU", async () => {
+      const [line] = await resolve([{ productId: randomUUID(), quantity: 5 }], { mode: "preview" });
+
+      expect(line?.errors).toHaveLength(1);
+      expect(line?.sku).toBe("");
     });
 
     /**

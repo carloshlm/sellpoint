@@ -194,7 +194,7 @@ export async function resolveLines(
     } catch (error) {
       // En previa un problema NO corta: se anota sobre su fila y las demás se
       // siguen resolviendo.
-      resolved.push(toErrorLine(line, lineIndex, error));
+      resolved.push(toErrorLine(line, lineIndex, productById.get(line.productId)?.sku, error));
     }
   }
 
@@ -202,13 +202,19 @@ export async function resolveLines(
 }
 
 /** Convierte una excepción de Nest en el error de fila que pinta el front. */
-function toErrorLine(line: RawLine, lineIndex: number, error: unknown): ResolvedLine {
+function toErrorLine(
+  line: RawLine,
+  lineIndex: number,
+  sku: string | undefined,
+  error: unknown,
+): ResolvedLine {
   const response = (error as { response?: { message?: string; args?: Record<string, unknown> } })
     ?.response;
   return {
     lineIndex,
     productId: line.productId,
-    sku: "",
+    // La fila en rojo es la que hay que ir a buscar al anaquel: lleva su SKU.
+    sku: sku ?? "",
     presentationId: line.presentationId ?? null,
     quantityBase: new Prisma.Decimal(0),
     quantityInput: new Prisma.Decimal((line.quantity ?? 0).toString()),
