@@ -117,6 +117,13 @@
     "cta": "Entrar a SellPointy",
     "expiry": "Si no lo pediste, cambia tu contraseña y avísale a quien administra tu negocio."
   },
+  "passkeysResetRequired": {
+    "subject": "Se quitaron las passkeys de tu cuenta de SellPointy",
+    "greeting": "Hola {firstName},",
+    "body": "Quien administra tu negocio, o el soporte de SellPointy, quitó todas tus passkeys y tus códigos de respaldo. También se cerraron tus sesiones. Tu negocio te pide entrar con passkey: la próxima vez, escribe tu contraseña y registra una nueva para terminar de entrar.",
+    "cta": "Entrar a SellPointy",
+    "expiry": "Si no lo pediste, cambia tu contraseña y avísale a quien administra tu negocio."
+  },
   "recoveryCodeUsed": {
     "subject": "Entraron a tu cuenta de SellPointy con un código de respaldo",
     "greeting": "Hola {firstName},",

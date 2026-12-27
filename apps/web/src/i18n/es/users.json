@@ -45,6 +45,7 @@
     "resetPasswordSuccess": "Si el correo existe, va a recibir instrucciones para restablecer la contraseña.",
     "passkeys": "Passkeys",
     "passkeysResetSuccess": "Quitamos las passkeys de {{name}}. Ya puede entrar solo con su contraseña.",
+    "passkeysResetRequired": "Quitamos las passkeys de {{name}}. Como le exiges passkey, al volver a entrar escribe su contraseña y registra otra.",
     "sessions": "Sesiones"
   },
   "passkeys": {

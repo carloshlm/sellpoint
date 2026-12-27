@@ -29,6 +29,8 @@ export const TRANSACTIONAL_MAIL_TEMPLATES = [
   "passkey-added",
   "passkey-removed",
   "passkeys-reset",
+  // La misma noticia para quien está obligado a tener una: no entra solo con su contraseña.
+  "passkeys-reset-required",
   "recovery-code-used",
   // F10-PASSKEY-05: a quien administra, si la credencial de un equipo se copió.
   "device-copied",

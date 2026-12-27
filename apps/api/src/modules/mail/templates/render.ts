@@ -23,6 +23,7 @@ const TEMPLATE_KEYS: Record<MailTemplate, string> = {
   "passkey-added": "emails.passkeyAdded",
   "passkey-removed": "emails.passkeyRemoved",
   "passkeys-reset": "emails.passkeysReset",
+  "passkeys-reset-required": "emails.passkeysResetRequired",
   "recovery-code-used": "emails.recoveryCodeUsed",
   "device-copied": "emails.deviceCopied",
   // F7-CORE-04: el recibo del pago manual registrado por el backoffice.

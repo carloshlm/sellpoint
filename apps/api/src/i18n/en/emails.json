@@ -117,6 +117,13 @@
     "cta": "Sign in to SellPointy",
     "expiry": "If you didn't ask for this, change your password and tell the person who manages your business."
   },
+  "passkeysResetRequired": {
+    "subject": "The passkeys on your SellPointy account were removed",
+    "greeting": "Hi {firstName},",
+    "body": "The person who manages your business, or SellPointy support, removed all your passkeys and backup codes. Your sessions were also signed out. Your business requires a passkey to sign in: next time, enter your password and register a new one to finish signing in.",
+    "cta": "Sign in to SellPointy",
+    "expiry": "If you didn't ask for this, change your password and tell the person who manages your business."
+  },
   "recoveryCodeUsed": {
     "subject": "Someone signed in to your SellPointy account with a backup code",
     "greeting": "Hi {firstName},",

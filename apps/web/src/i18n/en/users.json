@@ -45,6 +45,7 @@
     "resetPasswordSuccess": "If the email exists, they'll receive instructions to reset the password.",
     "passkeys": "Passkeys",
     "passkeysResetSuccess": "We removed {{name}}'s passkeys. They can now sign in with just their password.",
+    "passkeysResetRequired": "We removed {{name}}'s passkeys. Because you require a passkey, the next time they sign in they'll enter their password and register a new one.",
     "sessions": "Sessions"
   },
   "passkeys": {

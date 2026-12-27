@@ -263,7 +263,7 @@
     "withdrawalProfitHint": "It isn't recorded as an expense, but it lowers your profit.",
     "entryHint": "It only puts cash into the drawer: your profit doesn't change.",
     "entryProfitHint": "It isn't a sale, but it raises your profit.",
-    "noReasons": "There are no reasons available at the drawer. Ask your administrator to turn them on in Expenses › Categories.",
+    "noReasons": "There are no reasons available at the drawer. Ask your administrator to turn them on in Purchases and expenses › Expense categories.",
     "reasonsLoadFailed": "We couldn't load the drawer's reasons.",
     "note": "Note",
     "noteOptional": "Note (optional)",

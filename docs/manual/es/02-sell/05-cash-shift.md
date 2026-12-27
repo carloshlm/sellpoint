@@ -73,7 +73,8 @@ sobrante tuyo. Regístralo en el momento:
 
 Si tu negocio usa **Gastos** (desde el plan Basic), el **Motivo** trae solo las
 categorías que quien lo administra dejó activas y marcadas **Desde la caja** en
-**Gastos › Categorías**, y de esas, solo las que tu rol puede ver (capítulo 27).
+**Compras y gastos › Categorías de gastos**, y de esas, solo las que tu rol puede ver
+(capítulo 27).
 Tu negocio empieza con los mismos motivos de arriba; quien lo administra puede
 agregar los suyos, quitarte los que no uses o dejar alguno solo para ciertos
 roles, por ejemplo **Retiro del dueño** solo para el Administrador:
@@ -99,8 +100,8 @@ utilidad del negocio:
 | Un motivo de entrada con **Afecta la utilidad** | «No es una venta, pero sube la utilidad.» |
 
 Si el tipo que elegiste no tiene ningún motivo, el diálogo dice «No hay motivos
-disponibles en la caja. Pídele al administrador que los active en Gastos ›
-Categorías.» y no te deja registrar.
+disponibles en la caja. Pídele al administrador que los active en Compras y
+gastos › Categorías de gastos.» y no te deja registrar.
 
 ![Luis registra un retiro de $500 a la caja fuerte, con el código de la encargada](screen:cash-movement)
 

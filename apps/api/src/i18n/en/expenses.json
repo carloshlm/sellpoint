@@ -25,7 +25,7 @@
   "invalid_payment_method": "The payment method is not valid.",
   "warehouse_required": "You have no assigned store: choose one for the expense.",
   "category_wrong_kind": "That category is for cash entries or withdrawals, not expenses. Choose an expense category.",
-  "category_not_for_cashbox": "That category isn't available at the drawer. The owner chooses in Expenses › Categories which ones are used “From the drawer” and which roles see them.",
+  "category_not_for_cashbox": "That category isn't available at the drawer. The owner chooses in Purchases and expenses › Expense categories which ones are used “From the drawer” and which roles see them.",
   "category_roles_required": "Pick at least one role that sees this category at the drawer, or leave it for all roles.",
   "category_role_invalid": "One of the selected roles no longer exists in your business. Reload the page and pick again.",
   "affects_profit_expense_kind": "Expenses always count toward your profit: “Affects profit” can only be checked on a cash entry or withdrawal category.",

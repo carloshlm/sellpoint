@@ -640,7 +640,7 @@ describe("con el módulo de Gastos, el motivo es el catálogo (F10-CASHREASON-08
   const CON_GASTOS: ModuleKey[] = ["expenses"];
   const LLAVE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
   const SIN_MOTIVOS =
-    "No hay motivos disponibles en la caja. Pídele al administrador que los active en Gastos › Categorías.";
+    "No hay motivos disponibles en la caja. Pídele al administrador que los active en Compras y gastos › Categorías de gastos.";
 
   const pago = (extra: Partial<cashboxApi.CashboxPayment> = {}): cashboxApi.CashboxPayment => ({
     id: "p1",

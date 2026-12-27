@@ -761,7 +761,7 @@ describe("Pagar desde la caja (F10-CASHREASON-04)", () => {
       const retiro = await retirar(cajero, { categoryId: retiroDelDueno, amount: 10 }).expect(422);
       expect(codigoDe(retiro)).toBe("expenses.category_not_for_cashbox");
       expect(mensaje(retiro)).toBe(
-        "Esa categoría no está disponible en la caja. El dueño elige en Gastos › Categorías cuáles se usan «Desde la caja» y qué roles las ven.",
+        "Esa categoría no está disponible en la caja. El dueño elige en Compras y gastos › Categorías de gastos cuáles se usan «Desde la caja» y qué roles las ven.",
       );
       const pago = await pagar(cajero, { categoryId: propinas, amount: 10 }).expect(422);
       expect(codigoDe(pago)).toBe("expenses.category_not_for_cashbox");

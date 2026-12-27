@@ -29,10 +29,10 @@ renglón: **Gastos en efectivo** y **Retiros de efectivo**.
 
 ## Pagar desde tu caja
 
-Quien administra el negocio decide qué puedes pagar tú: en **Gastos ›
-Categorías** marca **Se puede pagar desde la caja** en esas categorías, por
-ejemplo **Limpieza** o **Papelería**, y puede dejar alguna solo para ciertos roles
-(capítulo 27). Con eso, el gasto lo registras tú, sin salir de la venta:
+Quien administra el negocio decide qué puedes pagar tú: en **Compras y
+gastos › Categorías de gastos** marca **Se puede pagar desde la caja** en esas
+categorías, por ejemplo **Limpieza** o **Papelería**, y puede dejar alguna solo
+para ciertos roles (capítulo 27). Con eso, el gasto lo registras tú, sin salir de la venta:
 
 1. En la barra de arriba de la pantalla de venta, presiona **Efectivo**.
 2. Elige **Retiro**.

@@ -399,7 +399,7 @@ export class PasskeysService {
     });
 
     await this.permEpochService.bumpUserEpoch(userId, this.clock.now());
-    this.notify(person, "passkeys-reset", {});
+    this.notify(person, person.passkeyRequired ? "passkeys-reset-required" : "passkeys-reset", {});
     return {
       passkeys: [],
       recoveryCodesLeft: 0,

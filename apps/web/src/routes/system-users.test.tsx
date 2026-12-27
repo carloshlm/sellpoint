@@ -189,48 +189,54 @@ describe("/system/users", () => {
     mockedApi.replaceWarehouseScope.mockResolvedValue([]);
   });
 
-  it("F10-PASSKEY: el administrador ve las passkeys de alguien y se las quita", async () => {
-    const user = userEvent.setup();
-    useAuthStore.getState().setAuth("jwt-demo", demoUser(["users:read", "users:manage"]));
-    const other = USERS.find((candidate) => candidate.id !== demoUser([]).id);
-    if (!other) throw new Error("sin usuarios de prueba");
-    mockedApi.listUsers.mockResolvedValue([{ ...other, passkeyCount: 1 }]);
-    mockedApi.getUserPasskeys.mockResolvedValue({
-      passkeys: [
-        {
-          id: "pk1",
-          name: "Celular viejo",
-          synced: true,
-          createdAt: "2026-12-01T15:00:00.000Z",
-          lastUsedAt: null,
-        },
-      ],
-      recoveryCodesLeft: 10,
-      required: false,
-      max: 5,
-    });
-    mockedApi.resetUserPasskeys.mockResolvedValue({
-      passkeys: [],
-      recoveryCodesLeft: 0,
-      required: false,
-      max: 5,
-    });
-    await renderRoute("/system/users", "es");
+  it.each([
+    [false, "Ya puede entrar solo con su contraseña."],
+    [true, "Como le exiges passkey, al volver a entrar escribe su contraseña y registra otra."],
+  ])(
+    "F10-PASSKEY: el administrador ve las passkeys de alguien y se las quita (exigida: %s)",
+    async (passkeyRequired, next) => {
+      const user = userEvent.setup();
+      useAuthStore.getState().setAuth("jwt-demo", demoUser(["users:read", "users:manage"]));
+      const other = USERS.find((candidate) => candidate.id !== demoUser([]).id);
+      if (!other) throw new Error("sin usuarios de prueba");
+      mockedApi.listUsers.mockResolvedValue([{ ...other, passkeyCount: 1, passkeyRequired }]);
+      mockedApi.getUserPasskeys.mockResolvedValue({
+        passkeys: [
+          {
+            id: "pk1",
+            name: "Celular viejo",
+            synced: true,
+            createdAt: "2026-12-01T15:00:00.000Z",
+            lastUsedAt: null,
+          },
+        ],
+        recoveryCodesLeft: 10,
+        required: false,
+        max: 5,
+      });
+      mockedApi.resetUserPasskeys.mockResolvedValue({
+        passkeys: [],
+        recoveryCodesLeft: 0,
+        required: false,
+        max: 5,
+      });
+      await renderRoute("/system/users", "es");
 
-    const row = (await screen.findByText(other.email)).closest("tr");
-    await user.click(within(row as HTMLElement).getByRole("button", { name: "Acciones" }));
-    await user.click(await screen.findByRole("menuitem", { name: "Passkeys" }));
+      const row = (await screen.findByText(other.email)).closest("tr");
+      await user.click(within(row as HTMLElement).getByRole("button", { name: "Acciones" }));
+      await user.click(await screen.findByRole("menuitem", { name: "Passkeys" }));
 
-    const dialog = await screen.findByRole("dialog");
-    expect(await within(dialog).findByText("Celular viejo")).toBeInTheDocument();
-    await user.click(within(dialog).getByRole("button", { name: "Quitar passkeys" }));
+      const dialog = await screen.findByRole("dialog");
+      expect(await within(dialog).findByText("Celular viejo")).toBeInTheDocument();
+      await user.click(within(dialog).getByRole("button", { name: "Quitar passkeys" }));
 
-    expect(await screen.findByTestId("user-action-feedback")).toHaveTextContent(
-      /Quitamos las passkeys de/,
-    );
-    expect(mockedApi.resetUserPasskeys).toHaveBeenCalledWith(other.id, expect.anything());
-    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
-  });
+      expect(await screen.findByTestId("user-action-feedback")).toHaveTextContent(
+        new RegExp(`^Quitamos las passkeys de .+\\. ${next.replaceAll(".", "\\.")}$`),
+      );
+      expect(mockedApi.resetUserPasskeys).toHaveBeenCalledWith(other.id, expect.anything());
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    },
+  );
 
   it("F10-SESS: el administrador ve dónde está abierta la cuenta de alguien y cierra una o todas", async () => {
     const user = userEvent.setup();

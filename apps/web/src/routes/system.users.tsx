@@ -400,7 +400,12 @@ function SystemUsersContent() {
           onReset={() => {
             setActionFeedback({
               type: "success",
-              message: t("users.actions.passkeysResetSuccess", { name: fullName(passkeysOf) }),
+              message: t(
+                passkeysOf.passkeyRequired
+                  ? "users.actions.passkeysResetRequired"
+                  : "users.actions.passkeysResetSuccess",
+                { name: fullName(passkeysOf) },
+              ),
             });
             setPasskeysOf(null);
           }}

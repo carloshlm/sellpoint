@@ -704,6 +704,19 @@ describe("Passkeys: segundo paso del login y «Mi perfil» (e2e)", () => {
     );
   });
 
+  it("si se le exige una, el correo dice que tendrá que registrar otra, y no que ya entra solo con su contraseña", async () => {
+    const owner = await loginWithPassword((await registerOwner()).email);
+    const cashier = await inviteCashier(owner);
+    await registerPasskey(await loginWithPassword(cashier.email));
+    await setRequired(owner, cashier, true).expect(200);
+
+    await http().post(`/users/${cashier.userId}/passkeys/reset`).set(bearer(owner)).expect(200);
+
+    const templates = mailer.sent.filter((m) => m.to === cashier.email).map((m) => m.template);
+    expect(templates).toContain("passkeys-reset-required");
+    expect(templates).not.toContain("passkeys-reset");
+  });
+
   it("el cajero no puede ver ni quitar passkeys de otros; nadie quita las suyas por esa puerta ni las del backoffice", async () => {
     const ownerPerson = await registerOwner();
     const owner = await loginWithPassword(ownerPerson.email);
