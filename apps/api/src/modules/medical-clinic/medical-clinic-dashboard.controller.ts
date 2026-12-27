@@ -1,6 +1,8 @@
 import { Controller, Get, Query } from "@nestjs/common";
 import { ApiTags } from "@nestjs/swagger";
 import { ZodValidationPipe } from "../../common/pipes/zod-validation.pipe";
+import { CurrentUserScope } from "../../infrastructure/warehouse-scope/current-user-scope.decorator";
+import type { UserScope } from "../../infrastructure/warehouse-scope/request-warehouse-scope";
 import { CurrentUser } from "../auth/decorators/current-user.decorator";
 import { RequirePermissions } from "../auth/decorators/require-permissions.decorator";
 import type { AuthUser } from "../auth/types/auth-user";
@@ -12,8 +14,8 @@ import { MedicalClinicDashboardService } from "./medical-clinic-dashboard.servic
  * F9-CLINIC-30 — el tablero del consultorio.
  *
  * Con `medical_clinic:read`: quien puede ver los catálogos puede ver qué se
- * vendió de ellos. El alcance por almacén no aplica — una orden médica es del
- * consultorio, no de una bodega.
+ * vendió de ellos. Respeta las sucursales asignadas (F10-SEC2-30): son ventas,
+ * y quien solo trabaja en una no debe ver los ingresos de las demás.
  */
 @ApiTags("medical-clinic")
 @RequiresModule("medical_clinic")
@@ -25,9 +27,10 @@ export class MedicalClinicDashboardController {
   @RequirePermissions("medical_clinic:read")
   top(
     @CurrentUser() user: AuthUser,
+    @CurrentUserScope() scope: UserScope,
     @Query("period", new ZodValidationPipe(dashboardPeriodSchema, "medical_clinic.invalid_query"))
     period: DashboardPeriod,
   ) {
-    return this.dashboard.top(user, period);
+    return this.dashboard.top(user, scope, period);
   }
 }

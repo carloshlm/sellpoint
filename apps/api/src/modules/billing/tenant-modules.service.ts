@@ -9,6 +9,7 @@ import {
 import type { Prisma } from "../../generated/prisma/client";
 import { PrismaService } from "../../infrastructure/prisma/prisma.service";
 import { AuditService } from "../audit/audit.service";
+import { ensureModuleRoles } from "../tenants/role-catalog";
 import { BillingService } from "./billing.service";
 import { EntitlementsService } from "./entitlements.service";
 
@@ -197,6 +198,17 @@ export class TenantModulesService {
           actor: { platformAdmin: true },
         },
       });
+      // F10-SEC2-30: el Consultorio trae su rol «Médico», que nace con él.
+      for (const rol of await ensureModuleRoles(tx, tenantId, input.moduleKey)) {
+        await this.auditService.record(tx, {
+          tenantId,
+          userId: input.changedBy,
+          action: "role.doctor_provisioned",
+          resourceType: "role",
+          resourceId: rol.id,
+          after: { name: rol.name, systemKey: rol.systemKey, actor: { platformAdmin: true } },
+        });
+      }
       return true;
     });
 

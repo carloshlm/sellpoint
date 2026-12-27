@@ -88,6 +88,21 @@ const INCLUDE = {
   orders: { orderBy: { createdAt: "asc" as const } },
 } as const;
 
+/**
+ * F10-SEC2-30 — lo que pinta un renglón del listado. Sin secciones ni órdenes:
+ * con 100 expedientes por página, ese contenido clínico eran cientos de MB en
+ * la memoria del API para mostrar un folio, un nombre y una fecha.
+ */
+const SUMMARY_SELECT = {
+  id: true,
+  folio: true,
+  status: true,
+  consultationDate: true,
+  patientName: true,
+  createdAt: true,
+  doctor: { select: { firstName: true, lastName: true } },
+} as const;
+
 type Tx = Parameters<Parameters<PrismaService["withTenantContext"]>[1]>[0];
 type RecordRow = Prisma.MedicalClinicRecordGetPayload<{ include: typeof INCLUDE }>;
 
@@ -341,7 +356,7 @@ export class RecordsService {
         tx.medicalClinicRecord.count({ where }),
         tx.medicalClinicRecord.findMany({
           where,
-          include: INCLUDE,
+          select: SUMMARY_SELECT,
           orderBy: [{ createdAt: "desc" }, { id: "desc" }],
           skip: (page - 1) * pageSize,
           take: pageSize,

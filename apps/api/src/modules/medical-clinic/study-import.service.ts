@@ -1,11 +1,18 @@
 import { Injectable } from "@nestjs/common";
 import type { Locale } from "@sellpoint/shared";
-import { hasValidMoneyScale, MONEY_MAX, normalizeCode } from "@sellpoint/shared";
+import {
+  hasValidMoneyScale,
+  MONEY_MAX,
+  normalizeCode,
+  STUDY_CODE_MAX,
+  STUDY_DESCRIPTION_MAX,
+  STUDY_NAME_MAX,
+} from "@sellpoint/shared";
 import { I18nService } from "nestjs-i18n";
 import { spreadsheetFilenameBase, spreadsheetSheetName } from "../../common/spreadsheet/filenames";
 import { localizeHeaders } from "../../common/spreadsheet/import-headers";
 import { columnIndexes, serializeSpreadsheet } from "../../common/spreadsheet/spreadsheet";
-import type { Prisma } from "../../generated/prisma/client";
+import { Prisma } from "../../generated/prisma/client";
 import { PrismaService } from "../../infrastructure/prisma/prisma.service";
 import { AuditService } from "../audit/audit.service";
 import type { RequestMeta } from "../auth/auth.service";
@@ -30,6 +37,21 @@ const COLUMNAS = ["codigo", "nombre", "descripcion", "costo", "precio", "impuest
 const NUMERICAS = columnIndexes(COLUMNAS, ["costo", "precio"]);
 const MAX_IMPORT_BYTES = 2 * 1024 * 1024;
 
+/**
+ * F10-SEC2-30 — los mismos largos que el formulario. Sin ellos, un código de 65
+ * caracteres pasaba la revisión y fallaba al guardar, y un nombre de 30,000 se
+ * guardaba y salía en cada ticket.
+ */
+const LARGOS = [
+  { column: "codigo", max: STUDY_CODE_MAX, message: "medical_clinic.import_code_too_long" },
+  { column: "nombre", max: STUDY_NAME_MAX, message: "medical_clinic.import_name_too_long" },
+  {
+    column: "descripcion",
+    max: STUDY_DESCRIPTION_MAX,
+    message: "medical_clinic.import_description_too_long",
+  },
+] as const;
+
 export interface StudyImportReport {
   valid: number;
   failed: number;
@@ -48,7 +70,48 @@ interface FilaLeida {
   price: number | null;
   /** F4-TAX-11: null = hereda el default (la celda vino vacía). */
   taxGroupId: string | null;
-  existingId: string | null;
+  existing: Existente | null;
+}
+
+/** Lo que ya estaba dado de alta con ese código: su id y lo que costaba. */
+interface Existente {
+  id: string;
+  cost: Prisma.Decimal | null;
+  price: Prisma.Decimal | null;
+}
+
+/** El costo o el precio de un estudio, en un lado de la bitácora. */
+type MontosDeEstudio = { code: string; cost?: string | null; price?: string | null };
+
+/**
+ * F10-SEC2-30 — a qué estudios les cambia el costo o el precio, de cuánto a
+ * cuánto. Una celda vacía conserva lo que había, así que no es un cambio.
+ */
+function cambiosDeMonto(filas: readonly FilaLeida[]): {
+  antes: MontosDeEstudio[];
+  despues: MontosDeEstudio[];
+} {
+  const antes: MontosDeEstudio[] = [];
+  const despues: MontosDeEstudio[] = [];
+  for (const { code, existing, cost, price } of filas) {
+    if (existing === null) continue;
+    const de: MontosDeEstudio = { code };
+    const a: MontosDeEstudio = { code };
+    for (const [campo, nuevo] of [
+      ["cost", cost],
+      ["price", price],
+    ] as const) {
+      const actual = existing[campo];
+      if (nuevo === null || actual?.equals(nuevo)) continue;
+      de[campo] = actual?.toString() ?? null;
+      a[campo] = new Prisma.Decimal(nuevo).toString();
+    }
+    if (Object.keys(a).length > 1) {
+      antes.push(de);
+      despues.push(a);
+    }
+  }
+  return { antes, despues };
 }
 
 /** Lo mínimo que el importador necesita de los dos delegates. */
@@ -68,7 +131,7 @@ interface ImportDelegate {
       taxGroupId?: string | null;
     }[]
   >;
-  create(args: { data: Record<string, unknown> }): Promise<{ id: string }>;
+  createMany(args: { data: Record<string, unknown>[] }): Promise<{ count: number }>;
   update(args: { where: { id: string }; data: Record<string, unknown> }): Promise<{ id: string }>;
 }
 
@@ -155,7 +218,7 @@ export abstract class StudyImportService {
       loadTaxGroupIndex(tx, user.tenantId),
     );
     const errors: ImportRowError[] = [];
-    const leidas: Omit<FilaLeida, "existingId">[] = [];
+    const leidas: Omit<FilaLeida, "existing">[] = [];
     const vistos = new Set<string>();
 
     rows.forEach((cells, index) => {
@@ -187,6 +250,14 @@ export abstract class StudyImportService {
         return;
       }
       vistos.add(code);
+
+      const largo = LARGOS.find(
+        ({ column, max }) => (column === "codigo" ? code : value(column)).length > max,
+      );
+      if (largo) {
+        errors.push(conCodigo({ row: rowNumber, field: largo.column, message: largo.message }));
+        return;
+      }
 
       const dinero: { costo: number | null; precio: number | null } = { costo: null, precio: null };
       for (const column of ["costo", "precio"] as const) {
@@ -235,16 +306,20 @@ export abstract class StudyImportService {
     const existentes = await this.prisma.withTenantContext(user.tenantId, (tx) =>
       this.config.delegate(tx).findMany({
         where: { code: { in: leidas.map((f) => f.code) } },
-        select: { id: true, code: true },
+        select: { id: true, code: true, cost: true, price: true },
       }),
     );
-    const idPorCodigo = new Map(existentes.map((e) => [e.code, e.id]));
+    const decimal = (monto: { toString(): string } | null | undefined) =>
+      monto === null || monto === undefined ? null : new Prisma.Decimal(monto.toString());
+    const porCodigo = new Map<string, Existente>(
+      existentes.map((e) => [e.code, { id: e.id, cost: decimal(e.cost), price: decimal(e.price) }]),
+    );
     const importables: FilaLeida[] = leidas.map((f) => ({
       ...f,
-      existingId: idPorCodigo.get(f.code) ?? null,
+      existing: porCodigo.get(f.code) ?? null,
     }));
 
-    const created = importables.filter((f) => !f.existingId).length;
+    const created = importables.filter((f) => f.existing === null).length;
     const updated = importables.length - created;
     const report: StudyImportReport = {
       valid: importables.length,
@@ -261,38 +336,47 @@ export abstract class StudyImportService {
 
     await this.prisma.withTenantContext(user.tenantId, async (tx) => {
       const modelo = this.config.delegate(tx);
-      for (const fila of importables) {
-        // El código NO se toca: es la llave por la que se reconoció la fila.
-        const datos = {
-          name: fila.name,
-          description: fila.description,
-          ...(fila.cost !== null ? { cost: fila.cost } : {}),
-          ...(fila.price !== null ? { price: fila.price } : {}),
-          // Vacío = hereda: se escribe NULL a propósito (ver resolveTaxGroupCode).
-          taxGroupId: fila.taxGroupId,
-        };
-        if (fila.existingId) {
-          await modelo.update({ where: { id: fila.existingId }, data: datos });
-          continue;
-        }
-        await modelo.create({
-          data: {
+      // Los nuevos, de una sola vez: de uno en uno, un archivo de miles de
+      // renglones retenía la conexión y se acercaba al tope de la transacción.
+      const nuevos = importables.filter((fila) => fila.existing === null);
+      if (nuevos.length > 0) {
+        await modelo.createMany({
+          data: nuevos.map((fila) => ({
             tenantId: user.tenantId,
             code: fila.code,
+            name: fila.name,
+            description: fila.description,
             cost: fila.cost,
             price: fila.price,
+            taxGroupId: fila.taxGroupId,
             createdBy: user.userId,
-            ...datos,
+          })),
+        });
+      }
+      for (const fila of importables) {
+        if (fila.existing === null) continue;
+        // El código NO se toca: es la llave por la que se reconoció la fila.
+        await modelo.update({
+          where: { id: fila.existing.id },
+          data: {
+            name: fila.name,
+            description: fila.description,
+            ...(fila.cost !== null ? { cost: fila.cost } : {}),
+            ...(fila.price !== null ? { price: fila.price } : {}),
+            // Vacío = hereda: se escribe NULL a propósito (ver resolveTaxGroupCode).
+            taxGroupId: fila.taxGroupId,
           },
         });
       }
 
+      const { antes, despues } = cambiosDeMonto(importables);
       await this.auditService.record(tx, {
         tenantId: user.tenantId,
         userId: user.userId,
         action: `medical_clinic.${this.config.resource}.imported`,
         resourceType: this.config.resource,
-        after: { created, updated, failed: errors.length },
+        before: { prices: antes },
+        after: { created, updated, failed: errors.length, prices: despues },
         ip: meta.ip,
         userAgent: meta.userAgent,
       });

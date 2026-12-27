@@ -1,4 +1,9 @@
-import { normalizeCode } from "@sellpoint/shared";
+import {
+  normalizeCode,
+  STUDY_CODE_MAX,
+  STUDY_DESCRIPTION_MAX,
+  STUDY_NAME_MAX,
+} from "@sellpoint/shared";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { PricingFieldset } from "@/components/form/pricing-fieldset";
@@ -87,12 +92,14 @@ export function StudyForm({
           hint={t("medicalClinic.studies.form.codeHint")}
           value={code}
           onChange={(event) => setCode(normalizeCode(event.target.value))}
+          maxLength={STUDY_CODE_MAX}
           required
         />
         <TextField
           label={t("medicalClinic.studies.form.name")}
           value={name}
           onChange={(event) => setName(event.target.value)}
+          maxLength={STUDY_NAME_MAX}
           required
         />
       </div>
@@ -100,6 +107,7 @@ export function StudyForm({
         label={t("medicalClinic.studies.form.description")}
         value={description}
         onChange={(event) => setDescription(event.target.value)}
+        maxLength={STUDY_DESCRIPTION_MAX}
       />
       <PricingFieldset
         taxGroupId={taxGroupId}

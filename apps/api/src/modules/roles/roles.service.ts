@@ -23,7 +23,7 @@ export interface RoleSummary {
   /**
    * F10-MANFIX-22: la clave fija de un rol de fábrica (`admin`, `manager`,
    * `seller`, `viewer`, y `waiter` en los negocios que atienden en mesa, de
-   * F10-TIPS-REG); `null` en uno personalizado. Sobrevive a un renombre:
+   * F10-TIPS-REG, y `doctor` en los que tienen el Consultorio, de F10-SEC2-30); `null` en uno personalizado. Sobrevive a un renombre:
    * quien necesite reconocer un rol de fábrica pregunta por ella, nunca por
    * `name`, que el negocio edita y que nace en su idioma.
    */

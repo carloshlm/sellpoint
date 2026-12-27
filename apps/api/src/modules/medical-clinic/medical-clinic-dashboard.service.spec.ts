@@ -9,6 +9,7 @@ import { MedicalClinicDashboardService } from "./medical-clinic-dashboard.servic
  */
 const TENANT = "11111111-1111-1111-1111-111111111111";
 const USER = { userId: "dr-1", tenantId: TENANT, permissions: [], locale: "es" as const };
+const ALL = { warehouseIds: "all" as const };
 type Mock = jest.Mock;
 
 describe("MedicalClinicDashboardService (F9-CLINIC-30)", () => {
@@ -42,7 +43,7 @@ describe("MedicalClinicDashboardService (F9-CLINIC-30)", () => {
   };
 
   it("sin ventas devuelve las tres listas vacías, no un 404", async () => {
-    await expect(service.top(USER, "month")).resolves.toEqual({
+    await expect(service.top(USER, ALL, "month")).resolves.toEqual({
       medications: [],
       labStudies: [],
       diagnosticStudies: [],
@@ -50,7 +51,7 @@ describe("MedicalClinicDashboardService (F9-CLINIC-30)", () => {
   });
 
   it("una consulta por tipo, siempre sobre la vista y sin ventas anuladas", async () => {
-    await service.top(USER, "month");
+    await service.top(USER, ALL, "month");
     expect(queryRaw).toHaveBeenCalledTimes(3);
     for (let i = 0; i < 3; i++) {
       const sql = sqlDe(i);
@@ -62,7 +63,7 @@ describe("MedicalClinicDashboardService (F9-CLINIC-30)", () => {
   });
 
   it("agrupa por ID de catálogo y toma el nombre VIGENTE, nunca el del ticket", async () => {
-    await service.top(USER, "month");
+    await service.top(USER, ALL, "month");
     const medicamentos = sqlDe(0);
     const laboratorio = sqlDe(1);
     const diagnostico = sqlDe(2);
@@ -75,7 +76,7 @@ describe("MedicalClinicDashboardService (F9-CLINIC-30)", () => {
   });
 
   it("el período se resuelve en la zona del NEGOCIO", async () => {
-    await service.top(USER, "today");
+    await service.top(USER, ALL, "today");
     const [, desde, hasta] = queryRaw.mock.calls[0] as [unknown, Date, Date];
     // 4-sep 00:00 de CDMX es el 4-sep 06:00 UTC.
     expect(desde.toISOString()).toBe("2026-09-04T06:00:00.000Z");
@@ -91,7 +92,7 @@ describe("MedicalClinicDashboardService (F9-CLINIC-30)", () => {
         { id: "s-1", code: "BH", name: "Biometría hemática", units: "3.0000", revenue: "1050.00" },
       ])
       .mockResolvedValueOnce([]);
-    await expect(service.top(USER, "month")).resolves.toEqual({
+    await expect(service.top(USER, ALL, "month")).resolves.toEqual({
       medications: [
         { id: "p-1", code: "PARA", name: "Paracetamol", units: "12.0000", revenue: "540.00" },
       ],
@@ -100,5 +101,24 @@ describe("MedicalClinicDashboardService (F9-CLINIC-30)", () => {
       ],
       diagnosticStudies: [],
     });
+  });
+
+  /**
+   * F10-SEC2-30 (r1-1) — quien solo trabaja en una sucursal veía aquí lo
+   * vendido en todas, cuando el Panel ya se lo limitaba a la suya.
+   */
+  it("con sucursales asignadas, las tres listas cuentan solo lo vendido en ellas", async () => {
+    const norte = "22222222-2222-2222-2222-222222222222";
+    await service.top(USER, { warehouseIds: [norte] }, "month");
+    expect(queryRaw).toHaveBeenCalledTimes(3);
+    for (let i = 0; i < 3; i++) {
+      expect(sqlDe(i)).toContain("v.warehouse_id = ANY(");
+      expect(queryRaw.mock.calls[i]).toContainEqual([norte]);
+    }
+  });
+
+  it("sin límite de sucursal cuenta lo de todas", async () => {
+    await service.top(USER, ALL, "month");
+    expect(queryRaw.mock.calls[0]).toContain(null);
   });
 });

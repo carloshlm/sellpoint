@@ -383,6 +383,23 @@ describe("RecordsService (F9-CLINIC-10/12)", () => {
       expect(args.orderBy).toEqual([{ createdAt: "desc" }, { id: "desc" }]);
     });
 
+    it("el listado no pide el contenido clínico: ni secciones ni órdenes", async () => {
+      // F10-SEC2-30 (r1-4): con 100 expedientes por página, traer las secciones
+      // eran cientos de MB para pintar un folio, un nombre y una fecha.
+      await service.list(USER, { page: 1, pageSize: 100 });
+      const args = tx.medicalClinicRecord.findMany.mock.calls[0][0];
+      expect(args.include).toBeUndefined();
+      expect(Object.keys(args.select).sort()).toEqual([
+        "consultationDate",
+        "createdAt",
+        "doctor",
+        "folio",
+        "id",
+        "patientName",
+        "status",
+      ]);
+    });
+
     it("el listado también dice por qué no se puede capturar", async () => {
       tx.medicalClinicRecord.findMany.mockResolvedValue([
         expediente({ consultationDate: new Date("2026-09-02") }),

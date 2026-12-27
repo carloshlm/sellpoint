@@ -29,6 +29,9 @@
   "import_empty": "El archivo no trae filas de datos",
   "import_missing_required": "Faltan el código o el nombre",
   "import_duplicate_code": "El código se repite dentro del archivo",
+  "import_code_too_long": "El código pasa de 64 caracteres",
+  "import_name_too_long": "El nombre pasa de 200 caracteres",
+  "import_description_too_long": "La descripción pasa de 2000 caracteres",
   "import_invalid_money": "El monto no es válido (positivo, hasta 2 decimales)",
   "pdf": {
     "title_prescription": "RECETA MÉDICA",

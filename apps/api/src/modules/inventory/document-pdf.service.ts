@@ -2,7 +2,7 @@ import { ConflictException, Injectable, NotFoundException } from "@nestjs/common
 import type { InventoryDocumentType } from "@sellpoint/shared";
 import { type Currency, shortName } from "@sellpoint/shared";
 import PdfPrinter from "pdfmake";
-import type { TDocumentDefinitions } from "pdfmake/interfaces";
+import { FONTS, renderizar } from "../../common/pdf/pdf-blocks";
 import { Prisma } from "../../generated/prisma/client";
 import { PrismaService } from "../../infrastructure/prisma/prisma.service";
 import type { UserScope } from "../../infrastructure/warehouse-scope/request-warehouse-scope";
@@ -14,20 +14,6 @@ import {
   type PdfRow,
 } from "./document-pdf.renderer";
 import { assertRecordInScope, documentReadWarehouses } from "./warehouse-scope.helpers";
-
-/**
- * Las fuentes estándar de PDF (Helvetica y familia) vienen dentro de todo
- * visor: no hay que embeber archivos ni sumar megas a la imagen de Docker. El
- * documento es una tabla de datos, no una pieza de diseño.
- */
-const FONTS = {
-  Roboto: {
-    normal: "Helvetica",
-    bold: "Helvetica-Bold",
-    italics: "Helvetica-Oblique",
-    bolditalics: "Helvetica-BoldOblique",
-  },
-};
 
 type PdfDocumentSource = {
   type: string;
@@ -191,16 +177,7 @@ export class DocumentPdfService {
   ): Promise<{ body: Buffer; filename: string }> {
     const { input, folio } = await this.load(user, documentId, undefined, scope);
 
-    const definition = buildDocumentDefinition(input, t) as unknown as TDocumentDefinitions;
-    const pdf = this.printer.createPdfKitDocument(definition);
-
-    const body = await new Promise<Buffer>((resolve, reject) => {
-      const chunks: Buffer[] = [];
-      pdf.on("data", (chunk: Buffer) => chunks.push(chunk));
-      pdf.on("end", () => resolve(Buffer.concat(chunks)));
-      pdf.on("error", reject);
-      pdf.end();
-    });
+    const body = await renderizar(this.printer, buildDocumentDefinition(input, t));
 
     return { body, filename: `${folio}.pdf` };
   }

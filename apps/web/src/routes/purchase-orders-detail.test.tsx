@@ -290,6 +290,15 @@ describe("Órdenes de compra — la ficha (F9-PO-12/13)", () => {
     });
   });
 
+  it("si el documento no se pudo abrir, lo dice; antes el botón no hacía nada", async () => {
+    mocked.printPurchaseOrder.mockRejectedValue({ statusCode: 503, message: "Request failed" });
+    await renderFicha(GESTOR);
+    await userEvent.click(screen.getByRole("button", { name: "Imprimir" }));
+    expect(
+      await screen.findByText("No pudimos abrir el documento. Intenta imprimirlo de nuevo."),
+    ).toBeInTheDocument();
+  });
+
   it("«Registrar recepción» solo con pendiente; «Cerrar orden» dice cuántas líneas quedan cortas", async () => {
     await renderFicha(GESTOR);
     expect(screen.getByRole("button", { name: "Registrar recepción" })).toBeInTheDocument();

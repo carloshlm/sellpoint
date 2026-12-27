@@ -22,6 +22,10 @@ describe("TenantModulesService (F9-MOD-04)", () => {
   let tx: {
     tenantSubscription: { findUnique: Mock };
     tenantModule: { findMany: Mock; findUnique: Mock; create: Mock; deleteMany: Mock };
+    role: { findMany: Mock; create: Mock };
+    user: { findFirst: Mock };
+    permission: { findMany: Mock };
+    rolePermission: { createMany: Mock };
   };
   let prisma: { withTenantContext: Mock };
   let billing: { changePlan: Mock };
@@ -46,6 +50,19 @@ describe("TenantModulesService (F9-MOD-04)", () => {
           .mockImplementation(({ data }) => Promise.resolve({ id: "tm-1", ...data })),
         deleteMany: jest.fn().mockResolvedValue({ count: 1 }),
       },
+      // F10-SEC2-30: el Médico nace al encender el Consultorio.
+      role: {
+        findMany: jest.fn().mockResolvedValue([]),
+        create: jest.fn().mockResolvedValue({ id: "role-doctor" }),
+      },
+      user: { findFirst: jest.fn().mockResolvedValue({ locale: "es" }) },
+      permission: {
+        findMany: jest.fn().mockResolvedValue([
+          { id: "p-read", code: "medical_clinic:read" },
+          { id: "p-attend", code: "medical_clinic:attend" },
+        ]),
+      },
+      rolePermission: { createMany: jest.fn().mockResolvedValue({ count: 2 }) },
     };
     prisma = {
       withTenantContext: jest.fn((_tenantId: string, fn: (t: typeof tx) => unknown) => fn(tx)),
@@ -151,6 +168,34 @@ describe("TenantModulesService (F9-MOD-04)", () => {
       expect(tx.tenantModule.create).not.toHaveBeenCalled();
       expect(audit.record).not.toHaveBeenCalled();
       expect(entitlements.invalidate).not.toHaveBeenCalled();
+    });
+
+    it("encender el Consultorio crea el rol Médico en la misma transacción y lo anota (F10-SEC2-30)", async () => {
+      tx.tenantSubscription.findUnique.mockResolvedValue(suscripcion("premium"));
+      await service.enable(TENANT, {
+        moduleKey: "medical_clinic",
+        reason: "deal",
+        changedBy: ADMIN,
+      });
+      expect(tx.role.create).toHaveBeenCalledWith({
+        data: { tenantId: TENANT, systemKey: "doctor", name: "Médico" },
+      });
+      expect(audit.record).toHaveBeenCalledWith(tx, {
+        tenantId: TENANT,
+        userId: ADMIN,
+        action: "role.doctor_provisioned",
+        resourceType: "role",
+        resourceId: "role-doctor",
+        after: { name: "Médico", systemKey: "doctor", actor: { platformAdmin: true } },
+      });
+    });
+
+    it("encender otro módulo no crea roles, y volver a encender el Consultorio tampoco", async () => {
+      tx.tenantSubscription.findUnique.mockResolvedValue(suscripcion("premium"));
+      await service.enable(TENANT, { moduleKey: "reception", reason: "deal" });
+      tx.tenantModule.findUnique.mockResolvedValue({ id: "tm-1", moduleKey: "medical_clinic" });
+      await service.enable(TENANT, { moduleKey: "medical_clinic", reason: "otra vez" });
+      expect(tx.role.create).not.toHaveBeenCalled();
     });
 
     it("un negocio sin suscripción → 404 billing.subscription_not_found, sin tocar el plan", async () => {

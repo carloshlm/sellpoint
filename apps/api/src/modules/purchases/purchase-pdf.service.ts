@@ -1,8 +1,7 @@
 import { ConflictException, Injectable } from "@nestjs/common";
 import type { Currency, Locale } from "@sellpoint/shared";
 import PdfPrinter from "pdfmake";
-import type { TDocumentDefinitions } from "pdfmake/interfaces";
-import { FONTS } from "../../common/pdf/pdf-blocks";
+import { FONTS, renderizar } from "../../common/pdf/pdf-blocks";
 import { PrismaService } from "../../infrastructure/prisma/prisma.service";
 import type { UserScope } from "../../infrastructure/warehouse-scope/request-warehouse-scope";
 import type { AuthUser } from "../auth/types/auth-user";
@@ -143,14 +142,7 @@ export class PurchasePdfService {
       };
     });
 
-    const pdf = this.printer.createPdfKitDocument(definition as unknown as TDocumentDefinitions);
-    const body = await new Promise<Buffer>((resolve, reject) => {
-      const chunks: Buffer[] = [];
-      pdf.on("data", (chunk: Buffer) => chunks.push(chunk));
-      pdf.on("end", () => resolve(Buffer.concat(chunks)));
-      pdf.on("error", reject);
-      pdf.end();
-    });
+    const body = await renderizar(this.printer, definition);
     return { body, filename: `${folio}.pdf` };
   }
 }

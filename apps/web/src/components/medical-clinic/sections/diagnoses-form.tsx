@@ -1,4 +1,9 @@
-import { DIAGNOSIS_CERTAINTIES, DIAGNOSIS_ROLES, ICD10_CODE } from "@sellpoint/shared";
+import {
+  DIAGNOSIS_CERTAINTIES,
+  DIAGNOSIS_ROLES,
+  ICD10_CODE,
+  MAX_DIAGNOSES,
+} from "@sellpoint/shared";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { RowList } from "@/components/form/row-list";
@@ -77,6 +82,7 @@ export function DiagnosesForm({
         <RowList
           rows={items}
           onChange={setItems}
+          max={MAX_DIAGNOSES}
           emptyRow={() => ({
             role: items.some((d) => d.role === "primary") ? "secondary" : "primary",
             description: "",

@@ -1,4 +1,4 @@
-import { type BusinessTypeTrait, businessTypeHasTrait } from "@sellpoint/shared";
+import { type BusinessTypeTrait, businessTypeHasTrait, type ModuleKey } from "@sellpoint/shared";
 import type { Prisma } from "../../generated/prisma/client";
 
 // Roles de fábrica que TenantsService.provision() siembra para todo negocio
@@ -19,9 +19,10 @@ import type { Prisma } from "../../generated/prisma/client";
 //    fábrica: no cambia nunca, sobrevive a un renombre y es lo ÚNICO por lo
 //    que el código, las migraciones y las pruebas buscan un rol de fábrica.
 //    Un rol personalizado la tiene en NULL. La base la cuida: CHECK con las
-//    claves (las cuatro de abajo y `waiter`, de `TRAIT_ROLES`) e índice único
-//    parcial (tenant_id, system_key), así que un negocio tiene a lo sumo un rol
-//    de cada clave. Una clave nueva exige una migración que amplíe el CHECK.
+//    claves (las cuatro de abajo, `waiter` de `TRAIT_ROLES` y `doctor` de
+//    `MODULE_ROLES`) e índice único parcial (tenant_id, system_key), así que
+//    un negocio tiene a lo sumo un rol de cada clave. Una clave nueva exige
+//    una migración que amplíe el CHECK.
 //  - El NOMBRE es lo que ve el equipo, en el idioma del dueño (el `locale`
 //    del registro, mismo criterio que INITIAL_WAREHOUSE_NAME) y editable: el
 //    negocio lo cambia como cualquier dato, y el front pinta lo que llega del
@@ -130,42 +131,106 @@ export async function ensureTraitRoles(
     (rol) => !businessTypeHasTrait(previousType, rol.trait),
   );
   for (const rol of ganados) {
-    const existentes = await tx.role.findMany({
-      where: {
-        tenantId,
-        OR: [{ systemKey: rol.key }, { name: { in: [rol.name.es, rol.name.en] } }],
-      },
-      select: { id: true },
-    });
-    if (existentes.length > 0) continue;
-
-    const idioma =
-      locale ??
-      (
-        await tx.user.findFirst({
-          where: { tenantId },
-          orderBy: [{ createdAt: "asc" }, { id: "asc" }],
-          select: { locale: true },
-        })
-      )?.locale ??
-      "es";
-    const nombre = rol.name[idioma === "en" ? "en" : "es"];
-
-    const role = await tx.role.create({
-      data: { tenantId, systemKey: rol.key, name: nombre },
-    });
-    const permisos = await tx.permission.findMany({
-      where: { code: { in: [...rol.permissionCodes] } },
-      select: { id: true, code: true },
-    });
-    if (permisos.length > 0) {
-      await tx.rolePermission.createMany({
-        data: permisos.map((p) => ({ roleId: role.id, permissionId: p.id })),
-      });
-    }
-    creados.push({ id: role.id, systemKey: rol.key, name: nombre });
+    const creado = await createFactoryRole(tx, tenantId, rol, locale);
+    if (creado !== null) creados.push({ ...creado, systemKey: rol.key });
   }
   return creados;
+}
+
+/**
+ * F10-SEC2-30 (Carlos, 2026-12-26): los roles de fábrica que trae un MÓDULO.
+ * Hoy uno: el «Médico», al encender el Consultorio. Los expedientes son del
+ * médico y del administrador; el Encargado ya no los recibe por omisión
+ * (`MANAGER_EXCLUDED_CODES`), así que quien atiende necesita un rol suyo.
+ *
+ * No sale del tipo de negocio como el Mesero porque el Consultorio se pacta
+ * por negocio: una farmacia lo tiene y la de enfrente no. Sus permisos son
+ * también una lista CERRADA: ver los estudios que pide y atender. No cobra, no
+ * cotiza en la caja y no cambia precios.
+ *
+ * La clave `doctor` está en el CHECK de `roles.system_key` (migración
+ * `20261226200000_f10_doctor_role`, que también lo crea en los negocios que ya
+ * tenían el módulo).
+ */
+export const MODULE_ROLES = [
+  {
+    key: "doctor",
+    name: { es: "Médico", en: "Doctor" },
+    moduleKey: "medical_clinic",
+    permissionCodes: ["medical_clinic:read", "medical_clinic:attend"],
+  },
+] as const satisfies readonly {
+  key: string;
+  name: Record<"es" | "en", string>;
+  moduleKey: ModuleKey;
+  permissionCodes: readonly string[];
+}[];
+
+export type ModuleRoleKey = (typeof MODULE_ROLES)[number]["key"];
+
+/**
+ * Crea, DENTRO de la transacción que enciende el módulo, los roles que ese
+ * módulo trae y el negocio todavía no tiene. Respeta lo mismo que
+ * `ensureTraitRoles`: un rol con la clave, o uno propio con ese nombre.
+ * Apagar el módulo no los quita: el negocio pudo haberlos asignado.
+ */
+export async function ensureModuleRoles(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  moduleKey: ModuleKey,
+): Promise<{ id: string; systemKey: ModuleRoleKey; name: string }[]> {
+  const creados: { id: string; systemKey: ModuleRoleKey; name: string }[] = [];
+  for (const rol of MODULE_ROLES.filter((r) => r.moduleKey === moduleKey)) {
+    const creado = await createFactoryRole(tx, tenantId, rol);
+    if (creado !== null) creados.push({ ...creado, systemKey: rol.key });
+  }
+  return creados;
+}
+
+/**
+ * El rol de fábrica que falta, con sus permisos; `null` si el negocio ya tiene
+ * uno con esa clave o uno propio llamado igual, que se respeta.
+ */
+async function createFactoryRole(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  rol: { key: string; name: Record<"es" | "en", string>; permissionCodes: readonly string[] },
+  locale?: "es" | "en",
+): Promise<{ id: string; name: string } | null> {
+  const existentes = await tx.role.findMany({
+    where: {
+      tenantId,
+      OR: [{ systemKey: rol.key }, { name: { in: [rol.name.es, rol.name.en] } }],
+    },
+    select: { id: true },
+  });
+  if (existentes.length > 0) return null;
+
+  const idioma =
+    locale ??
+    (
+      await tx.user.findFirst({
+        where: { tenantId },
+        orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+        select: { locale: true },
+      })
+    )?.locale ??
+    "es";
+  const nombre = rol.name[idioma === "en" ? "en" : "es"];
+
+  const role = await tx.role.create({
+    data: { tenantId, systemKey: rol.key, name: nombre },
+  });
+  const permisos = await tx.permission.findMany({
+    where: { code: { in: [...rol.permissionCodes] } },
+    select: { id: true, code: true },
+  });
+  if (permisos.length > 0) {
+    await tx.rolePermission.createMany({
+      data: permisos.map((p) => ({ roleId: role.id, permissionId: p.id })),
+    });
+  }
+  return { id: role.id, name: nombre };
 }
 
 /**
@@ -216,9 +281,12 @@ export const INITIAL_WAREHOUSE_NAME: Record<"es" | "en", string> = {
 // Ojo con la regla implícita de abajo: todo code que NO esté acá le cae a
 // Manager automáticamente, y todo code terminado en `:read` le cae a Viewer.
 // Agregar un permiso nuevo sin pensar en esta lista lo reparte solo.
-// F9-CLINIC-05: `medical_clinic:attend` NO se excluye a propósito — el médico
-// suele ser Manager. El consultorio que quiera privacidad estricta (la
-// recepcionista sin acceso a expedientes) arma un rol personalizado «Médico».
+// F10-SEC2-30 (Carlos, 2026-12-26) suma `medical_clinic:attend`: abrir un
+// expediente es leer datos de salud, y son del médico (rol `doctor`, de
+// `MODULE_ROLES`) y del administrador. El Encargado los ve solo si el
+// administrador le da el permiso. Reemplaza a F9-CLINIC-05, que se lo daba
+// porque «el médico suele ser Manager». `medical_clinic:manage` (los estudios
+// y sus precios) sí lo conserva: es catálogo, no expediente.
 // F9-RESTO-03: `restaurant:manage` (dar de alta y acomodar las mesas, el canal
 // de las ventas en mesa) tampoco se excluye: es operación diaria del
 // encargado del salón y no cambia la forma de los datos del negocio. La
@@ -235,14 +303,14 @@ const MANAGER_EXCLUDED_CODES = new Set([
   // contra lo que alguien contó a mano). Mover mercancía es tarea diaria de
   // un Manager; decidir que un faltante se da por perdido, no.
   "inventory:manage",
+  "medical_clinic:attend",
 ]);
 // F3-SVC-02: `services:read` entra acá porque el POS de F4 vende servicios
 // además de mercancía, y sin leer el catálogo no habría qué vender. NO se le da
 // `services:manage`: cambiar un precio no es tarea de mostrador.
 //
 // F4-DB-03 suma `pos:quote` y `pos:view`: el mostrador cotiza (una recepción
-// puede tener SOLO `pos:quote` y cotizar sin poder cobrar — y el médico de F9
-// hereda ese permiso sin caja) y ve su propio historial para reimprimir.
+// puede tener SOLO `pos:quote` y cotizar sin poder cobrar) y ve su propio historial para reimprimir.
 //
 // F9-RESTO-03 suma `restaurant:read` y `restaurant:attend` (Carlos,
 // 2026-11-27): en un restaurante quien cobra es quien atiende, así que el

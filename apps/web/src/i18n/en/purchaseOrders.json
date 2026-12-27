@@ -75,6 +75,7 @@
     "close": "Close order",
     "cancel": "Cancel order",
     "print": "Print",
+    "printFailed": "We could not open the document. Try printing again.",
     "issuedNote": "This order is issued: lines and agreed costs are fixed. Expected date, reference, terms and notes stay open.",
     "issuedNotice": "Order issued: lines and agreed costs are now fixed. You can record receipts as goods arrive.",
     "closedOn": "Closed on {{date}}",

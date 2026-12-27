@@ -1,7 +1,8 @@
 import { randomUUID } from "node:crypto";
 import { ConfigService } from "@nestjs/config";
+import { PrismaPg } from "@prisma/adapter-pg";
 import type { Env } from "../../config/env.schema";
-import type { Prisma } from "../../generated/prisma/client";
+import { type Prisma, PrismaClient } from "../../generated/prisma/client";
 import { PrismaService } from "../../infrastructure/prisma/prisma.service";
 
 /**
@@ -19,6 +20,8 @@ import { PrismaService } from "../../infrastructure/prisma/prisma.service";
  */
 describe("modelo de datos del Consultorio Médico (F9-CLINIC-02/03/04/21)", () => {
   let prisma: PrismaService;
+  /** El dueño de la base: desde F10-SEC2-30 la aplicación no puede borrar un expediente. */
+  let admin: PrismaClient;
   let tenantA: string;
   let tenantB: string;
   let doctorA: string;
@@ -46,6 +49,11 @@ describe("modelo de datos del Consultorio Médico (F9-CLINIC-02/03/04/21)", () =
       new ConfigService<Env, true>({ DATABASE_URL: process.env.DATABASE_URL }),
     );
     await prisma.onModuleInit();
+    admin = new PrismaClient({
+      adapter: new PrismaPg({
+        connectionString: process.env.DATABASE_URL_ADMIN ?? process.env.DATABASE_URL,
+      }),
+    });
     tenantA = (await prisma.tenant.create({ data: { name: `Clinic A ${stamp}` } })).id;
     tenantB = (await prisma.tenant.create({ data: { name: `Clinic B ${stamp}` } })).id;
     const medico = async (tenantId: string) =>
@@ -74,6 +82,7 @@ describe("modelo de datos del Consultorio Médico (F9-CLINIC-02/03/04/21)", () =
   });
 
   afterAll(async () => {
+    await admin.$disconnect();
     await prisma.onModuleDestroy();
   });
 
@@ -221,11 +230,8 @@ describe("modelo de datos del Consultorio Médico (F9-CLINIC-02/03/04/21)", () =
         ),
       ).rejects.toMatchObject({ code: "P2002" });
 
-      const restantes = await prisma.withTenantContext(tenantA, async (tx) => {
-        await tx.medicalClinicRecord.delete({ where: { id } });
-        return tx.medicalClinicRecordSection.count({ where: { recordId: id } });
-      });
-      expect(restantes).toBe(0);
+      await admin.medicalClinicRecord.delete({ where: { id } });
+      expect(await admin.medicalClinicRecordSection.count({ where: { recordId: id } })).toBe(0);
     });
 
     /**
@@ -281,9 +287,9 @@ describe("modelo de datos del Consultorio Médico (F9-CLINIC-02/03/04/21)", () =
         });
         return { origenId: origen.id, heredadaId: heredada.id };
       });
-      const despues = await prisma.withTenantContext(tenantA, async (tx) => {
-        await tx.medicalClinicRecord.delete({ where: { id: origenId } });
-        return tx.medicalClinicRecordSection.findUnique({ where: { id: heredadaId } });
+      await admin.medicalClinicRecord.delete({ where: { id: origenId } });
+      const despues = await admin.medicalClinicRecordSection.findUnique({
+        where: { id: heredadaId },
       });
       expect(despues).toMatchObject({ sourceRecordId: null, data: { negated: true } });
     });

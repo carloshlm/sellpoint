@@ -63,6 +63,7 @@
     "confirm": "Confirm purchase",
     "cancel": "Cancel purchase",
     "print": "Print",
+    "printFailed": "We could not open the document. Try printing again.",
     "toInventory": "Add to inventory",
     "continueEntry": "Continue {{folio}}",
     "entryConfirmed": "The goods already came in with {{folio}}",

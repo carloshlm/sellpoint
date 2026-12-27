@@ -41,6 +41,8 @@ describe("CustomersService (F9-RECEP-06)", () => {
       update: Mock;
       delete: Mock;
     };
+    medicalClinicRecord: { count: Mock };
+    $queryRaw: Mock;
   };
   let prisma: { withTenantContext: Mock; tenant: { findUnique: Mock } };
   let audit: { record: Mock };
@@ -56,6 +58,8 @@ describe("CustomersService (F9-RECEP-06)", () => {
         update: jest.fn().mockImplementation(({ data }) => Promise.resolve(fila(data))),
         delete: jest.fn().mockResolvedValue(fila()),
       },
+      medicalClinicRecord: { count: jest.fn().mockResolvedValue(0) },
+      $queryRaw: jest.fn().mockResolvedValue([{ id: "c-1" }]),
     };
     prisma = {
       withTenantContext: jest.fn((_t: string, fn: (t: typeof tx) => unknown) => fn(tx)),
@@ -184,6 +188,19 @@ describe("CustomersService (F9-RECEP-06)", () => {
           before: expect.objectContaining({ firstName: "Ana" }),
         }),
       );
+    });
+
+    it("a un paciente con historias clínicas no se le elimina: 409, y el expediente no queda huérfano (F10-SEC2-30)", async () => {
+      tx.medicalClinicRecord.count.mockResolvedValue(2);
+      await expect(service.remove(USER, "c-1", META)).rejects.toMatchObject({
+        status: 409,
+        response: { message: "reception.customer_has_medical_records" },
+      });
+      expect(tx.medicalClinicRecord.count).toHaveBeenCalledWith({
+        where: { tenantId: USER.tenantId, patientCustomerId: "c-1" },
+      });
+      expect(tx.customer.delete).not.toHaveBeenCalled();
+      expect(audit.record).not.toHaveBeenCalled();
     });
 
     it("eliminar a alguien ajeno responde 404, no 500", async () => {

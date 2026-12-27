@@ -1,6 +1,7 @@
 import { Inject, Injectable } from "@nestjs/common";
 import { CLOCK, type ClockPort } from "../../infrastructure/clock/clock.port";
 import { PrismaService } from "../../infrastructure/prisma/prisma.service";
+import type { UserScope } from "../../infrastructure/warehouse-scope/request-warehouse-scope";
 import type { AuthUser } from "../auth/types/auth-user";
 import { type DashboardPeriod, resolvePeriodWindow } from "../reports/dashboard-period";
 
@@ -48,7 +49,10 @@ export class MedicalClinicDashboardService {
     @Inject(CLOCK) private readonly clock: ClockPort,
   ) {}
 
-  async top(user: AuthUser, period: DashboardPeriod): Promise<ClinicTop> {
+  async top(user: AuthUser, scope: UserScope, period: DashboardPeriod): Promise<ClinicTop> {
+    // F10-SEC2-30: `null` = todas. Con sucursales asignadas, solo lo de esas,
+    // igual que en el Panel.
+    const almacenes = scope.warehouseIds === "all" ? null : [...scope.warehouseIds];
     const tenant = await this.prisma.tenant.findUnique({
       where: { id: user.tenantId },
       select: { timezone: true },
@@ -71,6 +75,7 @@ export class MedicalClinicDashboardService {
             JOIN products p ON p.id = v.product_id
            WHERE v.sale_status = 'completed'
              AND v.sold_at >= ${desde} AND v.sold_at < ${hasta}
+             AND (${almacenes}::uuid[] IS NULL OR v.warehouse_id = ANY(${almacenes}::uuid[]))
            GROUP BY v.product_id, p.sku, p.name
            ORDER BY SUM(v.quantity) DESC
            LIMIT ${LIMITE}`,
@@ -84,6 +89,7 @@ export class MedicalClinicDashboardService {
             JOIN medical_clinic_lab_studies e ON e.id = v.lab_study_id
            WHERE v.sale_status = 'completed'
              AND v.sold_at >= ${desde} AND v.sold_at < ${hasta}
+             AND (${almacenes}::uuid[] IS NULL OR v.warehouse_id = ANY(${almacenes}::uuid[]))
            GROUP BY v.lab_study_id, e.code, e.name
            ORDER BY SUM(v.quantity) DESC
            LIMIT ${LIMITE}`,
@@ -97,6 +103,7 @@ export class MedicalClinicDashboardService {
             JOIN medical_clinic_diagnostic_studies e ON e.id = v.diagnostic_study_id
            WHERE v.sale_status = 'completed'
              AND v.sold_at >= ${desde} AND v.sold_at < ${hasta}
+             AND (${almacenes}::uuid[] IS NULL OR v.warehouse_id = ANY(${almacenes}::uuid[]))
            GROUP BY v.diagnostic_study_id, e.code, e.name
            ORDER BY SUM(v.quantity) DESC
            LIMIT ${LIMITE}`,

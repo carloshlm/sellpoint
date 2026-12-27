@@ -18,6 +18,7 @@ import { contextoFiscal, grupoDe, taxRatesJson } from "../pos/tax-resolver";
 import { armarTotales, type LineaTotalizada } from "../pos/totals";
 import { diaDelNegocio } from "./business-day";
 import type { CreateOrderDto, PrescriptionLineDto } from "./dto/orders.dto";
+import { lockRecord } from "./record-lock";
 import { SettingsService } from "./settings.service";
 
 export const SOURCE_MODULE = "medical_clinic";
@@ -120,6 +121,7 @@ export class MedicalOrdersService {
     meta: RequestMeta,
   ): Promise<OrderView> {
     return this.prisma.withTenantContext(user.tenantId, async (tx) => {
+      await lockRecord(tx, user.tenantId, recordId);
       const expediente = await tx.medicalClinicRecord.findFirst({
         where: { id: recordId, tenantId: user.tenantId },
         select: { id: true, status: true, consultationDate: true },
@@ -291,6 +293,11 @@ export class MedicalOrdersService {
    * Cancelar: cobrada → 409 (lo que hay que deshacer es la venta); con
    * cotización abierta, las dos se cancelan en la misma tx; sin cotización,
    * solo la orden. Lock lógico con `updateMany … WHERE status='issued'`.
+   *
+   * F10-SEC2-30: la cotización va PRIMERO y se revisa que de verdad se
+   * canceló. Si la caja la cobró en ese instante, la orden sigue emitida: antes
+   * quedaba «cancelada» con su venta hecha. Una cotización que ya estaba
+   * cancelada por su lado no estorba: la orden se cancela igual.
    */
   async cancel(user: AuthUser, id: string, meta: RequestMeta): Promise<OrderView> {
     return this.prisma.withTenantContext(user.tenantId, async (tx) => {
@@ -308,18 +315,27 @@ export class MedicalOrdersService {
         throw new ConflictException({ message: "medical_clinic.order_already_charged" });
       }
       const ahora = new Date();
+      if (orden.quoteId !== null) {
+        const { count } = await tx.quote.updateMany({
+          where: { id: orden.quoteId, tenantId: user.tenantId, status: "open" },
+          data: { status: "canceled", canceledAt: ahora, canceledBy: user.userId },
+        });
+        if (count === 0) {
+          const cotizacion = await tx.quote.findFirst({
+            where: { id: orden.quoteId, tenantId: user.tenantId },
+            select: { status: true },
+          });
+          if (cotizacion?.status === "loaded") {
+            throw new ConflictException({ message: "medical_clinic.order_already_charged" });
+          }
+        }
+      }
       const canceladas = await tx.medicalClinicOrder.updateMany({
         where: { id, tenantId: user.tenantId, status: "issued" },
         data: { status: "canceled", canceledAt: ahora, canceledBy: user.userId },
       });
       if (canceladas.count !== 1) {
         throw new ConflictException({ message: "medical_clinic.order_already_canceled" });
-      }
-      if (orden.quoteId !== null) {
-        await tx.quote.updateMany({
-          where: { id: orden.quoteId, tenantId: user.tenantId, status: "open" },
-          data: { status: "canceled", canceledAt: ahora, canceledBy: user.userId },
-        });
       }
       await this.auditService.record(tx, {
         tenantId: user.tenantId,

@@ -157,7 +157,12 @@ export function PurchaseDetail({ purchase }: { purchase: Purchase }) {
             <Button
               type="button"
               variant="outline"
-              onClick={() => void printPurchase(purchase.id, purchase.folio)}
+              onClick={() => {
+                setError(null);
+                printPurchase(purchase.id, purchase.folio).catch(() =>
+                  setError(t("purchases.detail.printFailed")),
+                );
+              }}
             >
               {t("purchases.detail.print")}
             </Button>

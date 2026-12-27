@@ -27,7 +27,8 @@ describe("MedicalOrdersService (F9-CLINIC-14/15/23)", () => {
     medicalClinicLabStudy: { findMany: Mock };
     medicalClinicDiagnosticStudy: { findMany: Mock };
     product: { findFirst: Mock };
-    quote: { create: Mock; updateMany: Mock };
+    quote: { create: Mock; updateMany: Mock; findFirst: Mock };
+    $queryRaw: Mock;
     medicalClinicOrder: { create: Mock; findFirst: Mock; findMany: Mock; updateMany: Mock };
     medicalClinicOrderLine: { createMany: Mock };
     user: { findFirst: Mock };
@@ -87,7 +88,10 @@ describe("MedicalOrdersService (F9-CLINIC-14/15/23)", () => {
       quote: {
         create: jest.fn().mockImplementation(({ data }) => Promise.resolve({ id: "q-1", ...data })),
         updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+        findFirst: jest.fn().mockResolvedValue({ status: "loaded" }),
       },
+      // El candado de la fila del expediente (`lockRecord`).
+      $queryRaw: jest.fn().mockResolvedValue([{ id: "r-1" }]),
       medicalClinicOrder: {
         // La orden recién creada es la que `cargar` vuelve a leer: con o sin cotización.
         create: jest.fn().mockImplementation(({ data }) => {
@@ -285,6 +289,24 @@ describe("MedicalOrdersService (F9-CLINIC-14/15/23)", () => {
     expect(res.folio).toBe("ORM-000003");
     const lineas = tx.medicalClinicOrderLine.createMany.mock.calls[0][0].data;
     expect(lineas[0]).toMatchObject({ productId: "prod-1", description: "Paracetamol — Caja" });
+  });
+
+  it("cancelar cuando la caja la cobra en ese instante → 409, y la orden sigue emitida (F10-SEC2-30)", async () => {
+    // La lectura la vio abierta, pero el UPDATE ya no la encuentra.
+    tx.quote.updateMany.mockResolvedValue({ count: 0 });
+    tx.quote.findFirst.mockResolvedValue({ status: "loaded" });
+    await expect(service.cancel(USER, "o-1", META)).rejects.toMatchObject({
+      response: { message: "medical_clinic.order_already_charged" },
+    });
+    expect(tx.medicalClinicOrder.updateMany).not.toHaveBeenCalled();
+    expect(audit.record).not.toHaveBeenCalled();
+  });
+
+  it("cancelar cuando la caja ya canceló la cotización sí cancela la orden", async () => {
+    tx.quote.updateMany.mockResolvedValue({ count: 0 });
+    tx.quote.findFirst.mockResolvedValue({ status: "canceled" });
+    await service.cancel(USER, "o-1", META);
+    expect(tx.medicalClinicOrder.updateMany).toHaveBeenCalled();
   });
 
   it("cancelar: cobrada → 409; abierta → cancela orden y cotización; ORM solo la orden; dos veces → 409", async () => {

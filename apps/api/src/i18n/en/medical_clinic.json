@@ -29,6 +29,9 @@
   "import_empty": "The file has no data rows",
   "import_missing_required": "Code or name is missing",
   "import_duplicate_code": "The code is repeated inside the file",
+  "import_code_too_long": "The code is longer than 64 characters",
+  "import_name_too_long": "The name is longer than 200 characters",
+  "import_description_too_long": "The description is longer than 2000 characters",
   "import_invalid_money": "The amount is not valid (positive, up to 2 decimals)",
   "pdf": {
     "title_prescription": "MEDICAL PRESCRIPTION",

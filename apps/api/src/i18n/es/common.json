@@ -7,5 +7,6 @@
   "import_too_many_columns": "El archivo tiene más de 100 columnas. Quita las que sobren y vuelve a subirlo.",
   "import_too_large_uncompressed": "El archivo es demasiado grande al abrirlo (más de 30 MB). Divídelo en partes más chicas.",
   "import_too_long_cell": "Una celda del archivo tiene más de {max} caracteres, el máximo de Excel. Acórtala y vuelve a subirlo.",
-  "spreadsheet_busy": "Hay otra hoja de cálculo en proceso. Espera unos segundos y vuelve a intentarlo."
+  "spreadsheet_busy": "Hay otra hoja de cálculo en proceso. Espera unos segundos y vuelve a intentarlo.",
+  "pdf_busy": "Hay otros documentos en proceso. Espera unos segundos y vuelve a intentarlo."
 }

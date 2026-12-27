@@ -220,6 +220,31 @@ const anio = z
   .refine((v) => v <= anioMax(), { message: "medical_clinic.year_in_future" });
 const entero = (min: number, max: number) => z.number().int().min(min).max(max);
 
+/**
+ * F10-SEC2-30 — cuántas filas caben en una lista de una sección. Cada guardado
+ * deja su antes y su después en la bitácora, que nadie puede borrar: sin un
+ * máximo, una sola petición escribía casi 1 MB. El formulario usa el MISMO
+ * número para dejar de ofrecer «Agregar».
+ */
+export const MAX_SECTION_ROWS = 50;
+/** Los diagnósticos de UNA consulta. */
+export const MAX_DIAGNOSES = 20;
+
+/** Los largos de un estudio del catálogo: los usan el formulario, el API y la importación. */
+export const STUDY_CODE_MAX = 64;
+export const STUDY_NAME_MAX = 200;
+export const STUDY_DESCRIPTION_MAX = 2000;
+
+/** Opciones marcadas de un catálogo fijo: al menos una, y ninguna repetida. */
+const opcionesMarcadas = <T extends readonly [string, ...string[]]>(catalogo: T) =>
+  z
+    .array(z.enum(catalogo))
+    .min(1)
+    .max(catalogo.length)
+    .refine((valores) => new Set(valores).size === valores.length, {
+      message: "medical_clinic.repeated_option",
+    });
+
 // ── Antecedentes heredofamiliares (HC-06) ────────────────────────────────
 export const FAMILY_CONDITIONS = [
   "diabetes",
@@ -252,7 +277,7 @@ export const RELATIVES = [
 const antecedenteFamiliar = z
   .object({
     condition: z.enum(FAMILY_CONDITIONS),
-    relatives: z.array(z.enum(RELATIVES)).min(1),
+    relatives: opcionesMarcadas(RELATIVES),
     otherLabel: texto(80).optional(),
     notes: texto(200).optional(),
   })
@@ -266,7 +291,7 @@ export const familyHistorySchema = z.union([
   negado,
   z
     .object({
-      conditions: z.array(antecedenteFamiliar).min(1).optional(),
+      conditions: z.array(antecedenteFamiliar).min(1).max(FAMILY_CONDITIONS.length).optional(),
       notes: texto(1000).optional(),
     })
     .strict(),
@@ -308,7 +333,7 @@ export const pathologicalHistorySchema = z.union([
   negado,
   z
     .object({
-      childhood: z.array(z.enum(CHILDHOOD_DISEASES)).min(1).optional(),
+      childhood: opcionesMarcadas(CHILDHOOD_DISEASES).optional(),
       chronic: z
         .array(
           z
@@ -325,6 +350,7 @@ export const pathologicalHistorySchema = z.union([
             }),
         )
         .min(1)
+        .max(MAX_SECTION_ROWS)
         .optional(),
       surgeries: z
         .array(
@@ -337,10 +363,12 @@ export const pathologicalHistorySchema = z.union([
             .strict(),
         )
         .min(1)
+        .max(MAX_SECTION_ROWS)
         .optional(),
       traumas: z
         .array(z.object({ description: texto(200).min(1), year: anio.optional() }).strict())
         .min(1)
+        .max(MAX_SECTION_ROWS)
         .optional(),
       transfusions: z
         .object({ had: z.boolean(), year: anio.optional(), reaction: texto(200).optional() })
@@ -352,8 +380,9 @@ export const pathologicalHistorySchema = z.union([
       hospitalizations: z
         .array(z.object({ reason: texto(200).min(1), year: anio.optional() }).strict())
         .min(1)
+        .max(MAX_SECTION_ROWS)
         .optional(),
-      infectious: z.array(z.enum(INFECTIOUS_DISEASES)).min(1).optional(),
+      infectious: opcionesMarcadas(INFECTIOUS_DISEASES).optional(),
       infectiousNotes: texto(500).optional(),
       notes: texto(1000).optional(),
     })
@@ -378,7 +407,7 @@ export const nonPathologicalHistorySchema = z
       .object({
         type: z.enum(HOUSING_TYPES).optional(),
         materials: z.enum(HOUSING_MATERIALS).optional(),
-        services: z.array(z.enum(HOUSING_SERVICES)).min(1).optional(),
+        services: opcionesMarcadas(HOUSING_SERVICES).optional(),
         residents: entero(1, 50).optional(),
         rooms: entero(1, 30).optional(),
       })
@@ -486,6 +515,7 @@ export const allergiesSchema = z.union([
             .strict(),
         )
         .min(1)
+        .max(MAX_SECTION_ROWS)
         .optional(),
     })
     .strict(),
@@ -509,6 +539,7 @@ export const currentMedicationsSchema = z.union([
             .strict(),
         )
         .min(1)
+        .max(MAX_SECTION_ROWS)
         .optional(),
       notes: texto(500).optional(),
     })
@@ -643,6 +674,7 @@ export const studyResultsSchema = z
           .strict(),
       )
       .min(1)
+      .max(MAX_SECTION_ROWS)
       .optional(),
     notes: texto(1000).optional(),
   })
@@ -674,6 +706,7 @@ export const diagnosesSchema = z
           .strict(),
       )
       .min(1)
+      .max(MAX_DIAGNOSES)
       .optional(),
   })
   .strict()

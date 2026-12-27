@@ -17,6 +17,7 @@ import { AuditService } from "../audit/audit.service";
 import type { RequestMeta } from "../auth/auth.service";
 import type { AuthUser } from "../auth/types/auth-user";
 import { diaDelNegocio } from "./business-day";
+import { lockRecord } from "./record-lock";
 import type { SectionStatus } from "./records.service";
 
 export interface SectionView {
@@ -75,6 +76,7 @@ export class SectionsService {
     }
 
     return this.prisma.withTenantContext(user.tenantId, async (tx) => {
+      await lockRecord(tx, user.tenantId, recordId);
       const expediente = await this.expediente(tx, user.tenantId, recordId);
       // F9-CLINIC-HC-21: el schema puede depender del expediente (la próxima
       // cita no es anterior a la consulta), así que se resuelve con él cargado.

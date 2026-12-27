@@ -1,4 +1,9 @@
-import { normalizeCode } from "@sellpoint/shared";
+import {
+  normalizeCode,
+  STUDY_CODE_MAX,
+  STUDY_DESCRIPTION_MAX,
+  STUDY_NAME_MAX,
+} from "@sellpoint/shared";
 import { z } from "zod";
 
 /**
@@ -8,9 +13,9 @@ import { z } from "zod";
  * como el SKU.
  */
 // F9-SUPPCAT-01: el MISMO normalizador que todo código de catálogo.
-const codigo = z.string().trim().min(1).max(64).transform(normalizeCode);
-const nombre = z.string().trim().min(1).max(200);
-const descripcion = z.string().trim().max(2000);
+const codigo = z.string().trim().min(1).max(STUDY_CODE_MAX).transform(normalizeCode);
+const nombre = z.string().trim().min(1).max(STUDY_NAME_MAX);
+const descripcion = z.string().trim().max(STUDY_DESCRIPTION_MAX);
 const dinero = z.coerce.number().min(0).max(999_999_999_999);
 
 export const createStudySchema = z.object({

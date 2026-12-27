@@ -4,6 +4,7 @@
   "invalid_date": "Esa fecha no existe. Escríbela como AAAA-MM-DD, con un día real del calendario.",
   "empty_update": "No hay cambios que guardar.",
   "customer_not_found": "El cliente no existe.",
+  "customer_has_medical_records": "No se puede eliminar: tiene historias clínicas en el Consultorio y se tienen que conservar.",
   "turn_not_found": "El turno no existe.",
   "invalid_phone": "El teléfono debe llevar el prefijo del país, por ejemplo +52 55 1234 5678.",
   "invalid_birth_date": "La fecha de nacimiento no es válida o es futura.",

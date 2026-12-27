@@ -1,6 +1,6 @@
 import { HttpStatus } from "@nestjs/common";
+import { FifoSlot } from "../concurrency/fifo-slot";
 import {
-  FifoSlot,
   SPREADSHEET_RETRY_AFTER_SECONDS,
   SPREADSHEET_SLOT_WAIT_MS,
   SpreadsheetBusyException,

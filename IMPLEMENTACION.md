@@ -348,12 +348,10 @@ Ejemplos:
 
 > El análisis del 2026-12-04, la segunda revisión del 2026-12-19 y sus arreglos están hechos desde el
 > 2026-12-20, y el módulo completo está en [IMPLEMENTACION-HECHO.md](./IMPLEMENTACION-HECHO.md#módulo-f10-sec2--seguridad-y-rendimiento-las-mejoras-del-análisis-del-2026-12-04).
-> Quedan dos: la 07, que Carlos dejó para el 2027-03-01 porque cambia la forma de trabajar, y lo
-> del Consultorio de la 30, que solo hace falta antes de encender el módulo en un negocio.
+> Queda una: la 07, que Carlos dejó para el 2027-03-01 porque cambia la forma de trabajar. Lo del
+> Consultorio de la 30 se cerró el 2026-12-26.
 
 - [ ] **F10-SEC2-07** — **Subir a producción pide una aprobación en GitHub**, con una llave distinta por ambiente, `main` protegida, las acciones fijadas por SHA y que los PR desde un fork de cualquier colaborador externo pidan aprobación antes de correr el CI (hallazgo S3-13, pasado de F10-SEC2-25). *(Parte es de Carlos: los ajustes de GitHub y su verificación en dos pasos)*. **Verificar:** un push sin aprobar no llega a producción. **3–4 h** **Se retoma el 2027-03-01** (Carlos, 2026-12-20: «por ahora no!! puedes programarme esta tarea para el 1ro de Marzo la retomamos»).
-- [ ] **F10-SEC2-30** — Arreglos de la segunda revisión, parte 2: lo de infraestructura y lo que falta antes de encender el Consultorio en un negocio. *(Detalle y prioridad en `privado/seguridad/2026-12-19/RESUMEN.md`.)*
-  - [ ] Lo que falta antes de encender el Consultorio en un negocio.
 
 **Ya estaba planeado y sigue siendo importante:** las passkeys para usuarios y backoffice (F10-PASSKEY) y los respaldos automáticos del servidor (F6-DR-01).
 

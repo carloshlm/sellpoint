@@ -23,7 +23,7 @@ async function excel(filas: string[][]): Promise<string> {
 const CABECERA = ["codigo", "nombre", "descripcion", "costo", "precio"];
 
 describe("StudyImportService (F9-CLINIC)", () => {
-  let delegate: { findMany: Mock; create: Mock; update: Mock };
+  let delegate: { findMany: Mock; createMany: Mock; update: Mock };
   let prisma: { withTenantContext: Mock };
   let audit: { record: Mock };
   let i18n: { translate: Mock };
@@ -32,7 +32,7 @@ describe("StudyImportService (F9-CLINIC)", () => {
   beforeEach(() => {
     delegate = {
       findMany: jest.fn().mockResolvedValue([]),
-      create: jest.fn().mockResolvedValue({ id: "e-1" }),
+      createMany: jest.fn().mockResolvedValue({ count: 1 }),
       update: jest.fn().mockResolvedValue({ id: "e-1" }),
     };
     prisma = {
@@ -146,8 +146,18 @@ describe("StudyImportService (F9-CLINIC)", () => {
       where: { id: "e-9" },
       data: expect.objectContaining({ name: "Biometría hemática" }),
     });
-    expect(delegate.create).toHaveBeenCalledWith({
-      data: expect.objectContaining({ code: "QS", name: "Química sanguínea", tenantId: TENANT }),
+    expect(delegate.createMany).toHaveBeenCalledWith({
+      data: [
+        expect.objectContaining({
+          code: "QS",
+          name: "Química sanguínea",
+          description: "6 elementos",
+          cost: 150,
+          price: 420,
+          tenantId: TENANT,
+          createdBy: "u-1",
+        }),
+      ],
     });
     expect(audit.record).toHaveBeenCalled();
   });
@@ -179,12 +189,78 @@ describe("StudyImportService (F9-CLINIC)", () => {
       ["", "Sin código", "", "", ""],
     ]);
     expect(reporte.applied).toBe(false);
-    expect(delegate.create).not.toHaveBeenCalled();
+    expect(delegate.createMany).not.toHaveBeenCalled();
   });
 
   it("una corrida en seco reporta pero no toca la base", async () => {
     const reporte = await correr([["BH", "Biometría", "", "", ""]], { dryRun: true });
     expect(reporte).toMatchObject({ valid: 1, created: 1, applied: false });
-    expect(delegate.create).not.toHaveBeenCalled();
+    expect(delegate.createMany).not.toHaveBeenCalled();
+  });
+
+  /**
+   * F10-SEC2-30 (r1-7) — los mismos largos que el formulario. Un código de 65
+   * pasaba la revisión y fallaba al guardar; un nombre de 30,000 caracteres se
+   * guardaba y salía en cada ticket.
+   */
+  it.each([
+    ["codigo", ["C".repeat(65), "Biometría", "", "", ""], "medical_clinic.import_code_too_long"],
+    ["nombre", ["BH", "N".repeat(201), "", "", ""], "medical_clinic.import_name_too_long"],
+    [
+      "descripcion",
+      ["BH", "Biometría", "D".repeat(2001), "", ""],
+      "medical_clinic.import_description_too_long",
+    ],
+  ])(
+    "un texto más largo que el del formulario en «%s» es un error de esa fila",
+    async (field, fila, message) => {
+      const reporte = await correr([fila], { dryRun: true });
+      expect(reporte).toMatchObject({ valid: 0, failed: 1 });
+      expect(reporte.errors[0]).toMatchObject({ row: 2, field, message });
+    },
+  );
+
+  it("los largos exactos del formulario sí entran", async () => {
+    const reporte = await correr([["C".repeat(64), "N".repeat(200), "D".repeat(2000), "", ""]], {
+      dryRun: true,
+    });
+    expect(reporte).toMatchObject({ valid: 1, failed: 0 });
+  });
+
+  it("la bitácora dice a qué estudios les cambió el costo o el precio, de cuánto a cuánto", async () => {
+    delegate.findMany.mockResolvedValue([
+      { id: "e-1", code: "BH", cost: "120", price: "350" },
+      { id: "e-2", code: "QS", cost: "150.00", price: "420.00" },
+      { id: "e-3", code: "EGO", cost: null, price: "90" },
+      { id: "e-4", code: "TP", cost: "10", price: "20" },
+    ]);
+    await correr([
+      ["BH", "Biometría", "", "120", "1"],
+      // Igual que antes: no es un cambio.
+      ["QS", "Química", "", "150", "420"],
+      ["EGO", "Orina", "", "30", "90"],
+      // Una celda vacía conserva lo que había: tampoco es un cambio.
+      ["TP", "Protrombina", "", "", ""],
+      ["NUEVO", "Estudio nuevo", "", "5", "9"],
+    ]);
+    expect(audit.record).toHaveBeenCalledTimes(1);
+    expect(audit.record.mock.calls[0][1]).toMatchObject({
+      action: "medical_clinic.lab_study.imported",
+      before: {
+        prices: [
+          { code: "BH", price: "350" },
+          { code: "EGO", cost: null },
+        ],
+      },
+      after: {
+        created: 1,
+        updated: 4,
+        failed: 0,
+        prices: [
+          { code: "BH", price: "1" },
+          { code: "EGO", cost: "30" },
+        ],
+      },
+    });
   });
 });

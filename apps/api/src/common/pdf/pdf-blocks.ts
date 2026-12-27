@@ -8,6 +8,7 @@ import {
 } from "@sellpoint/shared";
 import type PdfPrinter from "pdfmake";
 import type { TDocumentDefinitions } from "pdfmake/interfaces";
+import { withPdfSlot } from "./pdf-slot";
 
 /** Traduce una clave; lo inyecta el service con el locale del usuario. */
 export type Translate = (key: string) => string;
@@ -146,14 +147,21 @@ export function direccionEnLinea(tenant: {
   return linea === "" ? null : linea;
 }
 
-/** Del `docDefinition` al binario, con el mismo printer para todos los papeles. */
+/**
+ * Del `docDefinition` al binario, para todos los papeles de hoja carta. Pasa
+ * por el lugar único de los PDF (`pdf-slot.ts`): si no le toca a tiempo, lanza
+ * `PdfBusyException` (503).
+ */
 export function renderizar(printer: PdfPrinter, definition: unknown): Promise<Buffer> {
-  const pdf = printer.createPdfKitDocument(definition as TDocumentDefinitions);
-  return new Promise<Buffer>((resolve, reject) => {
-    const chunks: Buffer[] = [];
-    pdf.on("data", (chunk: Buffer) => chunks.push(chunk));
-    pdf.on("end", () => resolve(Buffer.concat(chunks)));
-    pdf.on("error", reject);
-    pdf.end();
-  });
+  return withPdfSlot(
+    () =>
+      new Promise<Buffer>((resolve, reject) => {
+        const pdf = printer.createPdfKitDocument(definition as TDocumentDefinitions);
+        const chunks: Buffer[] = [];
+        pdf.on("data", (chunk: Buffer) => chunks.push(chunk));
+        pdf.on("end", () => resolve(Buffer.concat(chunks)));
+        pdf.on("error", reject);
+        pdf.end();
+      }),
+  );
 }

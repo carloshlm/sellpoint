@@ -64,6 +64,10 @@ puede cambiar el nombre y siguen siendo los mismos roles: la columna
   (capítulo 32).
 - La lista también muestra permisos de **Recepción** y **Consultorio médico**,
   módulos hechos a la medida para algunos negocios, que este manual no cubre.
+  Los negocios con Consultorio tienen además el rol **Médico**, con dos
+  permisos: **Ver catálogos del consultorio** y **Atender pacientes**. Este
+  último abre las historias clínicas: lo traen el **Médico** y el
+  **Administrador**, y el **Encargado** no, salvo que tú se lo des.
   Los de **Restaurante** (**Ver mesas y cuentas**, **Configurar mesas** y
   **Atender mesas**) los explica el capítulo 35, «Mesas y cuentas». El rol
   **Mesero**, que solo existe en los negocios de tipo **Restaurante** o

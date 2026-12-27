@@ -1,3 +1,4 @@
+import { MAX_SECTION_ROWS } from "@sellpoint/shared";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { RowList } from "@/components/form/row-list";
@@ -87,6 +88,7 @@ export function CurrentMedicationsForm({
         <RowList
           rows={items}
           onChange={setItems}
+          max={MAX_SECTION_ROWS}
           emptyRow={() => ({ name: "", dose: "", frequency: "", reason: "", since: "" })}
           addLabel={k("add")}
           label={k("list")}

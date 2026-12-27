@@ -1,4 +1,9 @@
-import { localCalendarDate, STUDY_INTERPRETATIONS, STUDY_RESULT_KINDS } from "@sellpoint/shared";
+import {
+  localCalendarDate,
+  MAX_SECTION_ROWS,
+  STUDY_INTERPRETATIONS,
+  STUDY_RESULT_KINDS,
+} from "@sellpoint/shared";
 import { useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { RowList } from "@/components/form/row-list";
@@ -133,6 +138,7 @@ export function StudyResultsForm({
         <RowList
           rows={items}
           onChange={setItems}
+          max={MAX_SECTION_ROWS}
           emptyRow={() => ({
             kind: "lab",
             name: "",

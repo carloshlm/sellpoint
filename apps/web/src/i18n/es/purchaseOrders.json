@@ -75,6 +75,7 @@
     "close": "Cerrar orden",
     "cancel": "Anular orden",
     "print": "Imprimir",
+    "printFailed": "No pudimos abrir el documento. Intenta imprimirlo de nuevo.",
     "issuedNote": "Esta orden ya se emitió: las líneas y el costo acordado quedaron fijos. Siguen abiertas la fecha esperada, la referencia, las condiciones y las notas.",
     "issuedNotice": "Orden emitida: las líneas y el costo acordado quedaron fijos. Ya puedes registrar recepciones conforme vaya llegando.",
     "closedOn": "Cerrada el {{date}}",

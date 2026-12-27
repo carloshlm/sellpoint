@@ -16,6 +16,7 @@ describe("SectionsService (F9-CLINIC-11)", () => {
   let tx: {
     medicalClinicRecord: { findFirst: Mock; update: Mock };
     medicalClinicRecordSection: { upsert: Mock; deleteMany: Mock; findFirst: Mock };
+    $queryRaw: Mock;
   };
   let prisma: { withTenantContext: Mock };
   let audit: { record: Mock };
@@ -40,6 +41,8 @@ describe("SectionsService (F9-CLINIC-11)", () => {
         deleteMany: jest.fn().mockResolvedValue({ count: 1 }),
         findFirst: jest.fn().mockResolvedValue(null),
       },
+      // El candado de la fila del expediente (`lockRecord`).
+      $queryRaw: jest.fn().mockResolvedValue([{ id: "r-1" }]),
     };
     // La zona del negocio decide qué día es «hoy»: UTC para que el spec no dependa del reloj.
     (tx as Record<string, unknown>).tenant = {

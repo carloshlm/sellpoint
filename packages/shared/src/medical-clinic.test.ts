@@ -3,15 +3,21 @@ import {
   allergiesSchema,
   anthropometrySchema,
   CARRIED_FORWARD_SECTION_KEYS,
+  CHILDHOOD_DISEASES,
   currentMedicationsSchema,
   diagnosesSchema,
   diagnosticImpressionSchema,
+  FAMILY_CONDITIONS,
   familyHistorySchema,
   followUpSchema,
   generalDataSchema,
   gynecoObstetricHistorySchema,
+  HOUSING_SERVICES,
+  INFECTIOUS_DISEASES,
   interconsultationsSchema,
   LETTER_SECTION_KEYS,
+  MAX_DIAGNOSES,
+  MAX_SECTION_ROWS,
   MEDICAL_ORDER_KINDS,
   MEDICAL_RECORD_SECTION_GROUPS,
   MEDICAL_RECORD_SECTION_SCHEMAS,
@@ -24,6 +30,7 @@ import {
   nonPathologicalHistorySchema,
   pathologicalHistorySchema,
   physicalExamSchema,
+  RELATIVES,
   referralsSchema,
   resolveSectionSchema,
   studyResultsSchema,
@@ -622,5 +629,110 @@ describe("evaluación y plan: diagnósticos, tratamiento, plan y seguimiento", (
         nextAppointmentDate: "2025-02-10",
       }).success,
     ).toBe(true);
+  });
+});
+
+/**
+ * F10-SEC2-30 (r1-3) — cada guardado de una sección deja su antes y su después
+ * en la bitácora, que nadie puede borrar. Sin un máximo, una lista de 250
+ * resultados escribía casi 1 MB por petición.
+ */
+describe("las listas de las secciones tienen un máximo (F10-SEC2-30)", () => {
+  const veces = <T>(n: number, fila: T): T[] => Array.from({ length: n }, () => fila);
+
+  it.each([
+    [
+      "enfermedades crónicas",
+      pathologicalHistorySchema,
+      "chronic",
+      { condition: "asthma" },
+      MAX_SECTION_ROWS,
+    ],
+    [
+      "cirugías",
+      pathologicalHistorySchema,
+      "surgeries",
+      { procedure: "Cesárea" },
+      MAX_SECTION_ROWS,
+    ],
+    [
+      "traumatismos",
+      pathologicalHistorySchema,
+      "traumas",
+      { description: "Esguince" },
+      MAX_SECTION_ROWS,
+    ],
+    [
+      "hospitalizaciones",
+      pathologicalHistorySchema,
+      "hospitalizations",
+      { reason: "Neumonía" },
+      MAX_SECTION_ROWS,
+    ],
+    [
+      "alergias",
+      allergiesSchema,
+      "items",
+      { kind: "drug", substance: "Penicilina" },
+      MAX_SECTION_ROWS,
+    ],
+    ["medicamentos", currentMedicationsSchema, "items", { name: "Losartán" }, MAX_SECTION_ROWS],
+    [
+      "resultados de estudios",
+      studyResultsSchema,
+      "items",
+      { kind: "lab", name: "Glucosa", result: "90 mg/dl" },
+      MAX_SECTION_ROWS,
+    ],
+    [
+      "diagnósticos",
+      diagnosesSchema,
+      "items",
+      { role: "secondary", description: "Gastritis" },
+      MAX_DIAGNOSES,
+    ],
+  ])("%s: acepta el máximo y rechaza uno más", (_nombre, schema, campo, fila, max) => {
+    expect(schema.safeParse({ [campo]: veces(max, fila) }).success).toBe(true);
+    expect(schema.safeParse({ [campo]: veces(max + 1, fila) }).success).toBe(false);
+  });
+
+  it("antecedentes familiares: a lo más una fila por enfermedad del catálogo", () => {
+    const fila = { condition: "diabetes", relatives: ["mother"] };
+    const conditions = (n: number) => ({ conditions: veces(n, fila) });
+    expect(familyHistorySchema.safeParse(conditions(FAMILY_CONDITIONS.length)).success).toBe(true);
+    expect(familyHistorySchema.safeParse(conditions(FAMILY_CONDITIONS.length + 1)).success).toBe(
+      false,
+    );
+  });
+
+  it.each([
+    [
+      "parentescos",
+      familyHistorySchema,
+      RELATIVES,
+      (relatives: string[]) => ({ conditions: [{ condition: "diabetes", relatives }] }),
+    ],
+    [
+      "enfermedades de la infancia",
+      pathologicalHistorySchema,
+      CHILDHOOD_DISEASES,
+      (childhood: string[]) => ({ childhood }),
+    ],
+    [
+      "enfermedades infecciosas",
+      pathologicalHistorySchema,
+      INFECTIOUS_DISEASES,
+      (infectious: string[]) => ({ infectious }),
+    ],
+    [
+      "servicios de la vivienda",
+      nonPathologicalHistorySchema,
+      HOUSING_SERVICES,
+      (services: string[]) => ({ housing: { services } }),
+    ],
+  ])("%s: acepta todas las opciones y rechaza una repetida", (_nombre, schema, opciones, arma) => {
+    expect(schema.safeParse(arma([...opciones])).success).toBe(true);
+    const primera = opciones[0] as string;
+    expect(schema.safeParse(arma([primera, primera])).success).toBe(false);
   });
 });

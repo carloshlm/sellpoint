@@ -7,7 +7,7 @@ import { AppModule } from "../../src/app.module";
 import { PrismaService } from "../../src/infrastructure/prisma/prisma.service";
 import { MAILER } from "../../src/modules/mail/mailer.port";
 import { NoopMailer } from "../../src/modules/mail/noop.mailer";
-import { bearer, type TenantFixture } from "./support/billing-scenario";
+import { BILLING_TEST_PASSWORD, bearer, type TenantFixture } from "./support/billing-scenario";
 import { adminDePlataforma, consultorio, usuarioConRol } from "./support/medical-clinic-scenario";
 import { startTestApp } from "./support/start-test-app";
 
@@ -333,6 +333,71 @@ describe("Consultorio Médico — expediente (F9-CLINIC-19)", () => {
       customerId: "00000000-0000-0000-0000-000000000000",
     }).expect(403);
     await get(viewerToken, "/medical-clinic/stock-search?q=para").expect(403);
+  });
+
+  /**
+   * F10-SEC2-30 (r1-1) — los expedientes son del médico y del administrador. El
+   * Encargado los abre solo si el administrador le da el permiso.
+   */
+  it("el Médico entra a los expedientes; el Encargado no, hasta que el administrador le da el permiso", async () => {
+    const doctorToken = await usuarioConRol(app, negocio, "doctor", "record-doctor");
+    await get(doctorToken, "/medical-clinic/records").expect(200);
+    await get(doctorToken, "/medical-clinic/patients/search?mode=name&q=ana").expect(200);
+    // El Médico no lleva la caja ni el catálogo del negocio.
+    await get(doctorToken, "/users").expect(403);
+
+    const managerToken = await usuarioConRol(app, negocio, "manager", "record-manager");
+    await get(managerToken, "/medical-clinic/records").expect(403);
+    await get(managerToken, "/medical-clinic/patients/search?mode=name&q=ana").expect(403);
+    // Sí conserva el catálogo de estudios: precios, no datos de salud.
+    await get(managerToken, "/medical-clinic/lab-studies").expect(200);
+
+    const roles = (await get(negocio.token, "/roles").expect(200)).body as {
+      id: string;
+      systemKey: string | null;
+      permissionCodes: string[];
+    }[];
+    const manager = roles.find((r) => r.systemKey === "manager");
+    await request(app.getHttpServer())
+      .patch(`/roles/${manager?.id}`)
+      .set("Authorization", bearer(negocio.token))
+      .send({ permissionCodes: [...(manager?.permissionCodes ?? []), "medical_clinic:attend"] })
+      .expect(200);
+    // Cambiar los permisos de un rol vence las sesiones del negocio.
+    const again = await request(app.getHttpServer())
+      .post("/auth/login")
+      .send({ email: negocio.email, password: BILLING_TEST_PASSWORD })
+      .expect(200);
+    negocio.token = (again.body as { accessToken: string }).accessToken;
+    const allowedToken = await usuarioConRol(app, negocio, "manager", "record-manager-ok");
+    await get(allowedToken, "/medical-clinic/records").expect(200);
+  });
+
+  it("no se borra a un paciente con historia clínica (409), y sin ella sí", async () => {
+    const nuevo = async (firstName: string) =>
+      (
+        await post(negocio.token, "/medical-clinic/patients", {
+          firstName,
+          lastName: "Borrable",
+          birthDate: "1980-01-05",
+        }).expect(201)
+      ).body as { id: string };
+    const borrar = (id: string) =>
+      request(app.getHttpServer())
+        .delete(`/reception/customers/${id}`)
+        .set("Authorization", bearer(negocio.token));
+
+    const conHistoria = await nuevo("Con");
+    await post(negocio.token, "/medical-clinic/records", { customerId: conHistoria.id }).expect(
+      201,
+    );
+    const rechazo = await borrar(conHistoria.id).expect(409);
+    expect((rechazo.body as { message: string }).message).toMatch(/historia/i);
+    await get(negocio.token, `/medical-clinic/patients/${conHistoria.id}`).expect(200);
+
+    const sinHistoria = await nuevo("Sin");
+    const hecho = await borrar(sinHistoria.id);
+    expect([200, 204]).toContain(hecho.status);
   });
 
   it("un paciente ajeno no existe para este negocio (404)", async () => {

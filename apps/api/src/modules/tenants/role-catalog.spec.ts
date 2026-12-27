@@ -1,5 +1,7 @@
 import {
+  ensureModuleRoles,
   ensureTraitRoles,
+  MODULE_ROLES,
   resolveRolePermissionCodes,
   TENANT_ROLE_KEYS,
   TENANT_ROLES,
@@ -90,8 +92,10 @@ describe("resolveRolePermissionCodes", () => {
 
   /**
    * F9-CLINIC-05 — tres permisos: `:read` (catálogos), `:manage` (CRUD) y
-   * `:attend` (expedientes). Viewer solo lee; Manager los tres (el médico
-   * suele ser Manager); el vendedor ninguno.
+   * `:attend` (expedientes). Viewer solo lee; el vendedor ninguno. Desde
+   * F10-SEC2-30 (Carlos, 2026-12-26) el Manager administra los estudios pero
+   * NO abre expedientes: son del médico y del administrador, y el Encargado
+   * los ve solo si el administrador le da el permiso.
    */
   describe("permisos del Consultorio Médico (F9-CLINIC-05)", () => {
     const clinico = [
@@ -101,15 +105,17 @@ describe("resolveRolePermissionCodes", () => {
       "medical_clinic:attend",
     ];
 
-    it("Manager recibe los tres, incluido :attend", () => {
+    it("Manager lee y administra los estudios, pero NO atiende: los expedientes no son suyos", () => {
       const result = resolveRolePermissionCodes(clinico);
-      expect(result.manager).toEqual(
-        expect.arrayContaining([
-          "medical_clinic:read",
-          "medical_clinic:manage",
-          "medical_clinic:attend",
-        ]),
-      );
+      expect(result.manager.filter((c) => c.startsWith("medical_clinic:")).sort()).toEqual([
+        "medical_clinic:manage",
+        "medical_clinic:read",
+      ]);
+    });
+
+    it("Admin recibe los tres", () => {
+      const result = resolveRolePermissionCodes(clinico);
+      expect(result.admin.filter((c) => c.startsWith("medical_clinic:"))).toHaveLength(3);
     });
 
     it("Viewer recibe :read y NO :attend", () => {
@@ -507,5 +513,95 @@ describe("ensureTraitRoles (F10-TIPS-REG S13)", () => {
     });
     expect(tx.role.create).not.toHaveBeenCalled();
     expect(tx.rolePermission.createMany).not.toHaveBeenCalled();
+  });
+});
+
+/**
+ * F10-SEC2-30 — el rol de fábrica que nace con un MÓDULO: el «Médico», al
+ * encender el Consultorio. Mismo molde que el Mesero (lista cerrada, fuera de
+ * las reglas automáticas), pero lo trae el módulo y no el tipo de negocio:
+ * el Consultorio se pacta por negocio.
+ */
+describe("MODULE_ROLES: el Médico (F10-SEC2-30)", () => {
+  it("es de clave doctor, «Médico»/«Doctor», del módulo medical_clinic, con solo leer los estudios y atender", () => {
+    expect(MODULE_ROLES).toEqual([
+      {
+        key: "doctor",
+        name: { es: "Médico", en: "Doctor" },
+        moduleKey: "medical_clinic",
+        permissionCodes: ["medical_clinic:read", "medical_clinic:attend"],
+      },
+    ]);
+  });
+
+  it("no nace en todo negocio ni por el tipo de negocio", () => {
+    expect(TENANT_ROLE_KEYS).not.toContain("doctor");
+    expect(TRAIT_ROLES.map((r) => r.key)).not.toContain("doctor");
+  });
+});
+
+describe("ensureModuleRoles (F10-SEC2-30)", () => {
+  function buildTx(opciones?: { existentes?: { id: string }[]; locale?: "es" | "en" | null }) {
+    return {
+      role: {
+        findMany: jest.fn().mockResolvedValue(opciones?.existentes ?? []),
+        create: jest.fn(({ data }: { data: Record<string, unknown> }) =>
+          Promise.resolve({ id: "role-doctor", ...data }),
+        ),
+      },
+      user: {
+        findFirst: jest
+          .fn()
+          .mockResolvedValue(
+            opciones?.locale === null ? null : { locale: opciones?.locale ?? "es" },
+          ),
+      },
+      permission: {
+        findMany: jest.fn().mockResolvedValue([
+          { id: "p-read", code: "medical_clinic:read" },
+          { id: "p-attend", code: "medical_clinic:attend" },
+        ]),
+      },
+      rolePermission: { createMany: jest.fn().mockResolvedValue({ count: 2 }) },
+    };
+  }
+
+  it("al encender el Consultorio crea el Médico, con su clave, el nombre en el idioma del dueño y sus dos permisos", async () => {
+    const tx = buildTx({ locale: "en" });
+
+    const creados = await ensureModuleRoles(tx as never, "tenant-1", "medical_clinic");
+
+    expect(tx.role.create).toHaveBeenCalledWith({
+      data: { tenantId: "tenant-1", systemKey: "doctor", name: "Doctor" },
+    });
+    expect(tx.rolePermission.createMany).toHaveBeenCalledWith({
+      data: [
+        { roleId: "role-doctor", permissionId: "p-read" },
+        { roleId: "role-doctor", permissionId: "p-attend" },
+      ],
+    });
+    expect(creados).toEqual([{ id: "role-doctor", systemKey: "doctor", name: "Doctor" }]);
+  });
+
+  it("si el negocio ya tiene su Médico (por clave, o un rol llamado «Médico» o «Doctor») no crea otro", async () => {
+    const tx = buildTx({ existentes: [{ id: "role-propio" }] });
+
+    expect(await ensureModuleRoles(tx as never, "tenant-1", "medical_clinic")).toEqual([]);
+
+    expect(tx.role.findMany).toHaveBeenCalledWith({
+      where: {
+        tenantId: "tenant-1",
+        OR: [{ systemKey: "doctor" }, { name: { in: ["Médico", "Doctor"] } }],
+      },
+      select: { id: true },
+    });
+    expect(tx.role.create).not.toHaveBeenCalled();
+  });
+
+  it("encender otro módulo no consulta ni escribe nada", async () => {
+    const tx = buildTx();
+    expect(await ensureModuleRoles(tx as never, "tenant-1", "reception")).toEqual([]);
+    expect(tx.role.findMany).not.toHaveBeenCalled();
+    expect(tx.role.create).not.toHaveBeenCalled();
   });
 });

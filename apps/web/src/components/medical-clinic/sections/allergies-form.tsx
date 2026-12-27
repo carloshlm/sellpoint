@@ -1,4 +1,4 @@
-import { ALLERGY_KINDS, ALLERGY_SEVERITIES } from "@sellpoint/shared";
+import { ALLERGY_KINDS, ALLERGY_SEVERITIES, MAX_SECTION_ROWS } from "@sellpoint/shared";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { RowList } from "@/components/form/row-list";
@@ -81,6 +81,7 @@ export function AllergiesForm({
         <RowList
           rows={items}
           onChange={setItems}
+          max={MAX_SECTION_ROWS}
           emptyRow={() => ({ kind: "drug", substance: "", reaction: "", severity: "" })}
           addLabel={k("add")}
           label={k("list")}

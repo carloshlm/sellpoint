@@ -1,4 +1,9 @@
-import { CHILDHOOD_DISEASES, CHRONIC_CONDITIONS, INFECTIOUS_DISEASES } from "@sellpoint/shared";
+import {
+  CHILDHOOD_DISEASES,
+  CHRONIC_CONDITIONS,
+  INFECTIOUS_DISEASES,
+  MAX_SECTION_ROWS,
+} from "@sellpoint/shared";
 import { useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { NumberField } from "@/components/form/number-field";
@@ -229,6 +234,7 @@ export function PathologicalHistoryForm({
           <RowList
             rows={chronic}
             onChange={setChronic}
+            max={MAX_SECTION_ROWS}
             emptyRow={() => ({ condition: "", otherLabel: "", sinceYear: "", treatment: "" })}
             addLabel={k("addChronic")}
             label={k("chronic")}
@@ -271,6 +277,7 @@ export function PathologicalHistoryForm({
           <RowList
             rows={surgeries}
             onChange={setSurgeries}
+            max={MAX_SECTION_ROWS}
             emptyRow={() => ({ procedure: "", year: "", notes: "" })}
             addLabel={k("addSurgery")}
             label={k("surgeries")}
@@ -306,6 +313,7 @@ export function PathologicalHistoryForm({
           <RowList
             rows={traumas}
             onChange={setTraumas}
+            max={MAX_SECTION_ROWS}
             emptyRow={() => ({ description: "", year: "" })}
             addLabel={k("addTrauma")}
             label={k("traumas")}
@@ -365,6 +373,7 @@ export function PathologicalHistoryForm({
           <RowList
             rows={hospitalizations}
             onChange={setHospitalizations}
+            max={MAX_SECTION_ROWS}
             emptyRow={() => ({ reason: "", year: "" })}
             addLabel={k("addHospitalization")}
             label={k("hospitalizations")}

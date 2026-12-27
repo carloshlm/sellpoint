@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException } from "@nestjs/common";
+import { ConflictException, Injectable, NotFoundException } from "@nestjs/common";
 import { ageFromBirthDate, endOfDayUtc, localCalendarDate, startOfDayUtc } from "@sellpoint/shared";
 import type { Prisma } from "../../generated/prisma/client";
 import { PrismaService } from "../../infrastructure/prisma/prisma.service";
@@ -204,6 +204,17 @@ export class CustomersService {
       const actual = await tx.customer.findFirst({ where: { id, tenantId: user.tenantId } });
       if (!actual) {
         throw new NotFoundException({ message: "reception.customer_not_found" });
+      }
+      // F10-SEC2-30: el expediente se conserva por ley y es de esta persona.
+      // Borrarla lo dejaba sin dueño: ya no salía al buscarla y su siguiente
+      // consulta empezaba en blanco. El candado forma a quien esté abriendo una
+      // consulta en ese instante, para que se cuente.
+      await tx.$queryRaw`SELECT id FROM customers WHERE id = ${id}::uuid FOR UPDATE`;
+      const expedientes = await tx.medicalClinicRecord.count({
+        where: { tenantId: user.tenantId, patientCustomerId: id },
+      });
+      if (expedientes > 0) {
+        throw new ConflictException({ message: "reception.customer_has_medical_records" });
       }
       await tx.customer.delete({ where: { id } });
       await this.auditService.record(tx, {
