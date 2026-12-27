@@ -1,6 +1,8 @@
 /**
  * Los anchos de los importes en un renglón de compra o de orden (Carlos,
  * 2026-12-26: a su cliente la tabla de la factura no le cabía en el monitor).
+ * También los usa la de movimientos (`document-detail.tsx`): en una entrada se
+ * salían «Quitar línea» y el motivo del error.
  *
  * Un `MoneyInput` suelto en una celda pide el ancho que el navegador le da a
  * un campo de veinte letras: 245 px para escribir «9.88». Con dos por renglón,
@@ -33,9 +35,16 @@ export const LINE_COST_NOTE = "ml-auto block max-w-56 text-muted-foreground text
 export const LINE_TABLE =
   "w-full text-sm max-2xl:[--skin-table-head-tracking:0] max-2xl:[&_:is(td,th)]:px-1";
 
-/** El nombre de una presentación es libre («Caja con 24 frascos de 120 ml»): el selector no ensancha la columna, y abierto se lee completo. */
-export const LINE_PRESENTATION_FIELD =
-  "h-9 rounded-md border border-input bg-background px-2 text-sm max-2xl:max-w-25 max-2xl:px-1";
+/**
+ * El nombre de una presentación es libre («Caja con 24 frascos de 120 ml»): el
+ * selector no ensancha la columna, y abierto se lee completo. El tope deja ver
+ * entero «Caja con 24» en los quince temas —con 100 px se leía «Caja con 2»— y
+ * lo que no cabe termina en «…», para que un nombre a medias se note. En una
+ * pantalla ancha también hay tope: en Windows, con la escala al 125 %, un
+ * monitor común mide 1536 y la barra de desplazamiento le quita 17.
+ */
+export const LINE_PRESENTATION_LIMIT = "max-w-36 text-ellipsis max-2xl:max-w-27 max-2xl:px-1";
+export const LINE_PRESENTATION_FIELD = `h-9 rounded-md border border-input bg-background px-2 text-sm ${LINE_PRESENTATION_LIMIT}`;
 
 /** Un código de barras no tiene dónde partirse: sin esto, sus trece cifras mandan sobre el ancho del producto. */
 export const LINE_SKU = "wrap-anywhere font-mono text-muted-foreground text-xs";

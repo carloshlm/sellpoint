@@ -94,7 +94,7 @@ export function LotCells({
       <td className="px-1.5 py-2">
         <DateField
           label={expiresLabel}
-          className="[&>label]:sr-only max-2xl:[&_input]:px-2"
+          className="[&>label]:sr-only max-2xl:[&_input]:px-1"
           value={expiresAt}
           min={businessLotExpiryToday(timeZone)}
           max={LOT_EXPIRY_MAX_DATE}

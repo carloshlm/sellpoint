@@ -28,6 +28,11 @@ import { LineCounts } from "@/components/common/line-counts";
 import { Money } from "@/components/common/money";
 import { WarehouseTag } from "@/components/common/warehouse-tag";
 import { MoneyInput } from "@/components/form/money-input";
+import {
+  LINE_COST_FIELD,
+  LINE_PRESENTATION_LIMIT,
+  LINE_TABLE,
+} from "@/components/purchases/line-field-widths";
 import { Button } from "@/components/ui/button";
 import { CaptureUnitToggle } from "@/components/ui/capture-unit-toggle";
 import { ScrollableTable } from "@/components/ui/scrollable-table";
@@ -464,7 +469,7 @@ export function DocumentDetail({ documentId }: DocumentDetailProps) {
         <p className="text-muted-foreground text-sm">{t("inventory.document.emptyLines")}</p>
       ) : (
         <ScrollableTable>
-          <table className="w-full text-sm">
+          <table className={LINE_TABLE}>
             <thead>
               <tr className="border-b text-left text-muted-foreground">
                 <th className="px-2 py-2 font-medium">#</th>
@@ -1116,7 +1121,7 @@ function LineRow({
         </td>
         <td className="px-2 py-2">
           <div className={`${LINE_CELL} flex-wrap gap-x-2`}>
-            <span className="font-mono">{row.sku}</span>
+            <span className="wrap-anywhere font-mono">{row.sku}</span>
             {product !== undefined && <span className="text-muted-foreground">{product.name}</span>}
           </div>
         </td>
@@ -1207,7 +1212,7 @@ function LineRow({
                     id={`line-${row.lineNo}-presentation`}
                     value={row.presentationId ?? ""}
                     onChange={(event) => guardarPresentacion.mutate(event.target.value || null)}
-                    className="rounded-md border border-input bg-background px-2 py-1 text-sm"
+                    className={`rounded-md border border-input bg-background px-2 py-1 text-sm ${LINE_PRESENTATION_LIMIT}`}
                   >
                     {/*
                 La opción sintética "Unidad base" solo existe si ninguna
@@ -1236,7 +1241,7 @@ function LineRow({
                   <label htmlFor={`line-${row.lineNo}-quantity`} className="sr-only">
                     {t("inventory.document.quantity")}
                   </label>
-                  <div className="flex items-center gap-1.5">
+                  <div className="flex flex-wrap items-center gap-1.5 min-[1700px]:flex-nowrap">
                     <input
                       id={`line-${row.lineNo}-quantity`}
                       ref={refDeCantidad(setQuantity)}
@@ -1246,7 +1251,7 @@ function LineRow({
                       placeholder={quantityPlaceholder ?? undefined}
                       aria-invalid={quantityError !== null ? true : undefined}
                       onChange={(event) => typeQuantity(event.target.value)}
-                      className="w-24 rounded-md border border-input bg-background px-2 py-1 text-sm"
+                      className="w-24 rounded-md border border-input bg-background px-2 py-1 text-sm max-2xl:w-21 max-2xl:px-1.5"
                     />
                     <CaptureUnitToggle
                       baseUnit={baseUnit}
@@ -1285,7 +1290,7 @@ function LineRow({
                 <MoneyInput
                   id={`line-${row.lineNo}-unit-cost`}
                   ref={registrarCampo(setUnitCost)}
-                  className="w-40"
+                  className={`${LINE_COST_FIELD} ml-0`}
                   aria-invalid={costoInvalido ? true : undefined}
                   value={unitCost}
                   onChange={setUnitCost}
@@ -1337,7 +1342,7 @@ function LineRow({
                         // lo que se guarda.
                         setLotCode(normalizeLotCode(event.target.value))
                       }
-                      className="w-28 rounded-md border border-input bg-background px-2 py-1 text-sm"
+                      className="w-28 rounded-md border border-input bg-background px-2 py-1 text-sm max-2xl:w-26"
                     />
                   </>
                 ) : (
@@ -1363,7 +1368,7 @@ function LineRow({
                       max={LOT_EXPIRY_MAX_DATE}
                       aria-invalid={errorCaducidad !== null ? true : undefined}
                       onChange={(event) => setExpiresAt(event.target.value)}
-                      className="rounded-md border border-input bg-background px-2 py-1 text-sm"
+                      className="rounded-md border border-input bg-background px-2 py-1 text-sm max-2xl:px-1"
                     />
                   </>
                 ) : row.expiresAt === null ? (
@@ -1416,7 +1421,7 @@ function LineRow({
                   value={location}
                   onChange={(event) => setLocation(event.target.value)}
                   placeholder={t("inventory.document.locationPlaceholder")}
-                  className="w-24 rounded-md border border-input bg-background px-2 py-1 text-sm"
+                  className="w-24 rounded-md border border-input bg-background px-2 py-1 text-sm max-2xl:px-1 2xl:w-28"
                 />
               </>
             ) : (

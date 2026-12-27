@@ -218,7 +218,11 @@ export function ExpensesList({
                         <span className="text-muted-foreground">—</span>
                       )}
                     </td>
-                    <td className="max-w-64 truncate p-2" title={gasto.description}>
+                    {/* En un monitor de 1280 cede lugar: con 256 px se salía «Ver». */}
+                    <td
+                      className="max-w-64 truncate p-2 max-2xl:max-w-44"
+                      title={gasto.description}
+                    >
                       {gasto.description}
                     </td>
                     <td className="p-2 text-right tabular-nums">

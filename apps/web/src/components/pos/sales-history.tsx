@@ -168,8 +168,11 @@ export function SalesHistory() {
       ) : data?.rows.length === 0 ? (
         <p className="text-muted-foreground text-sm">{t("pos.history.empty")}</p>
       ) : (
+        // Diez columnas con los canales: en un monitor de 1280 se salía
+        // «Cancelar». Menos aire entre columnas y los encabezados sin el
+        // espaciado que les ponen algunos temas.
         <ScrollableTable>
-          <table className="w-full text-sm">
+          <table className="w-full text-sm max-2xl:[--skin-table-head-tracking:0] max-2xl:[&_:is(td,th)]:px-1">
             <thead>
               <tr className={`border-b ${TABLE_HEAD_ROW}`}>
                 <th className="p-2">{t("pos.history.folioColumn")}</th>
