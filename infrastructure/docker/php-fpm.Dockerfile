@@ -5,7 +5,7 @@
 #
 # Se mantiene PINEADA por digest (nunca `latest`): una imagen base que cambia
 # sola bajo los pies es un cambio de runtime que nadie revisó.
-FROM php:8.3-fpm-alpine@sha256:bf90236449d333cef008b1f01c72a3d4f11a6470a74629665e4c6b6158f03fc8
+FROM php:8.6-fpm-alpine@sha256:c4b07d9447585a52c9a8436ef86b416be68c9ba69cc6cfc174ad5a274be76499
 
 # libpq: runtime de Postgres. postgresql-dev: headers para compilar la
 # extensión — va en la MISMA capa que el build y se borra al final, así no
