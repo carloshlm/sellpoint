@@ -25,6 +25,7 @@
   },
   "form": {
     "submitting": "Sending…",
+    "characterCount": "{{length}} of {{max}} characters",
     "cancel": "Cancel",
     "showPassword": "Show password",
     "hidePassword": "Hide password",

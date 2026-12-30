@@ -1,5 +1,5 @@
 import { Injectable, UnprocessableEntityException } from "@nestjs/common";
-import { classifyGtin, cleanGtin, normalizeCode } from "@sellpoint/shared";
+import { classifyGtin, cleanGtin, normalizeCode, PRODUCT_NAME_MAX } from "@sellpoint/shared";
 import type { Prisma } from "../../generated/prisma/client";
 import { PrismaService } from "../../infrastructure/prisma/prisma.service";
 import { AuditService } from "../audit/audit.service";
@@ -116,7 +116,10 @@ export class QuickAddService {
         // ninguno de los dos puede ser el código interno de una presentación.
         await lockCatalogCodes(tx, user.tenantId);
         const existentes = await this.presentacionesPorCodigo(tx, lineas);
-        const conflictos = await this.skusOcupados(tx, user.tenantId, lineas, existentes);
+        const conflictos = [
+          ...this.nombresLargos(lineas, existentes),
+          ...(await this.skusOcupados(tx, user.tenantId, lineas, existentes)),
+        ];
         if (conflictos.length > 0) {
           throw this.rechazo(conflictos);
         }
@@ -303,6 +306,26 @@ export class QuickAddService {
             },
           ];
     });
+  }
+
+  /** Los nombres que no caben, solo de lo que se va a crear. */
+  private nombresLargos(
+    lineas: { numero: number; code: string; name: string; formas: string[] }[],
+    existentes: Map<string, KnownPresentation>,
+  ): QuickAddLineError[] {
+    return lineas
+      .filter(
+        (linea) =>
+          linea.name.length > PRODUCT_NAME_MAX &&
+          !linea.formas.some((forma) => existentes.has(forma)),
+      )
+      .map((linea) => ({
+        line: linea.numero,
+        itemCode: linea.code,
+        field: "name",
+        message: "validation.max_length",
+        args: { max: PRODUCT_NAME_MAX },
+      }));
   }
 
   /** El mismo código dos veces en el envío: la segunda nombra a la primera. */

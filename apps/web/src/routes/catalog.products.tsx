@@ -4,10 +4,12 @@ import {
   isUnitCode,
   isValidBarcode,
   normalizeCode,
+  PRODUCT_NAME_MAX,
   UNIT_CODES,
   UNITS,
   type UnitCode,
   unitName,
+  VARIANT_NAME_MAX,
 } from "@sellpoint/shared";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { Lock } from "lucide-react";
@@ -23,6 +25,7 @@ import { PresentationsTab } from "@/components/catalog/presentations-tab";
 import { ProductImportDialog } from "@/components/catalog/product-import-dialog";
 import { ConfirmDialog } from "@/components/common/confirm-dialog";
 import { Money } from "@/components/common/money";
+import { countedLength } from "@/components/form/character-count";
 import { PricingFieldset } from "@/components/form/pricing-fieldset";
 import { SelectField } from "@/components/form/select-field";
 import { TextField } from "@/components/form/text-field";
@@ -39,6 +42,7 @@ import { Label } from "@/components/ui/label";
 import { ROW_ACTIONS_CELL, RowAction, RowActionsHead } from "@/components/ui/row-action";
 import { SuccessNotice } from "@/components/ui/success-notice";
 import {
+  ITEM_NAME_CELL,
   Table,
   TableBody,
   TableCell,
@@ -356,7 +360,7 @@ function ProductsContent() {
               {(data?.items ?? []).map((product) => (
                 <TableRow key={product.id} data-testid={`product-${product.sku}`}>
                   <TableCell className="font-medium">{product.sku}</TableCell>
-                  <TableCell>
+                  <TableCell className={ITEM_NAME_CELL}>
                     {/* El nombre abre la ficha como «Ver» (Carlos, 2026-09-02): un
                         botón que hereda fuente y color. Se subraya al pasar el
                         cursor, como en Costo contra precio (2026-12-24). */}
@@ -485,7 +489,8 @@ function ProductsContent() {
 function ModelCell({ product }: { product: Parameters<typeof listedModelOf>[0] }) {
   const model = listedModelOf(product);
   return (
-    <TableCell>
+    // El mínimo, solo si hay un nombre que cuidar: un «—» no pide ese lugar.
+    <TableCell className={model === null ? undefined : ITEM_NAME_CELL}>
       {model === null ? (
         <span className="text-muted-foreground">—</span>
       ) : (
@@ -569,7 +574,7 @@ function ProductDetailPanel({
   return (
     <div ref={panelRef} className="flex flex-col gap-6 scroll-mt-20">
       <header>
-        <h1 className="text-2xl font-semibold">{product.name}</h1>
+        <h1 className="break-words text-2xl font-semibold">{product.name}</h1>
         <p className="text-sm text-muted-foreground">{product.sku}</p>
       </header>
 
@@ -989,12 +994,21 @@ function ProductForm({
     return clave === null ? null : t(clave);
   };
 
+  /** El tope del nombre es para uno NUEVO: los de antes más largos se conservan. */
+  const cambiaElNombre = esAlta || name.trim() !== product?.name;
+  /** Una variante lleva también la talla y el color: el suyo es más largo. */
+  const topeDelNombre = product?.modelId ? VARIANT_NAME_MAX : PRODUCT_NAME_MAX;
+
   /** Lo que se puede saber sin preguntarle al API. Lo demás lo dice el API. */
   function erroresAntesDeMandar(): Record<string, string> {
     const errores: Record<string, string> = {};
     const codigo = errorDelCodigo();
     if (codigo !== null) {
       errores.barcode = codigo;
+    }
+    const sobran = countedLength(name) - topeDelNombre;
+    if (cambiaElNombre && sobran > 0) {
+      errores.name = t("products.form.nameTooLong", { count: sobran, max: topeDelNombre });
     }
     const minimo = stockMin.trim() === "" ? 0 : Number(stockMin);
     if (!Number.isFinite(minimo) || minimo < 0) {
@@ -1198,7 +1212,9 @@ function ProductForm({
         label={t("products.form.name")}
         value={name}
         ref={nombreRef}
-        maxLength={200}
+        // Solo mientras se escribe uno nuevo: quien abre la ficha por el precio
+        // no necesita contar las letras de un nombre que no va a tocar.
+        countMax={cambiaElNombre ? topeDelNombre : undefined}
         error={fieldErrors.name}
         disabled={!canManage}
         onChange={(event) => {

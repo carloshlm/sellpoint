@@ -63,6 +63,8 @@
     "invalidBarcode": "El código de barras debe tener entre 6 y 14 dígitos, sin letras ni símbolos. Si es un código tuyo, escríbelo en «Código interno».",
     "isComposite": "Se arma a partir de otros productos del catálogo",
     "name": "Nombre",
+    "nameTooLong_one": "El nombre lleva hasta {{max}} caracteres: te sobra {{count}}.",
+    "nameTooLong": "El nombre lleva hasta {{max}} caracteres: te sobran {{count}}.",
     "price": "Precio de venta",
     "price_included": "Precio de venta (con impuesto incluido)",
     "price_excluded": "Precio de venta (sin impuesto)",

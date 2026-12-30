@@ -506,6 +506,21 @@ describe("Modelos con variantes por HTTP (F10-VARIANT-03 a 06)", () => {
       const negocio = await registerTenant(app, "models-detail");
       const modelo = await crearModelo(negocio, tenis("DET"));
       const blanco26 = varianteDe(modelo, ["26", "Blanco"]);
+      // Editada desde su ficha, una variante conserva su tope de 200: el nombre
+      // lleva también la talla y el color.
+      const nombre = async (largo: number, estado: number) =>
+        await http()
+          .patch(`/products/${blanco26.id}`)
+          .set("Authorization", bearer(negocio.token))
+          .send({ name: "a".repeat(largo) })
+          .expect(estado);
+      await nombre(201, 400);
+      await nombre(200, 200);
+      await http()
+        .patch(`/products/${blanco26.id}`)
+        .set("Authorization", bearer(negocio.token))
+        .send({ name: blanco26.name })
+        .expect(200);
       await http()
         .patch(`/products/${blanco26.id}`)
         .set("Authorization", bearer(negocio.token))

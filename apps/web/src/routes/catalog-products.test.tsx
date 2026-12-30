@@ -1398,7 +1398,7 @@ describe("el alta dice qué campo está mal y por qué", () => {
       statusCode: 400,
       code: "products.invalid_body",
       message: "Los datos enviados no son válidos.",
-      errors: [{ key: "name", message: "Máximo 200 caracteres." }],
+      errors: [{ key: "name", message: "Máximo 120 caracteres." }],
     });
     const user = await abrirAlta();
 
@@ -1407,7 +1407,9 @@ describe("el alta dice qué campo está mal y por qué", () => {
     await user.click(screen.getByRole("button", { name: "Guardar" }));
 
     const nombre = screen.getByLabelText(/^nombre/i);
-    await waitFor(() => expect(nombre).toHaveAccessibleDescription("Máximo 200 caracteres."));
+    await waitFor(() =>
+      expect(nombre).toHaveAccessibleDescription("Máximo 120 caracteres. 4 de 120 caracteres"),
+    );
     await waitFor(() => expect(nombre).toHaveFocus());
   });
 
@@ -1741,6 +1743,86 @@ describe("el selector «Impuesto» del producto (F4-TAX-15)", () => {
       expect(mockedProducts.createProduct).toHaveBeenCalledWith(
         expect.objectContaining({ taxGroupId: null }),
         expect.anything(),
+      ),
+    );
+  });
+});
+
+/**
+ * Carlos (2026-12-30): el nombre lleva hasta 120 caracteres y el campo dice
+ * cuántos van. Se avisa en lugar de cortar: un nombre pegado que se trunca
+ * solo se guarda mal sin que nadie lo note.
+ */
+describe("el tope del nombre del producto", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    useAuthStore.getState().clearAuth();
+    mockedCatalogs.listCatalogs.mockResolvedValue([]);
+    mockedCatalogs.listFields.mockResolvedValue([]);
+    mockedProducts.updateProduct.mockResolvedValue(PRODUCT);
+  });
+
+  const abrirAlta = async () => {
+    mockedProducts.listProducts.mockResolvedValue({
+      items: [{ ...PRODUCT, price: "0.02" }],
+      total: 1,
+      page: 1,
+      pageSize: 20,
+    });
+    await openProduct();
+    const user = userEvent.setup();
+    return user;
+  };
+
+  it("al cambiarlo cuenta los caracteres, avisa cuántos sobran y no guarda", async () => {
+    const user = await abrirAlta();
+    const nombre = await screen.findByLabelText("Nombre");
+    // Sin tocarlo no hay contador: no estorba a quien viene por el precio.
+    expect(screen.queryByText(/de 120 caracteres/)).not.toBeInTheDocument();
+
+    await user.clear(nombre);
+    await user.click(nombre);
+    await user.paste("a".repeat(120));
+    expect(screen.getByText("120 de 120 caracteres")).not.toHaveClass("text-destructive");
+    expect(nombre).toHaveAccessibleDescription("120 de 120 caracteres");
+
+    await user.paste("bcd");
+    // No se cortó: están los 123.
+    expect(nombre).toHaveValue(`${"a".repeat(120)}bcd`);
+    expect(screen.getByText("123 de 120 caracteres")).toHaveClass("text-destructive");
+
+    await user.click(screen.getByRole("button", { name: "Guardar" }));
+    expect(
+      await screen.findByText("El nombre lleva hasta 120 caracteres: te sobran 3."),
+    ).toBeInTheDocument();
+    expect(mockedProducts.updateProduct).not.toHaveBeenCalled();
+  });
+
+  it("una variante conserva su tope de 200: su nombre lleva también la talla y el color", async () => {
+    mockedProducts.getProduct.mockResolvedValue({ ...PRODUCT, modelId: "model-1" });
+    const user = await abrirAlta();
+    const nombre = await screen.findByLabelText("Nombre");
+    await user.clear(nombre);
+    await user.click(nombre);
+    await user.paste("a".repeat(150));
+    expect(screen.getByText("150 de 200 caracteres")).not.toHaveClass("text-destructive");
+
+    await user.click(screen.getByRole("button", { name: "Guardar" }));
+    await waitFor(() => expect(mockedProducts.updateProduct).toHaveBeenCalled());
+  });
+
+  it("un nombre más largo que ya estaba guardado no impide editar lo demás", async () => {
+    const largo = `Jarabe ${"x".repeat(150)}`;
+    mockedProducts.getProduct.mockResolvedValue({ ...PRODUCT, name: largo });
+    const user = await abrirAlta();
+    expect(await screen.findByLabelText("Nombre")).toHaveValue(largo);
+
+    await user.click(screen.getByRole("button", { name: "Guardar" }));
+
+    await waitFor(() =>
+      expect(mockedProducts.updateProduct).toHaveBeenCalledWith(
+        "prod-1",
+        expect.objectContaining({ name: largo }),
       ),
     );
   });

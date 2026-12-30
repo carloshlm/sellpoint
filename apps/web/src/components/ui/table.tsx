@@ -84,6 +84,18 @@ export const TABLE_ROW_HOVER = "transition-colors hover:bg-muted/50";
 export const TABLE_PIN_FULL_WIDTH_ROW =
   "[&_td[colspan]:only-child>*]:sticky [&_td[colspan]:only-child>*]:left-2 [&_td[colspan]:only-child>*]:max-w-[calc(var(--table-visible-width)-1rem)]";
 
+/**
+ * La celda con el nombre de un artículo (Carlos, 2026-12-30). Un nombre como
+ * «Ampicilina/metamizol/guaifenesina/clorfenamina» es UNA palabra para el
+ * navegador: ensanchaba la tabla y sacaba el Total de la pantalla. Aquí se
+ * parte donde haga falta.
+ *
+ * El mínimo va junto: con `wrap-anywhere` la columna podría encogerse hasta una
+ * letra por renglón en cuanto las demás pidieran lugar. Y solo en ESTA celda:
+ * un folio, una fecha o un importe partidos se leen como otro dato.
+ */
+export const ITEM_NAME_CELL = "min-w-36 wrap-anywhere";
+
 function TableHeader({ className, ...props }: React.ComponentProps<"thead">) {
   return (
     <thead

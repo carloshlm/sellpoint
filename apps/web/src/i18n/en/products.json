@@ -63,6 +63,8 @@
     "invalidBarcode": "The barcode must be 6 to 14 digits, with no letters or symbols. If it's your own code, enter it as the internal code.",
     "isComposite": "Built from other products in the catalog",
     "name": "Name",
+    "nameTooLong_one": "Names can have up to {{max}} characters: remove {{count}}.",
+    "nameTooLong": "Names can have up to {{max}} characters: remove {{count}}.",
     "price": "Price",
     "price_included": "Price (tax included)",
     "price_excluded": "Price (before tax)",

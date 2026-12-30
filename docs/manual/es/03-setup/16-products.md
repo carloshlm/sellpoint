@@ -40,6 +40,11 @@ uses, la lista se ve igual que siempre.
      en **Código de barras**.
 3. Escribe el **Nombre** como lo vas a buscar en la caja: marca, producto y
    tamaño. «Agua natural 1 L» y «Agua natural 600 ml» son dos productos.
+   Lleva hasta **120 caracteres**, y debajo del campo ves cuántos van: si te
+   pasas, el contador se pone en rojo y al guardar te dice cuántos sobran. Un
+   producto que ya tenía un nombre más largo lo conserva; solo se te pide
+   acortarlo si se lo cambias. Las tallas y colores de un modelo llevan hasta
+   200, porque su nombre incluye esos datos.
 4. Elige la **Unidad base**: **Pieza** para lo que se cuenta, o una unidad de
    peso, volumen o longitud (kilogramo, litro, metro…) para lo que se mide.
    Usa la unidad en la que pones el precio: el queso que vendes por kilo va en
@@ -169,7 +174,9 @@ es lo más rápido: escaneas, escribes el precio y sigues con el siguiente.
 2. Escanea un código (o tecléalo y presiona Enter). Cada código agrega una línea.
 3. Revisa el nombre. La etiqueta de cada línea te dice qué pasó: **Nombre
    sugerido** si lo encontramos, **Escribe el nombre** si el código es nuevo,
-   **Ya lo tienes** si el producto ya está en tu catálogo.
+   **Ya lo tienes** si el producto ya está en tu catálogo. Un nombre nuevo
+   lleva hasta 120 caracteres; cuando se acerca a ese límite, el contador
+   aparece debajo.
 4. Escribe el **Precio de venta**. Enter te regresa al código de barras para el
    siguiente.
 5. Al terminar, presiona **Dar de alta** y confirma.

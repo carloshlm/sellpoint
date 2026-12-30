@@ -71,6 +71,8 @@ export interface Presentation {
 
 export interface ProductDetail
   extends Omit<ProductListItem, "price" | "matchedPresentation" | "presentations"> {
+  /** El modelo del que es una talla o un color; `null` o ausente si va suelto. */
+  modelId?: string | null;
   stockMin: string;
   location: string | null;
   presentations: Presentation[];

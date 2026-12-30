@@ -651,6 +651,41 @@ describe("Carga rápida de catálogo (F10-QUICKCAT)", () => {
     expect(await screen.findByText(/2 productos nuevos/)).toBeInTheDocument();
   });
 
+  it("un nombre sugerido de más de 120 caracteres se marca y frena el alta", async () => {
+    mocked.lookupBarcode.mockResolvedValue(enCatalogoGlobal("7501055300013", "a".repeat(121)));
+    const user = await abrir();
+    await escanear(user, "7501055300013");
+    const nombre = await screen.findByDisplayValue("a".repeat(121));
+    // El contador solo aparece al acercarse al tope: ochenta líneas con
+    // contador serían ruido.
+    expect(screen.getByText("121 de 120 caracteres")).toHaveClass("text-destructive");
+    await user.type(screen.getByLabelText("Precio de venta"), "10");
+
+    await user.click(screen.getByRole("button", { name: /Dar de alta/ }));
+    expect(
+      await screen.findByText("El nombre lleva hasta 120 caracteres: te sobra 1."),
+    ).toBeInTheDocument();
+    expect(mocked.quickAddProducts).not.toHaveBeenCalled();
+
+    await user.clear(nombre);
+    await user.type(nombre, "Refresco");
+    expect(screen.queryByText(/de 120 caracteres/)).not.toBeInTheDocument();
+  });
+
+  it("un producto que ya tienes con un nombre más largo sí cambia de precio", async () => {
+    mocked.lookupBarcode.mockResolvedValue(
+      yaEsDelNegocio("7501055300013", "a".repeat(150), "10.00"),
+    );
+    mocked.quickAddProducts.mockResolvedValue({ created: 0, updated: 1, contributed: 0 });
+    const user = await abrir();
+    await escanear(user, "7501055300013");
+    await screen.findByDisplayValue("a".repeat(150));
+    expect(screen.queryByText(/de 120 caracteres/)).not.toBeInTheDocument();
+
+    await darDeAlta(user);
+    await waitFor(() => expect(mocked.quickAddProducts).toHaveBeenCalledTimes(1));
+  });
+
   it("una línea sin precio frena el alta y lo dice, sin mandar nada", async () => {
     mocked.lookupBarcode.mockResolvedValue(enCatalogoGlobal("7501055300013", "Refresco 600 ml"));
     const user = await abrir();

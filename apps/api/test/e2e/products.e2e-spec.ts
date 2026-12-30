@@ -351,6 +351,37 @@ describe("Productos, presentaciones y composición (F2-PROD/PRESENT/BOM)", () =>
       }).expect(201);
     });
 
+    it("el nombre admite 120 caracteres; uno más largo ya guardado se conserva al editar", async () => {
+      const { token, tenantId } = await registerAndLogin();
+      const sku = () => `N-${randomUUID().slice(0, 8)}`;
+      const patch = (id: string, body: Record<string, unknown>) =>
+        request(app.getHttpServer())
+          .patch(`/products/${id}`)
+          .set("Authorization", bearer(token))
+          .send(body);
+      const demasiado = [
+        { key: "name", message: "Máximo 120 caracteres.", code: "validation.max_length" },
+      ];
+
+      const nuevo = await createProduct(token, { sku: sku(), name: "a".repeat(121) }).expect(400);
+      expect((nuevo.body as { errors: unknown }).errors).toEqual(demasiado);
+      const creado = await createProduct(token, { sku: sku(), name: "a".repeat(120) }).expect(201);
+      const { id } = creado.body as { id: string };
+
+      // Uno de antes del tope: el nombre viaja en cada guardado de la ficha.
+      const viejo = `Jarabe ${"x".repeat(230)}`;
+      await prisma.withTenantContext(tenantId, (tx) =>
+        tx.product.update({ where: { id }, data: { name: viejo } }),
+      );
+      const precio = await patch(id, { name: viejo, stockMin: 3 }).expect(200);
+      expect(precio.body).toMatchObject({ name: viejo });
+
+      // Cambiarlo sí pide el tope, aunque el nuevo sea más corto que el viejo.
+      const cambio = await patch(id, { name: `Otro ${"x".repeat(116)}` }).expect(400);
+      expect((cambio.body as { errors: unknown }).errors).toEqual(demasiado);
+      await patch(id, { name: "Jarabe corto" }).expect(200);
+    });
+
     it("SKU repetido en el tenant → 409; unidad desconocida → 400", async () => {
       const { token } = await registerAndLogin();
       const sku = `DUP-${randomUUID().slice(0, 8)}`;

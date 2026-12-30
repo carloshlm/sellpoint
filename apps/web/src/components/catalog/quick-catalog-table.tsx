@@ -1,8 +1,14 @@
-import { isScannableBarcode, isValidBarcode, parseMoneyInput } from "@sellpoint/shared";
+import {
+  isScannableBarcode,
+  isValidBarcode,
+  PRODUCT_NAME_MAX,
+  parseMoneyInput,
+} from "@sellpoint/shared";
 import { Trash2 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ConfirmDialog } from "@/components/common/confirm-dialog";
+import { CharacterCount, countedLength } from "@/components/form/character-count";
 import { MoneyInput } from "@/components/form/money-input";
 import { BarcodeScanner } from "@/components/pos/barcode-scanner";
 import { Badge } from "@/components/ui/badge";
@@ -345,6 +351,11 @@ export function QuickCatalogTable({ owner }: { owner: string }) {
     if (linea.name.trim() === "") {
       return t("products.quick.nameRequired");
     }
+    // El de un producto que ya existe no se escribe: puede ser más largo.
+    const sobran = countedLength(linea.name) - PRODUCT_NAME_MAX;
+    if (linea.status !== "owned" && sobran > 0) {
+      return t("products.form.nameTooLong", { count: sobran, max: PRODUCT_NAME_MAX });
+    }
     if (linea.price.trim() === "") {
       return t("products.quick.priceRequired");
     }
@@ -481,6 +492,15 @@ export function QuickCatalogTable({ owner }: { owner: string }) {
       }}
     />
   );
+
+  /**
+   * Cuántos caracteres lleva el nombre, solo cerca del tope: con ochenta líneas
+   * capturadas, un contador en cada una sería ruido.
+   */
+  const cuentaDelNombre = (linea: QuickLine) =>
+    linea.status !== "owned" && countedLength(linea.name) >= PRODUCT_NAME_MAX * 0.8 ? (
+      <CharacterCount text={linea.name} max={PRODUCT_NAME_MAX} />
+    ) : null;
 
   const campoPrecio = (linea: QuickLine) => (
     <MoneyInput
@@ -721,6 +741,7 @@ export function QuickCatalogTable({ owner }: { owner: string }) {
                 <TableCell className="align-top">{identidad(linea)}</TableCell>
                 <TableCell className="align-top">
                   {campoNombre(linea)}
+                  {cuentaDelNombre(linea)}
                   {problemaVisible(linea) !== null && (
                     <p className="mt-1 text-destructive text-xs">{problemaVisible(linea)}</p>
                   )}
@@ -763,6 +784,7 @@ export function QuickCatalogTable({ owner }: { owner: string }) {
                   {t("products.quick.columns.name")}
                 </Label>
                 {campoNombre(linea)}
+                {cuentaDelNombre(linea)}
                 {problemaVisible(linea) !== null && (
                   <p className="text-destructive text-xs">{problemaVisible(linea)}</p>
                 )}

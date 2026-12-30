@@ -57,7 +57,7 @@ siguiente PROV-… .
 |---|---|
 | `codigo_de_barras` | El código impreso en el empaque, solo dígitos (de 6 a 14). Opcional. Una clave con letras va en `sku`. |
 | `sku` | El código interno. **Obligatorio.** |
-| `nombre` | El nombre. **Obligatorio.** |
+| `nombre` | El nombre. **Obligatorio.** Hasta 120 caracteres; 200 si el renglón es una variante de un modelo. Un producto que ya tenía un nombre más largo se importa igual mientras no se lo cambies. |
 | `unidad_base` | `unit` para pieza, `kg`, `gr`, `l`, `ml`… Vacía, un producto nuevo nace en pieza y uno que ya existe conserva la suya. En un producto que ya existe, no se cambia si tiene existencias, movimientos o forma parte de un producto compuesto: la fila marca el error. |
 | `costo` | Con o sin impuesto, según tu ajuste de impuestos: el diálogo te lo recuerda. |
 | `precio` | El precio de venta. Sin él, un producto nuevo queda solo para compras. |

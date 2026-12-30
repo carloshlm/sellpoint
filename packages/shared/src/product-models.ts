@@ -26,8 +26,17 @@ import { hasValidMoneyScale, MONEY_MAX } from "./money";
  */
 export const productSkuSchema = z.string().trim().min(1).max(64).transform(normalizeCode);
 
-/** La regla del nombre de un PRODUCTO: se recorta, de 1 a 200 caracteres (la del API). */
-export const productNameSchema = z.string().trim().min(1).max(200);
+/**
+ * El tope del nombre de un PRODUCTO (Carlos, 2026-12-30: eran 200). Con 120, un
+ * ticket de 58 mm lo escribe en unos cuatro renglones.
+ *
+ * Se revisa al dar de alta y al CAMBIAR el nombre: los productos que ya tenían
+ * uno más largo lo conservan, y se les puede editar todo lo demás.
+ */
+export const PRODUCT_NAME_MAX = 120;
+
+/** La regla del nombre de un producto nuevo: se recorta, de 1 a `PRODUCT_NAME_MAX`. */
+export const productNameSchema = z.string().trim().min(1).max(PRODUCT_NAME_MAX);
 
 /**
  * La regla de un importe del catálogo (precio o costo): no negativo, que quepa
@@ -43,14 +52,18 @@ export const productAmountSchema = z
   .refine(hasValidMoneyScale, { message: "products.too_many_decimals" });
 
 /**
- * Los límites del modelo están hechos para que la variante más larga quepa en
- * un producto, sin truncar nada:
+ * Los límites del modelo están hechos para que la variante más larga quepa sin
+ * truncar nada:
  * - SKU: 20 del código + 2 × (guion + 20 del valor) = 62 ≤ 64;
  * - nombre: 150 del modelo + 2 × (« · » + 20 del valor) = 196 ≤ 200.
+ *
+ * El nombre de una variante lleva su propio tope, más alto que el de un
+ * producto suelto, porque suma la talla y el color al nombre del modelo.
  */
 export const PRODUCT_MODEL_MAX_AXES = 2;
 export const PRODUCT_MODEL_CODE_MAX = 20;
 export const PRODUCT_MODEL_NAME_MAX = 150;
+export const VARIANT_NAME_MAX = 200;
 export const VARIANT_AXIS_NAME_MAX = 30;
 export const VARIANT_VALUE_MAX = 20;
 

@@ -1,6 +1,7 @@
 import type * as React from "react";
 import { useId } from "react";
 
+import { CharacterCount } from "@/components/form/character-count";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { cn } from "@/lib/utils";
@@ -15,6 +16,8 @@ interface TextFieldProps extends React.ComponentProps<"input"> {
   hintMet?: boolean;
   /** Algo pegado al borde derecho DENTRO del campo (el ojo de la contraseña). */
   trailing?: React.ReactNode;
+  /** Cuenta los caracteres contra este tope, sin cortar lo que se escribe. */
+  countMax?: number;
 }
 
 /**
@@ -27,15 +30,19 @@ function TextField({
   hint,
   hintMet = false,
   trailing,
+  countMax,
   className,
   ...inputProps
 }: TextFieldProps) {
   const id = useId();
   const errorId = `${id}-error`;
   const hintId = `${id}-hint`;
+  const countId = `${id}-count`;
 
   const describedBy =
-    [error ? errorId : null, hint ? hintId : null].filter(Boolean).join(" ") || undefined;
+    [error ? errorId : null, hint ? hintId : null, countMax ? countId : null]
+      .filter(Boolean)
+      .join(" ") || undefined;
 
   return (
     <div className={cn("flex flex-col gap-2", className)}>
@@ -65,6 +72,9 @@ function TextField({
         <p id={errorId} role="alert" className="text-xs text-destructive">
           {error}
         </p>
+      )}
+      {countMax !== undefined && (
+        <CharacterCount id={countId} text={String(inputProps.value ?? "")} max={countMax} />
       )}
     </div>
   );

@@ -42,7 +42,10 @@ export const createProductSchema = z.object({
 export const updateProductSchema = z
   .object({
     sku: productSkuSchema.optional(),
-    name: productNameSchema.optional(),
+    // Sin tope aquí: la ficha manda el nombre en cada guardado, y uno de antes
+    // del tope no puede frenar un cambio de precio. Lo revisa el servicio, solo
+    // si el nombre CAMBIA (`assertNameChange`).
+    name: z.string().trim().min(1).optional(),
     baseUnit: z.string().trim().min(1).max(8).optional(),
     stockMin: z.number().nonnegative().optional(),
     // `null` la BORRA (el producto ya no tiene un lugar fijo); `undefined`

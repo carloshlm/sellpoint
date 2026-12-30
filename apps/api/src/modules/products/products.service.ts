@@ -31,6 +31,7 @@ import type {
   UpdateProductDto,
 } from "./dto/upsert-product.dto";
 import { sellsFromFirstPrice } from "./first-price";
+import { assertNameChange } from "./name-rules";
 
 // Viven en `base-unit.ts` desde F10-BULK-14; se siguen exportando desde aquí
 // porque compras, órdenes de compra y presentaciones los importan de este archivo.
@@ -420,6 +421,7 @@ export class ProductsService {
           })
         : null;
     assertBarcodeChange(input.barcode, base?.barcode);
+    assertNameChange(input.name, current);
 
     // F10-PRESCODE: lo que CAMBIA se revisa contra los códigos internos de
     // las presentaciones (`catalog-codes.ts`).

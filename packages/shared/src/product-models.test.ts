@@ -6,6 +6,7 @@ import {
   PRODUCT_MODEL_CODE_MAX,
   PRODUCT_MODEL_MAX_VARIANTS,
   PRODUCT_MODEL_NAME_MAX,
+  PRODUCT_NAME_MAX,
   productAmountSchema,
   productModelSchema,
   productModelStockQuerySchema,
@@ -13,6 +14,7 @@ import {
   productSkuSchema,
   removeProductModelValueQuerySchema,
   updateProductModelPricesSchema,
+  VARIANT_NAME_MAX,
   VARIANT_VALUE_MAX,
   variantIdentity,
   variantMatrix,
@@ -52,11 +54,12 @@ describe("la regla del SKU y del nombre de un producto", () => {
     expect(productSkuSchema.safeParse("A".repeat(65)).success).toBe(false);
   });
 
-  it("el nombre se recorta, de 1 a 200 caracteres", () => {
+  it("el nombre se recorta, de 1 a 120 caracteres", () => {
+    expect(PRODUCT_NAME_MAX).toBe(120);
     expect(productNameSchema.parse("  Tenis Runner ")).toBe("Tenis Runner");
     expect(productNameSchema.safeParse("").success).toBe(false);
-    expect(productNameSchema.safeParse("a".repeat(200)).success).toBe(true);
-    expect(productNameSchema.safeParse("a".repeat(201)).success).toBe(false);
+    expect(productNameSchema.safeParse("a".repeat(120)).success).toBe(true);
+    expect(productNameSchema.safeParse("a".repeat(121)).success).toBe(false);
   });
 });
 
@@ -207,7 +210,10 @@ describe("variantMatrix (F10-VARIANT-01)", () => {
     const [variant] = variantMatrix(largo);
     expect(variant).toBeDefined();
     expect(productSkuSchema.parse(variant?.sku)).toBe(variant?.sku);
-    expect(productNameSchema.parse(variant?.name)).toBe(variant?.name);
+    // El nombre de una variante suma los valores de sus ejes: tiene su propio
+    // tope, más alto que el de un producto suelto.
+    expect(variant?.name.length).toBeGreaterThan(PRODUCT_NAME_MAX);
+    expect(variant?.name.length).toBeLessThanOrEqual(VARIANT_NAME_MAX);
 
     expect(issuesOf({ ...largo, code: "C".repeat(PRODUCT_MODEL_CODE_MAX + 1) })).toHaveLength(1);
     expect(issuesOf({ ...largo, name: "N".repeat(PRODUCT_MODEL_NAME_MAX + 1) })).toHaveLength(1);

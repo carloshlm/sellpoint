@@ -582,6 +582,47 @@ describe("Importación de productos (F2-IMPORT)", () => {
     ]);
   });
 
+  it("un nombre de más de 120 falla la fila, salvo el que el producto ya tenía", async () => {
+    const { token, tenantId } = await registerAndLogin();
+    const viejo = `Jarabe ${"x".repeat(230)}`;
+    const importar = (content: string, dryRun = false) =>
+      request(app.getHttpServer())
+        .post("/products/import")
+        .set("Authorization", bearer(token))
+        .send({ content, dryRun })
+        .expect(200);
+
+    await importar(`sku,nombre\nLARGO-1,Jarabe\nJUSTO-1,${"a".repeat(120)}`);
+    await prisma.withTenantContext(tenantId, (tx) =>
+      tx.product.updateMany({ where: { sku: "LARGO-1" }, data: { name: viejo } }),
+    );
+
+    // La plantilla trae los productos con su nombre de hoy: subirla de vuelta
+    // para cambiar otra cosa no puede pedir que se acorten.
+    const igual = await importar(`sku,nombre,stock_minimo\nLARGO-1,${viejo},4`);
+    expect(igual.body).toMatchObject({ valid: 1, failed: 0, imported: 1 });
+
+    const report = await importar(
+      `sku,nombre\nLARGO-1,${viejo}y\nNUEVO-1,${"a".repeat(121)}\nNUEVO-2,Corto`,
+      true,
+    );
+    expect(report.body).toMatchObject({ valid: 1, failed: 2 });
+    expect((report.body as { errors: ImportRowError[] }).errors).toEqual([
+      expect.objectContaining({
+        row: 2,
+        field: "nombre",
+        message: "Máximo 120 caracteres.",
+        itemCode: "LARGO-1",
+      }),
+      expect.objectContaining({
+        row: 3,
+        field: "nombre",
+        message: "Máximo 120 caracteres.",
+        itemCode: "NUEVO-1",
+      }),
+    ]);
+  });
+
   it("los errores del reporte llegan TRADUCIDOS, no como clave i18n", async () => {
     // El dry-run responde 200: su reporte no pasa por el filtro de excepciones,
     // así que si el service no tradujera, el usuario vería

@@ -4,7 +4,13 @@ import {
   Injectable,
   PayloadTooLargeException,
 } from "@nestjs/common";
-import { getUnit, type Locale, normalizeCode } from "@sellpoint/shared";
+import {
+  getUnit,
+  type Locale,
+  normalizeCode,
+  PRODUCT_NAME_MAX,
+  VARIANT_NAME_MAX,
+} from "@sellpoint/shared";
 import { I18nService } from "nestjs-i18n";
 import { spreadsheetFilenameBase, spreadsheetSheetName } from "../../common/spreadsheet/filenames";
 import {
@@ -653,6 +659,7 @@ export class ImportService {
         select: {
           id: true,
           sku: true,
+          name: true,
           baseUnit: true,
           tracksLots: true,
           presentations: {
@@ -668,6 +675,7 @@ export class ImportService {
     // de siempre no castiga un código de antes de la regla (2026-10-30).
     const baseBySku = new Map(existing.map((product) => [product.sku, product.presentations[0]]));
     const unidadBySku = new Map(existing.map((product) => [product.sku, product.baseUnit]));
+    const nombreBySku = new Map(existing.map((product) => [product.sku, product.name]));
     const conId: ParsedRow[] = parsed.map((item) => {
       const existingId = idBySku.get(item.sku) ?? null;
       // F10-BULK-15: la celda vacía conserva la unidad del producto que ya
@@ -757,6 +765,20 @@ export class ImportService {
           row: item.row,
           field: "sku",
           message: "products.import_model_not_variant",
+          itemCode: item.sku,
+        });
+        continue;
+      }
+      // La planilla no pasa por los DTO: el tope del nombre se aplica aquí, y
+      // solo si CAMBIA. La plantilla trae los productos con su nombre de hoy, y
+      // subirla de vuelta no puede pedir que se acorten los de antes del tope.
+      const topeDelNombre = item.variant === null ? PRODUCT_NAME_MAX : VARIANT_NAME_MAX;
+      if (item.name.length > topeDelNombre && item.name !== nombreBySku.get(item.sku)) {
+        errors.push({
+          row: item.row,
+          field: "nombre",
+          message: "validation.max_length",
+          args: { max: topeDelNombre },
           itemCode: item.sku,
         });
         continue;

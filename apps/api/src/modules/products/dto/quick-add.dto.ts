@@ -37,7 +37,9 @@ export const quickAddSchema = z.object({
           .max(64)
           // Desde 2026-10-30 también revisa el dígito verificador.
           .superRefine(refineBarcode),
-        name: z.string().trim().min(1).max(200),
+        // El tope lo pone el servicio y solo a lo que se CREA: la línea de un
+        // producto que ya existe trae su nombre guardado, que no se escribe.
+        name: z.string().trim().min(1),
         /**
          * Obligatorio: esta pantalla existe para ponerle precio a lo que se
          * escanea. Un producto sin precio no se puede cobrar, y quien lo

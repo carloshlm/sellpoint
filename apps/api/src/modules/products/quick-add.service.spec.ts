@@ -133,6 +133,44 @@ describe("QuickAddService", () => {
     expect(createProducto).not.toHaveBeenCalled();
   });
 
+  it("un nombre de más de 120 cae en SU línea, y uno justo de 120 entra", async () => {
+    await expect(
+      correr([
+        { code: "7501055300013", name: "a".repeat(120), price: 18.5 },
+        { code: "7509999000006", name: "a".repeat(121), price: 10 },
+      ]),
+    ).rejects.toMatchObject({
+      response: {
+        message: "products.quick_has_errors",
+        errors: [
+          {
+            line: 2,
+            itemCode: "7509999000006",
+            field: "name",
+            message: "validation.max_length",
+            args: { max: 120 },
+          },
+        ],
+      },
+    });
+    expect(createProducto).not.toHaveBeenCalled();
+
+    await expect(
+      correr([{ code: "7501055300013", name: "a".repeat(120), price: 18.5 }]),
+    ).resolves.toMatchObject({ created: 1 });
+  });
+
+  it("un producto que el negocio ya tenía con un nombre más largo sí cambia de precio", async () => {
+    findManyPresentaciones.mockResolvedValue([
+      { id: "pres-1", barcode: "7501055300013", productId: "prod-1" },
+    ]);
+
+    // La pantalla manda el nombre que ya está guardado, que aquí no se escribe.
+    await expect(
+      correr([{ code: "7501055300013", name: "a".repeat(250), price: 21 }]),
+    ).resolves.toEqual({ created: 0, updated: 1, contributed: 0 });
+  });
+
   it("deja registro del lote en la auditoría, una vez y no sesenta", async () => {
     await correr([
       { code: "7501055300013", name: "Coca 600", price: 18.5 },
