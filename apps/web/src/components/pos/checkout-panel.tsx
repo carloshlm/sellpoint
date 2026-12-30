@@ -25,6 +25,7 @@ import {
   aLineasDeVenta,
   conteoDelCarrito,
   impuestosDelCarrito,
+  needsQuantity,
   subtotalDelCarrito,
   totalDelCarrito,
   useCartStore,
@@ -690,6 +691,7 @@ export function CheckoutPanel({ onDone, onCancel, onDiscountChange }: CheckoutPa
           disabled={
             cobrar.isPending ||
             lines.length === 0 ||
+            lines.some(needsQuantity) ||
             faltaEfectivo ||
             faltaPropina ||
             propinaInvalida ||

@@ -503,6 +503,21 @@ describe("Cotización (F4-QUOTE-03 / F4-QUOTE-04)", () => {
       expect(screen.getByRole("button", { name: "Generar cotización" })).toBeDisabled();
     });
 
+    it("con un renglón sin cantidad, Generar espera", async () => {
+      await renderRuta("/pos/quotes/new", ["pos:quote"]);
+      await screen.findByTestId("quote-builder");
+      useCartStore.getState().add(AGUA, { quantity: "1" });
+      await waitFor(() =>
+        expect(screen.getByRole("button", { name: "Generar cotización" })).toBeEnabled(),
+      );
+
+      useCartStore.getState().setQuantity(useCartStore.getState().lines[0]?.key ?? "", "");
+
+      await waitFor(() =>
+        expect(screen.getByRole("button", { name: "Generar cotización" })).toBeDisabled(),
+      );
+    });
+
     it("con un escaneo todavía agregándose, Generar espera", async () => {
       await renderRuta("/pos/quotes/new", ["pos:quote"]);
       await screen.findByTestId("quote-builder");

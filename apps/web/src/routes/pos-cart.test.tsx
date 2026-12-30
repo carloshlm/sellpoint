@@ -789,6 +789,16 @@ describe("Cobrar (F4-UI-01 / F4-UI-02)", () => {
       expect(screen.getByRole("button", { name: "Cobrar" })).toBeDisabled();
     });
 
+    it("con un renglón sin cantidad, Cobrar espera", async () => {
+      await renderPos();
+      useCartStore.getState().add(AGUA, { quantity: "1" });
+      await waitFor(() => expect(screen.getByRole("button", { name: "Cobrar" })).toBeEnabled());
+
+      useCartStore.getState().setQuantity(useCartStore.getState().lines[0]?.key ?? "", "");
+
+      await waitFor(() => expect(screen.getByRole("button", { name: "Cobrar" })).toBeDisabled());
+    });
+
     /**
      * Con un escaneo del lector todavía agregándose (2026-11-16), «Cobrar»
      * espera: el cobro desmonta el buscador y su fila, y la venta saldría sin

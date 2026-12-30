@@ -1,6 +1,6 @@
 import type { SaleChannel } from "@sellpoint/shared";
 import { QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { I18nextProvider } from "react-i18next";
 import { createI18n } from "@/i18n";
@@ -117,6 +117,23 @@ beforeEach(() => {
   useCartStore.getState().clear();
   useCartStore.getState().add(AGUA, { quantity: "2" }); // 2 × 12.50 = 25.00
   mocked.createSale.mockResolvedValue(venta());
+});
+
+describe("un renglón sin cantidad en el cobro", () => {
+  it("no deja cobrar hasta escribirla: el API lo rechaza sin decir cuál es", async () => {
+    mocked.listSaleChannels.mockResolvedValue([]);
+    const panel = await renderCobro();
+    await userEvent.click(within(panel).getByRole("button", { name: "Tarjeta" }));
+    const charge = within(panel).getByRole("button", { name: "Cobrar" });
+    expect(charge).toBeEnabled();
+
+    const key = useCartStore.getState().lines[0]?.key ?? "";
+    act(() => useCartStore.getState().setQuantity(key, ""));
+    expect(charge).toBeDisabled();
+
+    act(() => useCartStore.getState().setQuantity(key, "3"));
+    expect(charge).toBeEnabled();
+  });
 });
 
 describe("el canal en el cobro (F10-CHANNEL-09)", () => {

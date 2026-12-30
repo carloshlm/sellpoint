@@ -6,7 +6,7 @@ import { CartSearch } from "@/components/pos/cart-search";
 import { Button } from "@/components/ui/button";
 import { useCreateQuote, useQuoteWarehouses } from "@/lib/pos/hooks";
 import { useAuthStore } from "@/stores/auth.store";
-import { aLineasDeVenta, useCartStore, useClaimCart } from "@/stores/cart.store";
+import { aLineasDeVenta, needsQuantity, useCartStore, useClaimCart } from "@/stores/cart.store";
 
 /**
  * F4-QUOTE-03 — armar una cotización.
@@ -105,6 +105,7 @@ export function QuoteBuilder({
             disabled={
               generar.isPending ||
               lines.length === 0 ||
+              lines.some(needsQuantity) ||
               warehouseId === null ||
               escaneosPendientes > 0
             }

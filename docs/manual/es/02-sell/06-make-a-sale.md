@@ -57,7 +57,9 @@ abajo).
   con **⌫** (en los productos por pieza, **C** borra todo). También puedes
   usar el teclado de tu computadora. Si escaneas otro producto con el teclado
   abierto, el teclado pasa a ese producto: lo que escribas cambia su cantidad.
-  Para cerrarlo, presiona **Ocultar teclado**.
+  Para cerrarlo, presiona **Ocultar teclado**. Borrar la cantidad no quita el
+  producto: si la dejas vacía o en cero, el renglón se marca en rojo y dice
+  **Escribe la cantidad o quita el producto.** Mientras falte, no puedes cobrar.
 - **Venta por peso.** En lo que se vende por kilo, como el queso o el frijol a
   granel, el teclado trae punto decimal y, junto a la cantidad, dos botones:
   **kg** y **g**. Con **kg** escribes kilos: **1.5** para kilo y medio. Con

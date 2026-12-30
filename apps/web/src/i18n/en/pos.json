@@ -72,6 +72,8 @@
     "outOfStock": "More than what's in this store",
     "presentation": "Presentation",
     "quantity": "Quantity",
+    "quantityNeeded": "Enter the quantity or remove the product.",
+    "missingQuantity": "“{{name}}” needs a quantity.",
     "rejectedLine": "The server rejected this line",
     "noPrice": "No price",
     "remove": "Remove",

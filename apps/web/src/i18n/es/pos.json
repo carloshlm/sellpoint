@@ -72,6 +72,8 @@
     "outOfStock": "Más de lo que hay en esta sucursal",
     "presentation": "Presentación",
     "quantity": "Cantidad",
+    "quantityNeeded": "Escribe la cantidad o quita el producto.",
+    "missingQuantity": "Falta la cantidad de «{{name}}».",
     "rejectedLine": "El servidor rechazó esta línea",
     "noPrice": "Sin precio",
     "remove": "Quitar",

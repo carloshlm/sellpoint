@@ -695,6 +695,14 @@ export function excedeElStock(line: CartLine): boolean {
   return pedidoBase - Number(line.available) > 0.00005;
 }
 
+/**
+ * ¿Al renglón le falta la cantidad? Vacía («» al borrarla en el teclado) o en
+ * cero: suma $0.00 y el API rechaza la venta completa sin decir cuál es.
+ */
+export function needsQuantity(line: CartLine): boolean {
+  return !(parseQuantity(line.quantity) > 0);
+}
+
 /** El carrito → el cuerpo de `POST /pos/sales`. Acá y solo acá, texto → número. */
 export function aLineasDeVenta(lines: CartLine[]): SaleLinePayload[] {
   return lines.map((l) => {

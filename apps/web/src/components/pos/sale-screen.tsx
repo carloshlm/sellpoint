@@ -10,7 +10,7 @@ import { SessionBar } from "@/components/pos/session-bar";
 import { Button } from "@/components/ui/button";
 import type { CashboxSession } from "@/lib/pos/api";
 import { useActiveSaleChannels } from "@/lib/pos/hooks";
-import { useCartStore, useClaimCart } from "@/stores/cart.store";
+import { needsQuantity, useCartStore, useClaimCart } from "@/stores/cart.store";
 
 /**
  * F4-UI-01 — la pantalla de venta.
@@ -280,7 +280,8 @@ export function SaleScreen({
               // método— viven en el panel de cobro, que es donde se deciden.
               // Y mientras un escaneo siga agregándose (2026-11-16): el cobro
               // desmonta el buscador y la venta saldría sin ese producto.
-              disabled={lines.length === 0 || escaneosPendientes > 0}
+              // Ni con un renglón sin cantidad: el carrito dice cuál falta.
+              disabled={lines.length === 0 || escaneosPendientes > 0 || lines.some(needsQuantity)}
               onClick={abrirCobro}
             >
               {t("pos.checkout.charge")}

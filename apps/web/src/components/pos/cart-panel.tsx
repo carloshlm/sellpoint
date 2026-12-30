@@ -9,6 +9,7 @@ import {
   type CartLine,
   excedeElStock,
   impuestosDelCarrito,
+  needsQuantity,
   precioDeLinea,
   subtotalDelCarrito,
   totalDeLinea,
@@ -67,6 +68,7 @@ export function CartPanel({
   }
 
   const activa = talCual ? null : (lines.find((l) => l.key === seleccionada) ?? null);
+  const missing = lines.find(needsQuantity);
 
   return (
     <section className="flex flex-col gap-3" data-testid="cart-panel">
@@ -148,6 +150,17 @@ export function CartPanel({
             onChange={(v) => useCartStore.getState().setQuantity(activa.key, v)}
           />
         </>
+      )}
+
+      {/* Por qué no se puede cobrar, junto al botón: en un carrito largo el
+          renglón puede quedar fuera de la vista. Va debajo del teclado para
+          que las teclas no se muevan al borrar una cantidad. */}
+      {missing !== undefined && (
+        <p role="status" className="break-words text-sm" data-testid="cart-missing-quantity">
+          {t("pos.cart.missingQuantity", {
+            name: missing.type === "concept" ? missing.description : missing.name,
+          })}
+        </p>
       )}
     </section>
   );
@@ -242,6 +255,9 @@ function CartLineRow({
   // pintar «$0.00» lo haría pasar por un precio. Solo productos: un servicio
   // sin precio se sigue cobrando en cero.
   const sinPrecio = line.type === "product" && precioDeLinea(line) === null;
+  // Sin cantidad no se cobra. Mientras se escribe no se marca: para cambiar 1
+  // por 3 primero se borra el 1, y el rojo parpadearía en cada cambio.
+  const missingQuantity = !selected && needsQuantity(line);
   // F10-BULK-05: «0.250 kilogramos (250 g)». La cantidad sigue en kilos; la
   // pista dice los gramos que se pesaron. Solo en la presentación base.
   const pista =
@@ -255,14 +271,28 @@ function CartLineRow({
       // desaparece de golpe, se desvanece. El rechazo del servidor GANA — un
       // destello encima de un error taparía justo lo que hay que ver.
       className={`flex flex-col gap-1 rounded-md border p-2 transition-colors duration-700 ${
-        rechazada ? "border-destructive bg-destructive/5" : selected ? "border-primary" : ""
-      } ${destello && !rechazada ? "bg-primary/15" : ""}`}
+        rechazada || missingQuantity
+          ? "border-destructive bg-destructive/5"
+          : selected
+            ? "border-primary"
+            : ""
+      } ${destello && !rechazada && !missingQuantity ? "bg-primary/15" : ""}`}
       data-testid={`cart-line-${line.key}`}
       {...(rechazada && { "data-rejected": "true" })}
+      {...(missingQuantity && { "data-missing-quantity": "true" })}
       {...(destello && { "data-flash": "true" })}
     >
       <div className="flex items-center justify-between gap-2">
-        <button type="button" className="flex-1 text-left" disabled={locked} onClick={onSelect}>
+        {/* Un nombre largo sin espacios («Ampicilina/metamizol/…») se parte:
+            entero, empujaba el importe y el «×» fuera de la pantalla y el
+            producto no se podía quitar (un cliente, 2026-12-29). El mínimo
+            evita que una presentación larga lo deje en una letra por renglón. */}
+        <button
+          type="button"
+          className="min-w-24 flex-1 break-words text-left"
+          disabled={locked}
+          onClick={onSelect}
+        >
           <span className="font-medium">
             {line.type === "concept" ? line.description : line.name}
           </span>
@@ -283,7 +313,7 @@ function CartLineRow({
             lector de pantalla los anuncia como lo que son. */}
         <button
           type="button"
-          className="tabular-nums"
+          className="min-w-0 break-words tabular-nums"
           data-testid={`cart-qty-${line.key}`}
           disabled={locked}
           onClick={onSelect}
@@ -307,9 +337,11 @@ function CartLineRow({
           )}
         </button>
 
+        {/* `basis-24` y no `w-24`: en un celular cede lo que le sobra, y un
+            importe largo se ve entero en vez de montarse en la cantidad. */}
         <button
           type="button"
-          className={`w-24 text-right tabular-nums ${sinPrecio ? "text-destructive" : ""}`}
+          className={`basis-24 text-right tabular-nums ${sinPrecio ? "text-destructive" : ""}`}
           data-testid={`cart-total-${line.key}`}
           disabled={locked}
           onClick={onSelect}
@@ -348,6 +380,12 @@ function CartLineRow({
       {rechazada && (
         <p role="alert" className="font-medium text-destructive text-xs">
           {t("pos.cart.rejectedLine")}
+        </p>
+      )}
+
+      {missingQuantity && (
+        <p role="alert" className="font-medium text-destructive text-xs">
+          {t("pos.cart.quantityNeeded")}
         </p>
       )}
 
