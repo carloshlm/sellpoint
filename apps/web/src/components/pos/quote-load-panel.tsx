@@ -147,7 +147,7 @@ export function QuoteLoadPanel({ folio, onClose, direct = false, onLoaded }: Quo
               }`}
               data-testid={`quote-line-${linea.lineNo}`}
             >
-              <span className="font-medium">{linea.description}</span>
+              <span className="break-words font-medium">{linea.description}</span>
               <span className="text-muted-foreground text-xs">
                 {formatQuantity(linea.quantity, "unit")} ×{" "}
                 {linea.unitPrice === null

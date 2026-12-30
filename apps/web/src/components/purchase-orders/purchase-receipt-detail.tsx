@@ -21,6 +21,7 @@ import { Label } from "@/components/ui/label";
 import { ROW_ACTIONS_CELL, RowActionsTh } from "@/components/ui/row-action";
 import { ScrollableTable } from "@/components/ui/scrollable-table";
 import { SuccessNotice } from "@/components/ui/success-notice";
+import { ITEM_NAME_CELL } from "@/components/ui/table";
 import type { ApiError } from "@/lib/api";
 import { usePermissions } from "@/lib/auth/permissions";
 import { usePlan } from "@/lib/billing/use-plan";
@@ -389,7 +390,7 @@ export function PurchaseReceiptDetail({ receipt }: { receipt: PurchaseReceipt })
                     data-testid={`receipt-line-${index}`}
                     className="border-b last:border-0 hover:bg-muted/50 [&>td]:align-top"
                   >
-                    <td className="px-1.5 py-2">
+                    <td className={`px-1.5 py-2 ${ITEM_NAME_CELL}`}>
                       <span className="block font-medium">{linea.description}</span>
                       <span className={LINE_SKU}>
                         {linea.sku}

@@ -6,6 +6,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { ROW_ACTIONS_CELL, RowActionsHead } from "@/components/ui/row-action";
 import {
+  ITEM_NAME_CELL,
   Table,
   TableBody,
   TableCell,
@@ -157,7 +158,7 @@ function CompositionTab({ productId, canManage }: CompositionTabProps) {
           <TableBody>
             {lines.map((line, index) => (
               <TableRow key={line.componentId} data-testid={`composition-${line.sku}`}>
-                <TableCell className="font-medium">{line.name}</TableCell>
+                <TableCell className={`font-medium ${ITEM_NAME_CELL}`}>{line.name}</TableCell>
                 <TableCell>
                   <LineField
                     label={t("products.composition.quantityFor", { name: line.name })}
@@ -314,7 +315,13 @@ function ComponentPicker({
         <ul className="flex flex-wrap gap-2">
           {candidates.map((product) => (
             <li key={product.id}>
-              <Button variant="outline" size="sm" onClick={() => onPick(product)}>
+              {/* Un nombre largo baja de renglón en lugar de salirse del celular. */}
+              <Button
+                variant="outline"
+                size="sm"
+                className="h-auto min-h-8 shrink wrap-anywhere whitespace-normal py-1 text-left"
+                onClick={() => onPick(product)}
+              >
                 {product.sku} — {product.name} ({unitName(product.baseUnit, uiLocale)})
               </Button>
             </li>

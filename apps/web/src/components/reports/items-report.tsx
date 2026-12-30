@@ -174,7 +174,7 @@ export function ItemsReport({
   );
 
   const columnas: ReportColumn[] = [
-    { key: "item", header: t("reports.items.item") },
+    { key: "item", header: t("reports.items.item"), itemName: true },
     { key: "quantity", header: t("reports.items.quantity"), numeric: true },
     { key: "revenue", header: t("reports.items.revenue"), numeric: true },
     { key: "cost", header: t("reports.items.cost"), numeric: true },

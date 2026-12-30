@@ -36,6 +36,41 @@ describe("el estilo compartido de los listados", () => {
   const RAIZ = join(__dirname, "..");
   const fuente = (ruta: string): string => readFileSync(join(RAIZ, ruta), "utf8");
 
+  /**
+   * Carlos (2026-12-30): «Ampicilina/metamizol/guaifenesina/…» no lleva
+   * espacios, así que ensanchaba la tabla y sacaba las últimas columnas de la
+   * pantalla. Toda tabla con el nombre de un artículo lo parte igual.
+   */
+  it.each([
+    "../routes/catalog.products.tsx",
+    "catalog/composition-tab.tsx",
+    "inventory/document-detail.tsx",
+    "inventory/expiring-list.tsx",
+    "product-models/model-prices-form.tsx",
+    "product-models/product-model-form.tsx",
+    "purchase-orders/purchase-order-lines-table.tsx",
+    "purchase-orders/purchase-receipt-detail.tsx",
+    "purchases/purchase-lines-table.tsx",
+    "reports/report-table.tsx",
+  ])("%s parte el nombre largo de un artículo con la constante compartida", (ruta) => {
+    // Dos veces por lo menos: importada y usada.
+    expect(fuente(ruta).match(/ITEM_NAME_CELL/g)?.length ?? 0).toBeGreaterThanOrEqual(2);
+  });
+
+  it.each([
+    ["reports/items-report.tsx", "item"],
+    ["reports/margins-report.tsx", "name"],
+    ["reports/out-of-stock-report.tsx", "name"],
+    ["reports/sales-lines-report.tsx", "name"],
+    ["reports/stock-report.tsx", "name"],
+  ])("%s marca la columna «%s» como nombre de artículo", (ruta, key) => {
+    const columnas = fuente(ruta).match(new RegExp(`key: "${key}", header.*`, "g")) ?? [];
+    expect(columnas.length).toBeGreaterThan(0);
+    for (const columna of columnas) {
+      expect(columna).toContain("itemName: true");
+    }
+  });
+
   it.each([
     "inventory/document-list.tsx",
     "inventory/transfers-list.tsx",

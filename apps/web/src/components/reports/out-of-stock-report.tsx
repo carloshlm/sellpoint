@@ -125,7 +125,7 @@ export function OutOfStockReport() {
         ]
       : []),
     { key: "sku", header: t("products.form.sku") },
-    { key: "name", header: t("reports.outOfStock.product") },
+    { key: "name", header: t("reports.outOfStock.product"), itemName: true },
     { key: "lastSaleOn", header: t("reports.outOfStock.lastSale") },
     { key: "sold", header: t("reports.outOfStock.sold"), numeric: true },
     { key: "stockMin", header: t("reports.outOfStock.min"), numeric: true },

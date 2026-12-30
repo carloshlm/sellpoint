@@ -10,6 +10,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Checkbox } from "@/components/ui/checkbox";
 import { SuccessNotice } from "@/components/ui/success-notice";
 import {
+  ITEM_NAME_CELL,
   Table,
   TableBody,
   TableCell,
@@ -156,7 +157,7 @@ export function ModelPricesForm({ model }: { model: ProductModelDetail }) {
                       onCheckedChange={(checked) => toggle(variant.id, checked === true)}
                     />
                   </TableCell>
-                  <TableCell>
+                  <TableCell className={ITEM_NAME_CELL}>
                     <Link
                       to="/catalog/products"
                       search={{ open: variant.id }}

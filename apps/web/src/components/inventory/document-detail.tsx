@@ -36,6 +36,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { CaptureUnitToggle } from "@/components/ui/capture-unit-toggle";
 import { ScrollableTable } from "@/components/ui/scrollable-table";
+import { ITEM_NAME_CELL } from "@/components/ui/table";
 import { resolveUiLocale } from "@/lib/accept-language";
 import type { ApiError } from "@/lib/api";
 import { usePermissions } from "@/lib/auth/permissions";
@@ -1119,9 +1120,9 @@ function LineRow({
         <td className="px-2 py-2">
           <div className={LINE_CELL}>{row.lineNo}</div>
         </td>
-        <td className="px-2 py-2">
+        <td className={`px-2 py-2 ${ITEM_NAME_CELL}`}>
           <div className={`${LINE_CELL} flex-wrap gap-x-2`}>
-            <span className="wrap-anywhere font-mono">{row.sku}</span>
+            <span className="font-mono">{row.sku}</span>
             {product !== undefined && <span className="text-muted-foreground">{product.name}</span>}
           </div>
         </td>

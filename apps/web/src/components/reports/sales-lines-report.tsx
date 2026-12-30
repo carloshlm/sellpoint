@@ -100,7 +100,7 @@ export function SalesLinesReport({
     { key: "sellerName", header: t("reports.sales.seller") },
     { key: "warehouseName", header: t("reports.sales.warehouse") },
     ...codigos,
-    { key: "name", header: t(`reports.salesLines.${kind}`) },
+    { key: "name", header: t(`reports.salesLines.${kind}`), itemName: true },
     { key: "quantity", header: t("reports.salesLines.quantity") },
     { key: "unitPrice", header: t("reports.salesLines.unitPrice"), numeric: true },
     { key: "tax", header: t("reports.salesLines.tax"), numeric: true },

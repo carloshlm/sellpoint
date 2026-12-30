@@ -25,6 +25,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { ROW_ACTIONS_CELL, RowActionsTh } from "@/components/ui/row-action";
 import { ScrollableTable } from "@/components/ui/scrollable-table";
+import { ITEM_NAME_CELL } from "@/components/ui/table";
 import type { ApiError } from "@/lib/api";
 import { describeLineIssues, type LineIssue, lineIssuesOf } from "@/lib/field-errors";
 import { formatCalendarDate } from "@/lib/inventory/format-date";
@@ -448,7 +449,7 @@ export const PurchaseOrderLinesTable = forwardRef<LineasHandle, { order: Purchas
                       data-testid={`purchase-order-line-${index}`}
                       className="border-b last:border-0 hover:bg-muted/50 [&>td]:align-top"
                     >
-                      <td className="px-1.5 py-2">
+                      <td className={`px-1.5 py-2 ${ITEM_NAME_CELL}`}>
                         <span className="block font-medium">{linea.description}</span>
                         <span className={LINE_SKU}>{linea.sku}</span>
                       </td>

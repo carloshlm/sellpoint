@@ -78,8 +78,8 @@ function ProductModelContent() {
   return (
     <div className="flex flex-col gap-6">
       <header className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="font-semibold text-2xl">{model.name}</h1>
+        <div className="min-w-0">
+          <h1 className="break-words font-semibold text-2xl">{model.name}</h1>
           <p className="text-muted-foreground text-sm">
             {t("products.models.detail.code", { code: model.code })}
           </p>

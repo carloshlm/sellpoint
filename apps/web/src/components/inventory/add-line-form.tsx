@@ -242,7 +242,7 @@ export function AddLineForm({
                     type="button"
                     disabled={agregar.isPending}
                     onClick={() => agregar.mutate(lineFromResult(product))}
-                    className="w-full rounded-md border border-input px-3 py-2 text-left text-sm hover:bg-muted disabled:opacity-50"
+                    className="w-full break-words rounded-md border border-input px-3 py-2 text-left text-sm hover:bg-muted disabled:opacity-50"
                   >
                     {label}
                   </button>
@@ -256,7 +256,7 @@ export function AddLineForm({
                 key={product.id}
                 className="flex flex-wrap items-center gap-x-3 gap-y-1.5 rounded-md border border-input px-3 py-2 text-sm"
               >
-                <span id={labelId} className="min-w-0">
+                <span id={labelId} className="min-w-0 break-words">
                   {label}
                 </span>
                 <span className="flex flex-wrap gap-1">

@@ -73,7 +73,7 @@ export function StockReport({
     ? [
         // El código interno primero, en los dos modos (Carlos, 2026-12-20).
         { key: "sku", header: t("products.form.sku") },
-        { key: "name", header: t("reports.stock.product") },
+        { key: "name", header: t("reports.stock.product"), itemName: true },
         { key: "warehouseName", header: t("reports.stock.warehouse") },
         { key: "lotCode", header: t("reports.stock.lot") },
         { key: "expiresAt", header: t("reports.stock.expiresAt") },
@@ -82,7 +82,7 @@ export function StockReport({
       ]
     : [
         { key: "sku", header: t("products.form.sku") },
-        { key: "name", header: t("reports.stock.product") },
+        { key: "name", header: t("reports.stock.product"), itemName: true },
         { key: "warehouseName", header: t("reports.stock.warehouse") },
         { key: "quantity", header: t("reports.stock.quantity"), numeric: true },
         { key: "stockMin", header: t("reports.stock.min"), numeric: true },

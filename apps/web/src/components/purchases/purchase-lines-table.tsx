@@ -30,6 +30,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { ROW_ACTIONS_CELL, RowActionsTh } from "@/components/ui/row-action";
 import { ScrollableTable } from "@/components/ui/scrollable-table";
+import { ITEM_NAME_CELL } from "@/components/ui/table";
 import type { ApiError } from "@/lib/api";
 import { describeLineIssues, type LineIssue, lineIssuesOf } from "@/lib/field-errors";
 import { formatCalendarDate } from "@/lib/inventory/format-date";
@@ -461,7 +462,9 @@ export const PurchaseLinesTable = forwardRef<LineasHandle, { purchase: Purchase 
                       data-testid={`purchase-line-${index}`}
                       className="border-b last:border-0 hover:bg-muted/50 [&>td]:align-top"
                     >
-                      <td className="px-1.5 py-2">
+                      {/* Aquí los importes piden más lugar: en un monitor de 1280 el
+                          nombre cede un poco para que la tabla quepa. */}
+                      <td className={`px-1.5 py-2 ${ITEM_NAME_CELL} xl:max-2xl:min-w-28`}>
                         <span className="block font-medium">{linea.description}</span>
                         <span className={LINE_SKU}>{linea.sku}</span>
                         {!editable &&

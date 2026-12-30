@@ -18,6 +18,7 @@ import { TextField } from "@/components/form/text-field";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
+  ITEM_NAME_CELL,
   Table,
   TableBody,
   TableCell,
@@ -383,7 +384,7 @@ export function ProductModelForm({
               <TableBody>
                 {combinations.map((combination) => (
                   <TableRow key={combination.sku}>
-                    <TableCell>{combination.name}</TableCell>
+                    <TableCell className={ITEM_NAME_CELL}>{combination.name}</TableCell>
                     <TableCell className="font-mono text-xs">
                       {combination.sku}
                       {takenSkus.has(combination.sku) && (

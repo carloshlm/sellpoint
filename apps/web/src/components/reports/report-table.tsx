@@ -12,7 +12,7 @@ import { Button } from "@/components/ui/button";
 import { Paginator } from "@/components/ui/paginator";
 import { ROW_ACTIONS_CELL } from "@/components/ui/row-action";
 import { ScrollableTable } from "@/components/ui/scrollable-table";
-import { TABLE_HEAD_ROW, TABLE_ROW_HOVER } from "@/components/ui/table";
+import { ITEM_NAME_CELL, TABLE_HEAD_ROW, TABLE_ROW_HOVER } from "@/components/ui/table";
 import { TableSkeleton } from "@/components/ui/table-skeleton";
 
 /**
@@ -46,6 +46,8 @@ export interface ReportColumn {
   sortable?: boolean;
   /** Los números se leen mejor a la derecha y con cifras de ancho fijo. */
   numeric?: boolean;
+  /** El nombre de un producto o servicio: parte las palabras largas (`ITEM_NAME_CELL`). */
+  itemName?: boolean;
   /** La columna de los botones de cada renglón: va como en los listados (`row-action.tsx`). */
   actions?: boolean;
 }
@@ -56,6 +58,9 @@ const headerAlignment = (column: ReportColumn | undefined) =>
 function cellClass(column: ReportColumn | undefined): string {
   if (column?.actions === true) {
     return ROW_ACTIONS_CELL;
+  }
+  if (column?.itemName === true) {
+    return ITEM_NAME_CELL;
   }
   return column?.numeric === true ? "text-right tabular-nums" : "";
 }

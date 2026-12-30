@@ -46,6 +46,21 @@ describe("ReportTable (F5-HUB-03)", () => {
     return { onQueryChange };
   }
 
+  it("la columna del artículo parte las palabras largas; las demás, no", () => {
+    // «Ampicilina/metamizol/guaifenesina…» es UNA palabra para el navegador:
+    // sin partirla ensancha la tabla y saca el Total de la pantalla.
+    renderTabla({
+      columns: [
+        { key: "name", header: "Producto", itemName: true },
+        { key: "quantity", header: "Cantidad" },
+      ],
+    });
+
+    expect(screen.getByRole("cell", { name: "Zapallo" })).toHaveClass("wrap-anywhere");
+    // Una cantidad partida a la mitad se leería como otra.
+    expect(screen.getByRole("cell", { name: "40" })).not.toHaveClass("wrap-anywhere");
+  });
+
   it("pinta las columnas y las filas que le dan", () => {
     renderTabla();
 

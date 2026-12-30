@@ -232,13 +232,17 @@ function motivo(venta: SalesReportRow): string {
   return (venta.status === "canceled" ? venta.cancelReason : venta.discountReason) ?? "";
 }
 
-/** Un motivo largo se corta en la tabla y se lee completo al pasar el cursor. */
+/**
+ * Un motivo largo ocupa hasta dos renglones y se lee completo al pasar el
+ * cursor. La columna se angosta cuando falta lugar: con ancho fijo, en un
+ * monitor de 1280 empujaba el propio motivo fuera de la vista.
+ */
 function Motivo({ texto }: { texto: string }) {
   if (texto === "") {
     return "";
   }
   return (
-    <span className="block max-w-56 truncate" title={texto}>
+    <span className="wrap-anywhere line-clamp-2 min-w-20 max-w-56" title={texto}>
       {texto}
     </span>
   );

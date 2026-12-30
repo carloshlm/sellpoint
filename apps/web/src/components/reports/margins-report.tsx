@@ -90,7 +90,7 @@ export function MarginsReport() {
 
   const columns: ReportColumn[] = [
     { key: "sku", header: t("products.form.sku") },
-    { key: "name", header: t("reports.margins.product"), sortable: true },
+    { key: "name", header: t("reports.margins.product"), itemName: true, sortable: true },
     { key: "presentation", header: t("reports.margins.presentation") },
     { key: "cost", header: t("reports.margins.cost"), numeric: true },
     { key: "price", header: t("reports.margins.price"), numeric: true },

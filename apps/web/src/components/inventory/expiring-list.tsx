@@ -6,7 +6,7 @@ import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { ScrollableTable } from "@/components/ui/scrollable-table";
-import { TABLE_HEAD_ROW, TABLE_ROW_HOVER } from "@/components/ui/table";
+import { ITEM_NAME_CELL, TABLE_HEAD_ROW, TABLE_ROW_HOVER } from "@/components/ui/table";
 import { TableSkeleton } from "@/components/ui/table-skeleton";
 import { resolveUiLocale } from "@/lib/accept-language";
 import { useScopedCurrency } from "@/lib/admin/scope";
@@ -419,7 +419,7 @@ function Fila({
           )}
         </td>
       )}
-      <td className="px-2 py-2">
+      <td className={`px-2 py-2 ${ITEM_NAME_CELL}`}>
         <span className="font-mono">{row.sku}</span>
         <span className="ml-2 text-muted-foreground">{row.name}</span>
         {row.draft && (
