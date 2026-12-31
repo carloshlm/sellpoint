@@ -15,12 +15,14 @@
 3. [Roadmap General](#3-roadmap-general)
 4. [Pendientes de las fases terminadas](#pendientes-de-las-fases-terminadas)
 5. [Fase 8 — Mobile (futuro)](#fase-8--mobile-futuro)
+   - [Módulo F8-APPS — SellPointy en las tiendas y en el escritorio (plan del 2026-12-30)](#módulo-f8-apps--sellpointy-en-las-tiendas-y-en-el-escritorio-plan-del-2026-12-30)
 6. [Fase 9 — Módulos por tenant, Backoffice y Extensiones Verticales (ATOMIZADA parcial 2026-09-02)](#fase-9--módulos-por-tenant-backoffice-y-extensiones-verticales-atomizada-parcial-2026-09-02)
    - [Módulo F9-CLINIC-PRAC — Datos del médico: cédula profesional y especialidad en el papel (atomizado el 2026-09-09)](#módulo-f9-clinic-prac--datos-del-médico-cédula-profesional-y-especialidad-en-el-papel-atomizado-el-2026-09-09)
    - [Módulo F10-SEC2 — lo que queda de la seguridad](#módulo-f10-sec2--lo-que-queda-de-la-seguridad)
    - [Módulo F10-PASSKEY — Passkeys, equipos autorizados y cerrar una sesión (plan del 2026-12-22)](#módulo-f10-passkey--passkeys-equipos-autorizados-y-cerrar-una-sesión-plan-del-2026-12-22)
    - [Módulo F10-SPLITPAY — lo que queda del pago con varios métodos](#módulo-f10-splitpay--lo-que-queda-del-pago-con-varios-métodos)
    - [Módulo F10-OFFLINE — Consultar precios y ubicación sin conexión (plan del 2026-12-22)](#módulo-f10-offline--consultar-precios-y-ubicación-sin-conexión-plan-del-2026-12-22)
+   - [Módulo F10-STRIPE — Cobro automático de los planes con tarjeta (plan del 2026-12-30)](#módulo-f10-stripe--cobro-automático-de-los-planes-con-tarjeta-plan-del-2026-12-30)
    - [Módulo F11-SITE — lo que queda del sitio público](#módulo-f11-site--lo-que-queda-del-sitio-público)
    - [Módulo F11-VIDEO — Videos por generar: tutoriales y marketing (plan del 2026-12-04)](#módulo-f11-video--videos-por-generar-tutoriales-y-marketing-plan-del-2026-12-04)
    - [Pospuestos de la Fase 9 (con nombre y razón)](#pospuestos-de-la-fase-9-con-nombre-y-razón)
@@ -163,7 +165,7 @@ Ejemplos:
 | **F5** | Reportes | ✅ Completada (SHIFT cerrado el 2026-09-06) | ~2 semanas + SHIFT ~10 h | ✅ Atomizada (2026-08-21, 24 tareas · 2026-09-06: F5-SHIFT, 6 tareas) |
 | **F6** | Hardening de Producción | ⬜ Pendiente | 1 semana + ~10.5 h (RELEASE) | ⬜ Outline · ✅ 2026-09-11: F6-RELEASE (5 tareas) |
 | **F7** | Planes + Billing + Suscripciones | ⬜ Pendiente | 3-4 semanas + LIFECYCLE ~22 h | ✅ Sí (2026-08-27 · 2026-09-04: F7-LIFECYCLE) |
-| **F8** | Mobile | 🔮 Futuro | — | ⬜ Solo concepto |
+| **F8** | Mobile | 🔮 Futuro | ~17.5 h (APPS) | ✅ Parcial (2026-12-30: F8-APPS, plan de 13 tareas) |
 | **F9** | Módulos por tenant + expediente del backoffice + Recepción + Consultorio Médico (y verticales futuras) | ⬜ Pendiente | ~10 semanas + ~619 h (MOD ~20 h · ADMIN ~33 h · RECEP ~51 h · F4-CONCEPT ~23 h · CLINIC ~74 h · CLINIC-WEB ~81 h · CLINIC-HC ~71 h · CLINIC-DOC ~26 h · CLINIC-PRAC ~20 h · PLANMOD ~18.5 h · SUPPL ~27 h · EXP ~73 h · PURCH ~62 h · PO ~81.5 h · COSTMODE ~42 h · SUPPCAT ~23 h · PLANLIST ~14 h) | ✅ Parcial (2026-09-02: F9-MOD, F9-ADMIN, F9-RECEP · 2026-09-03: F4-CONCEPT, F9-CLINIC, F9-CLINIC-WEB · 2026-09-08: F9-CLINIC-HC · 2026-09-09: F9-CLINIC-DOC, F9-CLINIC-PRAC · 2026-09-10: F9-PLANMOD, F9-SUPPL, F9-EXP, F9-PURCH · 2026-09-11: F9-PO, F9-COSTMODE · 2026-09-12: F9-SUPPCAT · 2026-09-15: F9-PLANLIST · 2026-11-27: F10-BIZTYPE, F10-CHANNEL y F9-RESTO, plan (~159 h) · 2026-11-28: los tres hechos y en producción con la versión 1.1.0, con el cobro directo desde la mesa, unir mesas y cambiar personas; 2026-11-29: bloque 6 de F9-RESTO (cobrar la cuenta de mesa tal cual y los avisos del verificador) y F10-CASHREASON (motivos de la caja con el catálogo de Gastos) en producción con la versión 1.2.0; dental, óptica y taller siguen en concepto) |
 
 > Las fases marcadas como "Outline" se atomizarán cuando estemos por empezarlas, con el conocimiento que hayamos acumulado.
@@ -196,13 +198,117 @@ Ejemplos:
 
 ## Fase 8 — Mobile (futuro)
 
-> Fuera del MVP. Atomizar cuando el negocio lo pida.
+> Fuera del MVP. El plan del 2026-12-30 empieza por la app que ya existe; la app móvil nueva, que era el esbozo de esta
+> fase, quedó en los pospuestos de F8-APPS.
 
-- Bootstrap `apps/mobile` con Expo + React Native
-- Reutilizar `packages/shared` y `packages/api-client`
-- Adaptar UI con biblioteca cross-platform (Tamagui u otra)
-- Web Bluetooth → BLE nativo
-- Cámara → módulo Expo
+### Módulo F8-APPS — SellPointy en las tiendas y en el escritorio (plan del 2026-12-30)
+
+> Carlos (2026-12-30): «¿Sería muy tardado hacer una aplicación movil y una aplicación de escritorio para sellpointy y que recomendarías?». Después de ver las opciones: «si, agrégalo al manual y deja el plan escrito». **Esto es solo el plan: no hay cuentas, paquetes ni código.**
+>
+> **Cuándo:** después de F10-STRIPE, que ahorra trabajo cada mes. La etapa C, solo si un cliente la pide.
+>
+> **Qué es:** poner en las tiendas la misma app web que ya existe y, si hace falta, una app de escritorio que imprima sin el cuadro de impresión y abra el cajón. **No es una app nueva:** el sistema sigue siendo uno solo y un despliegue les llega a todos.
+>
+> **Por qué así:** SellPointy ya se instala desde el navegador en Windows, Mac, Android, iPhone y iPad, con su ícono y su ventana. Lo que falta es que la encuentren en una tienda y, en algunos mostradores, controlar la impresora. Rehacer las pantallas para el celular duplicaría unas 87,000 líneas del web que después habría que mantener dos veces.
+>
+> | Etapa | Qué gana el cliente | Tamaño |
+> |---|---|---|
+> | **A. Tienda de Windows** | La encuentra y la instala desde Microsoft Store | ≈1.5 h |
+> | **B. Google Play** | Lo mismo en Android | ≈2.5 h, más la prueba que pide Google |
+> | **C. Escritorio con impresión directa** | El ticket sale sin el cuadro de impresión y se abre el cajón | ≈13.5 h, con impresora y cajón de verdad |
+>
+> **Lo que ya existe (verificado en el código el 2026-12-30):**
+> - **La app se puede instalar:** `public/manifest.webmanifest` con sus íconos y `public/sw.js`. Al manifiesto le faltan las capturas y los accesos directos que muestran las tiendas.
+> - **El ticket es un PDF que arma el servidor** a 58 u 80 mm, y `lib/download.ts` lo manda al cuadro de impresión del navegador. La impresión directa por Bluetooth (F4-PRINT-BT) está diferida por falta de una impresora con qué probarla.
+> - **El cajón no se controla** desde SellPointy.
+> - **No existe «Eliminar mi cuenta»** ni en la app ni en el sitio, y Google lo exige a toda app donde se puede crear una cuenta.
+> - **`/.well-known/`** solo atiende los certificados. Android necesita ahí un archivo que pruebe que la app y el dominio son del mismo dueño.
+> - **La sesión, las passkeys y los equipos autorizados** dependen del navegador y del dominio. Hay que comprobarlos en cada paquete.
+>
+> **Las reglas de las tiendas (leídas el 2026-12-30):**
+>
+> | Tienda | Cuenta | Lo que condiciona el plan |
+> |---|---|---|
+> | **Microsoft** | [Gratis](https://blogs.windows.com/windowsdeveloper/2026/05/07/publish-to-microsoft-store-as-a-company-now-with-free-registration-and-faster-onboarding/) | [Publica la app web sin cambiar código](https://learn.microsoft.com/en-us/microsoft-edge/progressive-web-apps/how-to/microsoft-store) y se actualiza sola, salvo que cambie el manifiesto. [En PC acepta un cobro propio](https://learn.microsoft.com/en-us/windows/apps/publish/store-policies); si la app pide datos financieros, exige cuenta de empresa |
+> | **Google Play** | [$25 USD, una vez](https://support.google.com/googleplay/android-developer/answer/6112435) | [No deja cobrar la suscripción por fuera ni enlazar al pago](https://support.google.com/googleplay/android-developer/answer/9858738), pero [sí una app para usar lo que se contrató en otro lado](https://support.google.com/googleplay/android-developer/answer/10281818). Pide [poder eliminar la cuenta](https://support.google.com/googleplay/android-developer/answer/13327111) desde la app y desde la web. Con cuenta personal, [12 personas probando 14 días seguidos](https://support.google.com/googleplay/android-developer/answer/14151465) |
+> | **Apple** | [$99 USD al año](https://developer.apple.com/programs/whats-included/) | Pide [más que un sitio web empaquetado](https://developer.apple.com/app-store/review/guidelines/) y tiene reglas propias para las suscripciones. Queda pospuesta |
+>
+> **Decisiones de arquitectura (propuestas el 2026-12-30):**
+> 1. **Una sola app.** Las tiendas empaquetan `app.sellpointy.com`; no hay una segunda versión de las pantallas.
+> 2. **En Android no se paga ni se enlaza al pago.** La app entra con una marca propia, y con ella **Mi plan** enseña el estado y los pagos, pero no **Ver planes** ni la tarjeta. Es un requisito de Google, no una preferencia, y aplica también a F10-STRIPE.
+> 3. **Un solo ticket.** La app de escritorio imprime el mismo PDF del servidor. Una segunda plantilla para la impresora un día diría otra cosa.
+> 4. **La app de escritorio solo sabe hacer dos cosas de más:** imprimir y abrir el cajón, y solo cuando se las pide `app.sellpointy.com`. Ninguna otra página puede usarlas.
+> 5. **Primero se prueba sin programar.** Chrome y Edge tienen un modo que imprime sin preguntar (`--kiosk-printing`), y muchos controladores abren el cajón al imprimir. Si eso basta, la etapa C no se construye.
+>
+> **Lo que decide Carlos (con la recomendación):**
+> 1. **A nombre de quién van las cuentas.** Conviene que sean de la empresa: la prueba de 14 días de Google solo se menciona para cuentas personales, y Microsoft podría pedir cuenta de empresa cuando exista el cobro con tarjeta.
+> 2. **Si en Android se puede crear una cuenta.** Sí: quien la encuentra en la tienda quiere probarla. A cambio, hay que construir F8-APPS-04.
+
+**Etapa A — Tienda de Windows**
+
+- [ ] **F8-APPS-01** *(2026-12-30)* 🔴 Carlos — Cuenta de desarrollador de Microsoft
+  - **Salida:** la cuenta creada y el nombre «SellPointy» apartado.
+  - **Depende de:** la decisión 1 · **Estimación:** 30 min de Carlos, más lo que tarde la verificación
+- [ ] **F8-APPS-02** *(2026-12-30)* — El manifiesto listo para las tiendas
+  - **Salida:** capturas de computadora y celular, y accesos directos a **Venta**, **Productos** y **Reportes** en `manifest.webmanifest`. Las capturas salen de la demo, nunca de un negocio real.
+  - **Verificar:** `pwa-contract.test.ts` revisa que cada imagen exista con su medida; un acceso directo sin sesión pasa por el inicio de sesión y llega a su pantalla; sin permiso, no muestra nada que no deba.
+  - **Depende de:** nada · **Estimación:** 40 min
+- [ ] **F8-APPS-03** *(2026-12-30)* — El paquete y la ficha de Microsoft Store
+  - **Salida:** el paquete hecho con PWABuilder, los textos en español e inglés, las capturas y el enlace al aviso de privacidad. Carlos lo envía. Al publicarse, el capítulo 3 del manual suma la tienda.
+  - **Verificar:** en una computadora con Windows: instalar, entrar con passkey, escanear, cobrar e imprimir; un despliegue nuevo llega sin publicar otra vez.
+  - **Depende de:** F8-APPS-01, F8-APPS-02 · **Estimación:** 45 min, más la revisión de Microsoft
+
+**Etapa B — Google Play**
+
+- [ ] **F8-APPS-04** *(2026-12-30)* — «Eliminar mi cuenta»
+  - **Por qué:** Google lo pide dentro de la app y también en una página web.
+  - **Salida:** en **Mi perfil**, y en una página pública del sitio, una solicitud que explica qué se borra y qué se conserva por ley (10 años en México, 7 en Canadá y Estados Unidos). Le llega a Carlos por correo y queda en la bitácora. **No borra nada por sí sola:** se atiende con el procedimiento que ya existe para dar de baja un negocio. Capítulo del manual y `SEGURIDAD.md`.
+  - **Verificar:** e2e: solo quien administra puede pedir la baja del negocio; pedirla dos veces no la duplica; ningún dato cambia al pedirla.
+  - **Depende de:** nada · **Estimación:** 45 min
+- [ ] **F8-APPS-05** *(2026-12-30)* — Mi plan sin pago dentro de la app de Android
+  - **Salida:** la marca de entrada, y con ella **Mi plan**, los avisos de vencimiento y los candados sin precios, sin **Ver planes** y sin enlaces al pago. En el navegador todo sigue igual.
+  - **Verificar:** pruebas de cada pantalla que hoy lleva a **Ver planes**, con la marca y sin ella; la marca no se pierde al navegar ni al recargar.
+  - **Depende de:** nada; si F10-STRIPE ya existe, también oculta **Forma de pago** · **Estimación:** 40 min
+- [ ] **F8-APPS-06** *(2026-12-30)* — El paquete de Android
+  - **Salida:** la app con Trusted Web Activity, que abre el sitio con el navegador del teléfono, y `/.well-known/assetlinks.json` servido por nginx en `app.sellpointy.com`. La llave de firma, fuera del repo y con respaldo.
+  - **Verificar:** en un Android de verdad: sin barra del navegador, passkey, cámara para escanear, ticket, **Consultar precios** en modo avión y un equipo autorizado.
+  - **Depende de:** F8-APPS-02, F8-APPS-05 · **Estimación:** 45 min
+- [ ] **F8-APPS-07** *(2026-12-30)* 🔴 Carlos — Cuenta de Google Play y publicación
+  - **Salida:** la cuenta, el formulario de seguridad de los datos (con las respuestas preparadas por Claude desde `SEGURIDAD.md`), un usuario de prueba para los revisores y, si la cuenta es personal, las 12 personas durante 14 días.
+  - **Depende de:** F8-APPS-04, F8-APPS-06 · **Estimación:** 1.5 h de Carlos, más la espera
+
+**Etapa C — Escritorio con impresión directa (solo si un cliente la pide)**
+
+- [ ] **F8-APPS-08** *(2026-12-30)* 🔴 Carlos — La prueba sin programar
+  - **Salida:** en la computadora de una caja, con su impresora y su cajón: un acceso directo que abre SellPointy con `--kiosk-printing` y el controlador configurado para abrir el cajón. Se anota qué impresora es y si bastó. **Si basta, aquí termina la etapa** y se escribe en el apéndice C del manual.
+  - **Depende de:** tener una impresora térmica y un cajón · **Estimación:** 45 min de Carlos
+- [ ] **F8-APPS-09** *(2026-12-30)* — La app de escritorio para Windows
+  - **Salida:** `apps/desktop`: una ventana que abre `app.sellpointy.com`, sin navegar a otros sitios. La herramienta se elige al construir, leyendo la documentación de ese día; el criterio es que imprima un PDF sin cuadro.
+  - **Verificar:** sesión, passkey, equipo autorizado y **Consultar precios** sin internet; un enlace a otro sitio se abre en el navegador; una página ajena no ve la impresora.
+  - **Depende de:** F8-APPS-08 · **Estimación:** 4 h
+- [ ] **F8-APPS-10** *(2026-12-30)* — Imprimir sin el cuadro y abrir el cajón
+  - **Salida:** la impresora se elige una vez por computadora. El ticket, la cotización, la reimpresión y el turno de Recepción salen directo. El cajón se abre al cobrar en efectivo y al registrar un movimiento de caja; abrirlo sin venta queda en la bitácora. Si la impresora falla, la venta queda cobrada y se avisa, como hoy.
+  - **Verificar:** 58 y 80 mm; sin papel, apagada y desconectada; dos ventas seguidas; una venta con tarjeta no abre el cajón.
+  - **Depende de:** F8-APPS-09 · **Estimación:** 4 h
+- [ ] **F8-APPS-11** *(2026-12-30)* — Instalador, firma y actualizaciones
+  - **Salida:** el instalador en Microsoft Store o en el sitio. Si va en el sitio, necesita un certificado de firma, que se paga cada año: sin él, Windows muestra una advertencia al instalar. Se actualiza sola, y el pipeline la construye.
+  - **Verificar:** una actualización no interrumpe una venta; una versión vieja sigue funcionando con el sitio nuevo.
+  - **Depende de:** F8-APPS-10 · **Estimación:** 4 h
+- [ ] **F8-APPS-12** *(2026-12-30)* — Manual y seguridad
+  - **Salida:** apéndice C y capítulo 3 del manual; `SEGURIDAD.md`: qué puede tocar la app en la computadora y qué no.
+  - **Depende de:** F8-APPS-10 · **Estimación:** 1.5 h
+- [ ] **F8-APPS-13** *(2026-12-30)* 🔴 Carlos — Una semana en un mostrador de verdad
+  - **Depende de:** F8-APPS-11 · **Estimación:** 1.5 h de Carlos, más la semana
+
+**Orden de ejecución:** A (01 y 02 → 03) → B (04 y 05 → 06 → 07) → C (08 → 09 → 10 → 11 y 12 → 13).
+
+**Pospuestos con nombre:**
+- **iPhone, iPad y Mac en App Store:** la cuota es anual y Apple pide funciones que un sitio empaquetado no tiene. Mientras, se instala desde Safari.
+- **Escritorio en Mac:** después de Windows, y solo si varios clientes la usan en su caja.
+- **App móvil nueva:** unas 40 h de Claude con lo básico (vender, consultar y contar inventario) y varias semanas con todo. El esbozo original era Expo + React Native, reutilizando `packages/shared` y `packages/api-client`, con Tamagui u otra biblioteca de interfaz, BLE nativo en lugar de Web Bluetooth y la cámara de Expo.
+- **Vender sin internet:** es otro proyecto; ver los pospuestos de F10-OFFLINE.
+
+**≈17.5 h de Claude (A y B, ≈4 h; C, ≈13.5 h), más ≈4 h de Carlos.** Son cálculos gruesos. No cuentan las revisiones de las tiendas ni las esperas.
 
 ---
 
@@ -510,6 +616,162 @@ Ejemplos:
 
 **≈16.5 h**
 
+### Módulo F10-STRIPE — Cobro automático de los planes con tarjeta (plan del 2026-12-30)
+
+> Carlos (2026-12-30): «solo el plan en IMPLEMENTACION.md». Antes pidió comparar «Stripe o alguna opción más económica»; se le recomendó Stripe porque sirve en México y en Canadá. **Esto es solo el plan: no hay cuenta, contrato ni código.**
+>
+> **Cuándo:** cuando Carlos dé el sí para construirlo. Las tareas 01 a 15 no necesitan una cuenta verificada: basta con el modo de prueba de Stripe. Para encenderlo en producción tienen que estar resueltas las decisiones de abajo.
+>
+> **Qué es:** el negocio guarda su tarjeta una vez y su plan se cobra solo en cada vencimiento. La transferencia sigue igual que hoy para quien la prefiera.
+>
+> **Por qué:** hoy cada pago se pide por correo, se confirma en el banco y se registra a mano en el backoffice, y si nadie lo registra a tiempo el negocio cae en gracia aunque haya pagado.
+>
+> **Qué vería el cliente (Mi plan › «Forma de pago»):**
+> 1. Elige **Tarjeta** o **Transferencia**, el plan y si paga por mes o por año.
+> 2. Ve un resumen antes de autorizar: «$349.00 MXN cada mes. Próximo cobro: 15 de enero de 2027». Marca la casilla con la que autoriza los cobros.
+> 3. Escribe su tarjeta en la página de Stripe, no en SellPointy, y regresa a **Mi plan**.
+> 4. Desde ahí ve «Visa terminada en 4242 · Próximo cobro: 15 ene, $349.00», con **Cambiar tarjeta**, **Quitar el cobro automático** y **Cancelar mi plan**.
+>
+> | Cómo está al dar su tarjeta | Qué pasa |
+> |---|---|
+> | En prueba | Se guarda la tarjeta y se cobra al terminar la prueba: no pierde días |
+> | Activo | Se guarda la tarjeta y se cobra al vencer |
+> | Pago vencido o modo gratuito | Paga en ese momento y la tarjeta queda guardada |
+> | Faltan menos de 5 días para el cobro | Paga en ese momento; el periodo nuevo empieza cuando termina el actual |
+>
+> **Qué pasa si falla su tarjeta:**
+>
+> | Día | Qué hace el sistema | Qué ve el cliente |
+> |---|---|---|
+> | 7 días antes | Programa el cobro y avisa | Correo: «Cobraremos $349.00 a tu Visa 4242 el 15 de enero» |
+> | Vencimiento, en la mañana | Primer intento | Si pasa, el correo de pago recibido de hoy |
+> | Días 3, 6 y 9 | Reintenta, dentro de los mismos 10 días de gracia | Correo con el motivo en palabras claras y un aviso arriba de la pantalla con **Cambiar tarjeta** |
+> | Día 11 | Pasa a modo gratuito, como hoy, y deja de intentar | El correo de modo gratuito de hoy |
+>
+> Si el banco dice que esa tarjeta ya no sirve (robada, cancelada, número incorrecto o autorización retirada), no se reintenta con ella: se pide otra desde el primer día. Al cambiar la tarjeta se cobra en ese momento lo pendiente. Una prueba que termina con la tarjeta rechazada pasa a modo gratuito, porque la prueba no tiene gracia, y conserva los mismos tres reintentos.
+>
+> **Cómo convive con los pagos que se registran a mano:**
+> - **Los dos caminos terminan en `recordPayment`,** que sigue siendo la única puerta hacia `active`. El barrido de las 3:00 sigue sin promover a nadie.
+> - **Un pago a mano mueve el vencimiento, y el cobro con tarjeta se mueve con él.** El que estaba programado se cancela solo. Por eso no hace falta prohibir pagos a mano a quien tiene tarjeta, como proponía `billing/README.md` §7.
+> - **El diálogo «Registrar pago» avisa** que ese negocio paga con tarjeta y cuándo es el siguiente cobro. Si hay un cobro en curso, no deja registrar hasta saber cómo terminó.
+> - **Un periodo se cobra una sola vez:** un `UNIQUE` por suscripción y periodo lo garantiza en la base, no solo en el código.
+> - **Las cuentas internas nunca se cobran.** Un cupón que deja el cargo en $0 registra el periodo sin llamar a Stripe.
+>
+> **Lo que ya existe (verificado en el código el 2026-12-30):**
+> - **El enchufe.** `tenant_subscriptions.gateway` (`manual` o `stripe`) y `gateway_customer_id`; `subscription_payments.gateway` y `external_id` con `UNIQUE` parcial. **`recordPayment` todavía no escribe `gateway` ni `external_id`.**
+> - **El motor.** `cotizarPago` calcula precio de lista, precio pactado, cupón y periodo; `recordPayment` exige que la cuenta cuadre al centavo y acepta `periodStart`, que es lo que permite cobrar al final de la prueba sin perder días. `recorded_by` acepta nulo, así que un cobro automático no necesita un usuario.
+> - **El barrido** (`billing-daily.job.ts`) corre a las 3:00 de CDMX, solo degrada y avisa 7 y 3 días antes. `billing_notifications` no repite un aviso, y `sent_at` nulo dice que el correo no salió.
+> - **`due_at` es un límite abierto:** el arranque del día siguiente al vencimiento. Cobrar en la mañana del día del vencimiento queda antes de que el barrido abra la gracia.
+> - **Cancelar** solo se puede desde el backoffice (`POST admin/billing/tenants/:tenantId/cancel`): respeta el periodo pagado y no renueva.
+> - **«Ver como»** ya bloquea todo lo que no sea lectura. El bloqueo de soporte (`SupportAccessGuard`) solo cubre módulos: aquí hace falta uno propio.
+> - **Falta en la infraestructura:** `main.ts` no conserva el cuerpo crudo de la petición, que la firma del webhook necesita, y nginx no tiene una ruta propia para él.
+>
+> **Decisiones de arquitectura (propuestas el 2026-12-30):**
+> 1. **Stripe guarda la tarjeta y cobra; el calendario sigue siendo nuestro.** No se usa Stripe Billing: cuesta 0.7 % más y sería un segundo motor de periodos, cupones y gracia que contradice al que ya funciona. Las columnas de precios de Stripe (`gateway_price_*_id`, `gateway_product_id`, `gateway_subscription_id`) se quedan sin usar.
+> 2. **La tarjeta nunca pasa por SellPointy.** Se captura en la página de Stripe (Checkout alojado). Aquí solo se guarda el id del cliente y del método, la marca, los últimos 4 dígitos y el vencimiento. Así tampoco cambia la CSP.
+> 3. **Sin aviso no hay cobro.** El cobro se programa al mandar el aviso de 7 días, con su monto y su fecha, y solo se ejecuta si el correo salió al menos 5 días antes. Si no salió, el cobro se recorre dentro de la gracia. **Nunca se cobra más de lo avisado:** si el monto subió, se avisa otra vez.
+> 4. **Primero se guarda el intento y después se llama a Stripe,** con el id del intento como llave de idempotencia. Si Stripe no responde, el intento queda pendiente y se le pregunta qué pasó; nunca se crea otro a ciegas.
+> 5. **El webhook es la red de seguridad, no el camino principal:** llega repetido, tarde o en desorden. Hace lo mismo que la respuesta directa y el `UNIQUE` evita el pago doble.
+> 6. **Dinero cobrado que no se pudo registrar es una alarma.** El cobro queda como `unrecorded`, le llega un correo a Carlos y el backoffice lo muestra con un botón para registrarlo.
+> 7. **Un registrador propio y apagado por omisión** (`BILLING_AUTOCHARGE_ENABLED=false`), separado del barrido. Producción rechaza una llave de prueba y el sandbox rechaza una real.
+> 8. **Con PaymentIntents, no con la API nueva de cobros sin el cliente presente,** que al 2026-12-30 sigue en versión preliminar.
+>
+> **Cuánto cuesta (tarifas publicadas por Stripe para una cuenta mexicana, leídas el 2026-12-30, con IVA):**
+>
+> | Cobro | Comisión | Del precio |
+> |---|---|---|
+> | Basic, $199 MXN al mes | $11.79 | 5.9 % |
+> | Pro, $349 MXN al mes | $18.05 | 5.2 % |
+> | Plus, $499 MXN al mes | $24.32 | 4.9 % |
+> | Pro anual, $3,490 MXN | $149.22 | 4.3 % |
+> | Cualquier plan en CAD o USD | 7.1 % + $3.48 MXN | más de 7.1 % |
+>
+> Sin IVA son 3.6 % + $3 MXN. A una tarjeta extranjera se le suma 0.5 %, y 2 % más por la conversión. Un contracargo cuesta $150 MXN más IVA, y al devolver un pago la comisión no regresa. Fuente: [stripe.com/en-mx/pricing](https://stripe.com/en-mx/pricing).
+>
+> **La ley (LFPC, artículo 76 Bis, fracciones VIII y IX, en vigor desde el 13 de diciembre de 2025):** hay que decir de forma clara la periodicidad, el monto y la fecha de los cobros automáticos; tener consentimiento expreso; avisar al menos 5 días naturales antes de renovar, con opción de cancelar sin penalización; y permitir cancelar de manera inmediata. La multa va de $1,093.02 a $4,274,960.73 (artículo 128). La ley protege sobre todo a quien compra como destinatario final, y no es claro que alcance a un negocio que contrata un sistema: lo confirma el abogado. **El plan lo cumple de todos modos.** Fuentes: [decreto en el DOF](https://www.dof.gob.mx/nota_detalle.php?codigo=5775999&fecha=12/12/2025) y [texto vigente](https://www.diputados.gob.mx/LeyesBiblio/pdf/LFPC.pdf).
+>
+> **Lo que decide Carlos antes de encenderlo (con la recomendación):**
+> 1. **Titular de la cuenta y banco de los depósitos.** No se escribe aquí porque el repo es público. Si después cambia el titular, hay que abrir otra cuenta, porque Stripe liga cada una a un solo RFC; los clientes y sus tarjetas [se pueden copiar](https://docs.stripe.com/get-started/data-migrations/pan-copy-self-serve) a la nueva.
+> 2. **IVA y factura (con el contador).** El plan cobra lo mismo que hoy se registra por transferencia. Si el IVA va aparte, falta una tarea que lo sume al cobro y lo muestre en los precios. La factura sigue a mano.
+> 3. **Términos (con el abogado).** T4 dice que se paga «por transferencia»: se agrega la tarjeta, el aviso previo y cómo cancelar. El aviso de privacidad suma a Stripe. Cambiar la versión hace que todos vuelvan a aceptar los términos.
+> 4. **Canadá y Estados Unidos.** Empezar solo con México y abrirlos cuando haya clientes ahí, porque con la cuenta mexicana cada cobro cuesta más de 7.1 %.
+> 5. **Que el cliente pueda cancelar solo.** Sí: la ley lo pide y evita contracargos.
+
+- [ ] **F10-STRIPE-01** *(2026-12-30)* 🔴 Carlos — Cuenta de Stripe en modo de prueba
+  - **Por qué:** el modo de prueba no pide verificar identidad ni banco, y alcanza para construir y probar todo.
+  - **Salida:** la cuenta creada con doble factor, y las llaves de prueba puestas por Carlos en el `.env` del sandbox. Nunca en el chat ni en el repo.
+  - **Depende de:** el sí de Carlos para construir · **Estimación:** 30 min de Carlos
+- [ ] **F10-STRIPE-02** *(2026-12-30)* — Base: dónde se guardan la tarjeta, los cobros y los eventos
+  - **Por qué:** el README decía que no haría falta migración; eso valía con Stripe Billing. Al llevar nosotros el calendario, los intentos se guardan aquí.
+  - **Salida:** en `tenant_subscriptions`: `autocharge_enabled`, `gateway_payment_method_id`, `card_brand`, `card_last4`, `card_exp_month`, `card_exp_year`, y quién autorizó, cuándo y con qué versión del texto. Tabla `subscription_charges`, una por periodo: monto, moneda, fecha, cuándo se avisó, estado (`scheduled`, `processing`, `succeeded`, `failed`, `canceled`, `unrecorded`) y el pago que generó, con `UNIQUE (subscription_id, period_start)` entre las no canceladas. Tabla `subscription_charge_attempts`: número, id del PaymentIntent y motivo del rechazo. Tabla `billing_webhook_events` con `UNIQUE (gateway, event_id)`. RLS y acceso del backoffice como las demás de billing. Revisar que `purge_tenant()` y la retención legal las cubran.
+  - **Verificar:** integración: dos cobros vivos del mismo periodo no caben; un negocio no ve los de otro; la migración corre sobre datos existentes y nadie queda con cobro automático.
+  - **Depende de:** nada · **Estimación:** 30 min
+- [ ] **F10-STRIPE-03** *(2026-12-30)* — API: el adaptador de Stripe
+  - **Salida:** un puerto `PaymentGateway` con su adaptador de Stripe y uno falso para las pruebas: crear el cliente (solo el nombre del negocio, el correo de quien administra y nuestro id), abrir Checkout para guardar la tarjeta o para pagar y guardarla, cobrar sin el cliente presente, consultar un cobro, soltar la tarjeta y devolver. Los rechazos se traducen a tres casos: se puede reintentar, hay que cambiar la tarjeta, el banco pide que el cliente confirme. Llave restringida, versión del API fija y variables en `env.schema.ts`. Los montos viajan en centavos desde el decimal exacto, nunca por punto flotante.
+  - **Verificar:** unitarias por cada tipo de rechazo; producción no arranca con una llave de prueba ni el sandbox con una real; ningún log lleva la llave ni el cuerpo de una respuesta.
+  - **Depende de:** nada · **Estimación:** 30 min
+- [ ] **F10-STRIPE-04** *(2026-12-30)* — API: `recordPayment` acepta un pago de la pasarela
+  - **Salida:** `gateway` y `externalId` en la entrada. El mismo `externalId` por segunda vez devuelve el pago que ya existe, sin error y sin otro correo. Si el pago no cuadra (cambió un cupón o el precio entre el cobro y el registro), el cobro queda `unrecorded` y avisa a Carlos.
+  - **Verificar:** un pago repetido no mueve el periodo; los pagos a mano dan lo mismo que hoy; una prueba que se cobra al terminar empieza su periodo al día siguiente.
+  - **Depende de:** F10-STRIPE-02 · **Estimación:** 20 min
+- [ ] **F10-STRIPE-05** *(2026-12-30)* — API y nginx: el webhook
+  - **Salida:** `POST /billing/webhooks/stripe`, público, con la firma revisada sobre el cuerpo crudo: 400 si no coincide. Guarda el evento, responde de inmediato y lo procesa una vez. Atiende: Checkout terminado, pago logrado, pago rechazado, devolución, contracargo y tarjeta renovada por el banco (revisar los nombres exactos en la documentación al construir). Un evento que no conoce se guarda y se ignora. Ruta propia en nginx con su límite y su tope de tamaño, en sandbox y en producción.
+  - **Verificar:** e2e: firma falsa, evento repetido, dos eventos en desorden, y un pago logrado cuya respuesta directa se perdió.
+  - **Depende de:** F10-STRIPE-03, F10-STRIPE-04 · **Estimación:** 40 min
+- [ ] **F10-STRIPE-06** *(2026-12-30)* — API: dar, cambiar y quitar la tarjeta
+  - **Salida:** rutas bajo `/billing/me` con `tenants:manage` y permitidas en modo gratuito: abrir la captura de la tarjeta, revisar el regreso de Stripe, quitar el cobro automático (también suelta la tarjeta en Stripe) y ver el siguiente cobro. Sin la autorización marcada no se abre nada. El API decide si guarda o cobra, según la tabla de arriba. El usuario de soporte no puede usar ninguna. Todo queda en la bitácora.
+  - **Verificar:** e2e de los cuatro casos de la tabla; sin permiso, 403; soporte, 403; con «Ver como», bloqueado; regresar de Stripe dos veces no cobra dos veces.
+  - **Depende de:** F10-STRIPE-03, F10-STRIPE-04 · **Estimación:** 40 min
+- [ ] **F10-STRIPE-07** *(2026-12-30)* — API: los correos
+  - **Salida:** quien paga con tarjeta recibe el aviso de 7 días con monto, fecha, tarjeta y cómo cancelar, también antes de que termine su prueba (hoy ese aviso sale 3 días antes); el de 3 días pidiendo pago ya no le llega. Correos nuevos: cobro rechazado, con el motivo y el siguiente intento; tarjeta por vencer antes del siguiente cobro; cobro automático encendido y apagado. En español e inglés. Quien paga por transferencia recibe los de hoy sin cambios.
+  - **Verificar:** pruebas de cada plantilla en los dos idiomas; un correo que no salió impide el cobro y se reintenta.
+  - **Depende de:** F10-STRIPE-02 · **Estimación:** 30 min
+- [ ] **F10-STRIPE-08** *(2026-12-30)* — API: el cobro de cada día y sus reintentos
+  - **Salida:** `billing-autocharge.job.ts`, sin reloj y probable por sí solo, y su registrador (10:00 de CDMX, configurable). Programa con el aviso de 7 días; cobra lo que vence ese día según la zona del negocio; reintenta los días 3, 6 y 9; resuelve lo que quedó pendiente antes de empezar. Un candado por suscripción lo separa de un pago a mano. Se salta cuentas internas, planes cancelados y monto mayor al avisado.
+  - **Verificar:** integración con reloj fijo: cobro logrado, cuatro rechazos y modo gratuito, rechazo definitivo sin reintento, pago a mano entre dos intentos, Stripe caído, dos corridas el mismo día, cupón de $0 y fin de mes. **Cada caso revisa también que no haya un segundo pago.**
+  - **Depende de:** F10-STRIPE-04, F10-STRIPE-07 · **Estimación:** 45 min
+- [ ] **F10-STRIPE-09** *(2026-12-30)* — Web: «Forma de pago» en Mi plan
+  - **Salida:** la tarjeta «Forma de pago» con el resumen y la casilla de autorización; el regreso de Stripe con su resultado; el aviso de rechazo arriba de la pantalla con **Cambiar tarjeta**. En **Ver planes**, el botón de quien puede pagar con tarjeta lleva ahí en lugar de al mensaje. En el historial, los pagos con tarjeta dicen marca y últimos 4. En el celular, la misma pantalla. En la app de Google Play no se muestra, por regla de Google (F8-APPS-05). Textos es/en.
+  - **Verificar:** pruebas de cada estado; Playwright en 390 y 1366 px contra el modo de prueba.
+  - **Depende de:** F10-STRIPE-06 · **Estimación:** 45 min
+- [ ] **F10-STRIPE-10** *(2026-12-30)* — API y web: «Cancelar mi plan»
+  - **Salida:** el cliente cancela solo, sin escribirnos: ve hasta qué día le queda el plan, confirma y el cobro programado se cancela en ese momento. Hasta ese día puede arrepentirse con **Reanudar mi plan**. Usa el `cancel` y el `reactivate` que ya existen, con el usuario en la bitácora. A Carlos le llega un correo.
+  - **Verificar:** e2e: tras cancelar no hay cobro el día del vencimiento; reanudar lo vuelve a programar con su aviso; el periodo pagado se respeta.
+  - **Depende de:** F10-STRIPE-08 · **Estimación:** 30 min
+- [ ] **F10-STRIPE-11** *(2026-12-30)* — Backoffice: ver y resolver los cobros
+  - **Salida:** en la ficha del negocio: forma de pago, siguiente cobro, intentos con su motivo, **Cobrar ahora** y **Quitar el cobro automático**. El interruptor que habilita la tarjeta en ese negocio, apagado por omisión: sin él, Mi plan se ve como hoy. En la lista, un filtro con lo que pide atención: rechazados, sin registrar y contracargos. El aviso en **Registrar pago**.
+  - **Verificar:** pruebas de la ficha y del filtro; **Cobrar ahora** no cobra un periodo ya pagado.
+  - **Depende de:** F10-STRIPE-08 · **Estimación:** 35 min
+- [ ] **F10-STRIPE-12** *(2026-12-30)* — Devoluciones y contracargos
+  - **Salida:** anular un pago con tarjeta pregunta si también se devuelve el dinero, y dice que la comisión no regresa. Una devolución hecha desde Stripe marca el pago aquí. Un contracargo avisa a Carlos por correo con la fecha límite para responder y apaga el cobro automático de ese negocio, sin anular el pago ni quitarle el plan.
+  - **Verificar:** anular y devolver dos veces no devuelve dos veces; si la devolución falla, el pago no queda anulado.
+  - **Depende de:** F10-STRIPE-05, F10-STRIPE-11 · **Estimación:** 30 min
+- [ ] **F10-STRIPE-13** *(2026-12-30)* — Términos y aviso de privacidad (los aprueba Carlos con su abogado)
+  - **Salida:** T4 con la tarjeta, la autorización, el aviso previo, los reintentos y cómo cancelar; Stripe en la tabla de proveedores; el texto exacto de la casilla con su versión. `SITIO-WEB-LEGAL.md`, el sitio y `CURRENT_TERMS_VERSION`. No se publica antes de encender el cobro.
+  - **Depende de:** la decisión 3 · **Estimación:** 15 min, más la revisión del abogado
+- [ ] **F10-STRIPE-14** *(2026-12-30)* — Manual y documentos
+  - **Salida:** el capítulo 34 con sus capturas (hoy dice «el pago no se hace dentro de SellPointy»), que sale a producción junto con el cambio. `SEGURIDAD.md`: qué dato de tarjeta se guarda y qué nunca. `billing/README.md` §5 a §7 y un paso a paso para «cobrado sin registrar» y contracargos. `ARQUITECTURA.md`, `PLANES-Y-FUNCIONALIDADES.md`, `SERVICIOS.md`, `CASOS_DE_USO.md` y `SITIO-WEB-CONTENIDO.md`, que hoy dicen que Stripe está pospuesto o hablan de sus suscripciones.
+  - **Verificar:** `pnpm --filter manual test`.
+  - **Depende de:** F10-STRIPE-09, F10-STRIPE-10 · **Estimación:** 45 min
+- [ ] **F10-STRIPE-15** *(2026-12-30)* — Prueba completa en el sandbox
+  - **Salida:** con las tarjetas de prueba de Stripe: guardar, cobrar al vencer, fondos insuficientes, tarjeta que pide confirmación, cambiarla, pagar a mano entre dos intentos, cancelar y devolver. El webhook entregado de verdad por Stripe, no simulado.
+  - **Verificar:** cada caso deja el mismo resultado en Stripe, en Mi plan y en el backoffice.
+  - **Depende de:** 01 a 12 · **Estimación:** 40 min
+- [ ] **F10-STRIPE-16** *(2026-12-30)* 🔴 Carlos — Activar la cuenta para cobrar de verdad
+  - **Por qué:** Stripe revisa el sitio antes de dejar cobrar: qué se vende, moneda, contacto, reembolsos, cancelación, privacidad y domicilio.
+  - **Salida:** la cuenta verificada con el titular y el banco elegidos, el nombre que saldrá en el estado de cuenta del cliente, y las llaves reales puestas por Carlos en producción.
+  - **Depende de:** las decisiones 1 a 3, F10-STRIPE-13 y F10-STRIPE-15 · **Estimación:** 1.5 h de Carlos, más lo que tarde la revisión de Stripe
+- [ ] **F10-STRIPE-17** *(2026-12-30)* — Salida por partes
+  - **Salida:** primero un negocio de Carlos con un cobro real y su devolución; después un cliente que acepte probarlo, durante un vencimiento completo; después todos los de México. Se abre con el interruptor de cada negocio (F10-STRIPE-11), y `BILLING_AUTOCHARGE_ENABLED=false` lo apaga todo sin desplegar código: los negocios quedan como hoy, por transferencia.
+  - **Verificar:** en cada paso, lo depositado por Stripe coincide con los pagos registrados.
+  - **Depende de:** F10-STRIPE-14, F10-STRIPE-16 · **Estimación:** 20 min, más un vencimiento de espera
+
+**Orden de ejecución:** 01 y 02 → 03 → 04 → 05 y 06 → 07 → 08 → 09 → 10 → 11 → 12 → 13 y 14 → 15 → 16 → 17. Se construye apagado y Carlos lo ve en el sandbox antes de producción.
+
+**Pospuestos con nombre:** cambiar de plan a mitad del periodo con prorrateo (hoy el cambio entra con el siguiente pago, y así se queda) · módulos sueltos pagados por el cliente (F9-MODULES-UI) · factura fiscal automática · Stripe Tax · transferencia que se identifica sola: con Stripe pide su producto de facturas · OXXO: no sirve para cobros recurrentes ni permite devolver, y su lista de giros prohibidos incluye el software y las suscripciones · volver con tarjeta después de una cancelación ya terminada: lo reactiva el backoffice, como hoy.
+
+**≈8 h de Claude, con sus pruebas, más ≈2 h de Carlos.** No cuenta las esperas: el abogado, el contador, la revisión de Stripe y un vencimiento real.
+
 ### Módulo F11-SITE — lo que queda del sitio público
 
 > El sitio está publicado desde el 2026-09-19 y el módulo completo está en
@@ -594,7 +856,7 @@ Son **35 ideas**. Publicadas el 2026-12-14: **F11-VIDEO-01** y **F11-VIDEO-02** 
 ### Pospuestos de la Fase 9 (con nombre y razón)
 
 - **Paginación** de `/admin/billing/tenants`, de «Negocios» y de la lista de usuarios del expediente — deuda ya anotada en F7; el filtro es en cliente.
-- **Toggle self-service de módulos y Stripe** (F9-MODULES-UI, F9-BILLING-ADDONS) — el cobro es manual y los módulos se pactan uno a uno.
+- **Toggle self-service de módulos** (F9-MODULES-UI, F9-BILLING-ADDONS) — los módulos se pactan uno a uno. El cobro de los planes con tarjeta ya tiene su plan: F10-STRIPE.
 - **Búsqueda de clientes con `pg_trgm`** — ILIKE por tenant basta con miles de filas.
 - **Motor de catálogos sobre `customers.attributes`** — exige catálogo de sistema + backfill; la columna ya está.
 - **Realtime en turnos** — `refetchInterval` 15 s; `attend` idempotente hace inocuo el doble clic. Si duele, SSE.
@@ -681,6 +943,8 @@ Las 3 previsiones son baratas si se anticipan; caras si se omiten. La primera ya
 
 ### Entradas
 
+- **2026-12-30** — SellPointy en las tiendas y en el escritorio (F8-APPS, plan): la misma app web en Microsoft Store y Google Play, después de F10-STRIPE; la de escritorio, solo si un cliente pide imprimir sin cuadro o abrir el cajón; iPhone y la app móvil nueva, pospuestos. En Android no se paga ni se enlaza al pago, por regla de Google. Carlos: «si, agrégalo al manual y deja el plan escrito» — `topic_key: sellpoint/f8-apps-plan` — afecta: F8-APPS-01 a 13 (nuevas), F10-STRIPE-09
+- **2026-12-30** — Cobro automático de los planes con tarjeta (F10-STRIPE, plan): Stripe guarda la tarjeta y cobra, y el calendario, la gracia y los cupones siguen siendo los nuestros, sin Stripe Billing; los pagos a mano conviven. Carlos: «solo el plan en IMPLEMENTACION.md» — `topic_key: sellpoint/stripe-autocharge-plan` — afecta: F10-STRIPE-01 a 17 (nuevas)
 - **2026-12-22** — Passkeys para todos los usuarios, contraseña primero, y «Solo desde equipos autorizados» desde Pro. Reemplaza el 2FA con app del 2026-11-17. Carlos: «debe pedir contraseña y luego el passkey» — `topic_key: odd/passkeys-y-equipos/tasks` — afecta: F10-PASSKEY-01..05 (nuevas), F10-MFA-01..12 (reemplazadas)
 - **2026-12-22** — Consultar precios y ubicación sin conexión (F10-OFFLINE, plan): en la app web, sin aplicación de escritorio; una copia del catálogo en el equipo, sin existencias ni costo, que escribe la página y no el service worker. Va después de los videos y la seguridad. Carlos: «si, déjalo escrito como plan en IMPLEMENTACION.md» — `topic_key: sellpoint/f10-offline-plan` — afecta: F10-OFFLINE-01 a 05 (nuevas)
 - **2026-12-11** — Pago con varios métodos (F10-SPLITPAY, 1.10.0): una lista de pagos por venta en `sale_payments`, abierta con el enlace «Pagar con varios métodos» bajo los tres botones, que no cambian porque ya salen en los videos. Carlos: «Enlace debajo (Recomendado)». Las columnas viejas se borran en dos entregas (F10-SPLITPAY-5 y 6) — `topic_key: odd/f10-splitpay/tasks` — afecta: F10-SPLITPAY-5 y F10-SPLITPAY-6 (nuevas)
