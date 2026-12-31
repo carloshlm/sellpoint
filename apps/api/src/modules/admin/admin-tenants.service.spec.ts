@@ -16,6 +16,13 @@ const VIEWER: AuthUser = {
   locale: "es",
 };
 
+/** El ambiente con el que arranca el servicio: por omisión, el de las pruebas. */
+function environment(nodeEnv = "test", appUrl = "http://localhost:5173") {
+  const values: Record<string, string> = { NODE_ENV: nodeEnv, APP_URL: appUrl };
+  // biome-ignore lint/suspicious/noExplicitAny: mocks parciales a propósito
+  return { get: (key: string) => values[key] } as any;
+}
+
 describe("AdminTenantsService (F9-ADMIN-02)", () => {
   let tx: {
     user: { count: Mock; findUnique?: Mock };
@@ -83,6 +90,7 @@ describe("AdminTenantsService (F9-ADMIN-02)", () => {
       {} as any,
       {} as any,
       {} as any,
+      environment(),
     );
   });
 
@@ -110,6 +118,27 @@ describe("AdminTenantsService (F9-ADMIN-02)", () => {
       customPrice: null,
     });
     expect(resumen.modules).toEqual(["reception"]);
+  });
+
+  /** F9-CLINIC-NOM024-06 — el expediente dice qué módulos no se pueden activar todavía. */
+  it("en producción dice que el Consultorio espera su certificación; en las pruebas, nada", async () => {
+    expect((await service.overview(TENANT, VIEWER)).awaitingCertification).toEqual([]);
+
+    // biome-ignore lint/suspicious/noExplicitAny: mocks parciales a propósito
+    const nothing = {} as any;
+    const inProduction = new AdminTenantsService(
+      // biome-ignore lint/suspicious/noExplicitAny: mocks parciales a propósito
+      prisma as any,
+      nothing,
+      { now: () => new Date("2026-09-04T18:00:00.000Z") },
+      nothing,
+      nothing,
+      nothing,
+      environment("production", "https://app.sellpointy.com"),
+    );
+    expect((await inProduction.overview(TENANT, VIEWER)).awaitingCertification).toEqual([
+      "medical_clinic",
+    ]);
   });
 
   /** F10-BIZTYPE-04 — el expediente dice qué tipo de negocio es (lo desconocido, sin tipo). */
@@ -380,6 +409,7 @@ describe("AdminTenantsService — ciclo de vida (F7-LIFECYCLE-03)", () => {
       {} as any,
       {} as any,
       {} as any,
+      environment(),
     );
   });
 
@@ -546,6 +576,7 @@ describe("AdminTenantsService — eliminar (F7-LIFECYCLE-05)", () => {
       redis as any,
       // biome-ignore lint/suspicious/noExplicitAny: mocks parciales a propósito
       entitlements as any,
+      environment(),
     );
   });
 

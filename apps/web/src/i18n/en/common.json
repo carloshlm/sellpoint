@@ -618,6 +618,8 @@
           "propagationHint": "The business sees the module on its next session, not instantly.",
           "included": "Included",
           "includedInPlan": "Included in the {{plan}} plan",
+          "awaitingCertification": "Can't be enabled yet: the NOM-024 certification is pending.",
+          "activeWithoutCertification": "The NOM-024 certification is pending: disable it so it isn't used with patients.",
           "variantsSwitch": {
             "switchLabel": "On for this business",
             "notOffered": "Their business type doesn't offer models with sizes and colors in My profile; you can turn them on here.",

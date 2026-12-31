@@ -59,6 +59,8 @@ export function TenantPlanTab({ overview }: { overview: TenantOverview; tenantId
       : Number(precioEscrito) !== Number(precioActual);
   const precioValido = precioEscrito === "" || IMPORTE.test(precioEscrito);
   const activos = new Set<ModuleKey>(overview.modules);
+  // F9-CLINIC-NOM024-06 — en producción, el Consultorio espera su certificación.
+  const esperan = new Set<ModuleKey>(overview.awaitingCertification);
   // F9-PLANMOD-05 — el plan CONTRATADO decide qué módulos ya vienen incluidos
   // (`plan-modules.ts`); esos no se activan ni se apagan desde aquí.
   const planContratado = (PLAN_CODES as readonly string[]).includes(overview.subscription.planCode)
@@ -178,6 +180,7 @@ export function TenantPlanTab({ overview }: { overview: TenantOverview; tenantId
                   activo={activos.has(key)}
                   esElUltimo={activos.has(key) && activos.size === 1}
                   incluidoEnPlan={incluidoEnPlan}
+                  esperaCertificacion={esperan.has(key)}
                   nombreDelPlan={nombreDelPlan}
                   deshabilitado={sinSuscripcion || reason.trim() === ""}
                   customPrice={customPrice.trim()}
@@ -220,6 +223,7 @@ function ModuleRow({
   activo,
   esElUltimo,
   incluidoEnPlan,
+  esperaCertificacion,
   nombreDelPlan,
   deshabilitado,
   customPrice,
@@ -233,6 +237,8 @@ function ModuleRow({
   esElUltimo: boolean;
   /** F9-PLANMOD-05: el plan contratado ya lo trae — ni Activar ni Desactivar. */
   incluidoEnPlan: boolean;
+  /** F9-CLINIC-NOM024-06: no se activa; si ya estaba activo, solo se puede apagar. */
+  esperaCertificacion: boolean;
   nombreDelPlan: string;
   deshabilitado: boolean;
   customPrice: string;
@@ -280,7 +286,7 @@ function ModuleRow({
               <span className="text-muted-foreground text-xs">{k("lastModuleHint")}</span>
             )}
           </div>
-        ) : (
+        ) : esperaCertificacion ? null : (
           <Button
             type="button"
             size="sm"
@@ -297,6 +303,11 @@ function ModuleRow({
           </Button>
         )}
       </div>
+      {esperaCertificacion && (
+        <p className={activo ? "text-sm text-warning" : "text-muted-foreground text-sm"}>
+          {activo ? k("activeWithoutCertification") : k("awaitingCertification")}
+        </p>
+      )}
       {children}
     </li>
   );

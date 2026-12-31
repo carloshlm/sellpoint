@@ -151,6 +151,7 @@ const overview: adminApi.TenantOverview = {
     customPrice: null,
   },
   modules: [],
+  awaitingCertification: [],
   lifecycle: {
     suspendedAt: null,
     suspendedBy: null,
@@ -628,6 +629,53 @@ describe("el expediente (F9-ADMIN-07..11)", () => {
     expect(
       within(screen.getByTestId("module-reception")).getByRole("button", { name: "Activar" }),
     ).toBeInTheDocument();
+  });
+
+  /**
+   * F9-CLINIC-NOM024-06 — en producción el Consultorio no se activa hasta tener
+   * la certificación: en lugar del botón, dice por qué.
+   */
+  describe("Plan y módulos: un módulo que espera su certificación", () => {
+    it("no ofrece Activar y dice por qué; los demás siguen igual", async () => {
+      mockedOverview.mockResolvedValue({
+        ...overview,
+        awaitingCertification: ["medical_clinic"],
+      });
+      await renderEn("/admin/tenants/t1?tab=plan");
+      const consultorio = await screen.findByTestId("module-medical_clinic");
+      expect(consultorio).toHaveTextContent("Inactivo");
+      expect(consultorio).toHaveTextContent(
+        "No se puede activar todavía: falta la certificación NOM-024.",
+      );
+      expect(within(consultorio).queryByRole("button")).not.toBeInTheDocument();
+
+      const recepcion = screen.getByTestId("module-reception");
+      expect(within(recepcion).getByRole("button", { name: "Activar" })).toBeInTheDocument();
+      expect(recepcion).not.toHaveTextContent("certificación");
+    });
+
+    it("si ya estaba activo, lo advierte y se puede desactivar", async () => {
+      mockedOverview.mockResolvedValue({
+        ...overview,
+        modules: ["medical_clinic"],
+        awaitingCertification: ["medical_clinic"],
+      });
+      await renderEn("/admin/tenants/t1?tab=plan");
+      const user = userEvent.setup();
+      const consultorio = await screen.findByTestId("module-medical_clinic");
+      expect(consultorio).toHaveTextContent(
+        "Falta la certificación NOM-024: desactívalo para que no se use con pacientes.",
+      );
+      await user.type(screen.getByLabelText(/Motivo/), "Sin certificación");
+      expect(within(consultorio).getByRole("button", { name: "Desactivar" })).toBeEnabled();
+    });
+
+    it("donde no espera nada (el sandbox), se activa como cualquier otro", async () => {
+      await renderEn("/admin/tenants/t1?tab=plan");
+      const consultorio = await screen.findByTestId("module-medical_clinic");
+      expect(within(consultorio).getByRole("button", { name: "Activar" })).toBeInTheDocument();
+      expect(consultorio).not.toHaveTextContent("certificación");
+    });
   });
 
   /**

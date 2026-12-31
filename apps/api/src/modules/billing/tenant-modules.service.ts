@@ -1,4 +1,5 @@
 import { ConflictException, Injectable, NotFoundException } from "@nestjs/common";
+import { ConfigService } from "@nestjs/config";
 import {
   MODULE_KEYS,
   MODULE_MIN_PLAN,
@@ -6,12 +7,14 @@ import {
   type PlanCode,
   planIncludesModule,
 } from "@sellpoint/shared";
+import type { Env } from "../../config/env.schema";
 import type { Prisma } from "../../generated/prisma/client";
 import { PrismaService } from "../../infrastructure/prisma/prisma.service";
 import { AuditService } from "../audit/audit.service";
 import { ensureModuleRoles } from "../tenants/role-catalog";
 import { BillingService } from "./billing.service";
 import { EntitlementsService } from "./entitlements.service";
+import { awaitingCertificationHere } from "./module-certification";
 
 export interface EnableModuleInput {
   moduleKey: ModuleKey;
@@ -61,6 +64,12 @@ export interface DisableModuleInput {
  * invariante «plan sin precio publicado exige `custom_price`» (422
  * `billing.custom_price_required`) vive ahí y NO se duplica acá. Si falla,
  * no queda fila de módulo.
+ *
+ * ── El que espera su certificación no se activa (F9-CLINIC-NOM024-06) ───
+ *
+ * En producción, `enable` rechaza el Consultorio antes de tocar nada: ni el
+ * plan ni el precio cambian por un módulo que no se va a dar. Desactivar no
+ * pasa por ahí, para poder apagar uno que ya estuviera activo.
  *
  * ── Desactivar NO degrada el plan ───────────────────────────────────────
  *
@@ -120,6 +129,7 @@ export class TenantModulesService {
     private readonly billing: BillingService,
     private readonly auditService: AuditService,
     private readonly entitlements: EntitlementsService,
+    private readonly config: ConfigService<Env, true>,
   ) {}
 
   async list(tenantId: string): Promise<ModuleKey[]> {
@@ -127,6 +137,10 @@ export class TenantModulesService {
   }
 
   async enable(tenantId: string, input: EnableModuleInput): Promise<ModuleKey[]> {
+    if (awaitingCertificationHere(this.config).includes(input.moduleKey)) {
+      throw new ConflictException({ message: "billing.module_awaiting_certification" });
+    }
+
     const sub = await this.prisma.withTenantContext(tenantId, (tx) =>
       tx.tenantSubscription.findUnique({ where: { tenantId }, include: { plan: true } }),
     );

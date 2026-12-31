@@ -618,6 +618,8 @@
           "propagationHint": "El negocio ve el módulo en su próxima sesión, no al instante.",
           "included": "Incluido",
           "includedInPlan": "Incluido en el plan {{plan}}",
+          "awaitingCertification": "No se puede activar todavía: falta la certificación NOM-024.",
+          "activeWithoutCertification": "Falta la certificación NOM-024: desactívalo para que no se use con pacientes.",
           "variantsSwitch": {
             "switchLabel": "Encendido para este negocio",
             "notOffered": "Su tipo de negocio no ofrece modelos con tallas y colores en Mi perfil; puedes encenderlos aquí.",

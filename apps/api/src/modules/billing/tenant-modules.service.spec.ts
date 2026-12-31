@@ -1,6 +1,13 @@
 import { ConflictException, UnprocessableEntityException } from "@nestjs/common";
 import { TenantModulesService } from "./tenant-modules.service";
 
+/** El ambiente con el que arranca el servicio: por omisión, el de las pruebas. */
+function environment(nodeEnv = "test", appUrl = "http://localhost:5173") {
+  const values: Record<string, string> = { NODE_ENV: nodeEnv, APP_URL: appUrl };
+  // biome-ignore lint/suspicious/noExplicitAny: mocks parciales a propósito
+  return { get: (key: string) => values[key] } as any;
+}
+
 /**
  * F9-MOD-04 — activar y desactivar módulos avanzados por negocio.
  *
@@ -79,6 +86,7 @@ describe("TenantModulesService (F9-MOD-04)", () => {
       audit as any,
       // biome-ignore lint/suspicious/noExplicitAny: mocks parciales a propósito
       entitlements as any,
+      environment(),
     );
   });
 
@@ -196,6 +204,68 @@ describe("TenantModulesService (F9-MOD-04)", () => {
       tx.tenantModule.findUnique.mockResolvedValue({ id: "tm-1", moduleKey: "medical_clinic" });
       await service.enable(TENANT, { moduleKey: "medical_clinic", reason: "otra vez" });
       expect(tx.role.create).not.toHaveBeenCalled();
+    });
+
+    /**
+     * F9-CLINIC-NOM024-06 — en producción el Consultorio no se activa hasta
+     * tener la certificación (Carlos, 2026-12-30).
+     */
+    describe("un módulo que espera su certificación", () => {
+      const inEnvironment = (nodeEnv: string, appUrl: string) =>
+        new TenantModulesService(
+          // biome-ignore lint/suspicious/noExplicitAny: mocks parciales a propósito
+          prisma as any,
+          // biome-ignore lint/suspicious/noExplicitAny: mocks parciales a propósito
+          billing as any,
+          // biome-ignore lint/suspicious/noExplicitAny: mocks parciales a propósito
+          audit as any,
+          // biome-ignore lint/suspicious/noExplicitAny: mocks parciales a propósito
+          entitlements as any,
+          environment(nodeEnv, appUrl),
+        );
+      const inProduction = () => inEnvironment("production", "https://app.sellpointy.com");
+
+      it("en producción → 409, y no cambia el plan, ni el precio, ni deja fila ni rastro", async () => {
+        await expect(
+          inProduction().enable(TENANT, {
+            moduleKey: "medical_clinic",
+            customPrice: "1250.00",
+            reason: "deal",
+            changedBy: ADMIN,
+          }),
+        ).rejects.toMatchObject({
+          status: 409,
+          response: { message: "billing.module_awaiting_certification" },
+        });
+        expect(billing.changePlan).not.toHaveBeenCalled();
+        expect(tx.tenantModule.create).not.toHaveBeenCalled();
+        expect(tx.role.create).not.toHaveBeenCalled();
+        expect(audit.record).not.toHaveBeenCalled();
+        expect(entitlements.invalidate).not.toHaveBeenCalled();
+      });
+
+      it("en el sandbox sí se activa", async () => {
+        tx.tenantSubscription.findUnique.mockResolvedValue(suscripcion("premium"));
+        await inEnvironment("production", "https://sandbox.sellpointy.com").enable(TENANT, {
+          moduleKey: "medical_clinic",
+          reason: "probarlo",
+        });
+        expect(tx.tenantModule.create).toHaveBeenCalledTimes(1);
+      });
+
+      it("en producción los demás módulos se activan como siempre", async () => {
+        tx.tenantSubscription.findUnique.mockResolvedValue(suscripcion("premium"));
+        await inProduction().enable(TENANT, { moduleKey: "reception", reason: "deal" });
+        expect(tx.tenantModule.create).toHaveBeenCalledTimes(1);
+      });
+
+      it("en producción, desactivarlo sigue funcionando: es como se apaga si ya estaba", async () => {
+        await inProduction().disable(TENANT, { moduleKey: "medical_clinic", reason: "sin NOM" });
+        expect(tx.tenantModule.deleteMany).toHaveBeenCalledWith({
+          where: { tenantId: TENANT, moduleKey: "medical_clinic" },
+        });
+        expect(entitlements.invalidate).toHaveBeenCalledWith(TENANT);
+      });
     });
 
     it("un negocio sin suscripción → 404 billing.subscription_not_found, sin tocar el plan", async () => {
@@ -343,6 +413,7 @@ describe("TenantModulesService — los modelos con variantes por negocio (F10-VA
       audit as any,
       // biome-ignore lint/suspicious/noExplicitAny: mocks parciales a propósito
       entitlements as any,
+      environment(),
     );
     return { service, tx, audit, entitlements };
   }

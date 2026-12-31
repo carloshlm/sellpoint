@@ -74,7 +74,7 @@ Turno de caja y ticket con logo no suben de plan: se listan porque son argumento
 **Cómo funcionan los módulos.** Hay dos clases:
 
 - **Módulo de plan.** Viene incluido desde un plan mínimo: Gastos desde Basic; Compras y Equipos autorizados desde Pro; Restaurante, Modelos e Inicios de sesión desde Plus. También se puede pactar como extra en un plan menor sin subir de plan.
-- **Módulo vertical pactado.** Recepción y Consultorio médico no se incluyen en ningún plan público. Activar uno convierte al negocio en **Premium con precio pactado**.
+- **Módulo vertical pactado.** Recepción y Consultorio médico no se incluyen en ningún plan público. Activar uno convierte al negocio en **Premium con precio pactado**. **El Consultorio médico no se activa a ningún negocio en producción hasta tener la certificación NOM-024** (Carlos, 2026-12-30).
 
 ### Lo que hoy lee el cliente al elegir plan
 
@@ -225,7 +225,7 @@ Nada de lo que agregó F10-KPI (2026-11-23) lleva candado de plan: el panel sigu
 | Funcionalidad | Hoy |
 |---|---|
 | **Recepción**: registro de clientes y turnos con ticket de turno | Premium pactado |
-| **Consultorio médico**: pacientes y expediente | Premium pactado |
+| **Consultorio médico**: pacientes y expediente | Premium pactado; en espera de la certificación NOM-024 |
 | Historia clínica completa: 16 formularios | Premium pactado |
 | Diagnósticos con catálogo CIE-10 | Premium pactado |
 | Catálogos de estudios de laboratorio y diagnósticos, con precio | Premium pactado |
@@ -292,5 +292,5 @@ Propuestas para discutir, no decisiones:
 2. **Pro es el plan de las compras; Plus, el de planearlas.** La compra directa con factura y puente al inventario es de Pro; las órdenes al proveedor con recepciones parciales son el escalón de Plus (decisión del 2026-09-15).
 3. **Basic ya incluye más de lo que dice.** Reportes con exportación y Gastos entran desde Basic; «POS completo sin control de inventario» lo describe por lo que le falta.
 4. **Plus es el plan de quien vende caducidad.** Farmacias, alimentos y cosméticos necesitan lotes y próximos a vencer; decirlo con el rubro vende más que «personalización profunda».
-5. **Premium merece una vitrina.** Aunque el precio sea pactado, mostrar que existen Recepción, Consultorio médico y el desarrollo a la medida atrae al cliente que ya sabe que los necesita.
+5. **Premium merece una vitrina.** Aunque el precio sea pactado, mostrar que existen Recepción y el desarrollo a la medida (el Consultorio médico, cuando tenga su certificación) atrae al cliente que ya sabe que los necesita.
 6. **Lo que ya dan todos los planes es argumento de venta.** Ticket con logotipo y turno de caja con arqueo ya se dicen en cada tarjeta desde el 2026-09-15; impuestos de tres países, app instalable y dos idiomas siguen sin decirse, y la competencia cobra por varios de ellos.

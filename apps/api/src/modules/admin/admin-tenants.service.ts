@@ -8,6 +8,7 @@ import {
   UnauthorizedException,
   UnprocessableEntityException,
 } from "@nestjs/common";
+import { ConfigService } from "@nestjs/config";
 import {
   type BusinessType,
   type DeleteTenantInput,
@@ -20,6 +21,7 @@ import {
   toBusinessType,
 } from "@sellpoint/shared";
 import type Redis from "ioredis";
+import type { Env } from "../../config/env.schema";
 import { CLOCK, type ClockPort } from "../../infrastructure/clock/clock.port";
 import { HASHER, type HashPort } from "../../infrastructure/crypto/hash.port";
 import { PrismaService } from "../../infrastructure/prisma/prisma.service";
@@ -29,6 +31,7 @@ import { consumeAttempt } from "../auth/attempt-counter";
 import type { RequestMeta } from "../auth/auth.service";
 import type { AuthUser } from "../auth/types/auth-user";
 import { EntitlementsService } from "../billing/entitlements.service";
+import { awaitingCertificationHere } from "../billing/module-certification";
 import { auditAsOperator } from "./operator-audit";
 
 const PURGE_MAX_ATTEMPTS = 5;
@@ -83,6 +86,8 @@ export interface TenantOverview {
     customPrice: string | null;
   };
   modules: ModuleKey[];
+  /** F9-CLINIC-NOM024-06 — los módulos que hoy no se pueden activar a ningún negocio. */
+  awaitingCertification: ModuleKey[];
   lifecycle: TenantLifecycleView;
   internal: TenantInternalView;
 }
@@ -103,6 +108,7 @@ export class AdminTenantsService {
     @Inject(HASHER) private readonly hasher: HashPort,
     @Inject(REDIS_CLIENT) private readonly redis: Redis,
     private readonly entitlements: EntitlementsService,
+    private readonly config: ConfigService<Env, true>,
   ) {}
 
   /**
@@ -205,6 +211,7 @@ export class AdminTenantsService {
               customPrice: null,
             },
         modules: modulos.map((m) => m.moduleKey).filter((k): k is ModuleKey => conocidas.has(k)),
+        awaitingCertification: awaitingCertificationHere(this.config),
         lifecycle,
         internal,
       };

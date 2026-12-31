@@ -34,6 +34,8 @@ export interface TenantOverview {
     customPrice: string | null;
   };
   modules: ModuleKey[];
+  /** F9-CLINIC-NOM024-06 — los módulos que hoy no se pueden activar a ningún negocio. */
+  awaitingCertification: ModuleKey[];
   lifecycle: TenantLifecycleView;
   internal: TenantInternalView;
 }
