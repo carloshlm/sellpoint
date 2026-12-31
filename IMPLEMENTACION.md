@@ -18,6 +18,7 @@
    - [Módulo F8-APPS — SellPointy en las tiendas y en el escritorio (plan del 2026-12-30)](#módulo-f8-apps--sellpointy-en-las-tiendas-y-en-el-escritorio-plan-del-2026-12-30)
 6. [Fase 9 — Módulos por tenant, Backoffice y Extensiones Verticales (ATOMIZADA parcial 2026-09-02)](#fase-9--módulos-por-tenant-backoffice-y-extensiones-verticales-atomizada-parcial-2026-09-02)
    - [Módulo F9-CLINIC-PRAC — Datos del médico: cédula profesional y especialidad en el papel (atomizado el 2026-09-09)](#módulo-f9-clinic-prac--datos-del-médico-cédula-profesional-y-especialidad-en-el-papel-atomizado-el-2026-09-09)
+   - [Módulo F9-RX — Recetas médicas sin guardar al paciente (plan del 2026-12-31)](#módulo-f9-rx--recetas-médicas-sin-guardar-al-paciente-plan-del-2026-12-31)
    - [Módulo F10-SEC2 — lo que queda de la seguridad](#módulo-f10-sec2--lo-que-queda-de-la-seguridad)
    - [Módulo F10-PASSKEY — Passkeys, equipos autorizados y cerrar una sesión (plan del 2026-12-22)](#módulo-f10-passkey--passkeys-equipos-autorizados-y-cerrar-una-sesión-plan-del-2026-12-22)
    - [Módulo F10-SPLITPAY — lo que queda del pago con varios métodos](#módulo-f10-splitpay--lo-que-queda-del-pago-con-varios-métodos)
@@ -378,7 +379,7 @@ Ejemplos:
   - **Salida:** tabla de aceptaciones por módulo (tenant, usuario, módulo, versión, fecha, IP), pared al entrar al módulo si falta la de la versión vigente, y la constancia visible en el backoffice.
   - **Depende de:** F11-SITE-LEGAL-05 · **Estimación:** 5 h
 
-- [ ] **F9-CLINIC-NOM024-03** *(2026-09-21 — idea de Carlos, la más defendible de los caminos cortos)* — «Modo receta»: datos generales del paciente + receta + cobro, SIN historia clínica
+- 🚫 **F9-CLINIC-NOM024-03** *(2026-09-21 — idea de Carlos; reemplazada el 2026-12-31 por [F9-RX](#módulo-f9-rx--recetas-médicas-sin-guardar-al-paciente-plan-del-2026-12-31), que no guarda al paciente)* — «Modo receta»: datos generales del paciente + receta + cobro, SIN historia clínica
   - **Por qué:** la guía de la DGIS dice que si el sistema no registra información de ninguna guía de intercambio (la de un consultorio es Consulta Externa: diagnóstico, motivo…) «es probable que no le sea aplicable la Certificación». Y la receta la rige el Reglamento de Insumos para la Salud, art. 29: nombre, domicilio y cédula IMPRESOS, fecha y FIRMA AUTÓGRAFA — se imprime y se firma.
   - **Salida:** un interruptor por negocio en `MedicalClinicSettings` que apague las secciones de historia clínica, el CIE-10 y el campo `diagnosis` de la receta; hoy la receta cuelga obligatoriamente de un `MedicalClinicRecord`. Con este modo, F9-CLINIC-PRAC-01..09 (cédula, nombre completo y domicilio en el papel) dejan de ser una mejora y pasan a ser REQUISITO legal. Ajustar A6 y el sitio para no presentar el módulo como «expediente clínico electrónico».
   - **Antes de construir:** correo a la DGIS (gratis) describiendo ese alcance y pidiendo por escrito si le aplica la certificación. Redactado el 2026-09-26 y listo para enviar en [`docs/correos/dgis-modo-receta.md`](docs/correos/dgis-modo-receta.md); pendiente de que Carlos lo mande.
@@ -453,6 +454,123 @@ Ejemplos:
 **Riesgos con nombre:** (1) **la cédula inventada** — cualquier fricción al emitir (bloqueo, regex que el médico no entiende) se resuelve tecleando `1234567`: nunca frenar, base permisiva, hint con el caso normal y el empujón en el encabezado del expediente, no con el paciente enfrente; (2) **el médico invitado sin cédula** — en un consultorio de varios médicos nadie la captura por él y el administrador no tiene pantalla que diga quién falta: el `Badge` lo hace visible en cada expediente (la lista es pospuesto); (3) **el papel que firma otro** — el PDF imprime `record.doctor` y no `created_by`: si otro médico con `attend` emite en el expediente de un colega, sale con la cédula del titular; hoy es un nombre, con cédula es una firma legal (docblock explícito; «autor por orden» pospuesto); (4) **la cédula que cambió y el papel viejo** — el PDF se genera con el practitioner ACTUAL: reimprimir una receta de hace un mes sale con la especialidad de hoy, igual que ya pasa con el nombre (snapshot pospuesto); (5) **el `tenant_id` que miente** — nada impide una fila con `tenant_id` ≠ `users.tenant_id` (mismo hueco que `user_warehouse_scopes`): el upsert lo deriva del JWT; la FK compuesta queda pospuesta porque mete un índice en `users` por cuenta de un módulo vertical; (6) **el `VARCHAR` que no se relaja** — un ancho corto obliga a migrar datos vivos con la primera cédula rara: base ancha, zod estrecho; (7) **el encabezado que empuja** — el membrete suma ~4 líneas al `columns` y una receta larga puede pasar a dos páginas: tamaño 9 y gris, y el e2e con seis medicamentos leyendo el texto completo; (8) **la tarjeta que se pierde en Mi perfil** — la página ya tiene once bloques y esta es la única que un médico DEBE llenar: va tras «Mis datos»; (9) **`firmaMedico` con firma nueva** — dos renderers comparten la función: los dos specs en el mismo commit y TypeScript caza el call site olvidado.
 
 **Pospuestos con nombre:** **capturar la cédula de otro médico desde Usuarios** (`users:manage` + `PUT /medical-clinic/practitioners/:userId`; `updated_by` ya queda puesto); **la lista «médicos sin cédula»** para el administrador (una consulta, no una tabla); **FK compuesta `(user_id, tenant_id) → users(id, tenant_id)`** con su `UNIQUE` en `users` (cierra el `tenant_id` que miente, pero toca el core por un módulo vertical); **snapshot del practitioner en la orden** (que reimprimir dé el papel de aquel día); **autor por orden en el papel** (`created_by` firma en vez del médico del expediente; solo con varios médicos por expediente); **recetario especial de estupefacientes y psicotrópicos** (COFEPRIS, Grupo I con código de barras y folio oficial, Grupo II receta especial: otro documento con su control de folios); **registro sanitario y responsable sanitario del establecimiento** (del negocio, no del médico: `medical_clinic_settings` cuando se pida); **segunda especialidad o subespecialidad** (hoy es una columna, no una tabla hija); **firma digitalizada del médico en el PDF** (el molde es `ticket_settings.logo_png`, pero es almacenamiento y un dato con perfil de privacidad propio).
+
+### Módulo F9-RX — Recetas médicas sin guardar al paciente (plan del 2026-12-31)
+
+> Carlos (2026-12-31), después de consultarlo con Gemini: «ingresaría temporalmente los datos del paciente, nombre y edad, ingresaría los medicamentos e imprimiría la receta, en sistema no se guardaría el nombre y edad del paciente. Con esto si se podría surtir la receta sin necesidad de guardar datos sensibles del paciente». Y sobre dejarlo escrito: «si, ajusta el correo y deja el plan escrito». **Esto es solo el plan: no hay código.**
+>
+> **Qué es:** un módulo aparte del Consultorio. El médico elige los medicamentos, escribe el nombre y la edad del paciente solo para el papel, imprime y firma. SellPointy guarda la receta sin decir de quién es, y la caja la cobra con su folio. El Consultorio Médico sigue cerrado (F9-CLINIC-NOM024-06).
+>
+> **Cuándo:** se puede construir y probar en el sandbox desde que Carlos lo apruebe. **En producción no se activa a ningún negocio hasta tener la respuesta por escrito de la DGIS** ([el correo](docs/correos/dgis-modo-receta.md), pendiente de enviar) o la opinión de un abogado.
+>
+> **Reemplaza a F9-CLINIC-NOM024-03** («modo receta»), que guardaba los datos generales del paciente y colgaba del expediente.
+>
+> **Lo que dicen las normas (leídas el 2026-12-31 en su texto; falta que lo confirme un abogado):**
+>
+> | Norma | Qué dice | Qué obliga en el módulo |
+> |---|---|---|
+> | [NOM-024](https://dof.gob.mx/nota_detalle.php?codigo=5280847&fecha=30/11/2012) | El expediente electrónico es información **almacenada** y centrada en el paciente (3.21). Un sistema de registro permite «capturar, manejar e intercambiar» la del expediente clínico (3.49). No exceptúa a los sistemas que solo hacen recetas, y su catálogo de medicamentos menciona las prescripciones | No guardar nada que diga de quién es la receta. Aun así es un argumento fuerte, no una garantía: por eso se le pregunta a la DGIS |
+> | [Reglamento de Insumos para la Salud](https://www.yucatan.gob.mx/docs/regulaciones/ba6eed2a.pdf) | La receta lleva **impresos** el nombre y el domicilio completos y la cédula de quien prescribe, con fecha y firma autógrafa (29). Pide dosis, presentación, vía, frecuencia y duración (30), y la denominación genérica cuando es genérico (31) | La cédula y esos cinco datos son obligatorios al emitir. El artículo 29 no menciona al paciente |
+> | El mismo, artículos 50 a 52 | Los estupefacientes van en recetarios especiales con código de barras | El módulo no sirve para ellos, y lo dice |
+> | [NOM-004](https://dof.gob.mx/nota_detalle.php?codigo=5272787&fecha=15/10/2012) | El médico integra y conserva el expediente clínico por 5 años (5.1 y 5.4) | Lo lleva por su cuenta, fuera de SellPointy. La pantalla lo dice |
+> | [Acuerdo de antibióticos](https://farmacopea.org.mx/Repositorio/LegislacionFiles/Acuerdoantibiotic27may10.pdf) | La farmacia registra la venta y conserva la receta retenida 365 días | No cambia nada: se retiene el papel, como hoy |
+> | [Ley de datos personales](https://www.diputados.gob.mx/LeyesBiblio/pdf/LFPDPPP.pdf) | Obtener y usar un dato también es tratarlo, aunque no se guarde (2, XIX) | El nombre no sale del navegador. El médico sigue siendo el responsable ante su paciente |
+>
+> **Lo que ya existe (verificado en el código el 2026-12-31):**
+> - **La receta del Consultorio** (`medical-orders.service.ts`) ya crea su cotización en la misma transacción y la caja la cobra por folio. Pero cuelga de un expediente, que guarda al paciente.
+> - **`QuotesService.resolverLineasParaModulo`** resuelve productos y precios para cualquier módulo. Lo usan el Consultorio y el Restaurante.
+> - **Ni la cotización ni la venta guardan al cliente:** cobrar la receta no vuelve a ligarla con una persona.
+> - **El PDF médico lo arma el servidor** (`medical-order-pdf.renderer.ts`), así que hoy el nombre viaja y se guarda. Aquí no sirve.
+> - **La cédula no se captura ni se imprime en ninguna parte** (F9-CLINIC-PRAC, sin empezar).
+> - **La dosis es un texto libre** (`dosage`): no obliga a decir vía, frecuencia ni duración.
+> - **El registro de errores** no graba la pantalla ni el teclado, y ya quita lo que viaja en la dirección.
+>
+> **Decisiones de arquitectura (propuestas el 2026-12-31):**
+> 1. **El nombre y la edad nunca salen del navegador.** No van en ninguna petición, dirección, registro de errores ni copia local. El API rechaza con 400 cualquier campo de más, así que ni por accidente se pueden mandar.
+> 2. **El papel se arma en el navegador,** en un marco aislado y con el cuadro de impresión de siempre. El título del documento es el folio, porque el navegador lo usa como nombre del archivo al guardar en PDF.
+> 3. **Las indicaciones generales tampoco se guardan.** Son texto libre, y ahí el médico puede escribir un diagnóstico o el nombre del paciente. Se imprimen y se olvidan, y la pantalla lo avisa. No hay campo de diagnóstico.
+> 4. **Se guarda por medicamento lo que pide la ley,** en campos cortos: dosis, vía (de una lista), frecuencia y duración.
+> 5. **Módulo y permisos propios:** `prescriptions`, carpeta `prescriptions/` y permiso `prescriptions:issue`. No importa nada del Consultorio, para que cerrarlo o abrirlo no lo afecte.
+> 6. **Los datos del médico no llevan el nombre de ningún módulo:** tabla `practitioners`. Son los de F9-CLINIC-PRAC-01 a 03, que se construyen aquí; el día que el Consultorio se certifique, los lee de ahí.
+> 7. **Nace con el mismo candado:** `prescriptions` entra a `REQUIRES_CERTIFICATION` y se quita con la respuesta de la DGIS.
+> 8. **Se llama «Recetas médicas»,** no «Recetas»: en SellPointy ya hay «recetas y kits», que son los productos que se preparan con otros.
+>
+> **Lo que se pierde, a propósito:**
+> - **Reimprimir** obliga a escribir otra vez el nombre y la edad. El papel sale marcado como «Reimpresión», para que un folio no sirva para dos pacientes sin que se note.
+> - **No hay historial por paciente:** ni el médico ni la farmacia pueden buscar qué se le recetó a alguien.
+> - **Si se recarga la página** antes de imprimir, el nombre se pierde. La receta ya emitida sigue en la lista.
+>
+> **Lo que decide Carlos (con la recomendación):**
+> 1. **En qué plan va.** Plus, apagado al nacer, como el Restaurante: ya no es un módulo a la medida. La alternativa es dejarlo pactado en Premium.
+> 2. **¿Se puede emitir sin cédula?** No. La ley la pide impresa, y se captura una sola vez, sin el paciente enfrente.
+> 3. **¿Se puede recetar algo que el negocio no vende?** Sí: se escribe el nombre, sale en el papel y no entra en la cotización.
+> 4. **¿Quién consulta las recetas emitidas?** El médico, las suyas; el administrador, todas. No dicen de quién son.
+
+#### Etapa 0 — Antes de encenderlo
+
+- [ ] **F9-RX-00** *(de Carlos)* — Mandar el correo a la DGIS y mostrarle este plan al abogado
+  - **Salida:** la respuesta pegada al final de [`docs/correos/dgis-modo-receta.md`](docs/correos/dgis-modo-receta.md), y dos preguntas para el abogado: si el módulo cuenta como sistema de registro por la definición 3.49, y qué deben decir los Términos.
+  - **Depende de:** nada. No frena construir ni probar en el sandbox · **Estimación:** 1 h de Carlos, más la espera
+
+#### Etapa 1 — Los datos y el API
+
+- [ ] **F9-RX-01** — El contrato en `shared`
+  - **Salida:** `prescriptions` en `MODULE_KEYS` y en `MODULE_MIN_PLAN`; el permiso `prescriptions:issue`; `createPrescriptionSchema`, estricto, con las líneas (producto o nombre escrito, cantidad, dosis, vía, frecuencia y duración) y **sin ningún campo del paciente**; `practitionerSchema`, con las reglas de la cédula de F9-CLINIC-PRAC-01.
+  - **Verificar:** una prueba por campo obligatorio; `patientName`, `age`, `diagnosis` e `indications` de más se rechazan.
+  - **Depende de:** nada · **Estimación:** 0.2 h
+- [ ] **F9-RX-02** — Las tablas, con RLS en la misma migración
+  - **Salida:** `practitioners` (como F9-CLINIC-PRAC-02, sin el prefijo del Consultorio), `prescriptions` (folio, cotización, médico, copia de su nombre, cédula y especialidad al emitir, estado y cuántas veces se imprimió) y `prescription_lines`. Serie propia `RME-` para la receta sin cotización (`REC` no: se confunde con la recepción de un traspaso).
+  - **Verificar:** un negocio no ve las filas de otro; ninguna columna de las tres tablas habla del paciente (una prueba lee el catálogo de la base y falla si aparece una).
+  - **Depende de:** F9-RX-01 · **Estimación:** 0.5 h
+- [ ] **F9-RX-03** — Los datos del médico, en **Mi perfil**
+  - **Salida:** `GET` y `PUT /practitioners/me`, y la tarjeta con cédula, título, especialidad, cédula de especialidad y universidad. Solo la ve quien puede emitir recetas.
+  - **Verificar:** los casos de F9-CLINIC-PRAC-03 y 06; nadie edita la cédula de otro.
+  - **Depende de:** F9-RX-02 · **Estimación:** 0.7 h
+- [ ] **F9-RX-04** — Emitir, consultar y cancelar
+  - **Salida:** `POST /prescriptions` crea la receta y, si hay algo que cobrar, su cotización con `source_module = 'prescriptions'`, en una transacción y con `resolverLineasParaModulo`. Lo escrito a mano no se cotiza. Sin cédula, 409. Lista con filtros por fecha y folio; cancelar sigue la regla de la orden médica: si ya se cobró, no.
+  - **Verificar:** la caja cobra el folio; un campo del paciente en el cuerpo da 400 y no deja rastro en la bitácora ni en los registros; dos médicos no ven las recetas del otro; cancelar y cobrar a la vez no deja las dos cosas hechas.
+  - **Depende de:** F9-RX-02, F9-RX-03 · **Estimación:** 1.1 h
+
+#### Etapa 2 — La pantalla y el papel
+
+- [ ] **F9-RX-05** — La pantalla para recetar
+  - **Salida:** **Recetas médicas** › **Nueva receta**: medicamentos con su buscador, dosis, vía, frecuencia y duración; y un bloque aparte, «Solo para imprimir», con nombre, edad e indicaciones generales, y el aviso «SellPointy no guarda estos datos». En computadora y celular.
+  - **Verificar:** esos campos llevan el autocompletado del navegador apagado y se vacían al terminar; no entran en lo que las listas recuerdan al regresar.
+  - **Depende de:** F9-RX-04 · **Estimación:** 0.9 h
+- [ ] **F9-RX-06** — El papel, armado en el navegador
+  - **Salida:** hoja carta con el nombre y el domicilio del negocio (aunque estén apagados en el ticket), el nombre completo y la cédula del médico, folio, fecha, paciente, medicamentos, indicaciones y la línea para la firma. Se imprime después de emitir, con el folio ya asignado.
+  - **Verificar:** en el navegador, en Chrome, Edge y Safari; con nombres largos y diez medicamentos; el archivo guardado como PDF se llama como el folio. La política de seguridad del sitio ya permite marcos propios y estilos en línea; se comprueba en el sandbox.
+  - **Depende de:** F9-RX-05 · **Estimación:** 0.8 h
+- [ ] **F9-RX-07** — La prueba de que el paciente no sale del navegador
+  - **Salida:** una prueba que emite e imprime una receta con un nombre inconfundible y revisa todas las peticiones, el almacenamiento del navegador y la copia sin conexión: no aparece en ninguna. Y otra, en el API, que lo busca en toda la base y en los registros.
+  - **Verificar:** agregar a propósito el nombre a la petición deja rojas las dos.
+  - **Depende de:** F9-RX-06 · **Estimación:** 0.4 h
+- [ ] **F9-RX-08** — Las recetas emitidas y la reimpresión
+  - **Salida:** lista por fecha con folio, médico, medicamentos y estado (emitida, cobrada, cancelada); **Reimprimir** vuelve a pedir nombre y edad, y marca el papel.
+  - **Verificar:** los permisos de la decisión 4; la reimpresión queda en la bitácora sin el nombre.
+  - **Depende de:** F9-RX-06 · **Estimación:** 0.5 h
+
+#### Etapa 3 — Encenderlo
+
+- [ ] **F9-RX-09** — El módulo en el backoffice, el menú y los roles
+  - **Salida:** `prescriptions` en `REQUIRES_CERTIFICATION`; su lugar en el menú; el rol **Médico** gana `prescriptions:issue`. El soporte de SellPointy no lo abre, igual que el Consultorio.
+  - **Verificar:** en producción no se puede activar; en el sandbox sí.
+  - **Depende de:** F9-RX-04 · **Estimación:** 0.3 h
+- [ ] **F9-RX-10** — Manual, documentos y prueba completa
+  - **Salida:** un capítulo del manual con el recorrido del médico a la caja, lo que no se guarda y lo que el médico sigue obligado a llevar; `PLANES-Y-FUNCIONALIDADES.md`; el texto para los Términos, a revisar con el abogado.
+  - **Verificar:** recorrido en el navegador, de la receta al ticket, en español e inglés.
+  - **Depende de:** todas · **Estimación:** 0.6 h
+- [ ] **F9-RX-11** *(de Carlos)* — Abrirlo en producción
+  - **Salida:** con la respuesta de la DGIS a favor, quitar `prescriptions` de `REQUIRES_CERTIFICATION`. Si la respuesta es que sí hace falta certificarse, el módulo se queda cerrado junto con el Consultorio.
+  - **Depende de:** F9-RX-00, F9-RX-10 · **Estimación:** 0.1 h
+
+**Tamaño:** unas 6 horas de Claude y 1 de Carlos, más la espera de la DGIS.
+
+**Orden sugerido:** 01 → 02 → 03 → 04 → 05 → 06 → 07, y después 08, 09 y 10. La 07 no se deja para el final: es la que sostiene todo lo demás.
+
+**Riesgos con nombre:** (1) **que alguien agregue el paciente después**, «solo para la reimpresión»: por eso la prueba de las columnas y la de las peticiones; (2) **el nombre escrito en un medicamento a mano**, que sí se guarda: el campo es corto y su ayuda pide solo el medicamento; (3) **la DGIS puede tardar o contestar a medias:** no hay plan B sin abogado; (4) **el papel lleva datos de salud** y, si se guarda como PDF en la computadora del consultorio, ahí se queda: es responsabilidad del médico y el manual lo dice.
+
+**Pospuestos con nombre:** el registro de antibióticos de la farmacia a partir de la receta; órdenes de laboratorio y de estudios sin paciente; la firma electrónica.
 
 ### Módulo F10-SEC2 — lo que queda de la seguridad
 
@@ -947,6 +1065,7 @@ Las 3 previsiones son baratas si se anticipan; caras si se omiten. La primera ya
 
 ### Entradas
 
+- **2026-12-31** — Recetas médicas sin guardar al paciente (F9-RX, plan): el nombre y la edad se escriben solo para imprimir y no salen del navegador; se guardan folio, médico y medicamentos. Módulo aparte del Consultorio, cerrado en producción hasta la respuesta de la DGIS; el correo se ajustó a este alcance. Carlos: «si, ajusta el correo y deja el plan escrito» — `topic_key: sellpoint/prescriptions-module-plan` — afecta: F9-RX-00 a 11 (nuevas), F9-CLINIC-NOM024-03 (reemplazada), F9-CLINIC-PRAC-01 a 03 (se construyen en F9-RX)
 - **2026-12-30** — El Consultorio Médico queda cerrado en producción y fuera del sitio hasta tener la certificación NOM-024; en el sandbox sigue disponible. Carlos: «todavía no quiero que lo pueda usar para pacientes hasta que no tenga la certificación» — `topic_key: sellpoint/medical-clinic-certification-lock` — afecta: F9-CLINIC-NOM024-06 (nueva), F9-CLINIC-NOM024-01 (mod); reemplaza «Consultorios se queda» del 2026-09-18
 - **2026-12-30** — SellPointy en las tiendas y en el escritorio (F8-APPS, plan): la misma app web en Microsoft Store y Google Play, después de F10-STRIPE; la de escritorio, solo si un cliente pide imprimir sin cuadro o abrir el cajón; iPhone y la app móvil nueva, pospuestos. En Android no se paga ni se enlaza al pago, por regla de Google. Carlos: «si, agrégalo al manual y deja el plan escrito» — `topic_key: sellpoint/f8-apps-plan` — afecta: F8-APPS-01 a 13 (nuevas), F10-STRIPE-09
 - **2026-12-30** — Cobro automático de los planes con tarjeta (F10-STRIPE, plan): Stripe guarda la tarjeta y cobra, y el calendario, la gracia y los cupones siguen siendo los nuestros, sin Stripe Billing; los pagos a mano conviven. Carlos: «solo el plan en IMPLEMENTACION.md» — `topic_key: sellpoint/stripe-autocharge-plan` — afecta: F10-STRIPE-01 a 17 (nuevas)

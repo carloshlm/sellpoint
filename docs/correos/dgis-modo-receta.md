@@ -1,25 +1,26 @@
-# Correo a la DGIS: ¿el «modo receta» necesita la certificación NOM-024?
+# Correo a la DGIS: ¿un sistema de recetas que no guarda al paciente necesita la certificación NOM-024?
 
 | | |
 |---|---|
-| **Estado** | 🔴 **PENDIENTE DE ENVIAR** (redactado el 2026-09-26) |
+| **Estado** | 🔴 **PENDIENTE DE ENVIAR** (redactado el 2026-09-26; ajustado el 2026-12-31 a las recetas que no guardan al paciente) |
 | **Quién lo manda** | Carlos, desde el correo donde quiera recibir la respuesta |
-| **Qué destraba** | F9-CLINIC-NOM024-03 («modo receta») y, con él, F9-CLINIC-PRAC-01 a 09 |
-| **Contexto** | `IMPLEMENTACION.md`: F9-CLINIC-NOM024-01 (el trámite y los contactos) y la bitácora del 2026-09-21 y del 2026-09-23 |
+| **Qué destraba** | Activar en producción el módulo «Recetas médicas» (F9-RX) |
+| **Contexto** | `IMPLEMENTACION.md`: el módulo F9-RX, F9-CLINIC-NOM024-01 (el trámite y los contactos) y la bitácora del 2026-09-21, del 2026-09-23 y del 2026-12-31 |
 
 **Antes de enviar:**
 
-- La **pregunta 2 es opcional**. El módulo ya emite órdenes de laboratorio y de gabinete; preguntarlo no cuesta nada y dice si se pueden conservar en el modo receta. Si se prefiere el alcance mínimo, se borra.
+- La **pregunta 1 es la que importa**: usa la definición de la propia norma (3.49) para que la respuesta no quede a medias.
+- La **pregunta 2 es opcional**. Dice dónde está el límite: si contestan que guardar nombre y edad no cambia nada, el médico podría reimprimir sin volver a escribirlos. Si se prefiere no abrir otro tema, se borra.
 - La pregunta 3 está porque la guía de la DGIS no menciona el costo del trámite.
-- Todo lo que dice el correo es verificable: los datos del paciente son las columnas que el módulo ya guarda, y el artículo 29 y la cita de la guía son los anotados el 2026-09-21.
+- El correo describe el sistema **como quedaría** (está en el plan F9-RX, sin construir): por eso habla en condicional. Si el plan cambia, se ajusta antes de mandarlo.
 
-**Después de enviar:** cambiar el estado de arriba a «Enviado el AAAA-MM-DD» y anotarlo en la bitácora. Cuando llegue la respuesta, pegarla al final de este archivo y anotar en F9-CLINIC-NOM024-03 qué se decide.
+**Después de enviar:** cambiar el estado de arriba a «Enviado el AAAA-MM-DD» y anotarlo en la bitácora. Cuando llegue la respuesta, pegarla al final de este archivo y anotar en F9-RX-00 qué se decide.
 
 ---
 
 **Para:** angel.serrano@salud.gob.mx
 **CC:** blanca.pinette@salud.gob.mx
-**Asunto:** Consulta sobre si aplica la certificación NOM-024-SSA3-2012 a un sistema de recetas para consultorio
+**Asunto:** Consulta sobre si aplica la NOM-024-SSA3-2012 a un sistema que imprime recetas y no guarda datos del paciente
 
 ---
 
@@ -31,20 +32,26 @@ Soy Carlos Hernandez Hernandez, persona física, titular y desarrollador de Sell
 
 **Lo que el sistema haría en el consultorio:**
 
-1. Guardar los datos generales del paciente: nombre, apellidos, fecha de nacimiento, sexo, teléfono y correo electrónico.
-2. Elaborar la receta: medicamentos con su dosis e indicaciones. La receta se imprime con el nombre, el domicilio y la cédula profesional del médico, y el médico la firma de su puño y letra, como pide el artículo 29 del Reglamento de Insumos para la Salud. El documento válido es el impreso y firmado.
-3. Cobrar la consulta y los productos, como cualquier venta del punto de venta.
+1. Elaborar la receta: el médico elige los medicamentos e indica dosis, vía de administración, frecuencia y duración del tratamiento.
+2. Imprimirla con el nombre, el domicilio y la cédula profesional del médico, para que la firme de su puño y letra, como pide el artículo 29 del Reglamento de Insumos para la Salud. El documento válido es el impreso y firmado.
+3. Cobrar los medicamentos en la farmacia con el folio de la receta, como cualquier venta del punto de venta.
+
+**Los datos del paciente no se guardarían:**
+
+- El médico escribiría el nombre y la edad del paciente únicamente para que salgan impresos. Esos datos se quedarían en su navegador mientras imprime: no se enviarían a nuestros servidores ni se guardarían en ninguna base de datos.
+- El sistema guardaría solo el folio, la fecha, el médico que prescribe y los medicamentos con sus indicaciones. Con esa información no se podría saber de qué paciente es la receta.
 
 **Lo que el sistema no haría:**
 
 - No registraría historia clínica, notas de evolución, signos vitales, exploración física ni diagnósticos, ni con el catálogo CIE-10 ni en texto libre, y tampoco en la receta.
+- No permitiría consultar las recetas de un paciente.
 - No intercambiaría información con otros sistemas ni con la Secretaría de Salud.
-- El expediente clínico del paciente lo seguiría llevando el médico por su cuenta, fuera de SellPointy.
+- El expediente clínico lo seguiría llevando el médico por su cuenta, fuera de SellPointy, conforme a la NOM-004-SSA3-2012.
 
 En su «Guía rápida para la Certificación» (21 de mayo de 2025) leímos que, si un sistema no registra información de ninguna de las guías de intercambio de información en salud, «es probable que no le sea aplicable la Certificación». Por eso les pregunto:
 
-1. ¿Un sistema con el alcance descrito requiere la certificación conforme a la NOM-024-SSA3-2012?
-2. ¿Cambiaría la respuesta si, además de la receta, el sistema emitiera solicitudes de estudios de laboratorio y de gabinete, también sin diagnóstico?
+1. ¿Un sistema con el alcance descrito se considera un Sistema de Información de Registro Electrónico para la Salud, según el numeral 3.49 de la NOM-024-SSA3-2012, y por lo tanto requiere la certificación?
+2. ¿Cambiaría la respuesta si el sistema sí guardara el nombre y la edad del paciente junto con la receta, sin ningún otro dato clínico?
 3. Si la certificación sí aplicara, ¿qué guías de intercambio de información corresponderían, y el trámite tiene algún costo?
 
 Les agradecería su respuesta por este medio. Quedo a sus órdenes para cualquier dato adicional que necesiten.
