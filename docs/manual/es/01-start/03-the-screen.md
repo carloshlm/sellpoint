@@ -212,6 +212,10 @@ SellPointy no tiene un botón propio para instalarse: eso lo hace tu navegador.
 
 - **En la computadora**, con Chrome o Edge: busca la opción para instalar en la
   barra de direcciones o en el menú del navegador.
+- **En una Mac**, también con Safari: en la barra de menús elige **Archivo** ›
+  **Agregar al Dock** y presiona **Agregar**. Necesitas macOS Sonoma o una
+  versión más reciente. Si tu negocio usa equipos autorizados, instálala antes
+  de autorizar esa Mac (capítulo 32).
 - **En el celular**: en el menú del navegador (en el iPhone, en el botón de
   compartir de Safari), elige la opción para agregarla a la pantalla de inicio.
 
