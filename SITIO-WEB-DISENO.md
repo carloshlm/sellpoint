@@ -261,7 +261,8 @@ en peso 600. **Un solo botón, `btn-dot`.** El estado de éxito reemplaza al
 formulario y abre con un punto amarillo grande que hace el mismo rebote del
 titular: es la segunda y última animación del sitio, y se la gana.
 
-**La píldora «Consultorios»** es la única de los giros que es un **enlace**: lleva
+**La píldora «Consultorios»** (fuera del sitio desde el 2026-12-30, hasta tener la
+certificación NOM-024) es la única de los giros que es un **enlace**: lleva
 al formulario con «Algo a la medida» ya elegido. Se ve igual que las demás —no
 gana color ni icono— y se distingue solo al pasar el cursor (sube 2 px, como los
 botones) y con el foco del teclado. Las otras píldoras son texto y no reaccionan.

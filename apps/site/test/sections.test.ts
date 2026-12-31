@@ -240,23 +240,12 @@ describe("para quién (PAGE-05)", () => {
     for (const trade of whoFor.trades) expect(section).toContain(escaped(trade));
   });
 
-  it("«Consultorios» solo existe en México, y es la única píldora que es un enlace", () => {
-    for (const route of ROUTES) {
-      const section = sectionOf(pageOf(route), "who-for");
-      // Solo las píldoras: el enlace a los videos va debajo y no es una.
-      const links = [...section.matchAll(/<a\b([^>]*)>([\s\S]*?)<\/a>/g)].filter((link) =>
-        /\bclass="pill\b/.test(link[1] as string),
-      );
-      if (route === "es-mx") {
-        expect(links).toHaveLength(1);
-        expect(textOf(links[0]?.[2] ?? "")).toBe(getMessages(route).whoFor.clinics);
-        // Abre el formulario con «Algo a la medida» ya elegido (LEAD-07 lo lee).
-        expect(links[0]?.[1]).toContain(`href="?plan=custom#${ANCHORS.contact}"`);
-      } else {
-        expect(links, route).toHaveLength(0);
-        expect(section, route).not.toContain(getMessages(route).whoFor.clinics);
-      }
-    }
+  // Carlos, 2026-12-30: el Consultorio no se ofrece hasta tener la certificación
+  // NOM-024. Los textos legales sí lo nombran: hablan de quien ya lo tiene.
+  it.each([...ROUTES])("/%s/ no ofrece el Consultorio en ninguna parte de la portada", (route) => {
+    const page = pageOf(route);
+    expect(page).not.toContain(escaped(getMessages(route).whoFor.clinics));
+    expect(page).not.toMatch(/consultorio|médic|medical|clinic/i);
   });
 
   it("una papelería no existe en Ontario", () => {

@@ -190,8 +190,8 @@ export const es = {
       "Dulcerías",
       "Tiendas naturistas",
     ],
-    // Solo se muestra donde `CLINICS_MARKETS` lo diga (hoy, México), y es la
-    // única píldora que es un enlace: el módulo es de Premium, a la medida.
+    // Solo se muestra donde `CLINICS_MARKETS` lo diga (hoy, en ninguna parte), y
+    // es la única píldora que es un enlace: el módulo es de Premium, a la medida.
     clinics: "Consultorios",
     // Solo donde haya página de videos (`config/videos.ts`).
     videos: "Mira los videos de tu giro",
@@ -228,7 +228,7 @@ export const es = {
       },
     },
     premium: {
-      text: "¿Tu negocio necesita algo a la medida? Módulos hechos para tu giro —recepción, consultorio médico y más—, con usuarios y sucursales sin límite.",
+      text: "¿Tu negocio necesita algo a la medida? Módulos hechos para tu giro, con usuarios y sucursales sin límite.",
       cta: "Escríbenos",
     },
     // Solo se muestra en los idiomas que la aplicación todavía no habla

@@ -198,9 +198,14 @@ SellPointy une lo que vendes con lo que tienes y lo que compras.
 **Rótulo:** Para quién · **Titular:** Hecho para el negocio que atiendes tú.
 
 México: Abarrotes · Farmacias · Minisúper · Ferreterías · Tlapalerías · Papelerías ·
-Boutiques · Refaccionarias · Dulcerías · Tiendas naturistas · Consultorios
+Boutiques · Refaccionarias · Dulcerías · Tiendas naturistas
 
-> **DECIDIDO por Carlos el 2026-09-18: «Consultorios» se queda** en la lista de
+> **DECIDIDO por Carlos el 2026-12-30: «Consultorios» sale del sitio** hasta tener
+> la certificación NOM-024. Tampoco lo menciona la franja de Premium ni el
+> formulario. Con el certificado vuelve cambiando `CLINICS_MARKETS`, y entonces
+> aplica lo que sigue:
+>
+> **Lo que decidió el 2026-09-18, en pausa:** «Consultorios» va en la lista de
 > giros de México. El módulo de Consultorio médico es de **Premium, a la medida y
 > con precio pactado**, así que esa píldora **no es como las demás: es un enlace**
 > que lleva al formulario con «Algo a la medida» ya elegido. Sin eso, el dueño de
@@ -304,8 +309,7 @@ producto) y **Premium va como una franja aparte**, no como cuarta tarjeta.
 | **Botón** | Quiero Basic | Quiero Pro | Quiero Plus |
 
 **La franja de Premium:** «¿Tu negocio necesita algo a la medida? Módulos hechos
-para tu giro —recepción, consultorio médico y más—, con usuarios y sucursales sin
-límite. **Escríbenos.**»
+para tu giro, con usuarios y sucursales sin límite. **Escríbenos.**»
 
 Debajo: **«Ver todo lo que incluye cada plan»** → la tabla completa con las 18
 líneas de la vitrina, tal como las dice la aplicación.
@@ -967,7 +971,7 @@ que es la pregunta, no hace falta distinguirlas.
 | Las tres preguntas frecuentes sin cerrar | ✅ Cerradas — «¿mi información es mía?» dice la verdad completa (opción A) |
 | ¿Se nombra a la competencia? | ✅ No, en ningún idioma |
 | ¿Qué ve quien llega sin país detectado? | ✅ México en español; también es el `x-default` para Google |
-| ¿«Consultorios» en los giros de México? | ✅ Se queda, como enlace al formulario con «Algo a la medida» |
+| ¿«Consultorios» en los giros de México? | ⏸️ Fuera desde el 2026-12-30, hasta tener la certificación NOM-024 (antes: se queda, como enlace al formulario) |
 
 ### Un solo pendiente destraba tres cosas: el correo de `sellpointy.com`
 

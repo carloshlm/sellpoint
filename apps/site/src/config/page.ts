@@ -90,8 +90,12 @@ export const FAQ_ORDER: Record<Route, FaqId[]> = {
  */
 export const APP_MISSING_LANGUAGES: readonly string[] = ["fr"];
 
-/** Los mercados donde «Consultorios» aparece entre los giros, como enlace (§4.4). */
-export const CLINICS_MARKETS: readonly MarketId[] = ["mx"];
+/**
+ * Los mercados donde «Consultorios» aparece entre los giros, como enlace (§4.4).
+ * Hoy, ninguno: Carlos no lo ofrece hasta tener la certificación NOM-024
+ * (2026-12-30). Con ella, vuelve a `["mx"]`; fuera de México no aplica.
+ */
+export const CLINICS_MARKETS: readonly MarketId[] = [];
 
 /** El valor de `?plan=` con el que el formulario abre en «Algo a la medida» (LEAD-07). */
 export const CUSTOM_PLAN_PARAM = "custom";
